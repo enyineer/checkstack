@@ -26,7 +26,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import type { AutomationTargetProvider } from "@checkstack/automation-backend";
+import type { AutomationTargetProvider } from "@checkstack/automation-backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   CatalogApi,

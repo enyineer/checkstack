@@ -2,10 +2,12 @@ import type {
   Logger,
   RpcService,
   SafeDatabase,
-  HealthCheckStrategyExtensionPoint,
-  HealthCheckCollectorExtensionPoint,
   RpcClient,
 } from "@checkstack/backend-api";
+import type {
+  HealthCheckStrategyExtensionPoint,
+  HealthCheckCollectorExtensionPoint,
+} from "@checkstack/healthcheck-backend-api";
 import type { CacheManager } from "@checkstack/cache-api";
 import { createCachedScope } from "@checkstack/cache-utils";
 import { pluginMetadata } from "@checkstack/metricstream-common";

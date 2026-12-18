@@ -1,9 +1,11 @@
-import type {
-  ReadinessCheck,
-  ReadinessCheckResult,
-  ReadinessRegistry,
-} from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  type ReadinessCheck,
+  type ReadinessCheckResult,
+  type ReadinessRegistry,
+} from "@checkstack/backend-api/host";
+import type { PluginReadinessCheck } from "@checkstack/backend-api";
+import { createOwnedRegistry } from "@checkstack/backend-api";
+import { extractErrorMessage, resolveOptionalText } from "@checkstack/common";
 import { rootLogger } from "../logger";
 
 /**
@@ -13,6 +15,8 @@ export interface ReadinessSnapshot {
   ready: boolean;
   checks: Array<{
     name: string;
+    /** The probe's resolved label, when it declares one. */
+    label?: string;
     critical: boolean;
     ok: boolean;
     message?: string;
@@ -24,21 +28,33 @@ export interface ReadinessSnapshot {
 }
 
 /**
- * Core implementation backing both `coreServices.readinessRegistry` (plugin-facing)
+ * Core implementation backing both `hostServices.readinessRegistry`
  * and the `/ready` endpoint (server-facing). Plugins call `register`; the server
  * calls `evaluate()`.
  */
 export class CoreReadinessRegistry {
-  private checks: ReadinessCheck[] = [];
+  /**
+   * Probes are owner-tracked: a duplicate probe name throws naming both
+   * plugins (it used to overwrite with a warning), and an uninstalled plugin's
+   * probes leave `/ready`.
+   */
+  // Probe names are operator-facing and unqualified ("core.init", "database"),
+  // so ids are taken as given.
+  private readonly checks = createOwnedRegistry<ReadinessCheck>({
+    name: "core.readiness",
+    idMode: "global",
+    idOf: (check) => check.name,
+  });
 
-  register(check: ReadinessCheck): void {
-    if (this.checks.some((c) => c.name === check.name)) {
-      rootLogger.warn(
-        `ReadinessRegistry: probe '${check.name}' is already registered. Overwriting.`,
-      );
-      this.checks = this.checks.filter((c) => c.name !== check.name);
-    }
-    this.checks.push(check);
+  register({
+    check,
+    owner,
+  }: {
+    check: ReadinessCheck;
+    /** The contributing plugin (or `core` for the host's own probes). */
+    owner: { pluginId: string };
+  }): void {
+    this.checks.register({ owner, definition: check });
     rootLogger.debug(
       `   -> Registered readiness probe '${check.name}' (critical=${check.critical ?? true})`,
     );
@@ -50,13 +66,14 @@ export class CoreReadinessRegistry {
    */
   async evaluate(): Promise<ReadinessSnapshot> {
     const results = await Promise.all(
-      this.checks.map(async (c) => {
+      this.checks.list().map(async (c) => {
         const start = performance.now();
         const critical = c.critical ?? true;
         try {
           const r: ReadinessCheckResult = await c.check();
           return {
             name: c.name,
+            label: resolveOptionalText(c.label),
             critical,
             ok: r.ok,
             message: r.message,
@@ -65,6 +82,7 @@ export class CoreReadinessRegistry {
         } catch (error) {
           return {
             name: c.name,
+            label: resolveOptionalText(c.label),
             critical,
             ok: false,
             error: extractErrorMessage(error, String(error)),
@@ -83,7 +101,7 @@ export class CoreReadinessRegistry {
    * before plugins have had a chance to register their checks.
    */
   isEmpty(): boolean {
-    return this.checks.length === 0;
+    return this.checks.size === 0;
   }
 }
 
@@ -92,12 +110,55 @@ export class CoreReadinessRegistry {
  * we intentionally don't namespace probe names by plugin so operators can read
  * them at a glance, but plugins are encouraged to prefix their own names).
  */
-export function createScopedReadinessRegistry(
-  global: CoreReadinessRegistry,
-): ReadinessRegistry {
+export function createScopedReadinessRegistry({
+  global,
+  owner,
+}: {
+  global: CoreReadinessRegistry;
+  owner: { pluginId: string };
+}): ReadinessRegistry {
   return {
     register(check: ReadinessCheck) {
-      global.register(check);
+      global.register({ check, owner });
     },
   };
+}
+
+/** The time a plugin readiness probe gets before its abort signal fires. */
+export const PLUGIN_READINESS_TIMEOUT_MS = 5000;
+
+/**
+ * Register a plugin's readiness probe (`env.registerReadinessCheck`): the probe
+ * is named `<pluginId>.<name>`, owned by the plugin (so an uninstall removes
+ * it) and gets an abort signal that fires after {@link PLUGIN_READINESS_TIMEOUT_MS}.
+ */
+export function registerPluginReadinessCheck({
+  registry,
+  pluginId,
+  check,
+}: {
+  registry: CoreReadinessRegistry;
+  pluginId: string;
+  check: PluginReadinessCheck;
+}): void {
+  registry.register({
+    owner: { pluginId },
+    check: {
+      name: `${pluginId}.${check.name}`,
+      label: check.label,
+      critical: check.critical,
+      check: async () => {
+        const controller = new AbortController();
+        const timer = setTimeout(
+          () => controller.abort(),
+          PLUGIN_READINESS_TIMEOUT_MS,
+        );
+        try {
+          return await check.check({ signal: controller.signal });
+        } finally {
+          clearTimeout(timer);
+        }
+      },
+    },
+  });
 }

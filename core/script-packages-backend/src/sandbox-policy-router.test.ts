@@ -1,6 +1,7 @@
+import { resolveDefaultSandboxProfile } from "@checkstack/backend-api/sandbox";
 import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
-import { resolveDefaultSandboxProfile, type SafeDatabase } from "@checkstack/backend-api";
+import { type SafeDatabase } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { scriptSandboxAccess } from "@checkstack/script-packages-common";
 import type { SandboxPolicy } from "@checkstack/common";
@@ -25,11 +26,9 @@ function buildRouter(service: SandboxPolicyService) {
   };
   return createScriptPackagesRouter({
     db: {} as unknown as SafeDatabase<typeof schema>,
-    blobStores: { ids: () => [], has: () => false } as never,
+    archives: { findBlob: unused as never },
     logger: { debug() {}, info() {}, warn() {}, error() {} } as never,
     triggerInstall: unused as never,
-    triggerMigration: unused as never,
-    triggerBlobGc: unused as never,
     triggerAudit: unused as never,
     registryToken: {} as never,
     sandboxPolicy: service,

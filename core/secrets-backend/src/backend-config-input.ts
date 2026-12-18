@@ -72,13 +72,13 @@ export function createBackendConfigValidator({
 }: {
   backends: Pick<SecretBackendRegistry, "list">;
 }): ConfigRegistryValidator {
-  const configurable = () => backends.list().filter((backend) => backend.config !== undefined);
+  const configurable = () => backends.list().filter((backend) => backend.connection !== undefined);
   return {
     registry: secretsBackendRegistry,
     schemaOf: ({ typeId }) => {
       const schema: z.ZodType | undefined = configurable().find(
         (backend) => backend.id === typeId,
-      )?.config?.form.schema;
+      )?.connection?.form.schema;
       return schema;
     },
     typeIds: () => configurable().map((backend) => backend.id),

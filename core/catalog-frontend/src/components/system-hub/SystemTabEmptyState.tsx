@@ -1,3 +1,4 @@
+import { resolveText } from "@checkstack/common";
 import React from "react";
 import { Link } from "react-router";
 import type { SystemTabEmptyState as SystemTabEmptyStateModel } from "@checkstack/catalog-common";
@@ -19,18 +20,18 @@ export const SystemTabEmptyState: React.FC<{
   const usable = state?.visible && !state.disabledReason ? state : undefined;
   return (
     <EmptyState
-      title={emptyState.title}
-      description={emptyState.description}
+      title={resolveText(emptyState.title)}
+      description={resolveText(emptyState.description)}
       data-testid="system-tab-empty-state"
       actions={
         action && usable ? (
           usable.href ? (
             <Button asChild size="sm">
-              <Link to={usable.href}>{usable.label}</Link>
+              <Link to={usable.href}>{resolveText(usable.label)}</Link>
             </Button>
           ) : (
             <Button size="sm" onClick={() => onSelectAction(action.id)}>
-              {usable.label}
+              {resolveText(usable.label)}
             </Button>
           )
         ) : undefined

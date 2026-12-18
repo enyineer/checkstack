@@ -4,7 +4,7 @@ import { createOutcomeRegistry } from "./outcome-registry";
 import { assertTargetsReadable, listOutcomeInfos } from "./router-outcomes";
 import { healthOutcome, HEALTH_OUTCOME_ID } from "../dispatch/outcome-test-fixtures";
 import { fakeReader, lookupOf, sampleCatalog } from "./fake-target-providers";
-import type { EventOutcomeSpec } from "./outcome-types";
+import type { EventOutcomeSpec } from "@checkstack/automation-backend-api";
 import { entityKind } from "@checkstack/common";
 
 const incidentOpened: EventOutcomeSpec = {

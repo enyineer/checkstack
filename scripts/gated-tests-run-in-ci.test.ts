@@ -12,7 +12,7 @@
  * There is no exemption list: a lane that cannot run in CI is not a test lane.
  */
 import { describe, expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { Glob, YAML } from "bun";
@@ -40,7 +40,14 @@ function testFiles(): { path: string; source: string }[] {
   ).stdout;
   return listed
     .split("\n")
-    .filter((file) => file.length > 0 && !file.includes("node_modules/"))
+    // A tracked file deleted in the working tree is still listed until the
+    // deletion is committed.
+    .filter(
+      (file) =>
+        file.length > 0 &&
+        !file.includes("node_modules/") &&
+        existsSync(path.join(ROOT, file)),
+    )
     .map((file) => ({ path: file, source: readFileSync(path.join(ROOT, file), "utf8") }));
 }
 

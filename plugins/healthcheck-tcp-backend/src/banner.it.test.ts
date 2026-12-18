@@ -85,11 +85,11 @@ describeItInProcess("TCP strategy + banner collector (real sockets)", () => {
   });
 
   it("records the connect latency on the strategy client", async () => {
-    const connected = await strategy.createClient({
+    const connected = await strategy.createClient({ config: {
       host: "127.0.0.1",
       port: bannerServer.port,
       timeout: 5000,
-    });
+    } });
     try {
       expect(connected.timings?.connectMs).toBeGreaterThanOrEqual(0);
       expect(connected.timings?.connectMs).toBeLessThan(2000);

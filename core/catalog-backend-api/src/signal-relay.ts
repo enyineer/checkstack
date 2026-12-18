@@ -40,8 +40,8 @@ export function withSystemSituationRelay({
   const bySignalId = new Map(relays.map((relay) => [relay.signal.id, relay]));
   return {
     ...signalService,
-    broadcast: async (signal, payload) => {
-      await signalService.broadcast(signal, payload);
+    broadcast: async ({ signal, payload }) => {
+      await signalService.broadcast({ signal, payload });
       const relay = bySignalId.get(signal.id);
       if (!relay) return;
       const parsed = relay.signal.payloadSchema.safeParse(payload);
@@ -50,9 +50,12 @@ export function withSystemSituationRelay({
       await Promise.all(
         systemIds.map(async (systemId) => {
           try {
-            await signalService.broadcast(SYSTEM_SITUATION_CHANGED, {
-              systemId,
-              sourceId: relay.sourceId,
+            await signalService.broadcast({
+              signal: SYSTEM_SITUATION_CHANGED,
+              payload: {
+                systemId,
+                sourceId: relay.sourceId,
+              },
             });
           } catch (error) {
             onError?.(error);
@@ -60,11 +63,8 @@ export function withSystemSituationRelay({
         }),
       );
     },
-    sendToUser: (signal, userId, payload) =>
-      signalService.sendToUser(signal, userId, payload),
-    sendToUsers: (signal, userIds, payload) =>
-      signalService.sendToUsers(signal, userIds, payload),
-    sendToAuthorizedUsers: (signal, userIds, payload, meta, rule) =>
-      signalService.sendToAuthorizedUsers(signal, userIds, payload, meta, rule),
+    sendToUser: (args) => signalService.sendToUser(args),
+    sendToUsers: (args) => signalService.sendToUsers(args),
+    sendToAuthorizedUsers: (args) => signalService.sendToAuthorizedUsers(args),
   };
 }

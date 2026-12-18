@@ -51,7 +51,6 @@ export {
   backendConfigDtoSchema,
   setBackendConfigInputSchema,
   testBackendInputSchema,
-  testBackendResultSchema,
   type SecretsBackendInfo,
   type SecretsBackendConfigValues,
   type BackendConfigDto,
@@ -78,6 +77,8 @@ export {
 export {
   secretsChangedHook,
   secretsChangedPayloadSchema,
+  SECRET_CHANGE_KINDS,
+  type SecretChangeKind,
 } from "./hooks";
 export {
   secretsContract,

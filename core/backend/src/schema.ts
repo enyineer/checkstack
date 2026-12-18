@@ -11,7 +11,9 @@ import {
   integer,
   index,
   uniqueIndex,
+  bigserial,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type { PluginSource } from "@checkstack/common";
 
 // --- Plugin System Schema ---
@@ -222,5 +224,37 @@ export const verificationEvents = pgTable(
       table.createdAt,
     ),
     createdIdx: index("verification_events_created_idx").on(table.createdAt),
+  }),
+);
+
+/**
+ * The platform's transactional hook outbox. An OUTBOX hook (`Hook.outbox`) is
+ * recorded here by `EventBus.emit` (through the emitter's transaction when it
+ * passes `tx`, so the event commits or rolls back with the write) and a relay
+ * hands the rows to the queue with at-least-once retry. One table in `public`
+ * for the whole platform: any plugin's transaction can insert into it.
+ */
+export const hookOutbox = pgTable(
+  "hook_outbox",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    /** The hook's current id (what listeners subscribe to). */
+    hookId: text("hook_id").notNull(),
+    /** The hook's pinned queue name (`Hook.queueId`). */
+    queueId: text("queue_id").notNull(),
+    payload: jsonb("payload").notNull(),
+    /** The event envelope metadata (the acting `actor`). */
+    meta: jsonb("meta").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    /** Lease: a claimed row is invisible to other relays until it expires. */
+    claimedUntil: timestamp("claimed_until"),
+    attempts: integer("attempts").default(0).notNull(),
+    dispatchedAt: timestamp("dispatched_at"),
+    lastError: text("last_error"),
+  },
+  (t) => ({
+    pending: index("hook_outbox_pending_idx")
+      .on(t.id)
+      .where(sql`dispatched_at IS NULL`),
   }),
 );

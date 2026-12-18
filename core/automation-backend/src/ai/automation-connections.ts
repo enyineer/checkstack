@@ -4,7 +4,7 @@ import {
   automationAccess } from "@checkstack/automation-common";
 import { IntegrationApi } from "@checkstack/integration-common";
 import { z } from "zod";
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 /**
  * Gated by the automation read rule, identically to the capability tools. The

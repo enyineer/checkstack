@@ -1,9 +1,6 @@
+import { dbTransactionsCounter, dbQueriesCounter, dbQueryDurationHistogram, dbTransactionDurationHistogram } from "@checkstack/backend-api/host";
 import {
   SafeDatabase,
-  dbTransactionsCounter,
-  dbQueriesCounter,
-  dbQueryDurationHistogram,
-  dbTransactionDurationHistogram,
 } from "@checkstack/backend-api";
 import { sql, entityKind, type SQL } from "drizzle-orm";
 

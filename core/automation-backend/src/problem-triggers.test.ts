@@ -10,7 +10,7 @@ import {
 import { createProblemTriggers, problemTriggerPayloadSchema } from "./problem-triggers";
 import { aiTriageCriticalProblem } from "./problem-templates";
 import { validateTemplateContributions } from "./template-harness";
-import { automationPrimitiveIds } from "./template-ids";
+import { automationPrimitiveIds } from "@checkstack/automation-backend-api";
 
 const payload: ProblemTriggerPayload = {
   event: "opened",
@@ -39,7 +39,7 @@ describe("problem lifecycle triggers", () => {
       "problem_opened",
       "problem_recovered",
       "problem_flapping",
-      "problem_closed",
+      "problem_resolved",
       "problem_escalated",
     ]);
     expect(triggers.map((t) => t.hook?.id)).toEqual(
@@ -47,7 +47,7 @@ describe("problem lifecycle triggers", () => {
     );
     for (const trigger of triggers) {
       expect(trigger.category).toBe("Problems");
-      expect(trigger.contextKey?.(payload)).toBe("p-1");
+      expect(trigger.contextKey?.({ payload })).toBe("p-1");
     }
   });
 
@@ -79,7 +79,7 @@ describe("problem lifecycle triggers", () => {
 
   it("names the qualified trigger ids for other plugins' templates", () => {
     expect(automationPrimitiveIds.problemOpened).toBe("automation.problem_opened");
-    expect(automationPrimitiveIds.problemClosed).toBe("automation.problem_closed");
+    expect(automationPrimitiveIds.problemResolved).toBe("automation.problem_resolved");
   });
 
   it("ships a template that validates against the built-in triggers and actions", async () => {

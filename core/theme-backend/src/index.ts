@@ -7,7 +7,7 @@ import {
   pluginMetadata,
   themeContract,
 } from "@checkstack/theme-common";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { createThemeRouter } from "./router";
@@ -27,7 +27,7 @@ export default createBackendPlugin({
       init: async ({ database, rpc }) => {
         // Create and register the theme router
         const router = createThemeRouter(database);
-        rpc.registerRouter(router, themeContract);
+        rpc.registerRouter({ router, contract: themeContract });
         // Settings > Personal > Appearance: palette + command.findSettings.
         env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { pages: [appearanceSettingsPage] },
@@ -37,8 +37,8 @@ export default createBackendPlugin({
         const db = database;
 
         // Subscribe to user deletion to clean up theme preferences
-        env.onUserDeleted(
-          async ({ userId }) => {
+        env.onUserDeleted({
+          handler: async ({ userId }) => {
             logger.debug(
               `Cleaning up theme preference for deleted user: ${userId}`
             );
@@ -47,6 +47,7 @@ export default createBackendPlugin({
               .where(eq(schema.userThemePreference.userId, userId));
             logger.debug(`Cleaned up theme preference for user: ${userId}`);
           },
+        }
         );
 
         logger.debug("✅ Theme Backend afterPluginsReady complete.");

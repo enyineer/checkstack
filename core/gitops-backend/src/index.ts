@@ -1,10 +1,5 @@
-import {
-  configRegistryValidatorExtensionPoint,
-  createBackendPlugin,
-  createExtensionPoint,
-  coreServices,
-  notificationResourceAccessExtensionPoint,
-} from "@checkstack/backend-api";
+import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
+import { configRegistryValidatorExtensionPoint, createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { createGitopsNotificationAccessResolver } from "./notification-access";
 import type { SafeDatabase } from "@checkstack/backend-api";
@@ -18,42 +13,44 @@ import {
   gitopsKindRegistrySection,
 } from "@checkstack/gitops-common";
 import { resolveRoute } from "@checkstack/common";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
-import type {
-  EntityKindDefinition,
-  EntityKindExtensionDefinition,
-  EntityKindRegistry,
-} from "@checkstack/gitops-common";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
+import {
+  entityKindExtensionPoint,
+  gitopsHooks,
+  gitopsProviderTypeExtensionPoint,
+  type EntityKindDefinition,
+  type EntityKindExtensionDefinition,
+} from "@checkstack/gitops-backend-api";
 import { createEntityKindRegistry } from "./kind-registry";
 import { createGitOpsRouter } from "./router";
 import {
-  createDefaultProviderTypeRegistry,
   createProviderConfigValidator,
-  type GitOpsProviderType,
+  createProviderTypeRegistry,
 } from "./provider-types";
 import { createGitOpsLockService } from "./lock-service";
 import { createSchemasHandler } from "./schemas-handler";
-import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
 import { buildGitopsGuidance } from "./ai/guidance";
 import { createSyncWorker, scheduleExistingProviders } from "./sync/sync-worker";
 import { createSyncLocks } from "./sync/sync-locks";
 import { bindSyncEventListener } from "./sync/provenance-events";
-import { gitopsHooks } from "./hooks";
-import { secretReferenceExtensionPoint } from "@checkstack/secrets-backend";
+import {
+  secretReferenceExtensionPoint,
+} from "@checkstack/secrets-backend-api";
 import { secretsChangedHook } from "@checkstack/secrets-common";
 import {
   createGitOpsSecretReferenceContributor,
 } from "./secret-usage-contributor";
 import { invalidateProvenanceForSecret } from "./secret-invalidation";
 import * as schema from "./schema";
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 import { gitopsTourContribution } from "@checkstack/gitops-common";
 import {
   gitopsProviderTarget,
   gitopsSyncFailingProblem,
   gitopsSyncHealthAlertType,
 } from "@checkstack/gitops-common";
-import { deferProblemKind, problemsExtensionPoint } from "@checkstack/problems-backend";
+import { deferProblemKind, problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import {
   alertTypeToRecord,
   NotificationApi,
@@ -62,45 +59,6 @@ import {
 import { eq } from "drizzle-orm";
 import type { InferClient } from "@checkstack/common";
 import { buildGitopsSyncProblemDispatch, createGitopsSyncProblemReporter } from "./problems";
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Extension Points
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-/**
- * Extension point for the Entity Kind Registry.
- * Plugins use this during their `register()` phase to register entity kinds
- * and spec extensions for the GitOps system.
- *
- * @example
- * ```typescript
- * import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
- *
- * // In your plugin's register() function:
- * const registry = env.getExtensionPoint(entityKindExtensionPoint);
- * registry.register({
- *   apiVersion: "checkstack.io/v1",
- *   kind: "System",
- *   specSchema: z.object({ description: z.string().optional() }),
- *   reconcile: async ({ entity }) => { ... },
- * });
- * ```
- */
-export const entityKindExtensionPoint =
-  createExtensionPoint<EntityKindRegistry>("gitops.entityKind");
-
-/**
- * Extension point for repository provider types. GitHub and GitLab are built
- * in; a plugin adds another host by registering its config form (built with
- * `gitProviderConfigForm` from `@checkstack/gitops-common`) and its scraper.
- */
-export interface GitOpsProviderTypeExtensionPoint {
-  registerProviderType(type: GitOpsProviderType): void;
-}
-
-/** Register a repository provider type (its config form and scraper) with GitOps. */
-export const gitopsProviderTypeExtensionPoint =
-  createExtensionPoint<GitOpsProviderTypeExtensionPoint>("gitops.providerType");
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Plugin Definition
@@ -112,18 +70,23 @@ export default createBackendPlugin({
   register(env) {
     // Create the kind registry
     const kindRegistry = createEntityKindRegistry();
-    const providerTypes = createDefaultProviderTypeRegistry();
-    env.registerExtensionPoint(gitopsProviderTypeExtensionPoint, () => ({
-      registerProviderType(type) {
-        providerTypes.register(type);
+    const providerTypes = createProviderTypeRegistry();
+    env.registerExtensionPoint({
+      ref: gitopsProviderTypeExtensionPoint,
+      create: ({ plugin }) => ({
+      register(type) {
+        providerTypes.register({ type, owner: plugin });
       },
-    }));
+    }),
+    });
     // Register access rules
     env.registerCapabilities(Object.values(gitopsCapabilities));
 
     // Register the Entity Kind Extension Point
     // Other plugins call this to register their entity kinds and extensions
-    env.registerExtensionPoint(entityKindExtensionPoint, ({ plugin }) => ({
+    env.registerExtensionPoint({
+      ref: entityKindExtensionPoint,
+      create: ({ plugin }) => ({
       register<TSpec>(definition: EntityKindDefinition<TSpec>) {
         kindRegistry.register(definition, plugin);
       },
@@ -133,12 +96,13 @@ export default createBackendPlugin({
         kindRegistry.registerKindExtension(definition, plugin);
       },
       registerSpecSchemaDocumentation(params) {
-        kindRegistry.registerSpecSchemaDocumentation(params);
+        kindRegistry.registerSpecSchemaDocumentation(params, plugin);
       },
       registerSpecSchemaDocumentationProvider(provider) {
-        kindRegistry.registerSpecSchemaDocumentationProvider(provider);
+        kindRegistry.registerSpecSchemaDocumentationProvider(provider, plugin);
       },
-    }));
+    }),
+    });
 
     // ─── Problems: "GitOps sync failing" ───────────────────────────────────
     // Every sync run reports its outcome; the problems platform owns the
@@ -147,7 +111,7 @@ export default createBackendPlugin({
     // (it depends on gitops), so the follow target and alert type are
     // registered over RPC.
     let problemNotifications: InferClient<typeof NotificationApi> | undefined;
-    const syncProblems = deferProblemKind(gitopsSyncFailingProblem, {
+    const syncProblems = deferProblemKind({ kind: gitopsSyncFailingProblem,
         notify: async (context) => {
           if (!problemNotifications) {
             throw new Error("Notification client not ready yet; the outbox retries");
@@ -179,7 +143,7 @@ export default createBackendPlugin({
         secrets,
       }) => {
         // Problem kinds are contributed from init (register() only declares).
-        syncProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint), { logger });
+        syncProblems.registerOn({ extensionPoint: env.getExtensionPoint(problemKindExtensionPoint), logger });
         // Providers carry no per-object grants: a person hears about one with
         // the provider read rule, a team channel while a current manager of
         // the team holds it.
@@ -205,9 +169,10 @@ export default createBackendPlugin({
         const db = database as SafeDatabase<typeof schema>;
 
         // The lock every `meta.gitops` procedure is checked against.
-        env.registerService(
-          coreServices.gitopsLock,
-          createGitOpsLockService({ getDb: () => db }),
+        env.registerService({
+          ref: coreServices.gitopsLock,
+          impl: createGitOpsLockService({ getDb: () => db }),
+        }
         );
 
         // Report repository-managed entities that reference secrets to the
@@ -245,12 +210,10 @@ export default createBackendPlugin({
             await syncProblems.deleteForSubject({ providerId });
           },
         });
-        rpc.registerRouter(router, gitopsContract);
+        rpc.registerRouter({ router, contract: gitopsContract });
         // JSON Schemas of the kinds at a stable URL, for editor validation
         // (`/api/gitops/v1/schemas/<Kind>.json`). A plain HTTP route: never versioned.
-        rpc.registerHttpHandler(
-          createSchemasHandler({ kindRegistry }),
-          "/v1/schemas",
+        rpc.registerHttpHandler({ handler: createSchemasHandler({ kindRegistry }), path: "/v1/schemas" }
         );
 
         // Register the "GitOps" and "Kind Registry" navigation commands in the
@@ -293,23 +256,31 @@ export default createBackendPlugin({
         advisoryLock,
       }) => {
         const { resolver: secretResolver } = secrets;
+        for (const taken of kindRegistry.displacedRegistrations()) {
+          logger.warn(
+            `GitOps ${taken.what} "${taken.name}" of third-party plugin '${taken.pluginId}' was removed: first-party plugin '${taken.displacedBy}' claimed the name.`,
+          );
+        }
         // A rotated or deleted secret changes what entities referencing it
         // resolve to: clear their content hash so the next sync re-reconciles.
-        onHook(
-          secretsChangedHook,
-          async ({ name }) => {
+        onHook({
+          hook: secretsChangedHook,
+          listener: async ({ name }) => {
             await invalidateProvenanceForSecret({
               db: database as SafeDatabase<typeof schema>,
               secretName: name,
             });
           },
-          { mode: "work-queue", workerGroup: "gitops-secret-resync" },
-        );
+          options: { mode: "work-queue", workerGroup: "gitops-secret-resync" },
+        });
 
         // Tell subscribers (the system hub) when a sync-history event lands.
         bindSyncEventListener((event) => {
           // `syncEventRecorded` is `bestEffort`: the bus logs a failed delivery.
-          void emitHook(gitopsHooks.syncEventRecorded, event);
+          void emitHook({
+            hook: gitopsHooks.syncEventRecorded,
+            payload: event,
+          });
         });
         const registeredKinds = kindRegistry.getKinds();
         logger.debug(
@@ -348,7 +319,10 @@ export default createBackendPlugin({
             onProviderSynced: async (providerId) => {
               // Best-effort: a provider's own post-sync work (the Backstage team
               // sync) subscribes in work-queue mode.
-              void emitHook(gitopsHooks.providerSyncCompleted, { providerId });
+              void emitHook({
+                hook: gitopsHooks.providerSyncCompleted,
+                payload: { providerId },
+              });
             },
             onSyncOutcome: createGitopsSyncProblemReporter({
               handle: syncProblems,
@@ -374,21 +348,12 @@ export default createBackendPlugin({
   },
 });
 
-export { gitopsHooks } from "./hooks";
-export type { GitOpsProviderType, GitOpsProviderPreviewArgs } from "./provider-types";
 export {
   validateKindDocs,
   type KindDocsProblem,
 } from "./manifest/validate-kind-docs";
+// Test support: contributors' tests build a registry to exercise their kinds.
 export {
   createEntityKindRegistry,
   type InternalEntityKindRegistry,
 } from "./kind-registry";
-
-// Re-export types for consumer plugins
-export type {
-  EntityKindDefinition,
-  EntityKindExtensionDefinition,
-  EntityKindRegistry,
-  ReconcileContext,
-} from "@checkstack/gitops-common";

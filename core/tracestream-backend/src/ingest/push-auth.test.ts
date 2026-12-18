@@ -8,7 +8,7 @@ import {
 import type {
   PushTokenVerifier,
   PushTokenLookupResult,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import type { SourceBinding } from "@checkstack/telemetry-common";
 import { tokenKit } from "../token-crypto";
 import {
@@ -27,16 +27,16 @@ import { applyPushTokenInvalidation } from "./setup";
 function memoryCache(): CachedScope {
   const store = new Map<string, unknown>();
   const provider = {
-    get: async <T>(key: string): Promise<T | undefined> =>
+    get: async <T>({ key }: { key: string }): Promise<T | undefined> =>
       store.get(key) as T | undefined,
-    set: async (key: string, value: unknown) => {
+    set: async ({ key, value }: { key: string; value: unknown; ttlMs?: number }) => {
       store.set(key, value);
     },
-    delete: async (key: string) => {
+    delete: async ({ key }: { key: string }) => {
       store.delete(key);
     },
     deleteByPrefix: async () => 0,
-    has: async (key: string) => store.has(key),
+    has: async ({ key }: { key: string }) => store.has(key),
   };
   return { provider } as unknown as CachedScope;
 }
@@ -225,7 +225,7 @@ describe("applyPushTokenInvalidation", () => {
     });
     // Warm the positive verdict into the shared cache.
     expect((await auth.verify(secret)).ok).toBe(true);
-    expect(await cache.provider.get(ingestTokenCacheKey(tokenHash))).toBeDefined();
+    expect(await cache.provider.get({ key: ingestTokenCacheKey(tokenHash) })).toBeDefined();
 
     // Platform revokes: the row flips to revoked AND the broadcast lands.
     set(tokenHash, {
@@ -246,8 +246,8 @@ describe("applyPushTokenInvalidation", () => {
     });
 
     // Positive key evicted -> re-query hits the now-revoked row.
-    expect(await cache.provider.get(ingestTokenCacheKey(tokenHash))).toBeUndefined();
-    expect(await cache.provider.get(ingestTokenMissKey(tokenHash))).toBeUndefined();
+    expect(await cache.provider.get({ key: ingestTokenCacheKey(tokenHash) })).toBeUndefined();
+    expect(await cache.provider.get({ key: ingestTokenMissKey(tokenHash) })).toBeUndefined();
     expect(await auth.verify(secret)).toEqual({ ok: false, reason: "revoked" });
   });
 });

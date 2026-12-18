@@ -34,11 +34,9 @@ function createMockCatalogClient() {
  */
 function createMockProblems() {
   const notifyFollowers = mock(async (_input: unknown) => ({ notifiedCount: 1 }));
-  const sim = createInMemoryProblems(metricAnomalyProblem, {
-    notify: async (context) => {
+  const sim = createInMemoryProblems({ kind: metricAnomalyProblem, notify: async (context) => {
       await notifyFollowers(buildAnomalyProblemDispatch({ context, mutedUserIds: [] }));
-    },
-  });
+    } });
   const report = mock(sim.handle.report);
   return { problems: { report }, report, notifyFollowers, sim };
 }
@@ -413,7 +411,7 @@ describe("evaluateDrift", () => {
       expect(invalidateAnomalies).toHaveBeenCalledTimes(1);
       expect(signalService.broadcast).toHaveBeenCalledTimes(1);
       const args = signalService.broadcast.mock.calls[0] as unknown[];
-      expect(args[1] as Record<string, unknown>).toMatchObject({
+      expect((args[0] as { payload: Record<string, unknown> }).payload).toMatchObject({
         systemId: baseProps.systemId,
         anomalyId: "drift-1",
         newState: "cleared",

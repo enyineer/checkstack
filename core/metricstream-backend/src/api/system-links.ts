@@ -1,8 +1,16 @@
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import type { SafeDatabase } from "@checkstack/backend-api";
-import { readScopeSql, withScopedTransaction, notFound } from "@checkstack/backend-api";
+import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
+import {
+  emitResourceLifecycle,
+  readScopeSql,
+  withScopedTransaction,
+  notFound,
+} from "@checkstack/backend-api";
 import type { ReadScope } from "@checkstack/common";
-import { METRICSTREAM_SIGNAL_EVENT_TYPES } from "@checkstack/metricstream-common";
+import {
+  METRICSTREAM_SIGNAL_EVENT_TYPES,
+  metricstreamResourceTypes,
+} from "@checkstack/metricstream-common";
 import type {
   ListSystemLinksResult,
   ListStreamsForSystemResult,
@@ -41,11 +49,14 @@ export interface SystemLinkOperations {
    * removed ids need no readability, so a manager is never dead-locked by a link
    * someone else authorized.
    */
-  setSystemLinks(input: {
-    streamId: string;
-    systemIds: string[];
-    assertAddedReadable: AssertAddedSystemsReadable;
-  }): Promise<void>;
+  setSystemLinks(
+    input: {
+      streamId: string;
+      systemIds: string[];
+      assertAddedReadable: AssertAddedSystemsReadable;
+    },
+    options: { emitHook: EmitHookFn },
+  ): Promise<{ changed: boolean }>;
   listStreamsForSystem(input: {
     systemId: string;
     /** The caller's read scope over streams, applied in the query. */
@@ -72,9 +83,12 @@ export interface SystemLinkOperations {
   }): Promise<Map<string, string[]>>;
   /**
    * Drop every link to a deleted catalog system, so a stream is not left
-   * inheriting through a system that no longer exists. Returns the rows removed.
+   * inheriting through a system that no longer exists. Returns the ids of the streams whose links were removed.
    */
-  removeLinksForSystem(input: { systemId: string }): Promise<number>;
+  removeLinksForSystem(
+    input: { systemId: string },
+    options: { emitHook: EmitHookFn },
+  ): Promise<string[]>;
 }
 
 export function createSystemLinkOperations({
@@ -135,13 +149,30 @@ export function createSystemLinkOperations({
       return bySystem;
     },
 
-    async removeLinksForSystem({ systemId }) {
-      const removed = await db
-        .delete(metricStreamSystemLinks)
-        .where(eq(metricStreamSystemLinks.systemId, systemId))
-        .returning({ streamId: metricStreamSystemLinks.streamId });
-      if (removed.length > 0) await announce();
-      return removed.length;
+    async removeLinksForSystem({ systemId }, { emitHook }) {
+      // The delete and the `updated` event of every stream that lost a link are
+      // ONE transaction.
+      const streamIds = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const removed = await tx
+            .delete(metricStreamSystemLinks)
+            .where(eq(metricStreamSystemLinks.systemId, systemId))
+            .returning({ streamId: metricStreamSystemLinks.streamId });
+          const ids = [...new Set(removed.map((row) => row.streamId))];
+          await emitResourceLifecycle({
+            emitHook,
+            event: "updated",
+            resourceType: metricstreamResourceTypes.stream,
+            ids,
+            changedFields: ["systemLinks"],
+            tx,
+          });
+          return ids;
+        },
+      });
+      if (streamIds.length > 0) await announce();
+      return streamIds;
     },
 
     async listSystemLinks({ streamId }) {
@@ -153,7 +184,10 @@ export function createSystemLinkOperations({
       return { systemIds: rows.map((r) => r.systemId) };
     },
 
-    async setSystemLinks({ streamId, systemIds, assertAddedReadable }) {
+    async setSystemLinks(
+      { streamId, systemIds, assertAddedReadable },
+      { emitHook },
+    ) {
       // Existence-check FIRST: NOT_FOUND before any catalog round-trip. The
       // junction has no FK, so an insert against a deleted stream would orphan
       // silently.
@@ -163,7 +197,7 @@ export function createSystemLinkOperations({
         .where(eq(metricStreams.id, streamId))
         .limit(1);
       if (!stream) {
-        throw notFound("Metric stream");
+        throw notFound({ what: "Metric stream" });
       }
 
       // De-dupe (a duplicated id in the request is not an extra system).
@@ -185,17 +219,43 @@ export function createSystemLinkOperations({
 
       // Full replacement (the editor is a picker, not a patch API): clear then
       // re-insert in ONE transaction so a reader never sees a half-applied set.
-      await withScopedTransaction(db, async (tx) => {
-        await tx
-          .delete(metricStreamSystemLinks)
-          .where(eq(metricStreamSystemLinks.streamId, streamId));
-        if (requested.length > 0) {
+      const changed = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          // Re-read the set inside the transaction: the change decision (and so
+          // the lifecycle event) must match what this write actually replaced.
+          const previousRows = await tx
+            .select({ systemId: metricStreamSystemLinks.systemId })
+            .from(metricStreamSystemLinks)
+            .where(eq(metricStreamSystemLinks.streamId, streamId));
+          const previous = new Set(previousRows.map((row) => row.systemId));
           await tx
-            .insert(metricStreamSystemLinks)
-            .values(requested.map((systemId) => ({ streamId, systemId })));
-        }
+            .delete(metricStreamSystemLinks)
+            .where(eq(metricStreamSystemLinks.streamId, streamId));
+          if (requested.length > 0) {
+            await tx
+              .insert(metricStreamSystemLinks)
+              .values(requested.map((systemId) => ({ streamId, systemId })));
+          }
+          const didChange =
+            requested.length !== previous.size ||
+            requested.some((id) => !previous.has(id));
+          // Linked systems are a sub-entity of the stream: an `updated` of it.
+          if (didChange) {
+            await emitResourceLifecycle({
+              emitHook,
+              event: "updated",
+              resourceType: metricstreamResourceTypes.stream,
+              ids: [streamId],
+              changedFields: ["systemLinks"],
+              tx,
+            });
+          }
+          return didChange;
+        },
       });
       await announce();
+      return { changed };
     },
 
     async listStreamsForSystem({ systemId, scope }) {

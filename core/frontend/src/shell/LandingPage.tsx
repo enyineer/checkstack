@@ -83,11 +83,12 @@ function Section({
  * a count where a plugin contributes a cheap one (IaLandingStatSlot).
  */
 export function LandingPage({ node }: { node: IaNodeId }): React.ReactElement {
+  const t = useText();
   const visibleRoutes = useVisibleNavRoutes();
   const title =
     node === IA_SETTINGS.id
-      ? IA_SETTINGS.label
-      : (IA_LEVEL1.find((candidate) => candidate.id === node)?.label ?? node);
+      ? t(IA_SETTINGS.label)
+      : t(IA_LEVEL1.find((candidate) => candidate.id === node)?.label ?? node);
   const sections = landingCards({
     node,
     routes: visibleRoutes,

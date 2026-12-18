@@ -12,29 +12,30 @@ const action = (
   overrides: Partial<ReportedAction> & Pick<ReportedAction, "id">,
 ): ReportedAction => ({
   placement: "menu",
-  priority: 0,
+  order: 0,
+  precedence: 0,
   state: { visible: true, label: overrides.id },
   ...overrides,
 });
 
 describe("pickPrimaryAction", () => {
-  it("picks the highest-priority visible, enabled primary candidate", () => {
+  it("picks the highest-precedence visible, enabled primary candidate", () => {
     const picked = pickPrimaryAction([
-      action({ id: "declare", placement: "primary", priority: 10 }),
-      action({ id: "open-inc", placement: "primary", priority: 20 }),
+      action({ id: "declare", placement: "primary", precedence: 10 }),
+      action({ id: "open-inc", placement: "primary", precedence: 20 }),
       action({
         id: "hidden",
         placement: "primary",
-        priority: 99,
+        precedence: 99,
         state: { visible: false, label: "x" },
       }),
       action({
         id: "disabled",
         placement: "primary",
-        priority: 50,
+        precedence: 50,
         state: { visible: true, label: "x", disabledReason: "no" },
       }),
-      action({ id: "menu-item", priority: 100 }),
+      action({ id: "menu-item", precedence: 100 }),
     ]);
     expect(picked?.id).toBe("open-inc");
   });
@@ -48,13 +49,13 @@ describe("pickPrimaryAction", () => {
 });
 
 describe("buildActionMenu", () => {
-  it("groups visible menu actions respond, monitor, manage, danger by priority", () => {
+  it("groups visible menu actions respond, monitor, manage, danger by order", () => {
     const menu = buildActionMenu([
-      action({ id: "delete", group: "danger", priority: 1 }),
-      action({ id: "edit", priority: 2 }),
-      action({ id: "subscribe", group: "manage", priority: 1 }),
-      action({ id: "declare", group: "respond", priority: 5 }),
-      action({ id: "schedule", group: "respond", priority: 2 }),
+      action({ id: "delete", group: "danger", order: 1 }),
+      action({ id: "edit", order: 2 }),
+      action({ id: "subscribe", group: "manage", order: 1 }),
+      action({ id: "declare", group: "respond", order: 5 }),
+      action({ id: "schedule", group: "respond", order: 2 }),
       action({ id: "add-check", group: "monitor" }),
       action({ id: "invisible", state: { visible: false, label: "x" } }),
       action({ id: "primary-only", placement: "primary" }),
@@ -74,7 +75,7 @@ describe("findEmptyStateAction", () => {
     id: "system-action.add-check",
     metadata: {
       placement: "menu",
-      priority: 10,
+      order: 10,
       useAction: () => ({ visible: true, label: "Add health check" }),
     },
   });

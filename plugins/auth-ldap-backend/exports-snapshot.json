@@ -5,6 +5,7 @@
     ".": {
       "default": "const",
       "ldapConfigV5": "const",
+      "ldapConfigV6": "const",
       "ldapStrategy": "const"
     }
   },

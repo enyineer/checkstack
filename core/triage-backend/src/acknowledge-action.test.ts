@@ -27,12 +27,12 @@ describe("triage.acknowledge action", () => {
   const action = createTriageAcknowledgeAction();
 
   it("validates params", () => {
-    expect(action.paramsSchema.safeParse({ systemIds: [] }).success).toBe(false);
-    expect(action.paramsSchema.safeParse({ systemIds: [""] }).success).toBe(
+    expect(action.params.schema.safeParse({ systemIds: [] }).success).toBe(false);
+    expect(action.params.schema.safeParse({ systemIds: [""] }).success).toBe(
       false,
     );
     expect(
-      action.paramsSchema.safeParse({ systemIds: [SYS_A] }).success,
+      action.params.schema.safeParse({ systemIds: [SYS_A] }).success,
     ).toBe(true);
   });
 

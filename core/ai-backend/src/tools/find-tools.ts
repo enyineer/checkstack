@@ -6,7 +6,7 @@ import {
   type AiTransport,
   type FindToolsInput,
   type FindToolsOutput } from "@checkstack/ai-common";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { rankTools } from "./rank-tools";
 
 /** Registry (provider-safe) name of the discovery tool. */
@@ -44,6 +44,8 @@ export function createFindToolsTool({
       "conversation.",
     effect: "read",
     core: true,
+    // Discovery returns names and runs nothing, so a call may use it.
+    callAssistant: true,
     input: FindToolsInputSchema,
     output: FindToolsOutputSchema,
     requiredAccessRules: [

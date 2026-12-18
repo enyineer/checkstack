@@ -3,12 +3,10 @@ import type { InferClient } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { createMockLogger } from "@checkstack/test-utils-backend";
-import {
-  DEPENDENCY_SIGNAL_SOURCE_ID,
-  type Dependency,
-} from "@checkstack/dependency-common";
+import { type Dependency } from "@checkstack/dependency-common";
 import {
   createDependencyTriageSource,
+  DEPENDENCY_TRIAGE_SOURCE_ID,
   deriveDependencyTriageDrafts,
 } from "./triage-source";
 import { DependencyService } from "./services/dependency-service";
@@ -77,9 +75,9 @@ function build({
 }
 
 describe("dependency triage source", () => {
-  test("exposes the shared source id", () => {
+  test("exposes its qualified source id", () => {
     expect(build({ deps: [], systems: [], health: {} }).sourceId).toBe(
-      DEPENDENCY_SIGNAL_SOURCE_ID,
+      DEPENDENCY_TRIAGE_SOURCE_ID,
     );
   });
 
@@ -107,7 +105,7 @@ describe("dependency triage source", () => {
       systemId: "downstream",
       dedupeKey: "up",
       causedBySystemId: "up",
-      kind: "dependency",
+      kind: "dependency.dependency",
       severity: "error",
     });
     expect(drafts[0].title).toContain("Up");

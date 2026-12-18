@@ -15,6 +15,7 @@
  * dispatch, so the answer is the one dispatch would reach on any pod.
  */
 import { SYSTEM_ACTOR, extractErrorMessage, resolveText } from "@checkstack/common";
+import { selectionIds } from "@checkstack/automation-common";
 import type {
   EntityChanged,
   ExplanationItem,
@@ -32,12 +33,7 @@ import {
   parseOutcomeParams,
 } from "../dispatch/outcome-gate";
 import type { DispatchDeps, LoadedAutomation, OutcomeDispatchDeps } from "../dispatch/types";
-import type {
-  OutcomeAnchor,
-  OutcomeEntityState,
-  RegisteredOutcome,
-  TargetReader,
-} from "../outcomes/outcome-types";
+import type { OutcomeAnchor, OutcomeEntityState, RegisteredOutcome, TargetReader } from "@checkstack/automation-backend-api";
 import { namesById, resolveTarget } from "../outcomes/target-resolver";
 
 /** Most per-member verdicts an aggregate check lists. */
@@ -101,7 +97,7 @@ async function idsSelecting({
   dimension: TargetDimension;
   systemId: string;
 }): Promise<string[] | undefined> {
-  const ids = [...new Set(selection?.[dimension])];
+  const ids = [...new Set(selectionIds({ selection, dimension }))];
   if (ids.length === 0) return undefined;
   const provider = outcomeDeps.targets.getProvider(dimension);
   if (!provider) return [];

@@ -184,7 +184,7 @@ export function createMemoryInteractionStore(): InteractionStore & {
       claims.delete(key);
       return claim && claim.expiresAt > now ? claim.userId : undefined;
     },
-    async createActions({ actionId, params, strategyQualifiedId, recipients, expiresAt }) {
+    async createActions({ actionId, params, paramsVersion, strategyQualifiedId, recipients, expiresAt }) {
       const handles = new Map<string, string>();
       for (const r of recipients) {
         const id = randomUUID();
@@ -192,6 +192,7 @@ export function createMemoryInteractionStore(): InteractionStore & {
           id,
           actionId,
           params,
+          paramsVersion,
           strategyQualifiedId,
           recipientUserId: r.userId,
           expiresAt,

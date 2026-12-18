@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { Navigate, Route, Routes } from "react-router";
 import {
   cleanup,
+  expectNoDuplicateActions,
   mockApi,
   renderPlugin,
   userPersona,
@@ -27,7 +28,6 @@ const jira: IntegrationProviderInfo = {
   qualifiedId: "jira",
   displayName: "Jira",
   ownerPluginId: "integration-jira",
-  hasConnectionSchema: true,
   connectionSchema: { type: "object", properties: {} },
 };
 
@@ -105,6 +105,24 @@ describe("ProviderConnectionsPage: test (operate) vs edit and create (manage)", 
     expect(view.queryAllByLabelText("Edit Prod Jira").length).toBeGreaterThan(0);
     expect(view.queryAllByLabelText("Delete Prod Jira").length).toBeGreaterThan(0);
     expect(view.queryAllByText("New connection").length).toBeGreaterThan(0);
+  });
+});
+
+describe("ProviderConnectionsPage: single create action", () => {
+  it("offers New connection once while no connection exists", async () => {
+    const view = await renderPlugin({
+      ui: connectionsPage,
+      as: userPersona({ rules: [READ, OPERATE, MANAGE] }),
+      apis: [
+        integration({
+          listProviders: async () => [jira],
+          listConnections: async () => [],
+        }),
+      ],
+    });
+    await view.findByText("No connections configured");
+    expect(view.getAllByRole("button", { name: /New connection/ })).toHaveLength(1);
+    expectNoDuplicateActions(view.container);
   });
 });
 

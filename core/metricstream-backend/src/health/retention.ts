@@ -101,104 +101,107 @@ export async function rollupStreamMinuteBuckets({
   batchSize?: number;
 }): Promise<void> {
   for (;;) {
-    const processed = await withScopedTransaction(db, async (tx) => {
-      const rows = await tx
-        .select({
-          seriesId: metricMinuteBuckets.seriesId,
-          bucketStart: metricMinuteBuckets.bucketStart,
-          count: metricMinuteBuckets.count,
-          sum: metricMinuteBuckets.sum,
-          min: metricMinuteBuckets.min,
-          max: metricMinuteBuckets.max,
-          last: metricMinuteBuckets.last,
-          lastTs: metricMinuteBuckets.lastTs,
-          deltaSum: metricMinuteBuckets.deltaSum,
-        })
-        .from(metricMinuteBuckets)
-        .innerJoin(
-          metricSeries,
-          eq(metricSeries.id, metricMinuteBuckets.seriesId),
-        )
-        .where(
-          and(
-            eq(metricSeries.streamId, streamId),
-            lt(metricMinuteBuckets.bucketStart, minuteCutoff),
-          ),
-        )
-        .orderBy(asc(metricMinuteBuckets.bucketStart))
-        .limit(batchSize);
-      if (rows.length === 0) return 0;
+    const processed = await withScopedTransaction({
+      db,
+      run: async (tx) => {
+        const rows = await tx
+          .select({
+            seriesId: metricMinuteBuckets.seriesId,
+            bucketStart: metricMinuteBuckets.bucketStart,
+            count: metricMinuteBuckets.count,
+            sum: metricMinuteBuckets.sum,
+            min: metricMinuteBuckets.min,
+            max: metricMinuteBuckets.max,
+            last: metricMinuteBuckets.last,
+            lastTs: metricMinuteBuckets.lastTs,
+            deltaSum: metricMinuteBuckets.deltaSum,
+          })
+          .from(metricMinuteBuckets)
+          .innerJoin(
+            metricSeries,
+            eq(metricSeries.id, metricMinuteBuckets.seriesId),
+          )
+          .where(
+            and(
+              eq(metricSeries.streamId, streamId),
+              lt(metricMinuteBuckets.bucketStart, minuteCutoff),
+            ),
+          )
+          .orderBy(asc(metricMinuteBuckets.bucketStart))
+          .limit(batchSize);
+        if (rows.length === 0) return 0;
 
-      // Pre-aggregate minute rows that fold into the SAME hourly bucket within
-      // this batch (Postgres rejects an ON CONFLICT proposing two rows with the
-      // same conflict target). Same fold rules as the SQL upsert against
-      // existing hourly rows: count/sum/deltaSum add, min=least, max=greatest,
-      // last=latest-lastTs-wins.
-      const byBucket = new Map<string, HourlyFold>();
-      for (const r of rows) {
-        const hourStart = floorToHour(r.bucketStart);
-        const key = `${r.seriesId} ${hourStart.getTime()}`;
-        const existing = byBucket.get(key);
-        if (!existing) {
-          byBucket.set(key, {
-            seriesId: r.seriesId,
-            bucketStart: hourStart,
-            count: Number(r.count),
-            sum: r.sum,
-            min: r.min,
-            max: r.max,
-            last: r.last,
-            lastTs: r.lastTs,
-            deltaSum: r.deltaSum,
-          });
-          continue;
+        // Pre-aggregate minute rows that fold into the SAME hourly bucket within
+        // this batch (Postgres rejects an ON CONFLICT proposing two rows with the
+        // same conflict target). Same fold rules as the SQL upsert against
+        // existing hourly rows: count/sum/deltaSum add, min=least, max=greatest,
+        // last=latest-lastTs-wins.
+        const byBucket = new Map<string, HourlyFold>();
+        for (const r of rows) {
+          const hourStart = floorToHour(r.bucketStart);
+          const key = `${r.seriesId} ${hourStart.getTime()}`;
+          const existing = byBucket.get(key);
+          if (!existing) {
+            byBucket.set(key, {
+              seriesId: r.seriesId,
+              bucketStart: hourStart,
+              count: Number(r.count),
+              sum: r.sum,
+              min: r.min,
+              max: r.max,
+              last: r.last,
+              lastTs: r.lastTs,
+              deltaSum: r.deltaSum,
+            });
+            continue;
+          }
+          existing.count += Number(r.count);
+          existing.sum += r.sum;
+          existing.min = Math.min(existing.min, r.min);
+          existing.max = Math.max(existing.max, r.max);
+          existing.deltaSum += r.deltaSum;
+          if (r.lastTs >= existing.lastTs) {
+            existing.last = r.last;
+            existing.lastTs = r.lastTs;
+          }
         }
-        existing.count += Number(r.count);
-        existing.sum += r.sum;
-        existing.min = Math.min(existing.min, r.min);
-        existing.max = Math.max(existing.max, r.max);
-        existing.deltaSum += r.deltaSum;
-        if (r.lastTs >= existing.lastTs) {
-          existing.last = r.last;
-          existing.lastTs = r.lastTs;
+
+        for (const part of chunk({
+          items: [...byBucket.values()],
+          size: STORAGE_CHUNK_SIZE,
+        })) {
+          await tx
+            .insert(metricHourlyBuckets)
+            .values(part)
+            .onConflictDoUpdate({
+              target: [
+                metricHourlyBuckets.seriesId,
+                metricHourlyBuckets.bucketStart,
+              ],
+              set: {
+                count: sql`${metricHourlyBuckets.count} + excluded."count"`,
+                sum: sql`${metricHourlyBuckets.sum} + excluded."sum"`,
+                min: sql`least(${metricHourlyBuckets.min}, excluded."min")`,
+                max: sql`greatest(${metricHourlyBuckets.max}, excluded."max")`,
+                deltaSum: sql`${metricHourlyBuckets.deltaSum} + excluded.delta_sum`,
+                last: sql`case when excluded.last_ts >= ${metricHourlyBuckets.lastTs} then excluded."last" else ${metricHourlyBuckets.last} end`,
+                lastTs: sql`greatest(${metricHourlyBuckets.lastTs}, excluded.last_ts)`,
+              },
+            });
         }
-      }
 
-      for (const part of chunk({
-        items: [...byBucket.values()],
-        size: STORAGE_CHUNK_SIZE,
-      })) {
-        await tx
-          .insert(metricHourlyBuckets)
-          .values(part)
-          .onConflictDoUpdate({
-            target: [
-              metricHourlyBuckets.seriesId,
-              metricHourlyBuckets.bucketStart,
-            ],
-            set: {
-              count: sql`${metricHourlyBuckets.count} + excluded."count"`,
-              sum: sql`${metricHourlyBuckets.sum} + excluded."sum"`,
-              min: sql`least(${metricHourlyBuckets.min}, excluded."min")`,
-              max: sql`greatest(${metricHourlyBuckets.max}, excluded."max")`,
-              deltaSum: sql`${metricHourlyBuckets.deltaSum} + excluded.delta_sum`,
-              last: sql`case when excluded.last_ts >= ${metricHourlyBuckets.lastTs} then excluded."last" else ${metricHourlyBuckets.last} end`,
-              lastTs: sql`greatest(${metricHourlyBuckets.lastTs}, excluded.last_ts)`,
-            },
-          });
-      }
-
-      // Delete EXACTLY the folded minute rows by their (seriesId, bucketStart)
-      // pairs, so the batch bound holds even under concurrent writes.
-      for (const part of chunk({ items: rows, size: STORAGE_CHUNK_SIZE })) {
-        await tx.delete(metricMinuteBuckets).where(
-          sql`(${metricMinuteBuckets.seriesId}, ${metricMinuteBuckets.bucketStart}) in (${sql.join(
-            part.map((p) => sql`(${p.seriesId}, ${p.bucketStart})`),
-            sql`, `,
-          )})`,
-        );
-      }
-      return rows.length;
+        // Delete EXACTLY the folded minute rows by their (seriesId, bucketStart)
+        // pairs, so the batch bound holds even under concurrent writes.
+        for (const part of chunk({ items: rows, size: STORAGE_CHUNK_SIZE })) {
+          await tx.delete(metricMinuteBuckets).where(
+            sql`(${metricMinuteBuckets.seriesId}, ${metricMinuteBuckets.bucketStart}) in (${sql.join(
+              part.map((p) => sql`(${p.seriesId}, ${p.bucketStart})`),
+              sql`, `,
+            )})`,
+          );
+        }
+        return rows.length;
+      },
     });
     if (processed < batchSize) break;
   }

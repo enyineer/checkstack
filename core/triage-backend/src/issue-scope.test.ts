@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
-import { createGuestPrincipal, type SystemAccessResolver } from "./gate";
+import { createGuestPrincipal, type SystemAccessResolver } from "@checkstack/triage-backend-api";
 import { issueScopeSystemIds } from "./issue-scope";
 
 /**

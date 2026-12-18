@@ -57,7 +57,7 @@ const setFollow = notificationClient.setFollow.useMutation({
 });
 ```
 
-This mirrors the realtime `foreignSignals` mechanism used by
+This mirrors the realtime `ForeignSignalsSlot` mechanism used by
 `SignalAutoInvalidator` - declare the dependency at the call site.
 
 > [!TIP]
@@ -214,7 +214,7 @@ into each other nor degrade into a blanket invalidation.
 
 ### Foreign signals stay blanket
 
-The cross-plugin `foreignSignals` opt-in (Pillar 2's realtime analogue) is
+The cross-plugin `ForeignSignalsSlot` opt-in (Pillar 2's realtime analogue) is
 always blanket: a foreign subscriber opts into a plugin's reactivity wholesale
 and its own queries are not keyed on the originating plugin's resource ids.
 Resource scoping applies only to the signal's OWNING plugin.

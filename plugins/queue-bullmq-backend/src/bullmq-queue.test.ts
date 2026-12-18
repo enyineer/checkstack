@@ -106,7 +106,10 @@ describe("BullMQQueue worker durability tuning (§15.4)", () => {
 
   it("constructs the Worker with explicit lock/stalled tuning", async () => {
     const queue = new BullMQQueue("test-queue", config);
-    await queue.consume(async () => {}, { consumerGroup: "group-a" });
+    await queue.consume({
+      consumer: async () => {},
+      options: { consumerGroup: "group-a" },
+    });
 
     expect(workerOptionsCalls).toHaveLength(1);
     const opts = workerOptionsCalls[0]!;
@@ -117,10 +120,19 @@ describe("BullMQQueue worker durability tuning (§15.4)", () => {
 
   it("creates one Worker per consumer group (tuning applied each time)", async () => {
     const queue = new BullMQQueue("test-queue", config);
-    await queue.consume(async () => {}, { consumerGroup: "group-a" });
-    await queue.consume(async () => {}, { consumerGroup: "group-b" });
+    await queue.consume({
+      consumer: async () => {},
+      options: { consumerGroup: "group-a" },
+    });
+    await queue.consume({
+      consumer: async () => {},
+      options: { consumerGroup: "group-b" },
+    });
     // Re-consuming an existing group must NOT create a second Worker.
-    await queue.consume(async () => {}, { consumerGroup: "group-a" });
+    await queue.consume({
+      consumer: async () => {},
+      options: { consumerGroup: "group-a" },
+    });
 
     expect(workerOptionsCalls).toHaveLength(2);
     for (const opts of workerOptionsCalls) {
@@ -140,10 +152,10 @@ describe("BullMQQueue recurring startDelay (herd de-clustering)", () => {
     const queue = new BullMQQueue<{ v: number }>("test-queue", config);
 
     const before = Date.now();
-    await queue.scheduleRecurring(
-      { v: 1 },
-      { jobId: "check:a", intervalSeconds: 60, startDelay: 12 },
-    );
+    await queue.scheduleRecurring({
+      data: { v: 1 },
+      options: { jobId: "check:a", intervalSeconds: 60, startDelay: 12 },
+    });
     const after = Date.now();
 
     expect(schedulerCalls).toHaveLength(1);
@@ -159,10 +171,10 @@ describe("BullMQQueue recurring startDelay (herd de-clustering)", () => {
   it("omits startDate when no startDelay is given (unchanged immediate first fire)", async () => {
     const queue = new BullMQQueue<{ v: number }>("test-queue", config);
 
-    await queue.scheduleRecurring(
-      { v: 1 },
-      { jobId: "check:b", intervalSeconds: 30 },
-    );
+    await queue.scheduleRecurring({
+      data: { v: 1 },
+      options: { jobId: "check:b", intervalSeconds: 30 },
+    });
 
     expect(schedulerCalls).toHaveLength(1);
     const { repeat } = schedulerCalls[0]!;
@@ -173,10 +185,10 @@ describe("BullMQQueue recurring startDelay (herd de-clustering)", () => {
   it("does not apply startDelay to a cron schedule", async () => {
     const queue = new BullMQQueue<{ v: number }>("test-queue", config);
 
-    await queue.scheduleRecurring(
-      { v: 1 },
-      { jobId: "check:c", cronPattern: "0 * * * *", startDelay: 12 },
-    );
+    await queue.scheduleRecurring({
+      data: { v: 1 },
+      options: { jobId: "check:c", cronPattern: "0 * * * *", startDelay: 12 },
+    });
 
     expect(schedulerCalls).toHaveLength(1);
     const { repeat } = schedulerCalls[0]!;
@@ -201,12 +213,12 @@ describe("BullMQQueue unrecoverable jobs", () => {
 
   it("turns an UnrecoverableJobError into BullMQ's UnrecoverableError (no retries)", async () => {
     const queue = new BullMQQueue("test-queue", config);
-    await queue.consume(
-      async () => {
-        throw new UnrecoverableJobError("payload does not match");
+    await queue.consume({
+      consumer: async () => {
+        throw new UnrecoverableJobError({ message: "payload does not match" });
       },
-      { consumerGroup: "group-u" },
-    );
+      options: { consumerGroup: "group-u" },
+    });
     const processor = workerProcessors[0]!;
     let thrown: unknown;
     try {
@@ -221,12 +233,12 @@ describe("BullMQQueue unrecoverable jobs", () => {
   it("rethrows any other error unchanged so BullMQ retries it", async () => {
     const queue = new BullMQQueue("test-queue", config);
     const failure = new Error("transient");
-    await queue.consume(
-      async () => {
+    await queue.consume({
+      consumer: async () => {
         throw failure;
       },
-      { consumerGroup: "group-r" },
-    );
+      options: { consumerGroup: "group-r" },
+    });
     const processor = workerProcessors[0]!;
     await expect(processor(fakeJob)).rejects.toBe(failure);
   });

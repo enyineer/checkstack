@@ -1,17 +1,18 @@
+import { decrypt } from "@checkstack/backend-api/host";
 import type {
   Logger,
   SafeDatabase,
   WorkerDefinition,
 } from "@checkstack/backend-api";
 import { SYNC_QUEUE, syncWorker } from "../jobs";
-import { decrypt } from "@checkstack/backend-api";
+
 import type { QueueManager } from "@checkstack/queue-api";
 import type { InternalEntityKindRegistry } from "../kind-registry";
 import type { SecretStore } from "../secret-resolver";
 import * as schema from "../schema";
 import { reconcileProvider } from "./reconciler";
 import type { GitOpsProviderTypeRegistry } from "../provider-types";
-import { resolveProviderConfig } from "../provider-config";
+import { migrateStoredConfig, resolveProviderConfig } from "../provider-config";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { GitopsSyncOutcomeReporter } from "../problems";
@@ -76,7 +77,7 @@ export function createSyncWorker(
   return {
     ...syncWorker,
     payload: SyncJobPayloadSchema,
-    handler: async ({ providerId }) => {
+    handler: async ({ data: { providerId } }) => {
       // One sync per provider at a time, across every pod: a recurring tick and
       // a "Sync now" job (or two pods) must never reconcile one repository
       // concurrently. The sync already running covers this request.
@@ -178,7 +179,14 @@ async function runSyncForProvider(params: {
 
   // The type-specific config (plan v2, decision 3), with its secret fields
   // decrypted for this run only.
-  const config = resolveProviderConfig({ type: providerType, config: provider.config });
+  const config = resolveProviderConfig({
+    type: providerType,
+    config: await migrateStoredConfig({
+      type: providerType,
+      config: provider.config,
+      version: provider.configVersion,
+    }),
+  });
 
   // Decrypt authToken from database (stored encrypted via DynamicForm secret field)
   let authToken: string | undefined;
@@ -224,11 +232,10 @@ export async function scheduleSyncForProvider(params: {
   const queue = queueManager.getQueue<SyncJobPayload>(SYNC_QUEUE);
 
   await queue.scheduleRecurring(
-    { providerId },
-    {
+    { data: { providerId }, options: {
       jobId: `gitops-sync-${providerId}`,
       intervalSeconds: syncIntervalSeconds,
-    },
+    } },
   );
 }
 
@@ -242,7 +249,7 @@ export async function triggerSyncForProvider(params: {
   const { queueManager, providerId } = params;
   const queue = queueManager.getQueue<SyncJobPayload>(SYNC_QUEUE);
 
-  await queue.enqueue({ providerId });
+  await queue.enqueue({ data: { providerId } });
 }
 
 /**
@@ -255,5 +262,5 @@ export async function cancelSyncForProvider(params: {
   const { queueManager, providerId } = params;
   const queue = queueManager.getQueue<SyncJobPayload>(SYNC_QUEUE);
 
-  await queue.cancelRecurring(`gitops-sync-${providerId}`);
+  await queue.cancelRecurring({ jobId: `gitops-sync-${providerId}` });
 }

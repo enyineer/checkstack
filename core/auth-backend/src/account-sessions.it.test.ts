@@ -89,15 +89,15 @@ function makePod(): { pool: Pool; db: Db } {
 function sharedCacheManager(): CacheManager {
   const store = new Map<string, unknown>();
   const provider: CacheProvider = {
-    get: async <T>(key: string) => store.get(key) as T | undefined,
-    set: async (key, value) => {
+    get: async <T>({ key }: { key: string }) => store.get(key) as T | undefined,
+    set: async ({ key, value }) => {
       store.set(key, value);
     },
-    delete: async (key) => {
+    delete: async ({ key }) => {
       store.delete(key);
     },
     deleteByPrefix: async () => 0,
-    has: async (key) => store.has(key),
+    has: async ({ key }) => store.has(key),
   };
   return { getProvider: () => provider } as unknown as CacheManager;
 }

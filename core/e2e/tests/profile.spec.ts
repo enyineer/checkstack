@@ -1,4 +1,5 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { ADMIN_USER } from "./support/auth";
 
 /**
  * Auth: profile, password, and strategy management.
@@ -8,8 +9,9 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * rather than the login gate. The admin's identity is fixed by the onboarding
  * setup: name "E2E Admin", email "e2e-admin@checkstack.local".
  *
- * Runs serially against one shared, fresh DB. The logout test MUST run last
- * because it ends the session for the remainder of the file.
+ * Runs serially against one shared, fresh DB. The logout test signs in its own
+ * session (a fresh context) so it never ends the admin session the rest of the
+ * suite shares.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -181,32 +183,51 @@ test.describe("auth profile, password & strategies", () => {
     await expect(page.getByTestId("sign-in-method-credential")).toBeVisible();
   });
 
-  // MUST be last: signing out ends the session for the rest of the file.
-  test("logging out via the user menu drops the session", async ({ page }) => {
-    await page.goto("/");
+  // Signing out deletes the session ROW. The suite shares ONE admin session (the
+  // storage state every spec loads), so signing out of that session logged the
+  // admin out for every spec still running: the failure showed up minutes later
+  // (once the signed session cookie cache expired) as a sign-in page in an
+  // unrelated, late-starting spec. This test therefore signs in its OWN session
+  // in a fresh context and signs out of that one.
+  test("logging out via the user menu drops the session", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+      baseURL,
+    });
+    try {
+      const signIn = await context.request.post("/api/auth/sign-in/email", {
+        data: { email: ADMIN_USER.email, password: ADMIN_USER.password },
+        headers: { origin: baseURL ?? "" },
+      });
+      expect(signIn.ok(), `sign-in of the logout session: HTTP ${signIn.status()}`).toBeTruthy();
+      const page = await context.newPage();
+      await page.goto("/");
 
-    // The user-menu trigger in the navbar is labelled with the admin's name.
-    const userMenu = page.getByRole("button", { name: ADMIN_NAME });
-    await expect(userMenu).toBeVisible({ timeout: 20_000 });
-    await userMenu.click();
+      // The user-menu trigger in the navbar is labelled with the admin's name.
+      const userMenu = page.getByRole("button", { name: ADMIN_NAME });
+      await expect(userMenu).toBeVisible({ timeout: 20_000 });
+      await userMenu.click();
 
-    // The auth plugin contributes a "Sign out" item to the user menu.
-    const logout = page.getByRole("menuitem", { name: "Sign out" });
-    await expect(logout).toBeVisible();
-    await logout.click();
+      // The auth plugin contributes a "Sign out" item to the user menu.
+      const logout = page.getByRole("menuitem", { name: "Sign out" });
+      await expect(logout).toBeVisible();
+      await logout.click();
 
-    // signOut clears the session in place: the navbar swaps the authenticated
-    // user menu for an anonymous "Sign in" link pointing at the login gate, and
-    // the admin's user-menu trigger disappears. We assert these durable signals
-    // rather than a hard redirect (the dashboard stays mounted).
-    // The top bar's link (Home's guest card offers a second "Sign in").
-    const loginLink = page
-      .getByRole("banner")
-      .getByRole("link", { name: "Sign in" });
-    await expect(loginLink).toBeVisible({ timeout: 20_000 });
-    await expect(loginLink).toHaveAttribute("href", "/auth/login");
-    await expect(
-      page.getByRole("button", { name: ADMIN_NAME }),
-    ).toHaveCount(0);
+      // signOut clears the session in place: the navbar swaps the authenticated
+      // user menu for an anonymous "Sign in" link pointing at the login gate, and
+      // the admin's user-menu trigger disappears. We assert these durable signals
+      // rather than a hard redirect (the dashboard stays mounted).
+      // The top bar's link (Home's guest card offers a second "Sign in").
+      const loginLink = page
+        .getByRole("banner")
+        .getByRole("link", { name: "Sign in" });
+      await expect(loginLink).toBeVisible({ timeout: 20_000 });
+      await expect(loginLink).toHaveAttribute("href", "/auth/login");
+      await expect(
+        page.getByRole("button", { name: ADMIN_NAME }),
+      ).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
   });
 });

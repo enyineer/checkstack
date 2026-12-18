@@ -23,14 +23,14 @@
 import { z } from "zod";
 import type { Logger } from "@checkstack/backend-api";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
-import { entityRef, TargetDimensionSchema } from "@checkstack/automation-common";
-
 import {
-  defineTrigger,
-  type DefinedTriggerOf,
-  type TriggerOutcomeDescriptor,
-} from "../action-types";
-import { makeEntityDrivenTriggerSetup } from "../entity-driven-trigger";
+  entityRef,
+  RUN_SUBJECT_KINDS,
+  TargetDimensionSchema,
+} from "@checkstack/automation-common";
+
+import { defineTrigger, type DefinedTriggerOf, type TriggerOutcomeDescriptor } from "@checkstack/automation-backend-api";
+import { makeEntityDrivenTriggerSetup } from "@checkstack/automation-backend-api";
 import type { ChangeDeriverRegistry } from "../entity/change-derivers";
 import type { TriggerRegistry } from "../trigger-registry";
 import type { CatalogOutcome } from "./outcome-registry";
@@ -57,9 +57,9 @@ export const OutcomeTriggerPayloadSchema = z
     anchor: z
       .object({
         systemIds: z
-          .array(entityRef("catalog.system"))
+          .array(entityRef(RUN_SUBJECT_KINDS.system))
           .describe("The systems the changed instance is about, as the target matched them."),
-        environmentId: entityRef("catalog.environment")
+        environmentId: entityRef(RUN_SUBJECT_KINDS.environment)
           .optional()
           .describe("The instance's environment, for per-environment outcomes."),
       })
@@ -85,6 +85,7 @@ export function outcomeDescriptor(
   return {
     domain: outcome.domain,
     entityKind: outcome.entityKind,
+    noun: outcome.noun === undefined ? undefined : resolveText(outcome.noun),
     shape: outcome.shape,
     targetDimensions: [...outcome.targetDimensions],
     conditionLabel:
@@ -110,7 +111,7 @@ export function outcomeTriggerDefinition(
     icon: outcome.icon,
     payloadSchema: OutcomeTriggerPayloadSchema,
     config: outcome.params,
-    contextKey: (payload) => payload.entity?.id,
+    contextKey: ({ payload }) => payload.entity?.id,
     contextKeyLabel: outcome.entityKind,
     // The anchor is a list; most outcomes anchor an instance to one system.
     providesSubject: outcome.subjectCardinality ?? "one",
@@ -164,6 +165,7 @@ export function compileOutcomes({
     }
     const eventIds = [outcome.qualifiedId];
     changeDerivers.register({
+      owner: { pluginId: outcome.ownerPluginId },
       kind: outcome.entityKind,
       derive:
         outcome.shape === "event"

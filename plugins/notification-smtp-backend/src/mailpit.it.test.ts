@@ -7,6 +7,7 @@
  *
  * Each test uses a unique subject so tests never see each other's mail.
  */
+import { type NotificationPayload } from "@checkstack/notification-backend-api";
 import { afterAll, describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,7 +19,7 @@ import {
   itServices,
   waitFor,
 } from "@checkstack/test-utils-backend";
-import type { Logger, NotificationPayload } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
 
 import { createSmtpStrategy, smtpStrategy } from "./index";
 
@@ -40,6 +41,7 @@ const baseConfig = {
   host: itServices.mailpit.host,
   port: itServices.mailpit.smtpPort,
   secure: false,
+  trustCheckstackCertificates: true,
   fromAddress: "checkstack@example.test",
   fromName: 'Check"stack Alerts',
 };

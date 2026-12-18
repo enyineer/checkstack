@@ -11,10 +11,7 @@ import { entityKind } from "@checkstack/common";
 import { describe, expect, it, mock } from "bun:test";
 import { toJsonSchema } from "@checkstack/backend-api";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
-import type {
-  EntityHandle,
-  EntityMutationOpts,
-} from "@checkstack/automation-backend";
+import type { EntityHandle, EntityMutationOpts } from "@checkstack/automation-backend-api";
 import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 import {
@@ -94,7 +91,7 @@ function makeEntityHandle(): EntityHandle<MaintenanceEntityState> & {
 
 describe("maintenanceArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = maintenanceArtifactType.schema.safeParse({
+    const ok = maintenanceArtifactType.schema.safeValidate({
       maintenanceId: "m-1",
       status: "scheduled",
       systemIds: ["sys-1"],
@@ -356,7 +353,7 @@ describe("maintenance.clear_system", () => {
     // (the engine rejects anything else).
     expect(clearSystem.produces?.id).toBe(clearedWindowsArtifactType.id);
     expect(
-      clearedWindowsArtifactType.schema.safeParse(result.artifact).success,
+      clearedWindowsArtifactType.schema.safeValidate(result.artifact).success,
     ).toBe(true);
     expect(service.closeMock).toHaveBeenCalledTimes(2);
     expect(entityHandle.mutates).toHaveLength(2);

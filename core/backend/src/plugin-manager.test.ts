@@ -33,7 +33,7 @@ describe("PluginManager", () => {
       const testServiceRef = createServiceRef<{ foo: string }>("test.service");
       const testImpl = { foo: "bar" };
 
-      pluginManager.registerService(testServiceRef, testImpl);
+      pluginManager.registerService({ ref: testServiceRef, impl: testImpl });
       const retrieved = await pluginManager.getService(testServiceRef);
 
       expect(retrieved).toBe(testImpl);
@@ -55,14 +55,17 @@ describe("PluginManager", () => {
     const otherContributor = { pluginId: "other" };
 
     it("should bind the handle to the calling plugin", () => {
-      const testEPRef = createExtensionPoint<TestExtensionPoint>("test.ep");
+      const testEPRef = createExtensionPoint<TestExtensionPoint>({ id: "test.ep" });
       const seen: string[] = [];
 
-      pluginManager.registerExtensionPoint(testEPRef, ({ plugin }) => ({
+      pluginManager.registerExtensionPoint({
+        ref: testEPRef,
+        create: ({ plugin }) => ({
         addThing: (name) => {
           seen.push(`${plugin.pluginId}:${name}`);
         },
-      }));
+      }),
+      });
 
       pluginManager
         .getExtensionPoint({ ref: testEPRef, plugin: contributor })
@@ -75,7 +78,7 @@ describe("PluginManager", () => {
     });
 
     it("should buffer calls made before the owner registers and replay them in order", () => {
-      const testEPRef = createExtensionPoint<TestExtensionPoint>("test.ep");
+      const testEPRef = createExtensionPoint<TestExtensionPoint>({ id: "test.ep" });
       const seen: string[] = [];
 
       // 1. A contributor (initialised first) takes its handle and uses it.
@@ -91,11 +94,14 @@ describe("PluginManager", () => {
       expect(seen).toEqual([]);
 
       // 2. The owner registers later: buffered calls are replayed per caller.
-      pluginManager.registerExtensionPoint(testEPRef, ({ plugin }) => ({
+      pluginManager.registerExtensionPoint({
+        ref: testEPRef,
+        create: ({ plugin }) => ({
         addThing: (name) => {
           seen.push(`${plugin.pluginId}:${name}`);
         },
-      }));
+      }),
+      });
       expect(seen).toEqual(["contributor:first", "contributor:second", "other:third"]);
 
       // 3. Later calls on the same handle go straight through.
@@ -104,7 +110,7 @@ describe("PluginManager", () => {
     });
 
     it("should hand the same handle to the same plugin", () => {
-      const testEPRef = createExtensionPoint<TestExtensionPoint>("test.ep");
+      const testEPRef = createExtensionPoint<TestExtensionPoint>({ id: "test.ep" });
       expect(
         pluginManager.getExtensionPoint({ ref: testEPRef, plugin: contributor }),
       ).toBe(
@@ -470,14 +476,10 @@ describe("PluginManager", () => {
       });
 
       // Register mock services since core-services is mocked as no-op
-      pluginManager.registerService(
-        coreServices.queueManager,
-        createMockQueueManager(),
+      pluginManager.registerService({ ref: coreServices.queueManager, impl: createMockQueueManager() }
       );
-      pluginManager.registerService(coreServices.logger, createMockLogger());
-      pluginManager.registerService(
-        coreServices.database,
-        createMockDb() as never,
+      pluginManager.registerService({ ref: coreServices.logger, impl: createMockLogger() });
+      pluginManager.registerService({ ref: coreServices.database, impl: createMockDb() as never }
       );
 
       // Use manual plugin injection with skipDiscovery to avoid loading real plugins
@@ -513,14 +515,10 @@ describe("PluginManager", () => {
           },
         });
 
-      pluginManager.registerService(
-        coreServices.queueManager,
-        createMockQueueManager(),
+      pluginManager.registerService({ ref: coreServices.queueManager, impl: createMockQueueManager() }
       );
-      pluginManager.registerService(coreServices.logger, createMockLogger());
-      pluginManager.registerService(
-        coreServices.database,
-        createMockDb() as never,
+      pluginManager.registerService({ ref: coreServices.logger, impl: createMockLogger() });
+      pluginManager.registerService({ ref: coreServices.database, impl: createMockDb() as never }
       );
 
       await pluginManager.loadPlugins(
@@ -540,21 +538,17 @@ describe("PluginManager", () => {
       } as never;
 
       const registerCoreMocks = () => {
-        pluginManager.registerService(
-          coreServices.queueManager,
-          createMockQueueManager(),
+        pluginManager.registerService({ ref: coreServices.queueManager, impl: createMockQueueManager() }
         );
-        pluginManager.registerService(coreServices.logger, createMockLogger());
-        pluginManager.registerService(
-          coreServices.database,
-          createMockDb() as never,
+        pluginManager.registerService({ ref: coreServices.logger, impl: createMockLogger() });
+        pluginManager.registerService({ ref: coreServices.database, impl: createMockDb() as never }
         );
       };
 
       interface TestPoint {
         add(item: string): void;
       }
-      const testPoint = createExtensionPoint<TestPoint>("test.one-phase");
+      const testPoint = createExtensionPoint<TestPoint>({ id: "test.one-phase" });
 
       it("buffers extension use inside init until the owner is up, in any init order", async () => {
         registerCoreMocks();
@@ -562,9 +556,12 @@ describe("PluginManager", () => {
         const owner = createBackendPlugin({
           metadata: { pluginId: "zz-owner" },
           register(env) {
-            env.registerExtensionPoint(testPoint, ({ plugin }) => ({
+            env.registerExtensionPoint({
+              ref: testPoint,
+              create: ({ plugin }) => ({
               add: (item) => received.push({ item, plugin: plugin.pluginId }),
-            }));
+            }),
+            });
             env.registerInit({ deps: {}, init: async () => {} });
           },
         });

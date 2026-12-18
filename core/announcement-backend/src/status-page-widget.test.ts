@@ -3,7 +3,7 @@ import type { RpcClient } from "@checkstack/backend-api";
 import type {
   WidgetResolveContext,
   WidgetTypeDefinition,
-} from "@checkstack/status-page-backend";
+} from "@checkstack/status-page-backend-api";
 import { registerAnnouncementStatusWidgets } from "./status-page-widget";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 
@@ -30,7 +30,9 @@ function ctxWith(
         getActiveAnnouncements: async () => ({ announcements }),
       }),
     }),
-    cache: async (_key, loader) => loader(),
+    cache: async ({ loader }) => loader(),
+    locale: "en",
+    now: new Date(),
   };
 }
 

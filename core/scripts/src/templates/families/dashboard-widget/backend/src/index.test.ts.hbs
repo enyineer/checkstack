@@ -1,0 +1,18 @@
+import { describe, expect, it } from "bun:test";
+import { dashboardBlockExtensionPoint } from "@checkstack/dashboards-backend-api";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+import { {{localNameCamel}}WidgetSpec } from "{{commonImport}}";
+import plugin from "./index";
+
+describe("{{pluginBaseName}} dashboard widget (backend)", () => {
+  it("registers the widget block through the extension point", async () => {
+    const t = createTestPlugin({ plugin });
+    await t.init();
+    const [contribution] = t.contributionsTo(dashboardBlockExtensionPoint);
+    expect(contribution?.method).toBe("register");
+    expect(contribution?.args[0]).toMatchObject({
+      kind: "widget",
+      widgetId: {{localNameCamel}}WidgetSpec.widgetId,
+    });
+  });
+});

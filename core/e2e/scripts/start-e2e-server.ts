@@ -86,7 +86,11 @@ const backend = Bun.spawn({
     PORT,
     BASE_URL: BASE,
     INTERNAL_URL: BASE,
-    CHECKSTACK_FRONTEND_DIST: path.join(repoRoot, "core", "frontend", "dist"),
+    // An already-set CHECKSTACK_FRONTEND_DIST wins, so a run can serve its own
+    // build without touching (or racing) the shared `core/frontend/dist`.
+    CHECKSTACK_FRONTEND_DIST:
+      process.env.CHECKSTACK_FRONTEND_DIST ??
+      path.join(repoRoot, "core", "frontend", "dist"),
     // CHECKSTACK_DOCS_DIST left unset: backend defaults to the repo docs/dist.
     // No CHECKSTACK_DEV_AUTH: the real auth/session path is exercised.
     // A test instance never reports usage, and pre-answering the choice keeps

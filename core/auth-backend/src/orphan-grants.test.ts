@@ -56,7 +56,7 @@ const logger = () => ({
 });
 
 const resolverOf = (existing: string[]): ExistenceResolver => ({
-  resolveNames: async (ids) =>
+  resolve: async ({ ids }) =>
     new Map(ids.filter((id) => existing.includes(id)).map((id) => [id, `name-${id}`])),
 });
 
@@ -110,7 +110,7 @@ describe("sweepOrphanGrants", () => {
       resolverFor: (type) =>
         type === "a.broken"
           ? {
-              resolveNames: async () => {
+              resolve: async () => {
                 throw new Error("plugin down");
               },
             }
@@ -171,18 +171,18 @@ describe("sweepOrphanGrants", () => {
   it("pages through many objects and resolves each page in one set-based call", async () => {
     const ids = Array.from({ length: 25 }, (_, i) => `id-${String(i).padStart(2, "0")}`);
     const store = fakeStore(ids.map((id) => tuple("incident.incident", id)));
-    const resolveNames = mock(async (batch: string[]) =>
+    const resolve = mock(async ({ ids: batch }: { ids: string[] }) =>
       new Map(batch.filter((id) => id.endsWith("0")).map((id) => [id, id])),
     );
     const result = await sweepOrphanGrants({
       store,
-      resolverFor: () => ({ resolveNames }),
+      resolverFor: () => ({ resolve }),
       logger: logger(),
       now: NOW,
       pageSize: 10,
     });
     // 25 ids in pages of 10, 10, 5: three set-based calls, never one per id.
-    expect(resolveNames).toHaveBeenCalledTimes(3);
+    expect(resolve).toHaveBeenCalledTimes(3);
     expect(result.removedObjects["incident.incident"]).toHaveLength(22);
     expect(store.tuples.map((t) => t.objectId)).toEqual(["id-00", "id-10", "id-20"]);
   });

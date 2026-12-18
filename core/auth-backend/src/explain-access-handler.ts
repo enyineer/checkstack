@@ -1,3 +1,4 @@
+import { type ResourceResolverRegistry } from "@checkstack/backend-api/host";
 import { ORPCError } from "@orpc/server";
 import { eq, inArray } from "drizzle-orm";
 import {
@@ -9,10 +10,9 @@ import {
   type ProcedureWithMeta,
 } from "@checkstack/common";
 import { GUEST_ACCESS_PRESETS } from "@checkstack/auth-common";
-import { notFound } from "@checkstack/backend-api";
+import { notFound, resourceNamesOf } from "@checkstack/backend-api";
 import type {
   AuthUser,
-  ResourceResolverRegistry,
   SafeDatabase,
 } from "@checkstack/backend-api";
 import type {
@@ -219,9 +219,9 @@ export function createExplainAccess({
         };
       }
       case "role": {
-        if (!principal.id) throw notFound("Role id");
+        if (!principal.id) throw notFound({ what: "Role id" });
         const roles = await rolesWithRules({ roleIds: [principal.id] });
-        if (roles.length === 0) throw notFound("Role");
+        if (roles.length === 0) throw notFound({ what: "Role" });
         return {
           type: "role",
           label: `Role ${roles[0]!.name}`,
@@ -230,9 +230,9 @@ export function createExplainAccess({
         };
       }
       case "team": {
-        if (!principal.id) throw notFound("Team id");
+        if (!principal.id) throw notFound({ what: "Team id" });
         const [team] = await teamsByIds({ ids: [principal.id] });
-        if (!team) throw notFound("Team");
+        if (!team) throw notFound({ what: "Team" });
         return {
           type: "team",
           label: `Team ${team.name}`,
@@ -241,13 +241,13 @@ export function createExplainAccess({
         };
       }
       case "user": {
-        if (!principal.id) throw notFound("User id");
+        if (!principal.id) throw notFound({ what: "User id" });
         const [user] = await db
           .select({ id: schema.user.id, name: schema.user.name })
           .from(schema.user)
           .where(eq(schema.user.id, principal.id))
           .limit(1);
-        if (!user) throw notFound("User");
+        if (!user) throw notFound({ what: "User" });
         const [roleRows, teamRows] = await Promise.all([
           db
             .select({ roleId: schema.userRole.roleId })
@@ -266,13 +266,13 @@ export function createExplainAccess({
         };
       }
       case "application": {
-        if (!principal.id) throw notFound("Application id");
+        if (!principal.id) throw notFound({ what: "Application id" });
         const [app] = await db
           .select({ id: schema.application.id, name: schema.application.name })
           .from(schema.application)
           .where(eq(schema.application.id, principal.id))
           .limit(1);
-        if (!app) throw notFound("Application");
+        if (!app) throw notFound({ what: "Application" });
         const [roleRows, teamRows] = await Promise.all([
           db
             .select({ roleId: schema.applicationRole.roleId })
@@ -303,7 +303,7 @@ export function createExplainAccess({
     const resolver = resourceResolverRegistry?.get(objectType);
     if (!resolver || ids.length === 0) return new Map();
     try {
-      return await resolver.resolveNames(ids);
+      return await resourceNamesOf({ resolver, ids });
     } catch {
       return new Map();
     }
@@ -451,7 +451,10 @@ export function createExplainAccess({
       procedure: procedureName,
     });
     if (!procedure) {
-      throw notFound("Procedure", { message: `Unknown procedure "${name}". Use <plugin>.<procedure>, for example incident.resolveIncident.` });
+      throw notFound({
+        what: "Procedure",
+        message: `Unknown procedure "${name}". Use <plugin>.<procedure>, for example incident.resolveIncident.`,
+      });
     }
     const meta = procedure["~orpc"].meta as {
       access?: Array<{ pluginId: string; resource: string; level: AccessLevel; id: string; qualifiedId: string }>;
@@ -528,7 +531,10 @@ export function createExplainAccess({
     if ("capabilityId" in target) {
       const capability = getCapabilities().find((c) => c.id === target.capabilityId);
       if (!capability) {
-        throw notFound("Capability", { message: `Unknown capability "${target.capabilityId}". List them with auth.getCapabilities.` });
+        throw notFound({
+          what: "Capability",
+          message: `Unknown capability "${target.capabilityId}". List them with auth.getCapabilities.`,
+        });
       }
       return explainCapability({
         principal,

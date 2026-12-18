@@ -15,7 +15,7 @@ import {
 import type { SafeDatabase, ScopedQueryRunner } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import {
-  directAnomalyEntityWriter,
+  createDirectAnomalyEntityWriter,
   type AnomalyEntityWriter,
 } from "./anomaly-entity";
 import {
@@ -90,8 +90,12 @@ export class AnomalyService {
      * Routes suppression writes (which flip the `anomaly` entity's `active`)
      * through the entity. Defaults to a plain write.
      */
-    private readonly entityWriter: AnomalyEntityWriter = directAnomalyEntityWriter,
-  ) {}
+    entityWriter?: AnomalyEntityWriter,
+  ) {
+    this.entityWriter = entityWriter ?? createDirectAnomalyEntityWriter({ db });
+  }
+
+  private readonly entityWriter: AnomalyEntityWriter;
 
   /**
    * Ids of the ACTIVE (open, unsuppressed) anomalies on these systems, in one
@@ -523,8 +527,8 @@ export class AnomalyService {
 
     await this.entityWriter.write({
       id: anomalyId,
-      apply: async () => {
-        await this.db
+      apply: async ({ tx }) => {
+        await tx
           .update(schema.anomalies)
           .set({
             suppressedAt: new Date(),
@@ -571,8 +575,8 @@ export class AnomalyService {
 
     await this.entityWriter.write({
       id: anomalyId,
-      apply: async () => {
-        await this.db
+      apply: async ({ tx }) => {
+        await tx
           .update(schema.anomalies)
           .set({
             suppressedAt: null,

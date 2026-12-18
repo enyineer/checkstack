@@ -1,10 +1,11 @@
 import type {
-  EventBus,
   Hook,
   HookEventMeta,
   HookSubscribeOptions,
+  OutboxExecutor,
   HookUnsubscribe,
 } from "@checkstack/backend-api";
+import type { HostEventBus } from "@checkstack/backend-api/host";
 
 /**
  * Builds the `onHook` a plugin receives in `afterPluginsReady`.
@@ -23,7 +24,7 @@ export function createPluginOnHook({
   onSubscribeError,
   track,
 }: {
-  eventBus: Pick<EventBus, "subscribe">;
+  eventBus: Pick<HostEventBus, "subscribe">;
   pluginId: string;
   onSubscribeError: (error: unknown) => void;
   /**
@@ -32,12 +33,16 @@ export function createPluginOnHook({
    */
   track?: (unsubscribe: HookUnsubscribe) => void;
 }) {
-  return <T>(
-    hook: Hook<T>,
-    listener: (payload: T, meta?: HookEventMeta) => Promise<void>,
-    options?: HookSubscribeOptions,
-  ): HookUnsubscribe => {
-    const pending = eventBus.subscribe(pluginId, hook, listener, options);
+  return <T>({
+    hook,
+    listener,
+    options,
+  }: {
+    hook: Hook<T>;
+    listener: (payload: T, meta?: HookEventMeta) => Promise<void>;
+    options?: HookSubscribeOptions;
+  }): HookUnsubscribe => {
+    const pending = eventBus.subscribe({ pluginId, hook, listener, options });
     pending.catch(onSubscribeError);
     const unsubscribeWhenReady: HookUnsubscribe = async () => {
       let unsubscribe: HookUnsubscribe;
@@ -70,7 +75,7 @@ export function buildAfterPluginsReadyContext({
 }: {
   resolvedDeps: Record<string, unknown>;
   initResult: unknown;
-  eventBus: Pick<EventBus, "subscribe" | "emit">;
+  eventBus: Pick<HostEventBus, "subscribe" | "emit">;
   pluginId: string;
   track?: (unsubscribe: HookUnsubscribe) => void;
   onSubscribeError: (error: unknown) => void;
@@ -79,8 +84,16 @@ export function buildAfterPluginsReadyContext({
     ...resolvedDeps,
     initResult,
     onHook: createPluginOnHook({ eventBus, pluginId, track, onSubscribeError }),
-    emitHook: async <T>(hook: Hook<T>, payload: T) => {
-      await eventBus.emit(hook, payload);
+    emitHook: async <T>({
+      hook,
+      payload,
+      tx,
+    }: {
+      hook: Hook<T>;
+      payload: T;
+      tx?: OutboxExecutor;
+    }) => {
+      await eventBus.emit({ hook, payload, ...(tx ? { tx } : {}) });
     },
   };
 }

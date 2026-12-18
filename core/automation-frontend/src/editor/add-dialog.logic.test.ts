@@ -333,8 +333,8 @@ const problemTriggers: TriggerInfo[] = [
     pickerGroup: "outcomes",
   },
   {
-    qualifiedId: "automation.problem_closed",
-    displayName: "Problem closed",
+    qualifiedId: "automation.problem_resolved",
+    displayName: "Problem resolved",
     category: "Problems",
     ownerPluginId: "automation",
     payloadSchema: {},
@@ -360,12 +360,12 @@ describe("triggers listed with the outcomes (problem triggers)", () => {
       "Problems",
     ]);
     const problems = items.filter((item) => item.category === "Problems");
-    expect(problems.map((item) => item.label)).toEqual(["Problem closed", "Problem opened"]);
+    expect(problems.map((item) => item.label)).toEqual(["Problem opened", "Problem resolved"]);
     expect(problems.map((item) => item.payload)).toEqual([
-      { type: "trigger", event: "automation.problem_closed" },
       { type: "trigger", event: "automation.problem_opened" },
+      { type: "trigger", event: "automation.problem_resolved" },
     ]);
-    expect(problems[1]!.facts).toContainEqual({ label: "Runs per", value: "problem" });
+    expect(problems[0]!.facts).toContainEqual({ label: "Runs per", value: "problem" });
   });
 
   it("keeps them out of Advanced: events", () => {

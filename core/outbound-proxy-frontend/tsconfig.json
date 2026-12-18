@@ -11,6 +11,9 @@
       "path": "../outbound-proxy-common"
     },
     {
+      "path": "../secrets-frontend"
+    },
+    {
       "path": "../ui"
     }
   ]

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
 import { createDefaultFilterRegistry } from "@checkstack/template-engine";
 import type { DispatchDeps } from "./dispatch/types";
-import { defineArtifactType, type RegisteredAction } from "./action-types";
+import { defineArtifactType, type RegisteredAction } from "@checkstack/automation-backend-api";
 import { runStepTest } from "./step-test";
 import { createArtifactTypeRegistry } from "./artifact-type-registry";
 

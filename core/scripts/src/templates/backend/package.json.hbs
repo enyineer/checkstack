@@ -11,7 +11,8 @@
   },
   "checkstack": {
     "type": "backend",
-    "engines": "{{hostEngines}}"{{#if bundledPackages.length}},
+    "engines": "{{hostEngines}}",
+    "apiVersion": {{apiVersion}}{{#if bundledPackages.length}},
     "bundle": {{{json bundledPackages}}}{{/if}}
   },
   "scripts": {

@@ -34,8 +34,8 @@ export async function removeSystemAnomalyData({
   for (const { id } of anomalyRows) {
     await entityWriter.remove({
       id,
-      apply: async () => {
-        await db.delete(schema.anomalies).where(eq(schema.anomalies.id, id));
+      apply: async ({ tx }) => {
+        await tx.delete(schema.anomalies).where(eq(schema.anomalies.id, id));
       },
     });
   }

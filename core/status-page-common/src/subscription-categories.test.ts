@@ -1,53 +1,47 @@
-import { describe, test, expect } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import {
-  sourcePluginIdToCategory,
   clampSubscriptionCategories,
   clampSubscriptionSystemIds,
-  SUBSCRIPTION_CATEGORIES,
-  DEFAULT_SUBSCRIPTION_CATEGORIES,
+  defaultSubscriptionCategories,
+  type SubscriptionCategoryDescriptor,
 } from "./subscription-categories";
 
-describe("sourcePluginIdToCategory", () => {
-  test("maps the three known source plugins to their categories", () => {
-    expect(sourcePluginIdToCategory("incident")).toBe("incident");
-    expect(sourcePluginIdToCategory("maintenance")).toBe("maintenance");
-    // The healthcheck plugin id maps to the user-facing "health" category.
-    expect(sourcePluginIdToCategory("healthcheck")).toBe("health");
-  });
+const available: SubscriptionCategoryDescriptor[] = [
+  { id: "incident.incident", label: "Incidents", defaultEnabled: true },
+  { id: "maintenance.maintenance", label: "Maintenance", defaultEnabled: true },
+  { id: "healthcheck.health", label: "Health", defaultEnabled: false },
+];
 
-  test("returns null for any unknown / uncategorized source", () => {
-    expect(sourcePluginIdToCategory("anomaly")).toBeNull();
-    expect(sourcePluginIdToCategory("")).toBeNull();
-    expect(sourcePluginIdToCategory("statuspage")).toBeNull();
-  });
-
-  test("category constants are internally consistent", () => {
-    expect(SUBSCRIPTION_CATEGORIES).toEqual(["incident", "maintenance", "health"]);
-    // Defaults are a subset of the full set and exclude the noisy health category.
-    for (const c of DEFAULT_SUBSCRIPTION_CATEGORIES) {
-      expect(SUBSCRIPTION_CATEGORIES).toContain(c);
-    }
-    expect(DEFAULT_SUBSCRIPTION_CATEGORIES).not.toContain("health");
+describe("defaultSubscriptionCategories", () => {
+  test("lists only the default-enabled categories", () => {
+    expect(defaultSubscriptionCategories({ available })).toEqual([
+      "incident.incident",
+      "maintenance.maintenance",
+    ]);
   });
 });
 
 describe("clampSubscriptionCategories", () => {
   test("keeps valid categories, dropping unknowns and duplicates", () => {
     expect(
-      clampSubscriptionCategories(["incident", "bogus", "incident", "health"]),
-    ).toEqual(["incident", "health"]);
+      clampSubscriptionCategories({
+        raw: ["incident.incident", "bogus.x", "incident.incident", "healthcheck.health"],
+        available,
+      }),
+    ).toEqual(["incident.incident", "healthcheck.health"]);
+  });
+
+  test("drops the pre-qualification ids", () => {
+    expect(
+      clampSubscriptionCategories({ raw: ["incident"], available }),
+    ).toEqual(defaultSubscriptionCategories({ available }));
   });
 
   test("falls back to defaults when nothing valid is supplied", () => {
-    expect(clampSubscriptionCategories(undefined)).toEqual([
-      ...DEFAULT_SUBSCRIPTION_CATEGORIES,
-    ]);
-    expect(clampSubscriptionCategories([])).toEqual([
-      ...DEFAULT_SUBSCRIPTION_CATEGORIES,
-    ]);
-    expect(clampSubscriptionCategories(["nope", "nada"])).toEqual([
-      ...DEFAULT_SUBSCRIPTION_CATEGORIES,
-    ]);
+    const defaults = defaultSubscriptionCategories({ available });
+    expect(clampSubscriptionCategories({ raw: undefined, available })).toEqual(defaults);
+    expect(clampSubscriptionCategories({ raw: [], available })).toEqual(defaults);
+    expect(clampSubscriptionCategories({ raw: ["nope.x"], available })).toEqual(defaults);
   });
 });
 

@@ -18,7 +18,6 @@
 "@checkstack/satellite": patch
 "@checkstack/satellite-frontend": patch
 "@checkstack/script-packages-frontend": patch
-"@checkstack/script-packages-store-postgres": patch
 "@checkstack/secrets-backend": patch
 "@checkstack/secrets-backend-local": patch
 "@checkstack/secrets-backend-vault": patch

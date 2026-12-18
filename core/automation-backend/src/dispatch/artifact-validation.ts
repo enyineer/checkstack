@@ -41,10 +41,9 @@ export function checkProducedArtifact({
       error: `Action "${actionId}" produces artifact type "${artifactType}", which is not registered. The owning plugin must register it through automationArtifactTypeExtensionPoint.`,
     };
   }
-  // A plain zod object schema (not a `Versioned`): artifacts are produced
-  // fresh by the action, never migrated from a stored version.
-  const { schema } = registered;
-  const parsed = schema.safeParse(data);
+  // Produced fresh by the action at the type's CURRENT version, so it is
+  // validated against the current schema (no migration).
+  const parsed = registered.schema.safeValidate(data);
   if (!parsed.success) {
     const issues = parsed.error.issues
       .map((issue) => {

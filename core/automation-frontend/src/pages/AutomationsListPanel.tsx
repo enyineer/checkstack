@@ -44,6 +44,7 @@ import {
   cn,
   Button,
   QueryBoundary,
+  ClickableCard,
 } from "@checkstack/ui";
 import {
   readSystemFilter,
@@ -55,6 +56,7 @@ import { formatDistanceToNow } from "date-fns";
 import {
   filterAutomationsByQuery,
   groupAutomations,
+  nextFoldedGroups,
 } from "./automation-grouping";
 
 /**
@@ -248,8 +250,25 @@ const AutomationListContent: React.FC = () => {
     () => groupAutomations({ automations: matchedAutomations }),
     [matchedAutomations],
   );
-  // All sections expanded by default so nothing is hidden on first load.
+  // Every section starts expanded; the sections the USER folded are kept by
+  // key, independent of the data: a refetch or a filter change that rebuilds
+  // the group list never reopens a folded section, and a section that newly
+  // appears starts expanded.
   const allGroupKeys = React.useMemo(() => groups.map((g) => g.key), [groups]);
+  const [foldedGroups, setFoldedGroups] = React.useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const openGroups = React.useMemo(
+    () => allGroupKeys.filter((key) => !foldedGroups.has(key)),
+    [allGroupKeys, foldedGroups],
+  );
+  const onOpenGroupsChange = React.useCallback(
+    (open: string[]) =>
+      setFoldedGroups((previous) =>
+        nextFoldedGroups({ folded: previous, groupKeys: allGroupKeys, open }),
+      ),
+    [allGroupKeys],
+  );
 
   const columns: DataTableColumn<Automation>[] = [
     {
@@ -268,7 +287,7 @@ const AutomationListContent: React.FC = () => {
             )}
             aria-hidden
           />
-          <div onClick={(e) => e.stopPropagation()}>
+          <div>
             {canAccess(automation.id) ? (
               <Toggle
                 checked={automation.status === "enabled"}
@@ -379,39 +398,40 @@ const AutomationListContent: React.FC = () => {
       width: "6rem",
       headClassName: "text-right",
       cellClassName: "text-right",
+      // The row opens the automation; the DataTable leaves clicks on these
+      // controls (own-control guard) alone, so no stopPropagation wrapper.
       cell: (automation) => (
-        <div onClick={(e) => e.stopPropagation()}>
-          <RowActions>
+        <RowActions>
+          <RowAction
+            icon={History}
+            label="View runs"
+            onClick={() =>
+              navigate(
+                resolveRoute(automationRoutes.routes.runs, {
+                  automationId: automation.id,
+                }),
+              )
+            }
+          />
+          {canAccess(automation.id) && (
             <RowAction
-              icon={History}
-              label="View runs"
-              onClick={() =>
-                navigate(
-                  resolveRoute(automationRoutes.routes.runs, {
-                    automationId: automation.id,
-                  }),
-                )
-              }
+              icon={Trash}
+              label="Delete automation"
+              tone="destructive"
+              onClick={() => void requestDelete(automation.id)}
             />
-            {canAccess(automation.id) && (
-              <RowAction
-                icon={Trash}
-                label="Delete automation"
-                tone="destructive"
-                onClick={() => void requestDelete(automation.id)}
-              />
-            )}
-          </RowActions>
-        </div>
+          )}
+        </RowActions>
       ),
     },
   ];
 
   const renderMobileCard = (automation: Automation) => (
-    <div
+    <ClickableCard
       key={automation.id}
-      className="group relative cursor-pointer overflow-hidden rounded-md border border-border bg-surface p-4 hover:border-border-strong"
-      onClick={() =>
+      label={`Open ${automation.name}`}
+      className="group relative overflow-hidden rounded-md border border-border bg-surface p-4 hover:border-border-strong"
+      onActivate={() =>
         navigate(
           resolveRoute(automationRoutes.routes.edit, {
             automationId: automation.id,
@@ -438,7 +458,7 @@ const AutomationListContent: React.FC = () => {
             </span>
           )}
         </div>
-        <div onClick={(e) => e.stopPropagation()}>
+        <div>
           {canAccess(automation.id) ? (
             <Toggle
               checked={automation.status === "enabled"}
@@ -494,7 +514,7 @@ const AutomationListContent: React.FC = () => {
           addSuffix: true,
         })}
       </div>
-      <div onClick={(e) => e.stopPropagation()} className="mt-3 pl-2">
+      <div className="mt-3 pl-2">
         <RowActions>
           <RowAction
             icon={History}
@@ -517,7 +537,7 @@ const AutomationListContent: React.FC = () => {
           )}
         </RowActions>
       </div>
-    </div>
+    </ClickableCard>
   );
 
   return (
@@ -575,11 +595,9 @@ const AutomationListContent: React.FC = () => {
             isEmpty={(data) => data.items.length === 0}
           >
             {() => (<Accordion
-              // Re-key on the group set so newly-appearing sections (after a
-              // status-filter change) start expanded rather than collapsed.
-              key={allGroupKeys.join("|")}
               type="multiple"
-              defaultValue={allGroupKeys}
+              value={openGroups}
+              onValueChange={onOpenGroupsChange}
               className="w-full"
             >
               {groups.map((group) => (

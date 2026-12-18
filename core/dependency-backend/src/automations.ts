@@ -6,51 +6,38 @@
  * Actions wrap `DependencyService.createDependency` / `deleteDependency`
  * so operators can build / remove edges from automation flows.
  *
- * The plan also mentions a `dependency.impact_propagated` trigger.
- * That event isn't emitted today — propagation runs synchronously
- * inside `evaluateAndNotifyDownstream`. Adding a hook there is a
- * separate change because it requires deciding what payload to pass
- * (which downstream systems were re-evaluated, what their new status
- * is, whether to deduplicate). Tracked as a follow-up in the plan;
- * not included in this chunk.
+ * The `dependency.impact_propagated` trigger (its trigger id stays persisted
+ * as-is) is sourced from `dependencyHooks.impactPropagated` (hook id
+ * `dependency.impact.propagated`), declared in `@checkstack/dependency-common`.
  *
  * Mutation actions emit their hook themselves (via the `emitHook`
  * factory dep) so downstream automations / caches react the same way
  * they do when the mutation comes in via RPC.
  */
-import { defineArtifactType, entityRef } from "@checkstack/automation-backend";
+import { defineArtifactType, entityRef } from "@checkstack/automation-backend-api";
 import { z } from "zod";
 import {
   configBoolean,
   configString,
   Versioned,
   withConfigMeta,
-  type Hook,
+  type EmitHookFn,
 } from "@checkstack/backend-api";
 import {
   catalogResourceTypes,
   CatalogApi,
 } from "@checkstack/catalog-common";
-import type {
-  DefinedAction,
-  DefinedTrigger,
-} from "@checkstack/automation-backend";
-import {
-  defineAction,
-  defineTrigger,
-  dryRunPlan,
-  dryRunProblems,
-  defineEntityTrigger,
-} from "@checkstack/automation-backend";
+import type { DefinedAction, DefinedTrigger } from "@checkstack/automation-backend-api";
+import { defineAction, defineTrigger, dryRunPlan, dryRunProblems, defineEntityTrigger } from "@checkstack/automation-backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   dependencyResourceTypes,
   DerivedStateSchema,
   IMPACT_TYPE_LABELS,
   ImpactTypeSchema,
+  dependencyHooks,
 } from "@checkstack/dependency-common";
 
-import { dependencyHooks } from "./hooks";
 import type { DependencyService } from "./services/dependency-service";
 import type { DependencyLifecycle } from "./services/dependency-lifecycle";
 import {
@@ -108,7 +95,7 @@ export const dependencyCreatedTrigger = defineEntityTrigger({
   icon: "Network",
   payloadSchema: dependencyCreatedPayloadSchema,
   toPayload: dependencyChangeToPayload,
-  contextKey: (p) => p.dependencyId,
+  contextKey: ({ payload: p }) => p.dependencyId,
   when: (changed) => changed.prev === null && changed.next !== null,
 });
 
@@ -122,7 +109,7 @@ export const dependencyUpdatedTrigger = defineEntityTrigger({
   icon: "Network",
   payloadSchema: dependencyUpdatedPayloadSchema,
   toPayload: dependencyChangeToPayload,
-  contextKey: (p) => p.dependencyId,
+  contextKey: ({ payload: p }) => p.dependencyId,
   when: (changed) => changed.prev !== null && changed.next !== null,
 });
 
@@ -135,7 +122,7 @@ export const dependencyDeletedTrigger = defineEntityTrigger({
   icon: "Network",
   payloadSchema: dependencyDeletedPayloadSchema,
   toPayload: dependencyChangeToPayload,
-  contextKey: (p) => p.dependencyId,
+  contextKey: ({ payload: p }) => p.dependencyId,
   when: (changed) => changed.next === null,
 });
 
@@ -148,7 +135,7 @@ export const dependencyImpactPropagatedTrigger = defineTrigger({
   icon: "Network",
   payloadSchema: dependencyImpactPropagatedPayloadSchema,
   hook: dependencyHooks.impactPropagated,
-  contextKey: (p) => p.sourceSystemId,
+  contextKey: ({ payload: p }) => p.sourceSystemId,
 });
 
 /** The triggers the `dependency-edge` entity fires, in declaration order. */
@@ -166,16 +153,18 @@ export const dependencyTriggers: DefinedTrigger[] = [
 // ─── Action configs ────────────────────────────────────────────────────
 
 const impactTypeSchema = withConfigMeta(
-  ImpactTypeSchema.describe(
+  {
+    schema: ImpactTypeSchema.describe(
     "How the target is affected when the source is affected — `critical` propagates the upstream's status (degraded → degraded, down → down), `degraded` always pulls the downstream to degraded, `informational` warns only.",
   ),
-  {
-    "x-enum-labels": IMPACT_TYPE_LABELS,
-    "x-help": {
-      summary: "How much a problem upstream changes the target's shown status.",
-      details:
-        "Pick critical only for a hard dependency the target cannot work without. informational is a safe start: it adds a warning without changing any status.",
-      example: "degraded",
+    meta: {
+      "x-enum-labels": IMPACT_TYPE_LABELS,
+      "x-help": {
+        summary: "How much a problem upstream changes the target's shown status.",
+        details:
+          "Pick critical only for a hard dependency the target cannot work without. informational is a safe start: it adds a warning without changing any status.",
+        example: "degraded",
+      },
     },
   },
 );
@@ -268,7 +257,7 @@ export interface DependencyActionDeps {
     DependencyService,
     "getDependencies" | "detectCycle" | "getDependencyById"
   >;
-  emitHook: <T>(hook: Hook<T>, payload: T) => Promise<void>;
+  emitHook: EmitHookFn;
   /**
    * The SAME write path the RPC router and GitOps use, so an automation's
    * edge change fires the same triggers, signals and grant release.

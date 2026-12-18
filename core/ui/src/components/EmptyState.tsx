@@ -1,6 +1,7 @@
 import React from "react";
 import { Card, CardContent } from "./Card";
 import { cn } from "../utils";
+import { CreateActionOwnerContext } from "./createActionOwner";
 import { useFindabilityPageEvent } from "@checkstack/frontend-api";
 import {
   DEFAULT_STATE_FOOTPRINT,
@@ -24,6 +25,14 @@ interface EmptyStateProps extends React.HTMLAttributes<HTMLDivElement> {
    */
   actions?: React.ReactNode;
   /**
+   * This empty state carries the page's "Create X" call to action: the
+   * enclosing `PageLayout` hides its header `createAction` while this is
+   * mounted, so the action is offered once. Set it when `actions` contains
+   * the same create action the header has. {@link ListEmptyState} sets it
+   * for you whenever it has `actions`.
+   */
+  ownsCreateAction?: boolean;
+  /**
    * Vertical footprint for the simple (non-coaching) layout. Defaults to
    * `panel` so it matches {@link ErrorState} and the `panel`/`chart` Skeleton
    * variants - swapping loading/empty/error causes no layout shift. Ignored in
@@ -38,10 +47,19 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   icon,
   steps,
   actions,
+  ownsCreateAction = false,
   footprint = DEFAULT_STATE_FOOTPRINT,
   className,
   ...props
 }) => {
+  const owner = React.useContext(CreateActionOwnerContext);
+  const claims = ownsCreateAction && !!actions;
+  // Layout effect: the header action is gone before the first paint, so the
+  // two never show together, not even for a frame.
+  React.useLayoutEffect(
+    () => (claims ? owner?.claim() : undefined),
+    [claims, owner],
+  );
   const isCoaching = (steps && steps.length > 0) || !!actions;
   // A dead end only if the user then leaves quickly (findability telemetry,
   // admin opt-in; a no-op while it is off).

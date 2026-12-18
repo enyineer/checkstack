@@ -3,8 +3,6 @@ export {
   // Provider info
   IntegrationProviderInfoSchema,
   type IntegrationProviderInfo,
-  TestConnectionResultSchema,
-  type TestConnectionResult,
   // Connection management
   ProviderConnectionSchema,
   type ProviderConnection,

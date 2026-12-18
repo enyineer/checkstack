@@ -3,7 +3,6 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "CatalogPluginSource": "type",
       "CompatibilityIssue": "type",
       "GithubPluginSource": "type",
       "InstallEvent": "type",
@@ -11,6 +10,7 @@
       "InstallEventPhase": "type",
       "InstallEventStatus": "type",
       "InstallPreview": "type",
+      "InstallSource": "type",
       "InstalledPlugin": "type",
       "NpmPluginSource": "type",
       "PluginManagerApi": "const",
@@ -24,6 +24,7 @@
       "installEventStatusEnum": "const",
       "installEventStatusToKind": "function",
       "installPreviewSchema": "const",
+      "installSourceSchema": "const",
       "installedPluginSchema": "const",
       "pluginManagerAccess": "const",
       "pluginManagerContract": "const",

@@ -1,0 +1,34 @@
+import { Versioned } from "@checkstack/backend-api";
+import { defineWidgetType } from "@checkstack/status-page-backend-api";
+import {
+  WIDGET_ID,
+  {{localNamePascal}}WidgetConfigSchema,
+  {{localNamePascal}}WidgetDtoSchema,
+} from "{{scoped pluginBaseName}}-common";
+
+/**
+ * The widget type. It binds to no catalog resource (`binding: "none"`, empty
+ * `boundResources`). `resolvePublic` runs as a TRUSTED principal for ANONYMOUS
+ * visitors: it must emit only the public-safe fields of the DTO. Reach other
+ * plugins' data through `ctx.rpcClient`, and cache expensive reads with
+ * `ctx.cache`.
+ */
+export const {{localNameCamel}}Widget = defineWidgetType({
+  id: WIDGET_ID,
+  label: "{{localTitle}}",
+  description: "A headline with a message for visitors of the status page.",
+  category: "Content",
+  binding: "none",
+  // The renderer ships in this plugin's FRONTEND package: the minimal public
+  // bundle of a custom domain loads no plugins, so it must be told which remote draws this block.
+  rendererRemote: "{{scoped pluginBaseName}}-frontend",
+  config: new Versioned({
+    version: 1,
+    schema: {{localNamePascal}}WidgetConfigSchema,
+  }),
+  dtoSchema: {{localNamePascal}}WidgetDtoSchema,
+  boundResources: () => [],
+  async resolvePublic({ config }) {
+    return { headline: config.headline, message: config.message };
+  },
+});

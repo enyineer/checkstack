@@ -89,7 +89,8 @@
                     "muted",
                     "unmuted",
                     "linked",
-                    "unlinked"
+                    "unlinked",
+                    "responder"
                   ],
                   "type": "string"
                 }
@@ -158,7 +159,38 @@
             "type": "string"
           },
           "icon": {
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "svg": {
+                    "maxLength": 16384,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "svg"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "url": {
+                    "maxLength": 2048,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "type": "object"
+              }
+            ]
           },
           "id": {
             "type": "string"
@@ -291,7 +323,38 @@
                   "type": "string"
                 },
                 "icon": {
-                  "type": "string"
+                  "anyOf": [
+                    {
+                      "maxLength": 100,
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "svg": {
+                          "maxLength": 16384,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "svg"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "url": {
+                          "maxLength": 2048,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "url"
+                      ],
+                      "type": "object"
+                    }
+                  ]
                 },
                 "id": {
                   "type": "string"
@@ -315,6 +378,18 @@
                     {
                       "type": "null"
                     }
+                  ]
+                },
+                "responderName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "responderUserId": {
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "severity": {
@@ -385,6 +460,18 @@
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
+          },
+          "responderName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "responderUserId": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "severity": {
             "enum": [
@@ -607,7 +694,38 @@
                   "type": "string"
                 },
                 "icon": {
-                  "type": "string"
+                  "anyOf": [
+                    {
+                      "maxLength": 100,
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "svg": {
+                          "maxLength": 16384,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "svg"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "url": {
+                          "maxLength": 2048,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "url"
+                      ],
+                      "type": "object"
+                    }
+                  ]
                 },
                 "id": {
                   "type": "string"
@@ -631,6 +749,18 @@
                     {
                       "type": "null"
                     }
+                  ]
+                },
+                "responderName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "responderUserId": {
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "severity": {
@@ -717,7 +847,38 @@
               "type": "string"
             },
             "icon": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "svg": {
+                      "maxLength": 16384,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "svg"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "url": {
+                      "maxLength": 2048,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ],
+                  "type": "object"
+                }
+              ]
             },
             "kindId": {
               "type": "string"
@@ -866,7 +1027,38 @@
                   "type": "string"
                 },
                 "icon": {
-                  "type": "string"
+                  "anyOf": [
+                    {
+                      "maxLength": 100,
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "svg": {
+                          "maxLength": 16384,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "svg"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "url": {
+                          "maxLength": 2048,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "url"
+                      ],
+                      "type": "object"
+                    }
+                  ]
                 },
                 "id": {
                   "type": "string"
@@ -890,6 +1082,18 @@
                     {
                       "type": "null"
                     }
+                  ]
+                },
+                "responderName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "responderUserId": {
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "severity": {
@@ -1027,6 +1231,62 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      }
+    },
+    "setProblemResponder": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "onlyIfUnset": {
+            "type": "boolean"
+          },
+          "userId": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "userId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "responderUserId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "set",
+              "cleared",
+              "unchanged"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "responderUserId"
         ],
         "type": "object"
       }

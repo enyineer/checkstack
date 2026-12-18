@@ -1,8 +1,11 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
-  z,
   configString,
+  MAX_COMMAND_CHARS,
+} from "@checkstack/backend-api";
+import {
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -10,9 +13,8 @@ import {
   VersionedAggregated,
   aggregatedAverage,
   type InferAggregatedResult,
-  MAX_COMMAND_CHARS,
   quoteInstanceValue,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -190,17 +192,20 @@ export class CommandCollector implements CollectorStrategy<
     };
   }
 
-  mergeResult(
-    existing: CommandAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<CommandResult>,
-  ): CommandAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: {
+    existing: CommandAggregatedResult | undefined;
+    run: HealthCheckRunForAggregation<CommandResult>;
+  }): CommandAggregatedResult {
     const metadata = run.metadata;
 
     return {
-      avgExecutionTimeMs: mergeAverage(
-        existing?.avgExecutionTimeMs,
-        metadata?.executionTimeMs,
-      ),
+      avgExecutionTimeMs: mergeAverage({
+        existing: existing?.avgExecutionTimeMs,
+        value: metadata?.executionTimeMs,
+      }),
     };
   }
 }

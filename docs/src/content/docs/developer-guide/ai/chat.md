@@ -241,6 +241,18 @@ spendCap: { tokenBudget: 200000, windowMinutes: 60 } // optional; omit for no ca
 
 When a cap is set, the loop refuses a new turn once the principal's token usage against that integration in the trailing `windowMinutes` reaches `tokenBudget`, returning a clear spend-exceeded error (HTTP 429). Spend is a rolling-window SUM over the shared `ai_spend` ledger: every completed turn appends one row with the AI SDK's reported input and output tokens, keyed by integration and principal. Because the sum is read from the same shared table every pod writes to, the cap holds across all pods, exactly like the per-principal tool rate-limit budget. An in-memory per-pod token counter would let N pods each allow the cap, which a single-process test could never catch, so the ledger is durable Postgres and the cross-pod count is verified in `core/ai-backend/src/rate-limit/spend-ledger.it.test.ts`.
 
+### Every model call is metered
+
+The cap is not only for chat. Every path in `ai-backend` that calls a model goes through the same limits, and `core/ai-backend/src/metering-guard.test.ts` fails when one does not:
+
+| Path | Spend cap before the request | Ledger after it | Tool budget |
+|---|---|---|---|
+| Chat turn (`chat-service.ts`), including the title, topic classifier and compaction summary calls | `enforceSpendCap` | `recordSpend` (the helper calls hand their usage to `recordUsage`) | `enforceToolBudget` |
+| Call assistant (`call-assistant.ts`) | `enforceSpendCap` | `recordSpend`, also for a cut-off run | before the run and before every tool call |
+| Automation AI action (`agent-runner.ts`) | `meter.enforceSpendCap` | `meter.recordSpend` (the tool loop and every structured-output attempt, also when the run fails) | `meter.enforceToolBudget` before the run and before every tool call; a breach aborts the run |
+
+The AI action is billed to its `runAs` principal (a user or application; a service principal has no ledger identity and is refused). `createAgentRunner` takes the three limits as a required `meter`, so leaving one out does not compile.
+
 ## Context window: result clamp and compaction
 
 A long conversation, or one verbose tool pull, would otherwise overflow the model's context window: the loop replays the full message history verbatim every turn, so accumulated tool results keep costing tokens turn after turn. Two layers keep the prompt within budget.

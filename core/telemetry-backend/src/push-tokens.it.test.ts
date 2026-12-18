@@ -9,10 +9,7 @@ import {
 } from "@checkstack/test-utils-backend";
 import * as schema from "./schema";
 import { telemetrySources } from "./schema";
-import {
-  createPushTokenVerifier,
-  PUSH_SEEN_STAMP_THROTTLE_MS,
-} from "./push-tokens";
+import { createPushTokenVerifier, PUSH_SEEN_STAMP_THROTTLE_MS } from "./push-tokens";
 
 const MIGRATIONS = path.join(import.meta.dir, "..", "drizzle");
 

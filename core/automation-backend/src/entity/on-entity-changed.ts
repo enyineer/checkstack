@@ -1,3 +1,4 @@
+import type { AfterPluginsReadyContext } from "@checkstack/backend-api";
 /**
  * Public cross-plugin entity-change subscription service (reactive
  * automation engine §6.1 design decision).
@@ -37,55 +38,21 @@ import {
   EntityChangedSchema,
   type EntityChanged,
 } from "@checkstack/automation-common";
-import type { Hook, HookEventMeta, Logger } from "@checkstack/backend-api";
+import {
+  createOwnedList,
+  type HookEventMeta,
+  type Logger,
+} from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 
 import { ENTITY_CHANGED_HOOK } from "./hook";
-
-/** Payload delivered to an `onEntityChanged` handler (the validated change). */
-export type EntityChangedDelivery = EntityChanged;
-
-/** Handler invoked for each matching entity change. */
-export type EntityChangedHandler = (
-  change: EntityChangedDelivery,
-) => Promise<void> | void;
-
-export interface OnEntityChangedInput {
-  /** Entity kind to subscribe to (e.g. `"health"`, `"incident"`). */
-  kind: string;
-  /** Called for every change of `kind`. */
-  handler: EntityChangedHandler;
-  /**
-   * Delivery semantics. Defaults to `"broadcast"` (every instance). Use
-   * `"work-queue"` for exactly-once-per-cluster work; a `workerGroup` is
-   * then required so distinct subscribers don't compete for one claim.
-   */
-  delivery?:
-    | { mode?: "broadcast" }
-    | { mode: "work-queue"; workerGroup: string; maxRetries?: number };
-}
-
-/** Unsubscribe handle. Idempotent. */
-export type EntityChangedUnsubscribe = () => Promise<void>;
-
-/**
- * The public surface registered on the entity extension point. Callable
- * from another plugin's `register`/`init`; the underlying hook subscription
- * is wired when automation-backend reaches `afterPluginsReady`.
- */
-export type OnEntityChanged = (
-  input: OnEntityChangedInput,
-) => EntityChangedUnsubscribe;
+import type {
+  OnEntityChanged,
+  OnEntityChangedInput,
+} from "@checkstack/automation-backend-api";
 
 /** Type of the `onHook` fn injected in afterPluginsReady (mirrors backend-api). */
-export type OnHookFn = <T>(
-  hook: Hook<T>,
-  listener: (payload: T, meta?: HookEventMeta) => Promise<void>,
-  options?:
-    | { mode?: "broadcast"; maxRetries?: number }
-    | { mode: "work-queue"; workerGroup: string; maxRetries?: number }
-    | { mode: "instance-local" },
-) => () => Promise<void>;
+export type OnHookFn = AfterPluginsReadyContext["onHook"];
 
 interface PendingSubscription {
   input: OnEntityChangedInput;
@@ -99,6 +66,13 @@ export interface EntityChangedSubscriptions {
   /** The `onEntityChanged` impl exposed on the entity extension point. */
   readonly onEntityChanged: OnEntityChanged;
   /**
+   * `onEntityChanged` bound to the subscribing plugin: its subscriptions are
+   * unsubscribed when the plugin is uninstalled.
+   */
+  forPlugin(args: { owner: { pluginId: string } }): {
+    onEntityChanged: OnEntityChanged;
+  };
+  /**
    * Wire every pending (and future) subscription to the real `onHook`.
    * Called once from automation-backend's `afterPluginsReady`.
    */
@@ -108,7 +82,19 @@ export interface EntityChangedSubscriptions {
 }
 
 export function createEntityChangedSubscriptions(): EntityChangedSubscriptions {
-  const pending: PendingSubscription[] = [];
+  // Owner-tracked (`automation.entityChangedSubscription`): subscriptions have
+  // no id, but an uninstalled plugin's handlers must stop receiving changes.
+  const pending = createOwnedList<PendingSubscription>({
+    name: "automation.entityChangedSubscription",
+    onRemoved: ({ item: sub }) => {
+      sub.cancelled = true;
+      const unsub = sub.liveUnsub;
+      sub.liveUnsub = undefined;
+      // Best effort: the plugin is going away, a failed unhook must not block it.
+      void unsub?.().catch(() => {});
+    },
+  });
+  const PLATFORM_OWNER = { pluginId: "automation" } as const;
   let wiring:
     | { onHook: OnHookFn; logger: Logger }
     | undefined;
@@ -150,16 +136,26 @@ export function createEntityChangedSubscriptions(): EntityChangedSubscriptions {
     const listener = makeListener(sub, logger);
     const unsub =
       delivery && delivery.mode === "work-queue"
-        ? onHook(ENTITY_CHANGED_HOOK, listener, {
-            mode: "work-queue",
-            workerGroup: delivery.workerGroup,
-            maxRetries: delivery.maxRetries,
+        ? onHook({
+            hook: ENTITY_CHANGED_HOOK,
+            listener,
+            options: {
+              mode: "work-queue",
+              workerGroup: delivery.workerGroup,
+              maxRetries: delivery.maxRetries,
+            },
           })
-        : onHook(ENTITY_CHANGED_HOOK, listener, { mode: "broadcast" });
+        : onHook({
+            hook: ENTITY_CHANGED_HOOK,
+            listener,
+            options: { mode: "broadcast" },
+          });
     sub.liveUnsub = unsub;
   }
 
-  const onEntityChanged: OnEntityChanged = (input) => {
+  const onEntityChangedFor =
+    ({ owner }: { owner: { pluginId: string } }): OnEntityChanged =>
+    (input) => {
     if (typeof input.kind !== "string" || input.kind.trim().length === 0) {
       throw new Error("onEntityChanged: `kind` must be a non-empty string");
     }
@@ -175,7 +171,7 @@ export function createEntityChangedSubscriptions(): EntityChangedSubscriptions {
     }
 
     const sub: PendingSubscription = { input, cancelled: false };
-    pending.push(sub);
+    pending.add({ owner, item: sub });
     // If wiring already happened, wire immediately.
     if (wiring) wireOne(sub, wiring.onHook, wiring.logger);
 
@@ -190,15 +186,16 @@ export function createEntityChangedSubscriptions(): EntityChangedSubscriptions {
   };
 
   return {
-    onEntityChanged,
+    onEntityChanged: onEntityChangedFor({ owner: PLATFORM_OWNER }),
+    forPlugin: ({ owner }) => ({ onEntityChanged: onEntityChangedFor({ owner }) }),
     wire({ onHook, logger }) {
       wiring = { onHook, logger };
-      for (const sub of pending) {
+      for (const sub of pending.list()) {
         if (!sub.liveUnsub) wireOne(sub, onHook, logger);
       }
     },
     async disposeAll() {
-      for (const sub of pending) {
+      for (const sub of pending.list()) {
         sub.cancelled = true;
         if (sub.liveUnsub) {
           const unsub = sub.liveUnsub;

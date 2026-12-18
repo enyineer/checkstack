@@ -19,7 +19,7 @@
  */
 import { extractErrorMessage } from "@checkstack/common";
 import {
-  TARGET_DIMENSIONS,
+  selectionDimensions,
   isSubjectTarget,
   type AutomationDefinition,
   type TargetSelection,
@@ -41,9 +41,7 @@ export const OUTCOME_CONDITIONS_UNAVAILABLE_MESSAGE =
   "Outcome conditions cannot be checked here because no outcomes are registered. Remove this condition, or use a state, numeric or expression condition instead.";
 
 function listedDimensions(selection: TargetSelection | undefined) {
-  return TARGET_DIMENSIONS.filter(
-    (dimension) => (selection?.[dimension]?.length ?? 0) > 0,
-  );
+  return selectionDimensions(selection);
 }
 
 export async function collectOutcomeConditionIssues({

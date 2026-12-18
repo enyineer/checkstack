@@ -5,18 +5,10 @@
  * handled by the dispatch engine, so `config.markdown` is already the
  * final string by the time `execute` runs.
  */
-import {
-  defineAction,
-  defineArtifactType,
-  type DefinedAction,
-} from "@checkstack/automation-backend";
+import { defineAction, defineArtifactType, type DefinedAction } from "@checkstack/automation-backend-api";
 import { z } from "zod";
 import { configString, Versioned, type Logger } from "@checkstack/backend-api";
-import {
-  dryRunPlan,
-  dryRunProblems,
-  redactHeaders,
-} from "@checkstack/automation-backend";
+import { dryRunPlan, dryRunProblems, redactHeaders } from "@checkstack/automation-backend-api";
 import { connectionStoreRef } from "@checkstack/integration-backend";
 import {
   defineAccessRule,

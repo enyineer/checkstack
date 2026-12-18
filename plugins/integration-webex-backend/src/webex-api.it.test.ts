@@ -129,8 +129,8 @@ describeItInProcess("integration-webex: Webex REST contract (stub)", () => {
 
   it("testConnection GETs /v1/people/me and reports the bot's display name", async () => {
     stub.setHandler(() => json({ id: "bot-1", displayName: "Checkstack Bot", type: "bot" }));
-    const result = await webexProvider.testConnection!({ botToken: "bot-token-1" });
-    expect(result).toEqual({ success: true, message: "Connected as bot: Checkstack Bot" });
+    const result = await webexProvider.testConnection!({ config: { botToken: "bot-token-1" } });
+    expect(result).toEqual({ ok: true, message: "Connected as bot: Checkstack Bot" });
     const req = stub.requests[0]!;
     expect(req.method).toBe("GET");
     expect(req.path).toBe("/v1/people/me");
@@ -139,8 +139,8 @@ describeItInProcess("integration-webex: Webex REST contract (stub)", () => {
 
   it("testConnection reports failure when the token is rejected", async () => {
     stub.setHandler(() => json({ message: "unauthorized" }, 401));
-    const result = await webexProvider.testConnection!({ botToken: "bad" });
-    expect(result).toEqual({ success: false, message: "Connection failed: Webex API error: 401" });
+    const result = await webexProvider.testConnection!({ config: { botToken: "bad" } });
+    expect(result).toEqual({ ok: false, message: "Connection failed: Webex API error: 401" });
   });
 
   it("lists group spaces for the room picker via GET /v1/rooms?type=group&max=100", async () => {

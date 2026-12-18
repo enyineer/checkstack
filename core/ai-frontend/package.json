@@ -20,6 +20,7 @@
     "@checkstack/ai-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/tips-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "lucide-react": "^1.91.0",
     "react": "19.2.7",

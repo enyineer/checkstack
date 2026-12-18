@@ -1,21 +1,33 @@
-import { authStrategyConfig } from "./strategy-config";
-import { runStrategyTest } from "./strategy-test";
+import { createSettingsService, type ResourceInheritanceRegistry } from "@checkstack/backend-api/host";
+import {
+  getStrategyEnabled,
+  setStrategyEnabled,
+} from "./strategy-enabled";
+import {
+  resolveStrategySetup,
+  sortStrategies,
+  strategyClientFlow,
+  strategyMeta,
+  strategyRequiresManualRegistration,
+  strategySupportsConnect,
+} from "./strategy-dto";
+import type { AuthStrategyRegistry } from "./strategy-registry";
 import { ORPCError } from "@orpc/server";
 import {
   type AuthUser,
   type RealUser,
-  type AuthStrategy,
   type ConfigService,
   type SettingsService,
-  createSettingsService,
   toJsonSchema,
   implementContract,
   coreHooks,
   notFound,
   containsPattern,
+  resourceNamesOf,
 } from "@checkstack/backend-api";
 import {
   authContract,
+  PASSWORD_ACCOUNT_PROVIDER_ID,
   passwordSchema,
   authAccess,
   isApplicationBindable,
@@ -27,8 +39,11 @@ import {
   countLabel,
   extractErrorMessage,
   teamRolesSatisfying,
+  resolveOptionalText,
+  resolveText,
   type CapabilityDefinition,
   type TeamRole,
+  type Text,
 } from "@checkstack/common";
 import { decideTeamReadable, teamsVouchedByManagers } from "./team-principal";
 import {
@@ -58,9 +73,7 @@ import { count, eq, inArray, and, or, ilike, sql } from "drizzle-orm";
 import type {
   SafeDatabase,
   ResourceResolver,
-  ResourceInheritanceRegistry,
 } from "@checkstack/backend-api";
-import { authHooks } from "./hooks";
 import {
   enrichUser,
   enrichApplicationPrincipal as resolveApplicationPrincipal,
@@ -98,15 +111,14 @@ import {
 } from "@checkstack/auth-common";
 import {
   CLIENT_IP_HEADER,
-  resolveClientIp,
-  trustedProxyHopsFromEnv,
-} from "./client-ip";
-import {
   clearLinkFlowCookieHeader,
+  runStrategyTest,
   isSecureBaseUrl,
   readLinkFlowToken,
-  type LinkByCodeService,
-} from "./link-by-code";
+  resolveClientIp,
+  trustedProxyHopsFromEnv,
+} from "@checkstack/auth-backend-api";
+import type { LinkByCodeService } from "./link-by-code";
 import {
   isLoginAllowed,
   loginThrottleKey,
@@ -137,9 +149,6 @@ import { revokeAccountSession, signOutEverywhere } from "./session-revocation";
 function isRealUser(user: AuthUser | undefined): user is RealUser {
   return user?.type === "user";
 }
-import {
-  strategyMetaConfig,
-} from "./meta-config";
 
 import {
   ADMIN_ROLE_ID,
@@ -149,7 +158,7 @@ import {
   APPLICATIONS_ROLE_ID,
 } from "./role-ids";
 import { ROLE_MODEL_CONVERSION_KEY } from "./role-conversion";
-import { authGrantHooks, roleKindOf } from "@checkstack/auth-common";
+import { authAuditHooks, authGrantHooks, roleKindOf } from "@checkstack/auth-common";
 import {
   loadEffectiveRoleRules,
   EMPTY_CAPABILITY_REGISTRY,
@@ -182,19 +191,6 @@ function legacyLocalAccountIssuer(providerId: string): string {
   return `local:${providerId}`;
 }
 
-/**
- * Whether a signed-in user can connect this strategy from their profile:
- * better-auth social providers (OAuth `linkSocial`) and strategies that accept
- * a link intent (LDAP, SAML). Password login is set, not connected.
- */
-function strategySupportsConnect(strategy: AuthStrategy<unknown>): boolean {
-  if (strategy.id === "credential") return false;
-  const flow = strategy.clientFlow;
-  if (!flow || flow.type === "oauth") return true;
-  if (flow.type === "credential") return false;
-  return strategy.supportsLinkIntent === true;
-}
-
 /** Whether the caller holds the role itself (and is not a platform admin). */
 function callerHoldsRoleWithoutWildcard({
   caller,
@@ -207,7 +203,6 @@ function callerHoldsRoleWithoutWildcard({
   return roles.includes(roleId) && !isWildcardOrService(caller);
 };
 
-
 /**
  * Creates the auth router using contract-based implementation.
  *
@@ -215,36 +210,6 @@ function callerHoldsRoleWithoutWildcard({
  * based on the contract's meta.userType and meta.access.
  */
 const os = implementContract(authContract);
-
-/**
- * Get the enabled state for an authentication strategy from its meta config.
- *
- * @param strategyId - The ID of the strategy
- * @param configService - The ConfigService instance
- * @returns The enabled state:
- *  - If meta config exists: returns the stored enabled value
- *  - If no meta config (fresh install): defaults to true for credential, false for others
- */
-async function getStrategyEnabled(
-  strategyId: string,
-  configService: ConfigService,
-): Promise<boolean> {
-  const metaConfig = await configService.get({ id: `${strategyId}.meta`, config: strategyMetaConfig });
-
-  // Default: credential=true (fresh installs), others=false (require explicit config)
-  return metaConfig?.enabled ?? strategyId === "credential";
-}
-
-/**
- * Set the enabled state for an authentication strategy in its meta config.
- */
-async function setStrategyEnabled(
-  strategyId: string,
-  enabled: boolean,
-  configService: ConfigService,
-): Promise<void> {
-  await configService.set({ id: `${strategyId}.meta`, config: strategyMetaConfig, data: { enabled } });
-}
 
 /**
  * Check if platform-wide registration is currently allowed.
@@ -270,12 +235,9 @@ function generateSecret(): string {
   return Array.from(array, (byte) => chars[byte % chars.length]).join("");
 }
 
-/**
- * Infer an auth strategy id from the calling service's plugin id
- * (e.g. `auth-ldap` / `auth-ldap-backend` -> `ldap`).
- */
-function strategyIdForPlugin(pluginId: string): string {
-  return pluginId.replace(/^auth-/, "").replace(/-backend$/, "");
+/** The calling service's plugin id (a `-backend` suffix is tolerated), or throw. */
+function callerPluginIdOf(user: AuthUser | undefined): string {
+  return servicePluginIdOf(user).replace(/-backend$/, "");
 }
 
 /** Service caller's plugin id, or throw (service-only procedures). */
@@ -375,7 +337,7 @@ function strategySetupBaseUrl(): string {
 
 export const createAuthRouter = (
   internalDb: SafeDatabase<typeof schema>,
-  strategyRegistry: { getStrategies: () => AuthStrategy<unknown>[] },
+  strategyRegistry: AuthStrategyRegistry,
   reloadAuthFn: () => Promise<void>,
   configService: ConfigService,
   accessRuleRegistry: {
@@ -395,9 +357,9 @@ export const createAuthRouter = (
     /** Team-scopable resource kinds for the teams admin UI (optional in tests). */
     getResourceKinds?: () => {
       resourceType: string;
-      label: string;
+      label: Text;
       /** Plural of `label` ("Health checks"). */
-      labelPlural: string;
+      labelPlural: Text;
       pluginId: string;
       createCapable: boolean;
     }[];
@@ -493,28 +455,30 @@ export const createAuthRouter = (
 
   // Public endpoint for enabled strategies (no authentication required)
   const getEnabledStrategies = os.getEnabledStrategies.handler(async () => {
-    const registeredStrategies = strategyRegistry.getStrategies();
+    const registeredStrategies = sortStrategies({
+      strategies: strategyRegistry.list(),
+    });
 
     const enabledStrategies = await Promise.all(
       registeredStrategies.map(async (strategy) => {
-        // Get enabled state from meta config
-        const enabled = await getStrategyEnabled(strategy.id, configService);
-
+        const enabled = await getStrategyEnabled({ strategy, configService });
         return {
-          id: strategy.id,
-          displayName: strategy.displayName,
-          description: strategy.description,
+          ...strategyMeta({ strategy }),
+          kind: strategy.kind,
           enabled,
-          icon: strategy.icon,
-          requiresManualRegistration: strategy.requiresManualRegistration,
-          clientFlow: strategy.clientFlow,
-          supportsConnect: strategySupportsConnect(strategy),
+          requiresManualRegistration: strategyRequiresManualRegistration({
+            strategy,
+          }),
+          clientFlow: strategyClientFlow({ strategy }),
+          supportsConnect: strategySupportsConnect({ strategy }),
         };
       }),
     );
 
     // Filter to only return enabled strategies
-    return enabledStrategies.filter((s) => s.enabled);
+    return enabledStrategies
+      .filter((s) => s.enabled)
+      .map(({ enabled: _enabled, ...rest }) => rest);
   });
 
   // The configurable "anonymous" role's grants - what an unauthenticated visitor
@@ -678,7 +642,10 @@ export const createAuthRouter = (
     });
 
     // Emit hook for cross-plugin cleanup (notifications, theme preferences, etc.)
-    await context.emitHook(coreHooks.userDeleted, { userId: id });
+    await context.emitHook({
+      hook: coreHooks.userDeleted,
+      payload: { userId: id },
+    });
   });
 
   const getRoles = os.getRoles.handler(async () => {
@@ -798,7 +765,7 @@ export const createAuthRouter = (
   }): Promise<void> => {
     const record = await roleRepository.getRole({ roleId: id });
     if (!record) {
-      throw notFound("Role", { id: id });
+      throw notFound({ what: "Role", id: id });
     }
     const kind = roleKindOf({ roleId: id });
     if (kind === "preset") {
@@ -934,7 +901,7 @@ export const createAuthRouter = (
       .where(eq(schema.role.id, id));
 
     if (existingRole.length === 0) {
-      throw notFound("Role", { id: id });
+      throw notFound({ what: "Role", id: id });
     }
 
     if (existingRole[0].isSystem) {
@@ -1014,33 +981,39 @@ export const createAuthRouter = (
   );
 
   const getStrategies = os.getStrategies.handler(async () => {
-    const registeredStrategies = strategyRegistry.getStrategies();
+    const registeredStrategies = sortStrategies({
+      strategies: strategyRegistry.list(),
+    });
     const baseUrl = strategySetupBaseUrl();
     const userCounts = await countAccountsByProvider();
 
     return Promise.all(
       registeredStrategies.map(async (strategy) => {
         // Get redacted config from ConfigService
-        const config = await configService.getRedacted({ id: strategy.id, config: authStrategyConfig({ strategy }) });
+        const config = await configService.getRedacted({
+          id: strategy.id,
+          config: strategy.config,
+        });
 
         // Convert Zod schema to JSON Schema with automatic secret metadata
-        const jsonSchema = toJsonSchema(strategy.configSchema);
+        const jsonSchema = toJsonSchema(strategy.config.schema);
 
-        // Get enabled state from meta config
-        const enabled = await getStrategyEnabled(strategy.id, configService);
+        const enabled = await getStrategyEnabled({ strategy, configService });
+        const { setupUrls, adminInstructions } = resolveStrategySetup({
+          setup: await strategy.setup?.({ baseUrl }),
+          staticInstructions: strategy.adminInstructions,
+        });
 
         return {
-          id: strategy.id,
-          displayName: strategy.displayName,
-          description: strategy.description,
-          icon: strategy.icon,
+          ...strategyMeta({ strategy }),
+          kind: strategy.kind,
           enabled,
-          configVersion: strategy.configVersion,
+          configVersion: strategy.config.version,
           configSchema: jsonSchema,
           config,
-          adminInstructions: strategy.adminInstructions,
+          adminInstructions,
           userCount: userCounts.get(strategy.id) ?? 0,
-          setupUrls: strategy.setupUrls?.({ baseUrl }) ?? [],
+          setupUrls,
           testable: strategy.test !== undefined,
         };
       }),
@@ -1064,36 +1037,36 @@ export const createAuthRouter = (
 
   const testStrategy = os.testStrategy.handler(async ({ input }) => {
     const { id, config } = input;
-    const strategy = strategyRegistry.getStrategies().find((s) => s.id === id);
+    const strategy = strategyRegistry.get({ id });
     if (!strategy) {
-      throw notFound("Strategy", { id });
+      throw notFound({ what: "Strategy", id });
     }
     if (!strategy.test) {
       throw new ORPCError("BAD_REQUEST", {
-        message: `The ${strategy.displayName} sign-in method has no connection test.`,
+        message: `The ${resolveText(strategy.label)} sign-in method has no connection test.`,
       });
     }
     const stored = (await configService.get({
       id: strategy.id,
-      config: authStrategyConfig({ strategy }),
+      config: strategy.config,
     })) as Record<string, unknown> | undefined;
     return runStrategyTest({ strategy, draft: config, stored });
   });
 
   const updateStrategy = os.updateStrategy.handler(async ({ input }) => {
     const { id, enabled, config } = input;
-    const strategy = strategyRegistry.getStrategies().find((s) => s.id === id);
+    const strategy = strategyRegistry.get({ id });
 
     if (!strategy) {
-      throw notFound("Strategy", { id: id });
+      throw notFound({ what: "Strategy", id: id });
     }
 
     // Lockout guard: turning a strategy off must leave at least one platform
     // admin with a connected account on a strategy that stays enabled.
-    if (!enabled && (await getStrategyEnabled(id, configService))) {
+    if (!enabled && (await getStrategyEnabled({ strategy, configService }))) {
       const enabledAfter = new Set<string>();
-      for (const s of strategyRegistry.getStrategies()) {
-        if (s.id !== id && (await getStrategyEnabled(s.id, configService))) {
+      for (const s of strategyRegistry.list()) {
+        if (s.id !== id && (await getStrategyEnabled({ strategy: s, configService }))) {
           enabledAfter.add(s.id);
         }
       }
@@ -1108,11 +1081,27 @@ export const createAuthRouter = (
 
     // Save strategy configuration (if provided)
     if (config) {
-      await configService.set({ id: id, config: authStrategyConfig({ strategy }), data: config });
+      await configService.set({ id: id, config: strategy.config, data: config });
     }
 
     // Save enabled state separately in meta config
-    await setStrategyEnabled(id, enabled, configService);
+    await setStrategyEnabled({ strategyId: id, enabled, configService });
+
+    // Let the strategy drop what it built from the old config (a pool, a
+    // metadata cache). A failing hook must not fail the save.
+    try {
+      await strategy.onConfigChanged?.({
+        config: (await configService.get({
+          id: strategy.id,
+          config: strategy.config,
+        })) as never,
+        enabled,
+      });
+    } catch (error) {
+      logger.error(
+        `Sign-in method ${strategy.id}: onConfigChanged failed: ${extractErrorMessage(error)}`,
+      );
+    }
 
     // Trigger auth reload
     await reloadAuthFn();
@@ -1233,9 +1222,9 @@ export const createAuthRouter = (
         // Create credential account
         await tx.insert(schema.account).values({
           id: accountEntryId,
-          issuer: legacyLocalAccountIssuer("credential"),
+          issuer: legacyLocalAccountIssuer(PASSWORD_ACCOUNT_PROVIDER_ID),
           accountId: userId,
-          providerId: "credential",
+          providerId: PASSWORD_ACCOUNT_PROVIDER_ID,
           userId,
           password: hashedPassword,
           createdAt: now,
@@ -1276,7 +1265,7 @@ export const createAuthRouter = (
         .limit(1);
 
       if (users.length === 0) {
-        throw notFound("User");
+        throw notFound({ what: "User" });
       }
 
       // Check if user has a credential account
@@ -1286,7 +1275,7 @@ export const createAuthRouter = (
         .where(
           and(
             eq(schema.account.userId, user.id),
-            eq(schema.account.providerId, "credential"),
+            eq(schema.account.providerId, PASSWORD_ACCOUNT_PROVIDER_ID),
           ),
         )
         .limit(1);
@@ -1321,7 +1310,7 @@ export const createAuthRouter = (
           .where(
             and(
               eq(schema.account.userId, user.id),
-              eq(schema.account.providerId, "credential"),
+              eq(schema.account.providerId, PASSWORD_ACCOUNT_PROVIDER_ID),
             ),
           )
           .limit(1);
@@ -1573,6 +1562,19 @@ export const createAuthRouter = (
         linkIntent,
         emailIsPlaceholder,
       } = input;
+
+      // The identity is recorded under the caller's OWN strategy: a plugin
+      // cannot write accounts for another sign-in method (the password
+      // accounts, or another provider's).
+      const callerPluginId = callerPluginIdOf(context.user);
+      const ownStrategy = strategyRegistry
+        .ownedBy({ pluginId: callerPluginId })
+        .find((s) => s.id === providerId);
+      if (ownStrategy?.kind !== "external") {
+        throw new ORPCError("FORBIDDEN", {
+          message: `Plugin ${callerPluginId} has no external sign-in strategy "${providerId}".`,
+        });
+      }
 
       // Account linking is decided in ONE place (account-linking-store +
       // the pure decideExternalLogin): never by email alone.
@@ -1896,15 +1898,13 @@ export const createAuthRouter = (
   const createLinkIntent = os.createLinkIntent.handler(
     async ({ input, context }) => {
       const user = requireRealUser(context.user);
-      const strategy = strategyRegistry
-        .getStrategies()
-        .find((s) => s.id === input.providerId);
-      if (!strategy || !strategySupportsConnect(strategy)) {
+      const strategy = strategyRegistry.get({ id: input.providerId });
+      if (!strategy || !strategySupportsConnect({ strategy })) {
         throw new ORPCError("BAD_REQUEST", {
           message: "This sign-in method cannot be connected.",
         });
       }
-      if (!(await getStrategyEnabled(strategy.id, configService))) {
+      if (!(await getStrategyEnabled({ strategy, configService }))) {
         throw new ORPCError("BAD_REQUEST", {
           message: "This sign-in method is not enabled.",
         });
@@ -2185,11 +2185,11 @@ export const createAuthRouter = (
         });
       }
 
-      // Check if credential strategy is enabled
-      const credentialEnabled = await getStrategyEnabled(
-        "credential",
-        configService,
-      );
+      // Check if the email and password strategy is installed and enabled
+      const passwordStrategy = strategyRegistry.localCredential();
+      const credentialEnabled =
+        passwordStrategy !== undefined &&
+        (await getStrategyEnabled({ strategy: passwordStrategy, configService }));
       if (!credentialEnabled) {
         throw new ORPCError("BAD_REQUEST", {
           message:
@@ -2241,9 +2241,9 @@ export const createAuthRouter = (
         // Create credential account
         await tx.insert(schema.account).values({
           id: accountEntryId,
-          issuer: legacyLocalAccountIssuer("credential"),
+          issuer: legacyLocalAccountIssuer(PASSWORD_ACCOUNT_PROVIDER_ID),
           accountId: userId,
-          providerId: "credential",
+          providerId: PASSWORD_ACCOUNT_PROVIDER_ID,
           userId,
           password: hashedPassword,
           createdAt: now,
@@ -2392,7 +2392,7 @@ export const createAuthRouter = (
         .limit(1);
 
       if (existing.length === 0) {
-        throw notFound("Application", { id: id });
+        throw notFound({ what: "Application", id: id });
       }
 
       // Delegation guard: a non-`*` application manager may only modify an
@@ -2465,7 +2465,7 @@ export const createAuthRouter = (
         .limit(1);
 
       if (existing.length === 0) {
-        throw notFound("Application", { id: id });
+        throw notFound({ what: "Application", id: id });
       }
 
       // Cascade delete is handled by FK constraint on applicationRole
@@ -2488,7 +2488,7 @@ export const createAuthRouter = (
         .limit(1);
 
       if (existing.length === 0) {
-        throw notFound("Application", { id: id });
+        throw notFound({ what: "Application", id: id });
       }
 
       // Delegation guard: re-keying an application hands its full authority
@@ -2847,9 +2847,12 @@ export const createAuthRouter = (
     // Every grant of the team is gone.
     // A team's read set (team notification channels) changed with its grants.
     await authCache.invalidateTeamReadable();
-    await context.emitHook(authGrantHooks.teamGrantsChanged, {
-      teamIds: [id],
-      objectIds: [],
+    await context.emitHook({
+      hook: authGrantHooks.teamGrantsChanged,
+      payload: {
+        teamIds: [id],
+        objectIds: [],
+      },
     });
     context.logger.info(`Deleted team: ${id}`);
   });
@@ -3125,10 +3128,13 @@ export const createAuthRouter = (
     // managing). Emitted after the write committed.
     // A team's read set (team notification channels) changed with its grants.
     await authCache.invalidateTeamReadable();
-    await context.emitHook(authGrantHooks.teamGrantsChanged, {
-      teamIds: [input.teamId],
-      objectType: input.objectType,
-      objectIds: [input.objectId],
+    await context.emitHook({
+      hook: authGrantHooks.teamGrantsChanged,
+      payload: {
+        teamIds: [input.teamId],
+        objectType: input.objectType,
+        objectIds: [input.objectId],
+      },
     });
   });
 
@@ -3140,10 +3146,13 @@ export const createAuthRouter = (
     });
     // A team's read set (team notification channels) changed with its grants.
     await authCache.invalidateTeamReadable();
-    await context.emitHook(authGrantHooks.teamGrantsChanged, {
-      teamIds: [input.teamId],
-      objectType: input.objectType,
-      objectIds: [input.objectId],
+    await context.emitHook({
+      hook: authGrantHooks.teamGrantsChanged,
+      payload: {
+        teamIds: [input.teamId],
+        objectType: input.objectType,
+        objectIds: [input.objectId],
+      },
     });
   });
 
@@ -3395,7 +3404,13 @@ export const createAuthRouter = (
   );
 
   const getResourceKinds = os.getResourceKinds.handler(async () => {
-    return { kinds: accessRuleRegistry.getResourceKinds?.() ?? [] };
+    return {
+      kinds: (accessRuleRegistry.getResourceKinds?.() ?? []).map((kind) => ({
+        ...kind,
+        label: resolveText(kind.label),
+        labelPlural: resolveText(kind.labelPlural),
+      })),
+    };
   });
 
   // Resolve opaque grant resourceIds to display names via the owning plugin's
@@ -3427,7 +3442,7 @@ export const createAuthRouter = (
       });
       if (allowedIds.length === 0) return { names: {} };
       try {
-        const map = await resolver.resolveNames(allowedIds);
+        const map = await resourceNamesOf({ resolver, ids: allowedIds });
         return {
           names: Object.fromEntries(map),
           // The owning plugin answered, so an id it did not return is gone.
@@ -3447,8 +3462,11 @@ export const createAuthRouter = (
     const resolver = resourceResolverRegistry?.get(input.resourceType);
     if (!resolver) return { results: [] };
     try {
-      const results = await resolver.search(input.query, input.limit ?? 20);
-      return { results };
+      const { items, total } = await resolver.search({
+        query: input.query,
+        limit: input.limit ?? 20,
+      });
+      return { results: items, ...(total === undefined ? {} : { total }) };
     } catch (error) {
       logger.error(
         `searchResources failed for ${input.resourceType}: ${String(error)}`,
@@ -3485,7 +3503,7 @@ export const createAuthRouter = (
           rule: pickRuleId({
             resourceType: input.resourceType,
             action,
-            readAccessRuleId: resolver.readAccessRuleId,
+            readAccessRuleId: resolver.readAccess?.qualifiedId,
           }),
         }),
         teamIds,
@@ -3528,12 +3546,15 @@ export const createAuthRouter = (
         query: input.query,
         limit: input.limit,
         offset: input.offset,
-        search: (query, limit) => resolver.search(query, limit),
-        resolveNames: (ids) => resolver.resolveNames(ids),
+        search: async ({ query, limit }) => {
+          const { items } = await resolver.search({ query, limit });
+          return items;
+        },
+        resolveNames: (ids) => resourceNamesOf({ resolver, ids }),
       });
       if (input.selectedIds.length === 0) return { ...page, selected: [] };
       const readScope = input.action === "read" ? callerScope : await scopeFor("read");
-      const names = await resolver.resolveNames([...new Set(input.selectedIds)]);
+      const names = await resourceNamesOf({ resolver, ids: [...new Set(input.selectedIds)] });
       return {
         ...page,
         selected: describeSelected({ ids: input.selectedIds, pickScope, readScope, names }),
@@ -3562,15 +3583,23 @@ export const createAuthRouter = (
         isAccessRuleSatisfied(user?.accessRules ?? [], authAccess.teams.manage);
       try {
         if (isAdmin) {
+          const { items, total } = await resolver.search({
+            query: input.query,
+            limit: input.limit ?? 20,
+          });
           return {
-            results: await resolver.search(input.query, input.limit ?? 20),
+            results: items,
+            ...(total === undefined ? {} : { total }),
           };
         }
         if (!user || (user.type !== "user" && user.type !== "application")) {
           return { results: [] };
         }
         // Over-fetch, then keep the shareable ones: the filter can drop most.
-        const candidates = await resolver.search(input.query, 50);
+        const { items: candidates } = await resolver.search({
+          query: input.query,
+          limit: 50,
+        });
         if (candidates.length === 0) return { results: [] };
         const userTeamIds = await resolveUserTeamIds(user.id, user.type);
         const shareable = new Set(
@@ -4010,10 +4039,13 @@ export const createAuthRouter = (
     });
     // A team's read set (team notification channels) changed with its grants.
     await authCache.invalidateTeamReadable();
-    await context.emitHook(authGrantHooks.teamGrantsChanged, {
-      teamIds: [input.teamId],
-      objectType: input.objectType,
-      objectIds: [input.objectId],
+    await context.emitHook({
+      hook: authGrantHooks.teamGrantsChanged,
+      payload: {
+        teamIds: [input.teamId],
+        objectType: input.objectType,
+        objectIds: [input.objectId],
+      },
     });
     // Only a private create writes the privacy marker.
     if (input.isPrivate) {
@@ -4021,39 +4053,55 @@ export const createAuthRouter = (
     }
   });
 
+  /**
+   * The key scope of a strategy plugin's login throttle: the id of the strategy
+   * it contributed (so existing lockouts keep counting), else its plugin id.
+   */
+  const throttleScopeOf = ({ pluginId }: { pluginId: string }): string =>
+    strategyRegistry.ownedBy({ pluginId })[0]?.id ?? pluginId;
+
   const getOwnStrategyConfig = os.getOwnStrategyConfig.handler(
-    async ({ context }) => {
+    async ({ input, context }) => {
       if (context.user?.type !== "service") {
         throw new ORPCError("UNAUTHORIZED", {
           message: "This endpoint is only callable by services.",
         });
       }
 
-      const callerPluginId = context.user?.pluginId;
-
-      // Infer strategyId from pluginId (e.g. auth-ldap-backend -> ldap)
-      const strategyId = strategyIdForPlugin(callerPluginId);
-
-      const strategy = strategyRegistry
-        .getStrategies()
-        .find((s) => s.id === strategyId);
+      const callerPluginId = callerPluginIdOf(context.user);
+      const owned = strategyRegistry.ownedBy({ pluginId: callerPluginId });
+      const requestedId = input?.strategyId;
+      const strategy = requestedId
+        ? owned.find((s) => s.id === requestedId)
+        : owned.length === 1
+          ? owned[0]
+          : undefined;
 
       if (!strategy) {
-        throw notFound("Strategy", { message: `No strategy found for plugin ${callerPluginId} (inferred strategy ID: ${strategyId})` });
+        throw notFound({
+          what: "Strategy",
+          message:
+            owned.length > 1 && !requestedId
+              ? `Plugin ${callerPluginId} registered ${owned.length} strategies; pass strategyId.`
+              : `No strategy found for plugin ${callerPluginId}${requestedId ? ` and id ${requestedId}` : ""}`,
+        });
       }
 
       // Load full (non-redacted) config from ConfigService
       // These configurations are stored in the auth-backend's scope
-      const config = await configService.get({ id: strategy.id, config: authStrategyConfig({ strategy }) });
+      const config = await configService.get({ id: strategy.id, config: strategy.config });
 
       if (!config) {
-        throw notFound("Configuration", { message: `Configuration not found for strategy ${strategyId}` });
+        throw notFound({
+          what: "Configuration",
+          message: `Configuration not found for strategy ${strategy.id}`,
+        });
       }
 
       // The admin's enable toggle: strategies MUST refuse to mint sessions
       // when disabled. Same resolution as the login page (`getEnabledStrategies`)
       // so a strategy offered there is exactly a strategy allowed to log in.
-      const enabled = await getStrategyEnabled(strategy.id, configService);
+      const enabled = await getStrategyEnabled({ strategy, configService });
 
       return { config: config as Record<string, unknown>, enabled };
     },
@@ -4065,11 +4113,11 @@ export const createAuthRouter = (
 
   const checkLoginThrottle = os.checkLoginThrottle.handler(
     async ({ input, context }) => {
-      const pluginId = servicePluginIdOf(context.user);
+      const pluginId = callerPluginIdOf(context.user);
       const allowed = await isLoginAllowed({
         db: internalDb,
         key: loginThrottleKey({
-          strategyId: strategyIdForPlugin(pluginId),
+          strategyId: throttleScopeOf({ pluginId }),
           subject: input.subject,
         }),
       });
@@ -4079,11 +4127,11 @@ export const createAuthRouter = (
 
   const recordLoginFailure = os.recordLoginFailure.handler(
     async ({ input, context }) => {
-      const pluginId = servicePluginIdOf(context.user);
+      const pluginId = callerPluginIdOf(context.user);
       const allowed = await recordLoginFailureRow({
         db: internalDb,
         key: loginThrottleKey({
-          strategyId: strategyIdForPlugin(pluginId),
+          strategyId: throttleScopeOf({ pluginId }),
           subject: input.subject,
         }),
       });
@@ -4175,13 +4223,16 @@ export const createAuthRouter = (
         tokenId: token.id,
         prefix: token.prefix,
       });
-      await context.emitHook(authHooks.personalAccessTokenChanged, {
-        action: "created",
-        tokenId: token.id,
-        userId: user.id,
-        name: token.name,
-        prefix: token.prefix,
-        expiresAt: token.expiresAt.toISOString(),
+      await context.emitHook({
+        hook: authAuditHooks.personalAccessTokenChanged,
+        payload: {
+          action: "created",
+          tokenId: token.id,
+          userId: user.id,
+          name: token.name,
+          prefix: token.prefix,
+          expiresAt: token.expiresAt.toISOString(),
+        },
       });
       return created;
     },
@@ -4206,13 +4257,16 @@ export const createAuthRouter = (
           tokenId: target.id,
           prefix: target.prefix,
         });
-        await context.emitHook(authHooks.personalAccessTokenChanged, {
-          action: "revoked",
-          tokenId: target.id,
-          userId: user.id,
-          name: target.name,
-          prefix: target.prefix,
-          expiresAt: target.expiresAt.toISOString(),
+        await context.emitHook({
+          hook: authAuditHooks.personalAccessTokenChanged,
+          payload: {
+            action: "revoked",
+            tokenId: target.id,
+            userId: user.id,
+            name: target.name,
+            prefix: target.prefix,
+            expiresAt: target.expiresAt.toISOString(),
+          },
         });
       }
       return { revoked };
@@ -4286,9 +4340,11 @@ export const createAuthRouter = (
     resourceResolverRegistry,
     resolveProcedure: sessionDeps.resolveProcedure,
     getResourceKindLabel: (resourceType) =>
-      accessRuleRegistry
-        .getResourceKinds?.()
-        .find((k) => k.resourceType === resourceType)?.label,
+      resolveOptionalText(
+        accessRuleRegistry
+          .getResourceKinds?.()
+          .find((k) => k.resourceType === resourceType)?.label,
+      ),
   });
   const explainAccess = os.explainAccess.handler(async ({ input, context }) =>
     explainAccessImpl({ input, caller: context.user }),

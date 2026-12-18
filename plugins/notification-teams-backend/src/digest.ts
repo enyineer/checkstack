@@ -1,8 +1,4 @@
-import type { NotificationDigest } from "@checkstack/backend-api";
-import {
-  toRichDigest,
-  truncateText,
-} from "@checkstack/notification-backend";
+import { toRichDigest, truncateText, type NotificationDigest } from "@checkstack/notification-backend-api";
 import { escapeTeamsMarkdown } from "./markdown";
 
 /** Text bounds that keep a digest card well under Teams' ~28 KB card limit. */

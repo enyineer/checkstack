@@ -10,6 +10,7 @@
  *
  * @module
  */
+import { resolveOutboundCa, resolveOutboundProxy } from "./outbound-tls-trust";
 import { noProxyExempts, proxyEnvAppliesTo, type ProxyEnv } from "./egress-proxy-env";
 
 /** What {@link createExternalFetch} takes. */
@@ -27,7 +28,10 @@ export interface CreateExternalFetchOptions {
 }
 
 /** The fetch option Bun adds on top of the standard `RequestInit`. */
-type BunFetchInit = RequestInit & { proxy?: string };
+type BunFetchInit = RequestInit & {
+  proxy?: string;
+  tls?: { ca: string[] };
+};
 
 /** A fetch that never carries a Checkstack auth header. */
 export type ExternalFetch = (
@@ -51,6 +55,31 @@ function envProxyValue({
   const https = (env.HTTPS_PROXY ?? env.https_proxy ?? "").trim();
   const http = (env.HTTP_PROXY ?? env.http_proxy ?? "").trim();
   return url.protocol === "https:" ? https || http : http;
+}
+
+/**
+ * The proxy that applies to `url`: the configured one (unless `noProxy`
+ * exempts the host), else the `HTTPS_PROXY` / `HTTP_PROXY` environment.
+ * `source` says which; `proxy` is undefined when the request goes direct.
+ */
+export function resolveEgressProxy({
+  url,
+  proxyUrl,
+  noProxy,
+  env = process.env,
+}: {
+  url: URL;
+  proxyUrl: string | undefined;
+  noProxy: string | undefined;
+  env?: ProxyEnv;
+}): { proxy: string | undefined; source: "settings" | "environment" | "none" } {
+  const proxy = resolveProxy({ url, proxyUrl, noProxy, env });
+  if (proxy === undefined) return { proxy: undefined, source: "none" };
+  const configured = proxyUrl?.trim();
+  return {
+    proxy,
+    source: configured !== undefined && configured !== "" ? "settings" : "environment",
+  };
 }
 
 function resolveProxy({
@@ -98,13 +127,27 @@ export function createExternalFetch({
     if (userAgent !== undefined && !headers.has("user-agent")) {
       headers.set("user-agent", userAgent);
     }
-    const proxy = resolveProxy({ url, proxyUrl, noProxy, env });
+    // Without an explicit proxy, use the one configured in Settings > Outbound
+    // network (read per call), else the HTTPS_PROXY / NO_PROXY environment.
+    const configured =
+      proxyUrl === undefined && noProxy === undefined
+        ? await resolveOutboundProxy()
+        : { proxyUrl, noProxy };
+    const proxy = resolveProxy({
+      url,
+      proxyUrl: configured.proxyUrl,
+      noProxy: configured.noProxy,
+      env,
+    });
     const signal = init.signal ?? AbortSignal.timeout(timeoutMs);
+    // Extra trusted certificates (Settings > Outbound network), per request.
+    const ca = url.protocol === "https:" ? await resolveOutboundCa() : undefined;
     const requestInit: BunFetchInit = {
       ...init,
       headers,
       signal,
       ...(proxy === undefined ? {} : { proxy }),
+      ...(ca === undefined ? {} : { tls: { ca } }),
     };
     return fetch(input, requestInit);
   };

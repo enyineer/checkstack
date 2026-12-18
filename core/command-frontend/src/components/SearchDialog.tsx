@@ -11,6 +11,7 @@ import {
   PaletteResultsSlot,
   emitFindabilityEvent,
   markNavigationSource,
+  useText,
   type PaletteSlotResult,
 } from "@checkstack/frontend-api";
 import {
@@ -115,9 +116,22 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
     () => ({ query, onResults: onSlotResults }),
     [query, onSlotResults],
   );
+  const t = useText();
+  // Slot rows carry `Text` labels (a plugin may pass a message ref); the
+  // palette merges them with the backend rows as plain strings.
   const slotResults = useMemo(
-    () => Object.values(slotBySource).flat(),
-    [slotBySource],
+    () =>
+      Object.values(slotBySource)
+        .flat()
+        .map(
+          (row): SearchResult => ({
+            ...row,
+            title: t(row.title),
+            subtitle: row.subtitle === undefined ? undefined : t(row.subtitle),
+            category: t(row.category),
+          }),
+        ),
+    [slotBySource, t],
   );
   const results = useMemo(
     () =>

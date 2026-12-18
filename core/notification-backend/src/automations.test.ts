@@ -56,7 +56,7 @@ describe("notification triggers", () => {
       durationMs: 42,
       timestamp: "2026-05-29T11:00:00Z",
     };
-    expect(notificationDeliveredTrigger.contextKey?.(delivered)).toBe("n-1");
+    expect(notificationDeliveredTrigger.contextKey?.({ payload: delivered })).toBe("n-1");
 
     const failed = {
       notificationId: "n-2",
@@ -65,16 +65,19 @@ describe("notification triggers", () => {
       durationMs: 12,
       timestamp: "2026-05-29T11:00:00Z",
     };
-    expect(notificationFailedTrigger.contextKey?.(failed)).toBe("n-2");
+    expect(notificationFailedTrigger.contextKey?.({ payload: failed })).toBe("n-2");
   });
 
   it("rejects payloads missing required fields", () => {
-    const bad = notificationFailedTrigger.payloadSchema.safeParse({
+    const schema = notificationFailedTrigger.payloadSchema;
+    const input = {
       notificationId: "n-2",
       strategyQualifiedId: "webex.bot",
       durationMs: 12,
       timestamp: "2026-05-29T11:00:00Z",
-    });
+    };
+    // The trigger's payload schema is a plain zod schema or a Versioned one.
+    const bad = "safeValidate" in schema ? schema.safeValidate(input) : schema.safeParse(input);
     expect(bad.success).toBe(false);
   });
 });
@@ -83,7 +86,7 @@ describe("notification triggers", () => {
 
 describe("notificationSendArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = notificationSendArtifactType.schema.safeParse({
+    const ok = notificationSendArtifactType.schema.safeValidate({
       userId: "user-1",
       deliveredCount: 2,
       results: [

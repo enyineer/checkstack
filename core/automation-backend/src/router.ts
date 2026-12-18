@@ -96,7 +96,7 @@ import {
 } from "./write-access";
 import type { AuthUser } from "@checkstack/backend-api";
 import type { OutcomeRegistry } from "./outcomes/outcome-registry";
-import type { TargetReader } from "./outcomes/outcome-types";
+import type { TargetReader } from "@checkstack/automation-backend-api";
 import type { TargetProviderRegistry } from "./outcomes/target-registry";
 import {
   previewTarget as previewTargetFor,
@@ -355,7 +355,7 @@ export function createAutomationRouter(deps: RouterDeps) {
       )
       .limit(1);
     if (!runRow) {
-      throw notFound("Run", { id: runId });
+      throw notFound({ what: "Run", id: runId });
     }
     const [stepRows, artifactRows] = await Promise.all([
       db
@@ -450,7 +450,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         )
         .limit(1);
       if (!row) {
-        throw notFound("Run", { id: runId });
+        throw notFound({ what: "Run", id: runId });
       }
       return {
         payload: row.triggerPayload,
@@ -557,7 +557,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         id: input.id,
       });
       if (!template) {
-        throw notFound("Automation template", { id: input.id });
+        throw notFound({ what: "Automation template", id: input.id });
       }
       const [info] = await resolveTemplateInfos({
         templates: [template],
@@ -565,14 +565,14 @@ export function createAutomationRouter(deps: RouterDeps) {
           deriveTemplateNeeds({ template: t, triggerRegistry, actionRegistry }),
         directory: connectionDirectory,
       });
-      if (!info) throw notFound("Automation template", { id: input.id });
+      if (!info) throw notFound({ what: "Automation template", id: input.id });
       return info;
     }),
 
     getAutomation: os.getAutomation.handler(async ({ input }) => {
       const automation = await automationStore.getById(input.id);
       if (!automation) {
-        throw notFound("Automation", { id: input.id });
+        throw notFound({ what: "Automation", id: input.id });
       }
       return redact(automation);
     }),
@@ -658,7 +658,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         }),
       );
       if (!updated) {
-        throw notFound("Automation", { id: input.id });
+        throw notFound({ what: "Automation", id: input.id });
       }
       return redact(updated);
     }),
@@ -666,18 +666,17 @@ export function createAutomationRouter(deps: RouterDeps) {
     deleteAutomation: os.deleteAutomation.handler(async ({ input }) => {
       const deleted = await writes.delete({ id: input.id });
       if (!deleted) {
-        throw notFound("Automation", { id: input.id });
+        throw notFound({ what: "Automation", id: input.id });
       }
       logger.info(`Deleted automation ${input.id}`);
       return { success: true };
     }),
 
     toggleAutomation: os.toggleAutomation.handler(async ({ input }) => {
-      const existing = await automationStore.getById(input.id);
-      if (!existing) {
-        throw notFound("Automation", { id: input.id });
+      const updated = await writes.toggle({ id: input.id, enabled: input.enabled });
+      if (!updated) {
+        throw notFound({ what: "Automation", id: input.id });
       }
-      const updated = await automationStore.toggle(input.id, input.enabled);
       return redact(updated);
     }),
 
@@ -738,7 +737,7 @@ export function createAutomationRouter(deps: RouterDeps) {
     manualRun: os.manualRun.handler(async ({ input, context }) => {
       const automation = await automationStore.getById(input.automationId);
       if (!automation) {
-        throw notFound("Automation", { id: input.automationId });
+        throw notFound({ what: "Automation", id: input.automationId });
       }
 
       const triggers = automation.definition.triggers;
@@ -755,7 +754,7 @@ export function createAutomationRouter(deps: RouterDeps) {
 
       const triggerDef = triggerRegistry.getTrigger(selectedTrigger.event);
       const contextKey =
-        triggerDef?.contextKey?.(input.payload) ?? null;
+        (await triggerDef?.contextKey?.({ payload: input.payload })) ?? null;
 
       const result = await dispatchTrigger(dispatchDeps, {
         automation: {
@@ -773,10 +772,13 @@ export function createAutomationRouter(deps: RouterDeps) {
         contextKey,
       });
 
-      await signalService.broadcast(AUTOMATION_RUN_COMPLETED, {
-        runId: result.runId,
-        automationId: automation.id,
-        status: result.status as AutomationRun["status"],
+      await signalService.broadcast({
+        signal: AUTOMATION_RUN_COMPLETED,
+        payload: {
+          runId: result.runId,
+          automationId: automation.id,
+          status: result.status as AutomationRun["status"],
+        },
       });
 
       return { runId: result.runId };
@@ -941,7 +943,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         .limit(1);
       const run = runRow[0];
       if (!run) {
-        throw notFound("Run", { id: input.id });
+        throw notFound({ what: "Run", id: input.id });
       }
 
       const [stepRows, artifactRows] = await Promise.all([
@@ -979,7 +981,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         .limit(1);
       const run = runRow[0];
       if (!run) {
-        throw notFound("Run", { id: input.id });
+        throw notFound({ what: "Run", id: input.id });
       }
 
       // Idempotent: a run already in a terminal state is a no-op.
@@ -1020,10 +1022,13 @@ export function createAutomationRouter(deps: RouterDeps) {
           .where(eq(schema.automationRunState.runId, input.id));
       });
 
-      await signalService.broadcast(AUTOMATION_RUN_COMPLETED, {
-        runId: input.id,
-        automationId: run.automationId,
-        status: "cancelled",
+      await signalService.broadcast({
+        signal: AUTOMATION_RUN_COMPLETED,
+        payload: {
+          runId: input.id,
+          automationId: run.automationId,
+          status: "cancelled",
+        },
       });
 
       logger.info(`Cancelled automation run ${input.id}`);
@@ -1043,7 +1048,7 @@ export function createAutomationRouter(deps: RouterDeps) {
           ownerPluginId: t.ownerPluginId,
           payloadSchema: t.payloadJsonSchema,
           configSchema: t.configJsonSchema,
-          contextKeyLabel: t.contextKeyLabel,
+          contextKeyLabel: resolveOptionalText(t.contextKeyLabel),
           connectionProviderId: t.connectionProviderId,
           pickerGroup: t.pickerGroup,
           providesSubject: t.subjectProvision,
@@ -1051,6 +1056,7 @@ export function createAutomationRouter(deps: RouterDeps) {
             ? {
                 domain: t.outcome.domain,
                 entityKind: t.outcome.entityKind,
+                noun: t.outcome.noun,
                 shape: t.outcome.shape,
                 targetDimensions: t.outcome.targetDimensions,
                 conditionLabel: t.outcome.conditionLabel,
@@ -1147,7 +1153,7 @@ export function createAutomationRouter(deps: RouterDeps) {
           ? {
               closesWhen: {
                 entityKind: t.lifecycle.entityKind,
-                description: t.lifecycle.description,
+                description: resolveText(t.lifecycle.description),
               },
             }
           : {}),
@@ -1184,7 +1190,7 @@ export function createAutomationRouter(deps: RouterDeps) {
           .where(eq(schema.automationMigrationFailures.id, input.id))
           .returning({ id: schema.automationMigrationFailures.id });
         if (result.length === 0) {
-          throw notFound("Migration failure", { id: input.id });
+          throw notFound({ what: "Migration failure", id: input.id });
         }
         logger.info(`Acknowledged migration failure ${input.id}`);
         return { success: true };
@@ -1222,7 +1228,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         .limit(1);
       const run = runRow[0];
       if (!run) {
-        throw notFound("Run", { id: input.runId });
+        throw notFound({ what: "Run", id: input.runId });
       }
 
       const [artifactRows, runState] = await Promise.all([
@@ -1262,7 +1268,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         loadRunWithSteps({ runId: input.runId, automationId: input.automationId }),
       ]);
       if (!automation) {
-        throw notFound("Automation", { id: input.automationId });
+        throw notFound({ what: "Automation", id: input.automationId });
       }
       // The run's durable scope (kept while it runs or waits) is what its
       // conditions read; without it, read health the way dispatch does.
@@ -1290,7 +1296,7 @@ export function createAutomationRouter(deps: RouterDeps) {
     checkEvent: os.checkEvent.handler(async ({ input }) => {
       const automation = await automationStore.getById(input.automationId);
       if (!automation) {
-        throw notFound("Automation", { id: input.automationId });
+        throw notFound({ what: "Automation", id: input.automationId });
       }
       const picked = await pickEventPayload({
         automation,
@@ -1344,7 +1350,9 @@ export function createAutomationRouter(deps: RouterDeps) {
       const contextKey = picked.fromRun
         ? picked.fromRun.contextKey
         : (firstTrigger
-            ? triggerRegistry.getTrigger(firstTrigger.event)?.contextKey?.(picked.payload)
+            ? await triggerRegistry
+                .getTrigger(firstTrigger.event)
+                ?.contextKey?.({ payload: picked.payload })
             : undefined) ?? null;
       const state = await resolveExplainState({
         snapshot: runState?.scopeSnapshot,
@@ -1358,7 +1366,7 @@ export function createAutomationRouter(deps: RouterDeps) {
           payload: picked.payload,
         }),
       });
-      return checkEvent({
+      return await checkEvent({
         definition: automation.definition,
         triggerId: input.triggerId,
         payload: picked.payload,
@@ -1374,7 +1382,7 @@ export function createAutomationRouter(deps: RouterDeps) {
     getExampleScope: os.getExampleScope.handler(async ({ input }) => {
       const automation = await automationStore.getById(input.automationId);
       if (!automation) {
-        throw notFound("Automation", { id: input.automationId });
+        throw notFound({ what: "Automation", id: input.automationId });
       }
       // The requested run (debug from a past run) or the latest one. Always
       // filtered by the authorized automation id, so a run id of another
@@ -1419,7 +1427,7 @@ export function createAutomationRouter(deps: RouterDeps) {
     testStep: os.testStep.handler(async ({ input }) => {
       const automation = await automationStore.getById(input.automationId);
       if (!automation) {
-        throw notFound("Automation", { id: input.automationId });
+        throw notFound({ what: "Automation", id: input.automationId });
       }
       return runStepTest({
         deps: dispatchDeps,

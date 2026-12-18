@@ -31,12 +31,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function checkstackBlock({ metadata }: { metadata: unknown }): {
   engines?: string;
+  apiVersion?: number;
   pluginId?: string;
 } {
   const block = isRecord(metadata) ? metadata.checkstack : undefined;
   if (!isRecord(block)) return {};
   return {
     engines: typeof block.engines === "string" ? block.engines : undefined,
+    apiVersion:
+      typeof block.apiVersion === "number" ? block.apiVersion : undefined,
     pluginId: typeof block.pluginId === "string" ? block.pluginId : undefined,
   };
 }
@@ -67,7 +70,7 @@ export function findIncompatiblePlugins({
     if (!row.isUninstallable) continue;
     const block = checkstackBlock({ metadata: row.metadata });
     const issue = checkHostEngines({
-      pkg: { name: row.name, checkstack: { engines: block.engines } },
+      pkg: { name: row.name, checkstack: { engines: block.engines, apiVersion: block.apiVersion } },
       hostVersion,
       requireEngines: false,
     });

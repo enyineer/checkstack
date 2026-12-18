@@ -51,7 +51,7 @@ describe("deriveSloTriageDrafts", () => {
       systemId: "sys-a",
       dedupeKey: "obj-1",
       gateResourceId: "obj-1",
-      kind: "slo",
+      kind: "slo.slo",
       severity: "error",
       status: "down",
       title: "SLO breaching",
@@ -78,7 +78,7 @@ describe("createSloTriageSource", () => {
       service: { listObjectives: async () => [objective] },
       engine: { computeStatus: async () => status({ isBreaching: true }) },
     });
-    expect(source.sourceId).toBe("slo");
+    expect(source.sourceId).toBe("slo.issues");
     expect((await source.readAll()).map((d) => d.dedupeKey)).toEqual([
       "obj-1",
     ]);

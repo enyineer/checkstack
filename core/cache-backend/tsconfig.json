@@ -11,10 +11,13 @@
       "path": "../cache-common"
     },
     {
-      "path": "../command-backend"
+      "path": "../command-backend-api"
     },
     {
       "path": "../common"
+    },
+    {
+      "path": "../test-utils-backend"
     }
   ]
 }

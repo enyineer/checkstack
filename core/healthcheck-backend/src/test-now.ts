@@ -1,13 +1,15 @@
 import type {
   AuthUser,
-  BaseStrategyConfig,
-  CollectorRegistry,
-  CollectorRunContext,
-  HealthCheckRegistry,
   Logger,
   RateLimiterService,
   RateLimitVerdict,
 } from "@checkstack/backend-api";
+import type {
+  BaseStrategyConfig,
+  CollectorRegistry,
+  CollectorRunContext,
+  HealthCheckRegistry,
+} from "@checkstack/healthcheck-backend-api";
 import { extractErrorMessage, type ResultEnvelope } from "@checkstack/common";
 import {
   runToResultEnvelope,

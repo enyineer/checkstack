@@ -7,7 +7,8 @@ import {
 } from "@checkstack/backend-api";
 import {
   logstreamAccess,
-  logstreamContract } from "@checkstack/logstream-common";
+  logstreamContract,
+} from "@checkstack/logstream-common";
 import {
   callerHasGlobalRule,
   findUnattachableSystems,
@@ -47,20 +48,28 @@ export function createLogstreamRouter({
 
   return os.router({
     // ── Stream CRUD ─────────────────────────────────────────────────────
-    createStream: os.createStream.handler(async ({ input }) => {
+    createStream: os.createStream.handler(async ({ input, context }) => {
       // `teamId` is consumed by the create-mode middleware (owning-team grant)
       // and must NOT reach the insert - the `log_streams` table has no such
       // column.
       const { teamId: _teamId, ...rest } = input;
-      return service.createStream(rest);
+      // The service records the `core.resource.created` event in the SAME
+      // transaction as the insert.
+      return service.createStream(rest, { emitHook: context.emitHook });
     }),
 
-    updateStream: os.updateStream.handler(async ({ input }) =>
-      service.updateStream({ id: input.id, body: input.body }),
-    ),
+    updateStream: os.updateStream.handler(async ({ input, context }) => {
+      return service.updateStream(
+        { id: input.id, body: input.body },
+        { emitHook: context.emitHook },
+      );
+    }),
 
-    deleteStream: os.deleteStream.handler(async ({ input }) => {
-      await service.deleteStream({ id: input.id });
+    deleteStream: os.deleteStream.handler(async ({ input, context }) => {
+      await service.deleteStream(
+        { id: input.id },
+        { emitHook: context.emitHook },
+      );
     }),
 
     listStreams: os.listStreams.handler(async ({ context }) =>
@@ -183,21 +192,26 @@ export function createLogstreamRouter({
     ),
 
     // ── Custom patterns + pattern variables ─────────────────────────────
-    createPattern: os.createPattern.handler(async ({ input }) =>
-      service.createPattern(input),
-    ),
-
-    deletePattern: os.deletePattern.handler(async ({ input }) => {
-      await service.deletePattern(input);
+    // A pattern is a sub-entity of its stream: authoring or changing one is an
+    // `updated` of the stream (`changedFields: ["patterns"]`).
+    createPattern: os.createPattern.handler(async ({ input, context }) => {
+      return service.createPattern(input, { emitHook: context.emitHook });
     }),
 
-    setPatternHidden: os.setPatternHidden.handler(async ({ input }) =>
-      service.setPatternHidden(input),
-    ),
+    deletePattern: os.deletePattern.handler(async ({ input, context }) => {
+      await service.deletePattern(input, { emitHook: context.emitHook });
+    }),
 
-    setPatternMuted: os.setPatternMuted.handler(async ({ input, context }) =>
-      service.setPatternMuted(input, { actor: resolveActor(context.user) }),
-    ),
+    setPatternHidden: os.setPatternHidden.handler(async ({ input, context }) => {
+      return service.setPatternHidden(input, { emitHook: context.emitHook });
+    }),
+
+    setPatternMuted: os.setPatternMuted.handler(async ({ input, context }) => {
+      return service.setPatternMuted(input, {
+        actor: resolveActor(context.user),
+        emitHook: context.emitHook,
+      });
+    }),
 
     testPattern: os.testPattern.handler(async ({ input }) =>
       service.testPattern(input),
@@ -271,10 +285,12 @@ export function createLogstreamRouter({
           message: `You need the Editor role on every system you link. Not manageable: ${unmanageable.join(", ")}.`,
         });
       }
-      await service.setSystemLinks({
-        streamId: input.streamId,
-        systemIds: requested,
-      });
+      // The service records the `updated` event (only for a real change) in
+      // the SAME transaction as the link replacement.
+      await service.setSystemLinks(
+        { streamId: input.streamId, systemIds: requested },
+        { emitHook: context.emitHook },
+      );
     }),
 
     listStreamsForSystem: os.listStreamsForSystem.handler(

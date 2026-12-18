@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { EMAIL_COLORS } from "@checkstack/backend-api";
+import { EMAIL_COLORS } from "./email-layout";
 import {
   DEFAULT_PRIMARY_COLOR,
   LEGACY_DEFAULT_PRIMARY_COLOR,

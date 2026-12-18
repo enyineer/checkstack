@@ -43,7 +43,7 @@ export const settingsGroupSchema = z.enum([
 ]);
 
 export interface SettingsGroupMeta {
-  label: string;
+  label: Text;
   /** Who the group is for, shown next to its heading. */
   audience: "you" | "managers" | "admins";
   /** Display order (lower first). */
@@ -590,7 +590,7 @@ export function buildSettingsSearchIndex({
 }): SettingsSearchEntry[] {
   const entries: SettingsSearchEntry[] = [];
   for (const page of pages) {
-    const groupLabel = SETTINGS_GROUP_META[page.group].label;
+    const groupLabel = resolveText(SETTINGS_GROUP_META[page.group].label);
     const pageLabel = resolveText(page.label);
     const pageCrumb = `Settings > ${groupLabel} > ${pageLabel}`;
     const base = { pageId: page.id, pluginId: page.pluginId, group: page.group };

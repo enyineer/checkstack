@@ -5,6 +5,9 @@
   ],
   "references": [
     {
+      "path": "../ai-backend-api"
+    },
+    {
       "path": "../ai-common"
     },
     {
@@ -26,13 +29,13 @@
       "path": "../integration-common"
     },
     {
-      "path": "../sdk"
-    },
-    {
       "path": "../test-utils-backend"
     },
     {
-      "path": "../usage-reporting-backend"
+      "path": "../usage-reporting-backend-api"
+    },
+    {
+      "path": "../voice-backend-api"
     }
   ]
 }

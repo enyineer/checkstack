@@ -13,7 +13,7 @@
  * native fetch), but every hop's host is re-validated and credentials are
  * dropped on a cross-origin hop.
  */
-import { defineAction, defineArtifactType } from "@checkstack/automation-backend";
+import { defineAction, defineArtifactType } from "@checkstack/automation-backend-api";
 import { z } from "zod";
 import {
   configNumber,
@@ -27,13 +27,7 @@ import {
   type GuardedLookupFn,
   secret,
 } from "@checkstack/backend-api";
-import {
-  dryRunPlan,
-  dryRunProblems,
-  REDACTED,
-  redactHeaders,
-  type DefinedActionOf,
-} from "@checkstack/automation-backend";
+import { dryRunPlan, dryRunProblems, REDACTED, redactHeaders, type DefinedActionOf } from "@checkstack/automation-backend-api";
 import { extractErrorMessage, field } from "@checkstack/common";
 import type { DeliveryHealthTracker, DeliveryOutcome } from "./delivery-health";
 
@@ -150,12 +144,15 @@ export const webhookSendConfigSchema = z.object({
     .max(8192)
     .optional()
     .describe("Value of that auth header, e.g. Bearer <token>"),
-  customHeaders: withConfigMeta(z.array(webhookHeaderSchema).max(100), {
-    "x-help": {
-      summary: "More headers the receiver expects, one per row.",
-      details:
-        "Values may use {{ }} templates. Put credentials in the authentication fields instead, which are masked in the editor.",
-      example: "X-Source: checkstack",
+  customHeaders: withConfigMeta({
+    schema: z.array(webhookHeaderSchema).max(100),
+    meta: {
+      "x-help": {
+        summary: "More headers the receiver expects, one per row.",
+        details:
+          "Values may use {{ }} templates. Put credentials in the authentication fields instead, which are masked in the editor.",
+        example: "X-Source: checkstack",
+      },
     },
   })
     .optional()
@@ -172,26 +169,31 @@ export const webhookSendConfigSchema = z.object({
     .max(10_485_760)
     .optional()
     .describe("Request body — already rendered when this action runs"),
-  timeout: withConfigMeta(requestTimeoutMs(), {
-    "x-help": {
-      summary: "How long to wait for a response, in milliseconds, before the step fails.",
-      example: "10000",
+  timeout: withConfigMeta({
+    schema: requestTimeoutMs(),
+    meta: {
+      "x-help": {
+        summary: "How long to wait for a response, in milliseconds, before the step fails.",
+        example: "10000",
+      },
     },
   }).describe("Request timeout in milliseconds"),
   retryOnStatus: withConfigMeta(
-    z.array(
-      configNumber({})
-        .int()
-        .min(100)
-        .max(599)
-        .describe("An HTTP status code"),
-    ).max(20),
     {
-      "x-help": {
-        summary: "Response codes that mean try again later instead of fail.",
-        details:
-          "The request is retried after the receiver's Retry-After time, or 30 seconds without one. Any other non-2xx code fails the step at once.",
-        example: "429, 503",
+      schema: z.array(
+        configNumber({})
+          .int()
+          .min(100)
+          .max(599)
+          .describe("An HTTP status code"),
+      ).max(20),
+      meta: {
+        "x-help": {
+          summary: "Response codes that mean try again later instead of fail.",
+          details:
+            "The request is retried after the receiver's Retry-After time, or 30 seconds without one. Any other non-2xx code fails the step at once.",
+          example: "429, 503",
+        },
       },
     },
   )

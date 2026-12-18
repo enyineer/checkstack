@@ -1,3 +1,4 @@
+import { createOwnedList, createOwnedRegistry } from "@checkstack/backend-api";
 import {
   applySettingsKeywords,
   buildSettingsRegistry,
@@ -31,21 +32,28 @@ import type {
  * registry (same as the search providers), so a lookup is deterministic on
  * every pod. Never a queryable source of truth for user data.
  */
-const pagesByPlugin = new Map<string, readonly SettingsPageDescriptor[]>();
-const sectionsByPlugin = new Map<
-  string,
-  readonly ContributedSettingsSection[]
->();
+/** Settings pages, keyed `<pluginId>.<pageId>`; a duplicate page throws. */
+const pageRegistry = createOwnedRegistry<SettingsPageDescriptor>({
+  name: "command.settingsPage",
+  idMode: "verify",
+  idOf: (page) => `${page.pluginId}.${page.id}`,
+});
+
+/** Contributed sections, keyed `<pluginId>.<pageId>/<sectionId>`; a duplicate throws. */
+const sectionRegistry = createOwnedRegistry<ContributedSettingsSection>({
+  name: "command.settingsSection",
+  idMode: "verify",
+  idOf: (entry) => `${entry.pluginId}.${entry.pageId}/${entry.section.id}`,
+});
 
 /**
- * Runtime keyword providers by plugin. Each reads only state every pod builds
+ * Runtime keyword providers. Each reads only state every pod builds
  * identically at boot (e.g. the registered secret stores), so the merged
  * keywords are the same on every pod.
  */
-const keywordsByPlugin = new Map<
-  string,
+const keywordProviders = createOwnedList<
   () => readonly SettingsKeywordContribution[]
->();
+>({ name: "command.settingsKeywords" });
 
 export function registerSettings({
   pluginId,
@@ -63,7 +71,6 @@ export function registerSettings({
    */
   keywords?: () => readonly SettingsKeywordContribution[];
 }): void {
-  if (keywords) keywordsByPlugin.set(pluginId, keywords);
   for (const page of pages) {
     if (page.pluginId !== pluginId) {
       throw new Error(
@@ -78,20 +85,28 @@ export function registerSettings({
       );
     }
   }
-  if (pages.length > 0) pagesByPlugin.set(pluginId, pages);
-  if (sections.length > 0) sectionsByPlugin.set(pluginId, sections);
+  const owner = { pluginId };
+  for (const page of pages) pageRegistry.register({ owner, definition: page });
+  for (const section of sections) {
+    sectionRegistry.register({ owner, definition: section });
+  }
+  if (keywords) keywordProviders.add({ owner, item: keywords });
 }
 
 export function unregisterSettingsByPluginId(pluginId: string): void {
-  pagesByPlugin.delete(pluginId);
-  sectionsByPlugin.delete(pluginId);
-  keywordsByPlugin.delete(pluginId);
+  pageRegistry.unregisterByOwner({ pluginId });
+  sectionRegistry.unregisterByOwner({ pluginId });
+  keywordProviders.removeByOwner({ pluginId });
 }
 
 export function clearSettingsRegistry(): void {
-  pagesByPlugin.clear();
-  sectionsByPlugin.clear();
-  keywordsByPlugin.clear();
+  for (const { ownerPluginId } of [
+    ...pageRegistry.entries(),
+    ...sectionRegistry.entries(),
+    ...keywordProviders.items(),
+  ]) {
+    unregisterSettingsByPluginId(ownerPluginId);
+  }
 }
 
 /**
@@ -129,11 +144,18 @@ export function ownedKeywordContributions({
 
 /** Every runtime keyword contribution, each limited to what its plugin owns. */
 export function getSettingsKeywordContributions(): SettingsKeywordContribution[] {
-  const pages = [...pagesByPlugin.values()].flat();
-  const sections = [...sectionsByPlugin.values()].flat();
-  return [...keywordsByPlugin.entries()].flatMap(([pluginId, provide]) =>
-    ownedKeywordContributions({ pluginId, contributions: provide(), pages, sections }),
-  );
+  const pages = pageRegistry.list();
+  const sections = sectionRegistry.list();
+  return keywordProviders
+    .items()
+    .flatMap(({ ownerPluginId: pluginId, item: provide }) =>
+      ownedKeywordContributions({
+        pluginId,
+        contributions: provide(),
+        pages,
+        sections,
+      }),
+    );
 }
 
 /**
@@ -144,8 +166,8 @@ export function getSettingsKeywordContributions(): SettingsKeywordContribution[]
 export function getResolvedSettingsPages(): ResolvedSettingsPage[] {
   return applySettingsKeywords({
     pages: buildSettingsRegistry({
-      pages: [...pagesByPlugin.values()].flat(),
-      sections: [...sectionsByPlugin.values()].flat(),
+      pages: pageRegistry.list(),
+      sections: sectionRegistry.list(),
     }).pages,
     contributions: getSettingsKeywordContributions(),
   });

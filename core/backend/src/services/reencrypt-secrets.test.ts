@@ -2,8 +2,9 @@
 // encryption module so module-eval-time encrypt() calls succeed.
 process.env.ENCRYPTION_MASTER_KEY = "11".repeat(32);
 
+import { encrypt, decrypt } from "@checkstack/backend-api/host";
 import { describe, it, expect, afterEach } from "bun:test";
-import { encrypt, decrypt } from "@checkstack/backend-api";
+
 import {
   reencryptAllSecrets,
   type PluginConfigRow,

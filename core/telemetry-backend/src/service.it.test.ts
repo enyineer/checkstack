@@ -24,22 +24,15 @@ import { telemetryResourceTypes } from "@checkstack/telemetry-common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import * as schema from "./schema";
 import { telemetrySources } from "./schema";
-import {
-  telemetryPushTokenInvalidatedHook,
-  type TelemetryPushTokenInvalidatedPayload,
-} from "./events";
+import { telemetryPushTokenInvalidatedHook, type TelemetryPushTokenInvalidatedPayload } from "@checkstack/telemetry-backend-api";
 import {
   createSourceSecretStore,
   isSecretMarkerFor,
   sourceSecretKeyParts,
 } from "./secrets";
 import { createTelemetryService } from "./service";
-import {
-  createTelemetrySinkRegistry,
-  createTelemetrySourceRegistry,
-  defineTelemetrySourceType,
-  type RegisteredTelemetrySink,
-} from "./extension-points";
+import { createTelemetrySinkRegistry, createTelemetrySourceRegistry, type RegisteredTelemetrySink } from "./extension-points";
+import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 
 const MIGRATIONS = path.join(import.meta.dir, "..", "drizzle");
 const user: AuthUser = { type: "user", id: "u1", accessRules: ["*"] };
@@ -144,24 +137,52 @@ const pushMultiType = defineTelemetrySourceType({
 });
 
 /**
+ * Called from inside the bus's `emit` of a `core.resource.*` event with the `tx`
+ * the service passed (undefined when the service passed none). It runs while the
+ * service's write transaction is still open, so it can observe what is visible
+ * to OTHER connections at that moment, or throw to fail the transaction.
+ */
+type LifecycleProbe = (args: {
+  hookId: string;
+  payload: unknown;
+  tx: unknown;
+}) => Promise<void>;
+
+/**
  * Fake event bus capturing ONLY push-token invalidation emissions (identified by
  * hook identity), so tests can assert reason + order. Other hooks are ignored.
  */
-function capturingBus(): {
+function capturingBus(
+  onLifecycle?: LifecycleProbe,
+): {
   bus: EventBus;
   pushEmissions: TelemetryPushTokenInvalidatedPayload[];
+  lifecycle: Array<{ hookId: string; payload: unknown }>;
 } {
   const pushEmissions: TelemetryPushTokenInvalidatedPayload[] = [];
+  const lifecycle: Array<{ hookId: string; payload: unknown }> = [];
   const bus = {
-    emit: async (hook: unknown, payload: unknown) => {
+    emit: async ({
+      hook,
+      payload,
+      tx,
+    }: {
+      hook: { id: string };
+      payload: unknown;
+      tx?: unknown;
+    }) => {
       if (hook === telemetryPushTokenInvalidatedHook) {
         pushEmissions.push(payload as TelemetryPushTokenInvalidatedPayload);
+      }
+      if (hook.id.startsWith("core.resource.")) {
+        lifecycle.push({ hookId: hook.id, payload });
+        await onLifecycle?.({ hookId: hook.id, payload, tx });
       }
     },
     emitLocal: async () => {},
     subscribe: async () => async () => {},
   } as unknown as EventBus;
-  return { bus, pushEmissions };
+  return { bus, pushEmissions, lifecycle };
 }
 
 /** A satellite-capable pull type, for the binding + notify paths. */
@@ -180,7 +201,7 @@ function sinkRegistry() {
   const logsSink: RegisteredTelemetrySink = {
     signal: "logs",
     ownerPluginId: "logstream",
-    streamResourceType: "test.stream",
+    streamResourceType: "logstream.stream",
     assertBindable: async () => {},
     describeStream: async () => null,
     write: async () => ({ accepted: 0, rejected: 0 }),
@@ -188,7 +209,7 @@ function sinkRegistry() {
   const metricsSink: RegisteredTelemetrySink = {
     signal: "metrics",
     ownerPluginId: "metricstream",
-    streamResourceType: "test.stream",
+    streamResourceType: "metricstream.stream",
     assertBindable: async () => {},
     describeStream: async () => null,
     write: async () => ({ accepted: 0, rejected: 0 }),
@@ -200,7 +221,10 @@ function sinkRegistry() {
 
 function build(
   db: TestDb<typeof schema>["db"],
-  opts: { bindable?: (satelliteId: string) => Promise<void> } = {},
+  opts: {
+    bindable?: (satelliteId: string) => Promise<void>;
+    onLifecycle?: LifecycleProbe;
+  } = {},
 ) {
   const { service: internalSecrets, store } = memInternalSecrets();
   const sourceRegistry = createTelemetrySourceRegistry();
@@ -215,7 +239,7 @@ function build(
   const scheduled: string[] = [];
   const unscheduled: string[] = [];
   const deletedGrants: { objectType: string; objectId: string }[] = [];
-  const { bus, pushEmissions } = capturingBus();
+  const { bus, pushEmissions, lifecycle } = capturingBus(opts.onLifecycle);
   // Structural test fake: RpcClient.forPlugin(AuthApi) yields a client that only
   // records deleteObjectRelations (the sole auth call the service makes).
   const rpcClient = stubRpcClient({
@@ -254,6 +278,7 @@ function build(
     bindableCalls,
     notified,
     pushEmissions,
+    lifecycle,
     scheduled,
     unscheduled,
     deletedGrants,
@@ -847,5 +872,261 @@ describe.skipIf(!isIntegrationEnabled())("TelemetryService (integration)", () =>
     expect(matched.sources[0]!.config).toEqual({ url: "https://vendor" });
     const none = await service.listSources({ streamId: "other" });
     expect(none.sources).toHaveLength(0);
+  });
+  // ---------------------------------------------------------------------------
+  // RESOURCE LIFECYCLE (core.resource.created / updated / deleted)
+  // ---------------------------------------------------------------------------
+
+  it("createSource announces core.resource.created with the new id", async () => {
+    const { service, lifecycle } = build(testDb.db);
+    const created = await service.createSource({ input: createInput, user });
+    expect(lifecycle).toEqual([
+      {
+        hookId: "core.resource.created",
+        payload: { resourceType: telemetryResourceTypes.source, ids: [created.id] },
+      },
+    ]);
+  });
+
+  it("a failing createSource announces nothing", async () => {
+    const { service, lifecycle } = build(testDb.db);
+    await expect(
+      service.createSource({
+        input: { ...createInput, sourceTypeId: "p.unknown" },
+        user,
+      }),
+    ).rejects.toThrow();
+    expect(lifecycle).toEqual([]);
+  });
+
+  it("updateSource announces core.resource.updated with the changed fields", async () => {
+    const { service, lifecycle } = build(testDb.db);
+    const created = await service.createSource({ input: createInput, user });
+    lifecycle.length = 0;
+    await service.updateSource({ id: created.id, body: { name: "Renamed" }, user });
+    expect(lifecycle).toEqual([
+      {
+        hookId: "core.resource.updated",
+        payload: {
+          resourceType: telemetryResourceTypes.source,
+          ids: [created.id],
+          changedFields: ["name"],
+        },
+      },
+    ]);
+  });
+
+  it("updateSource on a missing source announces nothing", async () => {
+    const { service, lifecycle } = build(testDb.db);
+    await expect(
+      service.updateSource({ id: crypto.randomUUID(), body: { name: "x" }, user }),
+    ).rejects.toThrow();
+    expect(lifecycle).toEqual([]);
+  });
+
+  it("deleteSource announces core.resource.deleted; a missing id announces nothing", async () => {
+    const { service, lifecycle } = build(testDb.db);
+    const created = await service.createSource({ input: createInput, user });
+    lifecycle.length = 0;
+    await expect(service.deleteSource({ id: crypto.randomUUID() })).rejects.toThrow();
+    expect(lifecycle).toEqual([]);
+    await service.deleteSource({ id: created.id });
+    expect(lifecycle).toEqual([
+      {
+        hookId: "core.resource.deleted",
+        payload: { resourceType: telemetryResourceTypes.source, ids: [created.id] },
+      },
+    ]);
+  });
+
+  it("rotating a webhook secret or push token announces an update of that field", async () => {
+    const { service, lifecycle } = build(testDb.db);
+    const hook = await service.createSource({ input: createInput, user });
+    const push = await service.createSource({ input: pushInput, user });
+    lifecycle.length = 0;
+    await service.rotateWebhookSecret({ id: hook.id });
+    await service.rotatePushToken({ id: push.id });
+    expect(lifecycle.map((entry) => entry.payload)).toEqual([
+      {
+        resourceType: telemetryResourceTypes.source,
+        ids: [hook.id],
+        changedFields: ["webhookSecret"],
+      },
+      {
+        resourceType: telemetryResourceTypes.source,
+        ids: [push.id],
+        changedFields: ["pushToken"],
+      },
+    ]);
+  });
+
+  it("the stream-deletion cascade announces deleted for purged sources and updated for unbound ones", async () => {
+    const { service, lifecycle } = build(testDb.db);
+    const purged = await service.createSource({
+      input: {
+        ...pushInput,
+        bindings: [{ signal: "logs" as const, streamId: "stream-del" }],
+      },
+      user,
+    });
+    const kept = await service.createSource({
+      input: {
+        sourceTypeId: "p.otlp-multi",
+        name: "Multi",
+        config: {},
+        bindings: [
+          { signal: "logs" as const, streamId: "stream-del" },
+          { signal: "metrics" as const, streamId: "stream-keep" },
+        ],
+        enabled: true,
+      },
+      user,
+    });
+    lifecycle.length = 0;
+    await service.handleStreamDeleted({ signal: "logs", streamId: "stream-del" });
+    expect(lifecycle).toHaveLength(2);
+    expect(lifecycle).toContainEqual({
+      hookId: "core.resource.deleted",
+      payload: { resourceType: telemetryResourceTypes.source, ids: [purged.id] },
+    });
+    expect(lifecycle).toContainEqual({
+      hookId: "core.resource.updated",
+      payload: {
+        resourceType: telemetryResourceTypes.source,
+        ids: [kept.id],
+        changedFields: ["bindings"],
+      },
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // TRANSACTIONAL OUTBOX: the lifecycle event commits or rolls back WITH the write
+  // ---------------------------------------------------------------------------
+
+  /** Whether `id` is visible on a connection OTHER than the open write transaction. */
+  async function rowVisible(id: string): Promise<boolean> {
+    const rows = await testDb.db
+      .select({ id: telemetrySources.id })
+      .from(telemetrySources)
+      .where(eq(telemetrySources.id, id));
+    return rows.length > 0;
+  }
+
+  it("records created/updated/deleted through the write's own open transaction", async () => {
+    const seen: Array<{ hookId: string; hasTx: boolean; visible: boolean }> = [];
+    let probeId: string | undefined;
+    const { service } = build(testDb.db, {
+      onLifecycle: async ({ hookId, payload, tx }) => {
+        const [id] = (payload as { ids: string[] }).ids;
+        probeId = id;
+        seen.push({
+          hookId,
+          hasTx: typeof (tx as { execute?: unknown } | undefined)?.execute === "function",
+          // The row written by THIS transaction is not yet visible to a second
+          // connection: the event is recorded before the commit.
+          visible: await rowVisible(id!),
+        });
+      },
+    });
+
+    const created = await service.createSource({ input: createInput, user });
+    expect(seen.at(-1)).toEqual({ hookId: "core.resource.created", hasTx: true, visible: false });
+    expect(probeId).toBe(created.id);
+    expect(await rowVisible(created.id)).toBe(true);
+
+    await service.updateSource({ id: created.id, body: { name: "Renamed" }, user });
+    expect(seen.at(-1)?.hookId).toBe("core.resource.updated");
+    expect(seen.at(-1)?.hasTx).toBe(true);
+
+    await service.deleteSource({ id: created.id });
+    // The delete is uncommitted at emit time: the row is still visible elsewhere.
+    expect(seen.at(-1)).toEqual({ hookId: "core.resource.deleted", hasTx: true, visible: true });
+    expect(await rowVisible(created.id)).toBe(false);
+  });
+
+  it("rolls the create back when the lifecycle event cannot be recorded", async () => {
+    const { service, scheduled } = build(testDb.db, {
+      onLifecycle: async () => {
+        throw new Error("outbox insert failed");
+      },
+    });
+
+    await expect(service.createSource({ input: createInput, user })).rejects.toThrow(
+      "outbox insert failed",
+    );
+
+    expect(await testDb.db.select().from(telemetrySources)).toHaveLength(0);
+    // Post-commit side effects never ran for the rolled-back write.
+    expect(scheduled).toEqual([]);
+  });
+
+  it("rolls the update, delete and rotations back when the lifecycle event cannot be recorded", async () => {
+    let failing = false;
+    const { service, unscheduled, deletedGrants } = build(testDb.db, {
+      onLifecycle: async () => {
+        if (failing) throw new Error("outbox insert failed");
+      },
+    });
+    const hook = await service.createSource({ input: createInput, user });
+    const push = await service.createSource({ input: pushInput, user });
+    const [hookBefore] = await testDb.db
+      .select()
+      .from(telemetrySources)
+      .where(eq(telemetrySources.id, hook.id));
+    const [pushBefore] = await testDb.db
+      .select()
+      .from(telemetrySources)
+      .where(eq(telemetrySources.id, push.id));
+    failing = true;
+
+    await expect(
+      service.updateSource({ id: hook.id, body: { name: "Renamed" }, user }),
+    ).rejects.toThrow("outbox insert failed");
+    await expect(service.rotateWebhookSecret({ id: hook.id })).rejects.toThrow(
+      "outbox insert failed",
+    );
+    await expect(service.rotatePushToken({ id: push.id })).rejects.toThrow(
+      "outbox insert failed",
+    );
+    await expect(service.deleteSource({ id: hook.id })).rejects.toThrow(
+      "outbox insert failed",
+    );
+
+    const [hookAfter] = await testDb.db
+      .select()
+      .from(telemetrySources)
+      .where(eq(telemetrySources.id, hook.id));
+    const [pushAfter] = await testDb.db
+      .select()
+      .from(telemetrySources)
+      .where(eq(telemetrySources.id, push.id));
+    expect(hookAfter).toEqual(hookBefore!);
+    expect(pushAfter).toEqual(pushBefore!);
+    // The delete's post-commit cleanup (unschedule, grant cleanup) never ran.
+    expect(unscheduled).toEqual([]);
+    expect(deletedGrants).toEqual([]);
+  });
+
+  it("rolls the stream-deletion cascade back per source when the event cannot be recorded", async () => {
+    let failing = false;
+    const { service } = build(testDb.db, {
+      onLifecycle: async () => {
+        if (failing) throw new Error("outbox insert failed");
+      },
+    });
+    const source = await service.createSource({
+      input: {
+        ...pushInput,
+        bindings: [{ signal: "logs" as const, streamId: "stream-del" }],
+      },
+      user,
+    });
+    failing = true;
+
+    await expect(
+      service.handleStreamDeleted({ signal: "logs", streamId: "stream-del" }),
+    ).rejects.toThrow("outbox insert failed");
+
+    expect(await rowVisible(source.id)).toBe(true);
   });
 });

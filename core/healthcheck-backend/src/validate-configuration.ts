@@ -26,7 +26,7 @@ import type { Versioned } from "@checkstack/backend-api";
 import type {
   HealthCheckRegistry,
   CollectorRegistry,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import type { ValidateConfigurationInput } from "@checkstack/healthcheck-common";
 

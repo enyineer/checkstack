@@ -28,7 +28,7 @@ import {
   defineWidgetType,
   type WidgetResolveContext,
   type StatusWidgetTypeExtensionPoint,
-} from "@checkstack/status-page-backend";
+} from "@checkstack/status-page-backend-api";
 
 type WidgetConfig = z.infer<typeof IncidentsConfigSchema>;
 
@@ -54,10 +54,10 @@ const GROUP_TYPE = "catalog.group";
 async function groupMembers(
   ctx: WidgetResolveContext,
 ): Promise<Map<string, string[]>> {
-  const groups = await ctx.cache("catalog.groups", async () => {
+  const groups = await ctx.cache({ key: "catalog.groups", loader: async () => {
     const all = await ctx.rpcClient.forPlugin(CatalogApi).listGroups();
     return all.map((g) => ({ id: g.id, systemIds: g.systemIds }));
-  });
+  } });
   return new Map(groups.map((g) => [g.id, g.systemIds] as const));
 }
 
@@ -74,14 +74,14 @@ async function envVisibleSystems(
   const envIds = ctx.publishedEnvironmentIds;
   if (!envIds || envIds.length === 0) return null;
   const key = `catalog.systemsInEnv:${[...envIds].toSorted().join(",")}`;
-  const ids = await ctx.cache(key, async () => {
+  const ids = await ctx.cache({ key, loader: async () => {
     const envs = await ctx.rpcClient
       .forPlugin(CatalogApi)
       .resolveEnvironments({ environmentIds: envIds });
     const set = new Set<string>();
     for (const env of envs) for (const s of env.systemIds) set.add(s);
     return [...set];
-  });
+  } });
   return new Set(ids);
 }
 
@@ -117,11 +117,10 @@ async function effectiveScope(
  * the shared platform cache) is subtracted from every list it publishes.
  */
 async function privateIncidentIds(ctx: WidgetResolveContext): Promise<Set<string>> {
-  const ids = await ctx.cache("incident.privateIds", () =>
+  const ids = await ctx.cache({ key: "incident.privateIds", loader: () =>
     ctx.rpcClient
       .forPlugin(AuthApi)
-      .listPrivateObjectIds({ objectType: incidentResourceTypes.incident }),
-  );
+      .listPrivateObjectIds({ objectType: incidentResourceTypes.incident }) });
   return new Set(ids);
 }
 
@@ -156,10 +155,10 @@ async function labelsFor(
   ids: string[],
 ): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
-  const all = await ctx.cache("catalog.systemNames", async () => {
+  const all = await ctx.cache({ key: "catalog.systemNames", loader: async () => {
     const { systems } = await ctx.rpcClient.forPlugin(CatalogApi).listSystems();
     return new Map(systems.map((s) => [s.id, s.name] as const));
-  });
+  } });
   const out = new Map<string, string>();
   for (const id of ids) {
     const name = all.get(id);
@@ -177,6 +176,10 @@ const incidents = defineWidgetType({
   // public detail page - but only for an incident THIS page surfaces, which is
   // the same gate `resolveDetail` below enforces.
   mentionType: INCIDENT_MENTION_TYPE,
+  detailKind: "incident",
+  // The renderer and the detail page ship in incident-frontend's lean public
+  // remote, which the public (custom-domain) bundle loads on demand.
+  rendererRemote: "@checkstack/incident-frontend",
   description: "Recent unresolved incidents with their update timeline.",
   category: "Events",
   binding: "systems",
@@ -197,7 +200,7 @@ const incidents = defineWidgetType({
   },
   // This widget surfaces the INCIDENT category: a page emails incident
   // subscribers about a system only when this widget shows it.
-  subscriptionCategory: "incident",
+  subscriptionCategory: { id: "incident", label: "Incidents" },
   // Send-time scoping for the subscriber fan-out uses the SAME expansion as the
   // DTO resolve, so a page never emails about a system its widget does not show.
   resolveScopedSystems: ({ config, ctx }) => effectiveScope(config, ctx),

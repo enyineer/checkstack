@@ -65,6 +65,7 @@ export const maintenanceContract = {
   listMaintenances: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "maintenance.list",
       description:
         "List planned maintenance windows, optionally filtered by status, system or a title search (query), latest start first, one page at a time (limit up to 100, default 20; offset to page on; total is the full match count). Use this to see what is scheduled or in progress or to find a maintenance id.",
@@ -124,6 +125,7 @@ export const maintenanceContract = {
   getMaintenance: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "maintenance.get",
       description:
         "Get one maintenance window with its updates and links. Find the maintenance id with {{tool:maintenance.list}}.",
@@ -154,6 +156,7 @@ export const maintenanceContract = {
   getMaintenancesForSystem: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the maintenance windows that affect one system. Get the system id from {{tool:catalog.listSystems}}; use {{tool:maintenance.get}} for a window's full timeline.",
     },
@@ -176,6 +179,7 @@ export const maintenanceContract = {
   getBulkMaintenancesForSystems: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the active or upcoming maintenance windows for several systems in one call, keyed by system id. Get the system ids from {{tool:catalog.listSystems}}.",
     },
@@ -216,6 +220,7 @@ export const maintenanceContract = {
   getBulkMaintenanceUpdates: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the update timelines of several maintenances in one call, keyed by maintenance id. Find the ids with {{tool:maintenance.list}}; internal updates appear only to callers allowed to see internal maintenance updates.",
     },
@@ -253,6 +258,7 @@ export const maintenanceContract = {
   getMaintenanceWindowsForRange: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the maintenance windows overlapping a time range for several systems, keyed by system id. Useful to check what was or will be under maintenance when investigating an outage. Get the system ids from {{tool:catalog.listSystems}}.",
     },

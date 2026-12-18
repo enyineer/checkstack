@@ -8,14 +8,13 @@ import {
   type TriageGroupContext,
   type TriageIssue,
 } from "@checkstack/triage-common";
-import { Button, cn } from "@checkstack/ui";
+import { cn } from "@checkstack/ui";
 import {
   acknowledgementText,
   ageText,
   downstreamText,
   isQualifiedRuleGranted,
   issueFoldText,
-  primaryAction,
 } from "../logic/group.logic";
 import { snoozedUntilText } from "../logic/snooze.logic";
 import { AcknowledgeButton, SnoozeMenu } from "./GroupActions";
@@ -86,11 +85,16 @@ const IssueRow: React.FC<{
 
 /**
  * The expanded state of one system on Home: who has it (acknowledgement,
- * snooze), its actions (primary action, Acknowledge, Snooze, then
+ * snooze), its actions (Acknowledge, Snooze, then
  * {@link TriageGroupActionsSlot} fillers), "Also affects N downstream
  * systems", every issue (kind, title, folded count, age), then
  * {@link TriageGroupDetailSlot} fillers. Opaque (`bg-card`) so it reads the
  * same in the table and in a phone card.
+ *
+ * It never renders the row's primary action ("Open system" / "Open problem"):
+ * the row header (`PrimaryButton` in `TriageTable`) owns it in every layout and
+ * expanded state, so it appears exactly once per row. There is deliberately no
+ * primary-action prop here to forget to switch off.
  */
 export const TriageGroupDetails: React.FC<{
   group: TriageGroup;
@@ -99,7 +103,6 @@ export const TriageGroupDetails: React.FC<{
   now: Date;
   className?: string;
 }> = ({ group, systemNames, grantedRules, now, className }) => {
-  const action = primaryAction({ group });
   const downstream = downstreamText({ group });
   // One context object per group reference: the slot's memo bail-out keeps
   // the fillers from re-rendering while the group is unchanged.
@@ -122,11 +125,6 @@ export const TriageGroupDetails: React.FC<{
           </span>
         )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {action && (
-            <Button asChild variant="secondary" size="sm">
-              <Link to={action.href}>{action.label}</Link>
-            </Button>
-          )}
           <AcknowledgeButton
             systemId={group.systemId}
             acknowledged={group.acknowledgement !== null}

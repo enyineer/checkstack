@@ -10,8 +10,23 @@ import { PanelSchema } from "./schemas";
  * page never calls a data source's own RPC.
  */
 
-/** The wall-link view id the dashboards plugin contributes. */
-export const DASHBOARD_WALL_VIEW = "dashboard";
+/**
+ * The wall-link view id the dashboards plugin contributes: qualified by the
+ * plugin, as every contributed view id is. Wall links stored before view ids
+ * were qualified carried `dashboard`; a data migration in triage rewrote them.
+ */
+export const DASHBOARD_WALL_VIEW = "dashboards.dashboard";
+
+/**
+ * The scope a dashboard wall link freezes: one dashboard. The triage wall-link
+ * contract carries it as an open `{ kind, ...}` object; this plugin owns its
+ * shape and validates it with this schema.
+ */
+export const DashboardWallScopeSchema = z.object({
+  kind: z.literal("dashboard"),
+  dashboardId: z.string().min(1).max(200),
+});
+export type DashboardWallScope = z.infer<typeof DashboardWallScopeSchema>;
 
 /** Longest a snapshot may be reused from the shared cache. */
 export const WALL_SNAPSHOT_TTL_MS = 30_000;

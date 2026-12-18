@@ -33,6 +33,7 @@ export const sloContract = {
   listObjectives: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "slo.listObjectives",
       description:
         "List service-level objectives with their current status and error budget, including which are breaching or at risk. Use this when asked what is breaching or what is wrong. Pass systemIds (ids from {{tool:catalog.listSystems}}) to list only the objectives of those systems.",
@@ -79,6 +80,7 @@ export const sloContract = {
   getObjective: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get one service-level objective with its target, current status and error budget attribution. Find the objective id with {{tool:slo.listObjectives}}.",
     },
@@ -107,6 +109,7 @@ export const sloContract = {
   getObjectivesForSystem: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the service-level objectives of one system with their current status. Find the system id with {{tool:catalog.listSystems}}.",
     },
@@ -132,6 +135,7 @@ export const sloContract = {
   getBulkObjectivesForSystems: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the service-level objectives with status for several systems at once, keyed by system id. System ids come from {{tool:catalog.listSystems}}.",
     },
@@ -284,6 +288,7 @@ export const sloContract = {
   getDowntimeEvents: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the most recent downtime events that consumed an objective's error budget. Find the objective id with {{tool:slo.listObjectives}}.",
     },
@@ -317,6 +322,7 @@ export const sloContract = {
   getDailySnapshots: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the daily compliance trend of an objective between two dates (ISO timestamps). Find the objective id with {{tool:slo.listObjectives}}.",
     },
@@ -355,6 +361,7 @@ export const sloContract = {
   getStreaks: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the current and best compliance streaks for all objectives the caller can see.",
     },
@@ -374,6 +381,7 @@ export const sloContract = {
   getAchievements: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the SLO achievements unlocked by one system. Find the system id with {{tool:catalog.listSystems}}.",
     },
@@ -391,6 +399,7 @@ export const sloContract = {
   getRecentMilestones: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the most recent SLO achievements unlocked across all systems.",
     },

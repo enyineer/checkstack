@@ -63,13 +63,8 @@ async function createGroup(page: Page, name: string): Promise<void> {
   ).toBeVisible({ timeout: NAV });
   await page.goto("/systems/groups");
 
-  // Empty catalog shows "Add your first group"; otherwise "Add group".
-  const addFirst = page.getByRole("button", { name: "Add your first group" });
-  const useFirst = await addFirst.isVisible().catch(() => false);
-  await (useFirst
-    ? addFirst
-    : page.getByRole("button", { name: "Add group" })
-  ).click();
+  // The empty list's CTA and the header action are the same ONE "Add group".
+  await page.getByRole("button", { name: "Add group" }).click();
 
   const dialog = page.getByRole("dialog");
   await expect(
@@ -155,14 +150,7 @@ test("a system-creator team may also create & manage its own groups and environm
 
     // Create an ENVIRONMENT as the member via the same sibling gate.
     await memberPage.goto("/systems/environments");
-    const addEnvFirst = memberPage.getByRole("button", {
-      name: "Add your first environment",
-    });
-    const useEnvFirst = await addEnvFirst.isVisible().catch(() => false);
-    await (useEnvFirst
-      ? addEnvFirst
-      : memberPage.getByRole("button", { name: "Add environment" })
-    ).click();
+    await memberPage.getByRole("button", { name: "Add environment" }).click();
     // The full-page environment editor; saving returns to the list.
     const envEditor = memberPage.getByRole("main");
     await expect(

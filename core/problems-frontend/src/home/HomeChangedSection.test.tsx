@@ -58,7 +58,7 @@ const mount = ({
 }: { collapsed?: boolean; previousVisitAt?: string | null } = {}) => (
   <>
     <Visit previousVisitAt={previousVisitAt} />
-    <HomeChangedSection collapsed={collapsed} expand={() => {}} />
+    <HomeChangedSection collapsed={collapsed} setCollapsed={() => {}} />
   </>
 );
 
@@ -117,7 +117,7 @@ describe("Home changed section", () => {
     await view.findByText("in the last 24h");
   });
 
-  it("renders the one-line row with the counts when collapsed", async () => {
+  it("renders the header with the counts when collapsed", async () => {
     const view = await renderPlugin({
       ui: mount({ collapsed: true }),
       as: userPersona({ rules: [] }),

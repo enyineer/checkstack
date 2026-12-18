@@ -25,6 +25,19 @@ export const UsageReportCategoryDtoSchema = z.object({
 /** `ok`, or a short machine-readable failure such as `http-503` or `timeout`. */
 export const LastReportStatusSchema = z.string().max(80);
 
+/** One plugin-contributed metric, described for the consent preview. */
+export const ContributedMetricDtoSchema = z.object({
+  key: z.string().describe("`<pluginId>.<name>`, the key in the report."),
+  kind: z.enum(["size", "gauge", "counter"]),
+  level: z
+    .enum(["basic", "usage"])
+    .describe("The opt-in level that sends this metric."),
+  label: z.string(),
+  description: z.string(),
+  unit: z.string().optional(),
+});
+export type ContributedMetricDto = z.infer<typeof ContributedMetricDtoSchema>;
+
 export const UsageReportingStatusSchema = z.object({
   level: UsageReportingLevelSchema.describe(
     "The effective level: what this instance reports now.",
@@ -39,6 +52,11 @@ export const UsageReportingStatusSchema = z.object({
     ),
   schemaVersion: z.number().int(),
   categories: z.array(UsageReportCategoryDtoSchema),
+  contributedMetrics: z
+    .array(ContributedMetricDtoSchema)
+    .describe(
+      "Every metric a plugin registered, with its level and description.",
+    ),
   lastReportAt: z.string().datetime().nullable(),
   lastReportStatus: LastReportStatusSchema.nullable(),
 });

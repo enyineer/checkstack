@@ -1,31 +1,35 @@
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
 import {
   dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend-api";
 import {
-  catalogHooks,
   CATALOG_SYSTEM_ENTITY_KIND,
 } from "@checkstack/catalog-backend-api";
-import { entityExtensionPoint } from "@checkstack/automation-backend";
+import { entityExtensionPoint } from "@checkstack/automation-backend-api";
 import { clearDeletedEnvironment } from "./environment-cleanup";
 import {
+  createResourceDeletedListener,
+  createSystemDeletedHandler,
+} from "./resource-deleted-listener";
+import {
+  coreHooks,
   createBackendPlugin,
   coreServices,
   type SafeDatabase,
+} from "@checkstack/backend-api";
+import {
   healthCheckStrategyExtensionPoint,
   healthCheckCollectorExtensionPoint,
-} from "@checkstack/backend-api";
-import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
+} from "@checkstack/healthcheck-backend-api";
+import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend-api";
 import {
   telemetrySinkExtensionPoint,
   telemetrySourceExtensionPoint,
   telemetryDeriveTapExtensionPoint,
   telemetryPushTokenVerifierRef,
   telemetrySourceLifecycleRef,
-} from "@checkstack/telemetry-backend";
-import {
-  aiGuidanceExtensionPoint,
-  aiToolExtensionPoint,
-} from "@checkstack/ai-backend";
+} from "@checkstack/telemetry-backend-api";
+import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend-api";
 import {
   pluginMetadata,
   logstreamResource,
@@ -36,7 +40,7 @@ import {
   logErrorSpikeProblem,
   logstreamAlertType,
 } from "@checkstack/logstream-common";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { logsSnapshotReader } from "./dashboard-snapshot-readers";
 import { createSetPatternMutedTool } from "./ai/set-pattern-muted-tool";
 import { buildLogstreamGuidance } from "./ai/guidance";
@@ -46,7 +50,7 @@ import {
   createTriageChangeNotifier,
   triageIssuesExtensionPoint,
   withTriageNotify,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 import { createLogstreamTriageSource } from "./triage-source";
 import { createStorage } from "./storage";
 import { createLogstreamTelemetrySink } from "./telemetry-sink";
@@ -59,16 +63,17 @@ import { pushSourceType } from "./ingest/push/source-type";
 import { createLogDeriveTap } from "./ingest/derive-tap";
 import { getIngestCounters } from "./ingest";
 import { registerApi } from "./api/setup";
-import { catalogSystemResource } from "@checkstack/catalog-common";
-import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+import {
+  catalogSystemResource,
+} from "@checkstack/catalog-common";
 import { NotificationApi } from "@checkstack/notification-common";
-import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import {
   buildLogSpikeDispatch,
   logSpikeProblemReport,
   withSpikeProblems,
 } from "./problems";
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 import { logstreamTourContribution } from "@checkstack/logstream-common";
 
 /**
@@ -84,7 +89,8 @@ export default createBackendPlugin({
     // Team access inheritance: a stream follows the system(s) it is linked to.
     // Configuration kind: a role on ANY linked system reads it; changing it needs
     // the Editor role on EVERY linked system.
-    const logstreamRegistration = env.registerResource(logstreamResource, {
+    const logstreamRegistration = env.registerResource({
+      resource: logstreamResource,
       inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(logstreamCapabilities));
@@ -135,6 +141,7 @@ export default createBackendPlugin({
         // ... with its wall-screen snapshot reader. SUMMARY ONLY (counts by
         // severity / pattern rank): no log line or attribute reaches a wall screen.
         env.getExtensionPoint(dashboardBlockExtensionPoint).register({
+          kind: "dataSource",
           ...logsDataSourceSpec,
           snapshot: logsSnapshotReader,
         });
@@ -191,8 +198,8 @@ export default createBackendPlugin({
         // messages go to followers of the systems the stream is linked to.
         // Registered in init (contributions are not allowed from register()).
         const spikeProblems = env
-          .getExtensionPoint(problemsExtensionPoint)
-          .register(logErrorSpikeProblem, {
+          .getExtensionPoint(problemKindExtensionPoint)
+          .register({ kind: logErrorSpikeProblem,
             notify: async (context) => {
               const links = await db
                 .select({ systemId: schema.logStreamSystemLinks.systemId })
@@ -288,7 +295,7 @@ export default createBackendPlugin({
           name: "flush-log-ingest",
           run: () => ingest.stop(),
         });
-        env.registerCleanup(ingest.stop);
+        env.registerCleanup({ name: "flush-log-ingest", run: ingest.stop });
 
         // Contribute the "logstream" satellite telemetry handler so logs a
         // satellite forwards over the WS channel reach the same auth + pipeline
@@ -374,7 +381,7 @@ export default createBackendPlugin({
         // `muteForHours` instead of an absolute timestamp.
         env
           .getExtensionPoint(aiToolExtensionPoint)
-          .register(createSetPatternMutedTool());
+          .register({ tool: createSetPatternMutedTool() });
 
 
         logger.debug("✅ Logstream backend init complete.");
@@ -384,22 +391,22 @@ export default createBackendPlugin({
         };
       },
 
-      afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
+      afterPluginsReady: async ({ database, logger, onHook, emitHook, initResult }) => {
         const { removeSystemLinks, maintenanceJobs } = initResult;
         const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
         const db = database as SafeDatabase<typeof schema>;
+        const onSystemDeleted = createSystemDeletedHandler({
+          removeSystemLinks: ({ systemId }) =>
+            removeSystemLinks({ systemId, emitHook }),
+          logger,
+        });
         // A deleted system takes its stream links with it. Work-queue delivery:
         // exactly one pod cleans per event.
         onEntityChanged({
           kind: CATALOG_SYSTEM_ENTITY_KIND,
           handler: async (change) => {
             if (change.next !== null) return; // tombstones only
-            const removed = await removeSystemLinks({ systemId: change.id });
-            if (removed) {
-              logger.debug(
-                `logstream: removed ${removed} stream link(s) of deleted system ${change.id}`,
-              );
-            }
+            await onSystemDeleted({ systemId: change.id });
           },
           delivery: {
             mode: "work-queue",
@@ -408,18 +415,18 @@ export default createBackendPlugin({
         });
         // A deleted catalog environment must not linger on streams as a
         // dangling id. Work-queue mode: exactly one pod clears per event.
-        onHook(
-          catalogHooks.environmentDeleted,
-          async ({ environmentId }) => {
-            const cleared = await clearDeletedEnvironment({ db, environmentId });
-            if (cleared > 0) {
-              logger.info(
-                `logstream: cleared deleted environment ${environmentId} from ${cleared} stream(s)`,
-              );
-            }
+        onHook({
+          hook: coreHooks.resourceDeleted,
+          listener: createResourceDeletedListener({
+            clearEnvironment: ({ environmentId }) =>
+              clearDeletedEnvironment({ db, environmentId, emitHook }),
+            logger,
+          }),
+          options: {
+            mode: "work-queue",
+            workerGroup: "logstream-environment-cleanup",
           },
-          { mode: "work-queue", workerGroup: "logstream-environment-cleanup" },
-        );
+        });
         // Phase 3: every plugin's router is now registered, so the retention
         // pass's cross-plugin reference resolution cannot 404.
         for (const job of maintenanceJobs) env.registerJob(job);

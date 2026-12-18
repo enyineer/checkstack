@@ -5,7 +5,7 @@ import {
   authAccess,
   type PreviewRoleChangeOutput } from "@checkstack/auth-common";
 import type { AiFieldDiff, AiProposalPreview } from "@checkstack/ai-common";
-import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend";
+import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 /**
  * Input of `auth.proposeRole`: a role draft. With `roleId` it edits that custom
@@ -44,12 +44,15 @@ export const ProposeRoleInputSchema = z.object({
 export type ProposeRoleInput = z.infer<typeof ProposeRoleInputSchema>;
 
 function draftError({ preview }: { preview: PreviewRoleChangeOutput }): ToolValidationError {
-  return new ToolValidationError(
-    `The role draft is invalid. Fix these and propose again:\n${preview.issues
+  return new ToolValidationError({
+    message: `The role draft is invalid. Fix these and propose again:\n${preview.issues
       .map((issue) => `- ${issue.path}: ${issue.message} ${issue.fix}`)
       .join("\n")}`,
-    preview.issues.map((issue) => ({ path: [issue.path], message: `${issue.message} ${issue.fix}` })),
-  );
+    issues: preview.issues.map((issue) => ({
+      path: [issue.path],
+      message: `${issue.message} ${issue.fix}`,
+    })),
+  });
 }
 
 /**
@@ -70,9 +73,10 @@ export function createProposeRoleTool(): RegisteredAiTool<ProposeRoleInput, { id
     requiredAccessRules: [authAccess.roles.manage.qualifiedId],
     async dryRun({ input, rpcClient }): Promise<AiProposalPreview<ProposeRoleInput>> {
       if (!input.roleId && !input.name) {
-        throw new ToolValidationError("A new role needs a name.", [
-          { path: ["name"], message: "A new role needs a name." },
-        ]);
+        throw new ToolValidationError({
+          message: "A new role needs a name.",
+          issues: [{ path: ["name"], message: "A new role needs a name." }],
+        });
       }
       const client = rpcClient.forPlugin(AuthApi);
       const preview = await client.previewRoleChange({

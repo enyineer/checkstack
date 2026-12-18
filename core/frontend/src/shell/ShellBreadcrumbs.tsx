@@ -43,6 +43,7 @@ export function ShellBreadcrumbs(): React.ReactElement | null {
       )}
       <nav
         aria-label="Breadcrumb"
+        data-nav-ok="breadcrumb trail"
         className="min-w-0"
         onClickCapture={(event) =>
           markNavigationSourceFromClick({

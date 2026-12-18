@@ -3,16 +3,43 @@ title: "Extension catalog: healthcheck"
 description: "Slots and extension points defined by the healthcheck plugin: ids, contexts, interfaces and usage examples."
 ---
 
-Slots and extension points owned by `@checkstack/healthcheck-common`, `@checkstack/healthcheck-frontend`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
+Slots and extension points owned by `@checkstack/healthcheck-common`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
 
 ## Frontend slots
+
+### `healthcheck.config-details`
+
+Slot for read-only metadata on a health-check configuration's detail/history view. Use for quiet, contextual facts about the configuration — e.g. auth-frontend contributes a "who can change this" access indicator. Extensions receive the configuration id.
+
+- Export: `HealthCheckConfigDetailsSlot` from `@checkstack/healthcheck-common`
+- Defined in: `core/healthcheck-common/src/slots.ts`
+- Context: `{ configurationId: string; }`
+
+Context:
+
+```ts
+configurationId: string;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { HealthCheckConfigDetailsSlot } from "@checkstack/healthcheck-common";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(HealthCheckConfigDetailsSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: { configurationId: string; }
+});
+```
 
 ### `healthcheck.diagram`
 
 Extension slot for custom health check diagrams. Strategy plugins can contribute their own visualizations for check results.
 
-- Export: `HealthCheckDiagramSlot` from `@checkstack/healthcheck-frontend`
-- Defined in: `core/healthcheck-frontend/src/slots.tsx`
+- Export: `HealthCheckDiagramSlot` from `@checkstack/healthcheck-common`
+- Defined in: `core/healthcheck-common/src/diagram-slot.tsx`
 - Context: `HealthCheckDiagramSlotContext`
 
 Context (`HealthCheckDiagramSlotContext`):
@@ -28,7 +55,7 @@ Usage:
 
 ```tsx
 import { createSlotExtension } from "@checkstack/frontend-api";
-import { HealthCheckDiagramSlot } from "@checkstack/healthcheck-frontend";
+import { HealthCheckDiagramSlot } from "@checkstack/healthcheck-common";
 
 // in createFrontendPlugin({ extensions: [...] })
 createSlotExtension(HealthCheckDiagramSlot, {
@@ -100,36 +127,9 @@ createSlotExtension(HealthCheckEditorSectionSlot, {
 });
 ```
 
-### `plugin.healthcheck.config-details`
+### `healthcheck.result-viewer`
 
-Slot for read-only metadata on a health-check configuration's detail/history view. Use for quiet, contextual facts about the configuration — e.g. auth-frontend contributes a "who can change this" access indicator. Extensions receive the configuration id.
-
-- Export: `HealthCheckConfigDetailsSlot` from `@checkstack/healthcheck-common`
-- Defined in: `core/healthcheck-common/src/slots.ts`
-- Context: `{ configurationId: string; }`
-
-Context:
-
-```ts
-configurationId: string;
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { HealthCheckConfigDetailsSlot } from "@checkstack/healthcheck-common";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(HealthCheckConfigDetailsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // props: { configurationId: string; }
-});
-```
-
-### `plugin.healthcheck.result-viewer`
-
-Custom per-collector result viewers. A collector names a viewer kind on its result contract; the runs viewer and Test now render that collector's result with the HIGHEST-RANKED filler for the kind, then fall back to the generic `ResultViewer`, then Raw. Fillers must handle partial data (parse `value` with the kind's schema) and render on an opaque surface.
+Custom per-collector result viewers. A collector names a viewer kind on its result contract; the runs viewer and Test now render that collector's result with the HIGHEST-`precedence` filler for the kind, then fall back to the generic `ResultViewer`, then Raw. Fillers must handle partial data (parse `value` with the kind's schema) and render on an opaque surface.
 
 - Export: `ResultViewerSlot` from `@checkstack/healthcheck-common`
 - Defined in: `core/healthcheck-common/src/slots.ts`
@@ -153,13 +153,13 @@ onPick?: (pick: { sectionId: string; path: string; value: unknown; label?: strin
 failingPaths: ReadonlyArray<string>;
 ```
 
-Metadata (`ResultViewerSlotMetadata`):
+Metadata (`ResultViewerSlotMetadata`, extends SlotOrdering):
 
 ```ts
 /** The `ResultViewerKind` id this filler renders (e.g. "tlsCertificateChain"). */
 viewerKind: string;
-/** Higher wins when several fillers render the same kind (default 0). */
-rank?: number;
+/** OVERRIDE strength: the HIGHER `precedence` wins when several fillers render the same kind (default 0). A plugin outranks a built-in viewer with a higher one. */
+precedence?: number;
 ```
 
 Usage:
@@ -176,7 +176,7 @@ createSlotExtension(ResultViewerSlot, {
 });
 ```
 
-### `plugin.healthcheck.run-detail-extras`
+### `healthcheck.run-detail-extras`
 
 Slot on the run detail panel (single-run view) for other plugins to add per-run actions or context - e.g. tracestream-frontend contributes a "View trace" jump when a collector recorded a `traceId` for the run (use `extractRunTraceIds` from this package to read them). Fillers MUST self-hide (render null) when they have nothing to offer for the run; the host mounts every filler for every run.
 

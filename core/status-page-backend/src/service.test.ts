@@ -46,6 +46,7 @@ function widget(
     description: "",
     category: "Test",
     binding: "none",
+    dtoVersion: 1,
     config: new Versioned({ version: 1, schema: z.unknown() }),
     dtoSchema: over.dtoSchema ?? z.object({ value: z.string() }),
     boundResources: over.boundResources ?? (() => []),
@@ -53,6 +54,7 @@ function widget(
       over.resolvePublic ?? (async () => ({ value: "ok" })),
     resolveDetail: over.resolveDetail,
     mentionType: over.mentionType,
+    detailKind: over.detailKind,
     assertBindingsReadable: over.assertBindingsReadable,
     rendererRemote: over.rendererRemote,
   };
@@ -62,6 +64,7 @@ function registryOf(widgets: RegisteredWidgetType[]): WidgetTypeRegistry {
   const map = new Map(widgets.map((w) => [w.qualifiedId, w]));
   return {
     register: () => {},
+    listSubscriptionCategories: () => [],
     get: (id) => map.get(id),
     list: () => [...map.values()],
   };
@@ -674,7 +677,9 @@ describe("resolvePublicMentions — the public page gates its own references", (
     widget({
       id: args.id,
       qualifiedId: `statuspage.${args.id}`,
-      ...(args.mentionType ? { mentionType: args.mentionType } : {}),
+      ...(args.mentionType
+        ? { mentionType: args.mentionType, detailKind: args.mentionType }
+        : {}),
       resolveDetail: async ({ id }) =>
         args.surfaces.includes(id) ? { value: id } : null,
     });
@@ -697,7 +702,7 @@ describe("resolvePublicMentions — the public page gates its own references", (
         refs: [{ type: "maintenance", id: "m1" }],
         isAuthenticated: false,
       }),
-    ).toEqual([{ type: "maintenance", id: "m1" }]);
+    ).toEqual([{ type: "maintenance", id: "m1", detailKind: "maintenance" }]);
   });
 
   test("does NOT resolve a reference the page does not surface", async () => {
@@ -749,7 +754,28 @@ describe("resolvePublicMentions — the public page gates its own references", (
         ],
         isAuthenticated: false,
       }),
-    ).toEqual([{ type: "incident", id: "shared-id" }]);
+    ).toEqual([{ type: "incident", id: "shared-id", detailKind: "incident" }]);
+  });
+
+  test("a widget that declares a mention type but no detail kind never links", async () => {
+    const svc = pageWith(
+      [
+        widget({
+          id: "incidents",
+          qualifiedId: "statuspage.incidents",
+          mentionType: "incident",
+          resolveDetail: async ({ id }) => ({ value: id }),
+        }),
+      ],
+      ["statuspage.incidents"],
+    );
+    expect(
+      await svc.resolvePublicMentions({
+        slug: "acme",
+        refs: [{ type: "incident", id: "i1" }],
+        isAuthenticated: false,
+      }),
+    ).toEqual([]);
   });
 
   test("ignores a widget that declares NO mention type", async () => {
@@ -835,7 +861,7 @@ describe("resolvePublicMentions — the public page gates its own references", (
         refs: [{ type: "incident", id: "i1" }],
         isAuthenticated: true,
       }),
-    ).toEqual([{ type: "incident", id: "i1" }]);
+    ).toEqual([{ type: "incident", id: "i1", detailKind: "incident" }]);
   });
 
   test("a resolveDetail throw makes that ref unlinkable, never linkable", async () => {
@@ -870,6 +896,7 @@ describe("resolvePublicMentions — the public page gates its own references", (
           id: "incidents",
           qualifiedId: "statuspage.incidents",
           mentionType: "incident",
+          detailKind: "incident",
           resolveDetail: async ({ id }) => {
             calls++;
             return { value: id };
@@ -889,7 +916,7 @@ describe("resolvePublicMentions — the public page gates its own references", (
       isAuthenticated: false,
     });
 
-    expect(out).toEqual([{ type: "incident", id: "i1" }]);
+    expect(out).toEqual([{ type: "incident", id: "i1", detailKind: "incident" }]);
     expect(calls).toBe(1);
   });
 
@@ -970,7 +997,7 @@ describe("resolveDraftPreview (UX critic M8: preview with real data)", () => {
     });
     const preview = await svc.resolveDraftPreview({ id: "p1" });
     expect(preview?.blocks).toEqual([
-      { id: "d1", type: "test.ok", data: { value: "ok" } },
+      { id: "d1", type: "test.ok", dtoVersion: 1, data: { value: "ok" } },
     ]);
   });
 
@@ -992,7 +1019,9 @@ describe("resolveDraftPreview (UX critic M8: preview with real data)", () => {
       ],
     });
     const preview = await svc.resolveDraftPreview({ id: "p1" });
-    expect(preview?.blocks).toEqual([{ id: "bad", type: "test.bad", data: null }]);
+    expect(preview?.blocks).toEqual([
+      { id: "bad", type: "test.bad", dtoVersion: 1, data: null },
+    ]);
   });
 
   test("returns null for a missing page", async () => {

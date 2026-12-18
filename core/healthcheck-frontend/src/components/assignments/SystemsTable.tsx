@@ -97,11 +97,13 @@ export function SystemsTable({
           {rows.map(({ row, raw, unsaved, overrides }) => {
             const reason = readOnlyReason(row.systemId);
             return (
+              // clickable-ok: pointer shortcut for the row; the keyboard path is the system-name button in the second cell
               <tr
                 key={row.systemId}
                 className="cursor-pointer border-b border-border last:border-b-0 hover:bg-hover"
                 onClick={() => onOpen(row.systemId)}
               >
+                {/* clickable-ok: stop-propagation wrapper so the toggle does not open the row; it adds no action */}
                 <td className="px-3 py-2" onClick={(event) => event.stopPropagation()}>
                   <Toggle
                     checked={row.enabled}
@@ -142,6 +144,7 @@ export function SystemsTable({
                 <td className={cn("px-3 py-2", overrides.length > 0 ? "text-foreground" : "text-muted-foreground")}>
                   {overrideLabel(overrides)}
                 </td>
+                {/* clickable-ok: stop-propagation wrapper so Remove does not open the row; it adds no action */}
                 <td className="px-3 py-2 text-right" onClick={(event) => event.stopPropagation()}>
                   {reason === undefined && (
                     <Button

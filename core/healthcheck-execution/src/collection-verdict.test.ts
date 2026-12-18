@@ -4,7 +4,7 @@ import type {
   CollectorRunContext,
   HealthCheckStrategy,
   RegisteredCollector,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   runHealthCheckCollection,
   worseCollectionVerdict,
@@ -31,7 +31,7 @@ function strategy({ fail = false }: { fail?: boolean } = {}): HealthCheckStrateg
     config: { schema: z.object({}) },
     createClient: mock(async () => {
       if (fail) throw new Error("connect ECONNREFUSED");
-      return { client: {}, close: () => {} };
+      return { client: {}, close: async () => {} };
     }),
   } as unknown as HealthCheckStrategy;
 }

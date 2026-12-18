@@ -17,7 +17,7 @@ import { collectDefinitionIssues } from "../core/automation-backend/src/validate
 import type {
   DefinedAction,
   DefinedTrigger,
-} from "../core/automation-backend/src/action-types.ts";
+} from "../core/automation-backend-api/src/action-types.ts";
 import {
   enumFieldsOf,
   isActionDefinition,

@@ -1,5 +1,5 @@
+import { mfRemoteName } from "@checkstack/common";
 import {
-  mfRemoteName,
   pluginRegistry,
   remoteEntryFor,
   type FrontendPlugin,

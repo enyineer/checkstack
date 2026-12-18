@@ -1,8 +1,9 @@
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import { mintToolName } from "@checkstack/common";
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { createAiToolRegistry } from "./tool-registry";
-import type { RegisteredAiTool } from "./tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 function tool(overrides: Partial<RegisteredAiTool> = {}): RegisteredAiTool {
   return {
@@ -17,6 +18,29 @@ function tool(overrides: Partial<RegisteredAiTool> = {}): RegisteredAiTool {
 }
 
 describe("createAiToolRegistry", () => {
+  test("a duplicate tool throws naming both plugins", () => {
+    const registry = createAiToolRegistry();
+    registry.register(tool(), { owner: { pluginId: "a" } });
+    expect(() => registry.register(tool(), { owner: { pluginId: "b" } })).toThrow(
+      /'a'.*'b'/,
+    );
+  });
+
+  test("uninstalling a plugin removes its tools and their aliases", () => {
+    const registry = createAiToolRegistry();
+    registry.register(tool({ name: "gone.thing" }), {
+      owner: { pluginId: "gone-tools" },
+      aliases: ["gone.alias"],
+    });
+    registry.register(tool({ name: "keep.thing" }), {
+      owner: { pluginId: "keep-tools" },
+    });
+    unregisterAllRegistriesByOwner({ pluginId: "gone-tools" });
+    expect(registry.hasTool(mintToolName("gone_thing"))).toBe(false);
+    expect(registry.resolveName("gone.alias")).toBeUndefined();
+    expect(registry.hasTool(mintToolName("keep_thing"))).toBe(true);
+  });
+
   test("unregister removes the tool and its aliases", () => {
     const registry = createAiToolRegistry();
     registry.register(tool({ name: "incident.list" }), {

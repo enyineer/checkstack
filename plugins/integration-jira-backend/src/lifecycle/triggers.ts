@@ -30,10 +30,7 @@
  */
 import { z } from "zod";
 import { defineHook, Versioned } from "@checkstack/backend-api";
-import {
-  defineTrigger,
-  type DefinedTrigger,
-} from "@checkstack/automation-backend";
+import { defineTrigger, type DefinedTrigger } from "@checkstack/automation-backend-api";
 import { pluginMetadata } from "@checkstack/integration-jira-common";
 import { JIRA_PROVIDER_QUALIFIED_ID } from "../provider";
 import {
@@ -92,6 +89,11 @@ export const issueLifecyclePayloadSchema = issueChangedPayloadSchema.extend({
 
 export const issueChangedHook = defineHook({
   id: `${pluginMetadata.pluginId}.issue.changed`,
+  version: 1,
+  description: "The poller observed a change of a watched Jira issue.",
+  // Plumbing between the poller and this plugin's own triggers; automations
+  // consume it through the `issue_*` triggers below.
+  internal: true,
   payload: issueChangedPayloadSchema,
 });
 
@@ -277,7 +279,8 @@ const shared = {
   category: "Jira",
   payloadSchema: issueChangedPayloadSchema,
   hook: issueChangedHook,
-  contextKey: (payload: IssueChangedPayload) => payload.contextKey,
+  contextKey: ({ payload }: { payload: IssueChangedPayload }) =>
+    payload.contextKey,
   contextKeyLabel: "issue",
   connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
 } as const;
@@ -306,7 +309,7 @@ export function createJiraIssueTriggers(): DefinedTrigger[] {
       "Fires when a new issue is created in the Jira project and matches the optional component / label filter.",
     icon: "FilePlus",
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
-    evaluateConfig: isIssueCreated,
+    evaluateConfig: ({ payload, config }) => isIssueCreated(payload, config),
   });
 
   const updated = defineTrigger({
@@ -317,7 +320,7 @@ export function createJiraIssueTriggers(): DefinedTrigger[] {
       "Fires when a tracked field (labels, components, status, summary, priority, assignee, type) changes on an issue that matched the filter before and still does. A change that makes it start or stop matching fires 'Started / Stopped Matching' instead.",
     icon: "FilePen",
     config: new Versioned({ version: 1, schema: updatedConfigSchema }),
-    evaluateConfig: isIssueUpdated,
+    evaluateConfig: ({ payload, config }) => isIssueUpdated(payload, config),
   });
 
   const matched = defineTrigger({
@@ -328,7 +331,7 @@ export function createJiraIssueTriggers(): DefinedTrigger[] {
       "Fires when an issue starts matching the filter: it was created matching, or a label / component was added (or it was reopened, with 'exclude Done'). Pair with 'Stopped Matching' to build a lifecycle.",
     icon: "LogIn",
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
-    evaluateConfig: isIssueMatched,
+    evaluateConfig: ({ payload, config }) => isIssueMatched(payload, config),
   });
 
   const unmatched = defineTrigger({
@@ -339,7 +342,7 @@ export function createJiraIssueTriggers(): DefinedTrigger[] {
       "Fires when an issue that matched the filter no longer does: a label / component was removed, it was closed (with 'exclude Done'), moved to another project, or deleted.",
     icon: "LogOut",
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
-    evaluateConfig: isIssueUnmatched,
+    evaluateConfig: ({ payload, config }) => isIssueUnmatched(payload, config),
   });
 
   const statusChanged = defineTrigger({
@@ -350,7 +353,7 @@ export function createJiraIssueTriggers(): DefinedTrigger[] {
       "Fires when a matching issue transitions to another status, optionally only into a given status or status category (e.g. Done).",
     icon: "ArrowRightLeft",
     config: new Versioned({ version: 1, schema: statusChangedConfigSchema }),
-    evaluateConfig: isIssueStatusChanged,
+    evaluateConfig: ({ payload, config }) => isIssueStatusChanged(payload, config),
   });
 
   const deleted = defineTrigger({
@@ -361,7 +364,7 @@ export function createJiraIssueTriggers(): DefinedTrigger[] {
       "Fires when an issue that matched the filter was deleted (or the connection's account can no longer see it). Detected within about 10 minutes.",
     icon: "Trash",
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
-    evaluateConfig: isIssueDeleted,
+    evaluateConfig: ({ payload, config }) => isIssueDeleted(payload, config),
   });
 
   const lifecycle = defineTrigger({
@@ -373,8 +376,9 @@ export function createJiraIssueTriggers(): DefinedTrigger[] {
     icon: "RefreshCw",
     payloadSchema: issueLifecyclePayloadSchema,
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
-    evaluateConfig: (payload, config) => issueLifecyclePhase(payload, config) !== undefined,
-    projectPayload: (payload, config) => ({
+    evaluateConfig: ({ payload, config }) =>
+      issueLifecyclePhase(payload, config) !== undefined,
+    projectPayload: ({ payload, config }) => ({
       ...payload,
       lifecycle: issueLifecyclePhase(payload, config),
     }),

@@ -3,6 +3,7 @@ import {
   extensionScope,
   ShellRightPanelSlot,
 } from "@checkstack/frontend-api";
+import { defineTourChapters } from "@checkstack/tips-common";
 import {
   aiRoutes,
   aiTourContribution,
@@ -39,8 +40,8 @@ export default createFrontendPlugin({
       gate: { anyRule: [aiAccess.skillRead] },
     },
   ],
-  tour: { contribution: aiTourContribution },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: aiTourContribution }),
     // The top bar's Assistant toggle opens this right-hand panel (mod+J).
     ext.slot(ShellRightPanelSlot, {
       id: "shell.assistant-panel",

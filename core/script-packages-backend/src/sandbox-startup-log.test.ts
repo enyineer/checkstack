@@ -1,6 +1,7 @@
+import { type SandboxPolicy } from "@checkstack/common";
+import { resolveDefaultSandboxProfile, type SandboxCapabilities } from "@checkstack/backend-api/sandbox";
 import { describe, expect, it } from "bun:test";
-import type { SandboxCapabilities, SandboxPolicy } from "@checkstack/backend-api";
-import { resolveDefaultSandboxProfile } from "@checkstack/backend-api";
+
 import { logSandboxStartupReadiness } from "./sandbox-startup-log";
 
 /**

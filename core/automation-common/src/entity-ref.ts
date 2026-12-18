@@ -28,6 +28,12 @@ export const ENTITY_REF_META_KEY = "x-entity";
 /**
  * Entity kinds a reference may point at. Qualified like resource types
  * (`<plugin>.<noun>`), so the same string names the kind everywhere.
+ *
+ * The three kinds below are the ones the platform itself reads: a run's
+ * subject is "the systems (and environment) a run is about" and is derived from
+ * `catalog.system` / `catalog.environment` references. A domain plugin can mark
+ * a field with ANY other qualified kind (`oncall.schedule`) with no change here;
+ * the kind is then ordinary reference metadata the editor and agents can use.
  */
 export const ENTITY_REF_KINDS = [
   "catalog.system",
@@ -35,9 +41,22 @@ export const ENTITY_REF_KINDS = [
   "catalog.environment",
 ] as const;
 
-export const EntityRefKindSchema = z.enum(ENTITY_REF_KINDS);
+/** A qualified entity kind, `<pluginId>.<noun>`. */
+export const EntityRefKindSchema = z.templateLiteral([z.string(), ".", z.string()]);
 
-export type EntityRefKind = z.infer<typeof EntityRefKindSchema>;
+export type EntityRefKind = `${string}.${string}`;
+
+/**
+ * The entity kinds a run's SUBJECT is made of. Declared in ONE place so the
+ * run-subject resolution and the outcome payload name them through these
+ * constants, never as string literals.
+ */
+export const RUN_SUBJECT_KINDS = {
+  /** The systems a run is about (`subject.systems`). */
+  system: "catalog.system",
+  /** The environment slice of a per-environment instance (`subject.environment`). */
+  environment: "catalog.environment",
+} as const satisfies Record<string, EntityRefKind>;
 
 /** A string field holding the id of an entity of `kind`. */
 export function entityRef(kind: EntityRefKind) {

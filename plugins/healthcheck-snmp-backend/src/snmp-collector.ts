@@ -1,13 +1,15 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
-  z,
   configString,
+  MAX_PATH_CHARS,
+} from "@checkstack/backend-api";
+import {
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
-  MAX_PATH_CHARS,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   snmpResultSchema,
   createSnmpAggregatedResult,
@@ -142,10 +144,13 @@ export class SnmpCollector implements CollectorStrategy<
     };
   }
 
-  mergeResult(
-    existing: SnmpAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<SnmpResult>,
-  ): SnmpAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: {
+    existing: SnmpAggregatedResult | undefined;
+    run: HealthCheckRunForAggregation<SnmpResult>;
+  }): SnmpAggregatedResult {
     return mergeSnmpAggregated(existing, run);
   }
 }

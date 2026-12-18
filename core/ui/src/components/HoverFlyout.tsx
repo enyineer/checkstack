@@ -65,6 +65,7 @@ export function HoverFlyout({
             !dismissed && "group-focus-within:block group-hover:block",
           )}
         >
+          {/* clickable-ok: delegated handler that closes the flyout after a link inside it is followed; the links are the controls */}
           <div
             role="menu"
             aria-label={label}

@@ -2,7 +2,7 @@ import React, { useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { FileJson, LayoutTemplate } from "lucide-react";
 import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
-import { countLabel, extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { countLabel, extractErrorMessage, resolveRoute, resolveText } from "@checkstack/common";
 import { SelectField } from "./option-fields";
 import {
   catalogAccess,
@@ -42,7 +42,7 @@ import {
   cn,
 } from "@checkstack/ui";
 import { useDataSources } from "../hooks/registries";
-import { DASHBOARD_TEMPLATES, instantiateTemplate } from "../lib/templates";
+import { instantiateTemplate, useDashboardTemplates } from "../lib/templates";
 import { parseDashboardImport } from "../lib/import";
 import {
   deriveCreateDashboardErrors,
@@ -84,6 +84,7 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
   const navigate = useNavigate();
   const ids = useId();
   const dataSources = useDataSources();
+  const templates = useDashboardTemplates();
 
   const { allowed: allowGlobal } = accessApi.useAccess(dashboardsAccess.dashboard.manage);
   const { manageable } = useManageableResources({
@@ -201,7 +202,7 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
     }
     const template =
       source.kind === "template"
-        ? DASHBOARD_TEMPLATES.find((t) => t.id === source.templateId)
+        ? templates.find((t) => t.id === source.templateId)
         : undefined;
     createMutation.mutate({
       systemId: isGlobal ? undefined : systemId,
@@ -326,7 +327,7 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
           <div className="grid gap-2" role="group" aria-labelledby={`${ids}-source`}>
             <Label id={`${ids}-source`}>Start from</Label>
             <div className="grid gap-2 sm:grid-cols-3">
-              {DASHBOARD_TEMPLATES.map((template) => {
+              {templates.map((template) => {
                 const active = source.kind === "template" && source.templateId === template.id;
                 return (
                   <button
@@ -341,10 +342,10 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
                   >
                     <span className="flex items-center gap-2 text-sm font-medium">
                       <LayoutTemplate className="h-4 w-4 text-muted-foreground" />
-                      {template.label}
+                      {resolveText(template.label)}
                     </span>
                     <span className="mt-1 block text-xs text-muted-foreground">
-                      {template.description}
+                      {resolveText(template.description)}
                     </span>
                   </button>
                 );

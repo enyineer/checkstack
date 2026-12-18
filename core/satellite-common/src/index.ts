@@ -45,6 +45,8 @@ export {
   SATELLITE_CONFIG_CHANGED,
 } from "./signals";
 export {
+  SATELLITE_PROTOCOL_VERSION,
+  SATELLITE_PROTOCOL_BASELINE,
   HEARTBEAT_INTERVAL_MS,
   OFFLINE_THRESHOLD_MS,
   RESULT_BUFFER_CAPACITY,
@@ -71,3 +73,4 @@ export * from "./ai-projections";
 export * from "./status-kind";
 export { satelliteSettingsPage } from "./settings";
 export { satelliteOfflineProblem } from "./problems";
+export * from "./hooks";

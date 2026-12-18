@@ -5,7 +5,7 @@ import {
   type HealthRollupJobPayload,
 } from "./rollup-consumer";
 import { encodeHealthEntityId } from "@checkstack/healthcheck-backend-api";
-import type { EntityChanged, OnEntityChanged } from "@checkstack/automation-backend";
+import type { EntityChanged, OnEntityChanged } from "@checkstack/automation-backend-api";
 import { createWorkerRegistrar } from "@checkstack/test-utils-backend";
 import type { QueueManager } from "@checkstack/queue-api";
 
@@ -55,9 +55,11 @@ async function setup(opts: {
   const queue = {
     enqueue,
     consume: mock(
-      async (
-        handler: (job: { data: HealthRollupJobPayload }) => Promise<void>,
-      ) => {
+      async ({
+        consumer: handler,
+      }: {
+        consumer: (job: { data: HealthRollupJobPayload }) => Promise<void>;
+      }) => {
         consumeHandler = handler;
       },
     ),
@@ -119,8 +121,10 @@ describe("setupRollupConsumer subscription", () => {
     } as unknown as EntityChanged);
 
     expect(h.enqueue).toHaveBeenCalledTimes(1);
-    expect(h.enqueue.mock.calls[0]![0]).toEqual({ systemId: "s1" });
-    expect(h.enqueue.mock.calls[0]![1]).toMatchObject({
+    expect(h.enqueue.mock.calls[0]![0]).toMatchObject({
+      data: { systemId: "s1" },
+    });
+    expect(h.enqueue.mock.calls[0]![0].options).toMatchObject({
       jobId: "healthrollup:s1:5",
       startDelay: 2,
     });
@@ -153,10 +157,10 @@ describe("setupRollupConsumer subscription", () => {
 
     // Both enqueue with the SAME jobId; the queue backend dedupes them.
     expect(h.enqueue).toHaveBeenCalledTimes(2);
-    expect(h.enqueue.mock.calls[0]![1]).toMatchObject({
+    expect(h.enqueue.mock.calls[0]![0].options).toMatchObject({
       jobId: "healthrollup:s1:5",
     });
-    expect(h.enqueue.mock.calls[1]![1]).toMatchObject({
+    expect(h.enqueue.mock.calls[1]![0].options).toMatchObject({
       jobId: "healthrollup:s1:5",
     });
   });
@@ -180,11 +184,11 @@ describe("setupRollupConsumer rollup recompute", () => {
     // The frontend signal IS gated here on the rollup-enum transition; the
     // per-check vector change also re-announces the system hub situation.
     expect(h.broadcast).toHaveBeenCalledTimes(2);
-    expect(h.broadcast.mock.calls[1]![1]).toEqual({
+    expect(h.broadcast.mock.calls[1]![0].payload).toEqual({
       systemId: "s1",
       sourceId: "healthcheck",
     });
-    const payload = h.broadcast.mock.calls[0]![1] as {
+    const payload = h.broadcast.mock.calls[0]![0].payload as {
       systemId: string;
       previousStatus: string;
       newStatus: string;

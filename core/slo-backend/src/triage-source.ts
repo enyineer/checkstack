@@ -1,7 +1,6 @@
 import {
   deriveSloSignal,
   sloAccess,
-  SLO_SIGNAL_SOURCE_ID,
   type SloSignalRow,
 } from "@checkstack/slo-common";
 import {
@@ -12,13 +11,16 @@ import {
   signalToDraft,
   type TriageChangeNotifier,
   type TriageIssueSource,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 
 /**
  * The triage issue kind this plugin reports.
  */
+/** The qualified id of this plugin's triage issue source. */
+export const SLO_TRIAGE_SOURCE_ID = "slo.issues";
+
 export const SLO_TRIAGE_KIND = defineTriageIssueKind({
-  id: "slo",
+  id: "slo.slo",
   label: "SLO",
   reason: "SLO",
 });
@@ -81,9 +83,9 @@ export function createSloTriageSource({
   notifier?: TriageChangeNotifier;
 }): TriageIssueSource {
   return {
-    sourceId: SLO_SIGNAL_SOURCE_ID,
+    sourceId: SLO_TRIAGE_SOURCE_ID,
     title: "SLOs",
-    kind: SLO_TRIAGE_KIND,
+    kinds: [SLO_TRIAGE_KIND],
     accessRule: sloAccess.slo.read,
     readAll: async () => {
       const objectives = await service.listObjectives();

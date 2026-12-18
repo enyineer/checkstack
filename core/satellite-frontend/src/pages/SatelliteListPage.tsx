@@ -226,11 +226,9 @@ const SatelliteListPageContent: React.FC = () => {
   // Read-only viewers get the list and status without the action column.
   const columns = canManage ? [...baseColumns, actionsColumn] : baseColumns;
 
-  // The create action lives in the header; while the list is empty the empty
-  // state carries it instead (SettingsPageLayout hides the header copy), so the
-  // button shows once.
-  const listIsEmpty =
-    satellitesQuery.state === "ready" && satelliteList.length === 0;
+  // The create action lives in the header as the structural `createAction`;
+  // while the list is empty the empty state (`ownsCreateAction`) carries it
+  // instead, so the button shows once.
   const createAction = (
     <Tip
       plugin={satellitePluginMetadata}
@@ -255,13 +253,10 @@ const SatelliteListPageContent: React.FC = () => {
       loading={accessLoading}
       allowed={canRead}
       actions={
-        <div className="flex items-center gap-2">
-          {/* Connectivity of every satellite, including ones added later. */}
-          <FollowButton everything alertType={satelliteAlertType} />
-          {canManage && createAction}
-        </div>
+        /* Connectivity of every satellite, including ones added later. */
+        <FollowButton everything alertType={satelliteAlertType} />
       }
-      emptyStateOwnsActions={listIsEmpty && canManage}
+      createAction={canManage ? createAction : undefined}
     >
       <SettingsSection
         id="satellites"
@@ -291,6 +286,7 @@ const SatelliteListPageContent: React.FC = () => {
                 "Once it's online, assign health checks to it on a per-check basis - TCP, HTTP, ping etc. all support satellite execution.",
               ]}
               actions={canManage ? createAction : undefined}
+              ownsCreateAction
             />}
             isEmpty={(data) => data.satellites.length === 0}
           >

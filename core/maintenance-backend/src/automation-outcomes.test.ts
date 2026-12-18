@@ -6,10 +6,7 @@ import {
   registerMaintenanceOutcomes,
   type MaintenanceOutcomeDeps,
 } from "./automation-outcomes";
-import type {
-  DefinedOutcome,
-  StateOutcomeSpec,
-} from "@checkstack/automation-backend";
+import type { DefinedOutcome, StateOutcomeSpec } from "@checkstack/automation-backend-api";
 import type { MaintenanceEntityState } from "./entity";
 
 function asState(outcome: DefinedOutcome): StateOutcomeSpec {

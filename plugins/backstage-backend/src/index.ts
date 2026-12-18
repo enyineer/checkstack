@@ -4,11 +4,11 @@ import {
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import type { InferClient } from "@checkstack/common";
-import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
-import { entityExtensionPoint } from "@checkstack/automation-backend";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
+import { entityExtensionPoint } from "@checkstack/automation-backend-api";
 import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend-api";
-import { entityLinkProviderExtensionPoint } from "@checkstack/embed-backend";
-import { gitopsProviderTypeExtensionPoint, gitopsHooks } from "@checkstack/gitops-backend";
+import { entityLinkProviderExtensionPoint } from "@checkstack/embed-backend-api";
+import { gitopsProviderTypeExtensionPoint, gitopsHooks } from "@checkstack/gitops-backend-api";
 import { GitOpsApi } from "@checkstack/gitops-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { NotificationApi } from "@checkstack/notification-common";
@@ -25,6 +25,7 @@ import {
 import { buildBackstageGuidance } from "./ai/guidance";
 import { createBackstageEntityLinkProvider } from "./entity-link-provider";
 import {
+  BACKSTAGE_IMPORT_PROVIDER_TYPE_ID,
   createBackstageImportProviderType,
   readBackstageAnnotatedEntities,
   readBackstageGroups,
@@ -248,8 +249,8 @@ export default createBackendPlugin({
         const teamStore = createBackstageTeamSyncStore({ db });
         const internalUrl = process.env.INTERNAL_URL || "http://localhost:3000";
 
-        rpc.registerRouter(
-          createBackstageRouter({
+        rpc.registerRouter({
+          router: createBackstageRouter({
             store,
             internalUrl,
             teamSync: {
@@ -259,7 +260,7 @@ export default createBackendPlugin({
               listProviders: async () => {
                 const providers = await gitops.listProviders();
                 return providers
-                  .filter((provider) => provider.type === "backstage")
+                  .filter((provider) => provider.type === BACKSTAGE_IMPORT_PROVIDER_TYPE_ID)
                   .map((provider) => ({
                     id: provider.id,
                     name: backstageProviderName({
@@ -301,7 +302,8 @@ export default createBackendPlugin({
               },
             },
           }),
-          backstageContract,
+          contract: backstageContract,
+        }
         );
 
         // A deleted catalog system leaves no dangling link (the table has no FK
@@ -331,7 +333,7 @@ export default createBackendPlugin({
         // The `backstage` GitOps import provider type (plan v2, decision 3).
         env
           .getExtensionPoint(gitopsProviderTypeExtensionPoint)
-          .registerProviderType(createBackstageImportProviderType());
+          .register(createBackstageImportProviderType());
 
         // AI parity: the link review, the team sync and the identity mapping
         // are discoverable and doable by agents (see `.claude/rules/ai-parity.md`).
@@ -351,7 +353,7 @@ export default createBackendPlugin({
           run: async ({ logger: jobLogger }) => {
             const providers = await gitops.listProviders();
             const backstageProviders = providers.filter(
-              (provider) => provider.type === "backstage",
+              (provider) => provider.type === BACKSTAGE_IMPORT_PROVIDER_TYPE_ID,
             );
             for (const provider of backstageProviders) {
               const report = await reportProviderLinks({
@@ -383,11 +385,13 @@ export default createBackendPlugin({
         // annotation links (and the import-created links) and keep the teams in
         // step after a Backstage catalog sync (plan v2, decisions 1 and 3). Runs
         // once per provider across pods (work-queue mode).
-        onHook(
-          gitopsHooks.providerSyncCompleted,
-          async ({ providerId }) => {
-            const runtime = await gitops.getProviderRuntimeConfig({ providerId });
-            if (runtime.type !== "backstage") return;
+        onHook({
+          hook: gitopsHooks.providerSyncCompleted,
+          listener: async ({ providerId }) => {
+            const runtime = await gitops.getProviderRuntimeConfig({
+              providerId,
+            });
+            if (runtime.type !== BACKSTAGE_IMPORT_PROVIDER_TYPE_ID) return;
 
             // A catalog change re-reads the annotations and the import links, so
             // a link appears (or refreshes) as soon as the catalog does.
@@ -426,8 +430,8 @@ export default createBackendPlugin({
               `Backstage team sync: provider ${providerId} created=${result.created} updated=${result.updated} added=${result.added} removed=${result.removed}`,
             );
           },
-          { mode: "work-queue", workerGroup: "backstage-team-sync" },
-        );
+          options: { mode: "work-queue", workerGroup: "backstage-team-sync" },
+        });
       },
     });
   },

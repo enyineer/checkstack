@@ -95,7 +95,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream router reads (integration)
       storage,
       logger: createMockLogger(),
     });
-    const stream = await service.createStream({ name: "Router IT" });
+    const stream = await service.createStream({ name: "Router IT" }, { emitHook: async () => {} });
     const now = new Date();
     await ingestOneSpan({ streamId: stream.id, now });
 
@@ -119,7 +119,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream router reads (integration)
       storage,
       logger: createMockLogger(),
     });
-    const stream = await service.createStream({ name: "Router IT ops" });
+    const stream = await service.createStream({ name: "Router IT ops" }, { emitHook: async () => {} });
     const now = new Date();
     await ingestOneSpan({ streamId: stream.id, now });
 

@@ -1,4 +1,7 @@
-import type { ConfigRegistryValidator } from "@checkstack/backend-api";
+import {
+  versionedConfigOf,
+  type ConfigRegistryValidator,
+} from "@checkstack/backend-api";
 import { integrationProviderRegistry } from "@checkstack/integration-common";
 import type { z } from "zod";
 
@@ -30,11 +33,10 @@ export function createIntegrationConfigValidator({
       const schema: z.ZodType | undefined = providerRegistry.getProvider(typeId)?.config?.schema;
       return schema;
     },
+    configOf: ({ typeId }) =>
+      versionedConfigOf({ config: providerRegistry.getProvider(typeId)?.config }),
     typeIds: () =>
-      providerRegistry
-        .getProviders()
-        .filter((provider) => provider.config !== undefined)
-        .map((provider) => provider.qualifiedId),
+      providerRegistry.getProviders().map((provider) => provider.qualifiedId),
     typeOfObject: ({ objectId }) => connectionProviderId(objectId),
   };
 }

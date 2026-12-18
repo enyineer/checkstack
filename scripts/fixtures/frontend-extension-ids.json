@@ -13,27 +13,39 @@
     ]
   },
   "announcement": {
-    "core.home-section": [
-      "announcement.home.cards"
-    ],
-    "dashboard": [
+    "core.dashboard": [
       "announcement.dashboard.cards"
     ],
-    "statuspage.widgetRenderer": [
-      "announcement.announcements.renderer"
+    "core.home.section": [
+      "announcement.home.cards"
+    ],
+    "core.shell.banner": [
+      "announcement.banner"
+    ],
+    "statuspage.widget-renderer": [
+      "announcement.widget-renderer.announcements"
     ]
   },
   "announcement#public": {
-    "statuspage.widgetRenderer": [
-      "announcement.announcements.renderer"
+    "statuspage.widget-renderer": [
+      "announcement.widget-renderer.announcements"
     ]
   },
   "anomaly": {
+    "catalog.browse-data-boundary": [
+      "anomaly.catalog.browse-anomaly-data"
+    ],
+    "catalog.system-state-badges": [
+      "anomaly.system-badge"
+    ],
+    "catalog.system-tabs": [
+      "anomaly.system-tab.anomalies"
+    ],
+    "core.forms.field-renderer": [
+      "anomaly.field-renderer.relative-change"
+    ],
     "core.shell.landing.stat": [
       "anomaly.landing.open-count"
-    ],
-    "forms.field-renderer": [
-      "anomaly.field-renderer.relative-change"
     ],
     "healthcheck.editor.assignment-section": [
       "anomaly.editor.anomaly-exceptions"
@@ -44,17 +56,8 @@
     "notification.follow-details": [
       "anomaly.follow-details.anomaly-system"
     ],
-    "plugin.catalog.browse-data-boundary": [
-      "anomaly.catalog.browse-anomaly-data"
-    ],
-    "plugin.catalog.system-state-badges": [
-      "anomaly.system-badge"
-    ],
-    "plugin.catalog.system-tabs": [
-      "anomaly.system-tab.anomalies"
-    ],
     "problems.evidence": [
-      "problems.evidence.anomaly.metric-anomaly"
+      "anomaly.problem-evidence.anomaly.metric-anomaly"
     ],
     "tips.tour.chapters": [
       "anomaly.tour"
@@ -62,6 +65,12 @@
   },
   "api-docs": {},
   "auth": {
+    "core.forms.field-renderer": [
+      "auth.field-renderer.resource"
+    ],
+    "core.forms.options-resolver": [
+      "auth.options.users"
+    ],
     "core.layout.navbar.user-menu.items": [
       "auth.user-menu.logout",
       "auth.user-menu.settings"
@@ -72,20 +81,14 @@
     "core.shell.topbar.actions": [
       "auth.topbar.account"
     ],
-    "forms.field-renderer": [
-      "auth.field-renderer.resource"
-    ],
-    "forms.options-resolver": [
-      "auth.options.users"
-    ],
     "tips.tour.chapters": [
       "auth.tour"
     ]
   },
   "automation": {
     "problems.evidence": [
-      "problems.evidence.automation.problem",
-      "problems.evidence.automation.run-failing"
+      "automation.problem-evidence.automation.problem",
+      "automation.problem-evidence.automation.run-failing"
     ],
     "tips.tour.chapters": [
       "automation.tour"
@@ -97,49 +100,49 @@
     "automation.entity-links": [
       "catalog.automation-entity-links"
     ],
+    "catalog.system-actions": [
+      "catalog.system-scope-to-team"
+    ],
+    "catalog.system-bulk-actions": [
+      "catalog.system-bulk-scope-to-team"
+    ],
+    "catalog.system-settings-sections": [
+      "catalog.system-settings.ai-memories"
+    ],
+    "catalog.system-tab-sections": [
+      "automation.system-tab-section.automation-records"
+    ],
+    "catalog.system-tabs": [
+      "automation.system-tab.automations",
+      "catalog.system-tab.signals",
+      "problems.system-tab.problems"
+    ],
+    "core.forms.options-resolver": [
+      "catalog.options.state-entities"
+    ],
     "core.shell.headless": [
       "catalog.shell.default-environment"
     ],
     "core.shell.topbar.scope": [
       "catalog.topbar.environment"
     ],
-    "forms.options-resolver": [
-      "catalog.options.state-entities"
-    ],
     "notification.subject-kind": [
       "catalog.subject-kind.group",
       "catalog.subject-kind.system"
     ],
-    "plugin.catalog.system-actions": [
-      "catalog.system-scope-to-team"
-    ],
-    "plugin.catalog.system-bulk-actions": [
-      "catalog.system-bulk-scope-to-team"
-    ],
-    "plugin.catalog.system-settings-sections": [
-      "catalog.system-settings.ai-memories"
-    ],
-    "plugin.catalog.system-tab-sections": [
-      "automation.system-tab-section.automation-records"
-    ],
-    "plugin.catalog.system-tabs": [
-      "automation.system-tab.automations",
-      "catalog.system-tab.signals",
-      "problems.system-tab.problems"
-    ],
-    "plugin.telemetry.stream-system-links": [
-      "catalog.stream-system-links"
-    ],
     "statuspage.builder.scope-source": [
       "catalog.status-page-scope-source"
+    ],
+    "telemetry.stream-system-links": [
+      "catalog.stream-system-links"
     ],
     "tips.tour.chapters": [
       "catalog.tour"
     ],
-    "triage.home.ownerAssign": [
+    "triage.home.owner-assign": [
       "catalog.triage-owner-assign"
     ],
-    "triage.wallLink.environmentPicker": [
+    "triage.wall-link.environment-picker": [
       "catalog.wall-link-environment-picker"
     ]
   },
@@ -149,17 +152,20 @@
     ]
   },
   "dashboard": {
-    "core.home.top": [
-      "dashboard.home.notices"
-    ],
-    "dashboard": [
+    "core.dashboard": [
       "dashboard.recent-activity",
       "dashboard.system-health",
       "dashboard.welcome"
+    ],
+    "core.home.top": [
+      "dashboard.home.notices"
     ]
   },
   "dashboards": {
-    "core.home-section": [
+    "catalog.system-tabs": [
+      "dashboards.system-tab.dashboards"
+    ],
+    "core.home.section": [
       "dashboards.pinned-dashboards"
     ],
     "core.shell.landing.stat": [
@@ -177,31 +183,31 @@
       "dashboards.text.visualization",
       "dashboards.timeseries.visualization"
     ],
-    "plugin.catalog.system-tabs": [
-      "dashboards.system-tab.dashboards"
-    ],
     "tips.tour.chapters": [
       "dashboards.tour"
     ],
-    "triage.wallLink.view": [
+    "triage.wall-link.view": [
       "dashboards.wall-link-view"
     ]
   },
   "dependency": {
-    "plugin.catalog.browse-data-boundary": [
+    "catalog.browse-data-boundary": [
       "dependency.catalog.browse-dependency-data"
     ],
-    "plugin.catalog.system-actions-menu": [
+    "catalog.system-actions-menu": [
       "dependency.system-action.add-dependency"
     ],
-    "plugin.catalog.system-rail-sections": [
+    "catalog.system-rail-sections": [
       "dependency.system-rail.depends-on"
     ],
-    "plugin.catalog.system-state-badges": [
+    "catalog.system-state-badges": [
       "dependency.system-state-badge"
     ],
-    "plugin.catalog.system-tabs": [
+    "catalog.system-tabs": [
       "dependency.system-tab.dependencies"
+    ],
+    "core.signals.foreign": [
+      "dependency.foreign-signals"
     ],
     "tips.tour.chapters": [
       "dependency.tour"
@@ -210,64 +216,98 @@
   "embed": {},
   "gitops": {
     "problems.evidence": [
-      "problems.evidence.gitops.sync-failing"
+      "gitops.problem-evidence.gitops.sync-failing"
     ],
     "tips.tour.chapters": [
       "gitops.tour"
     ]
   },
   "healthcheck": {
+    "catalog.browse-data-boundary": [
+      "healthcheck.catalog.browse-health-badge-data",
+      "healthcheck.catalog.browse-healthcheck-data"
+    ],
+    "catalog.browse-health": [
+      "healthcheck.catalog.browse-health"
+    ],
+    "catalog.system-actions": [
+      "healthcheck.catalog.system-actions"
+    ],
+    "catalog.system-actions-menu": [
+      "healthcheck.system-action.add-check"
+    ],
+    "catalog.system-overview-cards": [
+      "healthcheck.system-overview.checks"
+    ],
+    "catalog.system-state-badges": [
+      "healthcheck.system-health-badge"
+    ],
+    "catalog.system-tabs": [
+      "healthcheck.system-tab.checks"
+    ],
     "core.shell.landing.stat": [
       "healthcheck.landing.failing-count"
     ],
     "core.shell.nav-item.decorator": [
       "healthcheck.nav-item.system-health"
     ],
-    "dashboards.dataSource": [
+    "dashboards.data-source": [
       "healthcheck.metrics.dataSource",
       "healthcheck.status.dataSource"
+    ],
+    "dashboards.template-panels": [
+      "healthcheck.dashboard.template.overview"
+    ],
+    "healthcheck.config-details": [
+      "healthcheck.config-access-meta"
     ],
     "healthcheck.diagram": [
       "healthcheck.auto-charts"
     ],
-    "plugin.catalog.browse-data-boundary": [
-      "healthcheck.catalog.browse-health-badge-data",
-      "healthcheck.catalog.browse-healthcheck-data"
-    ],
-    "plugin.catalog.browse-health": [
-      "healthcheck.catalog.browse-health"
-    ],
-    "plugin.catalog.system-actions": [
-      "healthcheck.catalog.system-actions"
-    ],
-    "plugin.catalog.system-actions-menu": [
-      "healthcheck.system-action.add-check"
-    ],
-    "plugin.catalog.system-overview-cards": [
-      "healthcheck.system-overview.checks"
-    ],
-    "plugin.catalog.system-state-badges": [
-      "healthcheck.system-health-badge"
-    ],
-    "plugin.catalog.system-tabs": [
-      "healthcheck.system-tab.checks"
-    ],
-    "plugin.healthcheck.config-details": [
-      "healthcheck.config-access-meta"
-    ],
-    "plugin.healthcheck.result-viewer": [
+    "healthcheck.result-viewer": [
       "healthcheck.result-viewer.dns-records",
       "healthcheck.result-viewer.sql-result-grid",
       "healthcheck.result-viewer.tls-certificate-chain"
     ],
     "problems.evidence": [
-      "problems.evidence.healthcheck.check-failing"
+      "healthcheck.problem-evidence.healthcheck.check-failing"
+    ],
+    "statuspage.widget-renderer": [
+      "healthcheck.widget-renderer.banner",
+      "healthcheck.widget-renderer.groupStatus",
+      "healthcheck.widget-renderer.systemHealth",
+      "healthcheck.widget-renderer.uptime"
     ],
     "tips.tour.chapters": [
       "healthcheck.tour"
     ]
   },
+  "healthcheck#public": {
+    "statuspage.widget-renderer": [
+      "healthcheck.widget-renderer.banner",
+      "healthcheck.widget-renderer.groupStatus",
+      "healthcheck.widget-renderer.systemHealth",
+      "healthcheck.widget-renderer.uptime"
+    ]
+  },
   "incident": {
+    "catalog.browse-data-boundary": [
+      "incident.catalog.browse-incident-badge-data"
+    ],
+    "catalog.system-actions-menu": [
+      "incident.system-action.declare",
+      "incident.system-action.declare-primary",
+      "incident.system-action.open-incident"
+    ],
+    "catalog.system-overview-cards": [
+      "incident.system-overview.open-incidents"
+    ],
+    "catalog.system-state-badges": [
+      "incident.system-incident-badge"
+    ],
+    "catalog.system-tabs": [
+      "incident.system-tab.incidents"
+    ],
     "core.home.attention-insert": [
       "incident.home-active-incidents"
     ],
@@ -277,115 +317,126 @@
     "core.shell.ia-badge": [
       "incident.nav-badge.open"
     ],
-    "plugin.catalog.browse-data-boundary": [
-      "incident.catalog.browse-incident-badge-data"
-    ],
-    "plugin.catalog.system-actions-menu": [
-      "incident.system-action.declare",
-      "incident.system-action.declare-primary",
-      "incident.system-action.open-incident"
-    ],
-    "plugin.catalog.system-overview-cards": [
-      "incident.system-overview.open-incidents"
-    ],
-    "plugin.catalog.system-state-badges": [
-      "incident.system-incident-badge"
-    ],
-    "plugin.catalog.system-tabs": [
-      "incident.system-tab.incidents"
-    ],
-    "plugin.incident.details": [
+    "incident.details": [
       "incident.access-meta"
     ],
     "problems.detail.actions": [
       "incident.problem-actions.incident"
     ],
+    "statuspage.public-event-detail": [
+      "incident.public-detail.incident"
+    ],
+    "statuspage.widget-renderer": [
+      "incident.widget-renderer.incidents"
+    ],
     "tips.tour.chapters": [
       "incident.tour"
+    ]
+  },
+  "incident#public": {
+    "statuspage.public-event-detail": [
+      "incident.public-detail.incident"
+    ],
+    "statuspage.widget-renderer": [
+      "incident.widget-renderer.incidents"
     ]
   },
   "integration": {},
   "integration-webhook": {
     "problems.evidence": [
-      "problems.evidence.integration-webhook.delivery-failing"
+      "integration-webhook.problem-evidence.integration-webhook.delivery-failing"
     ]
   },
   "logstream": {
-    "core.shell.landing.stat": [
-      "logstream.signals-landing-stat"
+    "catalog.system-tab-sections": [
+      "logstream.system-tab-section.logs"
     ],
-    "dashboards.dataSource": [
-      "logstream.logs.dataSource"
-    ],
-    "forms.options-resolver": [
+    "core.forms.options-resolver": [
       "logstream.options.pattern-variables",
       "logstream.options.patterns"
     ],
-    "plugin.catalog.system-tab-sections": [
-      "logstream.system-tab-section.logs"
+    "core.shell.landing.stat": [
+      "logstream.signals-landing-stat"
     ],
-    "plugin.telemetry.signals-explorer.tab": [
-      "logstream.signals-tab"
-    ],
-    "plugin.tracestream.trace-correlations": [
-      "logstream.trace-correlations"
+    "dashboards.data-source": [
+      "logstream.logs.dataSource"
     ],
     "problems.evidence": [
-      "problems.evidence.logstream.error-spike"
+      "logstream.problem-evidence.logstream.error-spike"
+    ],
+    "telemetry.signals-explorer.tab": [
+      "logstream.signals-tab"
     ],
     "tips.tour.chapters": [
       "logstream.tour"
+    ],
+    "tracestream.trace-correlations": [
+      "logstream.trace-correlations"
     ]
   },
   "maintenance": {
-    "core.shell.headless": [
-      "maintenance.mention-registrar"
-    ],
-    "dashboard": [
-      "maintenance.dashboard.upcoming"
-    ],
-    "plugin.catalog.browse-data-boundary": [
+    "catalog.browse-data-boundary": [
       "maintenance.catalog.browse-maintenance-badge-data"
     ],
-    "plugin.catalog.system-actions-menu": [
+    "catalog.system-actions-menu": [
       "maintenance.system-action.open-maintenance",
       "maintenance.system-action.schedule"
     ],
-    "plugin.catalog.system-state-badges": [
+    "catalog.system-state-badges": [
       "maintenance.system-maintenance-badge"
     ],
-    "plugin.catalog.system-tab-sections": [
+    "catalog.system-tab-sections": [
       "maintenance.system-tab-section.maintenance"
     ],
-    "plugin.maintenance.details": [
+    "core.dashboard": [
+      "maintenance.dashboard.upcoming"
+    ],
+    "core.shell.headless": [
+      "maintenance.mention-registrar"
+    ],
+    "maintenance.details": [
       "maintenance.access-meta"
+    ],
+    "statuspage.public-event-detail": [
+      "maintenance.public-detail.maintenance"
+    ],
+    "statuspage.widget-renderer": [
+      "maintenance.widget-renderer.maintenance"
     ],
     "tips.tour.chapters": [
       "maintenance.tour"
     ]
   },
+  "maintenance#public": {
+    "statuspage.public-event-detail": [
+      "maintenance.public-detail.maintenance"
+    ],
+    "statuspage.widget-renderer": [
+      "maintenance.widget-renderer.maintenance"
+    ]
+  },
   "metricstream": {
-    "core.shell.landing.stat": [
-      "metricstream.signals-landing-stat"
+    "catalog.system-tab-sections": [
+      "metricstream.system-tab-section.metrics"
     ],
-    "dashboards.dataSource": [
-      "metricstream.metric.dataSource"
-    ],
-    "forms.options-resolver": [
+    "core.forms.options-resolver": [
       "metricstream.options.denominator-label-keys",
       "metricstream.options.denominator-label-values",
       "metricstream.options.label-keys",
       "metricstream.options.label-values",
       "metricstream.options.metric-names"
     ],
-    "plugin.catalog.system-tab-sections": [
-      "metricstream.system-tab-section.metrics"
+    "core.shell.landing.stat": [
+      "metricstream.signals-landing-stat"
     ],
-    "plugin.telemetry.signals-explorer.tab": [
-      "metricstream.signals-tab"
+    "dashboards.data-source": [
+      "metricstream.metric.dataSource"
     ],
     "problems.evidence": [
-      "problems.evidence.metricstream.scrape-failing"
+      "metricstream.problem-evidence.metricstream.scrape-failing"
+    ],
+    "telemetry.signals-explorer.tab": [
+      "metricstream.signals-tab"
     ],
     "tips.tour.chapters": [
       "metricstream.tour"
@@ -408,20 +459,40 @@
     ]
   },
   "notification": {
+    "auth.team-detail.sections": [
+      "notification.team.channels"
+    ],
     "core.shell.topbar.actions": [
       "notification.topbar.bell"
-    ],
-    "plugin.auth.team-detail.sections": [
-      "notification.team.channels"
     ],
     "tips.tour.chapters": [
       "notification.tour"
     ]
   },
+  "oncall": {
+    "auth.team-detail.sections": [
+      "oncall.team.oncall"
+    ],
+    "catalog.group-row": [
+      "oncall.group-row.oncall"
+    ],
+    "catalog.system-rail-sections": [
+      "oncall.system-rail.oncall"
+    ],
+    "incident.details": [
+      "oncall.incident-details.page-oncall"
+    ],
+    "problems.detail.actions": [
+      "oncall.problem-actions.page-oncall"
+    ],
+    "tips.tour.chapters": [
+      "oncall.tour"
+    ]
+  },
   "outbound-proxy": {},
   "pluginmanager": {},
   "problems": {
-    "core.home-section": [
+    "core.home.section": [
       "problems.home-changed"
     ],
     "tips.tour.chapters": [
@@ -433,71 +504,78 @@
       "queue.home.queue-lag-chip"
     ],
     "problems.evidence": [
-      "problems.evidence.queue.lag"
+      "queue.problem-evidence.queue.lag"
     ]
   },
   "satellite": {
     "problems.evidence": [
-      "problems.evidence.satellite.offline"
+      "satellite.problem-evidence.satellite.offline"
     ]
   },
   "script-packages": {
     "problems.evidence": [
-      "problems.evidence.script-packages.vulnerability"
+      "script-packages.problem-evidence.script-packages.vulnerability"
     ]
   },
   "secrets": {},
   "settings": {
     "core.settings.shell": [
       "settings.shell"
+    ],
+    "core.shell.sidebar.mode": [
+      "settings.sidebar"
     ]
   },
   "slo": {
-    "core.home-section": [
+    "catalog.browse-data-boundary": [
+      "slo.catalog.browse-slo-data"
+    ],
+    "catalog.system-actions-menu": [
+      "slo.system-action.add-slo"
+    ],
+    "catalog.system-overview-cards": [
+      "slo.system-overview.objectives"
+    ],
+    "catalog.system-state-badges": [
+      "slo.system-state-badge"
+    ],
+    "catalog.system-tabs": [
+      "slo.system-tab.slos"
+    ],
+    "core.home.section": [
       "slo.home-reliability"
     ],
     "core.shell.landing.stat": [
       "slo.landing.breaching-count"
     ],
-    "dashboards.dataSource": [
+    "dashboards.data-source": [
       "slo.objectives.dataSource"
     ],
-    "plugin.catalog.browse-data-boundary": [
-      "slo.catalog.browse-slo-data"
-    ],
-    "plugin.catalog.system-actions-menu": [
-      "slo.system-action.add-slo"
-    ],
-    "plugin.catalog.system-overview-cards": [
-      "slo.system-overview.objectives"
-    ],
-    "plugin.catalog.system-state-badges": [
-      "slo.system-state-badge"
-    ],
-    "plugin.catalog.system-tabs": [
-      "slo.system-tab.slos"
+    "dashboards.template-panels": [
+      "slo.dashboard.template.overview"
     ],
     "problems.evidence": [
-      "problems.evidence.slo.breach"
+      "slo.problem-evidence.slo.breach"
     ],
     "tips.tour.chapters": [
       "slo.tour"
     ]
   },
   "statuspage": {
-    "statuspage.widgetEditorPart": [
+    "statuspage.widget-editor-part": [
       "statuspage.event-feed-scope.editor"
     ],
     "tips.tour.chapters": [
       "statuspage.tour"
     ]
   },
+  "storage": {},
   "telemetry": {
-    "forms.field-renderer": [
+    "core.forms.field-renderer": [
       "telemetry.field-renderer.sample-rate"
     ],
     "problems.evidence": [
-      "problems.evidence.telemetry.source-failing"
+      "telemetry.problem-evidence.telemetry.source-failing"
     ],
     "tips.tour.chapters": [
       "telemetry.tour"
@@ -514,7 +592,7 @@
     ]
   },
   "tips": {
-    "core.home-section": [
+    "core.home.section": [
       "tips.home.get-started",
       "tips.home.tour-welcome"
     ],
@@ -533,40 +611,40 @@
     ]
   },
   "tracestream": {
-    "core.shell.landing.stat": [
-      "tracestream.signals-landing-stat"
+    "catalog.system-tab-sections": [
+      "tracestream.system-tab-section.traces"
     ],
-    "dashboards.dataSource": [
-      "tracestream.traces.dataSource"
-    ],
-    "forms.field-renderer": [
+    "core.forms.field-renderer": [
       "tracestream.field-renderer.sampling-policy"
     ],
-    "forms.options-resolver": [
+    "core.forms.options-resolver": [
       "tracestream.options.service-names",
       "tracestream.options.span-names"
     ],
-    "plugin.catalog.system-tab-sections": [
-      "tracestream.system-tab-section.traces"
+    "core.shell.landing.stat": [
+      "tracestream.signals-landing-stat"
     ],
-    "plugin.healthcheck.run-detail-extras": [
+    "dashboards.data-source": [
+      "tracestream.traces.dataSource"
+    ],
+    "healthcheck.run-detail-extras": [
       "tracestream.run-view-trace"
     ],
-    "plugin.logstream.event-detail": [
+    "logstream.event-detail": [
       "tracestream.log-event-view-trace"
     ],
-    "plugin.telemetry.signals-explorer.tab": [
-      "tracestream.signals-tab"
-    ],
     "problems.evidence": [
-      "problems.evidence.tracestream.error-spike"
+      "tracestream.problem-evidence.tracestream.error-spike"
+    ],
+    "telemetry.signals-explorer.tab": [
+      "tracestream.signals-tab"
     ],
     "tips.tour.chapters": [
       "tracestream.tour"
     ]
   },
   "triage": {
-    "core.home-section": [
+    "core.home.section": [
       "triage.home-coverage-gaps",
       "triage.home-open-problems",
       "triage.home-section"
@@ -586,18 +664,28 @@
     ]
   },
   "updates": {
-    "plugin.about.sections": [
+    "about.sections": [
       "updates.about.update-available"
     ]
   },
   "usage-reporting": {
+    "about.sections": [
+      "usage-reporting.about.status"
+    ],
     "core.shell.headless": [
       "usage-reporting.shell.client-errors",
       "usage-reporting.shell.consent",
       "usage-reporting.shell.ui-events"
-    ],
-    "plugin.about.sections": [
-      "usage-reporting.about.status"
+    ]
+  },
+  "voice": {
+    "voice.flow-node-editor": [
+      "voice.action.editor",
+      "voice.hangup.editor",
+      "voice.keypress.editor",
+      "voice.listen.editor",
+      "voice.pause.editor",
+      "voice.say.editor"
     ]
   }
 }

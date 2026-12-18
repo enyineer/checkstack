@@ -9,11 +9,7 @@
  * maintenance: their own health alerts still fire and their status pages show
  * an outage while the upstream is down on purpose.
  */
-import {
-  defineAutomationTemplate,
-  qualifiedCapabilityId,
-  type AutomationTemplateInput,
-} from "@checkstack/automation-backend";
+import { defineAutomationTemplate, qualifiedCapabilityId, type AutomationTemplateInput } from "@checkstack/automation-backend-api";
 import { pluginMetadata } from "@checkstack/maintenance-common";
 import { maintenanceUpdatedTrigger } from "./automations";
 import { MAINTENANCE_OUTCOME_IDS } from "./automation-outcomes";

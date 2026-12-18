@@ -1,4 +1,4 @@
-import type { AiGuidanceSection } from "@checkstack/ai-backend";
+import type { AiGuidanceSection } from "@checkstack/ai-backend-api";
 
 /**
  * How to set up a telemetry source well: discover the source types this

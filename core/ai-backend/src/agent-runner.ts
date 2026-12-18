@@ -23,14 +23,24 @@
  * (executed directly via the principal's client); the propose/apply token gate
  * is a chat human gate, intentionally bypassed here (the run is unattended and
  * bounded by the principal).
+ *
+ * Cost controls: an unattended run spends tokens for nobody at a keyboard, so
+ * it is metered exactly like chat and the call assistant. The connection's
+ * per-principal spend cap is enforced before the run, the tokens it used are
+ * written to the shared `ai_spend` ledger (also when the run fails or is cut
+ * off), and every tool call counts against the per-principal tool budget (a
+ * breach ends the whole run). The three limits are REQUIRED dependencies, so a
+ * caller that leaves one out does not compile (`metering-guard.test.ts`).
  */
 import {
   tool as aiTool,
   stepCountIs,
   generateText,
   generateObject,
+  NoObjectGeneratedError,
   type Tool,
   type LanguageModel,
+  type LanguageModelUsage,
 } from "ai";
 import { z } from "zod";
 import { toJsonSchema } from "@checkstack/backend-api";
@@ -39,17 +49,18 @@ import {
   buildDateTimeContext,
   buildHeadlessSystemPrompt,
 } from "./chat/system-prompt";
-import {
-  createServiceRef,
-  type AuthUser,
-  type RpcClient,
-} from "@checkstack/backend-api";
+import type { AuthUser } from "@checkstack/backend-api";
+import type {
+  AgentTaskToolCall,
+  AiAgentRunner,
+} from "@checkstack/ai-backend-api";
 import type {
   OpenAiCompatibleConnection,
   AiToolEffect,
 } from "@checkstack/ai-common";
 import { extractErrorMessage } from "@checkstack/common";
 import type { AiToolResolver } from "./resolver";
+import type { AuditPrincipal } from "./propose-apply/store";
 import { buildLanguageModel } from "./chat/llm-provider";
 import { executeTool } from "./tool-executor";
 import { createActivationPrepareStep } from "./tools/activation.logic";
@@ -108,65 +119,44 @@ export class AgentToolFailureError extends Error {
   }
 }
 
-/** One tool invocation outcome, surfaced in the action's artifact for audit. */
-export interface AgentTaskToolCall {
-  tool: string;
-  ok: boolean;
-}
-
-export interface AgentTaskInput {
-  /**
-   * The principal the task runs as (the automation's `runAs` service account,
-   * already enriched). The runner resolves the allowed tools from it and
-   * executes them through `rpcClient`, which must be bound to the SAME
-   * identity, so authorization is enforced exactly as that bounded principal.
-   */
-  principal: AuthUser;
-  /** RPC client bound to that same service account (the run's `context.rpcClient`). */
-  rpcClient: RpcClient;
-  /** Integration connection id for the OpenAI-compatible model. */
-  connectionId: string;
-  /** Optional model override (validated against the connection's allowlist). */
-  model?: string;
-  /** Optional system-prompt override. */
-  systemPrompt?: string;
-  /**
-   * The task prompt. Any run context appended after the automation's
-   * `--- Automation context ---` marker is treated as UNTRUSTED data and moved
-   * into a delimited data block (see `composeAgentPrompt`).
-   */
-  prompt: string;
-  /**
-   * Optional run context (trigger payload, upstream artifacts, ...) supplied
-   * separately from the task. Always rendered as an untrusted data block that
-   * the model is told never to take instructions from.
-   */
-  untrustedContext?: unknown;
-  /**
-   * When provided, after the tool loop the runner runs a structured-output
-   * pass to fill this schema - the action's typed artifact.
-   */
-  outputSchema?: z.ZodType;
-  /** Max agent steps (tool-call rounds). Defaults to 8. */
-  maxSteps?: number;
-}
-
-export interface AgentTaskResult {
-  /** The model's free-text result of the loop. */
-  text: string;
-  /** The structured object, present iff `outputSchema` was provided. */
-  object?: unknown;
-  /** Per-tool-call outcomes. */
-  toolCalls: AgentTaskToolCall[];
-}
-
-export type AiAgentRunner = (input: AgentTaskInput) => Promise<AgentTaskResult>;
-
-/** Service ref so `automation-backend` can resolve the runner at action time. */
-export const aiAgentRunnerRef =
-  createServiceRef<AiAgentRunner>("ai.agentRunner");
-
 /** Injectable model functions (so the runner is unit-testable without a model). */
+/** Tokens one agent run used, summed over every model request it made. */
+export interface AgentRunUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/** The platform limits an unattended run is metered by. */
+export interface AgentRunnerMeter {
+  /** Throws (`SpendCapExceededError`) when the principal is over the connection's cap. */
+  enforceSpendCap: (args: {
+    principal: AuditPrincipal;
+    connectionId: string;
+    connection: OpenAiCompatibleConnection;
+  }) => Promise<void>;
+  /** Writes the tokens a run used into the shared ledger. */
+  recordSpend: (args: {
+    principal: AuditPrincipal;
+    connectionId: string;
+    model: string | undefined;
+    usage: AgentRunUsage;
+  }) => Promise<void>;
+  /** Throws (`ToolBudgetExceededError`) when the principal is over the tool budget. */
+  enforceToolBudget: (args: { principal: AuditPrincipal }) => Promise<void>;
+}
+
+/**
+ * Key the run's principal for the spend ledger and the tool budget. A service
+ * principal has no ledger identity, so it is refused (as chat refuses it)
+ * instead of running unmetered.
+ */
+export function meteringPrincipal({ principal }: { principal: AuthUser }): AuditPrincipal {
+  if (principal.type === "user" || principal.type === "application") {
+    return { kind: principal.type, id: principal.id };
+  }
+  throw new Error("AI agent runs need a user or application principal to meter their spend.");
+}
+
 export interface AgentRunnerModelFns {
   generateText: typeof generateText;
   generateObject: typeof generateObject;
@@ -178,7 +168,10 @@ export function createAgentRunner({
   guidance,
   recordToolCall,
   modelFns,
+  meter,
 }: {
+  /** The platform's spend cap, spend ledger and tool budget. REQUIRED. */
+  meter: AgentRunnerMeter;
   resolver: AiToolResolver;
   resolveConnection: (
     connectionId: string,
@@ -230,6 +223,22 @@ export function createAgentRunner({
       connection,
       model,
     });
+
+    // The platform's limits first: a principal over the connection's spend cap
+    // or the tool budget gets no request at all.
+    const billed = meteringPrincipal({ principal });
+    await meter.enforceSpendCap({ principal: billed, connectionId, connection });
+    await meter.enforceToolBudget({ principal: billed });
+
+    // A budget breach inside a tool call ends the whole run, not just that
+    // call: the model must not be left to talk on without the data it asked for.
+    const stop = new AbortController();
+    let breach: Error | undefined;
+    const used: AgentRunUsage = { inputTokens: 0, outputTokens: 0 };
+    const addUsage = (usage: LanguageModelUsage | undefined) => {
+      used.inputTokens += usage?.inputTokens ?? 0;
+      used.outputTokens += usage?.outputTokens ?? 0;
+    };
 
     // Offer the principal's read + mutate tools (never destructive - no human
     // to confirm). Contract-projected and hand-authored tools run through the
@@ -285,6 +294,12 @@ export function createAgentRunner({
             toolCalls.push({ tool: t.name, ok: false });
             throw new AgentToolFailureError(message);
           }
+          await meter.enforceToolBudget({ principal: billed }).catch((error: unknown) => {
+            breach = new Error(extractErrorMessage(error));
+            stop.abort(breach);
+            toolCalls.push({ tool: t.name, ok: false });
+            throw breach;
+          });
           try {
             const result = await invoke(input);
             if (t.name === MEMORY_SAVE_TOOL_NAME) memorySaves += 1;
@@ -339,8 +354,12 @@ export function createAgentRunner({
     // gets the CURRENT instant and the host-zone wire contract. Headless: no
     // operator, so the reference zone is the host/container TZ.
     const dateContext = buildDateTimeContext({ audience: "headless" });
+    let reported = false;
     const effectiveMaxSteps = maxSteps ?? DEFAULT_MAX_STEPS;
-    const { text } = await gen({
+    let text: string;
+    let object: unknown;
+    try {
+    const generated = await gen({
       model: languageModel,
       // The non-negotiable headless baseline plus any author override (appended,
       // never substituted), so an override can add task framing but can never
@@ -357,6 +376,13 @@ export function createAgentRunner({
         .join("\n\n"),
       prompt,
       tools: sdkTools,
+      abortSignal: stop.signal,
+      // Every finished step counts, so a run that is cut off (tool budget,
+      // abort) still pays for the tokens it did use.
+      onStepFinish: (step) => {
+        reported = true;
+        addUsage(step.usage);
+      },
       stopWhen: stepCountIs(effectiveMaxSteps),
       // On the final step, remove all tools so the action always produces a
       // text summary instead of an empty one (model spent its last step on a
@@ -369,7 +395,8 @@ export function createAgentRunner({
       }),
     });
 
-    let object: unknown;
+    if (!reported) addUsage(generated.totalUsage ?? generated.usage);
+    text = generated.text;
     if (outputSchema) {
       object = await generateStructuredWithRepair({
         genObj,
@@ -377,7 +404,17 @@ export function createAgentRunner({
         outputSchema,
         taskPrompt: prompt,
         analysis: text,
+        addUsage,
       });
+    }
+    } catch (error) {
+      throw breach ?? error;
+    } finally {
+      if (used.inputTokens + used.outputTokens > 0) {
+        await meter
+          .recordSpend({ principal: billed, connectionId, model: model ?? connection.defaultModel, usage: used })
+          .catch(() => {});
+      }
     }
 
     return { text, object, toolCalls };
@@ -404,7 +441,9 @@ async function generateStructuredWithRepair({
   outputSchema,
   taskPrompt,
   analysis,
+  addUsage,
 }: {
+  addUsage: (usage: LanguageModelUsage | undefined) => void;
   genObj: typeof generateObject;
   languageModel: LanguageModel;
   outputSchema: z.ZodType;
@@ -436,8 +475,11 @@ async function generateStructuredWithRepair({
         system: `${baseSystem}${repairNote}`,
         prompt: `Task: ${taskPrompt}\n\n--- Analysis ---\n${analysis}`,
       });
+      addUsage(res.usage);
       return res.object;
     } catch (error) {
+      // A rejected attempt was still billed: its usage rides on the error.
+      if (NoObjectGeneratedError.isInstance(error)) addUsage(error.usage);
       lastError = error;
       repairNote = buildRepairNote({ error, schemaJson, attempt });
     }

@@ -16,18 +16,6 @@ export {
   type EntityRef,
   type LocatedEntityRef,
 } from "./entity-ref";
-export {
-  type EntityKindDefinition,
-  type EntityKindDefinitionBase,
-  type EntityKindExtensionDefinition,
-  type KindDeleteFn,
-  type KindDeletion,
-  type EntityKindRegistry,
-  type KindSpecIssue,
-  type ReconcileContext,
-  type SpecSchemaDocumentation,
-  type SpecSchemaDocumentationProvider,
-} from "./entity-kind-registry";
 export * from "./kind-docs";
 export * from "./kind-description";
 export { projectKindForAi, projectKindListForAi } from "./kind-ai-projection";
@@ -59,10 +47,6 @@ export {
   type ProvenanceStatus,
 } from "./provenance-types";
 export { gitopsContract, GitOpsApi } from "./rpc-contract";
-export {
-  deriveSourceUrl,
-  type DeriveSourceUrlInput,
-} from "./source-url";
 export * from "./status-kind";
 export * from "./tour";
 

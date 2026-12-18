@@ -65,6 +65,7 @@ function setup({ now }: { now: { value: Date } }) {
     auth: fakeAuth,
     now: () => now.value,
     logger: { warn: () => {}, debug: () => {} },
+    userNames: async ({ ids }) => new Map(ids.map((id) => [id, id] as const)),
     scheduleTimer: async () => {},
     scheduleDispatch: async () => {},
   });

@@ -15,9 +15,9 @@ import {
   type SystemReferenceCache,
   type SystemReferencePageRow,
 } from "./system-references";
+import type { WidgetResolveContext } from "@checkstack/status-page-backend-api";
 import type {
   RegisteredWidgetType,
-  WidgetResolveContext,
   WidgetTypeRegistry,
 } from "./widget-registry";
 import { StatusPageService } from "./service";
@@ -37,6 +37,7 @@ function widget(
     description: "",
     category: "Test",
     binding: "none",
+    dtoVersion: 1,
     config: new Versioned({ version: 1, schema: z.unknown() }),
     dtoSchema: z.unknown(),
     boundResources: () => [],
@@ -50,6 +51,7 @@ function registryOf(widgets: RegisteredWidgetType[]): WidgetTypeRegistry {
   const map = new Map(widgets.map((w) => [w.qualifiedId, w]));
   return {
     register: () => {},
+    listSubscriptionCategories: () => [],
     get: (id) => map.get(id),
     list: () => [...map.values()],
   };
@@ -96,7 +98,9 @@ const registry = registryOf([
 
 const ctx: WidgetResolveContext = {
   rpcClient: { forPlugin: () => ({}) as never },
-  cache: (_key, loader) => loader(),
+  cache: ({ loader }) => loader(),
+  locale: "en",
+  now: new Date(),
 };
 
 function block(type: string, config: unknown): StatusPageLayout[number] {
@@ -194,14 +198,14 @@ describe("system reference index", () => {
 function memoryCacheManager() {
   const store = new Map<string, unknown>();
   const provider: CacheProvider = {
-    get: async <T,>(key: string) => store.get(key) as T | undefined,
-    set: async (key, value) => {
+    get: async <T,>({ key }: { key: string }) => store.get(key) as T | undefined,
+    set: async ({ key, value }) => {
       store.set(key, value);
     },
-    delete: async (key) => {
+    delete: async ({ key }) => {
       store.delete(key);
     },
-    deleteByPrefix: async (prefix) => {
+    deleteByPrefix: async ({ prefix }) => {
       let n = 0;
       for (const key of [...store.keys()]) {
         if (key.startsWith(prefix)) {
@@ -211,7 +215,7 @@ function memoryCacheManager() {
       }
       return n;
     },
-    has: async (key) => store.has(key),
+    has: async ({ key }) => store.has(key),
   };
   const manager = {
     getProvider: () => provider,
@@ -221,7 +225,7 @@ function memoryCacheManager() {
     getActiveConfig: () => ({}),
     setActiveBackend: async () => {},
     shutdown: async () => {},
-  } as CacheManager;
+  } as unknown as CacheManager;
   return { manager, store };
 }
 
@@ -265,11 +269,15 @@ describe("StatusPageService invalidates the index on page writes", () => {
     }
     chain.limit = () => Promise.resolve(result);
     chain.returning = () => Promise.resolve(result);
-    return {
+    const runner = {
       select: () => chain,
       insert: () => chain,
       update: () => chain,
       delete: () => chain,
+    };
+    return {
+      ...runner,
+      transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(runner),
     } as unknown as SafeDatabase<typeof schema>;
   }
 
@@ -376,11 +384,15 @@ describe("StatusPageService announces system reference changes", () => {
     chain.limit = () => Promise.resolve([row]);
     chain.returning = () => Promise.resolve([row]);
     chain.then = (resolve: (v: unknown[]) => void) => resolve([]);
-    return {
+    const runner = {
       select: () => chain,
       insert: () => chain,
       update: () => chain,
       delete: () => chain,
+    };
+    return {
+      ...runner,
+      transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(runner),
     } as unknown as SafeDatabase<typeof schema>;
   }
   const pageIndex = (systems: string[]): SystemReferencePage[] => [

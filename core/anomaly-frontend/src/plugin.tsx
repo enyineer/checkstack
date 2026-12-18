@@ -1,4 +1,5 @@
 import { metricAnomalyEvidence } from "./problem-evidence";
+import { defineTourChapters } from "@checkstack/tips-common";
 import {
   createFrontendPlugin,
   IaLandingStatSlot,
@@ -14,7 +15,7 @@ import {
 import {
   FollowDetailsSlot,
   followDetails,
-} from "@checkstack/notification-frontend";
+} from "@checkstack/notification-common";
 import {
   AssignmentSettingsSectionSlot,
   HealthCheckApi,
@@ -53,8 +54,8 @@ export const plugin = createFrontendPlugin({
       gate: anomaliesIndexGate,
     },
   ],
-  tour: { contribution: anomalyTourContribution },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: anomalyTourContribution }),
     metricAnomalyEvidence,
     ext.slot(IaLandingStatSlot, {
       id: "landing.open-count",

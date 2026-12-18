@@ -201,8 +201,8 @@ describe("createCallerTargetReader", () => {
     ({ label, forPlugin: () => undefined }) as unknown as RpcClient;
   const readerFor = createCallerTargetReader({
     rpcClient: client("trusted"),
-    rpcClientAs: async (id) => client(`app:${id}`),
-    rpcClientAsUser: async (id) => client(`user:${id}`),
+    rpcClientAs: async ({ applicationId }) => client(`app:${applicationId}`),
+    rpcClientAsUser: async ({ userId }) => client(`user:${userId}`),
   });
   const labelOf = (reader: { rpcClient: RpcClient } | undefined) =>
     (reader?.rpcClient as unknown as { label: string } | undefined)?.label;

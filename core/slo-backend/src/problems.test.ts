@@ -16,9 +16,7 @@ const objective = { id: "obj-1", systemId: "sys-1", target: 99.9, windowDays: 30
 
 function harness() {
   const sent: Array<ReturnType<typeof buildSloBreachProblemDispatch>> = [];
-  const sim = createInMemoryProblems(sloBreachProblem, {
-    notify: async (context) => void sent.push(buildSloBreachProblemDispatch({ context })),
-  });
+  const sim = createInMemoryProblems({ kind: sloBreachProblem, notify: async (context) => void sent.push(buildSloBreachProblemDispatch({ context })) });
   const publish = (budgetRemainingPercent: number) =>
     sim.handle.report(
       sloBreachProblemReport({

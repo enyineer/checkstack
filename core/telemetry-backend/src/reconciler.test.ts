@@ -12,11 +12,8 @@ import {
   TELEMETRY_PULL_QUEUE,
 } from "./reconciler";
 import type { PullRunner } from "./runner";
-import {
-  createTelemetrySourceRegistry,
-  defineTelemetrySourceType,
-  type TelemetrySourceRegistry,
-} from "./extension-points";
+import { createTelemetrySourceRegistry, type TelemetrySourceRegistry } from "./extension-points";
+import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 
 const pullType = defineTelemetrySourceType({
   id: "poller",
@@ -86,7 +83,7 @@ describe("createPullReconciler (applies plan to the queue)", () => {
     const queueManager = createMockQueueManager();
     const queue = queueManager.getQueue(TELEMETRY_PULL_QUEUE);
     // Pre-seed an orphaned pull job.
-    await queue.scheduleRecurring({ sourceId: "gone" }, { jobId: pullJobId("gone"), intervalSeconds: 60 });
+    await queue.scheduleRecurring({ data: { sourceId: "gone" }, options: { jobId: pullJobId("gone"), intervalSeconds: 60 } });
 
     const reconciler = createPullReconciler({
       queueManager,
@@ -109,7 +106,7 @@ describe("createPullReconciler (applies plan to the queue)", () => {
   it("reconcileSource cancels the job when the source is gone/disabled", async () => {
     const queueManager = createMockQueueManager();
     const queue = queueManager.getQueue(TELEMETRY_PULL_QUEUE);
-    await queue.scheduleRecurring({ sourceId: "a" }, { jobId: pullJobId("a"), intervalSeconds: 60 });
+    await queue.scheduleRecurring({ data: { sourceId: "a" }, options: { jobId: pullJobId("a"), intervalSeconds: 60 } });
 
     const reconciler = createPullReconciler({
       queueManager,

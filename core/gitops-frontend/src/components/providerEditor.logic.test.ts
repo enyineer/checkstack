@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import { loadAjv } from "@checkstack/ui";
-import { githubProviderForm } from "@checkstack/gitops-common";
+import { githubProviderForm } from "../test-provider-forms";
 import { splitSchemaSections, type JsonSchema } from "@checkstack/ui";
 import {
   prepareProviderConfig,

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineAiToolRef, proc, ResourceIdSchema } from "@checkstack/common";
+import { defineAiToolRef, proc, ResourceIdSchema, pluginIconSchema } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   FollowRefSchema,
@@ -41,7 +41,7 @@ export const TeamChannelStrategySchema = z.object({
   qualifiedId: ResourceIdSchema,
   displayName: z.string(),
   description: z.string().optional(),
-  icon: z.string().optional(),
+  icon: pluginIconSchema.optional(),
   /** JSON Schema of the address a manager types. */
   addressSchema: z.record(z.string(), z.unknown()),
   /** Markdown: where to find the address (a webhook URL, a chat id). */

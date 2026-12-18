@@ -5,6 +5,8 @@ import type { StatusOrNeutral } from "@checkstack/common";
 import { cn, focusRing } from "../utils";
 import { Button } from "./Button";
 import { Skeleton } from "./Skeleton";
+import { useDisclosure } from "./Disclosure";
+import { usePerformance } from "./PerformanceProvider";
 import { StatusGlyph } from "./status/StatusGlyph";
 
 /**
@@ -63,6 +65,22 @@ export interface SectionCardProps
   variant?: SectionCardVariant;
   /** Keep the title for assistive technology only (a frame whose content says it). */
   hideTitle?: boolean;
+  /**
+   * Make the section FOLDABLE: the title becomes the one button that folds
+   * and unfolds the body (a chevron, a real `aria-expanded` and
+   * `aria-controls`; focus stays on the button). While folded the frame is
+   * just its header: the `summary` replaces `meta`, and the `action`, body and
+   * footer are gone. Never use it for a section that cannot be folded back.
+   */
+  collapsible?: boolean;
+  /** Controlled fold state (with `collapsible`). Omit to let the card own it. */
+  collapsed?: boolean;
+  /** Initial fold state when uncontrolled. */
+  defaultCollapsed?: boolean;
+  /** Called with the NEXT fold state on every toggle. */
+  onCollapsedChange?: (collapsed: boolean) => void;
+  /** What the folded section would say, in a few words ("1 SLO at risk"). */
+  summary?: React.ReactNode;
 }
 
 const headerClasses = ({ variant }: { variant: SectionCardVariant }): string =>
@@ -82,16 +100,44 @@ export const SectionCard: React.FC<SectionCardProps> = ({
   footer,
   variant = "card",
   hideTitle = false,
+  collapsible = false,
+  collapsed,
+  defaultCollapsed = false,
+  onCollapsedChange,
+  summary,
   className,
   children,
   ...rest
 }) => {
   const titleId = React.useId();
+  const { isLowPower } = usePerformance();
   const Heading = headingLevel === 2 ? "h2" : "h3";
+  const disclosure = useDisclosure({
+    open: collapsed === undefined ? undefined : !collapsed,
+    defaultOpen: !defaultCollapsed,
+    onOpenChange: (open) => onCollapsedChange?.(!open),
+  });
+  const folded = collapsible && !disclosure.open;
+  const titleText = (
+    <>
+      {collapsible && (
+        <ChevronRight
+          aria-hidden
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground",
+            !isLowPower && "transition-transform",
+            !folded && "rotate-90",
+          )}
+        />
+      )}
+      {title}
+    </>
+  );
   return (
     <section
       aria-labelledby={titleId}
       data-section-frame={variant}
+      data-collapsed={collapsible ? String(folded) : undefined}
       {...rest}
       className={cn(
         "min-w-0",
@@ -105,7 +151,12 @@ export const SectionCard: React.FC<SectionCardProps> = ({
           {title}
         </Heading>
       ) : (
-        <header className={headerClasses({ variant })}>
+        <header
+          className={cn(
+            headerClasses({ variant }),
+            folded && "border-b-0",
+          )}
+        >
           <div className="flex min-w-0 flex-[1_1_auto] items-center gap-2">
             {icon && (
               <span aria-hidden className="shrink-0 text-muted-foreground [&>svg]:size-4">
@@ -116,27 +167,42 @@ export const SectionCard: React.FC<SectionCardProps> = ({
               id={titleId}
               className="shrink-0 text-sm font-semibold leading-5 text-foreground"
             >
-              {title}
+              {collapsible ? (
+                <button
+                  {...disclosure.triggerProps}
+                  className={cn(
+                    "-mx-1 inline-flex items-center gap-1.5 rounded-sm px-1 py-1 text-left font-semibold",
+                    focusRing,
+                  )}
+                >
+                  {titleText}
+                </button>
+              ) : (
+                title
+              )}
             </Heading>
             {badge}
-            {meta && (
+            {(folded ? (summary ?? meta) : meta) && (
               <span className="min-w-0 truncate text-xs text-muted-foreground">
-                {meta}
+                {folded ? (summary ?? meta) : meta}
               </span>
             )}
           </div>
-          {action && <div className="ml-auto flex shrink-0 items-center gap-1">{action}</div>}
+          {action && !folded && (
+            <div className="ml-auto flex shrink-0 items-center gap-1">{action}</div>
+          )}
         </header>
       )}
       <div
+        {...(collapsible ? disclosure.panelProps : {})}
         className={cn(
           variant === "card" && "divide-y divide-border",
           variant === "group" && "space-y-4 pt-3",
         )}
       >
-        {children}
+        {folded ? null : children}
       </div>
-      {footer && (
+      {footer && !folded && (
         <footer
           className={cn(
             "px-4 py-2",

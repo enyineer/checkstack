@@ -1,4 +1,4 @@
-import { countLabel, type IconName } from "@checkstack/common";
+import { countLabel, type PluginIcon } from "@checkstack/common";
 import type {
   BackendConfigDto,
   SecretsBackendInfo,
@@ -33,8 +33,12 @@ export function findBackend({
   return config?.backends.find((entry) => entry.id === backendId);
 }
 
-/** The icon of a backend: a disk for the built-in store, a cloud for an external one. */
-export function backendIcon({ backend }: { backend: SecretsBackendInfo | undefined }): IconName {
+/**
+ * The icon of a backend: the one it declares (a logo, an icon name), else a disk
+ * for the built-in store and a cloud for an external one.
+ */
+export function backendIcon({ backend }: { backend: SecretsBackendInfo | undefined }): PluginIcon {
+  if (backend?.icon !== undefined) return backend.icon;
   return backend?.configSchema === undefined ? "HardDrive" : "Cloud";
 }
 
@@ -198,21 +202,6 @@ export function switchIssues({
       message: "Confirm the switch",
     },
   ];
-}
-
-/** Map `testBackend`'s answer (plus the measured time) to the Test panel's result. */
-export function backendTestResult({
-  result,
-  durationMs,
-}: {
-  result: { ok: boolean; message: string };
-  durationMs?: number;
-}): ConnectionTestResult {
-  return {
-    ok: result.ok,
-    message: result.message,
-    ...(durationMs === undefined ? {} : { durationMs }),
-  };
 }
 
 /**

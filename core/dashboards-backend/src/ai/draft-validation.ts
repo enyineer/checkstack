@@ -4,11 +4,15 @@ import {
   BUILTIN_VISUALIZATION_SPECS,
   DASHBOARD_GRID_COLUMNS,
   DASHBOARD_WIDGET_PANEL_TYPE,
+  migrateStoredDocument,
   WidgetPanelOptionsSchema,
   type DashboardVisualizationSpec,
   type Panel,
 } from "@checkstack/dashboards-common";
-import type { BuildingBlocksRegistry } from "../building-blocks";
+import {
+  parseStoredQuery,
+  type BuildingBlocksRegistry,
+} from "../building-blocks";
 import { renderToolNames } from "./tool-names";
 
 /**
@@ -123,12 +127,13 @@ function validateQueries({
         message: "This dashboard has no system, so every query needs its own systemId (find it with catalog_listSystems).",
       });
     }
-    const parsed = source.querySchema.safeParse(query.query);
+    const current = parseStoredQuery({ spec: source, query: query.query });
+    const parsed = source.querySchema.safeParse(current);
     if (!parsed.success) {
       errors.push(...zodIssues({ error: parsed.error, prefix: `${qPath}.query` }));
       continue;
     }
-    for (const key of unknownKeys({ schema: source.querySchema, value: query.query })) {
+    for (const key of unknownKeys({ schema: source.querySchema, value: current })) {
       warnings.push({
         path: `${qPath}.query.${key}`,
         message: `"${key}" is not a field of ${source.dataSourceId} and is ignored.`,
@@ -194,11 +199,15 @@ function validatePanelBody({
     errors.push({ path: `${path}.type`, message: `Unknown panel type "${panel.type}". Use one of: ${knownPanelTypes().join(", ")}.` });
     return;
   }
-  const options = viz.optionsSchema.safeParse(panel.options);
+  const currentOptions = migrateStoredDocument({
+    document: panel.options,
+    versioning: { version: viz.optionsVersion, migrations: viz.optionsMigrations },
+  });
+  const options = viz.optionsSchema.safeParse(currentOptions);
   if (!options.success) {
     errors.push(...zodIssues({ error: options.error, prefix: `${path}.options` }));
   }
-  for (const key of unknownKeys({ schema: viz.optionsSchema, value: panel.options })) {
+  for (const key of unknownKeys({ schema: viz.optionsSchema, value: currentOptions })) {
     warnings.push({ path: `${path}.options.${key}`, message: `"${key}" is not an option of ${viz.visualizationId} and is ignored.` });
   }
   if (!viz.acceptsQueries) {

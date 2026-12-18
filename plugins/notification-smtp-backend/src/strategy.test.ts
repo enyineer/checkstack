@@ -12,6 +12,7 @@ const config = {
   port: 587,
   secure: false,
   fromAddress: "ops@example.com",
+  trustCheckstackCertificates: true,
 };
 
 function setup({ fail = false }: { fail?: boolean } = {}) {
@@ -81,7 +82,7 @@ describe("smtp threading", () => {
       user: { userId: "u" },
       contact: "a@b.test",
       notification: { title: "T", importance: "info", type: "n" },
-      strategyConfig: { port: 587, secure: false },
+      strategyConfig: { port: 587, secure: false, trustCheckstackCertificates: true },
       userConfig: undefined,
       layoutConfig: undefined,
       logger,

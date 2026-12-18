@@ -189,18 +189,21 @@ export function createLogMultiStreamReads({
         now: now(),
         grain: resolved,
       });
-      const parts = await withScopedTransaction(db, async (tx) => {
-        const collected: SeverityBucketPoint[] = [];
-        // Sequential: one pg client per transaction.
-        for (const read of plan) {
-          collected.push(
-            ...(await storage.readSeverityBucketsForStreams({
-              runner: tx,
-              ...read,
-            })),
-          );
-        }
-        return collected;
+      const parts = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const collected: SeverityBucketPoint[] = [];
+          // Sequential: one pg client per transaction.
+          for (const read of plan) {
+            collected.push(
+              ...(await storage.readSeverityBucketsForStreams({
+                runner: tx,
+                ...read,
+              })),
+            );
+          }
+          return collected;
+        },
       });
       return {
         grain: resolved,
@@ -214,9 +217,11 @@ export function createLogMultiStreamReads({
     },
 
     async countLogsInStreams({ streamIds, from, to }) {
-      const counts = await withScopedTransaction(db, (tx) =>
-        storage.countLinesForStreams({ runner: tx, streamIds, from, to }),
-      );
+      const counts = await withScopedTransaction({
+        db,
+        run: (tx) =>
+          storage.countLinesForStreams({ runner: tx, streamIds, from, to }),
+      });
       return {
         total: counts.reduce((sum, c) => sum + c.total, 0),
         problems: counts.reduce((sum, c) => sum + c.problems, 0),

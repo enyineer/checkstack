@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import type { RpcClient } from "@checkstack/backend-api";
-import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend";
+import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend-api";
 
 import { registerDashboardsEmbedWidgets } from "./embed-widget";
 
@@ -27,7 +27,7 @@ describe("dashboards.saved reads as the viewer", () => {
       forPlugin: () => ({ listDashboards: async () => ({ dashboards: [{ title: "Mine", tags: [] }] }) }),
     } as unknown as RpcClient;
     const dto = await saved.resolve({
-      context: { systemIds: [], rpcClient: service, userClient: viewer, systemNames: new Map(), environment: "production" },
+      context: { systemIds: [], rpcClient: service, userClient: viewer, systemNames: new Map(), locale: "en", environment: "production" },
     });
     expect(JSON.stringify(dto)).toContain("Mine");
     expect(JSON.stringify(dto)).not.toContain("PRIVATE");

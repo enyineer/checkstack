@@ -11,7 +11,7 @@ import {
   dashboardsAiTools,
 } from "@checkstack/dashboards-common";
 import type { AiFieldDiff, AiProposalPreview } from "@checkstack/ai-common";
-import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend";
+import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend-api";
 import type { BuildingBlocksRegistry } from "../building-blocks";
 import {
   renderLayoutPreview,
@@ -58,12 +58,12 @@ export interface DashboardsProposeResult {
 
 /** Feedback the chat loop and MCP server hand back to the model to fix. */
 function draftError(issues: DraftIssue[]): ToolValidationError {
-  return new ToolValidationError(
-    `The dashboard draft is invalid. Fix these and propose again:\n${issues
+  return new ToolValidationError({
+    message: `The dashboard draft is invalid. Fix these and propose again:\n${issues
       .map((issue) => `- ${issue.path}: ${issue.message}`)
       .join("\n")}`,
-    issues.map((issue) => ({ path: [issue.path], message: issue.message })),
-  );
+    issues: issues.map((issue) => ({ path: [issue.path], message: issue.message })),
+  });
 }
 
 function plural({ count, word }: { count: number; word: string }): string {

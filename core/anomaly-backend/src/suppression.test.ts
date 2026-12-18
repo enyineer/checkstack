@@ -131,9 +131,9 @@ describe("AnomalyService.suppressAnomaly", () => {
     const service = new AnomalyService(db as never, {
       write: async ({ id, apply }) => {
         writes.push(id);
-        await apply();
+        await apply({ tx: db as never });
       },
-      remove: async ({ apply }) => apply(),
+      remove: async ({ apply }) => apply({ tx: db as never }),
     });
 
     await service.suppressAnomaly({ anomalyId: "a1", systemId: "sys-A" });

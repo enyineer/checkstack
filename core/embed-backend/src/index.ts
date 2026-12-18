@@ -1,9 +1,10 @@
 import {
   coreServices,
   createBackendPlugin,
+  namesToResources,
 } from "@checkstack/backend-api";
-import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import {
   embedContract,
   embedResource,
@@ -15,11 +16,17 @@ import {
 import { buildEmbedGuidance } from "./ai/guidance";
 import {
   entityLinkProviderExtensionPoint,
-  type EntityLinkProvider,
-} from "./entity-links";
+  widgetExtensionPoint,
+} from "@checkstack/embed-backend-api";
+import { resolveText } from "@checkstack/common";
+import { createEntityLinkProviderRegistry } from "./entity-links";
 import { createEmbedRouter } from "./router";
 import { createEmbedSchemasHandler } from "./schemas-handler";
-import { createWidgetRegistry, widgetExtensionPoint } from "./widget-registry";
+import { createWidgetRegistry } from "./widget-registry";
+import {
+  createWidgetLifecycle,
+  createSurfaceSettingsLifecycle,
+} from "./widget-lifecycle";
 
 /**
  * The embed platform backend (P1a).
@@ -37,23 +44,31 @@ export default createBackendPlugin({
   register(env) {
     // The widget registry is created here (register phase) and exposed so ANY
     // plugin can contribute widgets during its own register/init.
-    const registry = createWidgetRegistry();
-    env.registerExtensionPoint(widgetExtensionPoint, ({ plugin }) => ({
-      register: (registration) => registry.register(registration, plugin),
-    }));
+    const lifecycle = createWidgetLifecycle();
+    const registry = createWidgetRegistry({ lifecycle });
+    env.registerExtensionPoint({
+      ref: widgetExtensionPoint,
+      create: ({ plugin }) => ({
+      register: (registration) => registry.register({ registration, plugin }),
+    }),
+    });
 
     // Entity-link providers (host-specific glue: Backstage annotations and
     // suggestions) are buffered behind the point until the host contributes.
-    const entityLinkProviders: EntityLinkProvider[] = [];
-    env.registerExtensionPoint(entityLinkProviderExtensionPoint, () => ({
-      register: (provider) => {
-        entityLinkProviders.push(provider);
-      },
-    }));
+    const entityLinkProviders = createEntityLinkProviderRegistry();
+    env.registerExtensionPoint({
+      ref: entityLinkProviderExtensionPoint,
+      create: ({ plugin }) => ({
+        register: (provider) => {
+          entityLinkProviders.register({ owner: plugin, definition: provider });
+        },
+      }),
+    }
+    );
 
     // The embed widget resource is team-scopable; Teams resolves widget ids to
     // titles from the (pod-local, code-backed) registry.
-    const registration = env.registerResource(embedResource, {});
+    const registration = env.registerResource({ resource: embedResource });
 
     env.registerInit({
       deps: {
@@ -65,21 +80,29 @@ export default createBackendPlugin({
       init: async ({ rpc, rpcClient, logger, settings }) => {
         // The per-surface admin toggles: the platform serves the emitted
         // get/update procedures; a handler reads the value with `settings.get`.
-        env.registerSettings(embedWidgetSurfaceSettings, {});
+        const surfaceLifecycle = createSurfaceSettingsLifecycle({
+          lifecycle,
+          listWidgets: () => registry.list(),
+        });
+        env.registerSettings({
+          definition: embedWidgetSurfaceSettings,
+          beforeChange: surfaceLifecycle.beforeChange,
+          onChange: surfaceLifecycle.onChange,
+        });
 
         const internalUrl = process.env.INTERNAL_URL || "http://localhost:3000";
         const router = createEmbedRouter({
           registry,
-          entityLinkProviders: () => entityLinkProviders,
+          entityLinkProviders: () => entityLinkProviders.list(),
           surfaceSettings: () => settings.get(embedWidgetSurfaceSettings),
           rpcClient,
           internalUrl,
         });
-        rpc.registerRouter(router, embedContract);
+        rpc.registerRouter({ router, contract: embedContract });
 
         // Versioned widget layout JSON Schema at a stable URL
         // (`/api/embed/v1/schemas/widget-layout.v1.json`). A plain HTTP route.
-        rpc.registerHttpHandler(createEmbedSchemasHandler(), "/v1/schemas");
+        rpc.registerHttpHandler({ handler: createEmbedSchemasHandler(), path: "/v1/schemas" });
 
         // Settings > Organization > Embeds (palette, findSettings).
         env.getExtensionPoint(searchProviderExtensionPoint).register({
@@ -95,47 +118,41 @@ export default createBackendPlugin({
 
         registration.provide({
           resolver: {
-            resolveNames: async (ids) => {
+            resolve: async ({ ids }) => {
               const names = new Map<string, string>();
               for (const id of ids) {
-                names.set(id, registry.get(id)?.title ?? id);
+                const title = registry.get(id)?.title;
+                names.set(id, title === undefined ? id : resolveText(title));
               }
-              return names;
+              return namesToResources({ names: names });
             },
-            search: async (query, limit) =>
-              registry
+            search: async ({ query, limit }) => ({
+              items: registry
                 .list()
+                .map((widget) => ({
+                  id: widget.qualifiedId,
+                  name: resolveText(widget.title),
+                }))
                 .filter((widget) =>
-                  widget.title.toLowerCase().includes(query.toLowerCase()),
+                  widget.name.toLowerCase().includes(query.toLowerCase()),
                 )
-                .slice(0, limit)
-                .map((widget) => ({ id: widget.qualifiedId, name: widget.title })),
+                .slice(0, limit),
+            }),
           },
         });
 
         logger.debug("✅ Embed backend initialized.");
+      },
+      afterPluginsReady: async ({ emitHook, logger }) => {
+        // Widgets registered during boot are announced once the emitter exists.
+        await lifecycle.ready({ emitHook, logger });
       },
     });
   },
 });
 
 export {
-  defineEmbedWidget,
-  widgetExtensionPoint,
   createWidgetRegistry,
-  type EmbedWidgetDefinition,
-  type EmbedWidgetRegistration,
-  type EmbedWidgetResolveContext,
-  type EmbedWidgetSpec,
   type RegisteredWidget,
-  type WidgetExtensionPoint,
   type WidgetRegistry,
 } from "./widget-registry";
-export {
-  entityLinkProviderExtensionPoint,
-  type EntityLinkProvider,
-  type EntityLinkProviderExtensionPoint,
-  type EntityLinkResolution,
-  type EntityLinkResolveArgs,
-} from "./entity-links";
-export { chunkIds } from "./chunk";

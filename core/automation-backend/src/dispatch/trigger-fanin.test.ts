@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { defineHook, type HookSubscribeOptions } from "@checkstack/backend-api";
-import { defineTrigger, type DefinedTriggerOf } from "../action-types";
+import { defineTrigger, type DefinedTriggerOf } from "@checkstack/automation-backend-api";
 import { createTriggerRegistry } from "../trigger-registry";
 import type { AutomationStore } from "../automation-store";
 import {
@@ -31,7 +31,7 @@ function triggerFor(id: string): DefinedTriggerOf<{ id: string }, void> {
     label: id,
     payloadSchema,
     hook: defineHook({ id: `test.${id}`, payload: payloadSchema }),
-    contextKey: (p) => p.id,
+    contextKey: ({ payload: p }) => p.id,
   });
 }
 
@@ -74,7 +74,7 @@ describe("trigger fan-in — single-consumer (work-queue) contract", () => {
       hookId: string;
       options: HookSubscribeOptions | undefined;
     }> = [];
-    const onHook: OnHookFn = (hook, _listener, options) => {
+    const onHook: OnHookFn = ({ hook, listener: _listener, options }) => {
       captured.push({ hookId: hook.id, options });
       return async () => {};
     };

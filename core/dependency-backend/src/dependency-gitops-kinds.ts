@@ -1,12 +1,6 @@
 import { z } from "zod";
-import {
-  CHECKSTACK_API_VERSION,
-  readLenient,
-  readLenientArray,
-  type EntityKindExtensionDefinition,
-  type EntityKindRegistry,
-  type ReconcileContext,
-} from "@checkstack/gitops-common";
+import { CHECKSTACK_API_VERSION, readLenient, readLenientArray } from "@checkstack/gitops-common";
+import { type EntityKindExtensionDefinition, type GitOpsKindExtensionPoint, type ReconcileContext } from "@checkstack/gitops-backend-api";
 import { ImpactTypeSchema} from "@checkstack/dependency-common";
 import type { DependencyService } from "./services/dependency-service";
 import type { DependencyLifecycle } from "./services/dependency-lifecycle";
@@ -222,7 +216,7 @@ export function registerDependencyGitOpsKinds({
   kindRegistry,
   ...deps
 }: DependencyGitOpsKindsDeps & {
-  kindRegistry: EntityKindRegistry;
+  kindRegistry: GitOpsKindExtensionPoint;
 }): void {
   kindRegistry.registerKindExtension(
     buildSystemDependenciesExtension(deps),

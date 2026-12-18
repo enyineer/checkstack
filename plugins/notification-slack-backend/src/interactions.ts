@@ -1,10 +1,6 @@
+import { type NotificationInteractionHandler, type NotificationInteractionHttpResponse, type NotificationInteractionOutcome } from "@checkstack/notification-backend-api";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import type {
-  NotificationInteractionHandler,
-  NotificationInteractionHttpResponse,
-  NotificationInteractionOutcome,
-} from "@checkstack/backend-api";
 
 /** Slack signs requests with a timestamp; anything older is a replay. */
 export const SLACK_MAX_SKEW_SECONDS = 300;

@@ -1,4 +1,4 @@
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { createAutomationProposeTool } from "./automation-propose";
 import { createAutomationUpdateTool } from "./automation-update";
 import {

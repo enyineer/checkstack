@@ -5,7 +5,8 @@
  * healthResultRegistry for auto-chart rendering.
  */
 
-import { z, toJsonSchema } from "@checkstack/backend-api";
+import { z } from "zod";
+import { toJsonSchema } from "@checkstack/backend-api";
 import { getHealthResultMeta } from "@checkstack/healthcheck-common";
 
 /**

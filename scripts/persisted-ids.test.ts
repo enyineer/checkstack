@@ -56,6 +56,7 @@ import {
 } from "../core/automation-backend/src/jobs";
 import { pullReconcileJob, pullWorker } from "../core/telemetry-backend/src/jobs";
 import { SYNC_QUEUE, syncWorker } from "../core/gitops-backend/src/jobs";
+import { placeCallWorker } from "../core/voice-backend/src/jobs";
 import signalSnapshot from "./persisted-ids.signals.snapshot.json";
 import { snapshotSignalIds } from "./persisted-ids-signals";
 
@@ -393,6 +394,14 @@ const EXPECTED_JOBS: ExpectedJob[] = [
     jobId: "gitops-sync",
     retries: 3,
   },
+  {
+    pluginId: "voice",
+    spec: placeCallWorker,
+    queue: "voice-place-call",
+    group: "voice-place-call-worker",
+    jobId: "voice-place-call",
+    retries: 0,
+  },
 ];
 
 function scheduleOf(spec: JobSpec | WorkerSpec): string | undefined {
@@ -449,7 +458,9 @@ describe("queues that stay on queueManager keep their strings", () => {
 
 describe("hook and cleanup consumer groups stay byte-identical", () => {
   it("emits the user-deleted hook under its historic id", () => {
-    expect(coreHooks.userDeleted.id).toBe("auth.user.deleted");
+    // The hook was renamed to `core.user.deleted`; its QUEUE (and so every
+    // durable consumer group's backlog) stays under the historic id.
+    expect(coreHooks.userDeleted.queueId).toBe("auth.user.deleted");
   });
 
   it("keeps each plugin's user-cleanup consumer group", () => {

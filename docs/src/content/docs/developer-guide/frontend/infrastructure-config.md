@@ -65,10 +65,33 @@ Deeply paginated requests (large `offset`) are wasteful by design - the UI
 caps `limit` at 200 per request and most users never page beyond the first
 few pages.
 
-Cache backends opt in by implementing the optional `getStats?` and
-`listEntries?` methods on `CacheProvider`. The in-memory backend is the
-reference impl. `Queue<T>.listJobs` is **required**: every queue plugin
-must implement it.
+Cache backends opt in by declaring `capabilities.stats` and
+`capabilities.listEntries` and implementing the matching `getStats?` and
+`listEntries?` methods on `CacheProvider`. The router answers from the
+DECLARATION (`supported: false` when `listEntries` is not declared), never from
+a method happening to exist. The in-memory backend is the reference impl.
+`Queue<T>.listJobs` is **required**: every queue plugin must implement it.
+
+## Backend capabilities and the warnings
+
+The Queue and Cache tabs never recognise a backend by its id. `getPlugins`
+serves each backend's shared registry metadata (`label`, `description`, `icon`)
+with its declared `capabilities` and `isDefault`, and the tab decides what to
+show from them:
+
+- A backend with `capabilities.distributed === false` gets the "single instance"
+  warning (`queueBackendWarning` and `cacheBackendWarning`); a persistent
+  single-instance queue says its jobs survive a restart.
+- `getConfiguration` returns `status: "unavailable"` with `unavailableReason`
+  when the active backend's plugin was uninstalled; the tab shows it as an error
+  and the user can install the plugin again or save another backend.
+- Each tab has a connection test (`queue.testConnection`,
+  `cache.testConnection`) that checks the draft with the shared
+  `ConnectionTestPanel` before it is saved.
+
+```ts
+const warning = queueBackendWarning({ capabilities: selectedPlugin?.capabilities });
+```
 
 ## Horizontal scaling: scope flag
 

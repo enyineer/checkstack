@@ -1,16 +1,8 @@
+import { Versioned } from "@checkstack/backend-api";
+import { type NotificationContactResolution, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy, type NotificationStrategyRegistry } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import type {
-  Logger,
-  NotificationContactResolution,
-  NotificationDeliveryResult,
-  NotificationDigestSendContext,
-  NotificationPayload,
-  NotificationSendContext,
-  NotificationStrategy,
-  NotificationStrategyRegistry,
-  RpcClient,
-} from "@checkstack/backend-api";
+import type { Logger, RpcClient } from "@checkstack/backend-api";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
 import type { UserSchedule } from "./delivery-stores";
 import {
@@ -92,7 +84,7 @@ function harness({
       : {}),
   } as unknown as NotificationStrategy<unknown, unknown, unknown>;
   const registry = {
-    getStrategy: (id: string) => (id === QID ? strategy : undefined),
+    getStrategy: ({ qualifiedId: id }: { qualifiedId: string }) => (id === QID ? strategy : undefined),
     getStrategies: () => [strategy],
   } as unknown as NotificationStrategyRegistry;
   const strategyService = {
@@ -120,7 +112,7 @@ function harness({
   }).register({
       id: "triage.acknowledge",
       label: "Acknowledge",
-      paramsSchema: z.object({ systemIds: z.array(z.string()).min(1) }),
+      params: new Versioned({ version: 1, schema: z.object({ systemIds: z.array(z.string()).min(1) }) }),
       execute: async () => ({ status: "done", message: "ok" }),
     });
   const database = {
@@ -185,8 +177,12 @@ async function sendOne({
   thread,
   acknowledge,
   userId = "u1",
+  urgency,
+  callFlowId,
 }: {
   h: Harness;
+  urgency?: "normal" | "page";
+  callFlowId?: string;
   importance?: NotificationPayload["importance"];
   thread?: { key: string; event: "start" | "update" | "resolve" };
   acknowledge?: { actionId: string; params: Record<string, unknown> };
@@ -202,7 +198,13 @@ async function sendOne({
   await h.delivery.sendToUserChannels({
     userId,
     notificationId: `n-${crypto.randomUUID()}`,
-    notification: { title: "Incident", body: "b", importance },
+    notification: {
+      title: "Incident",
+      body: "b",
+      importance,
+      ...(urgency ? { urgency } : {}),
+      ...(callFlowId ? { callFlowId } : {}),
+    },
     preparedConfigs: h.prepared,
     qualifiedAction: undefined,
     qualifiedSubjects: undefined,
@@ -366,6 +368,43 @@ describe("quiet hours and digest hold", () => {
     await sendOne({ h });
     expect(h.sends).toHaveLength(0);
     expect(h.digests.rows[0]?.heldBy).toBe("daily");
+  });
+});
+
+describe("pages (urgency page)", () => {
+  function strictSchedule(): UserSchedule {
+    const strict = quietBerlin();
+    strict.quiet = { ...strict.quiet, criticalBypass: false };
+    strict.channels = new Map([
+      [QID, { ...DEFAULT_CHANNEL_PREFS, mode: "daily", dailyAt: "08:00" }],
+    ]);
+    return strict;
+  }
+
+  it("a page is sent under quiet hours, a daily digest and no critical bypass, and is never held", async () => {
+    const h = harness() as Harness & { schedules: Map<string, UserSchedule> };
+    h.schedules.set("u1", strictSchedule());
+    h.setNow(NIGHT);
+    await sendOne({
+      h,
+      importance: "critical",
+      urgency: "page",
+      callFlowId: "flow-1",
+    });
+    expect(h.sends).toHaveLength(1);
+    expect(h.digests.rows).toHaveLength(0);
+    expect(h.sends[0]?.notification.urgency).toBe("page");
+    expect(h.sends[0]?.notification.callFlowId).toBe("flow-1");
+  });
+
+  it("the same critical notification WITHOUT page urgency is held", async () => {
+    const h = harness() as Harness & { schedules: Map<string, UserSchedule> };
+    h.schedules.set("u1", strictSchedule());
+    h.setNow(NIGHT);
+    await sendOne({ h, importance: "critical" });
+    expect(h.sends).toHaveLength(0);
+    expect(h.digests.rows).toHaveLength(1);
+    expect(h.digests.rows[0]?.payload.urgency).toBeUndefined();
   });
 });
 

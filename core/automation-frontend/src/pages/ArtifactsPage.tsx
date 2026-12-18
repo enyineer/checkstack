@@ -14,6 +14,7 @@ import {
   AutomationApi,
   automationRoutes,
   pluginMetadata,
+  RUN_SUBJECT_KINDS,
   type ArtifactStateFilter,
 } from "@checkstack/automation-common";
 import { APP_DOC_SLUGS, docsPath, resolveRoute } from "@checkstack/common";
@@ -129,7 +130,7 @@ const ArtifactsPageContent: React.FC = () => {
     [artifactPages],
   );
   const keys = React.useMemo(() => distinctArtifactKeys({ artifacts }), [artifacts]);
-  const entityLinks = useEntityLinks({ kind: "catalog.system", ids: keys });
+  const entityLinks = useEntityLinks({ kind: RUN_SUBJECT_KINDS.system, ids: keys });
   const rows = React.useMemo(
     () =>
       artifacts.map((artifact) =>

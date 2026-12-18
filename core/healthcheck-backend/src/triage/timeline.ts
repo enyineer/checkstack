@@ -4,7 +4,10 @@ import {
   type HeartbeatBucket,
   type HeartbeatStatus,
 } from "@checkstack/healthcheck-common";
-import type { TriageTimelineProvider } from "@checkstack/triage-backend";
+import type {
+  TriageTimelineBucket,
+  TriageTimelineProvider,
+} from "@checkstack/triage-backend-api";
 import type { HeartbeatReader } from "../heartbeat";
 
 const STATUS_OF: Readonly<Record<HeartbeatStatus, StatusKind | null>> = {
@@ -19,8 +22,8 @@ export function heartbeatToTimeline({
   buckets,
 }: {
   buckets: readonly HeartbeatBucket[];
-}): Array<StatusKind | null> {
-  return buckets.map((bucket) => STATUS_OF[bucket.status]);
+}): TriageTimelineBucket[] {
+  return buckets.map((bucket) => ({ status: STATUS_OF[bucket.status] }));
 }
 
 /**
@@ -35,7 +38,7 @@ export function createHeartbeatTimelineProvider({
   reader: Pick<HeartbeatReader, "read">;
 }): TriageTimelineProvider {
   return {
-    sourceId: "healthcheck",
+    sourceId: "healthcheck.timeline",
     accessRule: healthCheckAccess.status,
     readTimelines: async ({ systemIds, window, environmentId }) => {
       const strips = await reader.read({

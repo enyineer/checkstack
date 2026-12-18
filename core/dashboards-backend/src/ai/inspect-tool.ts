@@ -2,7 +2,7 @@ import { z } from "zod";
 import {
   DashboardsApi,
   dashboardsAccess } from "@checkstack/dashboards-common";
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { renderLayoutPreview } from "./draft-validation";
 import {
   VISUAL_INSPECTION_STEPS,

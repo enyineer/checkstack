@@ -32,7 +32,7 @@ import {
   defineTelemetrySourceType,
   type TelemetryPullContext,
   type TelemetrySourceTypeDefinition,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import type {
   NormalizedMetricPoint,
   SourceBinding,
@@ -241,7 +241,10 @@ export async function executePrometheusPull({
     );
   }
   if (kept.length === 0) return;
-  await sink.emit("metrics", kept.map((dp) => datapointToMetricPoint(dp)));
+  await sink.emit({
+    signal: "metrics",
+    records: kept.map((dp) => datapointToMetricPoint(dp)),
+  });
 }
 
 /**

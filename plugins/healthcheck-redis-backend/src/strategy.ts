@@ -1,8 +1,20 @@
+import { z } from "zod";
 import Redis from "ioredis";
+import {
+  Versioned,
+  configString,
+  secret,
+  configNumber,
+  configBoolean,
+  MAX_HOSTNAME_CHARS,
+  MAX_CREDENTIAL_CHARS,
+  migrationChain,
+  resolveOutboundCaIf,
+  withTrustCheckstackCertificates,
+} from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
@@ -12,20 +24,12 @@ import {
   mergeRate,
   mergeCounter,
   mergeMinMax,
-  z,
-  configString,
-  secret,
-  configNumber,
-  configBoolean,
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-  MAX_HOSTNAME_CHARS,
-  MAX_CREDENTIAL_CHARS,
-  migrationChain,
   type StrategyTemplate,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
@@ -77,6 +81,12 @@ export const redisConfigSchema = baseStrategyConfigSchema.extend({
       "Connect with TLS (encrypted)",
     )
     .meta({ title: "Use TLS" }),
+  trustCheckstackCertificates: configBoolean({})
+    .default(true)
+    .describe(
+      "Also trust the certificates added under Settings > Outbound network > Trusted certificates (only applies when TLS is on). The system root certificates stay trusted.",
+    )
+    .meta({ title: "Trust Checkstack's certificates" }),
 });
 
 export type RedisConfig = z.infer<typeof redisConfigSchema>;
@@ -199,8 +209,22 @@ export interface RedisClient {
     password?: string;
     db: number;
     tls: boolean;
+    /** Trusted CA list (system roots + Trusted certificates) for TLS. */
+    ca?: string[];
     connectTimeout: number;
   }): Promise<RedisConnection>;
+}
+
+/** ioredis `tls` option: none when TLS is off, the trusted CA list when set. */
+export function buildRedisTlsOptions({
+  tls,
+  ca,
+}: {
+  tls: boolean;
+  ca?: string[] | undefined;
+}): { ca?: string[] } | undefined {
+  if (!tls) return undefined;
+  return ca === undefined ? {} : { ca };
 }
 
 // Default client using ioredis
@@ -212,7 +236,7 @@ const defaultRedisClient: RedisClient = {
         port: config.port,
         password: config.password,
         db: config.db,
-        tls: config.tls ? {} : undefined,
+        tls: buildRedisTlsOptions({ tls: config.tls, ca: config.ca }),
         connectTimeout: config.connectTimeout,
         lazyConnect: true,
         maxRetriesPerRequest: 0,
@@ -269,7 +293,7 @@ export class RedisHealthCheckStrategy extends HealthCheckStrategyBase<
   }
 
   config: Versioned<RedisConfig> = new Versioned({
-    version: 2, // Bumped for createClient pattern
+    version: 3, // v3 adds trustCheckstackCertificates
     schema: redisConfigSchema,
     migrations: migrationChain<z.input<typeof redisConfigSchema>>()
       .step({
@@ -277,6 +301,14 @@ export class RedisHealthCheckStrategy extends HealthCheckStrategyBase<
         toVersion: 2,
         description: "Migrate to createClient pattern (no config changes)",
         migrate: (data) => data,
+      })
+      .step({
+        fromVersion: 2,
+        toVersion: 3,
+        description:
+          "Add trustCheckstackCertificates (enabled for existing checks)",
+        // IDEMPOTENT: an explicit choice is kept; only a missing field is set.
+        migrate: (data) => withTrustCheckstackCertificates(data),
       }),
   });
 
@@ -298,32 +330,29 @@ export class RedisHealthCheckStrategy extends HealthCheckStrategyBase<
   });
 
   mergeResult(
-    existing: RedisAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<RedisResult>,
+    { existing, run }: { existing: RedisAggregatedResult | undefined; run: HealthCheckRunForAggregation<RedisResult> },
   ): RedisAggregatedResult {
     const metadata = run.metadata;
 
     const avgConnectionTime = mergeAverage(
-      existing?.avgConnectionTime,
-      metadata?.connectionTimeMs,
+      { existing: existing?.avgConnectionTime, value: metadata?.connectionTimeMs },
     );
 
     const maxConnectionTime = mergeMinMax(
-      existing?.maxConnectionTime,
-      metadata?.connectionTimeMs,
+      { existing: existing?.maxConnectionTime, value: metadata?.connectionTimeMs },
     );
 
     const isSuccess = metadata?.connected ?? false;
-    const successRate = mergeRate(existing?.successRate, isSuccess);
+    const successRate = mergeRate({ existing: existing?.successRate, success: isSuccess });
 
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({ existing: existing?.errorCount, increment: hasError });
 
     return { avgConnectionTime, maxConnectionTime, successRate, errorCount };
   }
 
   protected async connect(
-    validatedConfig: RedisConfig,
+    { config: validatedConfig }: { config: RedisConfig },
   ): Promise<ConnectedClient<RedisTransportClient>> {
     // Post-render guard: `host` is a templatable string, so its presence cannot
     // be checked at store time. The executor has already rendered
@@ -344,6 +373,16 @@ export class RedisHealthCheckStrategy extends HealthCheckStrategyBase<
       password: validatedConfig.password,
       db: validatedConfig.database,
       tls: validatedConfig.tls,
+      // Read per connection (never cached) so a certificate added in the UI
+      // applies without a restart.
+      ...(validatedConfig.tls
+        ? await (async () => {
+            const ca = await resolveOutboundCaIf({
+              trust: validatedConfig.trustCheckstackCertificates,
+            });
+            return ca === undefined ? {} : { ca };
+          })()
+        : {}),
       connectTimeout: validatedConfig.timeout,
     });
     // Connect + auth + db select all happen inside the single connect call.
@@ -395,7 +434,7 @@ export class RedisHealthCheckStrategy extends HealthCheckStrategyBase<
     return {
       client,
       timings,
-      close: () => {
+      close: async () => {
         connection.quit().catch(() => {
           // Ignore quit errors
         });

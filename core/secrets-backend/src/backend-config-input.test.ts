@@ -8,6 +8,7 @@ import {
   secretFieldKeys,
 } from "./backend-config-input";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
+import { createFakeSecretBackend, TEST_PLUGIN_ID, testBackendId } from "./testing/fake-backend";
 
 const form = defineForm(
   z.object({
@@ -55,24 +56,25 @@ describe("parseBackendConfig", () => {
 
 describe("createBackendConfigValidator (AI dry run)", () => {
   const registry = createSecretBackendRegistry();
-  registry.register({ id: "local", label: "Local", get: async () => undefined, list: async () => [] });
+  registry.register({ backend: createFakeSecretBackend({ localId: "local", isDefault: true }), owner: { pluginId: TEST_PLUGIN_ID } });
   registry.register({
-    id: "external",
-    label: "External",
-    get: async () => undefined,
-    list: async () => [],
-    config: { form, configure: async () => {}, load: async () => undefined },
+    backend: createFakeSecretBackend({
+      localId: "external",
+      write: false,
+      connection: { form, configure: async () => {}, load: async () => undefined },
+    }),
+    owner: { pluginId: TEST_PLUGIN_ID },
   });
   const validator = createBackendConfigValidator({ backends: registry });
 
   it("covers the secrets backend registry and only configurable backends", () => {
     expect(validator.registry).toBe(secretsBackendRegistry);
-    expect(validator.typeIds()).toEqual(["external"]);
-    expect(validator.schemaOf({ typeId: "local" })).toBeUndefined();
+    expect(validator.typeIds()).toEqual([testBackendId("external")]);
+    expect(validator.schemaOf({ typeId: testBackendId("local") })).toBeUndefined();
   });
 
   it("validates against the backend's form", () => {
-    const schema = validator.schemaOf({ typeId: "external" });
+    const schema = validator.schemaOf({ typeId: testBackendId("external") });
     expect(schema?.safeParse({ address: "https://a.example", token: "t" }).success).toBe(true);
     expect(schema?.safeParse({ address: "nope", token: "t" }).success).toBe(false);
   });

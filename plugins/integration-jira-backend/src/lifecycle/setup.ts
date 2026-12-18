@@ -7,7 +7,7 @@ import type {
   EmitHookFn,
   JobDefinition,
 } from "@checkstack/backend-api";
-import type { AutomationTriggerConfigReader } from "@checkstack/automation-backend";
+import type { AutomationTriggerConfigReader } from "@checkstack/automation-backend-api";
 import type { ConnectionStore } from "@checkstack/integration-backend";
 import { createJiraClientFromConfig } from "../jira-client";
 import { jiraProvider } from "../provider";
@@ -73,7 +73,7 @@ export function createIssueLifecycleJob({
         },
         store,
         tryLock: (key) => advisoryLock.tryAcquire(key),
-        emit: (payload) => emitHook(issueChangedHook, payload),
+        emit: (payload) => emitHook({ hook: issueChangedHook, payload }),
         logger,
       });
     },

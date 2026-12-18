@@ -11,7 +11,7 @@ import { YamlBlock } from "./YamlBlock";
 export function KindOverview() {
   return (
     <div className="space-y-8">
-      <nav aria-label="On this page" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <nav aria-label="On this page" data-nav-ok="inline anchor links" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {GITOPS_OVERVIEW_SECTIONS.map((section) => (
           <a key={section.id} href={`#gitops-${section.id}`} className="text-link underline underline-offset-2">
             {section.title}

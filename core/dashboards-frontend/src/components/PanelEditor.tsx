@@ -148,7 +148,9 @@ export const QueryRow: React.FC<{
         <button
           type="button"
           onClick={() => setCollapsed((c) => !c)}
-          aria-label={collapsed ? "Expand query" : "Collapse query"}
+          aria-expanded={!collapsed}
+          aria-controls={`query-body-${query.refId}`}
+          aria-label={`Query ${query.refId}`}
           className="flex items-center gap-1 rounded text-sm font-semibold text-primary hover:bg-accent"
         >
           {collapsed ? (
@@ -223,7 +225,10 @@ export const QueryRow: React.FC<{
         </div>
       </div>
       {!collapsed && (
-        <div className={cn("space-y-3 p-3", query.hidden && "opacity-60")}>
+        <div
+          id={`query-body-${query.refId}`}
+          className={cn("space-y-3 p-3", query.hidden && "opacity-60")}
+        >
           {picksSystem && systemId === "" ? (
             <p className="text-sm text-muted-foreground">
               Pick the system this query reads from.

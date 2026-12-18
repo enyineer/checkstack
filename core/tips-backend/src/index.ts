@@ -1,3 +1,4 @@
+import { hostServices } from "@checkstack/backend-api/host";
 import {
   createBackendPlugin,
   coreServices,
@@ -8,20 +9,18 @@ import {
   tipsContract,
   tipsTourContribution,
 } from "@checkstack/tips-common";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
-import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
 import { AuthApi, authTourContribution } from "@checkstack/auth-common";
 import { aiTourContribution } from "@checkstack/ai-common";
 import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { createTipsRouter } from "./router";
-import { tourChapterExtensionPoint } from "./extension-points";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 import { createTourRegistry } from "./tour-registry";
 import { buildTourGuidance } from "./ai/guidance";
 import { deleteForUser } from "./tour-store";
 
-export { tourChapterExtensionPoint } from "./extension-points";
-export type { TourChapterExtensionPoint } from "./extension-points";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -30,18 +29,29 @@ export default createBackendPlugin({
     // Chapters are contributed by the plugins that own the features, during
     // their own register(); the registry is static code-built config.
     const tourRegistry = createTourRegistry();
-    env.registerExtensionPoint(tourChapterExtensionPoint, () => ({
-      register: (contribution) => tourRegistry.register(contribution),
-    }));
+    env.registerExtensionPoint({
+      ref: tourChapterExtensionPoint,
+      create: ({ plugin }) => ({
+      register: (contribution) => tourRegistry.register({ owner: plugin, contribution }),
+    }),
+    });
     // The auth chapter ("Teams and access") is registered here, not by
     // auth-backend: tips-backend already depends on auth-backend (the
     // userDeleted hook), so the reverse edge would be a package cycle.
-    tourRegistry.register(authTourContribution);
+    tourRegistry.register({
+      owner: pluginMetadata,
+      contribution: authTourContribution,
+      allowedNamespaces: ["auth"],
+    });
     // The assistant chapter: ai-backend cannot import tips-backend (tips-backend
     // already depends on ai-backend for its guidance), so it is registered here.
-    tourRegistry.register(aiTourContribution);
+    tourRegistry.register({
+      owner: pluginMetadata,
+      contribution: aiTourContribution,
+      allowedNamespaces: ["ai"],
+    });
     // The platform-owned "First steps" chapter; feature plugins add its steps.
-    tourRegistry.register(tipsTourContribution);
+    tourRegistry.register({ owner: pluginMetadata, contribution: tipsTourContribution });
 
     env.registerInit({
       schema,
@@ -49,7 +59,7 @@ export default createBackendPlugin({
         database: coreServices.database,
         rpc: coreServices.rpc,
         logger: coreServices.logger,
-        rpcClientAsUser: coreServices.rpcClientAsUser,
+        rpcClientAsUser: hostServices.rpcClientAsUser,
       },
       init: async ({ database, rpc, rpcClientAsUser }) => {
         const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
@@ -62,7 +72,7 @@ export default createBackendPlugin({
           // Team access is asked of auth AS the user, so a team-scoped manager
           // sees what the real UI gates show them (same plan as the browser).
           teamFetchersFor: async ({ userId }) => {
-            const userClient = await rpcClientAsUser(userId);
+            const userClient = await rpcClientAsUser({ userId });
             const auth = userClient.forPlugin(AuthApi);
             return {
               canCreate: async (input) => {
@@ -76,7 +86,7 @@ export default createBackendPlugin({
             };
           },
         });
-        rpc.registerRouter(router, tipsContract);
+        rpc.registerRouter({ router, contract: tipsContract });
         // Settings > Appearance > Tips: palette + command.findSettings.
         env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { sections: [tipsAppearanceSection] },
@@ -85,8 +95,8 @@ export default createBackendPlugin({
       afterPluginsReady: async ({ database, logger }) => {
         // Clean up dismissal records when a user is deleted, so a recycled
         // user_id never inherits another user's dismissed tips.
-        env.onUserDeleted(
-          async ({ userId }) => {
+        env.onUserDeleted({
+          handler: async ({ userId }) => {
             logger.debug(
               `Cleaning up tip dismissals for deleted user: ${userId}`,
             );
@@ -96,6 +106,7 @@ export default createBackendPlugin({
             await deleteForUser({ db: database, userId });
             logger.debug(`Cleaned up tip dismissals for user: ${userId}`);
           },
+        }
         );
 
         logger.debug("✅ Tips Backend afterPluginsReady complete.");

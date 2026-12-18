@@ -22,7 +22,7 @@
  *     covers a given system. The convenient "let it back into rotation
  *     even if maintenance was over-scheduled" operation.
  */
-import { defineArtifactType, entityRefArray } from "@checkstack/automation-backend";
+import { defineArtifactType, entityRefArray } from "@checkstack/automation-backend-api";
 import { z } from "zod";
 import {
   configBoolean,
@@ -36,29 +36,20 @@ import {
   catalogResourceTypes,
   CatalogApi,
 } from "@checkstack/catalog-common";
-import type {
-  DefinedAction,
-  EntityHandle,
-} from "@checkstack/automation-backend";
-import {
-  defineAction,
-  dryRunPlan,
-  dryRunProblems,
-  defineEntityTrigger,
-} from "@checkstack/automation-backend";
+import type { DefinedAction, EntityHandle } from "@checkstack/automation-backend-api";
+import { defineAction, defineTrigger, dryRunPlan, dryRunProblems, defineEntityTrigger } from "@checkstack/automation-backend-api";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import {
   MAINTENANCE_STATUS_LABELS,
   MaintenanceStatusEnum,
   type MaintenanceStatus,
+  maintenanceHooks,
+  MaintenanceWindowEndedPayloadSchema,
+  MaintenanceWindowEventPayloadSchema,
   maintenanceResourceTypes,
 } from "@checkstack/maintenance-common";
 
-import type {
-  ActionExecutionContext,
-  ActionRunScope,
-  EntityMutationOpts,
-} from "@checkstack/automation-backend";
+import type { ActionExecutionContext, ActionRunScope, EntityMutationOpts } from "@checkstack/automation-backend-api";
 import type { MaintenanceService } from "./service";
 import {
   maintenanceChangeToPayload,
@@ -106,7 +97,7 @@ export const maintenanceCreatedTrigger = defineEntityTrigger({
   icon: "Wrench",
   payloadSchema: maintenanceCreatedPayloadSchema,
   toPayload: maintenanceChangeToPayload,
-  contextKey: (p) => p.maintenanceId,
+  contextKey: ({ payload: p }) => p.maintenanceId,
   when: (changed) => changed.prev === null && changed.next !== null,
 });
 
@@ -120,9 +111,56 @@ export const maintenanceUpdatedTrigger = defineEntityTrigger({
   icon: "Wrench",
   payloadSchema: maintenanceUpdatedPayloadSchema,
   toPayload: maintenanceChangeToPayload,
-  contextKey: (p) => p.maintenanceId,
+  contextKey: ({ payload: p }) => p.maintenanceId,
   when: (changed) => changed.prev !== null && changed.next !== null,
 });
+
+// The window moments are HOOK-backed: `maintenance.window.started|ended` fire
+// once per cluster from the code that flips the stored status (the scheduled
+// job, a manual close, a status update), so they are the source of truth for
+// "the window began / ended". The entity-driven `created` / `updated` triggers
+// above report record changes; the outcomes "Maintenance starts" / "ends"
+// (see ./automation-outcomes.ts) are the target-based, no-code view of the same
+// moments. `systemIds` is marked as a system reference so a run gets a subject.
+const windowStartedPayloadSchema = MaintenanceWindowEventPayloadSchema.extend({
+  systemIds: entityRefArray("catalog.system"),
+});
+
+const windowEndedPayloadSchema = MaintenanceWindowEndedPayloadSchema.extend({
+  systemIds: entityRefArray("catalog.system"),
+});
+
+export const maintenanceWindowStartedTrigger = defineTrigger({
+  id: "window_started",
+  label: "Maintenance window started",
+  description:
+    "Fires once when a maintenance window goes in progress (its scheduled start, or a person starting it early)",
+  category: "Maintenance",
+  icon: "Wrench",
+  payloadSchema: windowStartedPayloadSchema,
+  hook: maintenanceHooks.windowStarted,
+  contextKey: ({ payload: p }) => p.maintenanceId,
+  contextKeyLabel: "maintenance",
+});
+
+export const maintenanceWindowEndedTrigger = defineTrigger({
+  id: "window_ended",
+  label: "Maintenance window ended",
+  description:
+    "Fires once when a maintenance window ends: its scheduled end, or it was closed or cancelled while running. `endedEarly` tells the two apart",
+  category: "Maintenance",
+  icon: "CalendarCheck",
+  payloadSchema: windowEndedPayloadSchema,
+  hook: maintenanceHooks.windowEnded,
+  contextKey: ({ payload: p }) => p.maintenanceId,
+  contextKeyLabel: "maintenance",
+});
+
+/** The hook-backed window triggers, in declaration order. */
+export const maintenanceWindowTriggers = [
+  maintenanceWindowStartedTrigger,
+  maintenanceWindowEndedTrigger,
+];
 
 /** The triggers the `maintenance` entity fires, in declaration order. */
 export const maintenanceTriggers = [
@@ -194,11 +232,13 @@ const createConfigSchema = z.object({
   title: z.string().min(1).max(200).describe("Maintenance title shown on the status page"),
   description: z.string().max(10_000).optional().describe("What is being done and what is affected"),
   systemIds: withConfigMeta(
-    z
-      .array(systemIdField().describe("A system in maintenance"))
-      .min(1)
-      .max(500),
-    { "x-help": SYSTEMS_HELP },
+    {
+      schema: z
+        .array(systemIdField().describe("A system in maintenance"))
+        .min(1)
+        .max(500),
+      meta: { "x-help": SYSTEMS_HELP },
+    },
   )
     .describe("The systems under maintenance")
     .meta({ title: "Systems" }),
@@ -224,12 +264,14 @@ const updateConfigSchema = z.object({
   title: z.string().max(200).optional().describe("New title (leave empty to keep)"),
   description: z.string().max(10_000).optional().describe("New description (leave empty to keep)"),
   systemIds: withConfigMeta(
-    z.array(systemIdField().describe("A system in maintenance")).max(500),
     {
-      "x-help": {
-        summary: "Replaces the whole list of systems. Leave empty to keep it.",
-        details:
-          "The list you enter is the new full list, so include the systems that should stay in maintenance too.",
+      schema: z.array(systemIdField().describe("A system in maintenance")).max(500),
+      meta: {
+        "x-help": {
+          summary: "Replaces the whole list of systems. Leave empty to keep it.",
+          details:
+            "The list you enter is the new full list, so include the systems that should stay in maintenance too.",
+        },
       },
     },
   )
@@ -261,16 +303,18 @@ const addUpdateConfigSchema = z.object({
     .max(10_000)
     .describe("The update to post on the maintenance timeline"),
   statusChange: withConfigMeta(
-    MaintenanceStatusEnum.describe(
-      "Optionally move the maintenance to this status with the update",
-    ),
     {
-      "x-enum-labels": MAINTENANCE_STATUS_LABELS,
-      "x-help": {
-        summary: "Also move the window to this status. Leave empty to keep the current one.",
-        details:
-          "in_progress starts it now, completed ends it early and cancelled calls it off.",
-        example: "completed",
+      schema: MaintenanceStatusEnum.describe(
+        "Optionally move the maintenance to this status with the update",
+      ),
+      meta: {
+        "x-enum-labels": MAINTENANCE_STATUS_LABELS,
+        "x-help": {
+          summary: "Also move the window to this status. Leave empty to keep the current one.",
+          details:
+            "in_progress starts it now, completed ends it early and cancelled calls it off.",
+          example: "completed",
+        },
       },
     },
   ).optional(),

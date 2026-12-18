@@ -94,7 +94,7 @@ describe("createRpcClientAsUser", () => {
         return createMockRpcClient();
       },
     });
-    await asUser("ada");
+    await asUser({ userId: "ada" });
     expect(baseUrl).toBe("http://internal:3000");
     await clientFetch!("http://internal:3000/api/a");
     await clientFetch!("http://internal:3000/api/b", {
@@ -120,7 +120,7 @@ describe("createRpcClientAsUser", () => {
         clientFetch = args.fetch;
         return createMockRpcClient();
       },
-    })("ada");
+    })({ userId: "ada" });
     await clientFetch!("http://x/api", { headers: { authorization: "Bearer other" } });
     expect(seen).toEqual(["Bearer mine"]);
   });

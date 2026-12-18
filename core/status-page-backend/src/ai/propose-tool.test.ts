@@ -7,10 +7,11 @@ import {
   type StatusPage,
   type StatusPageProposeInput,
 } from "@checkstack/status-page-common";
-import { ToolValidationError } from "@checkstack/ai-backend";
+import { ToolValidationError } from "@checkstack/ai-backend-api";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 import { registerContentWidgets } from "../content-widgets";
-import { createWidgetTypeRegistry, defineWidgetType } from "../widget-registry";
+import { defineWidgetType } from "@checkstack/status-page-backend-api";
+import { createWidgetTypeRegistry } from "../widget-registry";
 import {
   createStatusPageProposeTool,
   previewStatusPageDraft,
@@ -30,8 +31,8 @@ const RowsConfigSchema = z.object({
 function registry() {
   const r = createWidgetTypeRegistry();
   registerContentWidgets(r);
-  r.register(
-    defineWidgetType({
+  r.register({
+    definition: defineWidgetType({
       id: "systemHealth",
       label: "System health",
       description: "One row per system.",
@@ -43,8 +44,8 @@ function registry() {
         config.systemIds.map((id) => ({ resourceType: "catalog.system", resourceId: id })),
       resolvePublic: async () => ({}),
     }),
-    { pluginId: "statuspage" },
-  );
+    pluginMetadata: { pluginId: "statuspage" },
+  });
   return r;
 }
 

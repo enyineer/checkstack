@@ -1,5 +1,6 @@
 import { describe, it, expect, mock, beforeEach, afterEach } from "bun:test";
-import { coreHooks, coreServices } from "@checkstack/backend-api";
+import { coreHooks } from "@checkstack/backend-api";
+import { hostServices } from "@checkstack/backend-api/host";
 import type { HookUnsubscribe } from "@checkstack/backend-api";
 import { PluginManager } from "./plugin-manager";
 import { db } from "./db";
@@ -34,7 +35,7 @@ interface PluginManagerInternals {
   registry: {
     registerFactory: (ref: { id: string }, factory: () => unknown) => void;
   };
-  cleanupHandlers: Map<string, Array<() => Promise<void>>>;
+  cleanupHandlers: Map<string, Array<{ name: string; run: () => Promise<void> }>>;
   shutdownHooks: Map<string, unknown[]>;
   hookSubscriptions: Map<string, HookUnsubscribe[]>;
   pluginRpcRouters: Map<string, unknown>;
@@ -85,15 +86,28 @@ describe("deregisterPluginInProcess", () => {
     pm = internalsOf({ pluginManager });
     emitted = [];
     const bus = {
-      emit: async (hook: { id: string }, payload: unknown) => {
+      emit: async ({
+        hook,
+        payload,
+      }: {
+        hook: { id: string };
+        payload: unknown;
+      }) => {
         emitted.push({ hook: hook.id, payload, local: false });
       },
-      emitLocal: async (hook: { id: string }, payload: unknown) => {
+      emitLocal: async ({
+        hook,
+        payload,
+      }: {
+        hook: { id: string };
+        payload: unknown;
+      }) => {
         emitted.push({ hook: hook.id, payload, local: true });
       },
-      subscribe: async () => () => {},
+      subscribe: async () => async () => {},
+      shutdown: async () => {},
     };
-    pm.registry.registerFactory(coreServices.eventBus, () => bus);
+    pm.registry.registerFactory(hostServices.eventBus, () => bus);
   });
 
   afterEach(() => {
@@ -104,11 +118,17 @@ describe("deregisterPluginInProcess", () => {
   function seedPlugin({ pluginId }: { pluginId: string }) {
     const calls: string[] = [];
     pm.cleanupHandlers.set(pluginId, [
-      async () => {
-        calls.push(`${pluginId}:cleanup-a`);
+      {
+        name: "cleanup-a",
+        run: async () => {
+          calls.push(`${pluginId}:cleanup-a`);
+        },
       },
-      async () => {
-        calls.push(`${pluginId}:cleanup-b`);
+      {
+        name: "cleanup-b",
+        run: async () => {
+          calls.push(`${pluginId}:cleanup-b`);
+        },
       },
     ]);
     pm.shutdownHooks.set(pluginId, [{ name: "hook" }]);
@@ -286,7 +306,10 @@ describe("deregisterPluginInProcess", () => {
       throw new Error("intentional");
     });
 
-    pm.cleanupHandlers.set(PLUGIN_ID, [goodHandler, badHandler]);
+    pm.cleanupHandlers.set(PLUGIN_ID, [
+      { name: "good", run: goodHandler },
+      { name: "bad", run: badHandler },
+    ]);
     pm.pluginRpcRouters.set(PLUGIN_ID, {});
     pm.loadedMetadataIds.set(PACKAGE, PLUGIN_ID);
 

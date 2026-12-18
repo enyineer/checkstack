@@ -233,14 +233,14 @@ import { createWidgetRouter } from "./router";
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env.registerResource(widgetResource);
-    env.registerSettings(widgetSettings);
+    env.registerResource({ resource: widgetResource });
+    env.registerSettings({ definition: widgetSettings });
 
     env.registerInit({
       schema,
       deps: { rpc: coreServices.rpc, logger: coreServices.logger },
       init: async ({ database, rpc }) => {
-        rpc.registerRouter(createWidgetRouter({ database }), widgetContract);
+        rpc.registerRouter({ router: createWidgetRouter({ database }), contract: widgetContract });
       },
     });
   },
@@ -249,12 +249,61 @@ export default createBackendPlugin({
 
 Each helper replaces something you would otherwise write by hand:
 
-- **`env.registerResource(resource, { inherits? })`** registers the rules, the team-access inheritance and (through the returned `registration.provide({ resolver, links })` in `init`) the name resolver Teams uses to show grants.
+- **`env.registerResource({ resource, inherits? })`** registers the rules, the team-access inheritance and (through the returned `registration.provide({ resolver, links })` in `init`) the name resolver Teams uses to show grants.
 - **`registerInit({ clients })`** declares the other plugins you call over RPC, such as `{ catalog: CatalogApi, notifications: optional(NotificationApi) }`. The host initializes them first, hands you typed clients in `init` and `afterPluginsReady`, and tolerates an `optional` plugin being absent.
 - **`env.getExtensionPoint(x)`** returns a handle already bound to your plugin, so `register(def)` takes one argument and never your metadata. Contributions made before the owner is up are buffered and replayed. See the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for every point and the plugin pages for examples.
 - **`env.registerJob({ id, cron | intervalSeconds, run })`** runs once per tick across all pods. **`env.registerWorker({ id, payload, handler })`** parses each job with the `payload` zod schema and returns a typed `enqueue`; a job that does not match is failed without retries. Queue names, consumer groups and schedule keys are derived from your plugin id.
-- **`env.registerSettings(def, { onChange })`** implements the procedures of a `defineSettings` declaration. Read a value in a handler with `settings.get(def)` from `coreServices.settings`.
-- **`env.onUserDeleted(handler)`** cleans up after a deleted user in a transaction on your own schema.
+- **`env.registerSettings({ definition, onChange })`** implements the procedures of a `defineSettings` declaration. Read a value in a handler with `settings.get(def)` from `coreServices.settings`.
+- **`env.onUserDeleted({ handler })`** cleans up after a deleted user in a transaction on your own schema.
+- **`env.registerReadinessCheck({ name, label?, check })`** adds a probe to `/ready`, named after your plugin and removed when it is uninstalled. **`env.registerCleanup({ name, run })`** releases what you hold on uninstall and shutdown.
+
+### The registration surface in 1.0
+
+The plugin-facing contract is fixed for 1.0, so it is shaped to grow without breaking you:
+
+- **One typed object per call.** Every `env` and `rpc` registration method takes a single object (`registerService({ ref, impl })`, `registerExtensionPoint({ ref, create })`, `rpc.registerRouter({ router, contract, version? })`, `rpc.registerHttpHandler({ handler, path?, maxBodyBytes? })`). A new option is a new optional property, never a new positional argument. `createExtensionPoint({ id, description?, since? })` follows the same rule.
+- **Every plugin-facing helper takes one typed object**, not only registration. Rewrite these call sites when you upgrade:
+
+  | Before | After |
+  |--------|-------|
+  | `emitHook(hook, payload)`, `context.emitHook(hook, payload)` | `emitHook({ hook, payload })` |
+  | `onHook(hook, listener, options)` | `onHook({ hook, listener, options? })` |
+  | `eventBus.emit(hook, payload, meta)` | `eventBus.emit({ hook, payload, meta? })` (also `emitLocal`) |
+  | `eventBus.subscribe(pluginId, hook, listener, options)` | `eventBus.subscribe({ hook, listener, options? })` (no `pluginId`) |
+  | `settings.set(def, value)` | `settings.set({ def, value })` |
+  | `withScopedTransaction(db, fn)` | `withScopedTransaction({ db, run })` |
+  | `notFound("Item", { id })` | `notFound({ what: "Item", id })` |
+  | `orThrow(value, "Item", { id })` | `orThrow({ value, what: "Item", id })` |
+  | `rpcClientAs(applicationId)`, `rpcClientAsUser(userId)` | `rpcClientAs({ applicationId })`, `rpcClientAsUser({ userId })` |
+  | `signalService.broadcast(signal, payload)` | `signalService.broadcast({ signal, payload })` |
+  | `signalService.sendToUser(signal, userId, payload)` | `signalService.sendToUser({ signal, userId, payload })` (also `sendToUsers` with `userIds`, `sendToAuthorizedUsers` with `pluginMetadata` and `accessRule`) |
+  | `worker.enqueue(data, { startDelay })`, `handler: async (data, job) => ...` | `worker.enqueue({ data, startDelay })`, `handler: async ({ data, job }) => ...` |
+  | `findBlockingCidr(ip, denyCidrs)`, `new SsrfBlockedError(host, blockedIp, cidr)` | the same fields as one object |
+  | `queue.enqueue(data, options)`, `queue.consume(consumer, options)`, `queue.scheduleRecurring(data, options)` | `queue.enqueue({ data, options })`, `queue.consume({ consumer, options })`, `queue.scheduleRecurring({ data, options })` |
+  | `queue.cancelRecurring(jobId)`, `queue.getRecurringJobDetails(jobId)` | `queue.cancelRecurring({ jobId })`, `queue.getRecurringJobDetails({ jobId })` |
+  | `cache.get(key)`, `cache.set(key, value, ttlMs)`, `cache.has(key)`, `cache.delete(key)`, `cache.deleteByPrefix(prefix)` | `cache.get({ key })`, `cache.set({ key, value, ttlMs })`, `cache.has({ key })`, `cache.delete({ key })`, `cache.deleteByPrefix({ prefix })` |
+  | `scope.wrap(key, loader, { ttlMs })`, `scope.wrapMany(ids, options)`, `scope.invalidate(key)`, `scope.invalidatePrefix(prefix)`, `onError: (op, error) => ...` | `scope.wrap({ key, loader, ttlMs })`, `scope.wrapMany({ ids, keyFor, loader, ttlMs })`, `scope.invalidate({ key })`, `scope.invalidatePrefix({ prefix })`, `onError: ({ op, error }) => ...` |
+  | `queueManager.setActiveBackend(pluginId, config)`, `cacheManager.setActiveBackend(pluginId, config)` | `setActiveBackend({ pluginId, config })` |
+  | `plugin.createQueue(name, config, logger)`, `plugin.createProvider(config, logger)` | `createQueue({ name, config, logger })`, `createProvider({ config, logger })` |
+  | `new UnrecoverableJobError(message, { cause })` | `new UnrecoverableJobError({ message, cause })` |
+
+- **Queue and cache backends declare what they are.** `QueuePlugin.capabilities` (`distributed`, `persistent`, `recurring`, `delay`, `priority`) and `CachePlugin.capabilities` (`distributed`, `persistent`, `stats`, `listEntries`) are required, and the in-process backend declares `isDefault` (at most one, and its config must parse `{}`). The platform and the settings pages decide from these flags and never from a backend id; the ids `memory`, `bullmq` and `redis` stay because the stored configuration names them. `CacheProvider.close?()` replaces the `"stop" in provider` duck typing, `Queue.testConnection()` returns a `ConnectionTestOutcome` (was a promise that throws), `CacheProvider.testConnection?()` is new, and a backend plugin must declare `contributes: [queueBackendExtensionPoint]` / `[cacheBackendExtensionPoint]` or its boot fails. The queue and cache RPC `getPlugins` answers `label` instead of `displayName` plus `capabilities` and `isDefault`. See the [queue system](/checkstack/developer-guide/backend/queue-system/) and [cache system](/checkstack/developer-guide/backend/cache-system/) guides.
+
+- **`coreServices.eventBus` is bound to your plugin.** It no longer takes your plugin id, and every subscription made through it is removed when the plugin is uninstalled, like `onHook`. The unbound bus is `hostServices.eventBus` for the platform plugins that ship with the host.
+- **User-visible labels are `Text`.** `registerReadinessCheck` accepts a `label` next to its stable `name`; `PluginResourceKind.label`, `VerificationIssueResult.message` and an integration provider's `documentation.setupGuide` are `Text`, so resolve them with `resolveText` before showing them.
+- **An integration provider always declares `config`.** `IntegrationProvider` extends the shared `RegistryDefinition` with no `Omit` hack: a provider without connection settings no longer exists, and the provider list no longer carries `hasConnectionSchema`.
+- **`register` may be `async`.** The loader awaits it before it orders plugins, so a plugin can read a file or a lazily imported module while it declares itself.
+- **zod is not re-exported.** `import { z } from "zod"` and list `zod` in `dependencies`. Importing `z` from `@checkstack/backend-api` no longer compiles.
+- **A curated root.** `@checkstack/backend-api` holds what a plugin needs. Host wiring (and the privileged `hostServices`) is in `@checkstack/backend-api/host`, script execution in `@checkstack/backend-api/sandbox`. A domain plugin never imports `/host`; if you think you need to, the platform plugin that owns the capability is missing an extension point (see [Host services](/checkstack/developer-guide/backend/services/#host-services)).
+- **Duplicate ids throw.** A registry that is keyed by an id (pinned-artifact providers, public-host resolvers, strategies) rejects a second registration of the same id naming both plugins, and removes a plugin's entries when it is uninstalled.
+
+### Secret backends, storage adapters and pinned artifacts
+
+- **Secret backends** are `RegistryDefinition`s from `@checkstack/secrets-backend-api` (the extension point and the types moved there from `@checkstack/secrets-backend`; `secrets-backend-local` and `secrets-backend-vault` moved to `plugins/`, same package names). `config` is the stored `Versioned`, the connection form is `connection`, writability is declared (`capabilities.write`, never inferred from `set` / `delete`), the default backend declares `capabilities.default`, `list({ cursor, limit })` is paginated and `get` returns `{ value, version?, expiresAt? }`. The id is `<pluginId>.<id>` (`secrets-backend-local.local`); the stored choice is migrated.
+- **`secrets.secret.changed`**: `change` is `created`, `rotated` or `deleted` today and can grow. Ignore a kind you do not know.
+- **Storage adapters** are `RegistryDefinition`s too: `displayName` is `label`, `configSchema` is `config: new Versioned(...)`, `connect` may be async, `StorageBackend.close()` releases a connection, the adapter id is `<pluginId>.<id>` and the default adapter of a size class declares `capabilities.defaultFor`. `defineStorageAdapter` is the only way to build a registrable adapter.
+- **Storage namespaces** belong to the plugin that registers them (the storage service is bound to the caller): the id must be the plugin id or start with `<pluginId>-`. `listReferenced` receives `({ signal, namespace })`.
+- **Pinned artifacts**: `registerPinnedArtifacts` / `unregisterPinnedArtifacts` are `register` / `unregister`; the registry implementation lives in `@checkstack/outbound-proxy-backend`.
 
 ### Routers
 
@@ -299,15 +348,26 @@ Annotate the return type with `ContractRouter<typeof contract>`, as above, so th
 
 ### Contract versions and snapshots
 
-Each plugin contract has its own version (default `1`), served at `/api/<pluginId>/v1/...` with the unversioned paths as a permanent alias of v1. Set `apiVersion` on the plugin metadata to change the current version, and register a second router with `rpc.registerRouter(router, contract, { version: 2 })` next to the old one. Never edit a released version: add a field only as optional, and ship a breaking change as a new version. Details and the `deprecated` marker are on [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/).
+Each plugin contract has its own version (default `1`), served at `/api/<pluginId>/v1/...` with the unversioned paths as a permanent alias of v1. Set `apiVersion` on the plugin metadata to change the current version, and register a second router with `rpc.registerRouter({ router, contract, version: 2 })` next to the old one. Never edit a released version: add a field only as optional, and ship a breaking change as a new version. Details and the `deprecated` marker are on [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/).
 
 Database migrations are managed with Drizzle and are append-only. `bun run generate` (`checkstack-migrate-generate`) writes the next migration from `schema.ts`; never edit an applied one. See [Drizzle schema](/checkstack/developer-guide/backend/drizzle-schema/).
 
 ### Auth strategies
 
+An `AuthStrategy` is now a `RegistryDefinition` from the new package `@checkstack/auth-backend-api`, and `@checkstack/auth-backend` exports no extension point or helper any more. Move your imports (`authStrategyExtensionPoint`, `linkCodeChannelExtensionPoint`, `linkPendingResponse`, `redirectToAuthError`, `resolveClientIp`, `trustedProxyHopsFromEnv`) to `@checkstack/auth-backend-api` and replace the `@checkstack/auth-backend` dependency in your `package.json`. `AuthStrategy` and `AuthStrategySetupUrl` left `@checkstack/backend-api`.
+
+- `displayName` is `label` (a `Text`); `configVersion`, `configSchema` and `migrations` fold into `config: new Versioned({ version, schema, migrations })`.
+- Declare `kind: "local-credential" | "oauth" | "external"`. An `oauth` strategy declares `oauth: { protocol: "social" }` (a better-auth built-in provider) or `{ protocol: "generic", describe }` (any other OAuth or OIDC provider, no core edit). An `external` strategy keeps its `clientFlow`; the `credential` flow is gone, a password method is `kind: "local-credential"`. `defaultEnabled` replaces the platform's hard-coded "credential is on by default".
+- `adminInstructions` and field labels are `Text`; `setupUrls({ baseUrl })` is `setup({ baseUrl })` returning `{ urls, instructions? }` (it may be async). New optional `onConfigChanged` and `dispose`.
+- A new strategy id must be qualified (`<pluginId>.<id>`); the four built-in ids keep working and are reserved for their own plugins. `upsertExternalUser` refuses a `providerId` the calling plugin did not register.
+- `redirectToAuthError`, `buildAuthErrorUrl` and `encodeAuthError` take one object argument (`{ message, frontendUrl? }`).
+- `LinkCodeChannelProvider` needs an `id`; its channels declare `requiresVerifiedEmail` instead of relying on `kind: "email"`; a failed delivery returns `{ ok: false, code, message? }`.
+- The `auth.config.reload-requested` hook is internal and no longer exported; `auth.personal-access-token.changed` moved to `authAuditHooks` in `@checkstack/auth-common`.
+- The strategy DTOs of `auth.getStrategies` and `auth.getEnabledStrategies` serve the shared registry fields: `displayName` is `label`, and `kind` is added.
+
 `upsertExternalUser` no longer takes `linkExistingAccountsByEmail` and never links an identity to an existing user by email: it creates an admin-approved link request and fails with `FORBIDDEN`. To let users connect your strategy from their profile, set `supportsLinkIntent: true` on the `AuthStrategy`, accept a `linkIntent` (query parameter for a redirect flow, body field for a form flow), pass it to `upsertExternalUser`, and skip creating a session when it is present. Pass `emailIsPlaceholder: true` when you synthesize an email. See [Custom auth plugins](/checkstack/developer-guide/security/custom-auth-plugins/#supporting-connect).
 
-The output of `upsertExternalUser` is a union on `outcome`: `"signed-in"` (with `userId`, `created`, `linked`) or `"link-pending"` (with `linkFlowToken`). A pending link request no longer throws. Answer it with `linkPendingResponse({ linkFlowToken, baseUrl })` from `@checkstack/auth-backend`, which redirects to the waiting page with the link-flow cookie so the account owner can approve with a code, and never create a session for it. A denied request still fails with `FORBIDDEN`.
+The output of `upsertExternalUser` is a union on `outcome`: `"signed-in"` (with `userId`, `created`, `linked`) or `"link-pending"` (with `linkFlowToken`). A pending link request no longer throws. Answer it with `linkPendingResponse({ linkFlowToken, baseUrl })` from `@checkstack/auth-backend-api`, which redirects to the waiting page with the link-flow cookie so the account owner can approve with a code, and never create a session for it. A denied request still fails with `FORBIDDEN`.
 
 ## Frontend registration
 
@@ -336,7 +396,7 @@ export default createFrontendPlugin({
 - **Navigation comes from `ia`** in your `*-common` routes. A frontend route spec adds no label, icon or menu entry.
 - **Settings pages** register the descriptor and its page body under `settings: { pages: [{ descriptor, sectionLayout, load }] }`. There is no `routes` entry for them.
 - **Slots** are filled with `ext.slot(Slot, { id, component })` from an `extensionScope({ pluginId })`, which prefixes your ids. `defineMetadataExtension`, `defineHeadless` and `defineDashboardWidget` cover slots that need no component or a dashboard card. A slot mounted per list row declares a `contextKey` when it is created. See [Frontend extension points](/checkstack/developer-guide/frontend/extension-points/).
-- **Other fields** are optional and plain: `tour` for welcome-tour chapters, `redirects` for query-aware old URLs, `mentions`, and `apis` (omit it when you provide none).
+- **Other fields** are optional and plain: `redirects` for query-aware old URLs, `mentions`, and `apis` (omit it when you provide none).
 
 In components, `usePluginClient(WidgetApi)` gives a typed client. Queries and mutations invalidate your own plugin's queries on success, and a mutation can report its outcome with `useMutation({ toast: { ok, fail } })`. A confirmation dialog is `const confirm = useConfirm()` and `if (await confirm({ title, variant: "danger" })) ...`. See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/).
 

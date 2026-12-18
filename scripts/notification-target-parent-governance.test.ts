@@ -15,7 +15,7 @@ import { healthCheckProblemAbout } from "../core/healthcheck-backend/src/health-
 import {
   principalKey,
   type NotificationResourceAccessResolver,
-} from "../core/backend-api/src/index.ts";
+} from "../core/notification-backend-api/src/index.ts";
 import { filterTeamRecipientsByReadAccess } from "../core/notification-backend/src/follow-engine.ts";
 
 /**

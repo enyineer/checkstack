@@ -5,6 +5,7 @@ import { dependencyResourceTypes } from "@checkstack/dependency-common";
 import { createRouter } from "./router";
 import { createDependencyLifecycle } from "./services/dependency-lifecycle";
 import { DependencyService } from "./services/dependency-service";
+import { withInTransactionFake } from "./services/in-transaction-fake";
 
 /**
  * Team access inheritance for dependency edges, end to end through the REAL
@@ -38,7 +39,7 @@ function edge({ id, sourceSystemId, targetSystemId }: EdgeRow) {
 
 function build({ world }: { world: InheritanceWorld }) {
   const edges = new Map<string, ReturnType<typeof edge>>();
-  const service = {
+  const service = withInTransactionFake({
     getDependencyById: mock(async (id: string) => edges.get(id)),
     createDependency: mock(
       async (
@@ -58,7 +59,7 @@ function build({ world }: { world: InheritanceWorld }) {
     deleteDependency: mock(async (id: string) => edges.delete(id)),
     getAllDependencies: mock(async () => [...edges.values()]),
     getDependencies: mock(async () => [...edges.values()]),
-  } as unknown as DependencyService;
+  }) as unknown as DependencyService;
   const logger = createMockRpcContext().logger;
   const router = createRouter({
     service,

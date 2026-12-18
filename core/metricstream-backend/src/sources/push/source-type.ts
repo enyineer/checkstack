@@ -19,7 +19,7 @@ import { z } from "zod";
 import {
   defineTelemetrySourceType,
   type TelemetrySourceTypeDefinition,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import { METRICSTREAM_TOKEN_PREFIX } from "@checkstack/metricstream-common";
 
 /** Local id; the platform qualifies it as `${pluginId}.${id}`. */

@@ -19,7 +19,7 @@ import type {
   ProblemKindHandle,
   ProblemNotifyContext,
   ProblemReportInput,
-} from "@checkstack/problems-backend";
+} from "@checkstack/problems-backend-api";
 import type { ProblemEvidenceOf, ProblemKeyOf } from "@checkstack/problems-common";
 
 type Key = ProblemKeyOf<typeof metricAnomalyProblem>;

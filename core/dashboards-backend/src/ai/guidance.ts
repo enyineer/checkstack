@@ -1,4 +1,4 @@
-import type { AiGuidanceSection } from "@checkstack/ai-backend";
+import type { AiGuidanceSection } from "@checkstack/ai-backend-api";
 
 /**
  * How to build a good dashboard: the discover -> draft -> propose tool chain

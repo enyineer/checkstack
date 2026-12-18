@@ -2,6 +2,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { eq, and, notInArray } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
+import { NON_LOADABLE_PACKAGE_TYPES } from "@checkstack/common";
 import { plugins } from "../schema";
 import { rootLogger } from "../logger";
 
@@ -60,7 +61,7 @@ export function extractPluginMetadata({
     }
 
     const type = pkgJson.checkstack.type;
-    if (type === "tooling" || type === "backend-api") {
+    if ((NON_LOADABLE_PACKAGE_TYPES as readonly string[]).includes(type)) {
       rootLogger.debug(`⏭️  Skipping package '${pkgJson.name}': Identified as '${type}'`);
       return undefined;
     }

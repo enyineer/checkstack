@@ -1,8 +1,5 @@
-import type {
-  Logger,
-  PersonalDirectoryEntry,
-  PersonalDirectoryPage,
-} from "@checkstack/backend-api";
+import { type PersonalDirectoryEntry, type PersonalDirectoryPage } from "@checkstack/notification-backend-api";
+import type { Logger } from "@checkstack/backend-api";
 import { defineForm, field } from "@checkstack/common";
 import { z } from "zod";
 

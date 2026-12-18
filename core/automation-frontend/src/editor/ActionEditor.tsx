@@ -10,7 +10,6 @@ import {
   Checkbox,
   cn,
   Input,
-  Label,
 } from "@checkstack/ui";
 import type {
   ActionInput,
@@ -323,27 +322,23 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 </div>
 
                 <MetaField label="On failure" helpId="action.continueOnError">
-                  <div
+                  <label
                     className={cn(
                       "flex h-8 items-center gap-2 select-none",
                       disabled ? "cursor-not-allowed" : "cursor-pointer",
                     )}
-                    onClick={() =>
-                      !disabled &&
-                      onChange({
-                        ...value,
-                        continue_on_error: value.continue_on_error !== true,
-                      })
-                    }
                   >
                     <Checkbox
                       checked={value.continue_on_error === true}
                       disabled={disabled}
+                      onCheckedChange={(checked) =>
+                        onChange({ ...value, continue_on_error: checked })
+                      }
                     />
-                    <Label className="text-xs font-normal text-muted-foreground cursor-pointer">
+                    <span className="text-xs font-normal text-muted-foreground">
                       Continue on error
-                    </Label>
-                  </div>
+                    </span>
+                  </label>
                 </MetaField>
               </div>
             </AccordionContent>

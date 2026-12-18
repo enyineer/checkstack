@@ -1,11 +1,11 @@
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, resolveText } from "@checkstack/common";
 import type { AuthUser } from "@checkstack/backend-api";
 import {
   buildCoverageGapHref,
   type CoverageGap,
   type TriageScope,
 } from "@checkstack/triage-common";
-import type { TriageCoverageGap } from "./extension-points";
+import type { TriageCoverageGap } from "@checkstack/triage-backend-api";
 
 /** A contributor that does not answer within this long is left out (and the result is partial). */
 export const COVERAGE_GAP_TIMEOUT_MS = 5000;
@@ -102,7 +102,7 @@ export async function collectCoverageGaps({
     if (affected < 1) continue;
     items.push({
       id: gap.id,
-      label: gap.label,
+      label: resolveText(gap.label),
       count: affected,
       href: buildCoverageGapHref({
         path: listHref,

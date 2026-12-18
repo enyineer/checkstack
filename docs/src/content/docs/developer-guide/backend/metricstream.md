@@ -32,7 +32,25 @@ Minute buckets per series carry `count/sum/min/max/last/lastTs/deltaSum`. Counte
 
 ## Multi-stream reads
 
-`listMetricNamesAcrossStreams` lists metric names across a stream scope (explicit streams, streams linked to systems, or every readable stream) for the Signals explorer's Metrics tab. It is authorized in the handler with `authorizeStreamScope` from `@checkstack/telemetry-common` and documented with `accessNote: MULTI_STREAM_ACCESS_NOTE`; see [Signals explorer tabs](/checkstack/developer-guide/frontend/signals-explorer/). `countSeriesAcrossStreams` backs the tab count (one grouped count over `metric_series`). A metric stream has a nullable `environmentId` (`metric_streams.environment_id`, a bare catalog environment id with no foreign key, set on `createStream` and `updateStream`, where `null` clears it). The environment must exist in the catalog: `createStream` and `updateStream` reject an unknown id with a BAD_REQUEST (`createEnvironmentValidator` from `@checkstack/telemetry-backend`, backed by the catalog `getEnvironment` read). The catalog emits the `catalogHooks.environmentDeleted` hook (`catalog.environment.removed`) when an environment is deleted, from the admin API and from GitOps; the plugin subscribes in work-queue mode and sets `environment_id` to null on affected streams (`clearDeletedEnvironment`, idempotent). The scope's `environmentId` keeps the streams of that environment plus the streams with none.
+`listMetricNamesAcrossStreams` lists metric names across a stream scope (explicit streams, streams linked to systems, or every readable stream) for the Signals explorer's Metrics tab. It is authorized in the handler with `authorizeStreamScope` from `@checkstack/telemetry-common` and documented with `accessNote: MULTI_STREAM_ACCESS_NOTE`; see [Signals explorer tabs](/checkstack/developer-guide/frontend/signals-explorer/). `countSeriesAcrossStreams` backs the tab count (one grouped count over `metric_series`). A metric stream has a nullable `environmentId` (`metric_streams.environment_id`, a bare catalog environment id with no foreign key, set on `createStream` and `updateStream`, where `null` clears it). The environment must exist in the catalog: `createStream` and `updateStream` reject an unknown id with a BAD_REQUEST (`createEnvironmentValidator` from `@checkstack/telemetry-backend-api`, backed by the catalog `getEnvironment` read). The catalog emits the `core.resource.deleted` hook (`coreHooks.resourceDeleted`, resource type `catalog.environment`) when an environment is deleted, from the admin API and from GitOps; the plugin subscribes in work-queue mode and sets `environment_id` to null on affected streams (`clearDeletedEnvironment`, idempotent). The scope's `environmentId` keeps the streams of that environment plus the streams with none.
+
+## Lifecycle events
+
+Every committed write to a metric stream announces the generic `core.resource.created`, `core.resource.updated` or `core.resource.deleted` hook with `resourceType: metricstreamResourceTypes.stream` and the affected ids (ids only; a listener re-reads the record through the API). The handlers call `emitResourceLifecycle` from `@checkstack/backend-api` after the service call returns, so a failed write emits nothing.
+
+```ts
+await emitResourceLifecycle({
+  emitHook: context.emitHook,
+  event: "updated",
+  resourceType: metricstreamResourceTypes.stream,
+  ids: [stream.id],
+  changedFields: ["name"],
+});
+```
+
+- `createStream` emits `created`; `updateStream` emits `updated` with the supplied body fields as `changedFields`; `deleteStream` emits `deleted` only when a stream was actually removed.
+- `setSystemLinks` emits `updated` with `changedFields: ["systemLinks"]` only when the linked set changed.
+- A deleted catalog environment clears `environmentId` on the streams that pointed at it and announces them as `updated` (`changedFields: ["environmentId"]`). A deleted catalog system drops its stream links and announces the affected streams as `updated` (`changedFields: ["systemLinks"]`).
 
 ## Health integration
 

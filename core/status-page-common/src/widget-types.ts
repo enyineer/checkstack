@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SubscriptionCategoryDescriptorSchema } from "./subscription-categories";
 import {
   field,
   foreignResourceType,
@@ -398,13 +399,12 @@ export type ImageDto = z.infer<typeof ImageDtoSchema>;
 // Catalogue: ids + metadata the builder lists
 // ===========================================================================
 
-/** What a widget binds to (drives the builder's resource-picker + edit-time authz). */
-export const WidgetBindingKindSchema = z.enum([
-  "none",
-  "system",
-  "systems",
-  "group",
-]);
+/**
+ * What a widget binds to (drives the builder's resource picker): `"none"` or a
+ * kind the contributing plugin defines. An open string: the platform keeps no
+ * list of kinds.
+ */
+export const WidgetBindingKindSchema = z.string().min(1).max(64);
 export type WidgetBindingKind = z.infer<typeof WidgetBindingKindSchema>;
 
 export const WidgetTypeDescriptorSchema = z.object({
@@ -414,6 +414,8 @@ export const WidgetTypeDescriptorSchema = z.object({
   description: z.string(),
   category: z.string(),
   binding: WidgetBindingKindSchema,
+  /** The update category the widget feeds, when it declares one. */
+  subscriptionCategory: SubscriptionCategoryDescriptorSchema.optional(),
   /**
    * The widget's config as JSON Schema (zod input mode, with every `field.*`
    * hint). The builder renders it with the shared field system; an agent

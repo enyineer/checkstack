@@ -4,11 +4,12 @@ export * from "./components/Card";
 export * from "./components/DetailCard";
 export * from "./components/CollapsibleDetailCard";
 export * from "./components/Label";
+export * from "./components/LocaleTabs";
+export * from "./components/VariableChips";
 export * from "./components/FormError";
 export * from "./components/AccessDenied";
 export * from "./components/NotFound";
 export * from "./components/SectionHeader";
-export * from "./components/CollapsedSectionRow";
 export * from "./components/SectionCard";
 export * from "./components/EmptyState";
 export * from "./components/LoadingSpinner";
@@ -135,3 +136,10 @@ export {
 export { contrastRatio, hexToHslTriple, hslTripleToHex } from "./tokens/color";
 export * from "./components/FactList";
 export * from "./shell-scroll";
+export * from "./components/Disclosure";
+export * from "./components/ClickableCard";
+export * from "./components/ownControl";
+export {
+  CreateActionOwnerContext,
+  useCreateActionScope,
+} from "./components/createActionOwner";

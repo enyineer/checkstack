@@ -31,11 +31,11 @@ import {
   defineAction,
   type DefinedAction,
   type ArtifactTypeDefinition,
-} from "../core/automation-backend/src/action-types.ts";
+} from "../core/automation-backend-api/src/action-types.ts";
 import type { AutomationStore } from "../core/automation-backend/src/automation-store.ts";
 import { createTriggerRegistry } from "../core/automation-backend/src/trigger-registry.ts";
 import { createChangeDeriverRegistry } from "../core/automation-backend/src/entity/change-derivers.ts";
-import { toTriggerDefinition } from "../core/automation-backend/src/entity/entity-triggers.ts";
+import { toTriggerDefinition } from "../core/automation-backend-api/src/entity/entity-triggers.ts";
 import { entityChangeRegistration } from "../core/automation-backend/src/entity/entity-change-registration.ts";
 import { createOutcomeRegistry } from "../core/automation-backend/src/outcomes/outcome-registry.ts";
 import { compileOutcomes } from "../core/automation-backend/src/outcomes/outcome-compiler.ts";
@@ -52,7 +52,7 @@ import { startRunRespectingMode } from "../core/automation-backend/src/dispatch/
 import { createInMemoryLatchStore } from "../core/automation-backend/src/dispatch/latch-store.ts";
 import { makeDispatchDeps } from "../core/automation-backend/src/dispatch/test-fixtures.ts";
 import type { LoadedAutomation } from "../core/automation-backend/src/dispatch/types.ts";
-import type { AutomationHealthState } from "../core/automation-backend/src/health-state-provider.ts";
+import type { AutomationHealthState } from "../core/automation-backend-api/src/health-state.ts";
 
 import { registerHealthOutcomes } from "../core/healthcheck-backend/src/automation-outcomes.ts";
 import {

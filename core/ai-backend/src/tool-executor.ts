@@ -6,9 +6,9 @@ import {
 import { aiToolCallsCounter } from "./usage-counter";
 import type { AiTransport } from "@checkstack/ai-common";
 import type { AiToolResolver } from "./resolver";
-import type { RegisteredAiTool } from "./tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { validateToolInput } from "./tool-input";
-import { ToolValidationError } from "./propose-apply/validation-error";
+import { ToolValidationError } from "@checkstack/ai-backend-api";
 import { clampToolResult } from "./chat/result-clamp.logic";
 
 /**
@@ -135,10 +135,10 @@ export async function executeTool({
   if (validateInput) {
     const validated = validateToolInput({ schema: tool.input, input });
     if (!validated.success) {
-      throw new ToolValidationError(
-        `Invalid arguments for ${tool.name}.`,
-        validated.issues,
-      );
+      throw new ToolValidationError({
+        message: `Invalid arguments for ${tool.name}.`,
+        issues: validated.issues,
+      });
     }
     validInput = validated.data;
   }

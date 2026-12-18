@@ -1,5 +1,6 @@
+import { trackSubprocess } from "@checkstack/backend-api/sandbox";
 import { spawn } from "bun";
-import { trackSubprocess } from "@checkstack/backend-api";
+
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import type {

@@ -49,7 +49,7 @@ function dashboard({
 
 function build({ world }: { world: InheritanceWorld }) {
   const store = new Map<string, Dash>();
-  const service = {
+  const service: DashboardService = {
     list: mock(async () => [...store.values()]),
     listForSystem: mock(async ({ systemId }: { systemId: string }) =>
       [...store.values()].filter((d) => d.systemId === systemId),
@@ -71,6 +71,12 @@ function build({ world }: { world: InheritanceWorld }) {
     }),
     update: mock(async ({ input }: { input: { id: string } }) => store.get(input.id)),
     delete: mock(async ({ id }: { id: string }) => store.delete(id)),
+    // No database here: the "transaction" runs against the fake itself.
+    inTransaction: async ({
+      run,
+    }: {
+      run: (args: { tx: unknown; store: unknown }) => Promise<unknown>;
+    }) => run({ tx: { execute: async () => undefined }, store: service }),
   } as unknown as DashboardService;
   return { router: createRouter({ service }), store };
 }

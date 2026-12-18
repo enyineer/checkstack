@@ -3,6 +3,7 @@ import {
   implementContract,
 } from "@checkstack/backend-api";
 import { telemetryContract } from "@checkstack/telemetry-common";
+import { runSourceConfigTest } from "./config-test";
 import type { TelemetryService } from "./service";
 
 /**
@@ -76,14 +77,14 @@ export function createTelemetryRouter({
 
     // Fresh-editor dry run (no stored secrets): type-scoped, middleware-enforced.
     testSourceConfig: os.testSourceConfig.handler(async ({ input }) =>
-      service.runConfigTest(input),
+      runSourceConfigTest({ run: () => service.runConfigTest(input) }),
     ),
 
     // Secret-reuse dry run: MANAGE on `sourceId` is enforced by the `idParam`
     // instanceAccess mode (see the contract), so this is a thin pass-through -
     // no hand-rolled per-source check.
     testExistingSource: os.testExistingSource.handler(async ({ input }) =>
-      service.runConfigTest(input),
+      runSourceConfigTest({ run: () => service.runConfigTest(input) }),
     ),
   });
 }

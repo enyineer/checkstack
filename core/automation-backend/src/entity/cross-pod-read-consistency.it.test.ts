@@ -57,7 +57,7 @@ import {
 } from "@checkstack/test-utils-backend";
 
 import { entityTransitions } from "../schema";
-import type { EntityHandle, EntityRead } from "./define-entity";
+import type { EntityHandle, EntityRead } from "@checkstack/automation-backend-api";
 import { createEntityRegistry } from "./registry";
 import { createEntityStore } from "./entity-store";
 import { createChangeEmitter } from "./change-emitter";

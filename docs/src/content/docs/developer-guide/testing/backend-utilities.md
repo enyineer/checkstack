@@ -334,7 +334,7 @@ test("should enqueue job", async () => {
   const mockQueueManager = createMockQueueManager();
   const queue = mockQueueManager.getQueue("my-channel");
 
-  const jobId = await queue.enqueue({ task: "process-data" });
+  const jobId = await queue.enqueue({ data: { task: "process-data" } });
 
   expect(jobId).toBeDefined();
 });
@@ -349,12 +349,15 @@ test("should process queued jobs", async () => {
   const processedJobs: Array<{ task: string }> = [];
 
   // Register consumer
-  await queue.consume(async (job) => {
-    processedJobs.push(job.data);
-  }, { consumerGroup: "test-group" });
+  await queue.consume({
+    consumer: async (job) => {
+      processedJobs.push(job.data);
+    },
+    options: { consumerGroup: "test-group" },
+  });
 
   // Enqueue job (consumer is triggered immediately in mock)
-  await queue.enqueue({ task: "send-email" });
+  await queue.enqueue({ data: { task: "send-email" } });
 
   expect(processedJobs).toHaveLength(1);
   expect(processedJobs[0]).toEqual({ task: "send-email" });
@@ -376,7 +379,7 @@ Creates a complete mock RPC context with all dependencies pre-configured.
 
 **Source**: [`core/test-utils-backend/src/mock-rpc-context.ts`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/mock-rpc-context.ts)
 
-`createMockRpcContext(overrides?: Partial<RpcContext>)` returns a full `RpcContext` (`pluginMetadata`, `db`, `logger`, `fetch`, `auth`, `healthCheckRegistry`, `collectorRegistry`, `queueManager`, `cacheManager`, `user`, `emitHook`, ...). Every service is a mock; `user` defaults to a user holding every rule (`accessRules: ["*"]`) and `auth.check` allows everything. Spread your overrides over it:
+`createMockRpcContext(overrides?: Partial<RpcContext>)` returns a full `RpcContext` (`pluginMetadata`, `db`, `logger`, `fetch`, `auth`, `queueManager`, `cacheManager`, `user`, `emitHook`, ...). Every service is a mock; `user` defaults to a user holding every rule (`accessRules: ["*"]`) and `auth.check` allows everything. Spread your overrides over it:
 
 ```typescript
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
@@ -522,11 +525,14 @@ test("should process email jobs", async () => {
   const queue = mockQueueManager.getQueue<{ to: string; subject: string }>("emails");
   const sentEmails: Array<{ to: string; subject: string }> = [];
 
-  await queue.consume(async (job) => {
-    sentEmails.push(job.data);
-  }, { consumerGroup: "test-group" });
+  await queue.consume({
+    consumer: async (job) => {
+      sentEmails.push(job.data);
+    },
+    options: { consumerGroup: "test-group" },
+  });
 
-  await queue.enqueue({ to: "user@example.com", subject: "Test" });
+  await queue.enqueue({ data: { to: "user@example.com", subject: "Test" } });
 
   expect(sentEmails).toHaveLength(1);
   expect(sentEmails[0].to).toBe("user@example.com");
@@ -694,12 +700,15 @@ const queue = mockQueueManager.getQueue<{ data: string }>("test");
 const results: Array<{ data: string }> = [];
 
 // Register consumer first
-await queue.consume(async (job) => {
-  results.push(job.data);
-}, { consumerGroup: "test" });
+await queue.consume({
+  consumer: async (job) => {
+    results.push(job.data);
+  },
+  options: { consumerGroup: "test" },
+});
 
 // Then enqueue (triggers consumer immediately)
-await queue.enqueue({ data: "test" });
+await queue.enqueue({ data: { data: "test" } });
 
 // Results available immediately (no need to wait)
 expect(results).toHaveLength(1);
@@ -783,7 +792,7 @@ describe("widgets backend", () => {
 
 ### What createTestPlugin returns
 
-`register()` runs when you call `createTestPlugin`; `init()`, `afterPluginsReady()` and `boot()` (both) run when you call them on the result.
+`register()` runs when you call `createTestPlugin`; `init()`, `afterPluginsReady()` and `boot()` (both) run when you call them on the result. A plugin with an `async` `register()` is registered once `await test.registered` settles (the lifecycle methods wait for it themselves); a synchronous `register()` is already done.
 
 | Property | What it holds |
 | --- | --- |
@@ -792,6 +801,7 @@ describe("widgets backend", () => {
 | `settings`, `accessRules`, `resources`, `capabilities` | What `register()` declared |
 | `contributions`, `contributionsTo(ref)` | What the plugin contributed to extension points |
 | `ownedExtensionPoints` | Extension points the plugin offers |
+| `cleanups`, `readinessChecks`, `shutdownHooks` | The `registerCleanup`, `registerReadinessCheck` and `registerShutdownHook` calls |
 | `emittedHooks`, `fireHook`, `runJob`, `runWorker`, `deleteUser` | Drive and observe the plugin's runtime behavior |
 | `services.get(ref)` | The fake behind a core service ref |
 

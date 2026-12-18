@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Text } from "@checkstack/common";
 
 /**
  * Generic verification codes (`coreServices.verification`).
@@ -19,7 +20,7 @@ import { z } from "zod";
  *   action: "send Checkstack alerts to this Backstage user",
  * });
  * if (!issued.ok) return { status: "rate-limited", retryAfterMs: issued.retryAfterMs };
- * await sendSomewhere({ text: issued.message }); // the caller delivers it
+ * await sendSomewhere({ text: resolveText(issued.message) }); // the caller delivers it
  *
  * // later, from the same signed-in user:
  * const result = await verification.confirm({
@@ -104,8 +105,11 @@ export type VerificationIssueResult =
       /** The plain code. Deliver it, never store or log it. */
       code: string;
       expiresAt: Date;
-      /** Ready-to-send text naming the requester (see `buildVerificationMessage`). */
-      message: string;
+      /**
+       * Ready-to-send text naming the requester (see `buildVerificationMessage`).
+       * A {@link Text}: resolve it with `resolveText` before delivering.
+       */
+      message: Text;
     }
   | {
       ok: false;

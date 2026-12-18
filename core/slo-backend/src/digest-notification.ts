@@ -1,10 +1,7 @@
+import { createRuleGatedAccessResolver, type NotificationResourceAccessResolver } from "@checkstack/notification-backend-api";
 import { resolveRoute, type InferClient } from "@checkstack/common";
 import type { AuthApi } from "@checkstack/auth-common";
 import type { NotificationApi } from "@checkstack/notification-common";
-import {
-  createRuleGatedAccessResolver,
-  type NotificationResourceAccessResolver,
-} from "@checkstack/notification-backend";
 import {
   SLO_DIGEST_RESOURCE,
   createSloDigestSubject,

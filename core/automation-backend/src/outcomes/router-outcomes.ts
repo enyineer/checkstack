@@ -22,7 +22,7 @@ import {
   type OutcomeTriggerExplanation,
 } from "../explain/outcome-explain";
 import type { CatalogOutcome, OutcomeRegistry } from "./outcome-registry";
-import type { TargetReader } from "./outcome-types";
+import type { TargetReader } from "@checkstack/automation-backend-api";
 import {
   collectTargetReadabilityIssues,
   targetIdKeys,
@@ -86,7 +86,7 @@ export function toOutcomeInfo({
     label: resolveText(outcome.label),
     description: resolveOptionalText(outcome.description),
     ...(outcome.keywords && outcome.keywords.length > 0
-      ? { keywords: [...outcome.keywords] }
+      ? { keywords: outcome.keywords.map((keyword) => resolveText(keyword)) }
       : {}),
     conditionLabel:
       state?.conditionLabel === undefined ? undefined : resolveText(state.conditionLabel),

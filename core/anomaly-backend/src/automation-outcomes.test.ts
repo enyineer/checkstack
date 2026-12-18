@@ -1,10 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import { createOutcomeRegistry } from "@checkstack/automation-backend/src/outcomes/outcome-registry";
-import type {
-  DefinedOutcome,
-  EntityHandle,
-  StateOutcomeSpec,
-} from "@checkstack/automation-backend";
+import type { DefinedOutcome, EntityHandle, StateOutcomeSpec } from "@checkstack/automation-backend-api";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   createAnomalyDetectedOutcome,
@@ -91,12 +87,16 @@ describe("anomaly entity state", () => {
 });
 
 describe("createAnomalyEntityWriter", () => {
-  const db = {
+  const runner = {
     select: () => ({
       from: () => ({
         where: async () => [row({ state: "anomaly" })],
       }),
     }),
+  };
+  const db = {
+    ...runner,
+    transaction: (cb: (tx: unknown) => Promise<unknown>) => cb(runner),
   } as unknown as SafeDatabase<typeof schema>;
 
   it("runs a write inside handle.mutate and returns the fresh row state", async () => {

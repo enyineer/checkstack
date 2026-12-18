@@ -2,6 +2,7 @@ import {
   AutomationEntityLinkSlot,
   AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER,
 } from "@checkstack/automation-common";
+import { defineTourChapters } from "@checkstack/tips-common";
 import { resolveStateEntityOptions } from "./automation-options-resolvers";
 import { buildCatalogEntityLinkResolvers } from "./automation-entity-links";
 import {
@@ -48,7 +49,7 @@ import { BulkScopeToTeamSystems } from "./components/BulkScopeToTeamSystems";
 import { ScopeSystemToTeamAction } from "./components/ScopeSystemToTeamAction";
 
 import { Server, FolderTree } from "lucide-react";
-import { SubjectKindSlot } from "@checkstack/notification-frontend";
+import { SubjectKindSlot } from "@checkstack/notification-common";
 import {
   FIRST_STEPS_CHAPTER_ID,
 } from "@checkstack/tips-common";
@@ -142,11 +143,8 @@ export const catalogPlugin = createFrontendPlugin({
   // Query-aware redirects: the old management page (`?tab=` / `?action=`)
   // and the old per-system incident / maintenance history pages.
   redirects: [...catalogLegacyRedirects],
-  tour: {
-    contribution: catalogTourContribution,
-    stepDone: { [`${FIRST_STEPS_CHAPTER_ID}/add-system`]: useHasSystem },
-  },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: catalogTourContribution, stepDone: { [`${FIRST_STEPS_CHAPTER_ID}/add-system`]: useHasSystem } }),
     // System hub: the Problems tab (open problems of every kind on the system).
     ...problemsSystemHubExtensions,
     // System hub: the Automations tab (recent automation runs for the system).

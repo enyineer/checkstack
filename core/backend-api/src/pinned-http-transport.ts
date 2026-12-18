@@ -51,9 +51,12 @@ export function createPinnedLookup({
 }): LookupFunction {
   return (_hostname, options, callback) => {
     for (const { address } of addresses) {
-      const blocking = findBlockingCidr(address, denyCidrs);
+      const blocking = findBlockingCidr({ ip: address, denyCidrs });
       if (blocking !== null) {
-        callback(new SsrfBlockedError(host, address, blocking), "");
+        callback(
+          new SsrfBlockedError({ host, blockedIp: address, cidr: blocking }),
+          "",
+        );
         return;
       }
     }
@@ -308,11 +311,14 @@ export async function pinnedHttpRequest({
   init,
   addresses,
   denyCidrs,
+  ca,
 }: {
   url: string;
   init: RequestInit;
   addresses: readonly PinnedAddress[];
   denyCidrs: readonly string[];
+  /** Trusted CAs (default roots plus extras) for an https request. */
+  ca?: readonly string[];
 }): Promise<Response> {
   const parsed = new URL(url);
   const isHttps = parsed.protocol === "https:";
@@ -360,6 +366,7 @@ export async function pinnedHttpRequest({
     // A fresh connection per request: a pooled keep-alive socket could have
     // been opened by another guard instance with a looser denylist.
     agent: false,
+    ...(isHttps && ca !== undefined ? { ca: [...ca] } : {}),
   };
 
   return new Promise<Response>((resolve, reject) => {

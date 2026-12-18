@@ -62,23 +62,23 @@ export function createCatalogCache({
     cacheManager,
     pluginId: "catalog",
     defaultTtlMs: CATALOG_TTL_MS,
-    onError: (op: string, error: unknown) => {
+    onError: ({ op, error }) => {
       logger.warn(`catalog cache ${op} failed: ${String(error)}`);
     },
   });
 
   return {
-    wrapEntities: (loader) => scope.wrap(ENTITIES_KEY, loader),
-    wrapSystems: (loader) => scope.wrap(SYSTEMS_KEY, loader),
-    wrapGroups: (loader) => scope.wrap(GROUPS_KEY, loader),
-    wrapSystem: (systemId, loader) => scope.wrap(systemKey(systemId), loader),
+    wrapEntities: (loader) => scope.wrap({ key: ENTITIES_KEY, loader }),
+    wrapSystems: (loader) => scope.wrap({ key: SYSTEMS_KEY, loader }),
+    wrapGroups: (loader) => scope.wrap({ key: GROUPS_KEY, loader }),
+    wrapSystem: (systemId, loader) => scope.wrap({ key: systemKey(systemId), loader }),
     wrapContacts: (systemId, loader) =>
-      scope.wrap(contactsKey(systemId), loader),
-    wrapLinks: (systemId, loader) => scope.wrap(linksKey(systemId), loader),
+      scope.wrap({ key: contactsKey(systemId), loader }),
+    wrapLinks: (systemId, loader) => scope.wrap({ key: linksKey(systemId), loader }),
 
-    invalidateTopology: () => scope.invalidatePrefix(ENTITY_PREFIX),
-    invalidateContacts: (systemId) => scope.invalidate(contactsKey(systemId)),
-    invalidateLinks: (systemId) => scope.invalidate(linksKey(systemId)),
+    invalidateTopology: () => scope.invalidatePrefix({ prefix: ENTITY_PREFIX }),
+    invalidateContacts: (systemId) => scope.invalidate({ key: contactsKey(systemId) }),
+    invalidateLinks: (systemId) => scope.invalidate({ key: linksKey(systemId) }),
 
     scope,
   };

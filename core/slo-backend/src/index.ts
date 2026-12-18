@@ -1,3 +1,4 @@
+import { notificationFollowExtensionPoint, notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
 import {
   dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend-api";
@@ -9,7 +10,7 @@ import {
   createTriageChangeNotifier,
   triageIssuesExtensionPoint,
   withTriageNotify,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 import { catalogSystemResource } from "@checkstack/catalog-common";
 import {
   sloResource,
@@ -22,22 +23,16 @@ import {
   AchievementTypeSchema,
   sloObjectivesDataSourceSpec,
   SLO_STATUS_CHANGED,
+  sloHooks,
 } from "@checkstack/slo-common";
 import {
   createBackendPlugin,
   coreServices,
   containsPattern,
+  namesToResources,
 } from "@checkstack/backend-api";
 import { inArray, ilike } from "drizzle-orm";
-import {
-  automationTemplateExtensionPoint,
-  automationOutcomeExtensionPoint,
-  automationTriggerExtensionPoint,
-  defineTrigger,
-  entityExtensionPoint,
-  entityRef,
-  type EntityHandle,
-} from "@checkstack/automation-backend";
+import { automationTemplateExtensionPoint, automationOutcomeExtensionPoint, automationTriggerExtensionPoint, defineTrigger, entityExtensionPoint, entityRef, type EntityHandle } from "@checkstack/automation-backend-api";
 import { sloAutomationTemplates } from "./automation-templates";
 import { SLO_TRIGGER_IDS } from "./trigger-ids";
 import { SloService } from "./service";
@@ -47,13 +42,13 @@ import { createSloCache } from "./cache";
 import { setLinksChangedHook } from "./links-changed";
 import { setObjectiveDeletedHook } from "./objective-deleted";
 import { buildSloBreachProblemDispatch, sloBreachProblemReport } from "./problems";
-import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import { DependencyApi } from "@checkstack/dependency-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import {
   IncidentApi,
-  incidentLifecycleChangedHook,
+  incidentHooks,
 } from "@checkstack/incident-common";
 import {
   CATALOG_SYSTEM_ENTITY_KIND,
@@ -66,9 +61,8 @@ import {
   HEALTH_ENTITY_KIND,
   classifyHealthChange,
 } from "@checkstack/healthcheck-backend-api";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { resolveRoute } from "@checkstack/common";
-import { sloHooks } from "./hooks";
 import {
   sloEntity as sloEntityType,
   createSloBudgetWriter,
@@ -94,10 +88,6 @@ import {
   targetToRegistration,
 } from "@checkstack/notification-common";
 import {
-  notificationFollowExtensionPoint,
-  notificationResourceAccessExtensionPoint,
-} from "@checkstack/notification-backend";
-import {
   SLO_DIGEST_RESOURCE,
   sloDigestAlertType,
   sloBreachAlertType,
@@ -109,14 +99,14 @@ import {
   deliverSloDigest,
 } from "./digest-notification";
 import { evaluateAchievements } from "./achievement-evaluator";
-import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
+import { entityKindExtensionPoint } from "@checkstack/gitops-backend-api";
 import { registerSloGitOpsKinds } from "./slo-gitops-kinds";
-import { createSloObjectiveWrites } from "./objective-writes";
+import { createSloObjectiveWrites, deleteObjectivesOfSystem } from "./objective-writes";
 import { assignedChecksFromHealthCheckApi } from "./check-assignment";
 import { createSloTriageSource } from "./triage-source";
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 import { sloTourContribution } from "@checkstack/slo-common";
-import { widgetExtensionPoint } from "@checkstack/embed-backend";
+import { widgetExtensionPoint } from "@checkstack/embed-backend-api";
 import { registerSloEmbedWidgets } from "./embed-widget";
 
 // =============================================================================
@@ -157,10 +147,11 @@ const sloWeeklyDigestPayloadSchema = z.object({
   ),
 });
 
-// `incidentLifecycleChangedHook` (incident-common) fires on EVERY incident
-// lifecycle change (create/update/resolve/delete, incl. override changes).
-// Consumed with `work-queue` delivery so the downtime reconcile runs exactly
-// once per cluster (like the health handlers).
+// `incidentHooks` (incident-common: created/updated/resolved/deleted) fire on
+// EVERY incident write, incl. override changes. Consumed with `work-queue`
+// delivery so the downtime reconcile runs exactly once per cluster (like the
+// health handlers). The reconcile is idempotent, so a missed delivery
+// self-heals on the next event.
 
 // =============================================================================
 // Plugin Definition
@@ -173,7 +164,8 @@ export default createBackendPlugin({
     // (an objective has exactly one system, so any/every coincide): a Viewer on
     // the system reads it, an Editor changes it, and an objective of a private
     // system is hidden from global readers without a team role.
-    const sloRegistration = env.registerResource(sloResource, {
+    const sloRegistration = env.registerResource({
+      resource: sloResource,
       inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(sloCapabilities));
@@ -226,12 +218,13 @@ export default createBackendPlugin({
         signalService: rawSignalService,
         rpcClient,
         cacheManager,
+        eventBus,
         advisoryLock,
       }) => {
         logger.debug("🔧 Initializing SLO Backend...");
         const breachProblems = env
-          .getExtensionPoint(problemsExtensionPoint)
-          .register(sloBreachProblem, {
+          .getExtensionPoint(problemKindExtensionPoint)
+          .register({ kind: sloBreachProblem,
             notify: async (context) => {
               if (!problemNotifications) {
                 throw new Error("Notification client not ready yet; the outbox retries");
@@ -246,6 +239,7 @@ export default createBackendPlugin({
         // Describe this plugin's dashboard building blocks to AI agents.
         // ... with its wall-screen snapshot reader, so a dashboard wall link can show it.
         env.getExtensionPoint(dashboardBlockExtensionPoint).register({
+          kind: "dataSource",
           ...sloObjectivesDataSourceSpec,
           snapshot: sloObjectivesSnapshotReader,
         });
@@ -262,8 +256,8 @@ export default createBackendPlugin({
               "Fired when a system unlocks a new reliability achievement",
             category: "SLO",
             payloadSchema: sloAchievementUnlockedPayloadSchema,
-            hook: sloHooks.sloAchievementUnlocked,
-            contextKey: (p) => p.systemId,
+            hook: sloHooks.achievementUnlocked,
+            contextKey: ({ payload: p }) => p.systemId,
           }),
         );
 
@@ -275,7 +269,7 @@ export default createBackendPlugin({
               "Weekly summary of SLO performance across all systems (Monday 09:00 UTC)",
             category: "SLO",
             payloadSchema: sloWeeklyDigestPayloadSchema,
-            hook: sloHooks.sloWeeklyDigest,
+            hook: sloHooks.weeklyDigestGenerated,
           }),
         );
 
@@ -363,6 +357,7 @@ export default createBackendPlugin({
         // validation and side effects (reconcile, cache, broadcast) match.
         const cache = createSloCache({ cacheManager, logger });
         const objectiveWrites = createSloObjectiveWrites({
+          emitHook: (args) => eventBus.emit(args),
           service,
           engine,
           cache,
@@ -401,7 +396,7 @@ export default createBackendPlugin({
           cache,
           writes: objectiveWrites,
         });
-        rpc.registerRouter(router, sloContract);
+        rpc.registerRouter({ router, contract: sloContract });
         registerSloEmbedWidgets(env.getExtensionPoint(widgetExtensionPoint));
 
         // Resolve/search SLO objectives by name for the Teams admin UI (team
@@ -410,8 +405,8 @@ export default createBackendPlugin({
         // is used as the display name.
         sloRegistration.provide({
           resolver: {
-          resolveNames: async (ids) => {
-            if (ids.length === 0) return new Map();
+          resolve: async ({ ids }) => {
+            if (ids.length === 0) return namesToResources({ names: new Map() });
             const rows = await typedDb
               .select({
                 id: schema.sloObjectives.id,
@@ -419,9 +414,9 @@ export default createBackendPlugin({
               })
               .from(schema.sloObjectives)
               .where(inArray(schema.sloObjectives.id, ids));
-            return new Map(rows.map((r) => [r.id, r.name]));
+            return namesToResources({ names: new Map(rows.map((r) => [r.id, r.name])) });
           },
-          search: async (query, limit) => {
+          search: async ({ query, limit }) => {
             const rows = await typedDb
               .select({
                 id: schema.sloObjectives.id,
@@ -430,7 +425,7 @@ export default createBackendPlugin({
               .from(schema.sloObjectives)
               .where(ilike(schema.sloObjectives.systemId, containsPattern(query)))
               .limit(limit);
-            return rows;
+            return { items: rows };
           },
           },
         });
@@ -810,6 +805,7 @@ export default createBackendPlugin({
               service,
               engine,
               logger,
+              emitHook,
             });
           },
           delivery: { mode: "work-queue", workerGroup: "slo-system-up" },
@@ -848,7 +844,7 @@ export default createBackendPlugin({
             logger.debug(
               `Cleaning up SLO data for deleted system: ${systemId}`,
             );
-            await service.deleteObjectivesForSystem({ systemId });
+            await deleteObjectivesOfSystem({ service, emitHook, systemId });
             await service.deleteAchievementsForSystem({ systemId });
           },
           delivery: { mode: "work-queue", workerGroup: "slo-system-cleanup" },
@@ -860,23 +856,28 @@ export default createBackendPlugin({
         // An active incident health override forces a system unhealthy/degraded
         // but does NOT change the checks-only `health` entity, so the health
         // handlers above never observe it. Subscribe to the incident lifecycle
-        // hook — which fires on create/update/resolve/delete INCLUDING
+        // hooks — which fire on create/update/resolve/delete INCLUDING
         // override-only edits (the reactive `incident` entity change would miss
         // those) — and reconcile each affected system's downtime against
         // effective health: open an incident-sourced event while forced down,
         // close it once resolved/deleted/cleared AND checks are healthy.
         // `work-queue` delivery = exactly-once per cluster, matching the health
         // handlers (a broadcast would double-apply the write).
-        await eventBus.subscribe(
-          pluginMetadata.pluginId,
-          incidentLifecycleChangedHook,
-          async ({ systemIds }) => {
-            for (const systemId of systemIds) {
-              await engine.reconcileIncidentDowntime({ systemId });
-            }
-          },
-          { mode: "work-queue", workerGroup: "slo-incident-downtime" },
-        );
+        // One subscription per hook (a worker group is unique within a plugin).
+        for (const [event, hook] of Object.entries(incidentHooks)) {
+          await eventBus.subscribe({
+            hook,
+            listener: async ({ systemIds }) => {
+              for (const systemId of systemIds) {
+                await engine.reconcileIncidentDowntime({ systemId });
+              }
+            },
+            options: {
+              mode: "work-queue",
+              workerGroup: `slo-incident-downtime-${event}`,
+            },
+          });
+        }
 
         // =====================================================================
         // Daily snapshot + streak calculation cron job
@@ -947,7 +948,6 @@ export default createBackendPlugin({
 });
 
 // Re-export hooks for other plugins to use
-export { sloHooks } from "./hooks";
 
 /** Display names of the systems a digest names; unknown ids are left out. */
 async function resolveDigestSystemNames({

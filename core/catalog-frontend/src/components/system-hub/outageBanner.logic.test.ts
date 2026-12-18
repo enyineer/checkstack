@@ -1,8 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import type { SystemSituation } from "@checkstack/catalog-common";
 import {
+  type BannerFact,
   bannerFactLine,
   buildOutageBanner,
+  dedupeBannerLinks,
   formatAgoLong,
   resolveBannerStatus,
 } from "./outageBanner.logic";
@@ -13,6 +15,7 @@ const formatTime = (date: Date) => date.toISOString().slice(11, 16);
 function situation(overrides: Partial<SystemSituation> = {}): SystemSituation {
   return {
     systemId: "s1",
+    sections: [],
     evaluatedAt: now,
     status: "down",
     since: new Date("2026-12-08T13:48:00Z"),
@@ -226,5 +229,22 @@ describe("bannerFactLine", () => {
     expect(
       bannerFactLine({ fact: { id: "since", label: "In maintenance", text: "" } }),
     ).toBe("In maintenance");
+  });
+});
+
+describe("dedupeBannerLinks", () => {
+  const facts: BannerFact[] = [
+    { id: "response", label: "Response", link: { text: "INC-1", href: "/incidents/1" }, text: "investigating" },
+    { id: "since", label: "Down for", lead: "34 min", text: "since 13:48" },
+  ];
+  it("turns the fact link that duplicates the primary button into plain text", () => {
+    const out = dedupeBannerLinks({ facts, primaryHref: "/incidents/1" });
+    expect(out[0]?.link).toBeUndefined();
+    expect(out[0]?.text).toBe("INC-1 investigating");
+    expect(out[1]).toEqual(facts[1]!);
+  });
+  it("keeps the link when the primary goes elsewhere or there is none", () => {
+    expect(dedupeBannerLinks({ facts, primaryHref: "/other" })[0]?.link?.href).toBe("/incidents/1");
+    expect(dedupeBannerLinks({ facts, primaryHref: undefined })[0]?.link?.href).toBe("/incidents/1");
   });
 });

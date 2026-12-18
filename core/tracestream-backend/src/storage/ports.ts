@@ -1,4 +1,5 @@
 import type { ReadScope } from "@checkstack/common";
+import type { OutboxExecutor } from "@checkstack/backend-api";
 /**
  * Storage PORTS: the ONLY surface the jobs, ingest and API areas see. Every
  * type here is a pure domain type (drawn from `@checkstack/tracestream-common`
@@ -202,7 +203,8 @@ export interface StreamStore {
     config?: TraceStreamConfigInput;
   }): Promise<TraceStream | null>;
   /** Delete the stream ROW only (the data cascade is the per-port sweeps). */
-  delete(args: { id: string }): Promise<void>;
+  /** Resolves true when a row was deleted, false when no such stream existed. */
+  delete(args: { id: string }): Promise<boolean>;
 }
 
 /** Raw stored spans of retained (or in-flight) traces. */
@@ -536,9 +538,9 @@ export interface SystemLinkStore {
   }): Promise<Map<string, string[]>>;
   /**
    * Drop every link to a deleted catalog system, so a stream is not left
-   * inheriting through a system that no longer exists. Returns the rows removed.
+   * inheriting through a system that no longer exists. Returns the ids of the streams whose links were removed.
    */
-  removeLinksForSystem(args: { systemId: string }): Promise<number>;
+  removeLinksForSystem(args: { systemId: string }): Promise<string[]>;
   /**
    * Bulk signal-state lookup for the dashboard: for every stream linked to ANY
    * of `systemIds`, its name, the subset of the requested systems it links to,
@@ -569,6 +571,18 @@ export interface FlushPorts {
   activity: Pick<ActivityStore, "touch">;
 }
 
+/**
+ * The ports a stream WRITE composes with its lifecycle event, each bound to ONE
+ * shared transaction (see {@link Storage.withWriteTransaction}). `tx` is the
+ * opaque handle of that transaction: pass it to `emitResourceLifecycle` so the
+ * outbox event row commits or rolls back with the write.
+ */
+export interface WritePorts {
+  tx: OutboxExecutor;
+  streams: StreamStore;
+  systemLinks: SystemLinkStore;
+}
+
 /** The full port set returned by `createStorage`. */
 export interface Storage {
   streams: StreamStore;
@@ -589,4 +603,12 @@ export interface Storage {
    * transaction commits, so read them from `fn`'s captured result post-return.
    */
   withFlushTransaction(fn: (ports: FlushPorts) => Promise<void>): Promise<void>;
+  /**
+   * Run a stream/link write PLUS its outbox lifecycle event in ONE transaction:
+   * `fn` receives write ports bound to the transaction and the `tx` handle to
+   * record the event through. The transaction commits only when `fn` resolves,
+   * so a write that throws leaves no event and an event is never left behind a
+   * rolled-back write. Do side effects outside the database AFTER this resolves.
+   */
+  withWriteTransaction<R>(fn: (ports: WritePorts) => Promise<R>): Promise<R>;
 }

@@ -2,7 +2,15 @@ import type { TriageTask } from "@checkstack/triage-common";
 import type { StoredAck, StoredSnooze } from "./aggregate";
 
 /** Source id of triage's own follow-up tasks. */
-export const FOLLOW_UP_SOURCE_ID = "triage";
+export const FOLLOW_UP_SOURCE_ID = "triage.follow-ups";
+
+/** The one task kind triage reports itself. */
+export const FOLLOW_UP_TASK_KIND = {
+  id: "triage.follow-up",
+  label: "Your follow-up",
+  actionLabel: "Open system",
+  rank: 0,
+} as const;
 
 /**
  * Pure: the signed-in user's "Your follow-ups" - systems they acknowledged
@@ -56,7 +64,10 @@ export function deriveFollowUpTasks({
     const task: TriageTask = {
       id: `${FOLLOW_UP_SOURCE_ID}:follow-up:${systemId}`,
       sourceId: FOLLOW_UP_SOURCE_ID,
-      kind: "follow_up",
+      kind: FOLLOW_UP_TASK_KIND.id,
+      kindLabel: FOLLOW_UP_TASK_KIND.label,
+      actionLabel: FOLLOW_UP_TASK_KIND.actionLabel,
+      rank: FOLLOW_UP_TASK_KIND.rank,
       title: `Follow up on ${system.name}`,
       detail,
       systemId,

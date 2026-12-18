@@ -479,26 +479,24 @@ const MaintenancesPageContent: React.FC = () => {
     <PageLayout
       title="Maintenance"
       subtitle="Planned windows when systems are expected to be down or degraded"
-      actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <FollowButton everything alertType={maintenanceAlertType} />
-          {canCreate && (
-            <Tip
-              plugin={maintenancePluginMetadata}
-              id="windows.create"
-              gate={{ procedure: maintenanceContract.createMaintenance }}
-              title="Tell Checkstack about expected downtime"
-              description="A maintenance window marks a period where you expect a system to be partly or fully unavailable. Checkstack shows the system as under maintenance on the status page, holds back notifications and can exclude the window from SLO error budgets."
-              side="bottom"
-              align="end"
-            >
-              <Button onClick={handleCreate}>
-                <Plus className="mr-2 h-4 w-4" />
-                Schedule maintenance
-              </Button>
-            </Tip>
-          )}
-        </div>
+      actions={<FollowButton everything alertType={maintenanceAlertType} />}
+      createAction={
+        canCreate ? (
+          <Tip
+            plugin={maintenancePluginMetadata}
+            id="windows.create"
+            gate={{ procedure: maintenanceContract.createMaintenance }}
+            title="Tell Checkstack about expected downtime"
+            description="A maintenance window marks a period where you expect a system to be partly or fully unavailable. Checkstack shows the system as under maintenance on the status page, holds back notifications and can exclude the window from SLO error budgets."
+            side="bottom"
+            align="end"
+          >
+            <Button onClick={handleCreate}>
+              <Plus className="mr-2 h-4 w-4" />
+              Schedule maintenance
+            </Button>
+          </Tip>
+        ) : undefined
       }
     >
       {systemFilter && (
@@ -622,11 +620,12 @@ const MaintenancesPageContent: React.FC = () => {
                           ? "No maintenance you can see is planned right now."
                           : "No maintenance is planned right now."
                     }
+                    ownsCreateAction
                     actions={
                       canCreate ? (
-                        <Button variant="secondary" onClick={handleCreate}>
+                        <Button onClick={handleCreate}>
                           <Plus className="mr-2 h-4 w-4" />
-                          Schedule your first maintenance
+                          Schedule maintenance
                         </Button>
                       ) : undefined
                     }

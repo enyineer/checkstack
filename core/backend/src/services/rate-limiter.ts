@@ -1,5 +1,5 @@
+import { RATE_LIMIT_MAX_WINDOW_MS } from "@checkstack/backend-api/host";
 import {
-  RATE_LIMIT_MAX_WINDOW_MS,
   type RateLimiterService,
   type RateLimitVerdict,
 } from "@checkstack/backend-api";

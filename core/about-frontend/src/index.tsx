@@ -23,7 +23,7 @@ export const aboutPlugin = createFrontendPlugin({
     ext.slot(UserMenuItemsSlot, {
       id: "user-menu.link",
       // Account menu order: Settings 10, Help 40, About 50, Sign out 100.
-      metadata: { priority: 50 },
+      metadata: { order: 50 },
       component: AboutMenuItem,
     }),
   ],

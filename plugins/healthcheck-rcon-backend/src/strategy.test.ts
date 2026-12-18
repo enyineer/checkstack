@@ -44,10 +44,12 @@ describe("RconHealthCheckStrategy", () => {
       const strategy = new RconHealthCheckStrategy(mockClient);
 
       const { close } = await strategy.createClient({
-        host: "game.example.com",
-        port: 25575,
-        password: "secret",
-        timeout: 5000,
+        config: {
+          host: "game.example.com",
+          port: 25575,
+          password: "secret",
+          timeout: 5000,
+        },
       });
 
       expect(mockClient.connect).toHaveBeenCalledWith({
@@ -69,10 +71,12 @@ describe("RconHealthCheckStrategy", () => {
 
       await expect(
         strategy.createClient({
-          host: "   ",
-          port: 25575,
-          password: "secret",
-          timeout: 5000,
+          config: {
+            host: "   ",
+            port: 25575,
+            password: "secret",
+            timeout: 5000,
+          },
         }),
       ).rejects.toThrow(/Rendered host is empty/);
       expect(mockClient.connect).not.toHaveBeenCalled();
@@ -83,8 +87,10 @@ describe("RconHealthCheckStrategy", () => {
       const strategy = new RconHealthCheckStrategy(mockClient);
 
       const { client, close, timings } = await strategy.createClient({
-        host: "localhost",
-        password: "test",
+        config: {
+          host: "localhost",
+          password: "test",
+        },
       });
 
       expect(timings?.connectMs).toBeGreaterThanOrEqual(0);
@@ -109,9 +115,11 @@ describe("RconHealthCheckStrategy", () => {
         ),
       });
       const { client } = await strategy.createClient({
-        host: "localhost",
-        password: "test",
-        timeout: 100,
+        config: {
+          host: "localhost",
+          password: "test",
+          timeout: 100,
+        },
       });
       const started = Date.now();
       await expect(client.exec("hang")).rejects.toThrow(/timed out/);
@@ -148,8 +156,11 @@ describe("RconHealthCheckStrategy", () => {
         },
       ];
 
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.avgConnectionTime.avg).toBe(75);
       expect(aggregated.maxConnectionTime.max).toBe(100);
@@ -185,8 +196,11 @@ describe("RconHealthCheckStrategy", () => {
         },
       ];
 
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.successRate.rate).toBe(50);
       expect(aggregated.errorCount.count).toBe(1);
@@ -202,7 +216,7 @@ describe("RconHealthCheckStrategy", () => {
         timestamp: new Date(),
         metadata: { connected: false, connectionTimeMs: 0 },
       };
-      const aggregated = strategy.mergeResult(undefined, run);
+      const aggregated = strategy.mergeResult({ existing: undefined, run });
 
       expect(aggregated.avgConnectionTime.avg).toBe(0);
       expect(aggregated.maxConnectionTime.max).toBe(0);

@@ -1,11 +1,13 @@
 import {
-  type SettingsService,
+  type SandboxPolicy,
+  type SandboxPolicyInput,
+} from "@checkstack/common";
+import {
   readGlobalSandboxDefault,
   writeGlobalSandboxDefault,
   registerSandboxPolicyProvider,
-  type SandboxPolicy,
-  type SandboxPolicyInput,
-} from "@checkstack/backend-api";
+} from "@checkstack/backend-api/sandbox";
+import { type SettingsService } from "@checkstack/backend-api";
 
 /**
  * The GLOBAL script-sandbox policy, owned by the `script-packages` plugin.

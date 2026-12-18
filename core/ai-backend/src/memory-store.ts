@@ -246,37 +246,40 @@ export function createAiMemoryStore({ db }: { db: AiDatabase }): AiMemoryStore {
       // Dedup select + the update/insert share ONE scoped transaction: a single
       // SET LOCAL search_path, and the read the write depends on runs on the
       // same handle.
-      return withScopedTransaction(db, async (tx) => {
-        const existing = await findDuplicateOn(tx, input);
-        if (existing) {
+      return withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const existing = await findDuplicateOn(tx, input);
+          if (existing) {
+            const [row] = await tx
+              .update(schema.aiMemory)
+              .set({
+                recallHint,
+                content,
+                tags: input.tags,
+                alwaysInject: input.alwaysInject ?? false,
+                sourceConversationId: input.sourceConversationId,
+                updatedAt: new Date(),
+              })
+              .where(eq(schema.aiMemory.id, existing.id))
+              .returning();
+            return { row, updated: true };
+          }
           const [row] = await tx
-            .update(schema.aiMemory)
-            .set({
+            .insert(schema.aiMemory)
+            .values({
+              ownerId: input.ownerId,
+              scope: input.scope,
+              systemId: input.scope === "system" ? input.systemId : null,
               recallHint,
               content,
               tags: input.tags,
               alwaysInject: input.alwaysInject ?? false,
               sourceConversationId: input.sourceConversationId,
-              updatedAt: new Date(),
             })
-            .where(eq(schema.aiMemory.id, existing.id))
             .returning();
-          return { row, updated: true };
-        }
-        const [row] = await tx
-          .insert(schema.aiMemory)
-          .values({
-            ownerId: input.ownerId,
-            scope: input.scope,
-            systemId: input.scope === "system" ? input.systemId : null,
-            recallHint,
-            content,
-            tags: input.tags,
-            alwaysInject: input.alwaysInject ?? false,
-            sourceConversationId: input.sourceConversationId,
-          })
-          .returning();
-        return { row, updated: false };
+          return { row, updated: false };
+        },
       });
     },
 

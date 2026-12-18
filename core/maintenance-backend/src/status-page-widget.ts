@@ -22,7 +22,7 @@ import {
   defineWidgetType,
   type WidgetResolveContext,
   type StatusWidgetTypeExtensionPoint,
-} from "@checkstack/status-page-backend";
+} from "@checkstack/status-page-backend-api";
 
 type WidgetConfig = z.infer<typeof MaintenanceConfigSchema>;
 
@@ -33,10 +33,10 @@ const GROUP_TYPE = "catalog.group";
 async function groupMembers(
   ctx: WidgetResolveContext,
 ): Promise<Map<string, string[]>> {
-  const groups = await ctx.cache("catalog.groups", async () => {
+  const groups = await ctx.cache({ key: "catalog.groups", loader: async () => {
     const all = await ctx.rpcClient.forPlugin(CatalogApi).listGroups();
     return all.map((g) => ({ id: g.id, systemIds: g.systemIds }));
-  });
+  } });
   return new Map(groups.map((g) => [g.id, g.systemIds] as const));
 }
 
@@ -66,10 +66,10 @@ async function labelsFor(
   ids: string[],
 ): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
-  const all = await ctx.cache("catalog.systemNames", async () => {
+  const all = await ctx.cache({ key: "catalog.systemNames", loader: async () => {
     const { systems } = await ctx.rpcClient.forPlugin(CatalogApi).listSystems();
     return new Map(systems.map((s) => [s.id, s.name] as const));
-  });
+  } });
   const out = new Map<string, string>();
   for (const id of ids) {
     const name = all.get(id);
@@ -91,14 +91,14 @@ async function envVisibleSystems(
   const envIds = ctx.publishedEnvironmentIds;
   if (!envIds || envIds.length === 0) return null;
   const key = `catalog.systemsInEnv:${[...envIds].toSorted().join(",")}`;
-  const ids = await ctx.cache(key, async () => {
+  const ids = await ctx.cache({ key, loader: async () => {
     const envs = await ctx.rpcClient
       .forPlugin(CatalogApi)
       .resolveEnvironments({ environmentIds: envIds });
     const set = new Set<string>();
     for (const env of envs) for (const s of env.systemIds) set.add(s);
     return [...set];
-  });
+  } });
   return new Set(ids);
 }
 
@@ -136,11 +136,10 @@ async function effectiveScope(
 async function privateMaintenanceIds(
   ctx: WidgetResolveContext,
 ): Promise<Set<string>> {
-  const ids = await ctx.cache("maintenance.privateIds", () =>
+  const ids = await ctx.cache({ key: "maintenance.privateIds", loader: () =>
     ctx.rpcClient.forPlugin(AuthApi).listPrivateObjectIds({
       objectType: maintenanceResourceTypes.maintenance,
-    }),
-  );
+    }) });
   return new Set(ids);
 }
 
@@ -156,6 +155,10 @@ const maintenance = defineWidgetType({
   // See the incidents widget: enables public resolution of `#` references to a
   // maintenance window this page surfaces.
   mentionType: MAINTENANCE_MENTION_TYPE,
+  detailKind: "maintenance",
+  // The renderer and the detail page ship in maintenance-frontend's lean
+  // public remote, which the public (custom-domain) bundle loads on demand.
+  rendererRemote: "@checkstack/maintenance-frontend",
   description: "Upcoming and in-progress maintenance windows.",
   category: "Events",
   binding: "systems",
@@ -176,7 +179,7 @@ const maintenance = defineWidgetType({
   },
   // This widget surfaces the MAINTENANCE category: a page emails maintenance
   // subscribers about a system only when this widget shows it.
-  subscriptionCategory: "maintenance",
+  subscriptionCategory: { id: "maintenance", label: "Scheduled maintenance" },
   // Send-time scoping for the subscriber fan-out uses the SAME expansion as the
   // DTO resolve, so a page never emails about a system its widget does not show.
   resolveScopedSystems: ({ config, ctx }) => effectiveScope(config, ctx),

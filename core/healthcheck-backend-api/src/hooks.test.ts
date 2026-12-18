@@ -26,4 +26,24 @@ describe("Health Check Hooks", () => {
     // pre-derived flapping signal hook was removed.
     expect("flappingDetected" in healthCheckHooks).toBe(false);
   });
+
+  it("types the run timestamp as an ISO-8601 UTC string, not a free string", () => {
+    const base = {
+      systemId: "s",
+      configurationId: "c",
+      status: "healthy" as const,
+      environmentId: null,
+    };
+    const schema = healthCheckHooks.checkCompleted.payload;
+    expect(
+      schema.safeParse({ ...base, timestamp: new Date().toISOString() })
+        .success,
+    ).toBe(true);
+    expect(schema.safeParse({ ...base, timestamp: "yesterday" }).success).toBe(
+      false,
+    );
+    expect(schema.safeParse({ ...base, timestamp: new Date() }).success).toBe(
+      false,
+    );
+  });
 });

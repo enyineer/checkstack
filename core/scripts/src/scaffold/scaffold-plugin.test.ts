@@ -381,7 +381,7 @@ describe("scaffoldPluginSet - the backend-api contract package", () => {
       "utf8",
     );
     expect(backendSource).toContain('from "@checkstack/widget-backend-api"');
-    expect(backendSource).toContain("registerExtensionPoint(widgetExtensionPoint");
+    expect(backendSource).toContain("ref: widgetExtensionPoint");
   });
 
   it("leaves the backend without a contract import when no contract package exists", async () => {

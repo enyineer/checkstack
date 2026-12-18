@@ -6,6 +6,7 @@ import {
   type ReportLevel,
 } from "@checkstack/usage-reporting-common";
 import { ReportViewer } from "./ReportViewer";
+import { ContributedMetricsList } from "./ContributedMetricsList";
 
 /**
  * The report this instance would send for `level`, built by the backend from
@@ -44,7 +45,12 @@ export function ReportPreview({
             </p>
           );
         }
-        return <ReportViewer report={report} />;
+        return (
+          <div className="space-y-3">
+            <ReportViewer report={report} />
+            <ContributedMetricsList level={report.level} />
+          </div>
+        );
       }}
     </QueryBoundary>
   );

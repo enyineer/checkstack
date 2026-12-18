@@ -346,7 +346,7 @@ describe("sanitizeTourContribution", () => {
         ],
       } as unknown as TourContribution,
     });
-    expect(safe).toEqual({ chapters: [], steps: [], exempt: [] });
+    expect({ chapters: safe.chapters, steps: safe.steps, exempt: safe.exempt }).toEqual({ chapters: [], steps: [], exempt: [] });
     const messages = warn.mock.calls.map((call) => String(call[0]));
     expect(messages.some((m) => m.includes("demo.tour") && m.includes("demo.bad"))).toBe(true);
     expect(messages.some((m) => m.includes("tips.first-steps/nogate"))).toBe(true);

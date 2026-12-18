@@ -82,6 +82,8 @@ export interface ProblemRecord {
   evidenceAtOpen: Record<string, unknown>;
   evidenceAtClose: Record<string, unknown> | null;
   evidenceLatest: Record<string, unknown>;
+  /** Schema version of the three evidence blobs. */
+  evidenceVersion: number;
 }
 
 export interface LifecycleReport {
@@ -90,6 +92,8 @@ export interface LifecycleReport {
   title: string;
   summary: string | null;
   evidence: Record<string, unknown>;
+  /** The evidence schema version `evidence` is at (default 1). */
+  evidenceVersion?: number;
   observedAt: Date;
   /** R for this source (kind default or the source's override), already clamped. */
   recoveryMs: number;
@@ -304,6 +308,7 @@ function createProblem({
       evidenceAtOpen: report.evidence,
       evidenceAtClose: null,
       evidenceLatest: report.evidence,
+      evidenceVersion: report.evidenceVersion ?? 1,
     },
     events: rec.events,
     messages: rec.messages,
@@ -366,6 +371,7 @@ function reopenAsFlapping({
       seq: rec.lastSeq,
       evidenceAtClose: null,
       evidenceLatest: report.evidence,
+      evidenceVersion: report.evidenceVersion ?? latest.evidenceVersion,
     },
     events: rec.events,
     messages: rec.messages,
@@ -395,6 +401,7 @@ function applyToActive({
     flapLookbackMs: report.flapLookbackMs ?? current.flapLookbackMs,
     observedAt: at,
     evidenceLatest: report.evidence,
+    evidenceVersion: report.evidenceVersion ?? current.evidenceVersion,
   };
 
   if (report.condition === "clear") {

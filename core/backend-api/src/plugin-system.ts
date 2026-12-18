@@ -1,5 +1,6 @@
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ServiceRef } from "./service-ref";
+import type { OutboxExecutor } from "./event-bus-types";
 import type { ExtensionPoint, ExtensionPointFactory } from "./extension-point";
 import type { z } from "zod";
 import type { RegisterSettingsOptions } from "./settings-router";
@@ -12,6 +13,7 @@ import type {
   ResourceDefinition,
   ResourceType,
   ResourceLevels,
+  Text,
 } from "@checkstack/common";
 import type { ResourceResolver } from "./resource-resolver";
 import type { ResourceInheritanceEdge } from "./resource-inheritance";
@@ -67,15 +69,19 @@ export type AfterPluginsReadyContext = {
    * Subscribe to a hook. Only available in afterPluginsReady phase.
    * @returns Unsubscribe function
    */
-  onHook: <T>(
-    hook: Hook<T>,
-    listener: (payload: T, meta?: HookEventMeta) => Promise<void>,
-    options?: HookSubscribeOptions,
-  ) => HookUnsubscribe;
+  onHook: <T>(args: {
+    hook: Hook<T>;
+    listener: (payload: T, meta?: HookEventMeta) => Promise<void>;
+    options?: HookSubscribeOptions;
+  }) => HookUnsubscribe;
   /**
    * Emit a hook event. Only available in afterPluginsReady phase.
    */
-  emitHook: <T>(hook: Hook<T>, payload: T) => Promise<void>;
+  emitHook: <T>(args: {
+    hook: Hook<T>;
+    payload: T;
+    tx?: OutboxExecutor;
+  }) => Promise<void>;
 };
 
 /**
@@ -139,7 +145,7 @@ export interface ResourceRuntime {
    * Resolve ids to names and search, for the Teams grant picker and grant
    * lists. The read rule id is derived from the resource.
    */
-  resolver?: Omit<ResourceResolver, "readAccessRuleId">;
+  resolver?: Omit<ResourceResolver, "readAccess">;
   /**
    * The batch lookups over the plugin's own link table. Required when the
    * resource was registered with `inherits`.
@@ -196,6 +202,47 @@ export type UserDeletedContext = {
    * rolls back as one, and a failure is retried by the queue.
    */
   tx: ScopedTransaction<Record<string, unknown>>;
+};
+
+/** Why a cleanup handler runs. */
+export type CleanupReason = "uninstall" | "shutdown";
+
+/** What a cleanup handler receives. */
+export type CleanupContext = {
+  /**
+   * Why the handler runs: `"uninstall"` when the plugin is removed at runtime,
+   * `"shutdown"` when the process drains (after the plugin's shutdown hooks).
+   */
+  reason: CleanupReason;
+};
+
+/** A handler registered with `env.registerCleanup`. */
+export type CleanupHandler = {
+  /** Short name used in the log when the handler fails. */
+  name: string;
+  /** Release what the plugin holds. Must be idempotent. */
+  run: (context: CleanupContext) => Promise<void> | void;
+};
+
+/** A readiness probe registered with `env.registerReadinessCheck`. */
+export type PluginReadinessCheck = {
+  /**
+   * Probe id, unique within the plugin (`"pool-connected"`). Operator-facing
+   * and stable: `/ready` lists the probe as `<pluginId>.<name>`.
+   */
+  name: string;
+  /** Sentence-case description of what the probe checks, shown next to it. */
+  label?: Text;
+  /** True if the instance must not take traffic until this probe is ok. */
+  critical?: boolean;
+  /**
+   * Return quickly (under 1s); cache a slow probe's last result and refresh in
+   * the background, as `/ready` is polled on a tight loop.
+   */
+  check: (context: {
+    /** Aborts when the probe exceeds its time budget. */
+    signal: AbortSignal;
+  }) => Promise<{ ok: boolean; message?: string }>;
 };
 
 export type BackendPluginRegistry = {
@@ -286,11 +333,28 @@ export type BackendPluginRegistry = {
    * `workerGroup` defaults to `user-cleanup`; only pass it to keep the name of
    * a subscription that predates the default.
    */
-  onUserDeleted: (
-    handler: (context: UserDeletedContext) => Promise<void>,
-    options?: { workerGroup?: string },
-  ) => void;
-  registerService: <S>(ref: ServiceRef<S>, impl: S) => void;
+  onUserDeleted: (args: {
+    handler: (context: UserDeletedContext) => Promise<void>;
+    /**
+     * The queue consumer group. Defaults to `user-cleanup`; only pass it to
+     * keep the name of a subscription that predates the default.
+     */
+    workerGroup?: string;
+  }) => void;
+  /** Provide a service other plugins can depend on through `ref`. */
+  registerService: <S>(args: { ref: ServiceRef<S>; impl: S }) => void;
+  /**
+   * Provide a service that is BOUND to each consuming plugin: `factory` runs
+   * once per consumer (with that plugin's metadata) and the consumer gets its
+   * own instance. Use it when the service must know WHO calls it (attribute or
+   * qualify what the caller registers, clean up when that plugin is removed),
+   * the way `coreServices.logger` and `coreServices.eventBus` are bound.
+   * Consumers depend on it exactly like a service from `registerService`.
+   */
+  registerServiceFactory: <S>(args: {
+    ref: ServiceRef<S>;
+    factory: (args: { consumer: PluginMetadata }) => S | Promise<S>;
+  }) => void;
   /**
    * Resolve a platform service registered by another plugin under `ref`,
    * using THIS plugin's identity as the consumer (for audit / scoped
@@ -313,10 +377,10 @@ export type BackendPluginRegistry = {
    * exists before any `init`, so methods that return a value work) or from
    * `init` (contributions made earlier are buffered and replayed).
    */
-  registerExtensionPoint: <T>(
-    ref: ExtensionPoint<T>,
-    create: ExtensionPointFactory<T>,
-  ) => void;
+  registerExtensionPoint: <T>(args: {
+    ref: ExtensionPoint<T>;
+    create: ExtensionPointFactory<T>;
+  }) => void;
   /**
    * The handle of an extension point, bound to THIS plugin. Call it from
    * `init` / `afterPluginsReady` (never from `register`). A contribution made
@@ -338,14 +402,13 @@ export type BackendPluginRegistry = {
    * across plugins, or `admin`-level rules; those win.
    */
   registerResource: <Levels extends ResourceLevels>(
-    resource: ResourceDefinition<Levels>,
-    options?: RegisterResourceOptions,
+    args: { resource: ResourceDefinition<Levels> } & RegisterResourceOptions,
   ) => ResourceRegistration;
   /**
    * Register the capabilities this plugin owns (built with
    * `defineCapabilities` in its `*-common` package). Every capability's
    * `pluginId` must equal this plugin's id. All loaded capabilities end up in
-   * one registry, readable through `pluginManager.getAllCapabilities()`.
+   * one registry, readable through `hostServices.pluginIntrospection`.
    */
   registerCapabilities: (capabilities: readonly CapabilityDefinition[]) => void;
   /**
@@ -361,23 +424,35 @@ export type BackendPluginRegistry = {
     TGet extends string,
     TUpdate extends string,
   >(
-    definition: SettingsDefinition<T, TGet, TUpdate>,
-    options?: RegisterSettingsOptions<T>,
+    args: {
+      definition: SettingsDefinition<T, TGet, TUpdate>;
+    } & RegisterSettingsOptions<T>,
   ) => void;
   /**
    * Registers an oRPC router and its contract for this plugin.
    * The contract is used for OpenAPI generation.
    */
   registerRouter: <C extends AnyContractRouter>(
-    router: Router<C, RpcContext>,
-    contract: C,
-    options?: RegisterRouterOptions,
+    args: {
+      router: Router<C, RpcContext>;
+      contract: C;
+    } & RegisterRouterOptions,
   ) => void;
   /**
-   * Register cleanup logic to be called when the plugin is deregistered.
-   * Multiple cleanup handlers can be registered; they run in LIFO order.
+   * Register cleanup logic to be called when the plugin is deregistered
+   * (uninstalled) and when the process shuts down. Multiple cleanup handlers
+   * can be registered; they run in LIFO order, each at most once. A throwing handler is logged under its
+   * `name` and never stops the others.
    */
-  registerCleanup: (cleanup: () => Promise<void>) => void;
+  registerCleanup: (cleanup: CleanupHandler) => void;
+  /**
+   * Contribute a readiness probe to the platform's `/ready` endpoint. The
+   * platform namespaces it as `<pluginId>.<name>`, passes an abort `signal`
+   * that fires when the probe exceeds its budget, and removes it when the
+   * plugin is uninstalled. Use it for preconditions that must hold before the
+   * instance takes traffic (a connection pool is up, a migration finished).
+   */
+  registerReadinessCheck: (check: PluginReadinessCheck) => void;
   /**
    * Register logic to run when the backend process shuts down gracefully
    * (SIGTERM / SIGINT, e.g. a rolling deploy).
@@ -398,34 +473,6 @@ export type BackendPluginRegistry = {
    * hook fast and idempotent.
    */
   registerShutdownHook: (hook: ShutdownHook) => void;
-  pluginManager: {
-    getAllAccessRules: () => { id: string; description?: string }[];
-    /**
-     * Every capability registered by the loaded plugins (the one registry the
-     * auth plugin reads to build roles and presets).
-     */
-    getAllCapabilities: () => CapabilityDefinition[];
-    /**
-     * Qualified ids of access rules an anonymous caller can actually use (rules
-     * required by at least one `public` procedure). Used to guard the role
-     * editor against granting inert permissions to the anonymous role.
-     */
-    getAnonymousUsableAccessRuleIds: () => string[];
-    /**
-     * Team-scopable resource kinds derived from the registered contracts (any
-     * procedure whose access rule carries `instanceAccess`). `createCapable` is
-     * true when a team can be granted the authority to create that type. Used
-     * by the teams admin UI.
-     */
-    getResourceKinds: () => {
-      resourceType: string;
-      label: string;
-      /** Plural of `label` ("Health checks"). */
-      labelPlural: string;
-      pluginId: string;
-      createCapable: boolean;
-    }[];
-  };
 };
 
 export type BackendPlugin = {
@@ -434,7 +481,14 @@ export type BackendPlugin = {
    * This should be imported from the plugin's common package.
    */
   metadata: PluginMetadata;
-  register: (env: BackendPluginRegistry) => void;
+  /**
+   * Declare the plugin: its init, services, extension points, access rules and
+   * routers. May be async (the loader awaits it before sorting plugins), so a
+   * plugin can load a lazily imported schema or read a file before declaring.
+   * Never contribute to another plugin's extension point from here: that is
+   * `init`'s job (see `registerInit`).
+   */
+  register: (env: BackendPluginRegistry) => void | Promise<void>;
 };
 
 export function createBackendPlugin(config: BackendPlugin): BackendPlugin {

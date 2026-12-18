@@ -20,6 +20,7 @@ general-to-specific dependency direction:
 |---------|------|
 | `@checkstack/satellite-common` | Leaf package: the wire protocol (`SatelliteToCoreMessageSchema` / `CoreToSatelliteMessageSchema`), the assignment schema, the management RPC contract, route and signal definitions, and shared constants (heartbeat interval, offline threshold, reconnect backoff). |
 | `@checkstack/satellite-backend` | Core-side: the management RPC router, the `SatelliteService` (persistence, token issuance/verification), the WebSocket handler, the config relay, the heartbeat monitor, and the reactive `satellite-connection` entity. |
+| `@checkstack/satellite-backend-api` | The contract other plugins' backends import: `satelliteCapabilityExtensionPoint`, `satelliteCheckBridgeExtensionPoint` and the handler, registry and bridge types. No implementation. |
 | `@checkstack/satellite` | The agent runtime: the `SatelliteClient` (connect/auth/heartbeat/reconnect), the scheduler, result buffering, the strategy loader, and the sandbox-policy cache. Runs in the remote satellite process. |
 | `@checkstack/satellite-frontend` | The admin UI: list, create, and token-rotation surfaces. |
 
@@ -209,6 +210,69 @@ Two cross-pod races are closed in durable state, not in memory:
 
 `heartbeat-monitor.it.test.ts` pins both races, the clean-disconnect case and
 the migration backfill against a real Postgres.
+
+## How the agent finds plugins
+
+The agent runs the same strategy and collector plugins as the core, through the
+same registry classes (`StrategyRegistry`, `CollectorRegistryStore` from
+`core/healthcheck-execution`), so ids are qualified and duplicates rejected the
+same way. It discovers a plugin from its `package.json`, never from its
+directory or package name:
+
+```json
+{
+  "name": "@acme/healthcheck-mainframe-backend",
+  "checkstack": {
+    "type": "backend",
+    "pluginId": "healthcheck-mainframe",
+    "satellite": true
+  }
+}
+```
+
+A package with `"satellite": true` in its `checkstack` block (the schema is
+`pluginCheckstackBlockSchema` in `core/common/src/plugin-metadata.ts`) is loaded
+by the agent; one without it is ignored. The rule lives in
+[`core/satellite/src/plugin-discovery.ts`](https://github.com/enyineer/checkstack/blob/main/core/satellite/src/plugin-discovery.ts)
+and is shared by the runtime loader and the image prune, so the Docker image
+keeps exactly the flagged packages and their dependencies.
+
+The loader scans the monorepo `plugins/` directory, the image's `/app/plugins`,
+and every directory listed in `CHECKSTACK_SATELLITE_PLUGIN_DIRS` (separated by the
+platform path delimiter, `:` on Linux and macOS):
+
+```bash
+CHECKSTACK_SATELLITE_PLUGIN_DIRS=/opt/checkstack/plugins:/srv/extra-plugins
+```
+
+### Capability kinds and payload versions
+
+Telemetry capabilities are routed by a wire `kind` qualified by the contributing
+plugin: `logstream.forward`, `metricstream.forward`, `tracestream.forward` and
+`telemetry.pull`. A handler declares a `payloadVersion` (1 or higher) and an
+optional `payloadSchema`. Inbound payloads carry an optional `version`: a payload
+newer than the handler's version is refused as a terminal rejection, an older one
+is passed with its `version` so the handler migrates it. See
+[Satellite telemetry](/checkstack/developer-guide/backend/satellite-telemetry/#payload-versions).
+
+The advertised capability `telemetry-pull` (stored on the satellite row) is a
+separate vocabulary from the wire kind `telemetry.pull`.
+
+### Protocol version
+
+`SATELLITE_PROTOCOL_VERSION` (from `@checkstack/satellite-common`) is announced in
+`authenticate` and `authenticated` as the optional `protocolVersion`. It is bumped
+only for a change older peers cannot ignore; a peer that omits it counts as the
+baseline (1). Core and agent are deployed independently, so each tolerates a
+different peer version.
+
+### The check bridge is single-owner
+
+`satelliteCheckBridgeExtensionPoint` accepts exactly one contributor
+(`healthcheck-backend`). A second plugin that contributes fails boot with an error
+naming both plugins. The internal cluster hooks (`satellite.testRunRequested`,
+`satellite.capabilityConfigChanged`) live in an internal module of
+`satellite-backend` and are not part of its public surface.
 
 ## Control messages
 

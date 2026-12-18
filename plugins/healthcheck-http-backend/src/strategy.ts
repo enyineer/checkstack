@@ -1,18 +1,12 @@
+import { z } from "zod";
 import { field } from "@checkstack/common";
 import {
-  HealthCheckStrategyBase,
-  HealthCheckRunForAggregation,
   Versioned,
-  VersionedAggregated,
-  aggregatedCounter,
-  mergeCounter,
-  z,
   configString,
+  configBoolean,
+  resolveOutboundCaIf,
+  withTrustCheckstackCertificates,
   secret,
-  type InferAggregatedResult,
-  type ConnectedClient,
-  type TransportTimings,
-  baseStrategyConfigSchema,
   createGuardedFetch,
   DEFAULT_EGRESS_DENY_CIDRS,
   resolveAndValidateHost,
@@ -25,11 +19,23 @@ import {
   migrationChain,
   TransportStageError,
   classifyTransportStage,
-  type StrategyTemplate,
 } from "@checkstack/backend-api";
+import {
+  HealthCheckStrategyBase,
+  HealthCheckRunForAggregation,
+  VersionedAggregated,
+  aggregatedCounter,
+  mergeCounter,
+  type InferAggregatedResult,
+  type ConnectedClient,
+  type TransportTimings,
+  baseStrategyConfigSchema,
+  type StrategyTemplate,
+} from "@checkstack/healthcheck-backend-api";
 import { extractErrorMessage, type TransportStageId } from "@checkstack/common";
 import { readBodyCapped } from "./body-reader";
 import { lookup as dnsLookup } from "node:dns/promises";
+import tls from "node:tls";
 import {
   healthResultString,
   healthResultSchema,
@@ -193,6 +199,12 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
       .optional()
       .describe("Password for the proxy, if it requires one")
       .meta({ title: "Proxy password" }),
+    trustCheckstackCertificates: configBoolean({})
+      .default(true)
+      .describe(
+        "Also trust the certificates added under Settings > Outbound network > Trusted certificates when verifying the target's certificate. The system root certificates stay trusted.",
+      )
+      .meta({ title: "Trust Checkstack's certificates" }),
   })
   .superRefine((data, ctx) => {
     if (data.proxyUrl !== undefined && data.proxyUrl.trim().length > 0) {
@@ -434,7 +446,7 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
   }
 
   config: Versioned<HttpHealthCheckConfig> = new Versioned({
-    version: 3, // v3 for createClient pattern with action params moved to RequestCollector
+    version: 4, // v4 adds trustCheckstackCertificates (v3: action params moved to RequestCollector)
     schema: httpHealthCheckConfigSchema,
     migrations: migrationChain<HttpConfigStored>({
       examples: [{ url: "https://example.com/health", method: "GET" }],
@@ -465,6 +477,14 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
           }
           return data;
         },
+      })
+      .step({
+        fromVersion: 3,
+        toVersion: 4,
+        description:
+          "Add trustCheckstackCertificates (enabled for existing checks)",
+        // IDEMPOTENT: an explicit choice is kept; only a missing field is set.
+        migrate: (data) => withTrustCheckstackCertificates(data),
       }),
   });
 
@@ -498,12 +518,11 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
   });
 
   mergeResult(
-    existing: HttpAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<HttpResultMetadata>,
+    { existing, run: newRun }: { existing: HttpAggregatedResult | undefined; run: HealthCheckRunForAggregation<HttpResultMetadata> },
   ): HttpAggregatedResult {
     const hasError = !!newRun.metadata?.error;
     return {
-      errorCount: mergeCounter(existing?.errorCount, hasError),
+      errorCount: mergeCounter({ existing: existing?.errorCount, increment: hasError }),
     };
   }
 
@@ -512,7 +531,7 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
    * All request parameters come from the collector (RequestCollector).
    */
   protected async connect(
-    validatedConfig: HttpHealthCheckConfig,
+    { config: validatedConfig }: { config: HttpHealthCheckConfig },
   ): Promise<ConnectedClient<HttpTransportClient>> {
     // Strategy-level auth: computed once from the validated config; merged
     // into every request unless the collector sets its own Authorization.
@@ -601,6 +620,26 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
           const dnsMs = Math.max(0, performance.now() - dnsStart);
           phase = "request";
           const isHttps = requestUrl.protocol === "https:";
+          // The trusted CA list (system roots + Checkstack's Trusted
+          // certificates) is read per request, never cached, so a certificate
+          // added in the UI applies without a restart. A TLS handshake that
+          // cannot complete still surfaces as a transport error.
+          const trustedCa = isHttps
+            ? await resolveOutboundCaIf({
+                trust: validatedConfig.trustCheckstackCertificates,
+              })
+            : undefined;
+          // Option off: pin the system roots explicitly so the process-wide
+          // fetch trust wrapper does not add the extra certificates.
+          let tlsOption: { tls?: { ca: string[] } } = {};
+          if (isHttps && trustedCa) {
+            tlsOption = { tls: { ca: trustedCa } };
+          } else if (
+            isHttps &&
+            validatedConfig.trustCheckstackCertificates === false
+          ) {
+            tlsOption = { tls: { ca: [...tls.rootCertificates] } };
+          }
           const port =
             requestUrl.port === ""
               ? isHttps
@@ -642,6 +681,7 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
               tls: isHttps,
               servername: requestUrl.hostname,
               timeoutMs,
+              ...(trustedCa ? { ca: trustedCa } : {}),
             })
               .then((probed) => {
                 connectSamples.set(originKey, {
@@ -690,6 +730,7 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
             body: request.body,
             signal: controller.signal,
             ...proxyOption,
+            ...tlsOption,
           });
           const ttfbMs = Math.max(0, performance.now() - fetchStart);
           phase = "response";
@@ -761,7 +802,7 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
     return {
       client,
       timings,
-      close: () => {
+      close: async () => {
         // HTTP is stateless, nothing to close
       },
     };

@@ -26,7 +26,7 @@ import { reportCaughtError } from "../caught-errors";
  * under the same ids, and must get components that load its new code.
  */
 
-interface PluginErrorBoundaryProps {
+export interface PluginErrorBoundaryProps {
   /** Human-readable contribution id, used in the console error + fallback. */
   label: string;
   fallback?: React.ReactNode;
@@ -63,7 +63,13 @@ interface PluginErrorBoundaryState {
   hasError: boolean;
 }
 
-class PluginErrorBoundary extends React.Component<
+/**
+ * Error boundary around ONE plugin contribution. Lazy contributions get it
+ * from {@link getLazyContribution}; eager slot components get it from
+ * `ExtensionComponent`, so a filler that throws is contained to its own spot
+ * and never unmounts the slot, its siblings or the host.
+ */
+export class PluginErrorBoundary extends React.Component<
   PluginErrorBoundaryProps,
   PluginErrorBoundaryState
 > {

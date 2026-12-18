@@ -3,43 +3,34 @@ import {
   cn,
   DynamicIcon,
   usePerformance,
-  type LucideIconName,
+  type PluginIcon,
 } from "@checkstack/ui";
 
 export interface ProviderCardProps {
   /** Icon name from the provider definition; falls back to a webhook glyph. */
-  icon: string | undefined;
+  icon: PluginIcon | undefined;
   displayName: string;
   description?: string;
-  /** Whether the provider exposes a connection schema (is configurable). */
-  actionable: boolean;
 }
 
 /**
  * A single integration provider tile on the landing grid (Porcelain: a flat,
- * opaque card with a 1px border). Configurable providers show a "Manage
- * connections" affordance and a stronger border on hover; providers without a
- * connection schema sit on the inset surface with a muted "No connections"
- * note, so they read as inert without fading the whole tile.
+ * opaque card with a 1px border). Every provider is configurable, so the tile
+ * shows a "Manage connections" affordance and a stronger border on hover.
  */
 export const ProviderCard = ({
   icon,
   displayName,
   description,
-  actionable,
 }: ProviderCardProps) => {
   const { isLowPower } = usePerformance();
-  // `icon` is a free-form string from the provider schema; bridge it to the
-  // DynamicIcon name union the same way the rest of the integration UI does.
-  const iconName = (icon as LucideIconName) ?? "Webhook";
+  const iconName: PluginIcon = icon ?? "Webhook";
 
   return (
     <div
       className={cn(
         "flex h-full flex-col rounded-lg border border-border p-[var(--d-pad)]",
-        actionable
-          ? "bg-card group-hover:border-border-strong"
-          : "bg-surface-inset",
+        "bg-card group-hover:border-border-strong",
         !isLowPower && "transition-colors",
       )}
     >
@@ -60,14 +51,8 @@ export const ProviderCard = ({
       </div>
 
       <div className="mt-auto flex items-center justify-between gap-2 pt-4 text-xs">
-        {actionable ? (
-          <>
-            <span className="font-medium text-link">Manage connections</span>
-            <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
-          </>
-        ) : (
-          <span className="text-muted-foreground">No connections</span>
-        )}
+        <span className="font-medium text-link">Manage connections</span>
+        <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
       </div>
     </div>
   );

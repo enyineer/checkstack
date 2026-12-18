@@ -1,3 +1,4 @@
+import type { AfterPluginsReadyContext } from "@checkstack/backend-api";
 /**
  * Trigger fan-in for the automation dispatch engine.
  *
@@ -13,12 +14,7 @@ import type {
   AutomationMode,
   Trigger,
 } from "@checkstack/automation-common";
-import type {
-  Hook,
-  HookEventMeta,
-  HookSubscribeOptions,
-  Logger,
-} from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
 import {
   SYSTEM_ACTOR,
   extractErrorMessage,
@@ -26,7 +22,7 @@ import {
 } from "@checkstack/common";
 
 import type { AutomationStore } from "../automation-store";
-import type { RegisteredTrigger } from "../action-types";
+import type { RegisteredTrigger } from "@checkstack/automation-backend-api";
 import { evaluate, parseCondition } from "@checkstack/template-engine";
 
 import { dispatchTrigger, resumeRun } from "./engine";
@@ -63,11 +59,7 @@ export interface TriggerSubscriptions {
  * call returns a sync `HookUnsubscribe` (an async function), not a
  * Promise<HookUnsubscribe>.
  */
-export type OnHookFn = <T>(
-  hook: Hook<T>,
-  listener: (payload: T, meta?: HookEventMeta) => Promise<void>,
-  options?: HookSubscribeOptions,
-) => () => Promise<void>;
+export type OnHookFn = AfterPluginsReadyContext["onHook"];
 
 export interface SetupTriggerSubscriptionsArgs {
   deps: DispatchDeps;
@@ -119,9 +111,9 @@ export async function setupTriggerSubscriptions(
 
   for (const trigger of triggers) {
     if (trigger.hook) {
-      const teardown = args.onHook(
-        trigger.hook,
-        async (payload, meta) => {
+      const teardown = args.onHook({
+        hook: trigger.hook,
+        listener: async (payload, meta) => {
           if (!isPayloadRecord(payload)) {
             args.logger.warn(
               `Trigger ${trigger.qualifiedId} received a non-object payload; skipping firing.`,
@@ -134,15 +126,14 @@ export async function setupTriggerSubscriptions(
             qualifiedEventId: trigger.qualifiedId,
             triggerPayload: payload,
             actor: meta?.actor ?? SYSTEM_ACTOR,
-            contextKey:
-              (trigger.contextKey?.(payload) ?? null),
+            contextKey: (await trigger.contextKey?.({ payload })) ?? null,
           });
         },
-        {
+        options: {
           mode: "work-queue",
           workerGroup: `automation-trigger-${trigger.qualifiedId}`,
         },
-      );
+      });
       teardowns.push(teardown);
       continue;
     }
@@ -196,7 +187,7 @@ export async function setupTriggerSubscriptions(
                 // schedule with no acting caller — the system is the actor.
                 actor: SYSTEM_ACTOR,
                 contextKey:
-                  trigger.contextKey?.(payload) ?? null,
+                  (await trigger.contextKey?.({ payload })) ?? null,
               });
             },
             logger: args.logger,
@@ -227,19 +218,19 @@ export async function setupTriggerSubscriptions(
  * Returns undefined (skip the firing) when the projection throws - a broken
  * projection must not start a run on a half-built payload.
  */
-function projectTriggerPayload({
+async function projectTriggerPayload({
   input,
   registered,
 }: {
   input: MaybeStartRunArgs;
   registered: ReturnType<DispatchDeps["registries"]["triggers"]["getTrigger"]>;
-}): MaybeStartRunArgs | undefined {
+}): Promise<MaybeStartRunArgs | undefined> {
   if (!registered?.projectPayload) return input;
   try {
-    const projected = registered.projectPayload(
-      input.triggerPayload,
-      input.trigger.config,
-    );
+    const projected = await registered.projectPayload({
+      payload: input.triggerPayload,
+      config: input.trigger.config,
+    });
     return { ...input, triggerPayload: projected as Record<string, unknown> };
   } catch (error) {
     input.deps.logger.warn(
@@ -542,10 +533,10 @@ async function maybeStartRun(rawInput: MaybeStartRunArgs): Promise<void> {
   if (!registered?.outcome && registered?.evaluateConfig) {
     let pass: boolean;
     try {
-      pass = registered.evaluateConfig(
-        input.triggerPayload,
-        input.trigger.config,
-      );
+      pass = await registered.evaluateConfig({
+        payload: input.triggerPayload,
+        config: input.trigger.config,
+      });
     } catch (error) {
       input.deps.logger.warn(
         `Trigger config gate threw; skipping firing: ${extractErrorMessage(error)}`,
@@ -558,7 +549,7 @@ async function maybeStartRun(rawInput: MaybeStartRunArgs): Promise<void> {
   // Per-automation payload projection: everything downstream (filter,
   // window, dwell, conditions, the run's `trigger.payload`) sees the
   // projected payload.
-  const args = projectTriggerPayload({ input, registered });
+  const args = await projectTriggerPayload({ input, registered });
   if (!args) return;
 
   // Trigger-level filter gates BOTH the immediate run and arming a dwell.

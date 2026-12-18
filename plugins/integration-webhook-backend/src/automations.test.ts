@@ -104,7 +104,7 @@ const baseConfig = {
 
 describe("webhookDeliveryArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = webhookDeliveryArtifactType.schema.safeParse({
+    const ok = webhookDeliveryArtifactType.schema.safeValidate({
       url: "https://example.com/hook",
       status: 200,
       responseBody: "{}",
@@ -113,7 +113,7 @@ describe("webhookDeliveryArtifactType", () => {
   });
 
   it("rejects when status is missing", () => {
-    const bad = webhookDeliveryArtifactType.schema.safeParse({
+    const bad = webhookDeliveryArtifactType.schema.safeValidate({
       url: "https://example.com/hook",
       responseBody: "{}",
     });

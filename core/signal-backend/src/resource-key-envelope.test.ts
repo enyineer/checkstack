@@ -34,7 +34,7 @@ const THROWING = createSignal({
 function createService() {
   const sent: Array<{ resourceKey?: string; signalId: string }> = [];
   const eventBus = {
-    emit: async (_hook: unknown, message: unknown) => {
+    emit: async ({ payload: message }: { hook: unknown; payload: unknown }) => {
       sent.push(message as { resourceKey?: string; signalId: string });
     },
   } as unknown as EventBus;
@@ -58,20 +58,27 @@ function createService() {
 describe("signal envelope resourceKey", () => {
   it("carries the resource id of a scoped signal", async () => {
     const { service, sent } = createService();
-    await service.broadcast(SCOPED, { streamId: "stream-1" });
+    await service.broadcast({
+      signal: SCOPED,
+      payload: { streamId: "stream-1" },
+    });
     expect(sent[0]?.resourceKey).toBe("stream-1");
   });
 
   it("omits it for a signal that chose plugin-wide scope", async () => {
     const { service, sent } = createService();
-    await service.broadcast(PLUGIN_WIDE, { total: 4 });
+    await service.broadcast({ signal: PLUGIN_WIDE, payload: { total: 4 } });
     expect(sent[0]).toBeDefined();
     expect("resourceKey" in (sent[0] ?? {})).toBe(false);
   });
 
   it("also carries it on a message sent to one user", async () => {
     const { service, sent } = createService();
-    await service.sendToUser(SCOPED, "user-1", { streamId: "stream-2" });
+    await service.sendToUser({
+      signal: SCOPED,
+      userId: "user-1",
+      payload: { streamId: "stream-2" },
+    });
     const wrapped = sent[0] as unknown as {
       message: { resourceKey?: string };
     };
@@ -80,14 +87,17 @@ describe("signal envelope resourceKey", () => {
 
   it("degrades to plugin-wide (and still sends) when the extractor throws", async () => {
     const { service, sent } = createService();
-    await service.broadcast(THROWING, { streamId: "stream-3" });
+    await service.broadcast({
+      signal: THROWING,
+      payload: { streamId: "stream-3" },
+    });
     expect(sent).toHaveLength(1);
     expect("resourceKey" in (sent[0] ?? {})).toBe(false);
   });
 
   it("degrades to plugin-wide when the extractor yields an empty id", async () => {
     const { service, sent } = createService();
-    await service.broadcast(SCOPED, { streamId: "" });
+    await service.broadcast({ signal: SCOPED, payload: { streamId: "" } });
     expect("resourceKey" in (sent[0] ?? {})).toBe(false);
   });
 });

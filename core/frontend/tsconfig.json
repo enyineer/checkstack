@@ -11,9 +11,6 @@
   ],
   "references": [
     {
-      "path": "../announcement-frontend"
-    },
-    {
       "path": "../auth-frontend"
     },
     {

@@ -1,3 +1,4 @@
+import { resolveText } from "@checkstack/common";
 import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -297,12 +298,18 @@ async function deliverRow({
 
   const triggerEvent = problemTriggerEventOf({ eventType: row.eventType });
   if (emitTrigger && triggerEvent) {
+    // The trigger payload carries the key at the kind's CURRENT version.
+    const key = registered
+      ? await registered.kind
+          .readKey({ version: snapshot.keyVersion, data: snapshot.key })
+          .catch(() => snapshot.key)
+      : snapshot.key;
     await emitTrigger({
       event: triggerEvent,
       payload: buildProblemTriggerPayload({
         event: triggerEvent,
-        problem: snapshot,
-        kindLabel: registered?.kind.label ?? problem.kindId,
+        problem: { ...snapshot, key },
+        kindLabel: registered ? resolveText(registered.kind.label) : problem.kindId,
         note: event?.note ?? null,
       }),
     });

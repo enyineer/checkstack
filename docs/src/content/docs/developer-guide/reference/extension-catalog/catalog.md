@@ -7,7 +7,7 @@ Slots and extension points owned by `@checkstack/catalog-common`. This page is g
 
 ## Frontend slots
 
-### `plugin.catalog.browse-data-boundary`
+### `catalog.browse-data-boundary`
 
 Optional platform contract for eliminating the catalog browse view's per-row N+1 fetches WITHOUT coupling catalog to any data provider.
 
@@ -35,7 +35,7 @@ createSlotExtension(CatalogBrowseDataBoundarySlot, {
 });
 ```
 
-### `plugin.catalog.browse-health`
+### `catalog.browse-health`
 
 Optional platform contract for surfacing bulk system-health data inline on the catalog browse view WITHOUT coupling catalog to any health provider.
 
@@ -65,7 +65,37 @@ createSlotExtension(CatalogBrowseHealthSlot, {
 });
 ```
 
-### `plugin.catalog.system-actions`
+### `catalog.group-row`
+
+A per-row cell of the groups table.
+
+- Export: `CatalogGroupRowSlot` from `@checkstack/catalog-common`
+- Defined in: `core/catalog-common/src/slots.ts`
+- Context: `{ groupId: string; groupName: string; /** Every group id currently visible in the table (stable between renders). */ visibleGroupIds: string[]; }`
+
+Context:
+
+```ts
+groupId: string;
+groupName: string;
+/** Every group id currently visible in the table (stable between renders). */
+visibleGroupIds: string[];
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { CatalogGroupRowSlot } from "@checkstack/catalog-common";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(CatalogGroupRowSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: the context type above
+});
+```
+
+### `catalog.system-actions`
 
 Slot for adding actions to the catalog system configuration page. Extensions receive the system ID and name.
 
@@ -95,7 +125,7 @@ createSlotExtension(CatalogSystemActionsSlot, {
 });
 ```
 
-### `plugin.catalog.system-actions-menu`
+### `catalog.system-actions-menu`
 
 Header overflow actions and banner primary candidates ("Declare incident", "Open INC-208", "Add health check", ...). Headless: the page renders the menu from the metadata, the component is not mounted.
 
@@ -110,13 +140,13 @@ Context:
 system: System;
 ```
 
-Metadata (`SystemActionMetadata`):
+Metadata (`SystemActionMetadata`, extends SlotOrdering):
 
 ```ts
 /** "menu" = header overflow item; "primary" = banner primary candidate. */
 placement: "menu" | "primary";
-/** Higher wins for primary; ascending order for menu items. */
-priority: number;
+/** `placement: "primary"` only: which candidate the banner shows when several are visible. The HIGHEST `precedence` wins (default 0). Menu items sort by `order` (ascending, inside their group). */
+precedence?: number;
 group?: "respond" | "monitor" | "manage" | "danger";
 useAction: (input: { system: System; situation: SystemSituation | undefined; }) => SystemActionState;
 ```
@@ -135,7 +165,7 @@ createSlotExtension(SystemActionsSlot, {
 });
 ```
 
-### `plugin.catalog.system-bulk-actions`
+### `catalog.system-bulk-actions`
 
 Slot for adding BULK actions to the catalog systems management list, rendered in the multi-select action bar. Extensions receive the currently-selected systems and an `onDone` callback to clear the selection after a successful bulk operation. Mirrors `CatalogSystemActionsSlot` but for many systems at once (e.g. "Scope selected systems to a team"). Catalog gains no dependency on the filler.
 
@@ -163,7 +193,7 @@ createSlotExtension(CatalogSystemBulkActionsSlot, {
 });
 ```
 
-### `plugin.catalog.system-overview-cards`
+### `catalog.system-overview-cards`
 
 Overview summary cards (heartbeat strips, SLO rulers, compact open-incident lists). A card renders nothing when it has nothing to say.
 
@@ -183,7 +213,7 @@ tabHref: string;
 onLoadingChange: (sourceId: string, loading: boolean) => void;
 ```
 
-Metadata (`SystemOverviewCardMetadata`):
+Metadata (`SystemOverviewCardMetadata`, extends SlotOrdering):
 
 ```ts
 /** The tab the card summarises (its header links there). */
@@ -208,27 +238,20 @@ createSlotExtension(SystemOverviewCardsSlot, {
 });
 ```
 
-### `plugin.catalog.system-rail-sections`
+### `catalog.system-rail-sections`
 
 Extra right-rail sections (e.g. a future on-call integration).
 
 - Export: `SystemRailSectionsSlot` from `@checkstack/catalog-common`
 - Defined in: `core/catalog-common/src/system-tabs.ts`
 - Context: `{ system: System; situation: SystemSituation | undefined }`
-- Metadata: `{ order: number; title: string }`
+- Metadata: `SlotOrdering & { order: number; title: Text }`
 
 Context:
 
 ```ts
 system: System;
 situation: SystemSituation | undefined;
-```
-
-Metadata:
-
-```ts
-order: number;
-title: string;
 ```
 
 Usage:
@@ -241,18 +264,18 @@ import { SystemRailSectionsSlot } from "@checkstack/catalog-common";
 createSlotExtension(SystemRailSectionsSlot, {
   id: "<your-plugin>.<what-it-adds>",
   component: MyComponent, // props: { system: System; situation: SystemSituation | undefined }
-  metadata: { /* { order: number; title: string } */ },
+  metadata: { /* SlotOrdering & { order: number; title: Text } */ },
 });
 ```
 
-### `plugin.catalog.system-settings-sections`
+### `catalog.system-settings-sections`
 
 Sections of the hub's Settings tab (ownership and access, assistant memory, notification follows, GitOps provenance, ...).
 
 - Export: `SystemSettingsSectionsSlot` from `@checkstack/catalog-common`
 - Defined in: `core/catalog-common/src/system-tabs.ts`
 - Context: `SystemSettingsSectionContext`
-- Metadata: `{ order: number; title: string; readGate?: Gate }`
+- Metadata: `SlotOrdering & { order: number; title: Text; readGate?: Gate }`
 
 Context (`SystemSettingsSectionContext`):
 
@@ -260,14 +283,6 @@ Context (`SystemSettingsSectionContext`):
 system: System;
 canManageSystem: boolean;
 isGitOpsLocked: boolean;
-```
-
-Metadata:
-
-```ts
-order: number;
-title: string;
-readGate?: Gate;
 ```
 
 Usage:
@@ -280,11 +295,11 @@ import { SystemSettingsSectionsSlot } from "@checkstack/catalog-common";
 createSlotExtension(SystemSettingsSectionsSlot, {
   id: "<your-plugin>.<what-it-adds>",
   component: MyComponent, // props: SystemSettingsSectionContext
-  metadata: { /* { order: number; title: string; readGate?: Gate } */ },
+  metadata: { /* the metadata type above */ },
 });
 ```
 
-### `plugin.catalog.system-state-badges`
+### `catalog.system-state-badges`
 
 Slot for displaying system state badges. Plugins use this to contribute state indicators (e.g., health status, maintenance status). Extensions receive the system and should render badge components.
 
@@ -313,7 +328,7 @@ createSlotExtension(SystemStateBadgesSlot, {
 });
 ```
 
-### `plugin.catalog.system-tab-sections`
+### `catalog.system-tab-sections`
 
 A section a second plugin adds to another plugin's (or a container) tab.
 
@@ -333,13 +348,13 @@ canManageSystem: boolean;
 subPath: string | null;
 ```
 
-Metadata (`SystemTabSectionMetadata`):
+Metadata (`SystemTabSectionMetadata`, extends SlotOrdering):
 
 ```ts
 /** The tab the section renders in (a well-known id or another plugin's). */
 tabId: SystemTabId;
 order: number;
-title?: string;
+title?: Text;
 readGate?: Gate;
 /** Same contract as `useTabState`; counts are summed into the tab badge. */
 useSectionState: (input: SystemTabStateInput) => SystemTabState;
@@ -359,7 +374,7 @@ createSlotExtension(SystemTabSectionsSlot, {
 });
 ```
 
-### `plugin.catalog.system-tabs`
+### `catalog.system-tabs`
 
 One tab of the system hub: the component is the tab body.
 

@@ -128,6 +128,7 @@ export function createRunStore(
           triggerId: input.triggerId,
           triggerEventId: input.triggerEventId,
           triggerPayload: input.triggerPayload,
+          triggerPayloadVersion: input.triggerPayloadVersion ?? 1,
           contextKey: input.contextKey,
           subject: input.subject ?? { systems: [] },
           status: "running",

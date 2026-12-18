@@ -8,17 +8,16 @@ import { z } from "zod";
  */
 
 /**
- * WHERE a script lives. The available SDK symbols + the test runner differ per
- * value, so the model must name the context before it asks for symbols or runs
- * a draft. The enum carries all four contexts from day one so the wire contract
- * never has to widen (OQ-1).
+ * WHERE a script lives, as an OPEN id contributed through the ai-owned
+ * script-context extension point (`aiScriptContextExtensionPoint` in
+ * `@checkstack/ai-backend-api`). The available SDK symbols + the test runner
+ * differ per context, so the model must name the context before it asks for
+ * symbols or runs a draft. The platform ships no list: the health-check plugin
+ * contributes `healthcheck-script` / `healthcheck-shell`, the automation plugin
+ * `automation-action-script` / `automation-action-shell`, and a third party
+ * contributes its own.
  */
-export const ScriptContextKindSchema = z.enum([
-  "healthcheck-script", // inline TS health-check collector
-  "healthcheck-shell", // shell health-check collector
-  "automation-action-script", // run_script automation action (TS)
-  "automation-action-shell", // run_shell automation action
-]);
+export const ScriptContextKindSchema = z.string().min(1).max(100);
 export type ScriptContextKind = z.infer<typeof ScriptContextKindSchema>;
 
 /**

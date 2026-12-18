@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { createSlot } from "@checkstack/frontend-api";
+import type { Text } from "@checkstack/common";
 
 /**
  * Contract of the health check editor's plugin-contributed sections. Owned by
@@ -30,7 +31,7 @@ export interface EditorSavePart {
   /** Stable id, e.g. `"anomaly.defaults"` (one registration per id). */
   id: string;
   /** Shown in the save result list, e.g. "Anomaly defaults". */
-  label: string;
+  label: Text;
   /** Whether the part holds unsaved changes. */
   dirty: boolean;
   /**
@@ -107,7 +108,7 @@ export function useEditorPartRegistration({
 }: {
   registerPart: RegisterEditorPart;
   id: string;
-  label: string;
+  label: Text;
   dirty: boolean;
   save: EditorSavePart["save"];
 }): void {

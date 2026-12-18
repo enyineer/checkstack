@@ -1,7 +1,9 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import {
+  adminPersona,
   cleanup,
+  expectNoDuplicateActions,
   mockApi,
   provideApi,
   renderPlugin,
@@ -53,6 +55,19 @@ describe("InstalledPluginsPage reads", () => {
       apis: [mockApi(PluginManagerApi, { list: async () => ({ plugins: [] }) })],
     });
     expect(await view.findByText(EMPTY_TEXT)).toBeTruthy();
+  });
+
+  it("offers Install plugin once (the empty state owns it, the header does not repeat it)", async () => {
+    const view = await renderPlugin({
+      ui: <InstalledPluginsPage />,
+      overrides: [signedOutSession],
+      as: adminPersona(),
+      apis: [mockApi(PluginManagerApi, { list: async () => ({ plugins: [] }) })],
+    });
+    await view.findByText(EMPTY_TEXT);
+    expect(view.getAllByRole("link", { name: /Install plugin/ })).toHaveLength(1);
+    expect(view.getByRole("link", { name: /Events/ })).toBeTruthy();
+    expectNoDuplicateActions(view.container);
   });
 
   it("never lists or calls for a caller without the read rule", async () => {

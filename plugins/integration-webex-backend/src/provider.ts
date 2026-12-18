@@ -154,16 +154,16 @@ export const webexProvider: IntegrationProvider<WebexConnectionConfig> = {
     return result.rooms.map((room) => ({ value: room.id, label: room.title }));
   },
 
-  async testConnection(config): Promise<TestConnectionResult> {
+  async testConnection({ config }): Promise<TestConnectionResult> {
     try {
       const parsedConfig = WebexConnectionSchema.parse(config);
       const result = await testWebexConnection(parsedConfig.botToken);
       return result.success
-        ? { success: true, message: `Connected as bot: ${result.botName}` }
-        : { success: false, message: `Connection failed: ${result.error}` };
+        ? { ok: true, message: `Connected as bot: ${result.botName}` }
+        : { ok: false, message: `Connection failed: ${result.error}` };
     } catch (error) {
       return {
-        success: false,
+        ok: false,
         message: `Validation failed: ${extractErrorMessage(error, "Invalid configuration")}`,
       };
     }

@@ -7,4 +7,4 @@ import type { IncidentWithSystems } from "./schemas";
  */
 export const IncidentDetailsSlot = createSlot<{
   incident: IncidentWithSystems;
-}>("plugin.incident.details");
+}>("incident.details");

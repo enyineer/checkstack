@@ -20,6 +20,7 @@ Protocols with no container (HTTP, TCP, TLS, webhooks, gRPC, RCON) use in-proces
 |---------|-------|-----------|-------------------------|
 | `mysql` | `mysql:8.4` | 25306 | user `ituser`, database `checkstack_it` |
 | `postgres` | `postgres:16-alpine` | 25432 | user `ituser`, database `checkstack_it` |
+| `minio` | MinIO server (test fixture only, never shipped) | 25900 (S3 API), 25901 (console) | access key `it-minio-access`, bucket `checkstack-it` |
 | `redis` | `redis:7-alpine` | 25379 | ACL users `default` (full) and `itreader` (read-only) |
 | `ssh` | `linuxserver/openssh-server` | 25022 | user `ituser`, password or key from `test-fixtures/it/ssh/` |
 | `dns` | `coredns/coredns` | 25053 (udp+tcp) | zone `it.test` with A, AAAA, CNAME, MX, TXT records |
@@ -29,6 +30,7 @@ Protocols with no container (HTTP, TCP, TLS, webhooks, gRPC, RCON) use in-proces
 | `ldap` | `osixia/openldap` | 25389 | base `dc=checkstack,dc=test`, users `alice` and `bob`, groups `admins` and `operators` |
 | `keycloak` | `keycloak` (dev mode) | 25081 (+25090 management) | realm `checkstack-it`, SAML client `checkstack-it-sp`, users `alice` and `bob` |
 | `jenkins` | `jenkins/jenkins:lts-jdk21` | 25082 | user `admin` with a fixed API token, job `it-freestyle`, offline node `it-offline-agent` |
+| `asterisk` | `andrius/asterisk` | 25060 (SIP udp+tcp), 25088 (ARI), 25100-25119 (RTP udp) | PJSIP users `alice` (digest, password `alice-pass`), `bob` (no auth), `carol` (SIP INFO DTMF); scenario chosen by dialed prefix, see `test-fixtures/it/asterisk/extensions.conf` |
 
 Keycloak and Jenkins run with a capped JVM heap; the whole stack needs roughly 3 GB of Docker memory. The first start pulls the images and takes a few minutes; later starts take about a minute, dominated by Keycloak and Jenkins.
 
@@ -96,6 +98,7 @@ All helpers are exported from `@checkstack/test-utils-backend` (source in `core/
 ```ts
 itServices.mysql      // { host, port, user, password, rootPassword, database, url }
 itServices.postgres   // { host, port, user, password, database, url }
+itServices.minio      // { url, region, bucket, accessKeyId, secretAccessKey }
 itServices.redis      // { host, port, user, password, readerUser, readerPassword, url, readerUrl }
 itServices.ssh        // { host, port, passwordUser, password, keyUser, keyPath, rsaKeyPath }
 itServices.dns        // { host, port, zone, records: { a, aaaa, cname, mx, txt, missing } }
@@ -105,6 +108,7 @@ itServices.gotify     // { host, port, url, adminUser, adminPassword }
 itServices.ldap       // { host, port, url, baseDn, adminDn, adminPassword, usersDn, groupsDn, users, groups }
 itServices.keycloak   // { host, port, managementPort, url, realm, samlClientId, samlDescriptorUrl, adminUser, adminPassword, users }
 itServices.jenkins    // { host, port, url, user, apiToken, password, freestyleJob, offlineNode }
+itServices.asterisk   // { host, port, ariPort, ariUrl, ariUser, ariPassword, rtpPortMin, rtpPortMax, users }
 ```
 
 ## Environment variables
@@ -114,7 +118,7 @@ itServices.jenkins    // { host, port, url, user, apiToken, password, freestyleJ
 | `CHECKSTACK_IT=1` | Turns on the integration lane (required for every `*.it.test.ts` gate). |
 | `CHECKSTACK_IT_PROTOCOLS=1` | Turns on `describeItService` suites. Without it the plain `integration` job skips them, because that job has none of these services. |
 | `CHECKSTACK_IT_SKIP_SERVICES` | Comma separated service names to skip, for example `keycloak,jenkins` on a small machine. Unknown names throw. |
-| `CHECKSTACK_IT_<SERVICE>_HOST`, `CHECKSTACK_IT_<SERVICE>_PORT` | Override one service's host or port (`MYSQL`, `POSTGRES`, `REDIS`, `SSH`, `DNS`, `SNMP`, `MAILPIT`, `GOTIFY`, `LDAP`, `KEYCLOAK`, `JENKINS`). Mailpit's API port is `CHECKSTACK_IT_MAILPIT_API_PORT`, Keycloak's management port `CHECKSTACK_IT_KEYCLOAK_MANAGEMENT_PORT`. |
+| `CHECKSTACK_IT_<SERVICE>_HOST`, `CHECKSTACK_IT_<SERVICE>_PORT` | Override one service's host or port (`MYSQL`, `POSTGRES`, `REDIS`, `SSH`, `DNS`, `SNMP`, `MAILPIT`, `GOTIFY`, `LDAP`, `KEYCLOAK`, `JENKINS`, `ASTERISK`). Mailpit's API port is `CHECKSTACK_IT_MAILPIT_API_PORT`, Keycloak's management port `CHECKSTACK_IT_KEYCLOAK_MANAGEMENT_PORT`. |
 | `CHECKSTACK_IT_SSH_KEY_PATH`, `CHECKSTACK_IT_SSH_RSA_KEY_PATH` | Override the SSH private key files. |
 
 ## In-process servers

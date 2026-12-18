@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { MaintenanceWithSystems } from "@checkstack/maintenance-common";
-import type { SystemAccessResolver } from "@checkstack/triage-backend";
+import type { SystemAccessResolver } from "@checkstack/triage-backend-api";
 import {
   createMaintenanceTaskSource,
   createMaintenanceTriageSource,
@@ -39,7 +39,7 @@ describe("deriveMaintenanceTriageDrafts", () => {
       systemId: "sys-1",
       dedupeKey: "m-1",
       gateResourceId: "m-1",
-      kind: "maintenance",
+      kind: "maintenance.maintenance",
       severity: "info",
       status: "maintenance",
       title: "DB upgrade",
@@ -53,7 +53,7 @@ describe("deriveMaintenanceTriageDrafts", () => {
         getActiveMaintenancesBySystem: async () => ({ s: [maintenance({})] }),
       },
     });
-    expect(source.kind.id).toBe("maintenance");
+    expect(source.kinds[0].id).toBe("maintenance.maintenance");
     expect(await source.readAll()).toHaveLength(1);
   });
 });
@@ -88,7 +88,7 @@ describe("deriveMaintenanceSoonTasks", () => {
       ["later", "sys-1"],
     ]);
     expect(tasks[0]).toMatchObject({
-      kind: "maintenance_soon",
+      kind: "maintenance.soon",
       dueAt: "2026-06-01T13:00:00.000Z",
       detail: "Affects 2 systems",
     });
@@ -206,7 +206,7 @@ describe("upcoming maintenance for readers", () => {
       now: NOW,
     });
     expect(tasks.map((t) => [t.localId, t.kind, t.detail])).toEqual([
-      ["upcoming:w-2", "maintenance_upcoming", "Affects 2 systems"],
+      ["upcoming:w-2", "maintenance.upcoming", "Affects 2 systems"],
     ]);
   });
 

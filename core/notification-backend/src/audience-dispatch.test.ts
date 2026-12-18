@@ -1,18 +1,18 @@
+import { type NotificationAudienceEvent, type NotificationAudienceSink } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import { deliverToAudienceSinksOnce, type AudienceDispatchClaims } from "./audience-dispatch";
-import type { NotificationAudienceEvent, NotificationAudienceSink } from "./audience";
 
 /** Claims shared like the Postgres table: one set for every "pod". */
 function sharedClaims(): Pick<AudienceDispatchClaims, "claim" | "release"> {
   const seen = new Set<string>();
   const keyOf = ({
-    resourceType,
+    sinkId,
     idempotencyKey,
   }: {
-    resourceType: string;
+    sinkId: string;
     idempotencyKey: string;
-  }) => `${resourceType}|${idempotencyKey}`;
+  }) => `${sinkId}|${idempotencyKey}`;
   return {
     claim: async (args) => {
       const key = keyOf(args);
@@ -32,8 +32,9 @@ function recordingSink(
   const events: NotificationAudienceEvent[] = [];
   return {
     events,
+    id: `test.${resourceType}`,
     resourceType,
-    deliver: async (event) => {
+    deliver: async ({ event }) => {
       events.push(event);
     },
   };
@@ -83,8 +84,9 @@ describe("deliverToAudienceSinksOnce", () => {
     const events: NotificationAudienceEvent[] = [];
     let fail = true;
     const sink: NotificationAudienceSink = {
+      id: "test.catalog.system",
       resourceType: "catalog.system",
-      deliver: async (sinkEvent) => {
+      deliver: async ({ event: sinkEvent }) => {
         if (fail) throw new Error("smtp down");
         events.push(sinkEvent);
       },
@@ -100,7 +102,7 @@ describe("deliverToAudienceSinksOnce", () => {
     expect(first.delivered).toBe(true);
     // The failed sink is REPORTED (its claim was released) so the caller can
     // retry the fan-out instead of treating the send as done.
-    expect(first.failed).toEqual(["catalog.system"]);
+    expect(first.failed).toEqual(["test.catalog.system"]);
     expect(events).toHaveLength(0);
 
     fail = false;
@@ -136,7 +138,7 @@ describe("deliverToAudienceSinksOnce", () => {
     const delivered = recordingSink("a.type");
     let fail = true;
     const flaky = recordingSink("b.type");
-    flaky.deliver = async (sinkEvent) => {
+    flaky.deliver = async ({ event: sinkEvent }) => {
       if (fail) throw new Error("boom");
       flaky.events.push(sinkEvent);
     };
@@ -152,7 +154,7 @@ describe("deliverToAudienceSinksOnce", () => {
     expect(delivered.events).toHaveLength(1);
     expect(flaky.events).toHaveLength(0);
     // Only the sink whose send threw is reported, never the one that delivered.
-    expect(first.failed).toEqual(["b.type"]);
+    expect(first.failed).toEqual(["test.b.type"]);
 
     fail = false;
     const retry = await deliverToAudienceSinksOnce({
@@ -190,6 +192,7 @@ describe("deliverToAudienceSinksOnce", () => {
   it("one failing sink does not stop the others", async () => {
     const good = recordingSink();
     const bad = {
+      id: "test.throwing",
       deliver: async () => {
         throw new Error("smtp down");
       },

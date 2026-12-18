@@ -19,7 +19,7 @@ import * as schema from "./schema";
 import { reportAnomalyProblem, type AnomalyProblems } from "./problems";
 import type { AnomalyCacheInvalidator } from "./router-cache";
 import {
-  directAnomalyEntityWriter,
+  createDirectAnomalyEntityWriter,
   type AnomalyEntityWriter,
 } from "./anomaly-entity";
 
@@ -164,7 +164,7 @@ export async function evaluateDrift({
   templateConfig,
   assignmentConfig,
   existingDriftRows,
-  entityWriter = directAnomalyEntityWriter,
+  entityWriter = createDirectAnomalyEntityWriter({ db }),
 }: EvaluateDriftInput): Promise<void> {
   const {
     enabled,
@@ -235,8 +235,8 @@ export async function evaluateDrift({
       let inserted: { id: string } | undefined;
       await entityWriter.write({
         id: anomalyId,
-        apply: async () => {
-          [inserted] = await db
+        apply: async ({ tx }) => {
+          [inserted] = await tx
             .insert(schema.anomalies)
             .values({
               id: anomalyId,
@@ -263,10 +263,13 @@ export async function evaluateDrift({
       }
 
       if (signalService && inserted) {
-        await signalService.broadcast(ANOMALY_STATE_CHANGED, {
-          systemId,
-          anomalyId: inserted.id,
-          newState: "suspicious",
+        await signalService.broadcast({
+          signal: ANOMALY_STATE_CHANGED,
+          payload: {
+            systemId,
+            anomalyId: inserted.id,
+            newState: "suspicious",
+          },
         });
       }
       return;
@@ -277,8 +280,8 @@ export async function evaluateDrift({
       if (newCount >= existing.confirmationThreshold) {
         await entityWriter.write({
           id: existing.id,
-          apply: async () => {
-            await db
+          apply: async ({ tx }) => {
+            await tx
               .update(schema.anomalies)
               .set({
                 state: "anomaly",
@@ -294,15 +297,21 @@ export async function evaluateDrift({
         await routerCache?.invalidateAnomalies();
 
         if (signalService) {
-          await signalService.broadcast(ANOMALY_STATE_CHANGED, {
-            systemId,
-            anomalyId: existing.id,
-            newState: "anomaly",
+          await signalService.broadcast({
+            signal: ANOMALY_STATE_CHANGED,
+            payload: {
+              systemId,
+              anomalyId: existing.id,
+              newState: "anomaly",
+            },
           });
-          await signalService.broadcast(ANOMALY_TREND_DETECTED, {
-            systemId,
-            anomalyId: existing.id,
-            fieldPath,
+          await signalService.broadcast({
+            signal: ANOMALY_TREND_DETECTED,
+            payload: {
+              systemId,
+              anomalyId: existing.id,
+              fieldPath,
+            },
           });
         }
 
@@ -354,8 +363,8 @@ export async function evaluateDrift({
       if (stableDriftRunCount >= STABLE_DRIFT_RESOLUTION_RUN_COUNT) {
         await entityWriter.write({
           id: existing.id,
-          apply: async () => {
-            await db
+          apply: async ({ tx }) => {
+            await tx
               .update(schema.anomalies)
               .set({
                 state: "recovered",
@@ -374,10 +383,13 @@ export async function evaluateDrift({
         await routerCache?.invalidateAnomalies();
 
         if (signalService) {
-          await signalService.broadcast(ANOMALY_STATE_CHANGED, {
-            systemId,
-            anomalyId: existing.id,
-            newState: "recovered",
+          await signalService.broadcast({
+            signal: ANOMALY_STATE_CHANGED,
+            payload: {
+              systemId,
+              anomalyId: existing.id,
+              newState: "recovered",
+            },
           });
         }
 
@@ -420,8 +432,8 @@ export async function evaluateDrift({
   if (existing.state === "suspicious") {
     await entityWriter.remove({
       id: existing.id,
-      apply: async () => {
-        await db
+      apply: async ({ tx }) => {
+        await tx
           .delete(schema.anomalies)
           .where(eq(schema.anomalies.id, existing.id));
       },
@@ -434,10 +446,13 @@ export async function evaluateDrift({
     await routerCache?.invalidateAnomalies();
 
     if (signalService) {
-      await signalService.broadcast(ANOMALY_STATE_CHANGED, {
-        systemId,
-        anomalyId: existing.id,
-        newState: "cleared",
+      await signalService.broadcast({
+        signal: ANOMALY_STATE_CHANGED,
+        payload: {
+          systemId,
+          anomalyId: existing.id,
+          newState: "cleared",
+        },
       });
     }
     return;
@@ -446,8 +461,8 @@ export async function evaluateDrift({
   if (existing.state === "anomaly") {
     await entityWriter.write({
       id: existing.id,
-      apply: async () => {
-        await db
+      apply: async ({ tx }) => {
+        await tx
           .update(schema.anomalies)
           .set({
             state: "recovered",
@@ -465,10 +480,13 @@ export async function evaluateDrift({
     await routerCache?.invalidateAnomalies();
 
     if (signalService) {
-      await signalService.broadcast(ANOMALY_STATE_CHANGED, {
-        systemId,
-        anomalyId: existing.id,
-        newState: "recovered",
+      await signalService.broadcast({
+        signal: ANOMALY_STATE_CHANGED,
+        payload: {
+          systemId,
+          anomalyId: existing.id,
+          newState: "recovered",
+        },
       });
     }
 

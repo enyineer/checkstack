@@ -1,15 +1,171 @@
 ---
-title: "Extension catalog: frontend-api"
+title: "Extension catalog: frontend-api (part 1 of 2)"
 description: "Slots and extension points defined by the frontend-api plugin: ids, contexts, interfaces and usage examples."
 ---
 
 Slots and extension points owned by `@checkstack/frontend-api`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
 
+This page is split to stay small. All parts: part 1, [part 2](/checkstack/developer-guide/reference/extension-catalog/frontend-api-part-2/).
+
 ## Frontend slots
 
-### `core.home-section`
+### `core.dashboard`
 
-A section of the home page (`/`), in the top band (always shown, stacked by `order`) or the lower band (`band: "lower"`: one line while Home is red, hideable). Triage is the top band (`triage`, order 0). With no section, `/` renders the `DashboardSlot` sections.
+Core layout slots - no context required
+
+- Export: `DashboardSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+- Context: `undefined`
+- Metadata: `DashboardSectionMetadata`
+
+Metadata (`DashboardSectionMetadata`, extends SlotOrdering):
+
+```ts
+title?: Text;
+description?: Text;
+icon?: React.ComponentType<{ className?: string }>;
+defaultSize?: { w: number; h: number };
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { DashboardSlot } from "@checkstack/frontend-api";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(DashboardSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // renders without props
+  metadata: { /* DashboardSectionMetadata */ },
+});
+```
+
+### `core.forms.field-renderer`
+
+Plugins contribute renderers for field kinds the built-in set cannot express (and may override a built-in kind with a higher rank). Every form in the product (`SchemaForm`, `DynamicForm`) looks a field's kind up here first, so a contributed kind renders the same on every page. Contribute with `defineFieldRenderer`.
+
+- Export: `FieldRendererSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/form-slots.ts`
+- Context: `FieldRendererProps<unknown>`
+- Metadata: `FieldRendererMetadata`
+
+Context (`FieldRendererProps`):
+
+```ts
+/** DOM id of the control (the label points at it). */
+id: string;
+label: string;
+/** Short helper text under the label. */
+description?: string;
+value: T | undefined;
+/** Emit the next value; `undefined` clears the field. */
+onChange: (next: T | undefined) => void;
+required: boolean;
+/** The field currently shows an error. */
+invalid: boolean;
+/** DOM id of the error message, for `aria-describedby`. */
+errorId?: string;
+disabled?: boolean;
+/** The field's JSON Schema node, with every `x-*` hint. */
+schema: Readonly<Record<string, unknown>>;
+/** The field's `x-field-options`. */
+options: Readonly<Record<string, unknown>>;
+/** Current values of the form the field is in. */
+formValues: Readonly<Record<string, unknown>>;
+/** Values the page hosting the form supplies (`FormHostProvider`), e.g. the sibling strategy config a collector field depends on. */
+hostValues: Readonly<Record<string, unknown>>;
+/** Set when the form accepts `{{ ... }}` templates for this field (the automation editor). A picker should then offer "pick or write a template", using `renderTemplateInput` for the template side. */
+templating?: { renderTemplateInput: (props: { value: string; onChange: (next: string) => void; }) => React.ReactNode; };
+```
+
+Metadata (`FieldRendererMetadata`):
+
+```ts
+/** The kind id the renderer draws (a `FieldKind` id). */
+kind: string;
+/** OVERRIDE strength, not a position: the renderer with the HIGHER `precedence` wins when several claim the same kind (default 0). A plugin overrides a built-in kind by declaring a higher one. On a tie the slot's deterministic order decides (`order`, plugin id, extension id). */
+precedence?: number;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { FieldRendererSlot } from "@checkstack/frontend-api";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(FieldRendererSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: FieldRendererProps<unknown>
+  metadata: { /* FieldRendererMetadata */ },
+});
+```
+
+### `core.forms.options-resolver`
+
+The ONE place a plugin supplies the options of a `field.options(ref)` field, whatever page the form is on (automation editor, health-check editor, settings). The platform form looks the field's resolver up here; the owning plugin contributes it with `defineOptionsResolverExtension`. Entity ids (systems, health checks, streams, ...) use `field.resource` instead.
+
+- Export: `OptionsResolverSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/form-slots.ts`
+- Context: `undefined`
+- Metadata: `OptionsResolverMetadata`
+
+Metadata (`OptionsResolverMetadata`):
+
+```ts
+/** Id of the resolver (an `OptionsResolverRef` id). */
+resolver: string;
+resolve: (args: OptionsResolverArgs) => Promise<OptionsPage>;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { OptionsResolverSlot } from "@checkstack/frontend-api";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(OptionsResolverSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // renders without props
+  metadata: { /* OptionsResolverMetadata */ },
+});
+```
+
+### `core.home.attention-insert`
+
+One compact line (or nothing) between the verdict and "Needs attention".
+
+- Export: `HomeAttentionInsertSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+- Context: `undefined`
+- Metadata: `SlotOrdering`
+
+Metadata (`SlotOrdering`):
+
+```ts
+/** Position among the slot's fillers (lower first, default `0`). */
+order?: number;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { HomeAttentionInsertSlot } from "@checkstack/frontend-api";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(HomeAttentionInsertSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // renders without props
+  metadata: { /* SlotOrdering */ },
+});
+```
+
+### `core.home.section`
+
+A section of the home page (`/`), in the top band (always shown, stacked by `order`) or the lower band (`band: "lower"`: folded while Home is red, hideable). Triage is the top band (`triage`, order 0). With no section, `/` renders the `DashboardSlot` sections.
 
 - Export: `HomeSectionSlot` from `@checkstack/frontend-api`
 - Defined in: `core/frontend-api/src/slots.ts`
@@ -19,19 +175,17 @@ A section of the home page (`/`), in the top band (always shown, stacked by `ord
 Context (`HomeSectionContext`):
 
 ```ts
-/** Render ONE `CollapsedSectionRow` (or nothing). Never true in the top band. */
+/** Folded to its header (a collapsible `SectionCard`). Never true in the top band. */
 collapsed: boolean;
-/** Expand the section. Stable. */
-expand: () => void;
+/** Fold or unfold the section; the user's choice sticks. Stable. */
+setCollapsed: (collapsed: boolean) => void;
 ```
 
-Metadata (`HomeSectionMetadata`):
+Metadata (`HomeSectionMetadata`, extends SlotOrdering):
 
 ```ts
 /** Stable section id, lowercase, e.g. `triage` or `pinned-dashboards`. */
 id: string;
-/** Position within the band (lower first). Triage is `0`; leave room between sections. */
-order?: number;
 /** Gate a visitor must pass (team-aware); omit for everyone. */
 gate?: Gate;
 /** Renders Home's header (the one h1) and, first under it, `<ExtensionSlot slot={HomeTopSlot} />`; the shell then renders neither. Always top band. Without one the shell renders "Home". */
@@ -39,7 +193,7 @@ pageTitle?: boolean;
 /** `"top"` (default, fixed) or `"lower"` (collapsible, hideable). */
 band?: "top" | "lower";
 /** Label of the collapsed row and the Customize menu. Default: the id. */
-title?: string;
+title?: Text;
 /** Lower band only: may the user hide it. Default `true`. */
 hideable?: boolean;
 /** pageTitle: eager loading frame. */
@@ -60,32 +214,21 @@ createSlotExtension(HomeSectionSlot, {
 });
 ```
 
-### `core.home.attention-insert`
-
-One compact line (or nothing) between the verdict and "Needs attention".
-
-- Export: `HomeAttentionInsertSlot` from `@checkstack/frontend-api`
-- Defined in: `core/frontend-api/src/slots.ts`
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { HomeAttentionInsertSlot } from "@checkstack/frontend-api";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(HomeAttentionInsertSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // renders without props
-});
-```
-
 ### `core.home.top`
 
 Content rendered at the top of Home (`/`), right under the page title and above the rest of the page. Used for one-time, dismissable cards such as the welcome tour. A filler renders nothing when it has nothing to say. The section that renders Home's title (`pageTitle` in `HomeSectionMetadata`) mounts it; otherwise the shell does.
 
 - Export: `HomeTopSlot` from `@checkstack/frontend-api`
 - Defined in: `core/frontend-api/src/slots.ts`
+- Context: `undefined`
+- Metadata: `SlotOrdering`
+
+Metadata (`SlotOrdering`):
+
+```ts
+/** Position among the slot's fillers (lower first, default `0`). */
+order?: number;
+```
 
 Usage:
 
@@ -97,6 +240,7 @@ import { HomeTopSlot } from "@checkstack/frontend-api";
 createSlotExtension(HomeTopSlot, {
   id: "<your-plugin>.<what-it-adds>",
   component: MyComponent, // renders without props
+  metadata: { /* SlotOrdering */ },
 });
 ```
 
@@ -106,6 +250,15 @@ Warning chips in the verdict bar (queue lag).
 
 - Export: `HomeVerdictWarningSlot` from `@checkstack/frontend-api`
 - Defined in: `core/frontend-api/src/slots.ts`
+- Context: `undefined`
+- Metadata: `SlotOrdering`
+
+Metadata (`SlotOrdering`):
+
+```ts
+/** Position among the slot's fillers (lower first, default `0`). */
+order?: number;
+```
 
 Usage:
 
@@ -117,6 +270,7 @@ import { HomeVerdictWarningSlot } from "@checkstack/frontend-api";
 createSlotExtension(HomeVerdictWarningSlot, {
   id: "<your-plugin>.<what-it-adds>",
   component: MyComponent, // renders without props
+  metadata: { /* SlotOrdering */ },
 });
 ```
 
@@ -149,7 +303,7 @@ createSlotExtension(AppStatusSlot, {
 
 ### `core.layout.navbar.user-menu.items`
 
-The user menu's single item slot, rendered below the profile header and its divider. There is deliberately only ONE: an earlier design had this slot plus a `UserMenuItemsBottomSlot` for a second, divider-separated section, but the top slot was never rendered by anything and every real contribution landed in the bottom one. Order within the menu is expressed by `priority`, not by choosing between two slots.
+The user menu's single item slot, rendered below the profile header and its divider. Order within the menu is expressed by `order`.
 
 - Export: `UserMenuItemsSlot` from `@checkstack/frontend-api`
 - Defined in: `core/frontend-api/src/slots.ts`
@@ -159,14 +313,8 @@ The user menu's single item slot, rendered below the profile header and its divi
 Context (`UserMenuItemsContext`):
 
 ```ts
-accessRules: string[];
-hasCredentialAccount: boolean;
-```
-
-Metadata (`UserMenuItemsMetadata`):
-
-```ts
-priority?: number;
+/** Id of the signed-in user. */
+userId: string;
 ```
 
 Usage:
@@ -210,12 +358,51 @@ createSlotExtension(SettingsShellSlot, {
 });
 ```
 
+### `core.shell.banner`
+
+Global banners rendered above the whole app chrome (announcements, a maintenance-mode notice, a licence warning). The shell mounts every filler in `order`; a filler renders nothing when it has nothing to say. The shell imports no plugin: the owner of a banner contributes it here.
+
+- Export: `AppBannerSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+- Context: `undefined`
+- Metadata: `SlotOrdering`
+
+Metadata (`SlotOrdering`):
+
+```ts
+/** Position among the slot's fillers (lower first, default `0`). */
+order?: number;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { AppBannerSlot } from "@checkstack/frontend-api";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(AppBannerSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // renders without props
+  metadata: { /* SlotOrdering */ },
+});
+```
+
 ### `core.shell.breadcrumb.actions`
 
 Small actions at the end of the shell's breadcrumb row (the navigation plugin's star toggle). Read the current page via `usePageContext()`.
 
 - Export: `BreadcrumbActionsSlot` from `@checkstack/frontend-api`
 - Defined in: `core/frontend-api/src/slots.ts`
+- Context: `undefined`
+- Metadata: `SlotOrdering`
+
+Metadata (`SlotOrdering`):
+
+```ts
+/** Position among the slot's fillers (lower first, default `0`). */
+order?: number;
+```
 
 Usage:
 
@@ -227,6 +414,7 @@ import { BreadcrumbActionsSlot } from "@checkstack/frontend-api";
 createSlotExtension(BreadcrumbActionsSlot, {
   id: "<your-plugin>.<what-it-adds>",
   component: MyComponent, // renders without props
+  metadata: { /* SlotOrdering */ },
 });
 ```
 
@@ -266,7 +454,7 @@ Context (`IaBadgeContext`):
 mode: "docked" | "rail";
 ```
 
-Metadata (`IaBadgeMetadata`):
+Metadata (`IaBadgeMetadata`, extends SlotOrdering):
 
 ```ts
 /** The level-1 IA node the badge decorates. */
@@ -303,7 +491,7 @@ Context (`IaLandingStatContext`):
 routeId: string;
 ```
 
-Metadata (`IaLandingStatMetadata`):
+Metadata (`IaLandingStatMetadata`, extends SlotOrdering):
 
 ```ts
 /** Route ids (from `*-common` route definitions) the stat applies to. */
@@ -342,7 +530,7 @@ resourceId: string;
 siblingIds: readonly string[];
 ```
 
-Metadata (`NavItemDecoratorMetadata`):
+Metadata (`NavItemDecoratorMetadata`, extends SlotOrdering):
 
 ```ts
 /** Qualified resource type the decorator handles, e.g. `catalog.system`. */
@@ -365,11 +553,12 @@ createSlotExtension(NavItemDecoratorSlot, {
 
 ### `core.shell.palette.results`
 
-Headless sources of command palette rows that live on the client (the navigation plugin's Recent items). Mounted only while the palette is open. Rows from a source come first while the query is empty and after the page results once the user types.
+Headless sources of command palette rows that live on the client (the navigation plugin's Recent items). Mounted only while the palette is open. Rows from a source come first while the query is empty and after the page results once the user types; sources are mounted in `order`.
 
 - Export: `PaletteResultsSlot` from `@checkstack/frontend-api`
 - Defined in: `core/frontend-api/src/slots.ts`
 - Context: `PaletteResultsContext`
+- Metadata: `SlotOrdering`
 
 Context (`PaletteResultsContext`):
 
@@ -378,6 +567,13 @@ Context (`PaletteResultsContext`):
 query: string;
 /** Report the rows this source contributes for the current query (call it again whenever they change; an empty list clears them). `sourceId` keeps one source from overwriting another. */
 onResults: (props: { sourceId: string; results: PaletteSlotResult[]; }) => void;
+```
+
+Metadata (`SlotOrdering`):
+
+```ts
+/** Position among the slot's fillers (lower first, default `0`). */
+order?: number;
 ```
 
 Usage:
@@ -390,6 +586,7 @@ import { PaletteResultsSlot } from "@checkstack/frontend-api";
 createSlotExtension(PaletteResultsSlot, {
   id: "<your-plugin>.<what-it-adds>",
   component: MyComponent, // props: PaletteResultsContext
+  metadata: { /* SlotOrdering */ },
 });
 ```
 
@@ -409,7 +606,7 @@ Context (`ShellRightPanelContext`):
 onClose: () => void;
 ```
 
-Metadata (`ShellRightPanelMetadata`):
+Metadata (`ShellRightPanelMetadata`, extends SlotOrdering):
 
 ```ts
 /** Stable id; the open panel is kept in the URL as `?panel=<id>`. */
@@ -437,250 +634,5 @@ createSlotExtension(ShellRightPanelSlot, {
   id: "<your-plugin>.<what-it-adds>",
   component: MyComponent, // props: ShellRightPanelContext
   metadata: { /* ShellRightPanelMetadata */ },
-});
-```
-
-### `core.shell.sidebar.top`
-
-The band above the level-1 sidebar entries (Starred and Recent).
-
-- Export: `SidebarTopBandSlot` from `@checkstack/frontend-api`
-- Defined in: `core/frontend-api/src/slots.ts`
-- Context: `SidebarTopBandContext`
-- Metadata: `SidebarTopBandMetadata`
-
-Context (`SidebarTopBandContext`):
-
-```ts
-/** `docked` shows full rows; `rail` shows one compact item with a flyout. */
-mode: "docked" | "rail";
-/** Called after an entry was clicked (closes the mobile drawer). */
-onNavigate?: () => void;
-```
-
-Metadata (`SidebarTopBandMetadata`):
-
-```ts
-priority?: number;
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { SidebarTopBandSlot } from "@checkstack/frontend-api";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(SidebarTopBandSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // props: SidebarTopBandContext
-  metadata: { /* SidebarTopBandMetadata */ },
-});
-```
-
-### `core.shell.topbar.actions`
-
-Right-hand top bar actions: notification bell and account menu.
-
-- Export: `TopBarActionsSlot` from `@checkstack/frontend-api`
-- Defined in: `core/frontend-api/src/slots.ts`
-- Context: `undefined`
-- Metadata: `TopBarActionsMetadata`
-
-Metadata (`TopBarActionsMetadata`):
-
-```ts
-/** Fixed position group, left to right: notifications, then account. */
-position: "notifications" | "account";
-/** Order within the group (lower first, default 0). */
-priority?: number;
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { TopBarActionsSlot } from "@checkstack/frontend-api";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(TopBarActionsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // renders without props
-  metadata: { /* TopBarActionsMetadata */ },
-});
-```
-
-### `core.shell.topbar.scope`
-
-Global scope controls the shell cannot own because a domain plugin owns the data (the environment picker is contributed by the catalog plugin). Shown on every app page whose route keeps `scope.environment` on (the default).
-
-- Export: `TopBarScopeSlot` from `@checkstack/frontend-api`
-- Defined in: `core/frontend-api/src/slots.ts`
-- Context: `undefined`
-- Metadata: `TopBarScopeMetadata`
-
-Metadata (`TopBarScopeMetadata`):
-
-```ts
-/** Which global scope control the extension renders. */
-kind: "environment";
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { TopBarScopeSlot } from "@checkstack/frontend-api";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(TopBarScopeSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // renders without props
-  metadata: { /* TopBarScopeMetadata */ },
-});
-```
-
-### `core.shell.topbar.search`
-
-The top bar's search entry (the command palette trigger).
-
-- Export: `TopBarSearchSlot` from `@checkstack/frontend-api`
-- Defined in: `core/frontend-api/src/slots.ts`
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { TopBarSearchSlot } from "@checkstack/frontend-api";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(TopBarSearchSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // renders without props
-});
-```
-
-### `dashboard`
-
-Core layout slots - no context required
-
-- Export: `DashboardSlot` from `@checkstack/frontend-api`
-- Defined in: `core/frontend-api/src/slots.ts`
-- Context: `undefined`
-- Metadata: `DashboardSectionMetadata`
-
-Metadata (`DashboardSectionMetadata`):
-
-```ts
-priority?: number;
-title?: Text;
-description?: Text;
-icon?: React.ComponentType<{ className?: string }>;
-defaultSize?: { w: number; h: number };
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { DashboardSlot } from "@checkstack/frontend-api";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(DashboardSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // renders without props
-  metadata: { /* DashboardSectionMetadata */ },
-});
-```
-
-### `forms.field-renderer`
-
-Plugins contribute renderers for field kinds the built-in set cannot express (and may override a built-in kind with a higher rank). Every form in the product (`SchemaForm`, `DynamicForm`) looks a field's kind up here first, so a contributed kind renders the same on every page. Contribute with `defineFieldRenderer`.
-
-- Export: `FieldRendererSlot` from `@checkstack/frontend-api`
-- Defined in: `core/frontend-api/src/form-slots.ts`
-- Context: `FieldRendererProps<unknown>`
-- Metadata: `FieldRendererMetadata`
-
-Context (`FieldRendererProps`):
-
-```ts
-/** DOM id of the control (the label points at it). */
-id: string;
-label: string;
-/** Short helper text under the label. */
-description?: string;
-value: T | undefined;
-/** Emit the next value; `undefined` clears the field. */
-onChange: (next: T | undefined) => void;
-required: boolean;
-/** The field currently shows an error. */
-invalid: boolean;
-/** DOM id of the error message, for `aria-describedby`. */
-errorId?: string;
-disabled?: boolean;
-/** The field's JSON Schema node, with every `x-*` hint. */
-schema: Readonly<Record<string, unknown>>;
-/** The field's `x-field-options`. */
-options: Readonly<Record<string, unknown>>;
-/** Current values of the form the field is in. */
-formValues: Readonly<Record<string, unknown>>;
-/** Values the page hosting the form supplies (`FormHostProvider`), e.g. the sibling strategy config a collector field depends on. */
-hostValues: Readonly<Record<string, unknown>>;
-/** Set when the form accepts `{{ ... }}` templates for this field (the automation editor). A picker should then offer "pick or write a template", using `renderTemplateInput` for the template side. */
-templating?: { renderTemplateInput: (props: { value: string; onChange: (next: string) => void; }) => React.ReactNode; };
-```
-
-Metadata (`FieldRendererMetadata`):
-
-```ts
-/** The kind id the renderer draws (a `FieldKind` id). */
-kind: string;
-/** Higher wins when several renderers claim the same kind (default 0). A plugin can override a built-in kind this way. */
-rank?: number;
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { FieldRendererSlot } from "@checkstack/frontend-api";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(FieldRendererSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // props: FieldRendererProps<unknown>
-  metadata: { /* FieldRendererMetadata */ },
-});
-```
-
-### `forms.options-resolver`
-
-The ONE place a plugin supplies the options of a `field.options(ref)` field, whatever page the form is on (automation editor, health-check editor, settings). The platform form looks the field's resolver up here; the owning plugin contributes it with `defineOptionsResolverExtension`. Entity ids (systems, health checks, streams, ...) use `field.resource` instead.
-
-- Export: `OptionsResolverSlot` from `@checkstack/frontend-api`
-- Defined in: `core/frontend-api/src/form-slots.ts`
-- Context: `undefined`
-- Metadata: `OptionsResolverMetadata`
-
-Metadata (`OptionsResolverMetadata`):
-
-```ts
-/** Id of the resolver (an `OptionsResolverRef` id). */
-resolver: string;
-resolve: (args: OptionsResolverArgs) => Promise<ContributedOption[]>;
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { OptionsResolverSlot } from "@checkstack/frontend-api";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(OptionsResolverSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // renders without props
-  metadata: { /* OptionsResolverMetadata */ },
 });
 ```

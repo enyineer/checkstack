@@ -23,8 +23,8 @@ const MATCH: PublicHostMatch = {
 
 function makeResolver() {
   const registry = createPublicHostRegistry();
-  registry.extensionPoint.register(
-    { resolve: async (host) => (host === PUBLIC ? MATCH : null) });
+  registry.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register(
+    { id: "custom-domains", resolve: async ({ host }) => (host === PUBLIC ? MATCH : null) });
   return createCorsOriginResolver({
     staticOrigins: STATIC,
     primaryHost: PRIMARY,

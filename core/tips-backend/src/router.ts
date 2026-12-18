@@ -163,7 +163,10 @@ export const createTipsRouter = (
         canonicalChapterId({ chapterId: input.chapterId }),
       );
       if (!chapter) {
-        throw notFound("Tour chapter", { message: `Unknown tour chapter ${input.chapterId}` });
+        throw notFound({
+          what: "Tour chapter",
+          message: `Unknown tour chapter ${input.chapterId}`,
+        });
       }
       const userId = user.id;
       if (input.action === "mute" || input.action === "unmute") {

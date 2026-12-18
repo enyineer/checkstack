@@ -5,15 +5,8 @@ import {
   CreateSystemInputSchema,
   catalogAccess,
 } from "@checkstack/catalog-common";
-import {
-  CHECKSTACK_API_VERSION,
-  toGitOpsSpec,
-  entityRefTo,
-  type EntityKindDefinition,
-  type EntityKindExtensionDefinition,
-  type KindDocs,
-  type KindExtensionDocs,
-} from "@checkstack/gitops-common";
+import { CHECKSTACK_API_VERSION, toGitOpsSpec, entityRefTo, type KindDocs, type KindExtensionDocs } from "@checkstack/gitops-common";
+import { type EntityKindDefinition, type EntityKindExtensionDefinition } from "@checkstack/gitops-backend-api";
 
 /**
  * The schema and documentation of the catalog's GitOps kinds, in one place.

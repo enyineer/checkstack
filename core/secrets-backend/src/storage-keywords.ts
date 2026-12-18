@@ -1,6 +1,9 @@
-import type { SettingsKeywordContribution } from "@checkstack/common";
+import {
+  resolveText,
+  type SettingsKeywordContribution,
+} from "@checkstack/common";
 import { secretsSettingsPage } from "@checkstack/secrets-common";
-import type { SecretBackend } from "./secret-backend";
+import type { SecretBackend } from "@checkstack/secrets-backend-api";
 
 /** The Settings > Secrets section that picks where secret values are kept. */
 export const SECRET_STORAGE_SECTION_ID = "storage";
@@ -20,7 +23,10 @@ export function secretStorageKeywords({
     {
       pageId: secretsSettingsPage.id,
       sectionId: SECRET_STORAGE_SECTION_ID,
-      keywords: backends.flatMap((backend) => [backend.id, backend.label]),
+      keywords: backends.flatMap((backend) => [
+        backend.id,
+        resolveText(backend.label),
+      ]),
     },
   ];
 }

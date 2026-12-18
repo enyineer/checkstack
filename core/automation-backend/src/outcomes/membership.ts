@@ -38,7 +38,12 @@ import type { DispatchDeps } from "../dispatch/types";
 
 /** Internal, work-queue hook carrying a membership change. */
 export const TARGET_MEMBERSHIP_CHANGED_HOOK = defineHook({
-  id: "automation.target.membershipChanged",
+  id: "automation.target.membership-changed",
+  legacyIds: ["automation.target.membershipChanged"],
+  internal: true,
+  version: 1,
+  description:
+    "Internal: the systems a target dimension selects changed (work-queue, once per cluster).",
   payload: TargetMembershipChangedSchema,
 });
 
@@ -183,10 +188,10 @@ export async function wakeOutcomeWaits({
           occurredAt,
         },
       };
-      await queue.enqueue(job, {
+      await queue.enqueue({ data: job, options: {
         // One wake per (wait, membership change); a redelivery collapses.
         jobId: `wake:${lock.id}:membership:${change.dimension}:${occurredAt}`,
-      });
+      } });
       jobs.push(job);
     }
   }

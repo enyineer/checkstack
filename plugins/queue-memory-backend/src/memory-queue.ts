@@ -4,6 +4,8 @@ import {
   QueueConsumer,
   QueueStats,
   ConsumeOptions,
+  EnqueueOptions,
+  ScheduleRecurringOptions,
   RecurringJobDetails,
   RecurringSchedule,
   JobSummary,
@@ -12,12 +14,12 @@ import {
   JobState,
   isUnrecoverableJobError,
 } from "@checkstack/queue-api";
+import { queueEnqueuedCounter, queueProcessedCounter } from "./metrics";
 import type { Logger } from "@checkstack/backend-api";
 import {
-  queueEnqueuedCounter,
-  queueProcessedCounter,
-} from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+  extractErrorMessage,
+  type ConnectionTestOutcome,
+} from "@checkstack/common";
 import { InMemoryQueueConfig } from "./plugin";
 import parser from "cron-parser";
 
@@ -176,10 +178,13 @@ export class InMemoryQueue<T> implements Queue<T> {
     }, ms);
   }
 
-  async enqueue(
-    data: T,
-    options?: { priority?: number; startDelay?: number; jobId?: string },
-  ): Promise<string> {
+  async enqueue({
+    data,
+    options,
+  }: {
+    data: T;
+    options?: EnqueueOptions;
+  }): Promise<string> {
     if (this.jobs.length >= this.config.maxQueueSize) {
       throw new Error(
         `Queue '${this.name}' is full (max: ${this.config.maxQueueSize})`,
@@ -241,10 +246,13 @@ export class InMemoryQueue<T> implements Queue<T> {
     return job.id;
   }
 
-  async consume(
-    consumer: QueueConsumer<T>,
-    options: ConsumeOptions,
-  ): Promise<void> {
+  async consume({
+    consumer,
+    options,
+  }: {
+    consumer: QueueConsumer<T>;
+    options: ConsumeOptions;
+  }): Promise<void> {
     const { consumerGroup, maxRetries = 3 } = options;
 
     // Get or create consumer group
@@ -271,15 +279,13 @@ export class InMemoryQueue<T> implements Queue<T> {
     }
   }
 
-  async scheduleRecurring(
-    data: T,
-    options: {
-      jobId: string;
-      priority?: number;
-      /** Optional delay before the first execution (delta-based scheduling). */
-      startDelay?: number;
-    } & RecurringSchedule,
-  ): Promise<string> {
+  async scheduleRecurring({
+    data,
+    options,
+  }: {
+    data: T;
+    options: ScheduleRecurringOptions;
+  }): Promise<string> {
     const { jobId, priority = 0 } = options;
 
     // Check if this is an update to an existing recurring job
@@ -332,7 +338,7 @@ export class InMemoryQueue<T> implements Queue<T> {
             () => {
               if (!this.stopped && metadata.enabled) {
                 const uniqueId = `${jobId}:${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-                void this.enqueue(data, { jobId: uniqueId, priority });
+                void this.enqueue({ data, options: { jobId: uniqueId, priority } });
                 scheduleNextCronRun(); // Reschedule for next cron time
               }
             },
@@ -388,7 +394,7 @@ export class InMemoryQueue<T> implements Queue<T> {
     const fireOnce = (): void => {
       if (this.stopped || !metadata.enabled) return;
       const uniqueId = `${jobId}:${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-      void this.enqueue(data, { jobId: uniqueId, priority });
+      void this.enqueue({ data, options: { jobId: uniqueId, priority } });
     };
     const startInterval = (): void => {
       if (this.stopped || !metadata.enabled) return;
@@ -406,14 +412,14 @@ export class InMemoryQueue<T> implements Queue<T> {
       // No delay: preserve the prior behavior of firing the first execution
       // immediately (awaited), then every interval.
       const firstJobId = `${jobId}:${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-      await this.enqueue(data, { jobId: firstJobId, priority });
+      await this.enqueue({ data, options: { jobId: firstJobId, priority } });
       startInterval();
     }
 
     return jobId;
   }
 
-  async cancelRecurring(jobId: string): Promise<void> {
+  async cancelRecurring({ jobId }: { jobId: string }): Promise<void> {
     const metadata = this.recurringJobs.get(jobId);
     if (metadata) {
       metadata.enabled = false; // Mark as disabled
@@ -445,9 +451,11 @@ export class InMemoryQueue<T> implements Queue<T> {
     return [...this.recurringJobs.keys()];
   }
 
-  async getRecurringJobDetails(
-    jobId: string,
-  ): Promise<RecurringJobDetails<T> | undefined> {
+  async getRecurringJobDetails({
+    jobId,
+  }: {
+    jobId: string;
+  }): Promise<RecurringJobDetails<T> | undefined> {
     const metadata = this.recurringJobs.get(jobId);
     if (!metadata || !metadata.enabled) {
       return undefined;
@@ -790,7 +798,8 @@ export class InMemoryQueue<T> implements Queue<T> {
     };
   }
 
-  async testConnection(): Promise<void> {
-    // In-memory queue is always available
+  async testConnection(): Promise<ConnectionTestOutcome> {
+    // The in-memory queue lives in this process: always available.
+    return { ok: true, message: "The in-memory queue is ready." };
   }
 }

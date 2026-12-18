@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, Versioned } from "@checkstack/common";
 import {
   createAlertTypeFactory,
   createCollapseKeyBuilder,
@@ -19,14 +19,15 @@ import { AuditSeveritySchema, type AuditSeverity } from "./schemas";
  * finds it (recovery 0: an audit is a full re-scan, not a flaky probe).
  * Script-package managers see it and hear about it without a follow.
  */
-export const scriptPackageVulnerabilityProblem = defineProblemKind(pluginMetadata, {
+export const scriptPackageVulnerabilityProblem = defineProblemKind({
+  plugin: pluginMetadata,
   localId: "vulnerability",
   label: "Script package vulnerability",
   description:
     "The vulnerability audit found a security advisory in an installed script package.",
   icon: "ShieldExclamationPoint",
-  key: z.object({ packageName: z.string(), advisoryId: z.string() }),
-  evidence: z.object({
+  key: new Versioned({ version: 1, schema: z.object({ packageName: z.string(), advisoryId: z.string() }) }),
+  evidence: new Versioned({ version: 1, schema: z.object({
     packageName: z.string(),
     /** The installed version when the package is a direct allowlist entry. */
     installedVersion: z.string().nullable(),
@@ -37,7 +38,7 @@ export const scriptPackageVulnerabilityProblem = defineProblemKind(pluginMetadat
     /** Affected version range (the audit reports no fixed-in range). */
     vulnerableVersions: z.string(),
     cvssScore: z.number().nullable(),
-  }),
+  }) }),
   gate: { by: "rule", rule: scriptPackagesAccess.manage },
   gateId: (key) => `${key.packageName} ${key.advisoryId}`,
   recovery: { defaultMs: 0 },

@@ -56,7 +56,7 @@ describe("deriveAnomalyTriageDrafts", () => {
   test("a single metric reads as a human phrase with observed vs normal and its unit", () => {
     const [draft] = deriveAnomalyTriageDrafts({ rows: [row({})] });
     expect(draft).toMatchObject({
-      kind: "anomaly",
+      kind: "anomaly.anomaly",
       severity: "warn",
       status: "degraded",
       title: "Response time above normal",
@@ -144,13 +144,17 @@ describe("findProblemHrefs", () => {
   ];
 
   test("looks every folded field up in ONE batched call, with the stored problem key", async () => {
-    const findActiveMany = mock(async (_keys: unknown[]) => [
-      problem("/problems/new", "2026-06-02T00:00:00Z"),
-      problem("/problems/old", "2026-06-01T00:00:00Z"),
-      null,
-    ]);
+    const dedupeKeyOf = ({ key }: { key: unknown }) => JSON.stringify(key);
+    const [r0, r1] = rows.map((r) => dedupeKeyOf({ key: problemKeyOf({ row: r }) }));
+    const findActiveMany = mock(
+      async (_keys: unknown[]) =>
+        new Map([
+          [r0!, problem("/problems/new", "2026-06-02T00:00:00Z")],
+          [r1!, problem("/problems/old", "2026-06-01T00:00:00Z")],
+        ]),
+    );
     const hrefs = await findProblemHrefs({
-      finder: { findActiveMany } as unknown as AnomalyProblemFinder,
+      finder: { findActiveMany, dedupeKeyOf } as unknown as AnomalyProblemFinder,
       groups: foldAnomalyRows({ rows }),
     });
     expect(findActiveMany).toHaveBeenCalledTimes(1);
@@ -215,12 +219,14 @@ describe("createAnomalyTriageSource", () => {
   };
 
   test("issues are the confirmed anomalies, linked to their problem", async () => {
-    const findActiveMany = mock(async () => [problem("/problems/p1", "2026-06-01T00:00:00Z")]);
+    const findActiveMany = mock(
+      async () => new Map([["k", problem("/problems/p1", "2026-06-01T00:00:00Z")]]),
+    );
     const source = createAnomalyTriageSource({
       service,
-      problems: { findActiveMany } as unknown as AnomalyProblemFinder,
+      problems: { findActiveMany, dedupeKeyOf: () => "k" } as unknown as AnomalyProblemFinder,
     });
-    expect(source.sourceId).toBe("anomaly");
+    expect(source.sourceId).toBe("anomaly.issues");
     const drafts = await source.readAll();
     expect(drafts).toHaveLength(1);
     expect(drafts[0]).toMatchObject({ systemId: "sys-1", problemHref: "/problems/p1" });

@@ -8,7 +8,10 @@ import type {
 export interface ReportedAction {
   id: string;
   placement: SystemActionMetadata["placement"];
-  priority: number;
+  /** Menu position (ascending inside a group). */
+  order: number;
+  /** Primary candidate strength (higher wins). */
+  precedence: number;
   group?: SystemActionMetadata["group"];
   state: SystemActionState | undefined;
 }
@@ -44,7 +47,7 @@ function groupRank(group: SystemActionMetadata["group"]): number {
 }
 
 /**
- * The banner's one primary action: the highest-priority `primary` candidate
+ * The banner's one primary action: the highest-`precedence` `primary` candidate
  * that is visible and enabled. Ties go to the first registered.
  */
 export function pickPrimaryAction(
@@ -54,14 +57,14 @@ export function pickPrimaryAction(
   for (const action of actions) {
     if (action.placement !== "primary") continue;
     if (!action.state?.visible || action.state.disabledReason) continue;
-    if (!best || action.priority > best.priority) best = action;
+    if (!best || action.precedence > best.precedence) best = action;
   }
   return best;
 }
 
 /**
  * Overflow menu sections: visible `menu` actions grouped (respond, monitor,
- * manage, danger), ascending priority inside a group. Disabled items stay,
+ * manage, danger), ascending `order` inside a group. Disabled items stay,
  * with their reason.
  */
 export function buildActionMenu(
@@ -79,5 +82,5 @@ export function buildActionMenu(
   }
   return [...groups.entries()]
     .toSorted(([a], [b]) => a - b)
-    .map(([, list]) => list.toSorted((a, b) => a.priority - b.priority));
+    .map(([, list]) => list.toSorted((a, b) => a.order - b.order));
 }

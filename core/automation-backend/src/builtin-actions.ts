@@ -16,14 +16,18 @@
  *     even on a minimal install where the notification integration
  *     plugin hasn't been added.
  */
-import { defineAction, defineArtifactType } from "./action-types";
+import { defineAction, defineArtifactType } from "@checkstack/automation-backend-api";
 import { z } from "zod";
-import { configString, Versioned, withConfigMeta } from "@checkstack/backend-api";
+import {
+  configString,
+  Versioned,
+  withConfigMeta,
+} from "@checkstack/backend-api";
 import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
 import { extractErrorMessage } from "@checkstack/common";
 import { NotificationApi } from "@checkstack/notification-common";
 
-import { dryRunPlan, dryRunProblems } from "./dry-run";
+import { dryRunPlan, dryRunProblems } from "@checkstack/automation-backend-api";
 
 // ─── log ───────────────────────────────────────────────────────────────
 
@@ -103,8 +107,11 @@ const notifyUserConfigSchema = z.object({
     .min(1)
     .max(20_000)
     .describe("Notification body (supports markdown)"),
-  importance: withConfigMeta(z.enum(["info", "warning", "critical"]), {
-    "x-help": NOTIFY_IMPORTANCE_HELP,
+  importance: withConfigMeta({
+    schema: z.enum(["info", "warning", "critical"]),
+    meta: {
+      "x-help": NOTIFY_IMPORTANCE_HELP,
+    },
   })
     .optional()
     .describe("Severity; defaults to 'info'"),

@@ -29,6 +29,33 @@ export const authGrantHooks = {
    */
   teamGrantsChanged: defineHook({
     id: "auth.team-grants.changed",
+    version: 1,
+    description: "Team grants changed.",
     payload: TeamGrantsChangedSchema,
+  }),
+} as const;
+
+/**
+ * Audit hooks other plugins may subscribe to (forward to an audit sink).
+ * Public contract: the payload carries ids and display data only, never a
+ * secret.
+ */
+export const authAuditHooks = {
+  /**
+   * A personal access token was created or revoked. Carries ids and the
+   * display prefix only, never the token or its hash.
+   */
+  personalAccessTokenChanged: defineHook({
+    id: "auth.personal-access-token.changed",
+    version: 1,
+    description: "A personal access token changed.",
+    payload: z.object({
+      action: z.enum(["created", "revoked"]),
+      tokenId: z.string(),
+      userId: z.string(),
+      name: z.string(),
+      prefix: z.string(),
+      expiresAt: z.string(),
+    }),
   }),
 } as const;

@@ -9,7 +9,10 @@
   ],
   "references": [
     {
-      "path": "../../core/auth-backend"
+      "path": "../../core/auth-backend-api"
+    },
+    {
+      "path": "../../core/auth-common"
     },
     {
       "path": "../../core/backend-api"

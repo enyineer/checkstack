@@ -42,8 +42,11 @@ export const TraceSamplingConfigSchema = z.object({
   // keeps loading.
   slowTraceThresholdMs: field
     .ui(
-      withConfigMeta(z.number().min(0).max(3_600_000), {
-        "x-duration": { storedAs: "ms", presets: ["500ms", "1s", "5s"], max: "1h" },
+      withConfigMeta({
+        schema: z.number().min(0).max(3_600_000),
+        meta: {
+          "x-duration": { storedAs: "ms", presets: ["500ms", "1s", "5s"], max: "1h" },
+        },
       }),
       {
         label: "Keep traces slower than",

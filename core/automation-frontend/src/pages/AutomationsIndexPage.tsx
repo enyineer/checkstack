@@ -84,7 +84,7 @@ const AutomationsIndexContent: React.FC<{ routeTab: AutomationTab }> = ({
       subtitle="Trigger-driven workflows that react to platform events"
       loading={surfaceLoading || readLoading || createLoading}
       allowed={canAccessSurface}
-      actions={
+      createAction={
         canCreate && tab !== "templates" ? (
           <Button asChild size="sm">
             <Link to={resolveRoute(automationRoutes.routes.create)}>

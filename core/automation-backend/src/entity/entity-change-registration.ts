@@ -8,13 +8,10 @@
  */
 import type { EntityChanged } from "@checkstack/automation-common";
 
-import type { ChangeDeriverRegistry, EntityChangePayloadMapper } from "./change-derivers";
-import {
-  deriveEntityTriggerEvents,
-  entityTriggerPayload,
-  type AnyEntityTriggerSpec,
-} from "./entity-triggers";
-import { parseEntityChange, type EntityType } from "./entity-type";
+import type { EntityChangePayloadMapper } from "@checkstack/automation-backend-api";
+import type { ChangeDeriverRegistry } from "./change-derivers";
+import { deriveEntityTriggerEvents, entityTriggerPayload, type AnyEntityTriggerSpec } from "@checkstack/automation-backend-api";
+import { parseEntityChange, type EntityType } from "@checkstack/automation-backend-api";
 
 export function entityChangeRegistration<
   TState extends Record<string, unknown>,
@@ -39,6 +36,7 @@ export function entityChangeRegistration<
     }
   }
   return {
+    owner: { pluginId },
     kind: entity.kind,
     derive: (changed) =>
       deriveEntityTriggerEvents({ pluginId, triggers, changed }),

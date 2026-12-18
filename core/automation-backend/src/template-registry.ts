@@ -1,4 +1,5 @@
 import type { PluginMetadata } from "@checkstack/common";
+import { createOwnedRegistry } from "@checkstack/backend-api";
 import {
   AutomationTemplateSchema,
   type AutomationTemplate,
@@ -29,17 +30,23 @@ export interface AutomationTemplateRegistry {
 }
 
 export function createAutomationTemplateRegistry(): AutomationTemplateRegistry {
-  const templates = new Map<string, AutomationTemplate>();
+  // Ids are `<pluginId>.<localId>` ("verify" over the id qualified here). A duplicate throws naming both
+  // plugins; uninstall removes the plugin's templates, including from the
+  // validated view served to operators.
   let validated: AutomationTemplate[] = [];
+  const templates = createOwnedRegistry<AutomationTemplate>({
+    name: "automation.template",
+    // The normalized template already carries the id this registry qualified
+    // from the contributor's local id, so "verify" re-checks it, never spoofable.
+    idMode: "verify",
+    onRemoved: ({ definition }) => {
+      validated = validated.filter((template) => template.id !== definition.id);
+    },
+  });
 
   return {
     register(template, pluginMetadata) {
       const qualifiedId = `${pluginMetadata.pluginId}.${template.id}`;
-      if (templates.has(qualifiedId)) {
-        throw new Error(
-          `Automation template ${qualifiedId} already registered — likely a duplicate registration in ${pluginMetadata.pluginId}.`,
-        );
-      }
       // Parse through the schema to normalize the input (apply `enabled` /
       // `continue_on_error` / `conditions` / `mode` defaults) into a fully
       // shaped AutomationTemplate, and to reject a structurally bad template
@@ -49,11 +56,11 @@ export function createAutomationTemplateRegistry(): AutomationTemplateRegistry {
         id: qualifiedId,
         ownerPluginId: pluginMetadata.pluginId,
       });
-      templates.set(qualifiedId, normalized);
+      templates.register({ owner: pluginMetadata, definition: normalized });
     },
 
     list() {
-      return [...templates.values()];
+      return templates.list();
     },
 
     setValidated(next) {

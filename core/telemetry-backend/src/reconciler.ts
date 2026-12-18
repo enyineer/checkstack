@@ -189,7 +189,7 @@ export function createPullReconciler({
   }: {
     sourceId: string;
   }): Promise<void> {
-    await pullQueue.cancelRecurring(pullJobId(sourceId));
+    await pullQueue.cancelRecurring({ jobId: pullJobId(sourceId) });
   }
 
   return {
@@ -222,7 +222,7 @@ export function registerPullWork({
   registerWorker({
     ...pullWorker,
     payload: PullJobPayloadSchema,
-    handler: async (data) => {
+    handler: async ({ data }) => {
       await runner.run({ sourceId: data.sourceId });
     },
   });

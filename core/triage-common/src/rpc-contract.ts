@@ -137,6 +137,7 @@ export const triageContract = {
     accessNote: { summary: ISSUES_TEAM_NOTE + ISSUES_ACCESS_NOTE },
     ai: {
       effect: "read",
+      callAssistant: true,
       name: SYSTEM_ISSUES_TOOL_NAME,
       core: true,
       description:
@@ -237,6 +238,7 @@ export const triageContract = {
     access: [],
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the current user's Home preferences: which triage scope they chose for Home (starred, teams for My teams, or all; null means nothing was chosen yet), which lower-band Home sections they hid, and when they last opened Home. Each user only ever reads their own.",
     },
@@ -290,6 +292,7 @@ export const triageContract = {
     },
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the current user's Home task strip: follow-ups (systems they acknowledged or snoozed), maintenance starting within a day that they manage, upcoming maintenance in the next 7 days on systems they can read, the systems they are the on-call contact for, open incidents waiting for an update, and recently failed automation runs. Pass scope (starred, teams for My teams, or all) and environmentId to read it in the same scope and environment as their Home; default as for {{tool:system.issues}}. Each task has a kind, title, link and optional due time.",
     },
@@ -326,6 +329,7 @@ export const triageContract = {
     },
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Count the coverage gaps of the systems in a Home scope (starred, teams for My teams, or all): systems without an owner team, without health checks and without an alert route. Zero counts are omitted. If partial is true, one gap type could not be counted, so do not call the list complete. Each gap has a link to list or fix the systems.",
     },
@@ -422,6 +426,7 @@ export const triageContract = {
     accessNote: { summary: WALL_LINK_PICKER_NOTE },
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Search the systems you could put on a wall link by name, one page at a time (query, limit, offset). Returns system ids and names; use it to find the ids for a wall link scope.",
     },
@@ -435,6 +440,7 @@ export const triageContract = {
     instanceAccess: { by: "global" },
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the wall links (anonymous kiosk URLs for Home or for one dashboard): name, view (home or dashboard), frozen scope (systems, teams or a dashboard id), expiry, last use and whether each is active, expired or revoked. Never returns the link secrets. For a dashboard link, find the dashboard with {{tool:dashboards.listDashboards}}.",
     },

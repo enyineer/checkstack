@@ -40,6 +40,8 @@ import {
 } from "./capabilities.logic";
 import {
   auditCompatibility,
+  auditHostSharedDeps,
+  auditRemoteNames,
   auditSharedDeps,
   readHostRelease,
   readViteConfig,
@@ -272,6 +274,21 @@ export async function runDoctor({ dir }: { dir: string }): Promise<DoctorReport>
   // and layering are audited once.
   const manifestsAudited = new Set<string>();
 
+  // Frontend remote names must be unique across the audited packages and the
+  // workspace (the derivation from the package name is not injective).
+  for (const finding of auditRemoteNames({
+    frontendPackages: [
+      ...new Set(
+        packages
+          .filter((target) => target.type === "frontend")
+          .map((target) => target.name),
+      ),
+    ],
+    knownPackages: workspacePackages ? [...workspacePackages] : [],
+  })) {
+    add({ check: finding.check, pkg: finding.package, messages: [finding.message] });
+  }
+
   for (const target of packages) {
     const pkgJson = readJson<PackageJson>(path.join(target.dir, "package.json"));
     const exists = (relative: string): boolean =>
@@ -295,6 +312,7 @@ export async function runDoctor({ dir }: { dir: string }): Promise<DoctorReport>
           pkg: pkgJson,
           hostRelease: readHostRelease({ dir: target.dir }),
         }),
+        ...auditHostSharedDeps({ pkg: pkgJson }),
         ...auditSharedDeps({
           pkg: pkgJson,
           viteConfig: readViteConfig({ dir: target.dir }),

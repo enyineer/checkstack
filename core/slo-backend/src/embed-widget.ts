@@ -8,7 +8,7 @@ import {
   chunkIds,
   defineEmbedWidget,
   type WidgetExtensionPoint,
-} from "@checkstack/embed-backend";
+} from "@checkstack/embed-backend-api";
 
 /**
  * The SLO-owned embed widget: the tightest error budget across an entity's

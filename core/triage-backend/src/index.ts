@@ -1,12 +1,15 @@
+import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/notification-backend-api";
+import { createResourceDeletedListener } from "./resource-deleted-listener";
 import {
   createBackendPlugin,
   coreServices,
-  notificationAcknowledgeActionExtensionPoint,
+  coreHooks,
   type SafeDatabase,
 } from "@checkstack/backend-api";
+import { hostServices } from "@checkstack/backend-api/host";
 import { extractErrorMessage } from "@checkstack/common";
 import { createCachedScope } from "@checkstack/cache-utils";
-import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
 import { createTriageAcknowledgeAction } from "./acknowledge-action";
 import { AuthApi } from "@checkstack/auth-common";
 import {
@@ -14,17 +17,22 @@ import {
   TRIAGE_ISSUES_CHANGED,
   triageCapabilities,
   triageContract,
+  TriageApi,
   wallLinksSettingsPage } from "@checkstack/triage-common";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import * as schema from "./schema";
 import {
-  homeCoverageGapExtensionPoint,
+  createSystemAccessResolver,
+  triageAcknowledgeExtensionPoint,
+  triageCoverageGapExtensionPoint,
   triageIssuesExtensionPoint,
+  triageResponderExtensionPoint,
   triageScopeExtensionPoint,
+  triageSystemDirectoryExtensionPoint,
   triageTasksExtensionPoint,
   triageTimelineExtensionPoint,
   triageWallViewExtensionPoint,
-} from "./extension-points";
+} from "@checkstack/triage-backend-api";
 import { createWallLinkProbeStore, createWallLinkStore } from "./wall-links";
 import { createHomePreferencesStore } from "./home-preferences-store";
 import { createCreatorViewResolver } from "./creator-view";
@@ -36,10 +44,9 @@ import {
   type TriageSourceCache,
 } from "./service";
 import { createTriageAckStore } from "./ack-store";
-import { createSystemAccessResolver } from "./gate";
 import { createTriageRouter } from "./router";
 import { buildTriageGuidance } from "./guidance";
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 import { stateSweepJob } from "./jobs";
 import { triageTourContribution } from "@checkstack/triage-common";
 
@@ -88,30 +95,80 @@ export default createBackendPlugin({
       | ((args: { sourceId: string; systemIds?: string[] }) => void)
       | undefined;
 
-    env.registerExtensionPoint(triageIssuesExtensionPoint, ({ plugin }) => ({
-      register: (source) => {
-        registry.addSource(source, plugin);
-        source.subscribe?.(({ systemIds }) =>
-          onSourceChanged?.({ sourceId: source.sourceId, systemIds }),
-        );
-      },
-    }));
-    env.registerExtensionPoint(triageScopeExtensionPoint, ({ plugin }) => ({
-      register: (provider) => registry.addScope(provider, plugin),
-      provideDirectory: (directory) => registry.setDirectory(directory, plugin),
-    }));
-    env.registerExtensionPoint(triageTasksExtensionPoint, ({ plugin }) => ({
-      register: (source) => registry.addTaskSource(source, plugin),
-    }));
-    env.registerExtensionPoint(triageTimelineExtensionPoint, ({ plugin }) => ({
-      register: (provider) => registry.addTimeline(provider, plugin),
-    }));
-    env.registerExtensionPoint(triageWallViewExtensionPoint, ({ plugin }) => ({
-      register: (provider) => registry.addWallView(provider, plugin),
-    }));
-    env.registerExtensionPoint(homeCoverageGapExtensionPoint, ({ plugin }) => ({
-      registerCoverageGap: (gap) => registry.addCoverageGap(gap, plugin),
-    }));
+    env.registerExtensionPoint({
+      ref: triageIssuesExtensionPoint,
+      create: ({ plugin }) => ({
+        register: (source) => {
+          // The change subscription returns its unsubscribe; the registry calls
+          // it when the contributing plugin is uninstalled.
+          const unsubscribe = source.subscribe?.(({ systemIds }) =>
+            onSourceChanged?.({ sourceId: source.sourceId, systemIds }),
+          );
+          registry.addSource({ source, owner: plugin, unsubscribe });
+        },
+      }),
+    });
+    env.registerExtensionPoint({
+      ref: triageScopeExtensionPoint,
+      create: ({ plugin }) => ({
+        register: (provider) => registry.addScope({ provider, owner: plugin }),
+      }),
+    });
+    env.registerExtensionPoint({
+      ref: triageSystemDirectoryExtensionPoint,
+      create: ({ plugin }) => ({
+        register: (directory) => registry.setDirectory({ directory, owner: plugin }),
+      }),
+    });
+    env.registerExtensionPoint({
+      ref: triageResponderExtensionPoint,
+      create: ({ plugin }) => ({
+        register: (provider) =>
+          registry.addResponderProvider({ provider, owner: plugin }),
+      }),
+    });
+    env.registerExtensionPoint({
+      ref: triageTasksExtensionPoint,
+      create: ({ plugin }) => ({
+        register: (source) => registry.addTaskSource({ source, owner: plugin }),
+      }),
+    });
+    env.registerExtensionPoint({
+      ref: triageTimelineExtensionPoint,
+      create: ({ plugin }) => ({
+        register: (provider) => registry.addTimeline({ provider, owner: plugin }),
+      }),
+    });
+    env.registerExtensionPoint({
+      ref: triageWallViewExtensionPoint,
+      create: ({ plugin }) => ({
+        register: (provider) => registry.addWallView({ provider, owner: plugin }),
+      }),
+    });
+    env.registerExtensionPoint({
+      ref: triageCoverageGapExtensionPoint,
+      create: ({ plugin }) => ({
+        register: (gap) => registry.addCoverageGap({ gap, owner: plugin }),
+      }),
+    });
+    // The acknowledge handle is bound once triage has initialized; a domain
+    // plugin calls it from a handler, never from its own `register`.
+    let acknowledgeAs:
+      | ((args: { userId: string; systemId: string; note?: string }) => Promise<void>)
+      | undefined;
+    env.registerExtensionPoint({
+      ref: triageAcknowledgeExtensionPoint,
+      create: () => ({
+        acknowledgeAs: async (args) => {
+          if (!acknowledgeAs) {
+            throw new Error(
+              "triage is not initialized yet: acknowledgeAs is available from a handler or afterPluginsReady",
+            );
+          }
+          await acknowledgeAs(args);
+        },
+      }),
+    });
 
     env.registerInit({
       clients: { auth: AuthApi },
@@ -120,6 +177,7 @@ export default createBackendPlugin({
         logger: coreServices.logger,
         rpc: coreServices.rpc,
         rpcClient: coreServices.rpcClient,
+        rpcClientAsUser: hostServices.rpcClientAsUser,
         cacheManager: coreServices.cacheManager,
         signalService: coreServices.signalService,
       },
@@ -128,6 +186,7 @@ export default createBackendPlugin({
         database,
         rpc,
         rpcClient,
+        rpcClientAsUser,
         cacheManager,
         signalService,
       }) => {
@@ -139,20 +198,20 @@ export default createBackendPlugin({
         const scope = createCachedScope({
           cacheManager,
           pluginId: pluginMetadata.pluginId,
-          onError: (op, error) =>
+          onError: ({ op, error }) =>
             logger.warn(`cache ${op} failed: ${String(error)}`),
         });
         const cache: TriageSourceCache = {
           read: ({ sourceId, ttlMs, load }) =>
-            scope.wrap(`source:${sourceId}`, load, { ttlMs }),
-          evict: ({ sourceId }) => scope.invalidate(`source:${sourceId}`),
+            scope.wrap({ key: `source:${sourceId}`, loader: load, ttlMs }),
+          evict: ({ sourceId }) => scope.invalidate({ key: `source:${sourceId}` }),
         };
 
         const emitter = createDebouncedEmitter({
           delayMs: SIGNAL_DEBOUNCE_MS,
           emit: (payload) => {
             void signalService
-              .broadcast(TRIAGE_ISSUES_CHANGED, payload)
+              .broadcast({ signal: TRIAGE_ISSUES_CHANGED, payload })
               .catch((error: unknown) =>
                 logger.warn(
                   `signal broadcast failed: ${extractErrorMessage(error)}`,
@@ -185,18 +244,27 @@ export default createBackendPlugin({
         const forgetSystem = (args: { systemId: string }) =>
           service.forgetSystem(args);
 
+        // The same procedure, the same authorization and the same hook as the
+        // Acknowledge button: the call runs AS the user.
+        acknowledgeAs = async ({ userId, systemId, note }) => {
+          const asUser = await rpcClientAsUser({ userId });
+          await asUser
+            .forPlugin(TriageApi)
+            .acknowledgeSystem({ systemId, ...(note === undefined ? {} : { note }) });
+        };
+
         const probes = createWallLinkProbeStore({ db });
         const resolveCreatorView = createCreatorViewResolver({
           authClient,
           readableSystemIds: (args) => service.readableSystemIds(args),
           cache: {
             read: ({ userId, ttlMs, load }) =>
-              scope.wrap(`wall-creator:${userId}`, load, { ttlMs }),
+              scope.wrap({ key: `wall-creator:${userId}`, loader: load, ttlMs }),
           },
         });
 
-        rpc.registerRouter(
-          createTriageRouter({
+        rpc.registerRouter({
+          router: createTriageRouter({
             service,
             wallLinks: createWallLinkStore({ db }),
             probes,
@@ -204,7 +272,8 @@ export default createBackendPlugin({
             homePreferences: createHomePreferencesStore({ db }),
             wallViews: (view) => registry.wallView(view),
           }),
-          triageContract,
+          contract: triageContract,
+        }
         );
 
         // Periodic cleanup of expired snoozes, stale acknowledgements and old
@@ -244,7 +313,7 @@ export default createBackendPlugin({
         logger.debug("✅ Triage backend initialized");
         return { forgetSystem };
       },
-      afterPluginsReady: async ({ database, logger, initResult }) => {
+      afterPluginsReady: async ({ database, logger, initResult, onHook }) => {
         const { forgetSystem } = initResult;
         const typedDb = database as SafeDatabase<typeof schema>;
         const store = createTriageAckStore({ db: typedDb });
@@ -252,8 +321,8 @@ export default createBackendPlugin({
         const homePreferences = createHomePreferencesStore({ db: typedDb });
         // A deleted user's personal snoozes go with them, and the wall links
         // they issued stop working (their scope was bounded by that user's view).
-        env.onUserDeleted(
-          async ({ userId }) => {
+        env.onUserDeleted({
+          handler: async ({ userId }) => {
             await store.deleteForUser({ userId });
             await wallLinks.revokeForUser({ userId });
             await homePreferences.deleteForUser({ userId });
@@ -261,74 +330,28 @@ export default createBackendPlugin({
               `removed snoozes and revoked wall links of deleted user ${userId}`,
             );
           },
-          { workerGroup: "triage-user-cleanup" },
+          workerGroup: "triage-user-cleanup",
+        }
         );
 
         // A deleted system's acknowledgement and every snooze of it go with
-        // it. The catalog (the directory's owner) delivers the deletion once
-        // per cluster; triage imports no catalog package.
-        registry.directory?.onSystemDeleted?.(async ({ systemId }) => {
-          await forgetSystem({ systemId });
-          logger.debug(
-            `removed acknowledgement and snoozes of deleted system ${systemId}`,
-          );
+        // it. The catalog announces the deletion on a durable, cluster-wide
+        // hook (once per cluster, retried); `onHook` unsubscribes it when
+        // triage is uninstalled.
+        onHook({
+          hook: coreHooks.resourceDeleted,
+          listener: createResourceDeletedListener({ forgetSystem, logger }),
+          options: { mode: "work-queue", workerGroup: "triage-system-cleanup" },
         });
+
+        // A kind that references another plugin's kind nobody installed simply
+        // never matches; a typo would too, so say so once at boot.
+        for (const { kind, references } of registry.danglingKinds()) {
+          logger.debug(
+            `triage issue kind ${kind} references ${references}, which no installed source declares`,
+          );
+        }
       },
     });
   },
 });
-
-export {
-  homeCoverageGapExtensionPoint,
-  triageIssuesExtensionPoint,
-  triageScopeExtensionPoint,
-  triageTasksExtensionPoint,
-  triageTimelineExtensionPoint,
-  triageWallViewExtensionPoint,
-  createTriageChangeNotifier,
-} from "./extension-points";
-export type {
-  TriageCoverageGap,
-  TriageCoverageGapExtensionPoint,
-  TriageChangeListener,
-  TriageChangeNotifier,
-  TriageIssueSource,
-  TriageEarlySignals,
-  TriageIssuesExtensionPoint,
-  TriageScopeExtensionPoint,
-  TriageScopeProvider,
-  TriageSystemDescription,
-  TriageSystemDirectory,
-  TriageTaskDraft,
-  TriageTaskSource,
-  TriageTasksExtensionPoint,
-  TriageTimeline,
-  TriageTimelineExtensionPoint,
-  TriageTimelineProvider,
-  TriageTimelineWindow,
-  TriageWallCreator,
-  TriageWallViewExtensionPoint,
-  TriageWallViewProvider,
-  TriageWallViewRead,
-} from "./extension-points";
-export { withTriageNotify } from "./notify";
-export {
-  createGuestPrincipal,
-  createSystemAccessResolver,
-  filterAccessibleIds,
-  gateSources,
-  GUEST_PRINCIPAL_ID,
-  isGuestPrincipal,
-  principalGrantedRuleIds,
-  type SystemAccessResolver,
-} from "./gate";
-export {
-  signalToDraft,
-  type SystemSignalInput,
-} from "./legacy";
-export {
-  createLinkedStreamTriageSource,
-  deriveLinkedStreamDrafts,
-  type LinkedStreamEventMapping,
-  type LinkedStreamStatusLike,
-} from "./linked-streams";

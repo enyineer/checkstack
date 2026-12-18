@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { FOLLOW_EVERYTHING } from "@checkstack/notification-common";
-import type { TriageCoverageGap } from "@checkstack/triage-backend";
+import type { TriageCoverageGap } from "@checkstack/triage-backend-api";
 import * as schema from "./schema";
 
 type Db = SafeDatabase<typeof schema>;
@@ -191,12 +191,12 @@ export async function listResourceIdsWithoutAlertRoute({
  * Home's "without alert route" gap: systems of the scope that nobody would be
  * told about (see {@link listResourceIdsWithoutAlertRoute}). The link (built by
  * triage) opens the systems list filtered to exactly these systems
- * (`?coverage=no-alert-route`), where each system's Follow control adds a
+ * (`?coverage=notification.no-alert-route`), where each system's Follow control adds a
  * route.
  */
 export function createNoAlertRouteCoverageGap({ db }: { db: Db }): TriageCoverageGap {
   return {
-    id: "no-alert-route",
+    id: "notification.no-alert-route",
     label: "without alert route",
     order: 30,
     describe: async ({ systemIds }) => ({

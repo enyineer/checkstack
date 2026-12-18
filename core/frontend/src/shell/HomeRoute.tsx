@@ -66,22 +66,25 @@ type SectionExtension = ReturnType<
 
 /**
  * Mounts one section with its context. The context is memoised on
- * `collapsed` (and the stable `expand`), so the slot's shallow-context bail-out
+ * `collapsed` (and the stable `setCollapsed`), so the slot's shallow-context bail-out
  * keeps an unchanged section from re-rendering with every shell render.
  */
 const HomeSectionHost: React.FC<{
   extension: SectionExtension;
   entry: HomeSectionEntry;
   collapsed: boolean;
-  onExpand: (id: string) => void;
+  onSetCollapsed: (args: { id: string; collapsed: boolean }) => void;
   /** Shown in the section's place while its chunk loads. */
   fallback?: React.ReactNode;
-}> = ({ extension, entry, collapsed, onExpand, fallback }) => {
+}> = ({ extension, entry, collapsed, onSetCollapsed, fallback }) => {
   const { id } = entry;
-  const expand = useCallback(() => onExpand(id), [onExpand, id]);
+  const setCollapsed = useCallback(
+    (next: boolean) => onSetCollapsed({ id, collapsed: next }),
+    [onSetCollapsed, id],
+  );
   const context = useMemo<HomeSectionContext>(
-    () => ({ collapsed, expand }),
-    [collapsed, expand],
+    () => ({ collapsed, setCollapsed }),
+    [collapsed, setCollapsed],
   );
   // A plain block wrapper: a section that fills its parent's height
   // (e.g. a full-height PageLayout) sizes to its content here instead
@@ -155,8 +158,9 @@ const CustomizeHomeMenu: React.FC<{
  * it, then every {@link HomeSectionSlot} section the visitor may see in two
  * bands. The TOP band (triage's verdict, "Needs attention", ...) is stacked
  * by `order` and never collapses or hides. The LOWER band (`band: "lower"`)
- * follows: while Home is red (see `useHomeAttention`) its sections get
- * `collapsed: true` (one line each) until the user expands them this visit,
+ * follows: while Home is red (see `useHomeAttention`) its sections start
+ * `collapsed: true` (one header line each); the user folds or unfolds any of
+ * them with the section's header toggle and the choice sticks this visit,
  * sections the user hid in Home preferences are not rendered, and a small
  * "Customize home" menu at the end toggles them. With no section at all the
  * {@link DashboardSlot} sections render stacked.
@@ -179,12 +183,16 @@ export function HomeRoute({
     useApi(accessApiRef).useGatePrincipal();
   const attention = useHomeAttention();
   const layout = useHomeLayout();
-  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
-    () => new Set(),
+  // The user's fold/unfold choices this visit, keyed by section id. Never
+  // derived from data: a refetch, a new attention state or a filter change
+  // must not undo what the user did (see `isSectionCollapsed`).
+  const [choices, setChoices] = useState<Readonly<Record<string, boolean>>>({});
+  const onSetCollapsed = useCallback(
+    ({ id, collapsed }: { id: string; collapsed: boolean }) => {
+      setChoices((previous) => ({ ...previous, [id]: collapsed }));
+    },
+    [],
   );
-  const expand = useCallback((id: string) => {
-    setExpandedIds((previous) => new Set(previous).add(id));
-  }, []);
 
   const sections = useMemo(
     () =>
@@ -311,10 +319,10 @@ export function HomeRoute({
           collapsed={isSectionCollapsed({
             band: entry.band,
             attention,
-            expandedIds,
+            choices,
             id: entry.id,
           })}
-          onExpand={expand}
+          onSetCollapsed={onSetCollapsed}
           fallback={frameFor(entry)}
         />
       ) : null;

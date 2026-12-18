@@ -25,7 +25,7 @@ import { TeamCreateGrantsEditor } from "./TeamCreateGrantsEditor";
 import { TeamMembersSection } from "./TeamMembersSection";
 import { TeamResourceGrantsEditor } from "./TeamResourceGrantsEditor";
 import { TeamSystemsSection } from "./TeamSystemsSection";
-import { TeamDetailSectionsSlot } from "../slots";
+import { TeamDetailSectionsSlot } from "@checkstack/auth-common";
 
 export interface TeamDetailViewProps {
   teamId: string;

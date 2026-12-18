@@ -21,7 +21,7 @@ import type { Pool } from "pg";
 import type {
   HealthCheckRegistry,
   CollectorRegistry,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import * as schema from "./schema";
 import { HealthCheckService } from "./service";
 

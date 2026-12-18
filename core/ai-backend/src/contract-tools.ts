@@ -142,7 +142,7 @@ export function createContractToolSync({
               apiVersion: getVersion?.(spec.pluginId),
               registryValidators,
             }),
-            { aliases: [defaultName] },
+            { aliases: [defaultName], owner: { pluginId: spec.pluginId } },
           );
           owned.set(name, { spec });
           report.registered.push(name);

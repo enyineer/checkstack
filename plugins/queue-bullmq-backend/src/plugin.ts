@@ -1,8 +1,12 @@
-import { QueuePlugin, Queue } from "@checkstack/queue-api";
+import type {
+  CreateQueueArgs,
+  Queue,
+  QueueCapabilities,
+  QueuePlugin,
+} from "@checkstack/queue-api";
 import {
   configString,
   configNumber,
-  type Logger,
   secret,
   Versioned,
 } from "@checkstack/backend-api";
@@ -46,10 +50,19 @@ const configSchema = z.object({
 export type BullMQConfig = z.infer<typeof configSchema>;
 
 export class BullMQPlugin implements QueuePlugin<BullMQConfig> {
+  // The persisted active-backend id: never rename.
   id = "bullmq";
   label = "BullMQ (Redis)";
   description =
     "Production-grade distributed queue with Redis backend supporting multi-instance deployments";
+  icon = "Database" as const;
+  capabilities: QueueCapabilities = {
+    distributed: true,
+    persistent: true,
+    recurring: true,
+    delay: true,
+    priority: true,
+  };
   config = new Versioned({ version: 1, schema: configSchema });
 
   /**
@@ -59,11 +72,7 @@ export class BullMQPlugin implements QueuePlugin<BullMQConfig> {
    */
   constructor(private readonly options: { namespace: string } = { namespace: "" }) {}
 
-  createQueue<T>(
-    name: string,
-    config: BullMQConfig,
-    _logger: Logger,
-  ): Queue<T> {
+  createQueue<T>({ name, config }: CreateQueueArgs<BullMQConfig>): Queue<T> {
     // Note: BullMQ has its own logging via Redis events
     const keyPrefix = composeEffectiveKeyPrefix({
       keyPrefix: config.keyPrefix,

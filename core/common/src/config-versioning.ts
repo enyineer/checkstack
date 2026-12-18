@@ -344,7 +344,13 @@ export class Versioned<T, TIn = unknown> {
   /**
    * Create with plugin context for plugin-wide configs.
    */
-  createForPlugin(data: T, pluginId: string): VersionedPluginRecord<T> {
+  createForPlugin({
+    data,
+    pluginId,
+  }: {
+    data: T;
+    pluginId: string;
+  }): VersionedPluginRecord<T> {
     return {
       version: this.version,
       data: this.schema.parse(data),

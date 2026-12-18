@@ -16,6 +16,7 @@ import {
   editorSectionAnchor,
   isSaveShortcut,
   issueCountsBySection,
+  shouldShowSectionIndex,
   sectionOfAnchor,
   shortenAtWord,
   type EditorIssue,
@@ -153,6 +154,7 @@ export function EditorSectionIndex({
   return (
     <nav
       aria-label="Editor sections"
+      data-nav-column="editor-section-index"
       // shell-sticky-ok: shown from 1440px only, where <main> scrolls (offset 0)
       className="sticky top-4 hidden w-44 shrink-0 self-start min-[1440px]:block"
     >
@@ -183,7 +185,10 @@ export function EditorSectionIndex({
   );
 }
 
-/** The page body: the section index beside the editor column. */
+/**
+ * The page body: the section index beside the editor column. The index is
+ * hidden for an editor with fewer than three sections (`shouldShowSectionIndex`).
+ */
 export function EditorBody({
   index,
   children,
@@ -200,7 +205,9 @@ export function EditorBody({
 }): React.ReactElement {
   return (
     <div className={cn("flex gap-6", className)}>
-      <EditorSectionIndex {...index} />
+      {shouldShowSectionIndex({ sectionCount: index.sections.length }) && (
+        <EditorSectionIndex {...index} />
+      )}
       <div className="min-w-0 max-w-4xl flex-1 space-y-4">{children}</div>
     </div>
   );

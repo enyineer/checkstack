@@ -1,11 +1,6 @@
+import { type NotificationInteractionHandler, type NotificationInteractionHttpResponse, type NotificationInteractionOutcome, type NotificationInteractionParseResult } from "@checkstack/notification-backend-api";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import type {
-  NotificationInteractionHandler,
-  NotificationInteractionHttpResponse,
-  NotificationInteractionOutcome,
-  NotificationInteractionParseResult,
-} from "@checkstack/backend-api";
 import { TELEGRAM_ACK_PREFIX } from "./message";
 
 /** Telegram's secret_token charset and length (1-256 of A-Z a-z 0-9 _ -). */

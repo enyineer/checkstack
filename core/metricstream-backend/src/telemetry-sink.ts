@@ -29,7 +29,7 @@ import {
   createStreamBindAuthorizer,
   type TelemetrySinkContribution,
   type TelemetrySinkWriteResult,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import type { MetricIngestSink } from "./sources/ingest-sink";
 
 /** Resolve a stream's identity by id, or null when it does not exist. */

@@ -4,6 +4,7 @@ import {
   ADMIN_STORAGE_STATE,
   MEMBER_STORAGE_STATE,
 } from "./tests/support/auth";
+import { SPEECH_FIXTURE_PORT } from "./tests/support/speech-fixture";
 import { UPDATES_STUB_URL } from "./tests/support/updates-stub";
 
 /**
@@ -53,6 +54,20 @@ const E2E_PORT = process.env.CHECKSTACK_E2E_PORT ?? "3100";
  */
 process.env.CHECKSTACK_UPDATE_CHECK_URL = UPDATES_STUB_URL;
 
+/**
+ * The speech library's test-only fixture entries (a tiny pinned archive served
+ * by `tests/support/speech-fixture.ts`) are registered only when this port is
+ * set, and never in production. Set before the webServer spawns.
+ */
+process.env.CHECKSTACK_SPEECH_FIXTURE_PORT = String(SPEECH_FIXTURE_PORT);
+
+/**
+ * Specs that change platform-wide state other specs depend on. `storage.spec`
+ * selects the adapter for the LARGE size class; the voice and settings specs
+ * assume none is selected.
+ */
+const GLOBAL_STATE_SPECS = /storage\.spec\.ts$/;
+
 export default createPlaywrightConfig({
   baseURL: `http://localhost:${E2E_PORT}`,
   testDir: "./tests",
@@ -83,13 +98,15 @@ export default createPlaywrightConfig({
     projects: [
       {
         name: "setup-admin",
-        testMatch: /auth\.setup\.ts$/,
+        // Anchored to the file name: a sibling like `goalert-auth.setup.ts`
+        // must not match and race the admin onboarding.
+        testMatch: /(?:^|[\\/])auth\.setup\.ts$/,
         use: { ...devices["Desktop Chrome"] },
       },
       {
         // Self-registers a non-admin AFTER the admin exists.
         name: "setup-member",
-        testMatch: /member\.setup\.ts$/,
+        testMatch: /(?:^|[\\/])member\.setup\.ts$/,
         use: { ...devices["Desktop Chrome"] },
         dependencies: ["setup-admin"],
       },
@@ -113,12 +130,25 @@ export default createPlaywrightConfig({
           /\.setup\.ts$/,
           /permissions\.spec\.ts$/,
           /\.empty\.spec\.ts$/,
+          GLOBAL_STATE_SPECS,
         ],
         use: {
           ...devices["Desktop Chrome"],
           storageState: ADMIN_STORAGE_STATE,
         },
         dependencies: ["empty-state"],
+      },
+      {
+        // Specs that write a platform-wide singleton other specs read or assume
+        // unset (the large-file storage class): they run AFTER the parallel
+        // phase, never beside it.
+        name: "global-state",
+        testMatch: GLOBAL_STATE_SPECS,
+        use: {
+          ...devices["Desktop Chrome"],
+          storageState: ADMIN_STORAGE_STATE,
+        },
+        dependencies: ["chromium"],
       },
       {
         // Non-admin actor: the permissions spec with the member's session.

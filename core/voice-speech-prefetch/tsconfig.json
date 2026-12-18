@@ -1,0 +1,62 @@
+{
+  "extends": "@checkstack/tsconfig/backend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../plugins/secrets-backend-local"
+    },
+    {
+      "path": "../../plugins/speech-espeak-backend"
+    },
+    {
+      "path": "../../plugins/speech-flite-backend"
+    },
+    {
+      "path": "../../plugins/speech-neural-backend"
+    },
+    {
+      "path": "../../plugins/speech-whisper-backend"
+    },
+    {
+      "path": "../../plugins/storage-local-backend"
+    },
+    {
+      "path": "../../plugins/storage-s3-backend"
+    },
+    {
+      "path": "../backend-api"
+    },
+    {
+      "path": "../common"
+    },
+    {
+      "path": "../drizzle-helper"
+    },
+    {
+      "path": "../outbound-proxy-backend"
+    },
+    {
+      "path": "../outbound-proxy-common"
+    },
+    {
+      "path": "../storage-backend"
+    },
+    {
+      "path": "../storage-common"
+    },
+    {
+      "path": "../test-utils-backend"
+    },
+    {
+      "path": "../voice-backend"
+    },
+    {
+      "path": "../voice-backend-api"
+    },
+    {
+      "path": "../voice-common"
+    }
+  ]
+}

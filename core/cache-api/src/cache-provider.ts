@@ -1,3 +1,5 @@
+import type { ConnectionTestOutcome } from "@checkstack/common";
+
 /**
  * Coarse runtime statistics about a cache backend.
  *
@@ -66,19 +68,19 @@ export interface CacheProvider {
    * Retrieve a cached value by key.
    * Returns undefined if the key doesn't exist or has expired.
    */
-  get<T>(key: string): Promise<T | undefined>;
+  get<T>(args: { key: string }): Promise<T | undefined>;
 
   /**
    * Store a value with an optional TTL (time-to-live) in milliseconds.
    * If the key already exists, its value and TTL are replaced.
    */
-  set<T>(key: string, value: T, ttlMs?: number): Promise<void>;
+  set<T>(args: { key: string; value: T; ttlMs?: number }): Promise<void>;
 
   /**
    * Delete a cached value by key.
    * No-op if the key doesn't exist.
    */
-  delete(key: string): Promise<void>;
+  delete(args: { key: string }): Promise<void>;
 
   /**
    * Delete every key starting with the given prefix.
@@ -86,34 +88,41 @@ export interface CacheProvider {
    * for a plugin). Returns the number of keys actually removed so callers
    * can emit metrics.
    */
-  deleteByPrefix(prefix: string): Promise<number>;
+  deleteByPrefix(args: { prefix: string }): Promise<number>;
 
   /**
    * Check if a key exists and has not expired.
    */
-  has(key: string): Promise<boolean>;
+  has(args: { key: string }): Promise<boolean>;
 
   /**
-   * Optional: return coarse runtime statistics for the Infrastructure UI.
-   *
-   * Implementations that can answer this cheaply (in-process caches, or
-   * remote caches with a built-in stats command) should implement it.
-   * Backends without an affordable stats path should leave it unset; the
-   * UI will report "stats unavailable" and the router returns all-null
-   * fields.
+   * Test the connection to the cache backend. Absent for a backend with
+   * nothing to connect to (the in-process one). Answers with an outcome:
+   * `ok: false` means the check completed and the backend is not usable.
+   */
+  testConnection?(): Promise<ConnectionTestOutcome>;
+
+  /**
+   * Release everything the provider holds (connections, timers). Called when
+   * the backend is switched, the plugin is uninstalled and on shutdown.
+   * Absent for a provider that holds nothing.
+   */
+  close?(): Promise<void>;
+
+  /**
+   * Return coarse runtime statistics for the Infrastructure UI. Implemented
+   * if and only if the plugin declares `capabilities.stats`.
    */
   getStats?(): Promise<CacheStats>;
 
   /**
-   * Optional: list cache entries (without values) for the Infrastructure
-   * runtime panel, paginated. Used to surface the biggest entries when the
-   * cache fills up.
+   * List cache entries (without values) for the Infrastructure runtime panel,
+   * paginated. Used to surface the biggest entries when the cache fills up.
+   * Implemented if and only if the plugin declares `capabilities.listEntries`.
    *
-   * Implementations should NOT return values — only key, size, and TTL.
-   * Backends that can't enumerate keys cheaply (e.g. some remote caches)
-   * should leave this unset.
+   * Implementations should NOT return values: only key, size, and TTL.
    */
-  listEntries?(opts: ListEntriesOptions): Promise<ListEntriesResult>;
+  listEntries?(args: ListEntriesOptions): Promise<ListEntriesResult>;
 }
 
 /**
@@ -135,12 +144,20 @@ export function createScopedCache({
 }): CacheProvider {
   const prefix = `${pluginId}:`;
   return {
-    get: <T>(key: string) => provider.get<T>(`${prefix}${key}`),
-    set: <T>(key: string, value: T, ttlMs?: number) =>
-      provider.set<T>(`${prefix}${key}`, value, ttlMs),
-    delete: (key: string) => provider.delete(`${prefix}${key}`),
-    deleteByPrefix: (innerPrefix: string) =>
-      provider.deleteByPrefix(`${prefix}${innerPrefix}`),
-    has: (key: string) => provider.has(`${prefix}${key}`),
+    get: <T>({ key }: { key: string }) =>
+      provider.get<T>({ key: `${prefix}${key}` }),
+    set: <T>({
+      key,
+      value,
+      ttlMs,
+    }: {
+      key: string;
+      value: T;
+      ttlMs?: number;
+    }) => provider.set<T>({ key: `${prefix}${key}`, value, ttlMs }),
+    delete: ({ key }) => provider.delete({ key: `${prefix}${key}` }),
+    deleteByPrefix: ({ prefix: innerPrefix }) =>
+      provider.deleteByPrefix({ prefix: `${prefix}${innerPrefix}` }),
+    has: ({ key }) => provider.has({ key: `${prefix}${key}` }),
   };
 }

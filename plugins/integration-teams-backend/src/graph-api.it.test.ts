@@ -181,8 +181,8 @@ describeItInProcess("integration-teams: Entra ID + Graph contract (stub)", () =>
         graph: () => json({ value: [{ id: "t1", displayName: "Ops" }, { id: "t2", displayName: "Dev" }] }),
       }),
     );
-    const result = await teamsProvider.testConnection!(connectionConfig);
-    expect(result).toEqual({ success: true, message: "Connected successfully. Found 2 team(s)." });
+    const result = await teamsProvider.testConnection!({ config: connectionConfig });
+    expect(result).toEqual({ ok: true, message: "Connected successfully. Found 2 team(s)." });
     const list = stub.requests[1]!;
     expect(list.method).toBe("GET");
     expect(list.path).toBe("/v1.0/teams");
@@ -191,7 +191,7 @@ describeItInProcess("integration-teams: Entra ID + Graph contract (stub)", () =>
 
   it("testConnection reports the Graph status when the app lacks permission", async () => {
     stub.setHandler(handler({ graph: () => json({ error: { code: "Forbidden" } }, 403) }));
-    const result = await teamsProvider.testConnection!(connectionConfig);
-    expect(result).toEqual({ success: false, message: "API access failed: Graph API error: 403" });
+    const result = await teamsProvider.testConnection!({ config: connectionConfig });
+    expect(result).toEqual({ ok: false, message: "API access failed: Graph API error: 403" });
   });
 });

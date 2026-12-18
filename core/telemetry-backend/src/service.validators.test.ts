@@ -9,10 +9,7 @@ import {
   resolveBindableStreams,
   sourceBindingsEqual,
 } from "./service";
-import type {
-  RegisteredTelemetrySink,
-  TelemetrySinkRegistry,
-} from "./extension-points";
+import type { RegisteredTelemetrySink, TelemetrySinkRegistry } from "./extension-points";
 import type {
   SourceBinding,
   TelemetrySignal,

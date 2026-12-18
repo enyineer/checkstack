@@ -50,7 +50,7 @@ export const navigationPlugin = createFrontendPlugin({
     ext.slot(SidebarTopBandSlot, {
       id: "sidebar.starred-recent",
       reads: [navigationContract.listStarred, navigationContract.listRecent],
-      metadata: { priority: 0 },
+      metadata: { order: 0 },
       component: StarredRecentBand,
     }),
     ext.slot(BreadcrumbActionsSlot, {

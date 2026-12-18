@@ -1,6 +1,8 @@
+import { type ContractRegistry } from "@checkstack/backend-api/host";
 import {
-  type ContractRegistry,
-  implementContract, notFound } from "@checkstack/backend-api";
+  implementContract,
+  notFound,
+} from "@checkstack/backend-api";
 import {
   apiDocsContract,
   searchEndpointList,
@@ -99,7 +101,10 @@ export function createApiDocsRouter({ service }: { service: ApiDocsService }) {
     getEndpoint: os.getEndpoint.handler(({ input }) => {
       const detail = service.getEndpoint(input);
       if (!detail) {
-        throw notFound("Endpoint", { message: `No endpoint ${input.plugin}.${input.procedure}. Use searchEndpoints to find the exact plugin and procedure.` });
+        throw notFound({
+          what: "Endpoint",
+          message: `No endpoint ${input.plugin}.${input.procedure}. Use searchEndpoints to find the exact plugin and procedure.`,
+        });
       }
       return detail;
     }),

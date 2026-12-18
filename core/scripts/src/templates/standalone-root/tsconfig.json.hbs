@@ -9,12 +9,16 @@
 {{#if singlePackage}}
     { "path": "./packages/{{pluginBaseName}}" }
 {{else}}
+{{#if backendOnly}}
+    { "path": "./packages/{{pluginBaseName}}-backend" }
+{{else}}
     { "path": "./packages/{{pluginBaseName}}-common" },
 {{#if hasBackendApi}}
     { "path": "./packages/{{pluginBaseName}}-backend-api" },
 {{/if}}
     { "path": "./packages/{{pluginBaseName}}-backend" },
     { "path": "./packages/{{pluginBaseName}}-frontend" }
+{{/if}}
 {{/if}}
   ]
 }

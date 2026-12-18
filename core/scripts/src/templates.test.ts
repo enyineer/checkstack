@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import { registerHelpers } from "./utils/template";
 import { scaffoldPluginSet } from "./scaffold/scaffold-plugin";
 import {
+  PLUGIN_API_VERSION,
   hostEnginesRange,
   installPackageMetadataSchema,
 } from "@checkstack/common";
@@ -205,6 +206,8 @@ describe("CLI Template Scaffolding", () => {
         expect(result.data.checkstack.type).toBe(pluginType);
         // The id lives in code (plugin-metadata.ts); plugin-pack writes it.
         expect(result.data.checkstack.pluginId).toBeUndefined();
+        // The plugin API generation it was built against, from the host contract.
+        expect(result.data.checkstack.apiVersion).toBe(PLUGIN_API_VERSION);
         // The host range is derived from the checkout's release at scaffold time.
         const release = JSON.parse(
           readFileSync(path.join(rootDir, "core", "release", "package.json"), "utf8"),

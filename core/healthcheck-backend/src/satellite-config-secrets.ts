@@ -1,7 +1,7 @@
 import type {
   HealthCheckRegistry,
   CollectorRegistry,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import type { SatelliteAssignment } from "@checkstack/satellite-common";
 import {
   collectConfigSecretValues,

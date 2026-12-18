@@ -273,8 +273,11 @@ export function SourcesPage() {
   return (
     <SettingsPageLayout
       title="Telemetry"
-
-      actions={sources.length > 0 ? createButton : undefined}
+      createAction={
+        sources.length === 0 && sourceTypes.length === 0
+          ? undefined
+          : createButton
+      }
     >
       <QueryBoundary
         query={sourcesRead}
@@ -307,6 +310,7 @@ export function SourcesPage() {
               : undefined
           }
           actions={sourceTypes.length > 0 ? createButton : undefined}
+          ownsCreateAction
         />
         )}
       >

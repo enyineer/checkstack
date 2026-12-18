@@ -60,7 +60,7 @@ function stubService(
   return {
     createStream: async (input) => ({ ...stream("created-id", input.name) }),
     updateStream: notImplemented("updateStream"),
-    deleteStream: async () => {},
+    deleteStream: async () => ({ deleted: true }),
     listStreams: async ({ scope } = {}) => ({
       streams: inScope({ scope, items: [STREAM_1, STREAM_2] }),
     }),
@@ -118,7 +118,7 @@ function stubService(
     listImportantEvents: async () => ({ events: [], nextCursor: null }),
     getStreamOverview: notImplemented("getStreamOverview"),
     listSystemLinks: async () => ({ systemIds: [] }),
-    setSystemLinks: async () => {},
+    setSystemLinks: async () => ({ changed: false }),
     listStreamsForSystem: async ({ scope }) => ({
       streams: inScope({ scope, items: [
         { id: STREAM_1.id, name: STREAM_1.name },
@@ -381,7 +381,7 @@ type SetLinksInput = {
 
 describe("system links: setSystemLinks (manage idParam) + readable gate wiring", () => {
   it("denies an ungranted stream with FORBIDDEN (manage gate, before any service call)", async () => {
-    const setLinks = mock(async (_input: SetLinksInput) => {});
+    const setLinks = mock(async (_input: SetLinksInput) => ({ changed: false }));
     const context = createMockRpcContext({ user: teamUser, ...grantAuth([]) });
     await expect(
       call(
@@ -399,6 +399,7 @@ describe("system links: setSystemLinks (manage idParam) + readable gate wiring",
     // over its computed `added` set), proving the wiring.
     const setLinks = mock(async (input: SetLinksInput) => {
       await input.assertAddedReadable(input.systemIds);
+      return { changed: true };
     });
     const context = createMockRpcContext({
       user: teamUser,
@@ -422,6 +423,7 @@ describe("system links: setSystemLinks (manage idParam) + readable gate wiring",
     const setLinks = mock(async (input: SetLinksInput) => {
       await input.assertAddedReadable(input.systemIds);
       persisted = true;
+      return { changed: true };
     });
     // Manages the stream and may read, but holds no manage grant on sys-a.
     const context = createMockRpcContext({
@@ -448,6 +450,7 @@ describe("system links: setSystemLinks (manage idParam) + readable gate wiring",
     const setLinks = mock(async (input: SetLinksInput) => {
       await input.assertAddedReadable(input.systemIds);
       persisted = true;
+      return { changed: true };
     });
     const context = createMockRpcContext({
       user: teamUser,

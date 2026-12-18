@@ -20,15 +20,15 @@ import {
 function sharedCache(): CacheProvider & { keys: () => string[] } {
   const store = new Map<string, unknown>();
   return {
-    get: async <T>(key: string) => store.get(key) as T | undefined,
-    set: async (key: string, value: unknown) => {
+    get: async <T>({ key }: { key: string }) => store.get(key) as T | undefined,
+    set: async ({ key, value }: { key: string; value: unknown; ttlMs?: number }) => {
       store.set(key, value);
     },
-    delete: async (key: string) => {
+    delete: async ({ key }: { key: string }) => {
       store.delete(key);
     },
     deleteByPrefix: async () => 0,
-    has: async (key: string) => store.has(key),
+    has: async ({ key }: { key: string }) => store.has(key),
     keys: () => [...store.keys()],
   } as CacheProvider & { keys: () => string[] };
 }
@@ -123,9 +123,9 @@ describe("satellite test-run routing", () => {
       }),
     });
     const originalSet = cache.set.bind(cache);
-    cache.set = async (key, value, ttl) => {
-      written.push(value);
-      return originalSet(key, value, ttl);
+    cache.set = async (args) => {
+      written.push(args.value);
+      return originalSet(args);
     };
     await podA.request({
       satelliteId: "sat-1",
@@ -143,10 +143,10 @@ describe("satellite test-run routing", () => {
   it("refuses a cached request that is not sealed with the platform key", async () => {
     const cache = sharedCache();
     const router = createSatelliteTestRunRouter({ cache, emitRequest: async () => {} });
-    await cache.set("test-run:req:c-1", {
+    await cache.set({ key: "test-run:req:c-1", value: {
       satelliteId: "sat-1",
       sealed: "not-ciphertext",
-    });
+    } });
     const send = mock(() => {});
     expect(
       await router.deliver({
@@ -223,10 +223,10 @@ describe("satellite test-run routing", () => {
   it("accepts a test_result only from the satellite the test was sent to, once", async () => {
     const cache = sharedCache();
     const router = createSatelliteTestRunRouter({ cache, emitRequest: async () => {} });
-    await cache.set("test-run:req:c-1", {
+    await cache.set({ key: "test-run:req:c-1", value: {
       satelliteId: "sat-1",
       sealed: platformSealer.seal({ type: "test_run", correlationId: "c-1", assignment, environment: null }),
-    });
+    } });
     const send = mock(() => {});
     expect(
       await router.deliver({
@@ -251,10 +251,10 @@ describe("satellite test-run routing", () => {
   it("a pod without the socket ignores the hook and leaves the request for the right pod", async () => {
     const cache = sharedCache();
     const router = createSatelliteTestRunRouter({ cache, emitRequest: mock(async () => {}) });
-    await cache.set("test-run:req:c-1", {
+    await cache.set({ key: "test-run:req:c-1", value: {
       satelliteId: "sat-1",
       sealed: platformSealer.seal({ type: "test_run", correlationId: "c-1", assignment, environment: null }),
-    });
+    } });
     const send = mock(() => {});
     expect(
       await router.deliver({

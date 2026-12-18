@@ -1,4 +1,5 @@
 import { logErrorSpikeEvidence } from "./problem-evidence";
+import { defineTourChapters } from "@checkstack/tips-common";
 import {
   createFrontendPlugin,
   extensionScope,
@@ -40,8 +41,8 @@ export default createFrontendPlugin({
   // Contribute the stream / pattern dropdown resolvers for the `logstream`
   // health-check strategy's config fields. The editor reads the metadata; the
   // component is never rendered (metadata-only contribution).
-  tour: { contribution: logstreamTourContribution },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: logstreamTourContribution }),
     logErrorSpikeEvidence,
     // The Logs tab of Explore > Signals (multi-stream reads).
     // "N log streams" on the Explore > Signals landing card.

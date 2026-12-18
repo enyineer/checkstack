@@ -1,4 +1,9 @@
-import { STATUS_RANK, worstStatus, type StatusKind } from "@checkstack/common";
+import {
+  resolveText,
+  STATUS_RANK,
+  worstStatus,
+  type StatusKind,
+} from "@checkstack/common";
 import {
   SEVERITY_RANK,
   severityToTone,
@@ -25,8 +30,8 @@ const NO_SINCE = "\uFFFF";
 /** One source's drafts (already gated, or the global set). */
 export interface SourceDrafts {
   sourceId: string;
-  /** The source's own kind (drafts may name another declared kind). */
-  kind: TriageIssueKindDefinition;
+  /** The source's declared kinds; a draft without its own kind gets the first. */
+  kinds: readonly [TriageIssueKindDefinition, ...TriageIssueKindDefinition[]];
   drafts: readonly TriageIssueDraft[];
 }
 
@@ -34,9 +39,11 @@ export interface SourceDrafts {
 export function kindsOf({
   sources,
 }: {
-  sources: readonly Pick<SourceDrafts, "kind">[];
+  sources: readonly Pick<SourceDrafts, "kinds">[];
 }): Map<TriageIssueKind, TriageIssueKindDefinition> {
-  return new Map(sources.map((source) => [source.kind.id, source.kind]));
+  return new Map(
+    sources.flatMap((source) => source.kinds.map((kind) => [kind.id, kind] as const)),
+  );
 }
 
 /** The status a draft without an explicit one stands for. */
@@ -71,12 +78,13 @@ function earliest(a: string | null, b: string | null): string | null {
 
 function toIssue({
   sourceId,
-  kind: sourceKind,
+  defaultKind: sourceKind,
   kinds,
   draft,
 }: {
   sourceId: string;
-  kind: TriageIssueKindDefinition;
+  /** The source's first declared kind. */
+  defaultKind: TriageIssueKindDefinition;
   kinds: ReadonlyMap<TriageIssueKind, TriageIssueKindDefinition>;
   draft: TriageIssueDraft;
 }): TriageIssue {
@@ -91,8 +99,8 @@ function toIssue({
     problemHref: draft.problemHref ?? null,
     source: sourceId,
     kind: kind.id,
-    kindLabel: kind.label,
-    kindReason: kind.reason,
+    kindLabel: resolveText(kind.label),
+    kindReason: resolveText(kind.reason),
     severity: draft.severity,
     tone: severityToTone({ severity: draft.severity }),
     status: draft.status ?? defaultStatusFor({ severity: draft.severity }),
@@ -104,7 +112,7 @@ function toIssue({
     expectedDuringMaintenance: false,
   };
   if (kind.primaryActionLabel !== undefined) {
-    issue.primaryActionLabel = kind.primaryActionLabel;
+    issue.primaryActionLabel = resolveText(kind.primaryActionLabel);
   }
   if (draft.detail !== undefined) issue.detail = draft.detail;
   if (draft.href !== undefined) issue.href = draft.href;
@@ -131,9 +139,14 @@ export function mergeDrafts({
 }): TriageIssue[] {
   const byId = new Map<string, TriageIssue>();
   const kinds = kindsOf({ sources });
-  for (const { sourceId, kind, drafts } of sources) {
+  for (const { sourceId, kinds: sourceKinds, drafts } of sources) {
     for (const draft of drafts) {
-      const next = toIssue({ sourceId, kind, kinds, draft });
+      const next = toIssue({
+        sourceId,
+        defaultKind: sourceKinds[0],
+        kinds,
+        draft,
+      });
       const existing = byId.get(next.id);
       if (!existing) {
         byId.set(next.id, next);
@@ -166,11 +179,15 @@ export function applyDemotions({
   issues: readonly TriageIssue[];
   kinds: ReadonlyMap<TriageIssueKind, TriageIssueKindDefinition>;
 }): TriageIssue[] {
-  const demoted = new Set(
-    [...new Set(issues.map((issue) => issue.kind))].flatMap(
-      (kind) => kinds.get(kind)?.demotes ?? [],
-    ),
-  );
+  // Demoted kind -> the status the demoting kind says they stand for. When two
+  // present kinds demote the same kind, the first by id wins (stable).
+  const demoted = new Map<TriageIssueKind, StatusKind | null>();
+  for (const kindId of [...new Set(issues.map((issue) => issue.kind))].toSorted()) {
+    const definition = kinds.get(kindId);
+    for (const target of definition?.demotes ?? []) {
+      if (!demoted.has(target)) demoted.set(target, definition?.demotedStatus ?? null);
+    }
+  }
   if (demoted.size === 0) return [...issues];
   return issues.map((issue) =>
     demoted.has(issue.kind)
@@ -178,7 +195,7 @@ export function applyDemotions({
           ...issue,
           severity: "info",
           tone: "info",
-          status: "maintenance",
+          status: demoted.get(issue.kind) ?? null,
           expectedDuringMaintenance: true,
         }
       : issue,
@@ -408,6 +425,8 @@ export interface SystemDescription {
   ownerTeam: { id: string; name: string } | null;
   /** Where `ownerTeam` came from; `null`/absent when there is no team. */
   ownerSource?: TriageOwnerSource | null;
+  /** The person handling the system's open problems, when a provider names one. */
+  responder?: { userId: string; name: string } | null;
 }
 
 export interface StoredAck {
@@ -564,6 +583,7 @@ export function buildGroups({
       ownerSource: description?.ownerTeam
         ? (description.ownerSource ?? "owner")
         : null,
+      responder: description?.responder ?? null,
       status: summary.status,
       worstSeverity: summary.worstSeverity,
       since: summary.since,

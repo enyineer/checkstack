@@ -38,12 +38,7 @@ import {
 } from "@checkstack/automation-common";
 import type { EntityKindResolver } from "../dispatch/state-scope";
 import type { OutcomeRegistry } from "./outcome-registry";
-import type {
-  OutcomeEntityState,
-  RegisteredOutcome,
-  StateOutcomeSpec,
-  TargetReader,
-} from "./outcome-types";
+import type { OutcomeEntityState, RegisteredOutcome, StateOutcomeSpec, TargetReader } from "@checkstack/automation-backend-api";
 import {
   namesById,
   resolveTarget,

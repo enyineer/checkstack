@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { MAX_RESOURCE_ID_CHARS, defineTransportPlugin } from "@checkstack/common";
 /**
  * The `metricstream` health-check strategy. Like the log-stream strategy it
@@ -10,20 +11,21 @@ import { MAX_RESOURCE_ID_CHARS, defineTransportPlugin } from "@checkstack/common
  */
 
 import {
-  HealthCheckStrategyBase,
-  HealthCheckRunForAggregation,
   Versioned,
-  VersionedAggregated,
-  aggregatedCounter,
-  mergeCounter,
-  z,
   configString,
-  baseStrategyConfigSchema,
-  type ConnectedClient,
-  type InferAggregatedResult,
   type SafeDatabase,
   type TransportClient,
 } from "@checkstack/backend-api";
+import {
+  HealthCheckStrategyBase,
+  HealthCheckRunForAggregation,
+  VersionedAggregated,
+  aggregatedCounter,
+  mergeCounter,
+  baseStrategyConfigSchema,
+  type ConnectedClient,
+  type InferAggregatedResult,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultString,
   healthResultSchema,
@@ -130,9 +132,8 @@ export class MetricStreamHealthStrategy
   transport = metricstreamTransportPlugin;
   label = "Metric stream";
   description = "Check metrics computed from a metric stream over a time window";
-  // MUST be a StrategyCategory enum VALUE (lowercase): the getStrategies
-  // endpoint validates its output against StrategyCategorySchema, and a
-  // non-enum string 500s the whole strategy picker (the v1 category regression).
+  // A well-known category id (see StrategyCategory); the category is an open
+  // string, any plugin may declare its own with `categoryLabel`.
   category: StrategyCategory = StrategyCategory.OBSERVABILITY;
   setupInstructions = SETUP_INSTRUCTIONS;
 
@@ -167,16 +168,15 @@ export class MetricStreamHealthStrategy
   });
 
   mergeResult(
-    existing: MetricStreamAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<MetricStreamResult>,
+    { existing, run: newRun }: { existing: MetricStreamAggregatedResult | undefined; run: HealthCheckRunForAggregation<MetricStreamResult> },
   ): MetricStreamAggregatedResult {
     return {
-      errorCount: mergeCounter(existing?.errorCount, !!newRun.metadata?.error),
+      errorCount: mergeCounter({ existing: existing?.errorCount, increment: !!newRun.metadata?.error }),
     };
   }
 
   protected async connect(
-    { streamId }: MetricStreamStrategyConfig,
+    { config: { streamId } }: { config: MetricStreamStrategyConfig },
   ): Promise<ConnectedClient<MetricStreamHealthClient>> {
     const handle = await loadStreamHandle({ db: this.db, streamId });
     if (!handle) {
@@ -203,7 +203,7 @@ export class MetricStreamHealthStrategy
 
     return {
       client,
-      close: () => {
+      close: async () => {
         // Read handle over a shared pool; nothing to release.
       },
     };

@@ -1,56 +1,26 @@
-import { createExtensionPoint } from "@checkstack/backend-api";
+import { createOwnedRegistry } from "@checkstack/backend-api";
+import type {
+  LinkCodeChannelListing,
+  LinkCodeChannelProvider,
+  LinkCodeDeliveryResult,
+  LinkCodeMessage,
+} from "@checkstack/auth-backend-api";
 import type { LinkCodeChannel } from "@checkstack/auth-common";
+import { resolveText } from "@checkstack/common";
 
 /**
- * Where a link code can go: the channels the EXISTING account confirmed before
- * the link request (a verified email address, a linked chat account).
- *
- * Auth is a platform package and knows no delivery channel, so the delivery
- * side (notification-backend) contributes a provider through this extension
- * point. Auth decides WHICH address is trustworthy (it passes the stored email
- * only when it is verified and not a placeholder, and drops any email channel
- * otherwise); the provider only lists and delivers to what the account already
- * had. Nothing supplied by the new sign-in ever reaches a provider.
+ * Where a link code can go (the contract lives in
+ * `@checkstack/auth-backend-api`; this is the registry behind its extension
+ * point). Auth decides which channels are trustworthy: a channel that declares
+ * `requiresVerifiedEmail` survives only when the account has a verified,
+ * non-placeholder address, and its label is rebuilt from that address, masked.
  */
-export interface LinkCodeMessage {
-  title: string;
-  /** Markdown body. Contains the code: deliver it, never log or store it. */
-  body: string;
-  action: { label: string; url: string };
+
+/** A channel as offered: what the browser sees plus the trust flag auth keeps. */
+export interface OfferedLinkCodeChannel extends LinkCodeChannel {
+  /** The channel is only trustworthy because it is the verified email address. */
+  requiresVerifiedEmail: boolean;
 }
-
-export type LinkCodeDeliveryResult = { ok: true } | { ok: false; error: string };
-
-export interface LinkCodeChannelProvider {
-  /**
-   * The confirmed channels of `userId` a code can be delivered to right now.
-   * `verifiedEmail` is the stored address when it is verified (never a
-   * placeholder), `undefined` otherwise: an email channel needs it.
-   * Ids must be stable between `listChannels` and `deliver`.
-   */
-  listChannels(args: {
-    userId: string;
-    verifiedEmail: string | undefined;
-  }): Promise<LinkCodeChannel[]>;
-  /** Deliver to one channel this provider listed for the user. */
-  deliver(args: {
-    userId: string;
-    verifiedEmail: string | undefined;
-    channelId: string;
-    message: LinkCodeMessage;
-  }): Promise<LinkCodeDeliveryResult>;
-}
-
-export interface LinkCodeChannelExtensionPoint {
-  register(provider: LinkCodeChannelProvider): void;
-}
-
-/**
- * Contribute the "deliver a link code to a user's confirmed channel"
- * implementation (notification-backend does).
- */
-export const linkCodeChannelExtensionPoint =
-  createExtensionPoint<LinkCodeChannelExtensionPoint>("auth.linkCodeChannel");
 
 /**
  * Masks an address for a browser that may belong to an attacker:
@@ -64,45 +34,53 @@ export function maskEmail({ email }: { email: string }): string {
 }
 
 /**
- * The channels to offer. An email channel survives only when the account has
- * a verified, non-placeholder address (defence in depth: a provider must not
- * invent one), and its label is rebuilt from that address, masked. Duplicate
- * ids keep the first.
+ * The channels to offer. A channel that `requiresVerifiedEmail` survives only
+ * when the account has a verified, non-placeholder address (defence in depth: a
+ * provider must not invent one), and its label is rebuilt from that address,
+ * masked. Duplicate ids keep the first.
  */
 export function offerableChannels({
   channels,
   verifiedEmail,
 }: {
-  channels: readonly LinkCodeChannel[];
+  channels: readonly LinkCodeChannelListing[];
   verifiedEmail: string | undefined;
-}): LinkCodeChannel[] {
+}): OfferedLinkCodeChannel[] {
   const seen = new Set<string>();
-  const result: LinkCodeChannel[] = [];
+  const result: OfferedLinkCodeChannel[] = [];
   for (const channel of channels) {
     if (seen.has(channel.id)) continue;
-    if (channel.kind === "email") {
-      if (!verifiedEmail) continue;
-      seen.add(channel.id);
-      result.push({
-        ...channel,
-        label: `Email to ${maskEmail({ email: verifiedEmail })}`,
-      });
-      continue;
-    }
+    const requiresVerifiedEmail = channel.requiresVerifiedEmail === true;
+    if (requiresVerifiedEmail && !verifiedEmail) continue;
     seen.add(channel.id);
-    result.push(channel);
+    result.push({
+      id: channel.id,
+      kind: channel.kind,
+      requiresVerifiedEmail,
+      label:
+        requiresVerifiedEmail && verifiedEmail
+          ? `Email to ${maskEmail({ email: verifiedEmail })}`
+          : resolveText(channel.label),
+    });
   }
   return result;
 }
 
+/** Why a delivery through the registry did not happen. */
+export type LinkCodeRegistryDelivery = LinkCodeDeliveryResult;
+
 /** Aggregates the registered providers. */
 export interface LinkCodeChannelRegistry {
-  register(provider: LinkCodeChannelProvider): void;
+  register(args: {
+    provider: LinkCodeChannelProvider;
+    /** The contributing plugin. */
+    owner: { pluginId: string };
+  }): void;
   /** Every provider's channels, filtered through {@link offerableChannels}. */
   listChannels(args: {
     userId: string;
     verifiedEmail: string | undefined;
-  }): Promise<LinkCodeChannel[]>;
+  }): Promise<OfferedLinkCodeChannel[]>;
   /**
    * Deliver to a channel that is offerable RIGHT NOW (re-listed, so a stale
    * or forged id is refused as `unknown-channel`).
@@ -112,7 +90,7 @@ export interface LinkCodeChannelRegistry {
     verifiedEmail: string | undefined;
     channelId: string;
     message: LinkCodeMessage;
-  }): Promise<LinkCodeDeliveryResult | { ok: false; error: "unknown-channel" }>;
+  }): Promise<LinkCodeRegistryDelivery>;
 }
 
 export function createLinkCodeChannelRegistry({
@@ -121,7 +99,13 @@ export function createLinkCodeChannelRegistry({
   /** A failing provider lists no channels; report it. */
   onProviderError?: (error: unknown) => void;
 } = {}): LinkCodeChannelRegistry {
-  const providers: LinkCodeChannelProvider[] = [];
+  // Owned registry keyed by `<pluginId>.<provider.id>`: a duplicate throws
+  // naming both plugins and an uninstalled plugin's provider leaves (and stops
+  // being offered channels).
+  const providers = createOwnedRegistry<LinkCodeChannelProvider>({
+    name: "auth.linkCodeChannel",
+    idMode: "prefix",
+  });
 
   const listPerProvider = async ({
     userId,
@@ -131,32 +115,36 @@ export function createLinkCodeChannelRegistry({
     verifiedEmail: string | undefined;
   }) =>
     Promise.all(
-      providers.map(async (provider) => {
+      providers.list().map(async (provider) => {
         try {
           const raw = await provider.listChannels({ userId, verifiedEmail });
           return { provider, channels: offerableChannels({ channels: raw, verifiedEmail }) };
         } catch (error) {
           onProviderError?.(error);
-          return { provider, channels: [] as LinkCodeChannel[] };
+          return { provider, channels: [] as OfferedLinkCodeChannel[] };
         }
       }),
     );
 
   return {
-    register(provider) {
-      providers.push(provider);
+    register({ provider, owner }) {
+      providers.register({ owner, definition: provider });
     },
     async listChannels({ userId, verifiedEmail }) {
       const lists = await listPerProvider({ userId, verifiedEmail });
-      return offerableChannels({
-        channels: lists.flatMap((l) => l.channels),
-        verifiedEmail,
-      });
+      const seen = new Set<string>();
+      return lists
+        .flatMap((l) => l.channels)
+        .filter((channel) => {
+          if (seen.has(channel.id)) return false;
+          seen.add(channel.id);
+          return true;
+        });
     },
     async deliver({ userId, verifiedEmail, channelId, message }) {
       const lists = await listPerProvider({ userId, verifiedEmail });
       const owner = lists.find((l) => l.channels.some((c) => c.id === channelId));
-      if (!owner) return { ok: false, error: "unknown-channel" };
+      if (!owner) return { ok: false, code: "unknown-channel" };
       return owner.provider.deliver({ userId, verifiedEmail, channelId, message });
     },
   };

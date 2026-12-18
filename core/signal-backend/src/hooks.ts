@@ -12,7 +12,11 @@ const signalMessageSchema = z.custom<SignalMessage>(
  * All instances subscribe in broadcast mode to push to their local WebSocket clients.
  */
 export const SIGNAL_BROADCAST_HOOK = defineHook({
-  id: "signal.internal.broadcast",
+  id: "signal.broadcast.requested",
+  legacyIds: ["signal.internal.broadcast"],
+  version: 1,
+  description: "A realtime broadcast was requested; every pod fans it out.",
+  internal: true,
   payload: signalMessageSchema,
 });
 
@@ -21,6 +25,10 @@ export const SIGNAL_BROADCAST_HOOK = defineHook({
  * All instances subscribe in broadcast mode to push to the user's WebSocket connections.
  */
 export const SIGNAL_USER_HOOK = defineHook({
-  id: "signal.internal.user",
+  id: "signal.user-signal.requested",
+  legacyIds: ["signal.internal.user"],
+  version: 1,
+  description: "A realtime per-user signal was requested; every pod fans it out.",
+  internal: true,
   payload: z.object({ userId: z.string(), message: signalMessageSchema }),
 });

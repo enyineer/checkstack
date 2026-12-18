@@ -68,11 +68,14 @@ export function createImportantEventRecorder({
       };
 
       try {
-        await signalService.broadcast(LOGSTREAM_IMPORTANT_EVENT, {
-          streamId: input.streamId,
-          type: input.type,
-          title: input.title,
-          patternId: input.patternId,
+        await signalService.broadcast({
+          signal: LOGSTREAM_IMPORTANT_EVENT,
+          payload: {
+            streamId: input.streamId,
+            type: input.type,
+            title: input.title,
+            patternId: input.patternId,
+          },
         });
       } catch (error) {
         // A broadcast failure must never fail the write path.

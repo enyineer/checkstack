@@ -62,8 +62,8 @@ interface Scenario {
 }
 
 const DOWN_CHECK: SourceDrafts = {
-  sourceId: "healthcheck",
-  kind: CHECK_TRIAGE_KIND,
+  sourceId: "healthcheck.issues",
+  kinds: [CHECK_TRIAGE_KIND],
   drafts: [{ systemId: SYSTEM, dedupeKey: "https", severity: "error", title: "HTTPS" }],
 };
 
@@ -71,8 +71,8 @@ const incident = (
   severity: "critical" | "error" | "info",
   status: StatusKind | undefined,
 ): SourceDrafts => ({
-  sourceId: "incident",
-  kind: INCIDENT_TRIAGE_KIND,
+  sourceId: "incident.issues",
+  kinds: [INCIDENT_TRIAGE_KIND],
   drafts: [{ systemId: SYSTEM, dedupeKey: "inc-12", severity, title: "INC-12", status }],
 });
 
@@ -141,7 +141,7 @@ function surfaces(scenario: Scenario): Record<string, StatusKind | undefined> {
     parts: applyStatusSource({
       contributed: [
         {
-          sourceId: "healthcheck",
+          sourceId: "healthcheck.issues",
           outcome: "ok",
           value: {
             status: {
@@ -334,6 +334,6 @@ describe("one system status on every surface", () => {
     const issues = computeSystemIssues({
       sources: [DOWN_CHECK, incident("error", "degraded")],
     }).get(SYSTEM);
-    expect(issues?.some((issue) => issue.kind === "check")).toBe(true);
+    expect(issues?.some((issue) => issue.kind === CHECK_TRIAGE_KIND.id)).toBe(true);
   });
 });

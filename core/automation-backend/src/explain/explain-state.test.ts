@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { Logger } from "@checkstack/backend-api";
 import type { AutomationDefinition } from "@checkstack/automation-common";
-import type { AutomationHealthStateProvider } from "../health-state-provider";
+import type { AutomationHealthStateProvider } from "@checkstack/automation-backend-api";
 import { resolveExplainState } from "./explain-state";
 
 const logger = {

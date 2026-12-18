@@ -149,7 +149,7 @@ An outcome trigger with `for:` arms its dwell with `armedStatus = "outcome"` (co
 
 ### Membership changes
 
-When a target provider reports `membershipChanged` (group members, environment links, team grants), the change travels on the internal `automation.target.membershipChanged` work-queue hook. The claiming pod runs every enabled `first` / `all` outcome trigger through the normal pipeline with a membership source, so a latch follows membership instead of waiting for the next member state change.
+When a target provider reports `membershipChanged` (group members, environment links, team grants), the change travels on the internal `automation.target.membership-changed` work-queue hook. The claiming pod runs every enabled `first` / `all` outcome trigger through the normal pipeline with a membership source, so a latch follows membership instead of waiting for the next member state change.
 
 ### Timers
 

@@ -13,7 +13,7 @@ import {
   readyData,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
-import { PUBLIC_GATE, resolveRoute } from "@checkstack/common";
+import { PUBLIC_GATE, resolveRoute, resolveText } from "@checkstack/common";
 import {
   CatalogApi,
   catalogAccess,
@@ -408,7 +408,10 @@ const ContributedTab: React.FC<{
     kind: searchParams.get("kind"),
     sections: sections.map((section) => ({
       id: section.id,
-      title: section.metadata?.title,
+      title:
+        section.metadata?.title === undefined
+          ? undefined
+          : resolveText(section.metadata.title),
     })),
   });
   const focusRef = useRef<HTMLElement | null>(null);
@@ -451,10 +454,12 @@ const ContributedTab: React.FC<{
         <p className="flex justify-end text-sm">
           {linkAccess.allowed ? (
             <Link to={link.href} className="text-link hover:underline">
-              {link.label}
+              {resolveText(link.label)}
             </Link>
           ) : (
-            <span className="text-muted-foreground">{link.label}</span>
+            <span className="text-muted-foreground">
+              {resolveText(link.label)}
+            </span>
           )}
         </p>
       )}
@@ -464,12 +469,16 @@ const ContributedTab: React.FC<{
           key={section.id}
           ref={section.id === focusedSectionId ? focusRef : undefined}
           tabIndex={section.id === focusedSectionId ? -1 : undefined}
-          aria-label={section.metadata?.title}
+          aria-label={
+            section.metadata?.title === undefined
+              ? undefined
+              : resolveText(section.metadata.title)
+          }
           className="space-y-3 scroll-mt-4 focus:outline-none"
         >
           {section.metadata?.title && (
             <h2 className="text-base font-semibold text-foreground">
-              {section.metadata.title}
+              {resolveText(section.metadata.title)}
             </h2>
           )}
           <ExtensionComponent extension={section} context={context} />

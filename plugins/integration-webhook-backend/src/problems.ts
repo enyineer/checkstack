@@ -1,4 +1,4 @@
-import type { ProblemNotifyContext } from "@checkstack/problems-backend";
+import type { ProblemNotifyContext } from "@checkstack/problems-backend-api";
 import {
   severityImportance,
   type ProblemEvidenceOf,

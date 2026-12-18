@@ -1,0 +1,61 @@
+{
+  "name": "@checkstack/voice-frontend",
+  "version": "0.0.1",
+  "description": "Voice call platform: call flows, call builder, interpreter, speech and voice provider extension points",
+  "author": "Checkstack contributors",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "main": "src/index.tsx",
+  "exports": {
+    ".": {
+      "import": "./src/index.tsx"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "checkstack": {
+    "type": "frontend",
+    "engines": "^0.149.0"
+  },
+  "scripts": {
+    "dev": "checkstack-dev",
+    "build": "vite build --configLoader runner",
+    "pack": "checkstack-scripts plugin-pack",
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test",
+    "test:e2e": "bunx playwright test"
+  },
+  "dependencies": {
+    "@checkstack/auth-frontend": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
+    "@checkstack/storage-common": "workspace:*",
+    "@checkstack/ui": "workspace:*",
+    "@checkstack/voice-common": "workspace:*",
+    "@tanstack/react-query": "^5.100.14",
+    "@xyflow/react": "^12.11.0",
+    "lucide-react": "^1.91.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "react-router": "^8.5.1"
+  },
+  "devDependencies": {
+    "@checkstack/dev-server": "workspace:*",
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-frontend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@module-federation/vite": "1.16.15",
+    "@playwright/test": "^1.60.0",
+    "@testing-library/react": "^16.3.2",
+    "@types/bun": "^1.4.4",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.0.2",
+    "typescript": "^5.7.2",
+    "vite": "^8.4.0"
+  }
+}

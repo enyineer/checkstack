@@ -56,12 +56,12 @@ export const themePlugin = createFrontendPlugin({
     // nothing for signed-in users.
     ext.slot(TopBarActionsSlot, {
       id: "topbar.toggle",
-      metadata: { position: "account", priority: -20 },
+      metadata: { position: "account", order: -20 },
       component: NavbarThemeToggle,
     }),
     ext.slot(TopBarActionsSlot, {
       id: "topbar.performance.toggle",
-      metadata: { position: "account", priority: -10 },
+      metadata: { position: "account", order: -10 },
       component: NavbarPerformanceToggle,
     }),
   ],

@@ -64,7 +64,10 @@ export default createBackendPlugin({
       init: async ({ config, queueManager }) => {
         const active = await config.get({ id: "active", config: activeQueueConfig });
         if (active) {
-          await queueManager.setActiveBackend(active.pluginId, active.config);
+          await queueManager.setActiveBackend({
+            pluginId: active.pluginId,
+            config: active.config,
+          });
         }
       },
     });

@@ -1,9 +1,19 @@
-import type { CollectorResult } from "@checkstack/backend-api";
+
 import {
   evaluateAssertionSet,
   extractErrorMessage,
   normalizeAssertionSet,
 } from "@checkstack/common";
+
+/**
+ * The part of a collector result the probe reads. Declared structurally so
+ * this domain-neutral test package does not depend on the health-check
+ * contract: a collector's `error` is a message or `{ message }`.
+ */
+interface ProbeCollectorResult<TResult> {
+  result: TResult;
+  error?: string | { message: string };
+}
 
 /**
  * Test-only helper for the real-protocol (`*.it.test.ts`) suites. It drives a
@@ -34,7 +44,7 @@ export async function runProbe<TClient, TCollectorConfig, TResult extends Record
   rules,
 }: {
   strategy: {
-    createClient(config: unknown): Promise<{ client: TClient; close(): void }>;
+    createClient(args: { config: unknown }): Promise<{ client: TClient; close(): Promise<void> }>;
   };
   strategyConfig: unknown;
   collector: {
@@ -43,15 +53,15 @@ export async function runProbe<TClient, TCollectorConfig, TResult extends Record
       config: TCollectorConfig;
       client: TClient;
       pluginId: string;
-    }): Promise<CollectorResult<TResult>>;
+    }): Promise<ProbeCollectorResult<TResult>>;
   };
   collectorConfig: unknown;
   /** Assertion rules (the same shape the editor stores). */
   rules?: unknown;
 }): Promise<ProbeOutcome<TResult>> {
-  let connected: { client: TClient; close(): void } | undefined;
+  let connected: { client: TClient; close(): Promise<void> } | undefined;
   try {
-    connected = await strategy.createClient(strategyConfig);
+    connected = await strategy.createClient({ config: strategyConfig });
     const collected = await collector.execute({
       config: collector.config.validate(collectorConfig),
       client: connected.client,
@@ -59,7 +69,10 @@ export async function runProbe<TClient, TCollectorConfig, TResult extends Record
     });
     if (collected.error) {
       return {
-        transportFailure: collected.error,
+        transportFailure:
+          typeof collected.error === "string"
+            ? collected.error
+            : collected.error.message,
         result: collected.result,
         verdict: "unhealthy",
       };
@@ -82,6 +95,6 @@ export async function runProbe<TClient, TCollectorConfig, TResult extends Record
       verdict: "unhealthy",
     };
   } finally {
-    connected?.close();
+    await connected?.close();
   }
 }

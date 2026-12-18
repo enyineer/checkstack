@@ -1,9 +1,15 @@
+import { z } from "zod";
 import type { TlsChainEntry } from "@checkstack/healthcheck-common";
 import * as tls from "node:tls";
 import {
+  Versioned,
+  configString,
+  MAX_HOSTNAME_CHARS,
+  migrationChain,
+} from "@checkstack/backend-api";
+import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
@@ -11,16 +17,12 @@ import {
   mergeAverage,
   mergeCounter,
   mergeMinMax,
-  z,
-  configString,
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-  MAX_HOSTNAME_CHARS,
-  migrationChain,
   type StrategyTemplate,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
@@ -292,7 +294,13 @@ export interface TlsClient {
   }): Promise<TimedTlsConnection>;
 }
 
-// Default client using Node.js tls module
+// Default client using Node.js tls module.
+//
+// Deliberately NO "Trust Checkstack's certificates" option here: this check's
+// job is to judge the server's certificate (validity, expiry, chain) against the
+// SYSTEM roots only. Adding the platform's Trusted certificates would make a
+// certificate issued by a corporate/private CA look valid to this check. See the
+// ALLOWED list in scripts/outbound-tls-trust-guard.test.ts.
 const defaultTlsClient: TlsClient = {
   connect(options): Promise<TimedTlsConnection> {
     return new Promise((resolve, reject) => {
@@ -407,32 +415,29 @@ export class TlsHealthCheckStrategy extends HealthCheckStrategyBase<
   });
 
   mergeResult(
-    existing: TlsAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<TlsResult>,
+    { existing, run }: { existing: TlsAggregatedResult | undefined; run: HealthCheckRunForAggregation<TlsResult> },
   ): TlsAggregatedResult {
     const metadata = run.metadata;
 
     const avgDaysUntilExpiry = mergeAverage(
-      existing?.avgDaysUntilExpiry,
-      metadata?.daysUntilExpiry,
+      { existing: existing?.avgDaysUntilExpiry, value: metadata?.daysUntilExpiry },
     );
 
     const minDaysUntilExpiry = mergeMinMax(
-      existing?.minDaysUntilExpiry,
-      metadata?.daysUntilExpiry,
+      { existing: existing?.minDaysUntilExpiry, value: metadata?.daysUntilExpiry },
     );
 
     const isInvalid = metadata?.isValid === false;
-    const invalidCount = mergeCounter(existing?.invalidCount, isInvalid);
+    const invalidCount = mergeCounter({ existing: existing?.invalidCount, increment: isInvalid });
 
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({ existing: existing?.errorCount, increment: hasError });
 
     return { avgDaysUntilExpiry, minDaysUntilExpiry, invalidCount, errorCount };
   }
 
   protected async connect(
-    validatedConfig: TlsConfig,
+    { config: validatedConfig }: { config: TlsConfig },
   ): Promise<ConnectedClient<TlsTransportClient>> {
     // Post-render guard: `host` is a templatable string, so `.min(1)` cannot run
     // at store time. The executor has already rendered `{{ environment.* }}`
@@ -489,7 +494,7 @@ export class TlsHealthCheckStrategy extends HealthCheckStrategyBase<
     return {
       client,
       timings,
-      close: () => connection.end(),
+      close: async () => connection.end(),
     };
   }
 }

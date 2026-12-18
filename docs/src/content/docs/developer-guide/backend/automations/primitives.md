@@ -15,7 +15,7 @@ mode: single                 # single | parallel | queued | restart
 concurrency_scope: context   # automation | context
 max_runs: 10                 # queue depth for mode: queued
 triggers:
-  - event: automation.numeric_state
+  - event: healthcheck.numeric_state
     config: { field: p95LatencyMs, above: 500 }
     for: { minutes: 10 }
 conditions:
@@ -437,13 +437,13 @@ triggers:
 - **A composite key** is just an expression: `partitionBy: trigger.payload.systemId + ":" + trigger.payload.checkId` (per system-and-check).
 - **Fallback:** if the expression evaluates to null / undefined / empty, OR it fails to evaluate, the gate falls back to the built-in context key rather than counting globally (so a typo never collapses every partition into one bucket). Evaluation errors are logged.
 
-### numeric_state trigger
+### numeric_state trigger (health checks)
 
-Fires off a completed health check when a numeric field crosses an `above` / `below` threshold. Pair with `for:` for "above X for Y minutes". `field` supports `latencyMs`, `p95LatencyMs`, and dotted collector paths like `collectors.http.responseTimeMs`.
+Contributed by the health-check plugin (`healthcheck.numeric_state`, formerly `automation.numeric_state`). Fires off a completed health check when a numeric field crosses an `above` / `below` threshold. Pair with `for:` for "above X for Y minutes". `field` supports `latencyMs`, `p95LatencyMs`, and dotted collector paths like `collectors.http.responseTimeMs`.
 
 ```yaml
 triggers:
-  - event: automation.numeric_state
+  - event: healthcheck.numeric_state
     config:
       field: p95LatencyMs
       above: 500

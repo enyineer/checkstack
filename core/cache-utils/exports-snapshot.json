@@ -3,6 +3,7 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
+      "CacheOperation": "type",
       "CachedScope": "interface",
       "createCachedScope": "function"
     }

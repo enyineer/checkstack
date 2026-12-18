@@ -33,7 +33,7 @@ The `Versioned<T>` class provides:
 The unified API for handling versioned data:
 
 ```typescript
-import { Versioned, migrationChain, z } from "@checkstack/backend-api";
+import { Versioned, migrationChain } from "@checkstack/backend-api";
 
 // Define your versioned type
 const configType = new Versioned({
@@ -128,6 +128,11 @@ export const httpCheckConfig = new Versioned({
 ### 3. Use in Health Check Strategy
 
 ```typescript
+import {
+  HealthCheckStrategyBase,
+  type HealthCheckConnectParams,
+} from "@checkstack/healthcheck-backend-api";
+
 export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
   HttpCheckConfig,
   HttpTransportClient,
@@ -141,7 +146,7 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
   // class validates every stored config against it before `connect` runs.
   config = httpCheckConfig;
 
-  protected async connect(config: HttpCheckConfig) {
+  protected async connect({ config, signal }: HealthCheckConnectParams<HttpCheckConfig>) {
     // `config` is already validated and typed
   }
   // ...
@@ -251,7 +256,7 @@ export const httpCheckConfig = new Versioned({
 ```
 
 The same chain type is used everywhere a versioned shape is declared:
-`defineSettings({ migrations })`, an auth strategy's `migrations`, and an
+`defineSettings({ migrations })`, an auth strategy's `config.migrations`, and an
 aggregated result's `migrations`.
 
 ### Declared examples
@@ -381,22 +386,15 @@ blob could fabricate junk (e.g. shell-quoting a missing `command` into
 >    configs, failing CI if a chain is missing - zero per-config upkeep.
 
 > [!NOTE]
-> **Auth strategies reuse the same boot guard.** Authentication strategies
-> do not wrap their config in `Versioned`; they expose a bespoke shape
-> `{ configVersion, configSchema, migrations }` and read config through the
-> `ConfigService` chokepoint (`configService.get(id, schema, configVersion,
-> migrations)`), which migrates-then-validates. To get the same fail-fast
-> behaviour, the auth-backend's `authStrategyExtensionPoint.register`
-> registration chokepoint calls the standalone, exported pure helper
-> `assertMigrationChainFromV1({ version, migrations })` (the single shared
-> implementation behind the `Versioned` constructor guard and
-> `validateMigrationChainFromV1`). A strategy declaring `configVersion > 1`
-> with an incomplete or broken chain therefore **throws at registration**
-> (boot) with a message naming the strategy id, rather than failing lazily
-> on the first stale read. A registry-driven contract test
+> **Auth strategies are versioned like every other registry entry.** An
+> `AuthStrategy` declares `config: new Versioned({ version, schema, migrations })`;
+> the config service reads it through that `Versioned` (migrate, then validate)
+> and the AI dry run's validator serves it through `configOf`. The `Versioned`
+> constructor runs `assertMigrationChainFromV1`, so a strategy declaring
+> `version > 1` with an incomplete or broken chain throws when its module is
+> imported (boot), not on the first stale read. A registry-driven contract test
 > (`core/auth-backend/src/migration-chain-contract.test.ts`) pins the guard's
-> contract: it accepts a complete chain and bites on a deliberately-broken
-> one.
+> contract: it accepts a complete chain and bites on a deliberately-broken one.
 
 ### Creating (Wrap New Data)
 

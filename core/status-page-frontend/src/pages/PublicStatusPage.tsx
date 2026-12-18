@@ -19,26 +19,22 @@ import { FileQuestion, Inbox, Mail, CheckCircle2 } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   StatusPageApi,
-  SUBSCRIPTION_CATEGORIES,
-  SUBSCRIPTION_CATEGORY_LABELS,
-  DEFAULT_SUBSCRIPTION_CATEGORIES,
-  type SubscriptionCategory,
+  defaultSubscriptionCategories,
+  type SubscriptionCategoryDescriptor,
   type SubscribableSystem,
   type OverallStatusSummary,
   type OverallStatus,
   publicStatusToKind,
   hasBannerBlock,
+  type BuildDetailHref,
 } from "@checkstack/status-page-common";
 import {
   BlockRenderer,
   useStatusWidgetRenderers,
-  StatusDetailLinkContext,
-  StatusMentionContext,
-  type BuildDetailHref,
 } from "../renderers";
-import { usePublicMentions } from "../use-public-mentions";
+import { usePublicMentions } from "../public-kit/use-public-mentions";
 import { brandColorStyle } from "../utils/brandColorStyle";
-import { buildInAppDetailHref } from "../public-detail-href";
+import { buildInAppDetailHref } from "../public-kit/public-detail-href";
 import { useLoadRendererRemotes } from "../remote-renderers";
 
 /**
@@ -142,15 +138,17 @@ const SubscribeSection: React.FC<{
   slug: string;
   /** Systems this page surfaces, so a visitor can scope to a subset. */
   systems: SubscribableSystem[];
-}> = ({ slug, systems }) => {
+  /** The update categories the page's widgets feed (declared by their plugins). */
+  availableCategories: SubscriptionCategoryDescriptor[];
+}> = ({ slug, systems, availableCategories }) => {
   const client = usePluginClient(StatusPageApi);
   const [email, setEmail] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   // Which update kinds to receive. Defaults: incidents + maintenance on, health
   // off - the same defaults the backend applies when none are sent.
-  const [categories, setCategories] = useState<SubscriptionCategory[]>([
-    ...DEFAULT_SUBSCRIPTION_CATEGORIES,
-  ]);
+  const [categories, setCategories] = useState<string[]>(() =>
+    defaultSubscriptionCategories({ available: availableCategories }),
+  );
   // "all" (every system the page shows) vs "selected" (a chosen subset).
   const [systemsMode, setSystemsMode] = useState<"all" | "selected">("all");
   const [selectedSystems, setSelectedSystems] = useState<string[]>([]);
@@ -178,7 +176,7 @@ const SubscribeSection: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const toggleCategory = (category: SubscriptionCategory, on: boolean) => {
+  const toggleCategory = (category: string, on: boolean) => {
     setCategories((prev) =>
       on ? [...new Set([...prev, category])] : prev.filter((c) => c !== category),
     );
@@ -190,7 +188,7 @@ const SubscribeSection: React.FC<{
     );
   };
 
-  const noCategories = categories.length === 0;
+  const noCategories = availableCategories.length > 0 && categories.length === 0;
 
   const onSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -253,11 +251,13 @@ const SubscribeSection: React.FC<{
           </div>
 
           {/* Which kinds of update to receive. */}
+          {availableCategories.length > 0 && (
           <fieldset className="space-y-2">
             <legend className="mb-1 text-xs font-medium text-muted-foreground">
               Notify me about
             </legend>
-            {SUBSCRIPTION_CATEGORIES.map((category) => {
+            {availableCategories.map((descriptor) => {
+              const category = descriptor.id;
               const id = `subscribe-category-${category}`;
               return (
                 <div key={category} className="flex items-center gap-2">
@@ -267,7 +267,7 @@ const SubscribeSection: React.FC<{
                     onCheckedChange={(on) => toggleCategory(category, on)}
                   />
                   <Label htmlFor={id} className="cursor-pointer font-normal">
-                    {SUBSCRIPTION_CATEGORY_LABELS[category]}
+                    {descriptor.label}
                   </Label>
                 </div>
               );
@@ -278,6 +278,7 @@ const SubscribeSection: React.FC<{
               </p>
             )}
           </fieldset>
+          )}
 
           {/* Which systems to receive updates for (only when the page has any). */}
           {systems.length > 0 && (
@@ -476,25 +477,24 @@ export const PublicStatusPageView: React.FC<{
               description="This status page has no content yet."
             />
           ) : (
-            <StatusDetailLinkContext.Provider value={buildDetailHref ?? null}>
-              <StatusMentionContext.Provider value={resolveMention}>
-                <div className="space-y-5">
-                  {data.blocks.map((block) => (
-                    <BlockRenderer
-                      key={block.id}
-                      block={block}
-                      renderers={renderers}
-                    />
-                  ))}
-                </div>
-              </StatusMentionContext.Provider>
-            </StatusDetailLinkContext.Provider>
+            <div className="space-y-5">
+              {data.blocks.map((block) => (
+                <BlockRenderer
+                  key={block.id}
+                  block={block}
+                  renderers={renderers}
+                  resolveMention={resolveMention}
+                  buildDetailHref={buildDetailHref}
+                />
+              ))}
+            </div>
           )}
 
           {data.emailSubscriptionsEnabled && (
             <SubscribeSection
               slug={slug}
               systems={data.subscribableSystems ?? []}
+              availableCategories={data.subscriptionCategories ?? []}
             />
           )}
 

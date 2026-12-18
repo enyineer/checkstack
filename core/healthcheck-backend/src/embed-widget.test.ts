@@ -6,7 +6,7 @@ import {
   SYSTEMS_OVERVIEW_CAP,
   registerHealthcheckEmbedWidgets,
 } from "./embed-widget";
-import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend";
+import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend-api";
 
 /**
  * The healthcheck embed widgets render HUMAN labels: no raw health enum, no ISO
@@ -76,7 +76,7 @@ describe("healthcheck embed widgets", () => {
       },
     });
     const dto = (await widget("healthcheck.health").resolve({
-      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { items: Array<{ badge: string; title: string; tone: string }> };
 
     expect(dto.items).toHaveLength(1);
@@ -97,7 +97,7 @@ describe("healthcheck embed widgets", () => {
   it("health shows No data when no health source answered", async () => {
     const rpc = fakeRpc({ statuses: {} });
     const dto = (await widget("healthcheck.healthSection").resolve({
-      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { items: Array<{ badge: string; tone: string }> };
     expect(dto.items[0]?.badge).toBe("No data");
     expect(dto.items[0]?.tone).toBe("neutral");
@@ -106,7 +106,7 @@ describe("healthcheck embed widgets", () => {
   it("health shows a clear empty state when nothing is linked", async () => {
     const rpc = fakeRpc({ statuses: {} });
     const dto = (await widget("healthcheck.health").resolve({
-      context: { systemIds: [], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+      context: { systemIds: [], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { items: Array<{ badge: string }> };
     expect(dto.items[0]?.badge).toBe("No linked system");
   });
@@ -124,7 +124,7 @@ describe("healthcheck embed widgets", () => {
       },
     });
     const dto = (await widget("healthcheck.checks").resolve({
-      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { checks: Array<{ check: string; result: string; at: string }> };
 
     expect(dto.checks.map((entry) => entry.check)).toEqual([
@@ -162,7 +162,7 @@ describe("healthcheck embed widgets", () => {
       },
     } as unknown as RpcClient;
     const dto = (await widget("healthcheck.recentRuns").resolve({
-      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { runs: Array<{ system: string; result: string; at: string }> };
 
     expect(dto.runs[0]?.system).toBe("checkout-api");
@@ -189,7 +189,7 @@ describe("healthcheck instance overview widgets", () => {
     return { rpc, calls };
   }
   const ctx = (systemIds: string[], rpcClient: RpcClient) => ({
-    context: { systemIds, rpcClient, userClient: rpcClient, systemNames: new Map(), environment: "production" },
+    context: { systemIds, rpcClient, userClient: rpcClient, systemNames: new Map(), locale: "en", environment: "production" },
   });
   const status = (state: string) => ({
     status: state,
@@ -302,7 +302,7 @@ describe("healthcheck widgets: environment", () => {
       rpcClient: rpc,
       userClient: rpc,
       systemNames: new Map(),
-      environment: "production",
+      locale: "en", environment: "production",
       ...(environmentId === undefined ? {} : { environmentId }),
     },
   });
@@ -358,7 +358,7 @@ describe("healthcheck widgets read as the viewer, never with the service client"
       getBulkSystemHealthStatus: async () => ({ statuses: { sys1: { status: "healthy", checkStatuses: [check("Mine")] } } }),
     });
     const dto = await widget("healthcheck.checks").resolve({
-      context: { systemIds: ["sys1"], rpcClient: service.client, userClient: viewer.client, systemNames: new Map(), environment: "production" },
+      context: { systemIds: ["sys1"], rpcClient: service.client, userClient: viewer.client, systemNames: new Map(), locale: "en", environment: "production" },
     });
     expect(JSON.stringify(dto)).toContain("Mine");
     expect(JSON.stringify(dto)).not.toContain("PRIVATE");
@@ -369,7 +369,7 @@ describe("healthcheck widgets read as the viewer, never with the service client"
     const service = counting({ getHistory: async () => ({ runs: [{ systemId: "sys1", status: "healthy", timestamp: new Date() }], total: 1 }) });
     const viewer = counting({ getHistory: async () => ({ runs: [], total: 0 }) });
     const dto = (await widget("healthcheck.recentRuns").resolve({
-      context: { systemIds: ["sys1"], rpcClient: service.client, userClient: viewer.client, systemNames: new Map(), environment: "production" },
+      context: { systemIds: ["sys1"], rpcClient: service.client, userClient: viewer.client, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { runs: unknown[] };
     expect(dto.runs).toEqual([]);
     expect(service.calls()).toBe(0);
@@ -414,7 +414,7 @@ describe("healthcheck.checkHistory", () => {
     return { client, history, statusCalls: () => statusCalls };
   }
   const ctx = (client: RpcClient, systemIds: string[] = ["sys1"], rpcClient: RpcClient = client) => ({
-    context: { systemIds, rpcClient, userClient: client, systemNames: new Map(), environment: "production" },
+    context: { systemIds, rpcClient, userClient: client, systemNames: new Map(), locale: "en", environment: "production" },
   });
 
   it("is an entity-section widget for components and systems", () => {

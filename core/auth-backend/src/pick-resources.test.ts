@@ -24,7 +24,7 @@ const RESOURCES = [
   { id: "p", name: "Private" },
 ];
 
-const search = async (query: string, limit: number) =>
+const search = async ({ query, limit }: { query: string; limit: number }) =>
   RESOURCES.filter((r) => r.name.toLowerCase().includes(query.toLowerCase())).slice(0, limit);
 const resolveNames = async (ids: string[]) =>
   new Map(RESOURCES.filter((r) => ids.includes(r.id)).map((r) => [r.id, r.name]));
@@ -110,9 +110,9 @@ describe("pickPage", () => {
       query: "",
       limit: 50,
       offset: 1000,
-      search: async (query, limit) => {
+      search: async ({ query, limit }) => {
         limits.push(limit);
-        return search(query, limit);
+        return search({ query, limit });
       },
       resolveNames,
     });

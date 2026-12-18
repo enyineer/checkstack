@@ -5,14 +5,14 @@ import {
 } from "@checkstack/common";
 import type { AuthUser } from "@checkstack/backend-api";
 import { aiAccess, type AiProposalPreview, aiMemoryTools } from "@checkstack/ai-common";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import {
   isMemoryVisibleTo,
   type AiMemoryStore,
   type AiMemoryScope,
 } from "../memory-store";
 import type { ScopedSystemAccessResolver } from "../system-access-resolver";
-import { principalGrantedRuleIds } from "../extension-points";
+import { principalGrantedRuleIds } from "../principal-rules";
 
 const MEMORY_READ = aiAccess.memoryRead.qualifiedId;
 const MEMORY_MANAGE = aiAccess.memoryManage.qualifiedId;

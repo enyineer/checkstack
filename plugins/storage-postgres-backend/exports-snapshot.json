@@ -1,0 +1,15 @@
+{
+  "package": "@checkstack/storage-postgres-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "POSTGRES_ADAPTER_ID": "const",
+      "createPostgresBackend": "function",
+      "createPostgresStorageAdapter": "function",
+      "default": "const",
+      "pluginMetadata": "const",
+      "storagePostgresObject": "const"
+    }
+  },
+  "patterns": []
+}

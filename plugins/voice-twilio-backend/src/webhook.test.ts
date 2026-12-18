@@ -1,0 +1,555 @@
+import { describe, expect, it } from "bun:test";
+import { compileCallFlow as compileFlow } from "@checkstack/voice-backend-api";
+import { createBuiltInFlowNodeTypeRegistry } from "@checkstack/voice-backend/flow-nodes";
+import type { FlowGraph } from "@checkstack/voice-common";
+import { createFakeHost } from "./test-support/fake-host";
+import { createMemoryCallStore } from "./test-support/memory-store";
+import {
+  nextActionOf,
+  TEST_CONFIG,
+  twilioRequest,
+} from "./test-support/twilio-client";
+import {
+  createWebhookHandler,
+  eventTypeOfStatus,
+  MAX_WEBHOOK_BODY_BYTES,
+} from "./webhook";
+
+const nodes = createBuiltInFlowNodeTypeRegistry();
+const compileCallFlow = (
+  args: Omit<Parameters<typeof compileFlow>[0], "nodes">,
+) => compileFlow({ ...args, nodes });
+
+const HOOKS = "/api/voice-twilio/hooks";
+
+const GRAPH: FlowGraph = {
+  entryNodeId: "ask",
+  nodes: [
+    {
+      id: "ask",
+      type: "voice.keypress",
+      prompt: {
+        en: "Alert on {{system.name}}. Press 1 to acknowledge, 2 to decline.",
+      },
+      keys: ["1", "2"],
+      timeoutSeconds: 8,
+      maxRetries: 1,
+    },
+    {
+      id: "ack",
+      type: "voice.action",
+      action: "acknowledge",
+      confirm: { en: "Acknowledged." },
+      endPorts: ["done"],
+    },
+    {
+      id: "decline",
+      type: "voice.action",
+      action: "decline",
+      endPorts: ["done"],
+    },
+  ],
+  edges: [
+    { from: { nodeId: "ask", port: "1" }, to: "ack" },
+    { from: { nodeId: "ask", port: "2" }, to: "decline" },
+    { from: { nodeId: "ask", port: "no-answer" }, to: "ask" },
+    { from: { nodeId: "ask", port: "invalid" }, to: "ask" },
+  ],
+};
+
+/** One listen node ("say-it") whose intent "acknowledge" acknowledges; nothing else is connected. */
+function listenGraph({
+  prompt,
+  mode,
+  phrases,
+  keys = [],
+  maxRetries = 0,
+}: {
+  prompt: string;
+  mode: "keywords" | "assistant";
+  phrases: string[];
+  keys?: string[];
+  maxRetries?: number;
+}): FlowGraph {
+  return {
+    entryNodeId: "say-it",
+    nodes: [
+      {
+        id: "say-it",
+        type: "voice.listen",
+        prompt: { en: prompt },
+        timeoutSeconds: 5,
+        maxSeconds: 5,
+        mode,
+        keys,
+        intents: [
+          { id: "acknowledge", label: "Acknowledge", phrases: { en: phrases } },
+        ],
+        maxRetries,
+        endPorts: ["no-answer", "not-understood"],
+      },
+      {
+        id: "ack",
+        type: "voice.action",
+        action: "acknowledge",
+        endPorts: ["done"],
+      },
+    ],
+    edges: [
+      { from: { nodeId: "say-it", port: "intent:acknowledge" }, to: "ack" },
+      ...keys.map((key) => ({
+        from: { nodeId: "say-it", port: key },
+        to: "ack",
+      })),
+    ],
+  };
+}
+
+async function setup({
+  config = TEST_CONFIG as unknown,
+  graph = GRAPH,
+  respond,
+}: {
+  config?: unknown;
+  graph?: FlowGraph;
+  respond?: Parameters<typeof createFakeHost>[0]["respond"];
+} = {}) {
+  const store = createMemoryCallStore();
+  const fake = createFakeHost({ config, respond, nodes });
+  const warnings: string[] = [];
+  const handle = createWebhookHandler({
+    store,
+    host: fake.host,
+    logger: { warn: (message) => warnings.push(message), debug: () => {} },
+    now: () => new Date("2026-01-01T00:00:00Z"),
+  });
+  await store.begin({ callId: "c1" });
+  fake.add({
+    callId: "c1",
+    flow: await compileCallFlow({
+      flow: { id: "f", graph },
+      locale: "en",
+      variables: { "system.name": "Checkout" },
+    }),
+  });
+  return { store, fake, handle, warnings };
+}
+
+const answer = () =>
+  twilioRequest({
+    path: `${HOOKS}/twiml`,
+    query: { callId: "c1", turn: "0" },
+    params: { CallSid: "CA1" },
+  });
+
+describe("Twilio webhooks", () => {
+  it("answers with the first prompt, then acknowledges on key 1 (full call)", async () => {
+    const { handle, fake } = await setup();
+    const first = await handle(answer());
+    expect(first.status).toBe(200);
+    expect(first.headers.get("content-type")).toContain("text/xml");
+    const prompt = await first.text();
+    expect(prompt).toContain(
+      "Alert on Checkout. Press 1 to acknowledge, 2 to decline.",
+    );
+    const next = nextActionOf({ twiml: prompt });
+    expect(next?.query).toEqual({ callId: "c1", turn: "1", step: "ask" });
+
+    const second = await handle(
+      twilioRequest({
+        path: next!.path,
+        query: next!.query,
+        params: { CallSid: "CA1", Digits: "1" },
+      }),
+    );
+    expect(await second.text()).toContain("<Say");
+    expect(fake.events.map((e) => e.type)).toEqual(["answered", "digits"]);
+    expect(fake.state({ callId: "c1" })).toMatchObject({
+      status: "done",
+      outcome: "acknowledge",
+    });
+  });
+
+  it("reports speech with Twilio's text and confidence (no second transcription)", async () => {
+    const graph = listenGraph({
+      prompt: "Say it.",
+      mode: "keywords",
+      phrases: ["acknowledge"],
+      keys: [],
+      maxRetries: 0,
+    });
+    const { handle, fake } = await setup({ graph });
+    const first = nextActionOf({
+      twiml: await (await handle(answer())).text(),
+    })!;
+    await handle(
+      twilioRequest({
+        path: first.path,
+        query: first.query,
+        params: { SpeechResult: "yes I acknowledge", Confidence: "0.91" },
+      }),
+    );
+    expect(fake.events[1]).toMatchObject({
+      type: "speech",
+      stepId: "say-it",
+      text: "yes I acknowledge",
+      confidence: 0.91,
+    });
+    expect(fake.state({ callId: "c1" })?.outcome).toBe("acknowledge");
+  });
+
+  it("lets the assistant decide an assistant-mode spoken answer and reports its reply", async () => {
+    const graph = listenGraph({
+      prompt: "Tell me.",
+      mode: "assistant",
+      phrases: [],
+      keys: ["1"],
+      maxRetries: 1,
+    });
+    const asked: string[] = [];
+    const {
+      store,
+      handle: _unused,
+      fake,
+    } = await setup({
+      graph,
+      respond: async ({ transcript }) => {
+        asked.push(transcript);
+        return { kind: "intent", intent: "acknowledge" };
+      },
+    });
+    const handle = createWebhookHandler({
+      store,
+      host: fake.host,
+      logger: { warn() {}, debug() {} },
+    });
+    const first = nextActionOf({
+      twiml: await (await handle(answer())).text(),
+    })!;
+    await handle(
+      twilioRequest({
+        path: first.path,
+        query: first.query,
+        params: { SpeechResult: "sure thing", Confidence: "0.8" },
+      }),
+    );
+    expect(asked).toEqual(["sure thing"]);
+    expect(fake.events[1]).toMatchObject({
+      type: "speech",
+      reply: { kind: "intent", intent: "acknowledge" },
+    });
+    expect(fake.state({ callId: "c1" })?.outcome).toBe("acknowledge");
+  });
+
+  it("an assistant that throws leaves the step to its phrase rules and keys", async () => {
+    const graph = listenGraph({
+      prompt: "Tell me.",
+      mode: "assistant",
+      phrases: ["yes"],
+      keys: [],
+      maxRetries: 0,
+    });
+    const { store, fake, warnings } = await setup({
+      graph,
+      respond: async () => {
+        throw new Error("model down");
+      },
+    });
+    const handle = createWebhookHandler({
+      store,
+      host: fake.host,
+      logger: { warn: (m) => warnings.push(m), debug() {} },
+    });
+    const first = nextActionOf({
+      twiml: await (await handle(answer())).text(),
+    })!;
+    // No phrase matches "I could look at it", so the assistant is asked, and fails.
+    await handle(
+      twilioRequest({
+        path: first.path,
+        query: first.query,
+        params: { SpeechResult: "I could look at it", Confidence: "0.9" },
+      }),
+    );
+    expect(fake.events[1]).not.toHaveProperty("reply");
+    expect(fake.state({ callId: "c1" })?.outcome).not.toBe("acknowledge");
+    expect(warnings.join(" ")).toContain("model down");
+  });
+
+  it("never asks the assistant about an answer the step's own phrases match (no AI cost for a plain yes)", async () => {
+    const graph = listenGraph({
+      prompt: "Tell me.",
+      mode: "assistant",
+      phrases: ["yes"],
+      keys: [],
+      maxRetries: 0,
+    });
+    const asked: string[] = [];
+    const { store, fake } = await setup({
+      graph,
+      respond: async ({ transcript }) => {
+        asked.push(transcript);
+        return undefined;
+      },
+    });
+    const handle = createWebhookHandler({
+      store,
+      host: fake.host,
+      logger: { warn() {}, debug() {} },
+    });
+    const first = nextActionOf({
+      twiml: await (await handle(answer())).text(),
+    })!;
+    await handle(
+      twilioRequest({
+        path: first.path,
+        query: first.query,
+        params: { SpeechResult: "Yes", Confidence: "0.9" },
+      }),
+    );
+    expect(asked).toEqual([]);
+    expect(fake.state({ callId: "c1" })?.outcome).toBe("acknowledge");
+  });
+
+  it("reports silence as a timeout and repeats the prompt (maxRepeats 1), then ends as a timeout", async () => {
+    const { handle, fake } = await setup();
+    const first = nextActionOf({
+      twiml: await (await handle(answer())).text(),
+    })!;
+    const repeated = await (
+      await handle(
+        twilioRequest({
+          path: first.path,
+          query: { ...first.query, timeout: "1" },
+        }),
+      )
+    ).text();
+    expect(repeated).toContain("<Gather");
+    const second = nextActionOf({ twiml: repeated })!;
+    expect(second.query.turn).toBe("2");
+    const ended = await (
+      await handle(
+        twilioRequest({
+          path: second.path,
+          query: { ...second.query, timeout: "1" },
+        }),
+      )
+    ).text();
+    expect(ended).toContain("<Hangup/>");
+    expect(fake.events.map((e) => e.type)).toEqual([
+      "answered",
+      "timeout",
+      "timeout",
+    ]);
+    expect(fake.state({ callId: "c1" })?.outcome).toBe("timeout");
+  });
+
+  it("refuses an unsigned, tampered or wrong-URL request and reveals nothing about the call", async () => {
+    const { handle, fake } = await setup();
+    const tampered = twilioRequest({
+      path: `${HOOKS}/twiml`,
+      query: { callId: "c1", turn: "0" },
+      signature: "bm9wZQ==",
+    });
+    expect((await handle(tampered)).status).toBe(403);
+
+    const wrongToken = twilioRequest({
+      path: `${HOOKS}/twiml`,
+      query: { callId: "c1", turn: "0" },
+      authToken: "x".repeat(32),
+    });
+    expect((await handle(wrongToken)).status).toBe(403);
+
+    // Signed for another host: the public address is what counts, not the host the pod saw.
+    const wrongUrl = twilioRequest({
+      path: `${HOOKS}/twiml`,
+      query: { callId: "c1", turn: "0" },
+      publicBaseUrl: "https://evil.example",
+    });
+    expect((await handle(wrongUrl)).status).toBe(403);
+
+    // Query changed after signing.
+    const good = twilioRequest({
+      path: `${HOOKS}/twiml`,
+      query: { callId: "c1", turn: "0" },
+    });
+    const moved = new Request(good.url.replace("callId=c1", "callId=c2"), {
+      method: "POST",
+      headers: good.headers,
+      body: "AccountSid=" + TEST_CONFIG.accountSid,
+    });
+    expect((await handle(moved)).status).toBe(403);
+
+    const unsigned = new Request(
+      `http://pod:3000${HOOKS}/twiml?callId=c1&turn=0`,
+      { method: "POST", body: "" },
+    );
+    expect((await handle(unsigned)).status).toBe(403);
+    expect(fake.events).toEqual([]);
+  });
+
+  it("refuses a signed request for another account", async () => {
+    const { handle } = await setup();
+    const request = twilioRequest({
+      path: `${HOOKS}/twiml`,
+      query: { callId: "c1", turn: "0" },
+      params: { AccountSid: `AC${"b".repeat(32)}` },
+    });
+    expect((await handle(request)).status).toBe(403);
+  });
+
+  it("answers a duplicate of the last turn with the same TwiML and applies it once", async () => {
+    const { handle, fake } = await setup();
+    const a = await (await handle(answer())).text();
+    const b = await (await handle(answer())).text();
+    expect(b).toBe(a);
+    expect(fake.events.map((e) => e.type)).toEqual(["answered"]);
+  });
+
+  it("refuses an older turn (replay) and a turn from the future", async () => {
+    const { handle, fake } = await setup();
+    const first = nextActionOf({
+      twiml: await (await handle(answer())).text(),
+    })!;
+    await handle(
+      twilioRequest({
+        path: first.path,
+        query: first.query,
+        params: { Digits: "7" },
+      }),
+    );
+    // Turn 1 was handled: turn 0 is now a replay and turn 5 does not exist yet.
+    expect((await handle(answer())).status).toBe(410);
+    expect(
+      (
+        await handle(
+          twilioRequest({
+            path: first.path,
+            query: { ...first.query, turn: "5" },
+          }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(fake.events.map((e) => e.type)).toEqual(["answered", "digits"]);
+  });
+
+  it("two concurrent copies of one turn apply it exactly once", async () => {
+    const { handle, fake } = await setup();
+    const [a, b] = await Promise.all([handle(answer()), handle(answer())]);
+    expect(await a.text()).toBe(await b.text());
+    expect(fake.events.filter((e) => e.type === "answered")).toHaveLength(1);
+  });
+
+  it("rejects an unknown call id and a call that belongs to another provider", async () => {
+    const { handle, fake } = await setup();
+    const unknown = twilioRequest({
+      path: `${HOOKS}/twiml`,
+      query: { callId: "nope", turn: "0" },
+    });
+    expect((await handle(unknown)).status).toBe(404);
+    fake.add({
+      callId: "c2",
+      providerId: "sip",
+      flow: await compileCallFlow({
+        flow: { id: "f", graph: GRAPH },
+        locale: "en",
+        variables: {},
+      }),
+    });
+    const store = createMemoryCallStore();
+    await store.begin({ callId: "c2" });
+    const other = createWebhookHandler({
+      store,
+      host: fake.host,
+      logger: { warn() {}, debug() {} },
+    });
+    expect(
+      (
+        await other(
+          twilioRequest({
+            path: `${HOOKS}/twiml`,
+            query: { callId: "c2", turn: "0" },
+          }),
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await handle(
+          twilioRequest({ path: `${HOOKS}/twiml`, query: { turn: "0" } }),
+        )
+      ).status,
+    ).toBe(400);
+  });
+
+  it("maps status callbacks onto events once each and ignores in-progress", async () => {
+    const { handle, fake } = await setup();
+    const status = ({ value, sequence }: { value: string; sequence: string }) =>
+      handle(
+        twilioRequest({
+          path: `${HOOKS}/status`,
+          query: { callId: "c1" },
+          params: { CallStatus: value, SequenceNumber: sequence },
+        }),
+      );
+    expect((await status({ value: "initiated", sequence: "0" })).status).toBe(
+      204,
+    );
+    await status({ value: "ringing", sequence: "1" });
+    await status({ value: "ringing", sequence: "1" });
+    await status({ value: "in-progress", sequence: "2" });
+    await status({ value: "completed", sequence: "3" });
+    expect(fake.events.map((e) => e.type)).toEqual(["ringing", "completed"]);
+    const unknown = await handle(
+      twilioRequest({
+        path: `${HOOKS}/status`,
+        query: { callId: "zzz" },
+        params: { CallStatus: "ringing" },
+      }),
+    );
+    expect(unknown.status).toBe(404);
+  });
+
+  it("maps every terminal Twilio status", () => {
+    expect(eventTypeOfStatus({ status: "busy" })).toBe("busy");
+    expect(eventTypeOfStatus({ status: "no-answer" })).toBe("no_answer");
+    expect(eventTypeOfStatus({ status: "failed" })).toBe("failed");
+    expect(eventTypeOfStatus({ status: "canceled" })).toBe("failed");
+    expect(eventTypeOfStatus({ status: "queued" })).toBeUndefined();
+    expect(eventTypeOfStatus({ status: "in-progress" })).toBeUndefined();
+  });
+
+  it("answers 503 when Twilio is not configured, 405 for a GET, 404 for an unknown route, 413 for a huge body", async () => {
+    const { handle } = await setup({ config: {} });
+    expect((await handle(answer())).status).toBe(503);
+    const ok = await setup();
+    expect(
+      (await ok.handle(new Request(`http://pod${HOOKS}/twiml`))).status,
+    ).toBe(405);
+    expect(
+      (await ok.handle(twilioRequest({ path: `${HOOKS}/other` }))).status,
+    ).toBe(404);
+    const huge = new Request(`http://pod${HOOKS}/twiml?callId=c1&turn=0`, {
+      method: "POST",
+      body: "x".repeat(MAX_WEBHOOK_BODY_BYTES + 1),
+    });
+    expect((await ok.handle(huge)).status).toBe(413);
+  });
+
+  it("a failing report leaves the turn open so Twilio's retry works", async () => {
+    const { store, fake, handle } = await setup();
+    const failing = createWebhookHandler({
+      store,
+      host: {
+        ...fake.host,
+        reportEvent: async () => {
+          throw new Error("db down");
+        },
+      },
+      logger: { warn() {}, debug() {} },
+    });
+    expect((await failing(answer())).status).toBe(500);
+    expect(store.rows.get("c1")?.turn).toBe(0);
+    expect((await handle(answer())).status).toBe(200);
+  });
+});

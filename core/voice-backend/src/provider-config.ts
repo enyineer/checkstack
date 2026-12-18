@@ -1,0 +1,216 @@
+import { ORPCError } from "@orpc/server";
+import { Versioned, type ConfigService } from "@checkstack/backend-api";
+import { parseQualifiedId, resolveText } from "@checkstack/common";
+import { toJsonSchema } from "@checkstack/backend-api";
+import { z } from "zod";
+import type { VoiceProvider } from "@checkstack/voice-backend-api";
+import type { ProviderRegistry } from "./provider-registry";
+
+const ACTIVE_ID = "active-provider";
+const activeSchema = z.object({ providerId: z.string().max(64) });
+const activeConfig = new Versioned({ version: 1, schema: activeSchema });
+
+const configId = ({ providerId }: { providerId: string }) =>
+  `provider.${providerId}`;
+/** The provider's own versioned config: the stored envelope carries its version, migrations run on read. */
+const versionedOf = ({ provider }: { provider: VoiceProvider }) =>
+  provider.config as Versioned<Record<string, unknown>>;
+
+/** Drop blank values so a blank secret keeps the stored one. */
+export function mergeProviderInput({
+  stored,
+  input,
+}: {
+  stored: Record<string, unknown> | undefined;
+  input: Record<string, unknown>;
+}): Record<string, unknown> {
+  const provided = Object.fromEntries(
+    Object.entries(input).filter(
+      ([, value]) => value !== "" && value !== undefined && value !== null,
+    ),
+  );
+  return { ...stored, ...provided };
+}
+
+/**
+ * Provider settings: one stored config per provider (secrets encrypted by the
+ * config service) and the active-provider pointer. All state is in Postgres,
+ * so every pod sees the same provider.
+ */
+export function createProviderConfigService({
+  config,
+  registry,
+}: {
+  config: ConfigService;
+  registry: ProviderRegistry;
+}) {
+  const requireProvider = ({
+    providerId,
+  }: {
+    providerId: string;
+  }): VoiceProvider => {
+    const provider = registry.get(providerId);
+    if (!provider)
+      throw new ORPCError("NOT_FOUND", {
+        message: `Voice provider "${providerId}" is not installed.`,
+      });
+    return provider;
+  };
+
+  async function load({
+    providerId,
+  }: {
+    providerId: string;
+  }): Promise<Record<string, unknown> | undefined> {
+    const provider = requireProvider({ providerId });
+    return config.get({
+      id: configId({ providerId }),
+      config: versionedOf({ provider }),
+    });
+  }
+
+  return {
+    /**
+     * Rewrite the saved settings that still name a provider by its bare id
+     * (`sip`) to the qualified id (`voice-sip.sip`): the `provider.<id>` rows and
+     * the active-provider pointer. Run once every provider plugin has
+     * registered (`afterPluginsReady`). A plugin migration cannot reach the
+     * platform config table these rows live in, so the SQL migration covers only
+     * the voice tables. Idempotent and safe on every pod at once: a row is
+     * copied before the old one is deleted, and a qualified row that already
+     * exists wins.
+     */
+    async migrateLegacyIds(): Promise<{
+      renamed: Array<{ from: string; to: string }>;
+      activeRewrittenTo?: string;
+    }> {
+      const renamed: Array<{ from: string; to: string }> = [];
+      const existing = new Set(await config.list());
+      const providers = registry.list();
+      for (const provider of providers) {
+        const legacy = parseQualifiedId({ id: provider.id })?.localId;
+        if (legacy === undefined) continue;
+        const from = configId({ providerId: legacy });
+        const to = configId({ providerId: provider.id });
+        if (!existing.has(from) || existing.has(to)) continue;
+        const saved = await config.get({
+          id: from,
+          config: versionedOf({ provider }),
+        });
+        if (saved === undefined) continue;
+        await config.set({
+          id: to,
+          config: versionedOf({ provider }),
+          data: saved,
+        });
+        await config.delete({ id: from });
+        renamed.push({ from, to });
+      }
+      const active = await config.get({ id: ACTIVE_ID, config: activeConfig });
+      let activeRewrittenTo: string | undefined;
+      if (active && !registry.get(active.providerId)) {
+        const matches = providers.filter(
+          (provider) =>
+            parseQualifiedId({ id: provider.id })?.localId ===
+            active.providerId,
+        );
+        const [only] = matches;
+        // Only an unambiguous match is rewritten.
+        if (matches.length === 1 && only) {
+          await config.set({
+            id: ACTIVE_ID,
+            config: activeConfig,
+            data: { providerId: only.id },
+          });
+          activeRewrittenTo = only.id;
+        }
+      }
+      return { renamed, ...(activeRewrittenTo ? { activeRewrittenTo } : {}) };
+    },
+
+    async getActiveId(): Promise<string | undefined> {
+      const stored = await config.get({ id: ACTIVE_ID, config: activeConfig });
+      return stored && registry.get(stored.providerId)
+        ? stored.providerId
+        : undefined;
+    },
+
+    async setActive({ providerId }: { providerId: string }): Promise<void> {
+      requireProvider({ providerId });
+      await config.set({
+        id: ACTIVE_ID,
+        config: activeConfig,
+        data: { providerId },
+      });
+    },
+
+    load,
+
+    /** Saved settings, or the schema's defaults when it accepts an empty config. */
+    async isConfigured({
+      providerId,
+    }: {
+      providerId: string;
+    }): Promise<boolean> {
+      const provider = requireProvider({ providerId });
+      const stored = await load({ providerId });
+      return stored !== undefined || provider.config.safeValidate({}).success;
+    },
+
+    /** The config a call should run with: stored, else the schema's defaults. */
+    async resolve({ providerId }: { providerId: string }): Promise<unknown> {
+      const provider = requireProvider({ providerId });
+      const stored = await load({ providerId });
+      if (stored) return stored;
+      const defaults = provider.config.safeValidate({});
+      if (defaults.success) return defaults.data;
+      throw new ORPCError("PRECONDITION_FAILED", {
+        message: `The ${resolveText(provider.displayName)} provider is not configured yet.`,
+      });
+    },
+
+    async view({ providerId }: { providerId: string }) {
+      const provider = requireProvider({ providerId });
+      const redacted = await config.getRedacted({
+        id: configId({ providerId }),
+        config: versionedOf({ provider }),
+      });
+      return {
+        providerId,
+        displayName: resolveText(provider.displayName),
+        schema: toJsonSchema(provider.config.schema),
+        ...(redacted ? { config: redacted as Record<string, unknown> } : {}),
+      };
+    },
+
+    async save({
+      providerId,
+      input,
+    }: {
+      providerId: string;
+      input: Record<string, unknown>;
+    }): Promise<void> {
+      const provider = requireProvider({ providerId });
+      const merged = mergeProviderInput({
+        stored: await load({ providerId }),
+        input,
+      });
+      const parsed = provider.config.safeValidate(merged);
+      if (!parsed.success) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: parsed.error.issues
+            .map((i) => `${i.path.join(".")}: ${i.message}`)
+            .join("; "),
+        });
+      }
+      await config.set({
+        id: configId({ providerId }),
+        config: versionedOf({ provider }),
+        data: parsed.data as Record<string, unknown>,
+      });
+    },
+  };
+}
+export type ProviderConfigService = ReturnType<
+  typeof createProviderConfigService
+>;

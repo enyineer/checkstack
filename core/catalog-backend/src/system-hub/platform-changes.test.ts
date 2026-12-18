@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { automationHooks } from "@checkstack/automation-backend";
-import { gitopsHooks } from "@checkstack/gitops-backend";
-import { statusPageHooks } from "@checkstack/status-page-backend";
+import { automationHooks } from "@checkstack/automation-backend-api";
+import { gitopsHooks } from "@checkstack/gitops-backend-api";
+import { statusPageHooks } from "@checkstack/status-page-backend-api";
 import { SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import type { Hook } from "@checkstack/backend-api";
 import { subscribeSystemHubChangeHooks } from "./change-hooks";
@@ -13,12 +13,18 @@ function wire() {
   const broadcasts: Array<{ systemId: string; sourceId?: string }> = [];
   subscribeSystemHubChangeHooks({
     contributors: createPlatformChangeContributors(),
-    onHook: <T>(hook: Hook<T>, listener: (payload: T) => Promise<void>) => {
+    onHook: (({
+      hook,
+      listener,
+    }: {
+      hook: { id: string };
+      listener: unknown;
+    }) => {
       listeners.set(hook.id, listener as (payload: unknown) => Promise<void>);
       return { unsubscribe: async () => {} } as never;
-    },
+    }) as never,
     signalService: {
-      broadcast: async (signal, payload) => {
+      broadcast: async ({ signal, payload }) => {
         if (signal.id === SYSTEM_SITUATION_CHANGED.id) {
           broadcasts.push(payload as { systemId: string; sourceId?: string });
         }

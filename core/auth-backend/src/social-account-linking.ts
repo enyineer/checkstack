@@ -4,6 +4,7 @@ import type { SafeDatabase, Logger } from "@checkstack/backend-api";
 import {
   ACCOUNT_NOT_LINKED_CODE,
   authRoutes,
+  isPasswordAccountProvider,
   BOOTSTRAP_CONNECT_REFUSED_CODE,
   BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
   LINK_REQUEST_PENDING_CODE,
@@ -23,7 +24,7 @@ import {
   isSecureBaseUrl,
   linkFlowCookieHeader,
   linkPendingLocation,
-} from "./link-by-code";
+} from "@checkstack/auth-backend-api";
 
 /**
  * better-auth side of account linking (GitHub and any other social provider).
@@ -131,7 +132,9 @@ export function createSocialLinkingHooks({
         .limit(1);
       const linkIntentUserId = await readLinkUserId();
       const decision = decideSocialAccountCreate({
-        providerId: account.providerId,
+        isPasswordAccount: isPasswordAccountProvider({
+          providerId: account.providerId,
+        }),
         userCreatedInThisRequest:
           !!context &&
           (createdInRequest.get(context)?.has(account.userId) ?? false),
@@ -140,7 +143,9 @@ export function createSocialLinkingHooks({
         targetInvitedPending: target?.invitedPending ?? false,
       });
       if (decision === "allow") {
-        if (!target || account.providerId === "credential") return;
+        if (!target || isPasswordAccountProvider({ providerId: account.providerId })) {
+          return;
+        }
         // A Connect (`linkSocial`) from a session of an account still on its
         // administrator-set password may be whoever knew that password: it
         // cannot attach an identity that would survive the takeover.

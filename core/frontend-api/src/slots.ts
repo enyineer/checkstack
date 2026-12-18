@@ -1,23 +1,51 @@
 import type React from "react";
+import type { Signal } from "@checkstack/signal-common";
 import type {
   AccessRule,
   Gate,
   IaNodeId,
+  IconName,
   StatusKind,
   Text,
 } from "@checkstack/common";
+
+/**
+ * The ONE ordering vocabulary of every slot. Slot metadata that positions its
+ * fillers extends this (`interface FooMetadata extends SlotOrdering`).
+ *
+ * `order` sorts ascending: LOWER comes FIRST, an omitted `order` is `0`. The
+ * registry applies it to every slot: fillers are sorted by `order`, then by
+ * plugin id, then by extension id, so the order never depends on which plugin
+ * finished loading first. A slot that wants a fixed position for one of its
+ * fillers documents the `order` values it reserves.
+ *
+ * Because every field of `SlotOrdering` is optional, a slot typed with it lets
+ * its fillers omit `metadata` entirely, and a field added later to a slot's
+ * metadata type (as long as it is optional) never breaks an existing filler.
+ */
+export interface SlotOrdering {
+  /** Position among the slot's fillers (lower first, default `0`). */
+  order?: number;
+}
 
 /**
  * A type-safe slot definition that can be exported from plugin common packages.
  *
  * @typeParam TContext  - Props passed to every extension component at render time.
  * @typeParam TMetadata - Static descriptor each extension declares at registration time
- *                        (e.g. label, icon, ordering, access rules). Use `undefined`
- *                        (the default) when the slot just renders components without
- *                        per-extension metadata.
+ *                        (e.g. label, icon, ordering, access rules). `createSlot`
+ *                        defaults it to {@link SlotOrdering} (every filler may set
+ *                        `order`); pass `undefined` for a slot that must never
+ *                        carry metadata.
  */
 export interface SlotDefinition<TContext = undefined, TMetadata = undefined> {
-  /** Unique slot identifier, recommended format: "plugin-name.area.purpose" */
+  /**
+   * Unique slot identifier: `<pluginId>.<area>[.<name>]` for a slot owned by a
+   * plugin (`catalog.system-tabs`), `core.<area>[.<name>]` for a slot owned by
+   * the app shell (`core.shell.right-panel`). Lowercase kebab-case segments
+   * separated by dots. The id is permanent: it keys every filler a plugin has
+   * built against the slot.
+   */
   readonly id: string;
   /**
    * Per-row slots only: the values that decide whether a filler must re-render
@@ -35,26 +63,26 @@ export interface SlotDefinition<TContext = undefined, TMetadata = undefined> {
  * Creates a type-safe slot definition that can be exported from any package.
  *
  * @example
- * // Render-only slot (no metadata)
+ * // Render-only slot: metadata defaults to `SlotOrdering` (`order?: number`),
+ * // so fillers may omit it and `order` can be set per filler.
  * export const MyPanelSlot = createSlot<{ systemId: string }>(
  *   "my-plugin.panel"
  * );
  *
  * @example
  * // Slot whose extensions declare metadata at registration time
- * interface InfrastructureTabMetadata {
- *   label: string;
+ * interface InfrastructureTabMetadata extends SlotOrdering {
+ *   label: Text;
  *   icon: React.ComponentType<{ className?: string }>;
  *   // A serializable Gate, never a bare AccessRule (see CreateSlotArgs).
  *   gate: Gate;
- *   order?: number;
  * }
  * export const InfrastructureTabsSlot = createSlot<
  *   { canUpdate: boolean },
  *   InfrastructureTabMetadata
- * >("infrastructure.tabs");
+ * >("my-plugin.infrastructure-tabs");
  */
-export function createSlot<TContext = undefined, TMetadata = undefined>(
+export function createSlot<TContext = undefined, TMetadata = SlotOrdering>(
   id: string,
   ...options: CreateSlotArgs<TContext, TMetadata>
 ): SlotDefinition<TContext, TMetadata>;
@@ -116,7 +144,20 @@ export type CreateSlotArgs<TContext, TMetadata> =
         slotMetadataError: "Slot metadata must gate with `gate: Gate`, not a bare AccessRule",
         never,
       ]
-    : [options?: CreateSlotOptions<TContext>];
+    : [Extract<keyof NonNullable<TContext>, ReservedContextKey>] extends [never]
+      ? [options?: CreateSlotOptions<TContext>]
+      : [
+          slotContextError: "Slot context must not declare `key` or `ref`: a filler receives the context as React props and React reserves both",
+          never,
+        ];
+
+/**
+ * Context keys a slot may not declare. A filler is rendered with the slot's
+ * context spread as its props, and React consumes `key` and `ref` before the
+ * component sees them, so a context field with either name would silently
+ * vanish.
+ */
+export type ReservedContextKey = "key" | "ref";
 
 /** Options of {@link createSlot}. */
 export interface CreateSlotOptions<TContext> {
@@ -137,7 +178,7 @@ export interface CreateSlotOptions<TContext> {
    *
    * @example
    * createSlot<{ system: System; resolvedStatus?: StatusKind }>(
-   *   "plugin.catalog.system-state-badges",
+   *   "catalog.system-state-badges",
    *   { contextKey: ({ system, resolvedStatus }) => [system.id, String(system.updatedAt), resolvedStatus] },
    * );
    */
@@ -147,13 +188,13 @@ export interface CreateSlotOptions<TContext> {
 /**
  * Core layout slots - no context required
  *
- * `DashboardSlot` extensions declare a `priority` in their metadata; the slot
- * renders them sorted ascending (lower = first). Unspecified priority
+ * `DashboardSlot` extensions declare an `order` in their metadata; the slot
+ * renders them sorted ascending (lower = first). Unspecified order
  * defaults to 0. This lets plugins position their dashboard contributions
  * relative to the platform-owned sections without a fixed slot per position.
  */
 export const DashboardSlot = createSlot<undefined, DashboardSectionMetadata>(
-  "dashboard",
+  "core.dashboard",
 );
 
 /**
@@ -164,8 +205,7 @@ export const DashboardSlot = createSlot<undefined, DashboardSectionMetadata>(
  * (24 columns wide, 30px rows). Every field is optional; a section without a
  * title is still placeable, labelled by its extension id.
  */
-export interface DashboardSectionMetadata {
-  priority?: number;
+export interface DashboardSectionMetadata extends SlotOrdering {
   title?: Text;
   description?: Text;
   icon?: React.ComponentType<{ className?: string }>;
@@ -173,11 +213,10 @@ export interface DashboardSectionMetadata {
 }
 
 /** Metadata of a {@link HomeSectionSlot} extension. */
-export interface HomeSectionMetadata {
+export interface HomeSectionMetadata extends SlotOrdering {
   /** Stable section id, lowercase, e.g. `triage` or `pinned-dashboards`. */
   id: string;
-  /** Position within the band (lower first). Triage is `0`; leave room between sections. */
-  order?: number;
+  /** `order`: position within the band (lower first). Triage is `0`; leave room between sections. */
   /** Gate a visitor must pass (team-aware); omit for everyone. */
   gate?: Gate;
   /**
@@ -189,7 +228,7 @@ export interface HomeSectionMetadata {
   /** `"top"` (default, fixed) or `"lower"` (collapsible, hideable). */
   band?: "top" | "lower";
   /** Label of the collapsed row and the Customize menu. Default: the id. */
-  title?: string;
+  title?: Text;
   /** Lower band only: may the user hide it. Default `true`. */
   hideable?: boolean;
   /** pageTitle: eager loading frame. */
@@ -198,28 +237,32 @@ export interface HomeSectionMetadata {
 
 /** Context of a {@link HomeSectionSlot} filler. */
 export interface HomeSectionContext {
-  /** Render ONE `CollapsedSectionRow` (or nothing). Never true in the top band. */
+  /** Folded to its header (a collapsible `SectionCard`). Never true in the top band. */
   collapsed: boolean;
-  /** Expand the section. Stable. */
-  expand: () => void;
+  /** Fold or unfold the section; the user's choice sticks. Stable. */
+  setCollapsed: (collapsed: boolean) => void;
 }
 
 /**
  * A section of the home page (`/`), in the top band (always shown, stacked by
- * `order`) or the lower band (`band: "lower"`: one line while Home is red,
+ * `order`) or the lower band (`band: "lower"`: folded while Home is red,
  * hideable). Triage is the top band (`triage`, order 0). With no section,
  * `/` renders the {@link DashboardSlot} sections.
  */
 export const HomeSectionSlot = createSlot<
   HomeSectionContext,
   HomeSectionMetadata
->("core.home-section");
+>("core.home.section");
 
 /** One compact line (or nothing) between the verdict and "Needs attention". */
-export const HomeAttentionInsertSlot = createSlot("core.home.attention-insert");
+export const HomeAttentionInsertSlot = createSlot<undefined, SlotOrdering>(
+  "core.home.attention-insert",
+);
 
 /** Warning chips in the verdict bar (queue lag). */
-export const HomeVerdictWarningSlot = createSlot("core.home.verdict-warning");
+export const HomeVerdictWarningSlot = createSlot<undefined, SlotOrdering>(
+  "core.home.verdict-warning",
+);
 
 /**
  * Context for {@link AppStatusSlot}: a filler reports the worst status it
@@ -249,13 +292,55 @@ export const AppStatusSlot = createSlot<AppStatusSlotContext>(
  */
 export const ShellHeadlessSlot = createSlot("core.shell.headless");
 
+/** Metadata of a {@link ForeignSignalsSlot} extension. */
+export interface ForeignSignalsMetadata extends SlotOrdering {
+  /** Signals owned by ANOTHER plugin that must also invalidate the contributor's queries. */
+  signals: readonly Signal<unknown>[];
+}
+
+/**
+ * Opt-in to another plugin's realtime signals. The shell invalidates a signal's
+ * OWNING plugin's react-query cache automatically; a plugin whose queries embed
+ * another plugin's data (the dependency map embeds system status) contributes
+ * here so those signals also invalidate ITS cache (`[[<contributing plugin id>]]`).
+ * Metadata-only; use it ONLY for genuine cross-plugin reactivity, never for the
+ * plugin's own signals.
+ *
+ * ```ts
+ * ext.metadata(ForeignSignalsSlot, {
+ *   id: "foreign-signals",
+ *   metadata: { signals: [SYSTEM_STATUS_CHANGED] },
+ * })
+ * ```
+ */
+export const ForeignSignalsSlot = createSlot<undefined, ForeignSignalsMetadata>(
+  "core.signals.foreign",
+);
+
+/**
+ * Global banners rendered above the whole app chrome (announcements, a
+ * maintenance-mode notice, a licence warning). The shell mounts every filler in
+ * `order`; a filler renders nothing when it has nothing to say. The shell
+ * imports no plugin: the owner of a banner contributes it here.
+ */
+export const AppBannerSlot = createSlot<undefined, SlotOrdering>(
+  "core.shell.banner",
+);
+
 /** The top bar's search entry (the command palette trigger). */
-export const TopBarSearchSlot = createSlot("core.shell.topbar.search");
+export const TopBarSearchSlot = createSlot<undefined, SlotOrdering>(
+  "core.shell.topbar.search",
+);
 
 /** Metadata of a {@link TopBarScopeSlot} extension. */
-export interface TopBarScopeMetadata {
-  /** Which global scope control the extension renders. */
-  kind: "environment";
+export interface TopBarScopeMetadata extends SlotOrdering {
+  /**
+   * Which global scope control the extension renders (`"environment"` is the
+   * one the shell's `scope.environment` route flag toggles). Open on purpose: a
+   * plugin may contribute another control kind (a region picker), and the shell
+   * renders every filler in `order`.
+   */
+  kind: string;
 }
 
 /**
@@ -268,11 +353,12 @@ export const TopBarScopeSlot = createSlot<undefined, TopBarScopeMetadata>(
 );
 
 /** Metadata of a {@link TopBarActionsSlot} extension. */
-export interface TopBarActionsMetadata {
-  /** Fixed position group, left to right: notifications, then account. */
+export interface TopBarActionsMetadata extends SlotOrdering {
+  /**
+   * Fixed position group, left to right: notifications, then account. `order`
+   * sorts within the group (lower first, default 0).
+   */
   position: "notifications" | "account";
-  /** Order within the group (lower first, default 0). */
-  priority?: number;
 }
 
 /** Right-hand top bar actions: notification bell and account menu. */
@@ -287,10 +373,10 @@ export const TopBarActionsSlot = createSlot<undefined, TopBarActionsMetadata>(
  * section that renders Home's title (`pageTitle` in
  * {@link HomeSectionMetadata}) mounts it; otherwise the shell does.
  */
-export const HomeTopSlot = createSlot("core.home.top");
+export const HomeTopSlot = createSlot<undefined, SlotOrdering>("core.home.top");
 
 /** Metadata of a {@link ShellRightPanelSlot} extension. */
-export interface ShellRightPanelMetadata {
+export interface ShellRightPanelMetadata extends SlotOrdering {
   /** Stable id; the open panel is kept in the URL as `?panel=<id>`. */
   id: string;
   /** Label of the top bar toggle button and the panel heading. */
@@ -341,15 +427,55 @@ export interface SidebarTopBandContext {
 }
 
 /** Metadata of a {@link SidebarTopBandSlot} extension. */
-export interface SidebarTopBandMetadata {
-  priority?: number;
-}
+export type SidebarTopBandMetadata = SlotOrdering;
 
 /** The band above the level-1 sidebar entries (Starred and Recent). */
 export const SidebarTopBandSlot = createSlot<
   SidebarTopBandContext,
   SidebarTopBandMetadata
 >("core.shell.sidebar.top");
+
+/** Context of a {@link SidebarModeSlot} extension. */
+export interface SidebarModeContext {
+  /**
+   * `docked`: the 224px desktop column (a mode filler is never rendered as
+   * the 88px rail: its list needs labels, so the shell widens the rail to
+   * docked while the mode is active). `drawer`: inside the mobile drawer.
+   */
+  mode: "docked" | "drawer";
+  /** Called after an entry was clicked (closes the mobile drawer). */
+  onNavigate?: () => void;
+  /**
+   * Where the "Back to app" link goes: the last location outside the mode's
+   * path prefix (the shell tracks it), falling back to Home.
+   */
+  backTo: string;
+}
+
+/** Metadata of a {@link SidebarModeSlot} extension. */
+export interface SidebarModeMetadata extends SlotOrdering {
+  /**
+   * The URL prefix the mode owns (e.g. `/settings`): the path itself and
+   * everything under it. While the location is inside it, the shell renders
+   * this filler INSTEAD of the app sidebar's level-1 list.
+   */
+  pathPrefix: string;
+  /** Accessible name of the mode's navigation (drawer title). */
+  label: Text;
+}
+
+/**
+ * A sidebar MODE: a section of the app (Settings) that replaces the app
+ * sidebar's contents with its own navigation, like the Settings of Linear or
+ * GitHub. The owning plugin fills the slot; the shell resolves the mode from
+ * the URL and never imports the plugin. The filler renders its own "Back to
+ * app" link at the top (using `backTo`) and its list below; the shell keeps
+ * the column chrome (width, scroll, drawer).
+ */
+export const SidebarModeSlot = createSlot<
+  SidebarModeContext,
+  SidebarModeMetadata
+>("core.shell.sidebar.mode");
 
 /** Context of an {@link IaBadgeSlot} extension. */
 export interface IaBadgeContext {
@@ -358,7 +484,7 @@ export interface IaBadgeContext {
 }
 
 /** Metadata of an {@link IaBadgeSlot} extension. */
-export interface IaBadgeMetadata {
+export interface IaBadgeMetadata extends SlotOrdering {
   /** The level-1 IA node the badge decorates. */
   node: IaNodeId;
 }
@@ -385,7 +511,7 @@ export interface NavItemDecoratorContext {
 }
 
 /** Metadata of a {@link NavItemDecoratorSlot} extension. */
-export interface NavItemDecoratorMetadata {
+export interface NavItemDecoratorMetadata extends SlotOrdering {
   /** Qualified resource type the decorator handles, e.g. `catalog.system`. */
   resourceType: string;
 }
@@ -411,15 +537,18 @@ export const NavItemDecoratorSlot = createSlot<
 /**
  * One row a plugin adds to the command palette. Structurally a subset of
  * `SearchResult` (`@checkstack/command-common`), which frontend-api cannot
- * import.
+ * import; the palette resolves its {@link Text} fields before merging the rows
+ * with the backend results. `type` stays the closed
+ * `entity | command | setting` triple on purpose: each is a distinct palette
+ * behaviour (navigate, run, deep-link), not a vocabulary a plugin extends.
  */
 export interface PaletteSlotResult {
   id: string;
   type: "entity" | "command" | "setting";
-  title: string;
-  subtitle?: string;
-  iconName?: string;
-  category: string;
+  title: Text;
+  subtitle?: Text;
+  iconName?: IconName;
+  category: Text;
   /** Route the palette navigates to when the row is chosen. */
   route: string;
 }
@@ -443,9 +572,9 @@ export interface PaletteResultsContext {
  * Headless sources of command palette rows that live on the client (the
  * navigation plugin's Recent items). Mounted only while the palette is open.
  * Rows from a source come first while the query is empty and after the page
- * results once the user types.
+ * results once the user types; sources are mounted in `order`.
  */
-export const PaletteResultsSlot = createSlot<PaletteResultsContext>(
+export const PaletteResultsSlot = createSlot<PaletteResultsContext, SlotOrdering>(
   "core.shell.palette.results",
 );
 
@@ -453,7 +582,9 @@ export const PaletteResultsSlot = createSlot<PaletteResultsContext>(
  * Small actions at the end of the shell's breadcrumb row (the navigation
  * plugin's star toggle). Read the current page via `usePageContext()`.
  */
-export const BreadcrumbActionsSlot = createSlot("core.shell.breadcrumb.actions");
+export const BreadcrumbActionsSlot = createSlot<undefined, SlotOrdering>(
+  "core.shell.breadcrumb.actions",
+);
 
 /** Context of an {@link IaLandingStatSlot} extension. */
 export interface IaLandingStatContext {
@@ -462,7 +593,7 @@ export interface IaLandingStatContext {
 }
 
 /** Metadata of an {@link IaLandingStatSlot} extension. */
-export interface IaLandingStatMetadata {
+export interface IaLandingStatMetadata extends SlotOrdering {
   /** Route ids (from `*-common` route definitions) the stat applies to. */
   routeIds: string[];
 }
@@ -478,32 +609,30 @@ export const IaLandingStatSlot = createSlot<
 >("core.shell.landing.stat");
 
 /**
- * Context for user menu item slots.
- * Provides the user's access rules array and authentication info for synchronous checks.
+ * Context for user menu item slots. The menu only renders for a signed-in
+ * user, so `userId` is always set. A filler that must hide itself for some
+ * callers declares `reads` on its extension (a contract procedure, evaluated
+ * team-aware by the host) or calls `accessApi.useGateAccess`; the context
+ * deliberately carries no raw access-rule list (a bare rule id cannot express
+ * a team grant) and no knowledge of any sign-in strategy.
  */
 export interface UserMenuItemsContext {
-  accessRules: string[];
-  hasCredentialAccount: boolean;
+  /** Id of the signed-in user. */
+  userId: string;
 }
 
 /**
- * Metadata for user-menu extensions. `priority` orders them ascending (lower
- * first); extensions that omit it default to 0 and keep their registration
- * order. Declare it whenever an extension's position must not depend on plugin
- * load order - e.g. the Help section pins itself above the appearance toggles
- * and About, and Logout pins itself last.
+ * Metadata for user-menu extensions. `order` positions them ascending (lower
+ * first); extensions that omit it default to 0, then sort by plugin id and
+ * extension id. Declare it whenever an extension's position must not depend on
+ * the other plugins installed - e.g. the Help section pins itself above the
+ * appearance toggles and About, and Logout pins itself last.
  */
-export interface UserMenuItemsMetadata {
-  priority?: number;
-}
+export type UserMenuItemsMetadata = SlotOrdering;
 
 /**
  * The user menu's single item slot, rendered below the profile header and its
- * divider. There is deliberately only ONE: an earlier design had this slot plus
- * a `UserMenuItemsBottomSlot` for a second, divider-separated section, but the
- * top slot was never rendered by anything and every real contribution landed in
- * the bottom one. Order within the menu is expressed by `priority`, not by
- * choosing between two slots.
+ * divider. Order within the menu is expressed by `order`.
  */
 export const UserMenuItemsSlot = createSlot<
   UserMenuItemsContext,

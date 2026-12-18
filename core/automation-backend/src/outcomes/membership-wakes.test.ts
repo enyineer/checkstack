@@ -15,7 +15,13 @@ function harness(locksByRef: Record<string, Array<{ id: string; runId: string }>
   const deps = {
     queueManager: {
       getQueue: () => ({
-        enqueue: async (job: DispatchJob, opts?: { jobId?: string }) => {
+        enqueue: async ({
+          data: job,
+          options: opts,
+        }: {
+          data: DispatchJob;
+          options?: { jobId?: string };
+        }) => {
           enqueued.push({ job, jobId: opts?.jobId });
         },
       }),

@@ -37,7 +37,7 @@ export function createDelayQueueWorker(
     ...delayResumeWorker,
     // Parsed before the handler runs; typed against `DelayResumeJob`.
     payload: z.object({ runId: z.string(), waitLockId: z.string() }),
-    handler: async (data) => {
+    handler: async ({ data }) => {
       const { runId, waitLockId } = data;
       const lock = await args.deps.runStore.loadWaitLock(waitLockId);
       if (!lock) {

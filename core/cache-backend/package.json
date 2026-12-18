@@ -14,14 +14,16 @@
   },
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/command-backend": "workspace:*",
+    "@checkstack/command-backend-api": "workspace:*",
     "@checkstack/cache-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@orpc/server": "1.15.0"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "zod": "^4.0.0"
   }
 }

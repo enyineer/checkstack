@@ -27,14 +27,13 @@ import {
   EmptyState,
   formatDateTime,
   formatSecondsShort,
-  GithubIcon as Github,
   QueryErrorState,
   RowAction,
   RowActions,
   StatusBadge,
   useConfirm,
 } from "@checkstack/ui";
-import { Plus, RefreshCw, Trash, Pencil } from "lucide-react";
+import { GitBranch, Plus, RefreshCw, Trash, Pencil } from "lucide-react";
 import { ProviderTypeIcon } from "./ProviderTypeIcon";
 import { classifySyncHealth } from "./providerSyncHealth.logic";
 
@@ -142,7 +141,7 @@ export const ProviderList = () => {
       searchValue: ({ provider }) => provider.target,
       cell: ({ provider }) => (
         <div className="flex min-w-0 items-center gap-2">
-          <ProviderTypeIcon type={provider.type} />
+          <ProviderTypeIcon icon={provider.typeIcon} />
           <span className="font-semibold text-foreground truncate">
             {provider.target}
           </span>
@@ -251,7 +250,7 @@ export const ProviderList = () => {
             </div>
           ) : providers.length === 0 ? (
             <EmptyState
-              icon={<Github className="size-10" />}
+              icon={<GitBranch className="size-10" />}
               title="No providers configured"
               description="GitOps lets you keep your Checkstack infrastructure (systems, groups, health checks, secrets) in a Git repository and sync it into the platform automatically - pull-request reviews, audit trail, rollbacks, all included."
               steps={[
@@ -281,7 +280,7 @@ export const ProviderList = () => {
                   <Card className="p-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
-                        <ProviderTypeIcon type={provider.type} />
+                        <ProviderTypeIcon icon={provider.typeIcon} />
                         <span className="font-semibold text-foreground truncate">
                           {provider.target}
                         </span>

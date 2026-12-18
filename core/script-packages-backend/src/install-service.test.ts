@@ -18,39 +18,57 @@ function fakeResolver(packages: ResolvedPackage[]): Resolver {
   return { resolve: async () => packages };
 }
 
+/**
+ * A publisher over a fake archive store keyed by SHA-256, plus the
+ * integrity -> SHA-256 index the real one reads (`seed` = integrities that were
+ * published earlier, holding 100 bytes each).
+ */
 function fakeBlobStore(seed: string[] = []): {
   store: BlobPublisher;
+  /** The SHA-256 of every archive stored, in order. */
   puts: string[];
-  bytes: Map<string, Uint8Array>;
+  archives: Map<string, Uint8Array>;
+  published: Map<string, string>;
 } {
-  const present = new Set(seed);
+  const archives = new Map<string, Uint8Array>();
+  const published = new Map<string, string>();
   const puts: string[] = [];
-  const bytes = new Map<string, Uint8Array>(
-    seed.map((s) => [s, new Uint8Array(100)]),
-  );
+  for (const integrity of seed) {
+    const bytes = new Uint8Array(100).fill(integrity.length);
+    archives.set(blobSha256(bytes), bytes);
+    published.set(integrity, blobSha256(bytes));
+  }
   return {
     puts,
-    bytes,
+    archives,
+    published,
     store: {
-      id: "postgres",
-      has: async ({ integrity }) => present.has(integrity),
-      get: async ({ integrity }) => bytes.get(integrity),
-      put: async ({ integrity, bytes: data }) => {
-        present.add(integrity);
-        bytes.set(integrity, data);
-        puts.push(integrity);
+      find: async ({ integrity }) => {
+        const sha256 = published.get(integrity);
+        const stored = sha256 ? archives.get(sha256) : undefined;
+        return sha256 && stored
+          ? { sha256, sizeBytes: stored.byteLength }
+          : undefined;
+      },
+      put: async ({ sha256, bytes }) => {
+        archives.set(sha256, bytes);
+        puts.push(sha256);
       },
     },
   };
 }
 
-function fakeIndex(): { index: BlobIndex; records: string[] } {
+function fakeIndex({ published }: { published?: Map<string, string> } = {}): {
+  index: BlobIndex;
+  records: string[];
+} {
   const records: string[] = [];
   return {
     records,
     index: {
-      record: async ({ integrity }) => {
+      record: async ({ integrity, sha256 }) => {
         records.push(integrity);
+        published?.set(integrity, sha256);
       },
     },
   };
@@ -70,7 +88,7 @@ describe("performInstall", () => {
       blobStore: store,
       blobIndex: index,
     });
-    expect(puts.sort()).toEqual(["sha-a", "sha-b"]);
+    expect(puts).toHaveLength(2);
     expect(records.sort()).toEqual(["sha-a", "sha-b"]);
     expect(res.totalSizeBytes).toBe(300);
     expect(res.manifest).toHaveLength(2);
@@ -78,7 +96,7 @@ describe("performInstall", () => {
     expect(res.publishedIntegrities.sort()).toEqual(["sha-a", "sha-b"]);
   });
 
-  test("skips publishing blobs already in the store (delta), still in the manifest", async () => {
+  test("skips publishing archives the storage already holds (delta), still in the manifest", async () => {
     const { store, puts } = fakeBlobStore(["sha-a"]);
     const { index, records } = fakeIndex();
     const res = await performInstall({
@@ -88,7 +106,7 @@ describe("performInstall", () => {
       blobStore: store,
       blobIndex: index,
     });
-    expect(puts).toEqual(["sha-b"]); // only the new one
+    expect(puts).toHaveLength(1); // only the new one
     expect(records).toEqual(["sha-b"]);
     expect(res.manifest).toHaveLength(2); // both still in the manifest
     expect(res.totalSizeBytes).toBe(300);
@@ -110,13 +128,11 @@ describe("performInstall", () => {
     expect(res.lockfileHash).toBe(computeLockfileHash([]));
   });
 
-  test("stamps blobSha256 from the STORED blob when it is already present (rebuilt archive bytes differ)", async () => {
-    const { store, puts, bytes } = fakeBlobStore();
+  test("stamps blobSha256 from the STORED archive when it is already present (rebuilt archive bytes differ)", async () => {
+    const { store, puts, archives, published } = fakeBlobStore();
     const stored = new Uint8Array([1, 2, 3]);
-    bytes.set("sha-a", stored);
-    // `has` must see it too.
-    await store.put({ integrity: "sha-a", bytes: stored });
-    puts.length = 0;
+    archives.set(blobSha256(stored), stored);
+    published.set("sha-a", blobSha256(stored));
     const { index } = fakeIndex();
     // Fresh rebuild of the same package: different archive bytes (tar mtimes).
     const res = await performInstall({
@@ -133,10 +149,11 @@ describe("performInstall", () => {
     expect(res.totalSizeBytes).toBe(stored.byteLength);
   });
 
-  test("re-publishes when the store claims the blob but cannot return it", async () => {
-    const { store, puts, bytes } = fakeBlobStore(["sha-a"]);
-    bytes.delete("sha-a");
-    const { index } = fakeIndex();
+  test("re-publishes when the index remembers an archive the storage no longer holds", async () => {
+    const { store, puts, archives, published } = fakeBlobStore(["sha-a"]);
+    // The clean-up removed it: the index row is stale.
+    archives.clear();
+    const { index } = fakeIndex({ published });
     const fresh = new Uint8Array([9, 9]);
     const res = await performInstall({
       packages: [],
@@ -145,7 +162,8 @@ describe("performInstall", () => {
       blobStore: store,
       blobIndex: index,
     });
-    expect(puts).toEqual(["sha-a"]);
+    expect(puts).toEqual([blobSha256(fresh)]);
     expect(res.manifest[0]?.blobSha256).toBe(blobSha256(fresh));
+    expect(published.get("sha-a")).toBe(blobSha256(fresh));
   });
 });

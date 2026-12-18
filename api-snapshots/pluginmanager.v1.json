@@ -10,118 +10,18 @@
             "type": "string"
           },
           "source": {
-            "oneOf": [
-              {
-                "properties": {
-                  "packageName": {
-                    "maxLength": 214,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "registry": {
-                    "format": "uri",
-                    "maxLength": 2000,
-                    "type": "string"
-                  },
-                  "type": {
-                    "const": "npm",
-                    "type": "string"
-                  },
-                  "version": {
-                    "maxLength": 100,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "type",
-                  "packageName"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "artifactId": {
-                    "maxLength": 255,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "filename": {
-                    "maxLength": 500,
-                    "type": "string"
-                  },
-                  "type": {
-                    "const": "tarball",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "type",
-                  "artifactId"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "apiBaseUrl": {
-                    "format": "uri",
-                    "maxLength": 2000,
-                    "type": "string"
-                  },
-                  "assetName": {
-                    "maxLength": 500,
-                    "type": "string"
-                  },
-                  "owner": {
-                    "maxLength": 200,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "repo": {
-                    "maxLength": 200,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "tag": {
-                    "maxLength": 200,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "tokenEnvVar": {
-                    "maxLength": 200,
-                    "type": "string"
-                  },
-                  "type": {
-                    "const": "github",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "type",
-                  "owner",
-                  "repo",
-                  "tag"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "catalogId": {
-                    "maxLength": 255,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "type": {
-                    "const": "catalog",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "type",
-                  "catalogId"
-                ],
-                "type": "object"
+            "additionalProperties": {},
+            "properties": {
+              "type": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
               }
-            ]
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
           }
         },
         "required": [
@@ -199,6 +99,11 @@
                         "allowInstallScripts": {
                           "type": "boolean"
                         },
+                        "apiVersion": {
+                          "maximum": 1000,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
                         "bundle": {
                           "items": {
                             "minLength": 1,
@@ -217,6 +122,9 @@
                           "minLength": 1,
                           "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
                           "type": "string"
+                        },
+                        "satellite": {
+                          "type": "boolean"
                         },
                         "type": {
                           "enum": [
@@ -250,122 +158,18 @@
                 "source": {
                   "anyOf": [
                     {
-                      "oneOf": [
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "packageName": {
-                              "maxLength": 214,
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "registry": {
-                              "format": "uri",
-                              "maxLength": 2000,
-                              "type": "string"
-                            },
-                            "type": {
-                              "const": "npm",
-                              "type": "string"
-                            },
-                            "version": {
-                              "maxLength": 100,
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "packageName"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "artifactId": {
-                              "maxLength": 255,
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "filename": {
-                              "maxLength": 500,
-                              "type": "string"
-                            },
-                            "type": {
-                              "const": "tarball",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "artifactId"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "apiBaseUrl": {
-                              "format": "uri",
-                              "maxLength": 2000,
-                              "type": "string"
-                            },
-                            "assetName": {
-                              "maxLength": 500,
-                              "type": "string"
-                            },
-                            "owner": {
-                              "maxLength": 200,
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "repo": {
-                              "maxLength": 200,
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "tag": {
-                              "maxLength": 200,
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "tokenEnvVar": {
-                              "maxLength": 200,
-                              "type": "string"
-                            },
-                            "type": {
-                              "const": "github",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "owner",
-                            "repo",
-                            "tag"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "catalogId": {
-                              "maxLength": 255,
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "type": {
-                              "const": "catalog",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "catalogId"
-                          ],
-                          "type": "object"
+                      "additionalProperties": {},
+                      "properties": {
+                        "type": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
                         }
-                      ]
+                      },
+                      "required": [
+                        "type"
+                      ],
+                      "type": "object"
                     },
                     {
                       "type": "null"
@@ -480,122 +284,18 @@
                 "source": {
                   "anyOf": [
                     {
-                      "oneOf": [
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "packageName": {
-                              "maxLength": 214,
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "registry": {
-                              "format": "uri",
-                              "maxLength": 2000,
-                              "type": "string"
-                            },
-                            "type": {
-                              "const": "npm",
-                              "type": "string"
-                            },
-                            "version": {
-                              "maxLength": 100,
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "packageName"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "artifactId": {
-                              "maxLength": 255,
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "filename": {
-                              "maxLength": 500,
-                              "type": "string"
-                            },
-                            "type": {
-                              "const": "tarball",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "artifactId"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "apiBaseUrl": {
-                              "format": "uri",
-                              "maxLength": 2000,
-                              "type": "string"
-                            },
-                            "assetName": {
-                              "maxLength": 500,
-                              "type": "string"
-                            },
-                            "owner": {
-                              "maxLength": 200,
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "repo": {
-                              "maxLength": 200,
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "tag": {
-                              "maxLength": 200,
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "tokenEnvVar": {
-                              "maxLength": 200,
-                              "type": "string"
-                            },
-                            "type": {
-                              "const": "github",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "owner",
-                            "repo",
-                            "tag"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "catalogId": {
-                              "maxLength": 255,
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "type": {
-                              "const": "catalog",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "catalogId"
-                          ],
-                          "type": "object"
+                      "additionalProperties": {},
+                      "properties": {
+                        "type": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
                         }
-                      ]
+                      },
+                      "required": [
+                        "type"
+                      ],
+                      "type": "object"
                     },
                     {
                       "type": "null"
@@ -718,122 +418,69 @@
         "type": "object"
       }
     },
+    "listInstallSources": {
+      "input": {},
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "sources": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "fields": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "input": {
+                  "enum": [
+                    "form",
+                    "upload"
+                  ],
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "input"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources"
+        ],
+        "type": "object"
+      }
+    },
     "previewInstall": {
       "input": {
         "properties": {
           "source": {
-            "oneOf": [
-              {
-                "properties": {
-                  "packageName": {
-                    "maxLength": 214,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "registry": {
-                    "format": "uri",
-                    "maxLength": 2000,
-                    "type": "string"
-                  },
-                  "type": {
-                    "const": "npm",
-                    "type": "string"
-                  },
-                  "version": {
-                    "maxLength": 100,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "type",
-                  "packageName"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "artifactId": {
-                    "maxLength": 255,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "filename": {
-                    "maxLength": 500,
-                    "type": "string"
-                  },
-                  "type": {
-                    "const": "tarball",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "type",
-                  "artifactId"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "apiBaseUrl": {
-                    "format": "uri",
-                    "maxLength": 2000,
-                    "type": "string"
-                  },
-                  "assetName": {
-                    "maxLength": 500,
-                    "type": "string"
-                  },
-                  "owner": {
-                    "maxLength": 200,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "repo": {
-                    "maxLength": 200,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "tag": {
-                    "maxLength": 200,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "tokenEnvVar": {
-                    "maxLength": 200,
-                    "type": "string"
-                  },
-                  "type": {
-                    "const": "github",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "type",
-                  "owner",
-                  "repo",
-                  "tag"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "catalogId": {
-                    "maxLength": 255,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "type": {
-                    "const": "catalog",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "type",
-                  "catalogId"
-                ],
-                "type": "object"
+            "additionalProperties": {},
+            "properties": {
+              "type": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
               }
-            ]
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
           }
         },
         "required": [
@@ -862,7 +509,8 @@
                   "enum": [
                     "missing-dependency",
                     "version-mismatch",
-                    "platform-version-mismatch"
+                    "platform-version-mismatch",
+                    "remote-name-collision"
                   ],
                   "type": "string"
                 },
@@ -927,6 +575,11 @@
                     "allowInstallScripts": {
                       "type": "boolean"
                     },
+                    "apiVersion": {
+                      "maximum": 1000,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
                     "bundle": {
                       "items": {
                         "minLength": 1,
@@ -945,6 +598,9 @@
                       "minLength": 1,
                       "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
                       "type": "string"
+                    },
+                    "satellite": {
+                      "type": "boolean"
                     },
                     "type": {
                       "enum": [
@@ -1120,6 +776,11 @@
                   "allowInstallScripts": {
                     "type": "boolean"
                   },
+                  "apiVersion": {
+                    "maximum": 1000,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
                   "bundle": {
                     "items": {
                       "minLength": 1,
@@ -1138,6 +799,9 @@
                     "minLength": 1,
                     "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
                     "type": "string"
+                  },
+                  "satellite": {
+                    "type": "boolean"
                   },
                   "type": {
                     "enum": [

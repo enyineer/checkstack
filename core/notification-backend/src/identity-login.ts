@@ -9,6 +9,7 @@
  * cached in the shared platform cache, so every pod verifies with the same keys
  * without refetching on each sign-in.
  */
+import { type PersonalLoginSpec } from "@checkstack/notification-backend-api";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
@@ -17,7 +18,6 @@ import {
   jwtVerify,
   type JSONWebKeySet,
 } from "jose";
-import type { PersonalLoginSpec } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 
 /**
@@ -87,8 +87,8 @@ export type OidcProbe = "oauth-server" | "no-oauth-server" | "unreachable";
 
 /** Shared-cache seam for the JWKS (`CacheProvider` get/set). */
 export interface JwksCache {
-  get: (key: string) => Promise<unknown>;
-  set: (key: string, value: unknown, ttlMs: number) => Promise<void>;
+  get: (args: { key: string }) => Promise<unknown>;
+  set: (args: { key: string; value: unknown; ttlMs: number }) => Promise<void>;
 }
 
 export const JWKS_CACHE_TTL_MS = 10 * 60_000;
@@ -190,7 +190,7 @@ async function loadJwks({
   cache: JwksCache;
 }): Promise<JSONWebKeySet> {
   const key = `jwks:${discovery.jwks_uri}`;
-  const cached = await cache.get(key);
+  const cached = await cache.get({ key });
   if (cached && typeof cached === "object" && Array.isArray((cached as JSONWebKeySet).keys)) {
     return cached as JSONWebKeySet;
   }
@@ -220,7 +220,11 @@ async function fetchJwks({
     .safeParse(body);
   if (!parsed.success) throw new SignInError("The key set is not a JWKS document");
   const jwks = parsed.data as JSONWebKeySet;
-  await cache.set(`jwks:${discovery.jwks_uri}`, jwks, JWKS_CACHE_TTL_MS);
+  await cache.set({
+    key: `jwks:${discovery.jwks_uri}`,
+    value: jwks,
+    ttlMs: JWKS_CACHE_TTL_MS,
+  });
   return jwks;
 }
 

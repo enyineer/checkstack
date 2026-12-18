@@ -423,7 +423,10 @@ const HealthCheckEditorPageContent = () => {
   );
 
   // --- Type ------------------------------------------------------------------------
-  const choices = React.useMemo(() => typeChoices({ strategies }), [strategies]);
+  const choices = React.useMemo(
+    () => typeChoices({ strategies, keepStrategyId: draft.strategyId }),
+    [strategies, draft.strategyId],
+  );
   const draftRef = React.useRef(draft);
   draftRef.current = draft;
   const pickType = React.useCallback(

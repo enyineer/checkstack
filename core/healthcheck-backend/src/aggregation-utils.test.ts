@@ -18,7 +18,7 @@ import {
   aggregatedAverage,
   type CollectorRegistry,
   type HealthCheckRegistry,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 
 // Helper to create mock registries for testing
 const createMockRegistries = () => {

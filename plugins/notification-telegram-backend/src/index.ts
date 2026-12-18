@@ -1,26 +1,19 @@
+import { notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
 import { z } from "zod";
 import { Bot } from "grammy";
+import { createBackendPlugin, Versioned, parseRetryAfter, secret } from "@checkstack/backend-api";
 import {
-  createBackendPlugin,
-  Versioned,
-  parseRetryAfter,
-  type NotificationStrategy,
-  type NotificationSendContext,
-  type NotificationDeliveryResult,
-  type NotificationDigestSendContext,
-  secret,
-} from "@checkstack/backend-api";
-import {
-  notificationStrategyExtensionPoint,
-} from "@checkstack/notification-backend";
-import { buildTelegramMessage, type TelegramMessage } from "./message";
+  buildTelegramMessage,
+  TELEGRAM_MAX_MESSAGE_LENGTH,
+  telegramMessageFormat,
+  type TelegramMessage,
+} from "./message";
 import { buildTelegramDigest } from "./digest";
 import {
   telegramInteractions,
   TELEGRAM_WEBHOOK_SECRET_PATTERN,
 } from "./interactions";
 import { pluginMetadata } from "./plugin-metadata";
-import type { NotificationPayload } from "@checkstack/backend-api";
 import { extractErrorMessage, defineForm, field } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -278,6 +271,20 @@ function createTelegramStrategy({
       version: 1,
       schema: telegramConfigSchemaV1,
     }),
+
+    // Telegram's HTML parse mode.
+    messageFormat: telegramMessageFormat,
+
+    // HTML digests, the Acknowledge button, team groups, replies to the
+    // thread root, and a link preview that shows the image.
+    capabilities: {
+      digest: true,
+      interactions: true,
+      team: true,
+      threads: true,
+      images: true,
+      maxBodyLength: TELEGRAM_MAX_MESSAGE_LENGTH,
+    },
 
     // User-config resolution - users enter their chat ID manually
     contactResolution: { type: "user-config", field: "chatId" },

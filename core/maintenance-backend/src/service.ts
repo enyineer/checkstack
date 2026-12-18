@@ -15,9 +15,12 @@ import {
   count,
 } from "drizzle-orm";
 import {
+  emitResourceLifecycle,
   readScopeSql,
   withScopedTransaction,
   containsPattern,
+  type EmitHookFn,
+  type Logger,
 } from "@checkstack/backend-api";
 import type { ReadScope } from "@checkstack/common";
 import type {
@@ -35,6 +38,11 @@ import {
   maintenanceUpdates,
   maintenanceLinks,
 } from "./schema";
+import {
+  maintenanceHooks,
+  maintenanceResourceTypes,
+} from "@checkstack/maintenance-common";
+import { classifyWindowTransition } from "./window-transition";
 import type {
   MaintenanceWithSystems,
   MaintenanceDetail,
@@ -57,6 +65,36 @@ type MaintenanceTx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 function generateId(): string {
   return crypto.randomUUID();
+}
+
+/**
+ * The changed fields of a write that may also have flipped the stored status:
+ * `status` is added only when the flip really changed it (a status update that
+ * restates the current status changes the timeline, not the header).
+ */
+function statusFlipFields({
+  flip,
+  base,
+}: {
+  flip: StatusFlip | undefined;
+  base: string[];
+}): string[] {
+  const withStatus = flip && flip.from !== flip.to ? ["status"] : [];
+  return [...new Set([...base, ...withStatus])];
+}
+
+/**
+ * A committed status change of one window, captured inside the transaction that
+ * made it (so `systemIds`, `startAt` and `endAt` are the values at the flip).
+ * It is announced inside that same transaction (outbox hook).
+ */
+interface StatusFlip {
+  maintenanceId: string;
+  from: MaintenanceStatus;
+  to: MaintenanceStatus;
+  systemIds: string[];
+  startAt: Date;
+  endAt: Date;
 }
 
 /**
@@ -129,6 +167,163 @@ function buildMaintenanceListFilter({
 export class MaintenanceService {
   constructor(private db: Db) {}
 
+  /** Set by {@link attachHooks} once plugins are ready; absent in unit tests. */
+  private emitHook: EmitHookFn | undefined;
+  private hookLogger: Logger | undefined;
+
+  /**
+   * Bind the hook emitter. Every committed write of this service announces its
+   * `core.resource.*` lifecycle event and, when it flips the stored status, the
+   * `maintenance.window.started|ended` hook. The router, the automation
+   * actions, the AI tools and the status-transition job all write through this
+   * service, so the paths cannot drift. Before this is called a write announces
+   * nothing.
+   */
+  attachHooks({
+    emitHook,
+    logger,
+  }: {
+    emitHook: EmitHookFn;
+    logger: Logger;
+  }): void {
+    this.emitHook = emitHook;
+    this.hookLogger = logger;
+  }
+
+  /**
+   * Announce a write as a resource lifecycle event (an outbox hook: recorded
+   * through the write's own `tx`, so it commits or rolls back with the write,
+   * and relayed with retry). Call it as the LAST statement of the transaction.
+   */
+  private async announceLifecycle({
+    tx,
+    event,
+    ids,
+    changedFields,
+  }: {
+    /** The transaction doing the write: the event commits or rolls back with it. */
+    tx: MaintenanceTx;
+    event: "created" | "updated" | "deleted";
+    ids: readonly string[];
+    changedFields?: readonly string[];
+  }): Promise<void> {
+    const emitHook = this.emitHook;
+    if (!emitHook) return;
+    {
+      switch (event) {
+        case "created": {
+          await emitResourceLifecycle({
+            emitHook,
+            tx,
+            event: "created",
+            resourceType: maintenanceResourceTypes.maintenance,
+            ids,
+          });
+          break;
+        }
+        case "updated": {
+          await emitResourceLifecycle({
+            emitHook,
+            tx,
+            event: "updated",
+            resourceType: maintenanceResourceTypes.maintenance,
+            ids,
+            changedFields,
+          });
+          break;
+        }
+        case "deleted": {
+          await emitResourceLifecycle({
+            emitHook,
+            tx,
+            event: "deleted",
+            resourceType: maintenanceResourceTypes.maintenance,
+            ids,
+          });
+          break;
+        }
+      }
+    }
+  }
+
+  /**
+   * Announce the window moment of a status flip (`started` / `ended`), if the
+   * flip is one, through the flip's own `tx` (same transaction as the status
+   * write and the lifecycle event). The flip was made under a row lock, so only
+   * the writer that actually changed the status gets here: a retried job or a
+   * second pod reads the new status and flips nothing.
+   */
+  private async announceWindowFlip({
+    tx,
+    flip,
+  }: {
+    tx: MaintenanceTx;
+    flip: StatusFlip | undefined;
+  }): Promise<void> {
+    const emitHook = this.emitHook;
+    if (!emitHook || !flip) return;
+    const moment = classifyWindowTransition({ from: flip.from, to: flip.to });
+    if (!moment) return;
+    const base = {
+      maintenanceId: flip.maintenanceId,
+      systemIds: flip.systemIds,
+      startAt: flip.startAt.toISOString(),
+      endAt: flip.endAt.toISOString(),
+      status: flip.to,
+    };
+    {
+      await (moment === "started"
+        ? emitHook({ hook: maintenanceHooks.windowStarted, payload: base, tx })
+        : emitHook({
+            hook: maintenanceHooks.windowEnded,
+            payload: { ...base, endedEarly: Date.now() < flip.endAt.getTime() },
+            tx,
+          }));
+    }
+  }
+
+  /**
+   * Set a window's stored status inside `tx` and report the flip. The row is
+   * locked (`FOR UPDATE`) before the previous status is read, so two writers
+   * racing to the same status serialize: the first flips it, the second reads
+   * the new status and reports no change. Returns undefined when the row does
+   * not exist.
+   */
+  private async flipStatus({
+    tx,
+    maintenanceId,
+    to,
+  }: {
+    tx: MaintenanceTx;
+    maintenanceId: string;
+    to: MaintenanceStatus;
+  }): Promise<StatusFlip | undefined> {
+    const [locked] = await tx
+      .select({
+        status: maintenances.status,
+        startAt: maintenances.startAt,
+        endAt: maintenances.endAt,
+      })
+      .from(maintenances)
+      .where(eq(maintenances.id, maintenanceId))
+      .for("update");
+    if (!locked) return undefined;
+    await tx
+      .update(maintenances)
+      .set({ status: to, updatedAt: new Date() })
+      .where(eq(maintenances.id, maintenanceId));
+    const systemsById = await this.getSystemsByMaintenance(tx, [maintenanceId]);
+    const systemIds = systemsById.get(maintenanceId) ?? [];
+    return {
+      maintenanceId,
+      from: locked.status,
+      to,
+      systemIds,
+      startAt: locked.startAt,
+      endAt: locked.endAt,
+    };
+  }
+
   /**
    * Read the system associations for a set of maintenance ids in ONE set-based
    * `inArray` query and group them by maintenanceId. Runs on the passed runner
@@ -180,15 +375,17 @@ export class MaintenanceService {
   ): Promise<Map<string, string[]>> {
     const bySystem = new Map<string, string[]>();
     if (systemIds.length === 0) return bySystem;
-    const rows = await withScopedTransaction(this.db, (tx) =>
-      tx
-        .select({
-          systemId: maintenanceSystems.systemId,
-          maintenanceId: maintenanceSystems.maintenanceId,
-        })
-        .from(maintenanceSystems)
-        .where(inArray(maintenanceSystems.systemId, [...new Set(systemIds)])),
-    );
+    const rows = await withScopedTransaction({
+      db: this.db,
+      run: (tx) =>
+        tx
+          .select({
+            systemId: maintenanceSystems.systemId,
+            maintenanceId: maintenanceSystems.maintenanceId,
+          })
+          .from(maintenanceSystems)
+          .where(inArray(maintenanceSystems.systemId, [...new Set(systemIds)])),
+    });
     for (const r of rows) {
       const list = bySystem.get(r.systemId);
       if (list) list.push(r.maintenanceId);
@@ -206,21 +403,26 @@ export class MaintenanceService {
     systemIds: ReadonlyArray<string>,
   ): Promise<string[]> {
     if (systemIds.length === 0) return [];
-    const rows = await withScopedTransaction(this.db, (tx) =>
-      tx
-        .selectDistinct({ id: maintenances.id })
-        .from(maintenances)
-        .innerJoin(
-          maintenanceSystems,
-          eq(maintenanceSystems.maintenanceId, maintenances.id),
-        )
-        .where(
-          and(
-            inArray(maintenanceSystems.systemId, [...new Set(systemIds)]),
-            effectiveStatusPredicate({ status: "in_progress", now: new Date() }),
+    const rows = await withScopedTransaction({
+      db: this.db,
+      run: (tx) =>
+        tx
+          .selectDistinct({ id: maintenances.id })
+          .from(maintenances)
+          .innerJoin(
+            maintenanceSystems,
+            eq(maintenanceSystems.maintenanceId, maintenances.id),
+          )
+          .where(
+            and(
+              inArray(maintenanceSystems.systemId, [...new Set(systemIds)]),
+              effectiveStatusPredicate({
+                status: "in_progress",
+                now: new Date(),
+              }),
+            ),
           ),
-        ),
-    );
+    });
     return rows.map((row) => row.id);
   }
 
@@ -250,61 +452,64 @@ export class MaintenanceService {
     // One SET LOCAL for the whole read fan-out. System associations are fetched
     // in a SINGLE set-based `inArray` query and grouped in JS, instead of the
     // former per-row N+1 loop (mirrors `getManyEntityStates`).
-    return withScopedTransaction(this.db, async (tx) => {
-      let maintenanceRows;
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        let maintenanceRows;
 
-      if (filters?.systemId) {
-        // Filter by system - need to join
-        const systemMaintenanceIds = await tx
-          .select({ maintenanceId: maintenanceSystems.maintenanceId })
-          .from(maintenanceSystems)
-          .where(eq(maintenanceSystems.systemId, filters.systemId));
+        if (filters?.systemId) {
+          // Filter by system - need to join
+          const systemMaintenanceIds = await tx
+            .select({ maintenanceId: maintenanceSystems.maintenanceId })
+            .from(maintenanceSystems)
+            .where(eq(maintenanceSystems.systemId, filters.systemId));
 
-        const ids = systemMaintenanceIds.map((r) => r.maintenanceId);
-        if (ids.length === 0) return [];
+          const ids = systemMaintenanceIds.map((r) => r.maintenanceId);
+          if (ids.length === 0) return [];
 
-        const where = and(
-          inArray(maintenances.id, ids),
-          idsFilter,
-          statusFilter,
-          titleFilter,
+          const where = and(
+            inArray(maintenances.id, ids),
+            idsFilter,
+            statusFilter,
+            titleFilter,
+          );
+          maintenanceRows =
+            limit === undefined
+              ? await tx.select().from(maintenances).where(where)
+              : await tx
+                  .select()
+                  .from(maintenances)
+                  .where(where)
+                  .orderBy(desc(maintenances.startAt), desc(maintenances.id))
+                  .limit(limit)
+                  .offset(offset ?? 0);
+        } else {
+          const where = and(idsFilter, statusFilter, titleFilter);
+          maintenanceRows =
+            limit === undefined
+              ? await tx.select().from(maintenances).where(where)
+              : await tx
+                  .select()
+                  .from(maintenances)
+                  .where(where)
+                  .orderBy(desc(maintenances.startAt), desc(maintenances.id))
+                  .limit(limit)
+                  .offset(offset ?? 0);
+        }
+
+        if (maintenanceRows.length === 0) return [];
+
+        const systemsByMaintenance = await this.getSystemsByMaintenance(
+          tx,
+          maintenanceRows.map((m) => m.id),
         );
-        maintenanceRows =
-          limit === undefined
-            ? await tx.select().from(maintenances).where(where)
-            : await tx
-                .select()
-                .from(maintenances)
-                .where(where)
-                .orderBy(desc(maintenances.startAt), desc(maintenances.id))
-                .limit(limit)
-                .offset(offset ?? 0);
-      } else {
-        const where = and(idsFilter, statusFilter, titleFilter);
-        maintenanceRows =
-          limit === undefined
-            ? await tx.select().from(maintenances).where(where)
-            : await tx
-                .select()
-                .from(maintenances)
-                .where(where)
-                .orderBy(desc(maintenances.startAt), desc(maintenances.id))
-                .limit(limit)
-                .offset(offset ?? 0);
-      }
 
-      if (maintenanceRows.length === 0) return [];
-
-      const systemsByMaintenance = await this.getSystemsByMaintenance(
-        tx,
-        maintenanceRows.map((m) => m.id),
-      );
-
-      return maintenanceRows.map((m) => ({
-        ...withEffectiveStatus({ row: m, now }),
-        description: m.description ?? undefined,
-        systemIds: systemsByMaintenance.get(m.id) ?? [],
-      }));
+        return maintenanceRows.map((m) => ({
+          ...withEffectiveStatus({ row: m, now }),
+          description: m.description ?? undefined,
+          systemIds: systemsByMaintenance.get(m.id) ?? [],
+        }));
+      },
     });
   }
 
@@ -329,45 +534,48 @@ export class MaintenanceService {
       filters,
       now,
     });
-    return withScopedTransaction(this.db, async (tx) => {
-      const where = and(
-        readScopeSql({ scope, column: maintenances.id }),
-        filters?.systemId
-          ? inArray(
-              maintenances.id,
-              tx
-                .select({ id: maintenanceSystems.maintenanceId })
-                .from(maintenanceSystems)
-                .where(eq(maintenanceSystems.systemId, filters.systemId)),
-            )
-          : undefined,
-        statusFilter,
-        titleFilter,
-      );
-      const [{ total } = { total: 0 }] = await tx
-        .select({ total: count() })
-        .from(maintenances)
-        .where(where);
-      if (total === 0) return { items: [], total: 0 };
-      const rows = await tx
-        .select()
-        .from(maintenances)
-        .where(where)
-        .orderBy(desc(maintenances.startAt), desc(maintenances.id))
-        .limit(limit)
-        .offset(offset);
-      const systemsByMaintenance = await this.getSystemsByMaintenance(
-        tx,
-        rows.map((m) => m.id),
-      );
-      return {
-        total,
-        items: rows.map((m) => ({
-          ...withEffectiveStatus({ row: m, now }),
-          description: m.description ?? undefined,
-          systemIds: systemsByMaintenance.get(m.id) ?? [],
-        })),
-      };
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const where = and(
+          readScopeSql({ scope, column: maintenances.id }),
+          filters?.systemId
+            ? inArray(
+                maintenances.id,
+                tx
+                  .select({ id: maintenanceSystems.maintenanceId })
+                  .from(maintenanceSystems)
+                  .where(eq(maintenanceSystems.systemId, filters.systemId)),
+              )
+            : undefined,
+          statusFilter,
+          titleFilter,
+        );
+        const [{ total } = { total: 0 }] = await tx
+          .select({ total: count() })
+          .from(maintenances)
+          .where(where);
+        if (total === 0) return { items: [], total: 0 };
+        const rows = await tx
+          .select()
+          .from(maintenances)
+          .where(where)
+          .orderBy(desc(maintenances.startAt), desc(maintenances.id))
+          .limit(limit)
+          .offset(offset);
+        const systemsByMaintenance = await this.getSystemsByMaintenance(
+          tx,
+          rows.map((m) => m.id),
+        );
+        return {
+          total,
+          items: rows.map((m) => ({
+            ...withEffectiveStatus({ row: m, now }),
+            description: m.description ?? undefined,
+            systemIds: systemsByMaintenance.get(m.id) ?? [],
+          })),
+        };
+      },
     });
   }
 
@@ -382,12 +590,14 @@ export class MaintenanceService {
   async findExistingMaintenanceIds(ids: string[]): Promise<string[]> {
     if (ids.length === 0) return [];
 
-    const rows = await withScopedTransaction(this.db, (tx) =>
-      tx
-        .select({ id: maintenances.id })
-        .from(maintenances)
-        .where(inArray(maintenances.id, [...new Set(ids)])),
-    );
+    const rows = await withScopedTransaction({
+      db: this.db,
+      run: (tx) =>
+        tx
+          .select({ id: maintenances.id })
+          .from(maintenances)
+          .where(inArray(maintenances.id, [...new Set(ids)])),
+    });
 
     return rows.map((row) => row.id);
   }
@@ -398,42 +608,45 @@ export class MaintenanceService {
   async getMaintenance(id: string): Promise<MaintenanceDetail | undefined> {
     // Batch the 4 sequential reads (maintenance -> systems -> updates -> links)
     // behind a single `SET LOCAL search_path`.
-    return withScopedTransaction(this.db, async (tx) => {
-      const [maintenance] = await tx
-        .select()
-        .from(maintenances)
-        .where(eq(maintenances.id, id));
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const [maintenance] = await tx
+          .select()
+          .from(maintenances)
+          .where(eq(maintenances.id, id));
 
-      if (!maintenance) return;
+        if (!maintenance) return;
 
-      const systems = await tx
-        .select({ systemId: maintenanceSystems.systemId })
-        .from(maintenanceSystems)
-        .where(eq(maintenanceSystems.maintenanceId, id));
+        const systems = await tx
+          .select({ systemId: maintenanceSystems.systemId })
+          .from(maintenanceSystems)
+          .where(eq(maintenanceSystems.maintenanceId, id));
 
-      const updates = await tx
-        .select()
-        .from(maintenanceUpdates)
-        .where(eq(maintenanceUpdates.maintenanceId, id));
+        const updates = await tx
+          .select()
+          .from(maintenanceUpdates)
+          .where(eq(maintenanceUpdates.maintenanceId, id));
 
-      const links = await tx
-        .select()
-        .from(maintenanceLinks)
-        .where(eq(maintenanceLinks.maintenanceId, id));
+        const links = await tx
+          .select()
+          .from(maintenanceLinks)
+          .where(eq(maintenanceLinks.maintenanceId, id));
 
-      return {
-        ...withEffectiveStatus({ row: maintenance, now: new Date() }),
-        description: maintenance.description ?? undefined,
-        systemIds: systems.map((s) => s.systemId),
-        updates: updates.map((u) => ({
-          ...u,
-          statusChange: u.statusChange ?? undefined,
-          editedAt: u.editedAt ?? undefined,
-          editHistory: u.editHistory ?? [],
-          createdBy: u.createdBy ?? undefined,
-        })),
-        links,
-      };
+        return {
+          ...withEffectiveStatus({ row: maintenance, now: new Date() }),
+          description: maintenance.description ?? undefined,
+          systemIds: systems.map((s) => s.systemId),
+          updates: updates.map((u) => ({
+            ...u,
+            statusChange: u.statusChange ?? undefined,
+            editedAt: u.editedAt ?? undefined,
+            editHistory: u.editHistory ?? [],
+            createdBy: u.createdBy ?? undefined,
+          })),
+          links,
+        };
+      },
     });
   }
 
@@ -451,12 +664,14 @@ export class MaintenanceService {
   ): Promise<Record<string, MaintenanceUpdate[]>> {
     if (maintenanceIds.length === 0) return {};
 
-    const rows = await withScopedTransaction(this.db, (tx) =>
-      tx
-        .select()
-        .from(maintenanceUpdates)
-        .where(inArray(maintenanceUpdates.maintenanceId, maintenanceIds)),
-    );
+    const rows = await withScopedTransaction({
+      db: this.db,
+      run: (tx) =>
+        tx
+          .select()
+          .from(maintenanceUpdates)
+          .where(inArray(maintenanceUpdates.maintenanceId, maintenanceIds)),
+    });
 
     const out: Record<string, MaintenanceUpdate[]> = {};
     for (const u of rows) {
@@ -480,46 +695,49 @@ export class MaintenanceService {
   async getMaintenancesForSystem(
     systemId: string,
   ): Promise<MaintenanceWithSystems[]> {
-    return withScopedTransaction(this.db, async (tx) => {
-      // Get maintenance IDs for this system
-      const systemMaintenances = await tx
-        .select({ maintenanceId: maintenanceSystems.maintenanceId })
-        .from(maintenanceSystems)
-        .where(eq(maintenanceSystems.systemId, systemId));
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        // Get maintenance IDs for this system
+        const systemMaintenances = await tx
+          .select({ maintenanceId: maintenanceSystems.maintenanceId })
+          .from(maintenanceSystems)
+          .where(eq(maintenanceSystems.systemId, systemId));
 
-      const ids = systemMaintenances.map((r) => r.maintenanceId);
-      if (ids.length === 0) return [];
+        const ids = systemMaintenances.map((r) => r.maintenanceId);
+        if (ids.length === 0) return [];
 
-      // Only scheduled or in_progress maintenances ending in the future
-      // (an elapsed window reads completed, see effective-status.ts).
-      const now = new Date();
-      const rows = await tx
-        .select()
-        .from(maintenances)
-        .where(
-          and(
-            inArray(maintenances.id, ids),
-            gt(maintenances.endAt, now),
-            or(
-              eq(maintenances.status, "scheduled"),
-              eq(maintenances.status, "in_progress"),
+        // Only scheduled or in_progress maintenances ending in the future
+        // (an elapsed window reads completed, see effective-status.ts).
+        const now = new Date();
+        const rows = await tx
+          .select()
+          .from(maintenances)
+          .where(
+            and(
+              inArray(maintenances.id, ids),
+              gt(maintenances.endAt, now),
+              or(
+                eq(maintenances.status, "scheduled"),
+                eq(maintenances.status, "in_progress"),
+              ),
             ),
-          ),
+          );
+        if (rows.length === 0) return [];
+
+        // Fetch the full system membership for all matched maintenances in ONE
+        // set-based query (was a per-row N+1 loop).
+        const systemsByMaintenance = await this.getSystemsByMaintenance(
+          tx,
+          rows.map((m) => m.id),
         );
-      if (rows.length === 0) return [];
 
-      // Fetch the full system membership for all matched maintenances in ONE
-      // set-based query (was a per-row N+1 loop).
-      const systemsByMaintenance = await this.getSystemsByMaintenance(
-        tx,
-        rows.map((m) => m.id),
-      );
-
-      return rows.map((m) => ({
-        ...withEffectiveStatus({ row: m, now }),
-        description: m.description ?? undefined,
-        systemIds: systemsByMaintenance.get(m.id) ?? [],
-      }));
+        return rows.map((m) => ({
+          ...withEffectiveStatus({ row: m, now }),
+          description: m.description ?? undefined,
+          systemIds: systemsByMaintenance.get(m.id) ?? [],
+        }));
+      },
     });
   }
 
@@ -549,41 +767,44 @@ export class MaintenanceService {
     if (ids.length === 0) return {};
 
     // Batch the maintenances read + junction read behind a single `SET LOCAL`.
-    return withScopedTransaction(this.db, async (tx) => {
-      const rows = await tx
-        .select({
-          id: maintenances.id,
-          status: maintenances.status,
-          startAt: maintenances.startAt,
-          endAt: maintenances.endAt,
-        })
-        .from(maintenances)
-        .where(inArray(maintenances.id, [...ids]));
-      if (rows.length === 0) return {};
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const rows = await tx
+          .select({
+            id: maintenances.id,
+            status: maintenances.status,
+            startAt: maintenances.startAt,
+            endAt: maintenances.endAt,
+          })
+          .from(maintenances)
+          .where(inArray(maintenances.id, [...ids]));
+        if (rows.length === 0) return {};
 
-      const systemsByMaintenance = await this.getSystemsByMaintenance(
-        tx,
-        rows.map((r) => r.id),
-      );
+        const systemsByMaintenance = await this.getSystemsByMaintenance(
+          tx,
+          rows.map((r) => r.id),
+        );
 
-      const out: Record<
-        string,
-        {
-          status: MaintenanceStatus;
-          systemIds: string[];
-          startAt: string;
-          endAt: string;
+        const out: Record<
+          string,
+          {
+            status: MaintenanceStatus;
+            systemIds: string[];
+            startAt: string;
+            endAt: string;
+          }
+        > = {};
+        for (const row of rows) {
+          out[row.id] = {
+            status: row.status,
+            systemIds: systemsByMaintenance.get(row.id) ?? [],
+            startAt: row.startAt.toISOString(),
+            endAt: row.endAt.toISOString(),
+          };
         }
-      > = {};
-      for (const row of rows) {
-        out[row.id] = {
-          status: row.status,
-          systemIds: systemsByMaintenance.get(row.id) ?? [],
-          startAt: row.startAt.toISOString(),
-          endAt: row.endAt.toISOString(),
-        };
-      }
-      return out;
+        return out;
+      },
     });
   }
 
@@ -620,6 +841,8 @@ export class MaintenanceService {
           systemId,
         });
       }
+
+      await this.announceLifecycle({ tx, event: "created", ids: [id] });
     });
 
     return (await this.getMaintenance(id))!;
@@ -650,9 +873,23 @@ export class MaintenanceService {
     if (input.startAt !== undefined) updateData.startAt = input.startAt;
     if (input.endAt !== undefined) updateData.endAt = input.endAt;
 
+    // Only fields the caller actually sent changed; an empty edit announces
+    // nothing.
+    const changedFields = [
+      "title",
+      "description",
+      "suppressNotifications",
+      "startAt",
+      "endAt",
+      "systemIds",
+    ].filter(
+      (field) => input[field as keyof UpdateMaintenanceInput] !== undefined,
+    );
+
     // Atomic: the field update and the delete-then-reinsert of system links must
     // commit together. Without the transaction a failure after the delete left
-    // the maintenance with ALL system associations wiped.
+    // the maintenance with ALL system associations wiped. The lifecycle event
+    // is recorded in the same transaction.
     await this.db.transaction(async (tx) => {
       await tx
         .update(maintenances)
@@ -672,6 +909,15 @@ export class MaintenanceService {
           });
         }
       }
+
+      if (changedFields.length > 0) {
+        await this.announceLifecycle({
+          tx,
+          event: "updated",
+          ids: [input.id],
+          changedFields,
+        });
+      }
     });
 
     return (await this.getMaintenance(input.id))!;
@@ -689,14 +935,15 @@ export class MaintenanceService {
     // Atomic: the status flip and the timeline entry that records it must commit
     // together (status/timeline divergence otherwise). The inserted row is
     // returned via `.returning()`, removing the former post-commit re-select.
-    const update = await this.db.transaction(async (tx) => {
+    const { update } = await this.db.transaction(async (tx) => {
       // If status change is provided, update the maintenance status
-      if (input.statusChange) {
-        await tx
-          .update(maintenances)
-          .set({ status: input.statusChange, updatedAt: new Date() })
-          .where(eq(maintenances.id, input.maintenanceId));
-      }
+      const flip = input.statusChange
+        ? await this.flipStatus({
+            tx,
+            maintenanceId: input.maintenanceId,
+            to: input.statusChange,
+          })
+        : undefined;
 
       const [inserted] = await tx
         .insert(maintenanceUpdates)
@@ -709,7 +956,14 @@ export class MaintenanceService {
           createdBy: userId,
         })
         .returning();
-      return inserted;
+      await this.announceLifecycle({
+        tx,
+        event: "updated",
+        ids: [input.maintenanceId],
+        changedFields: statusFlipFields({ flip, base: ["updates"] }),
+      });
+      await this.announceWindowFlip({ tx, flip });
+      return { update: inserted };
     });
 
     return {
@@ -801,7 +1055,8 @@ export class MaintenanceService {
       };
     }
 
-    const update = await this.db.transaction(async (tx) => {
+    const { update } = await this.db.transaction(async (tx) => {
+      let flip: StatusFlip | undefined;
       const [updated] = await tx
         .update(maintenanceUpdates)
         .set(updateData)
@@ -821,13 +1076,21 @@ export class MaintenanceService {
       if (input.statusChange !== undefined || createdAtChanged) {
         const derived = await deriveStatusFromTimeline(tx, input.maintenanceId);
         if (derived) {
-          await tx
-            .update(maintenances)
-            .set({ status: derived, updatedAt: new Date() })
-            .where(eq(maintenances.id, input.maintenanceId));
+          flip = await this.flipStatus({
+            tx,
+            maintenanceId: input.maintenanceId,
+            to: derived,
+          });
         }
       }
-      return updated;
+      await this.announceLifecycle({
+        tx,
+        event: "updated",
+        ids: [input.maintenanceId],
+        changedFields: statusFlipFields({ flip, base: ["updates"] }),
+      });
+      await this.announceWindowFlip({ tx, flip });
+      return { update: updated };
     });
 
     return {
@@ -856,7 +1119,7 @@ export class MaintenanceService {
     id: string,
     maintenanceId: string,
   ): Promise<string | undefined> {
-    return this.db.transaction(async (tx) => {
+    const result = await this.db.transaction(async (tx) => {
       const [existing] = await tx
         .select()
         .from(maintenanceUpdates)
@@ -877,18 +1140,25 @@ export class MaintenanceService {
           ),
         );
 
+      let flip: StatusFlip | undefined;
       if (existing.statusChange !== null) {
         const derived = await deriveStatusFromTimeline(tx, maintenanceId);
         if (derived) {
-          await tx
-            .update(maintenances)
-            .set({ status: derived, updatedAt: new Date() })
-            .where(eq(maintenances.id, maintenanceId));
+          flip = await this.flipStatus({ tx, maintenanceId, to: derived });
         }
       }
 
-      return existing.maintenanceId;
+      await this.announceLifecycle({
+        tx,
+        event: "updated",
+        ids: [existing.maintenanceId],
+        changedFields: statusFlipFields({ flip, base: ["updates"] }),
+      });
+      await this.announceWindowFlip({ tx, flip });
+      return { maintenanceId: existing.maintenanceId };
     });
+    if (!result) return undefined;
+    return result.maintenanceId;
   }
 
   /**
@@ -908,10 +1178,11 @@ export class MaintenanceService {
 
     // Atomic: mark completed + write the closing timeline entry together.
     await this.db.transaction(async (tx) => {
-      await tx
-        .update(maintenances)
-        .set({ status: "completed", updatedAt: new Date() })
-        .where(eq(maintenances.id, id));
+      const flip = await this.flipStatus({
+        tx,
+        maintenanceId: id,
+        to: "completed",
+      });
 
       // Add update entry
       await tx.insert(maintenanceUpdates).values({
@@ -921,6 +1192,13 @@ export class MaintenanceService {
         statusChange: "completed",
         createdBy: userId,
       });
+      await this.announceLifecycle({
+        tx,
+        event: "updated",
+        ids: [id],
+        changedFields: statusFlipFields({ flip, base: ["updates"] }),
+      });
+      await this.announceWindowFlip({ tx, flip });
     });
 
     return (await this.getMaintenance(id))!;
@@ -938,7 +1216,10 @@ export class MaintenanceService {
     if (!existing) return false;
 
     // Cascade delete handles junctions and updates
-    await this.db.delete(maintenances).where(eq(maintenances.id, id));
+    await this.db.transaction(async (tx) => {
+      await tx.delete(maintenances).where(eq(maintenances.id, id));
+      await this.announceLifecycle({ tx, event: "deleted", ids: [id] });
+    });
     return true;
   }
 
@@ -949,17 +1230,25 @@ export class MaintenanceService {
     const id = generateId();
     // `.returning()` yields the inserted row directly, removing the former
     // standalone re-select (one query instead of two).
-    const [row] = await this.db
-      .insert(maintenanceLinks)
-      .values({
-        id,
-        maintenanceId: input.maintenanceId,
-        label: input.label,
-        url: input.url,
-        visibility: input.visibility ?? "public",
-      })
-      .returning();
-    return row;
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(maintenanceLinks)
+        .values({
+          id,
+          maintenanceId: input.maintenanceId,
+          label: input.label,
+          url: input.url,
+          visibility: input.visibility ?? "public",
+        })
+        .returning();
+      await this.announceLifecycle({
+        tx,
+        event: "updated",
+        ids: [input.maintenanceId],
+        changedFields: ["links"],
+      });
+      return row;
+    });
   }
 
   /**
@@ -990,17 +1279,25 @@ export class MaintenanceService {
       updateData.visibility = input.visibility;
     if (Object.keys(updateData).length === 0) return existing;
 
-    const [row] = await this.db
-      .update(maintenanceLinks)
-      .set(updateData)
-      .where(
-        and(
-          eq(maintenanceLinks.id, input.id),
-          eq(maintenanceLinks.maintenanceId, input.maintenanceId),
-        ),
-      )
-      .returning();
-    return row;
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(maintenanceLinks)
+        .set(updateData)
+        .where(
+          and(
+            eq(maintenanceLinks.id, input.id),
+            eq(maintenanceLinks.maintenanceId, input.maintenanceId),
+          ),
+        )
+        .returning();
+      await this.announceLifecycle({
+        tx,
+        event: "updated",
+        ids: [input.maintenanceId],
+        changedFields: ["links"],
+      });
+      return row;
+    });
   }
 
   /**
@@ -1025,14 +1322,22 @@ export class MaintenanceService {
         ),
       );
     if (!existing) return undefined;
-    await this.db
-      .delete(maintenanceLinks)
-      .where(
-        and(
-          eq(maintenanceLinks.id, id),
-          eq(maintenanceLinks.maintenanceId, maintenanceId),
-        ),
-      );
+    await this.db.transaction(async (tx) => {
+      await tx
+        .delete(maintenanceLinks)
+        .where(
+          and(
+            eq(maintenanceLinks.id, id),
+            eq(maintenanceLinks.maintenanceId, maintenanceId),
+          ),
+        );
+      await this.announceLifecycle({
+        tx,
+        event: "updated",
+        ids: [existing.maintenanceId],
+        changedFields: ["links"],
+      });
+    });
     return existing.maintenanceId;
   }
 
@@ -1054,11 +1359,20 @@ export class MaintenanceService {
    * referenced the system so the caller can invalidate/announce them.
    */
   async removeSystemAssociations(systemId: string): Promise<string[]> {
-    const removed = await this.db
-      .delete(maintenanceSystems)
-      .where(eq(maintenanceSystems.systemId, systemId))
-      .returning({ maintenanceId: maintenanceSystems.maintenanceId });
-    return removed.map((row) => row.maintenanceId);
+    return this.db.transaction(async (tx) => {
+      const removed = await tx
+        .delete(maintenanceSystems)
+        .where(eq(maintenanceSystems.systemId, systemId))
+        .returning({ maintenanceId: maintenanceSystems.maintenanceId });
+      const maintenanceIds = removed.map((row) => row.maintenanceId);
+      await this.announceLifecycle({
+        tx,
+        event: "updated",
+        ids: maintenanceIds,
+        changedFields: ["systemIds"],
+      });
+      return maintenanceIds;
+    });
   }
 
   /**
@@ -1146,33 +1460,36 @@ export class MaintenanceService {
     Record<string, MaintenanceWithSystems[]>
   > {
     // Batch the active-windows read + junction read behind one `SET LOCAL`.
-    return withScopedTransaction(this.db, async (tx) => {
-      const now = new Date();
-      const activeRows = await tx
-        .select()
-        .from(maintenances)
-        .where(effectiveStatusPredicate({ status: "in_progress", now }));
-      if (activeRows.length === 0) return {};
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const now = new Date();
+        const activeRows = await tx
+          .select()
+          .from(maintenances)
+          .where(effectiveStatusPredicate({ status: "in_progress", now }));
+        if (activeRows.length === 0) return {};
 
-      const systemsByMaintenance = await this.getSystemsByMaintenance(
-        tx,
-        activeRows.map((m) => m.id),
-      );
+        const systemsByMaintenance = await this.getSystemsByMaintenance(
+          tx,
+          activeRows.map((m) => m.id),
+        );
 
-      const result: Record<string, MaintenanceWithSystems[]> = {};
-      for (const m of activeRows) {
-        const systemIds = systemsByMaintenance.get(m.id) ?? [];
-        const withSystems: MaintenanceWithSystems = {
-          ...withEffectiveStatus({ row: m, now }),
-          description: m.description ?? undefined,
-          systemIds,
-        };
-        for (const systemId of systemIds) {
-          (result[systemId] ??= []).push(withSystems);
+        const result: Record<string, MaintenanceWithSystems[]> = {};
+        for (const m of activeRows) {
+          const systemIds = systemsByMaintenance.get(m.id) ?? [];
+          const withSystems: MaintenanceWithSystems = {
+            ...withEffectiveStatus({ row: m, now }),
+            description: m.description ?? undefined,
+            systemIds,
+          };
+          for (const systemId of systemIds) {
+            (result[systemId] ??= []).push(withSystems);
+          }
         }
-      }
 
-      return result;
+        return result;
+      },
     });
   }
 
@@ -1203,55 +1520,58 @@ export class MaintenanceService {
 
     // Batch the 3 sequential reads (requested membership -> overlapping windows
     // -> full membership) behind a single `SET LOCAL search_path`.
-    return withScopedTransaction(this.db, async (tx) => {
-      // Maintenance ids attached to any of the requested systems.
-      const requestedSystemRows = await tx
-        .select({ maintenanceId: maintenanceSystems.maintenanceId })
-        .from(maintenanceSystems)
-        .where(inArray(maintenanceSystems.systemId, systemIds));
-      if (requestedSystemRows.length === 0) return {};
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        // Maintenance ids attached to any of the requested systems.
+        const requestedSystemRows = await tx
+          .select({ maintenanceId: maintenanceSystems.maintenanceId })
+          .from(maintenanceSystems)
+          .where(inArray(maintenanceSystems.systemId, systemIds));
+        if (requestedSystemRows.length === 0) return {};
 
-      const candidateIds = [
-        ...new Set(requestedSystemRows.map((r) => r.maintenanceId)),
-      ];
+        const candidateIds = [
+          ...new Set(requestedSystemRows.map((r) => r.maintenanceId)),
+        ];
 
-      // Non-cancelled windows whose [startAt, endAt] overlaps [from, to].
-      const rows = await tx
-        .select()
-        .from(maintenances)
-        .where(
-          and(
-            inArray(maintenances.id, candidateIds),
-            ne(maintenances.status, "cancelled"),
-            lte(maintenances.startAt, to),
-            gte(maintenances.endAt, from),
-          ),
+        // Non-cancelled windows whose [startAt, endAt] overlaps [from, to].
+        const rows = await tx
+          .select()
+          .from(maintenances)
+          .where(
+            and(
+              inArray(maintenances.id, candidateIds),
+              ne(maintenances.status, "cancelled"),
+              lte(maintenances.startAt, to),
+              gte(maintenances.endAt, from),
+            ),
+          );
+        if (rows.length === 0) return {};
+
+        // Full system membership for the overlapping windows (accurate systemIds).
+        const systemsByMaintenance = await this.getSystemsByMaintenance(
+          tx,
+          rows.map((m) => m.id),
         );
-      if (rows.length === 0) return {};
 
-      // Full system membership for the overlapping windows (accurate systemIds).
-      const systemsByMaintenance = await this.getSystemsByMaintenance(
-        tx,
-        rows.map((m) => m.id),
-      );
-
-      const requested = new Set(systemIds);
-      const result: Record<string, MaintenanceWithSystems[]> = {};
-      for (const m of rows) {
-        const affectedSystems = systemsByMaintenance.get(m.id) ?? [];
-        const withSystems: MaintenanceWithSystems = {
-          ...withEffectiveStatus({ row: m, now: new Date() }),
-          description: m.description ?? undefined,
-          systemIds: affectedSystems,
-        };
-        // Group only under the systems the caller asked about.
-        for (const systemId of affectedSystems) {
-          if (!requested.has(systemId)) continue;
-          (result[systemId] ??= []).push(withSystems);
+        const requested = new Set(systemIds);
+        const result: Record<string, MaintenanceWithSystems[]> = {};
+        for (const m of rows) {
+          const affectedSystems = systemsByMaintenance.get(m.id) ?? [];
+          const withSystems: MaintenanceWithSystems = {
+            ...withEffectiveStatus({ row: m, now: new Date() }),
+            description: m.description ?? undefined,
+            systemIds: affectedSystems,
+          };
+          // Group only under the systems the caller asked about.
+          for (const systemId of affectedSystems) {
+            if (!requested.has(systemId)) continue;
+            (result[systemId] ??= []).push(withSystems);
+          }
         }
-      }
 
-      return result;
+        return result;
+      },
     });
   }
 
@@ -1265,26 +1585,29 @@ export class MaintenanceService {
     // One SET LOCAL for the read fan-out. System associations are fetched in a
     // SINGLE set-based `inArray` query and grouped in JS via
     // `getSystemsByMaintenance`, instead of the former per-row N+1 loop.
-    return withScopedTransaction(this.db, async (tx) => {
-      const rows = await tx
-        .select()
-        .from(maintenances)
-        .where(eq(maintenances.status, "scheduled"));
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const rows = await tx
+          .select()
+          .from(maintenances)
+          .where(eq(maintenances.status, "scheduled"));
 
-      // Filter in JS since Drizzle SQL comparison can be tricky with dates
-      const startable = rows.filter((m) => m.startAt <= now);
-      if (startable.length === 0) return [];
+        // Filter in JS since Drizzle SQL comparison can be tricky with dates
+        const startable = rows.filter((m) => m.startAt <= now);
+        if (startable.length === 0) return [];
 
-      const systemsByMaintenance = await this.getSystemsByMaintenance(
-        tx,
-        startable.map((m) => m.id),
-      );
+        const systemsByMaintenance = await this.getSystemsByMaintenance(
+          tx,
+          startable.map((m) => m.id),
+        );
 
-      return startable.map((m) => ({
-        ...m,
-        description: m.description ?? undefined,
-        systemIds: systemsByMaintenance.get(m.id) ?? [],
-      }));
+        return startable.map((m) => ({
+          ...m,
+          description: m.description ?? undefined,
+          systemIds: systemsByMaintenance.get(m.id) ?? [],
+        }));
+      },
     });
   }
 
@@ -1298,26 +1621,29 @@ export class MaintenanceService {
     // One SET LOCAL for the read fan-out. System associations are fetched in a
     // SINGLE set-based `inArray` query and grouped in JS via
     // `getSystemsByMaintenance`, instead of the former per-row N+1 loop.
-    return withScopedTransaction(this.db, async (tx) => {
-      const rows = await tx
-        .select()
-        .from(maintenances)
-        .where(eq(maintenances.status, "in_progress"));
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const rows = await tx
+          .select()
+          .from(maintenances)
+          .where(eq(maintenances.status, "in_progress"));
 
-      // Filter in JS for those that have ended
-      const completable = rows.filter((m) => m.endAt <= now);
-      if (completable.length === 0) return [];
+        // Filter in JS for those that have ended
+        const completable = rows.filter((m) => m.endAt <= now);
+        if (completable.length === 0) return [];
 
-      const systemsByMaintenance = await this.getSystemsByMaintenance(
-        tx,
-        completable.map((m) => m.id),
-      );
+        const systemsByMaintenance = await this.getSystemsByMaintenance(
+          tx,
+          completable.map((m) => m.id),
+        );
 
-      return completable.map((m) => ({
-        ...m,
-        description: m.description ?? undefined,
-        systemIds: systemsByMaintenance.get(m.id) ?? [],
-      }));
+        return completable.map((m) => ({
+          ...m,
+          description: m.description ?? undefined,
+          systemIds: systemsByMaintenance.get(m.id) ?? [],
+        }));
+      },
     });
   }
 
@@ -1341,10 +1667,11 @@ export class MaintenanceService {
     // together (status/timeline divergence otherwise), under a single
     // `SET LOCAL search_path`.
     await this.db.transaction(async (tx) => {
-      await tx
-        .update(maintenances)
-        .set({ status: newStatus, updatedAt: new Date() })
-        .where(eq(maintenances.id, id));
+      const flip = await this.flipStatus({
+        tx,
+        maintenanceId: id,
+        to: newStatus,
+      });
 
       // Add update entry (no user - system-generated)
       await tx.insert(maintenanceUpdates).values({
@@ -1354,6 +1681,13 @@ export class MaintenanceService {
         statusChange: newStatus,
         createdBy: undefined, // System-generated, no user
       });
+      await this.announceLifecycle({
+        tx,
+        event: "updated",
+        ids: [id],
+        changedFields: statusFlipFields({ flip, base: ["updates"] }),
+      });
+      await this.announceWindowFlip({ tx, flip });
     });
 
     return (await this.getMaintenance(id))!;

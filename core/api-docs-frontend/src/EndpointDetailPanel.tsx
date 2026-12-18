@@ -16,7 +16,7 @@ import {
   ResultValue,
   ResultViewer,
   Textarea,
-  Tabs,
+  SegmentedControl,
   TableScroller,
 } from "@checkstack/ui";
 import { useRuntimeConfig } from "@checkstack/frontend-api";
@@ -408,14 +408,15 @@ export function EndpointDetailPanel({
             )}
           </div>
         )}
-        <Tabs
-          items={[
-            { id: "curl", label: "curl" },
-            { id: "fetch", label: "fetch" },
-            { id: "sdk", label: "TypeScript SDK" },
+        <SegmentedControl
+          ariaLabel="Snippet language"
+          options={[
+            { value: "curl", label: "curl" },
+            { value: "fetch", label: "fetch" },
+            { value: "sdk", label: "TypeScript SDK" },
           ]}
-          activeTab={tab}
-          onTabChange={(id) => setTab(id as SnippetTab)}
+          value={tab}
+          onValueChange={(next) => setTab(next)}
         />
         <CopyableValue
           value={requests[tab]}

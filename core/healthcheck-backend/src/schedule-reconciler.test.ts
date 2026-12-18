@@ -165,10 +165,13 @@ function makeQueueManager(existing: Map<string, number> = new Map()) {
   };
   const queue = {
     scheduleRecurring: mock(
-      async (
-        payload: HealthCheckJobPayload,
-        opts: { jobId: string; intervalSeconds: number },
-      ) => {
+      async ({
+        data: payload,
+        options: opts,
+      }: {
+        data: HealthCheckJobPayload;
+        options: { jobId: string; intervalSeconds: number };
+      }) => {
         state.scheduled.push({
           payload,
           intervalSeconds: opts.intervalSeconds,
@@ -177,12 +180,12 @@ function makeQueueManager(existing: Map<string, number> = new Map()) {
         return opts.jobId;
       },
     ),
-    cancelRecurring: mock(async (jobId: string) => {
+    cancelRecurring: mock(async ({ jobId }: { jobId: string }) => {
       state.cancelled.push(jobId);
       state.recurring.delete(jobId);
     }),
     listRecurringJobs: mock(async () => [...state.recurring.keys()]),
-    getRecurringJobDetails: mock(async (jobId: string) => {
+    getRecurringJobDetails: mock(async ({ jobId }: { jobId: string }) => {
       const intervalSeconds = state.recurring.get(jobId);
       return intervalSeconds === undefined
         ? undefined

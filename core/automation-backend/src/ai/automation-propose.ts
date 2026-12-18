@@ -10,7 +10,7 @@ import {
 } from "@checkstack/automation-common";
 import { z } from "zod";
 import type { AiProposalPreview } from "@checkstack/ai-common";
-import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend";
+import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { collectProposeIssues } from "./automation-propose-validate";
 import { describeOutcomes } from "./outcome-summary";
 
@@ -97,10 +97,10 @@ export function createAutomationProposeTool(): RegisteredAiTool<
     ]);
     const errors = [...validation.errors, ...proposeIssues];
     if (errors.length > 0) {
-      throw new ToolValidationError(
-        "The drafted automation is invalid.",
-        errors,
-      );
+      throw new ToolValidationError({
+        message: "The drafted automation is invalid.",
+        issues: errors,
+      });
     }
 
     // Render the full draft for human review: the automation-row fields

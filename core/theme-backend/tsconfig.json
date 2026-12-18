@@ -8,7 +8,7 @@
       "path": "../backend-api"
     },
     {
-      "path": "../command-backend"
+      "path": "../command-backend-api"
     },
     {
       "path": "../drizzle-helper"

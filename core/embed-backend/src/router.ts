@@ -12,7 +12,12 @@ import {
   type WidgetSurface,
 } from "@checkstack/embed-common";
 
-import type { EntityLinkProvider } from "./entity-links";
+import { resolveText, type Text } from "@checkstack/common";
+import type {
+  EmbedWidgetPrincipal,
+  EntityLinkProvider,
+  EntitySubject,
+} from "@checkstack/embed-backend-api";
 import {
   buildWidgetContext,
   dedupeEntityLinks,
@@ -57,18 +62,39 @@ function toggleFor({
   }
 }
 
-/** The "Open in Checkstack" deep link for the resolved systems. */
-function openUrlFor({
-  systemIds,
+/** The "Open in Checkstack" deep link for the first resolved subject. */
+async function openUrlFor({
+  subject,
   providers,
 }: {
-  systemIds: readonly string[];
+  subject: { type: string; id: string } | undefined;
   providers: readonly EntityLinkProvider[];
-}): string {
+}): Promise<string> {
   const provider = providers[0];
-  const first = systemIds[0];
   if (provider === undefined) return "/";
-  return provider.urlFor(first === undefined ? {} : { systemId: first });
+  const { url } = await provider.openUrl(subject === undefined ? {} : { subject });
+  return url;
+}
+
+/** The first BCP 47 tag of `Accept-Language`, else English. */
+function localeOf({ headers }: { headers: Headers | undefined }): string {
+  const raw = headers?.get("accept-language")?.split(",")[0]?.split(";")[0]?.trim();
+  return raw && raw.length > 0 ? raw : "en";
+}
+
+/** The widget principal for the caller, when authenticated. */
+function principalOf({
+  user,
+}: {
+  user:
+    | { type: "user" | "application"; id: string }
+    | { type: "service"; pluginId: string }
+    | undefined;
+}): EmbedWidgetPrincipal | undefined {
+  if (user === undefined) return undefined;
+  return user.type === "service"
+    ? { type: "service", id: user.pluginId }
+    : { type: user.type, id: user.id };
 }
 
 export function createEmbedRouter({
@@ -94,7 +120,7 @@ export function createEmbedRouter({
   );
 
   const resolveWidgetDataHandler = os.resolveWidgetData.handler(
-    async ({ input, context }) => {
+    async ({ input, context, signal }) => {
       const widget = registry.get(input.widgetId);
       if (widget === undefined) {
         throw new ORPCError("NOT_FOUND", {
@@ -108,8 +134,7 @@ export function createEmbedRouter({
       // Resolve the host entity to systems AS the caller. A host may have
       // several providers; the links and the readability split are merged.
       const providers = entityLinkProviders();
-      let boundSystemIds: string[] = [];
-      let readableSystemIds: string[] = [];
+      const subjects: EntitySubject[] = [];
       let environmentId: string | undefined;
       const systemNames = new Map<string, string>();
       const instance = widget.scope === "instance";
@@ -127,13 +152,24 @@ export function createEmbedRouter({
           userClient,
           rpcClient: rpcClient,
         });
-        boundSystemIds = [...boundSystemIds, ...resolution.boundSystemIds];
-        readableSystemIds = [...readableSystemIds, ...resolution.readableSystemIds];
+        subjects.push(...resolution.subjects);
         environmentId ??= resolution.environmentId;
-        for (const [id, name] of Object.entries(resolution.systemNames ?? {})) {
-          systemNames.set(id, name);
+        for (const subject of resolution.subjects) {
+          if (subject.readable && subject.name !== undefined) {
+            systemNames.set(subject.id, subject.name);
+          }
         }
       }
+      const boundSystemIds = subjects
+        .filter((subject) => subject.bound)
+        .map((subject) => subject.id);
+      const readableSystemIds = subjects
+        .filter((subject) => subject.readable)
+        .map((subject) => subject.id);
+      const subjectOf = (id: string | undefined) =>
+        subjects.find((subject) => subject.id === id);
+      const locale = localeOf({ headers: context.requestHeaders });
+      const principal = principalOf({ user: context.user });
       const runResolve = ({ systemIds }: { systemIds: readonly string[] }) =>
         widget.resolve({
           context: buildWidgetContext({
@@ -146,6 +182,9 @@ export function createEmbedRouter({
               systemNames,
               instance,
               filter: input.filter,
+              locale,
+              signal,
+              principal,
             },
           }),
         });
@@ -155,7 +194,7 @@ export function createEmbedRouter({
           readableSystemIds: [...new Set(readableSystemIds)],
           filteredSystemIds: [...new Set(boundSystemIds)],
           runResolve,
-          openUrl: () => openUrlFor({ systemIds: [], providers }),
+          openUrl: () => openUrlFor({ subject: undefined, providers }),
         });
         if (!instanceResult.ok) {
           throw new ORPCError("FORBIDDEN", {
@@ -169,7 +208,8 @@ export function createEmbedRouter({
         linkedSystemIds: [...new Set(boundSystemIds)],
         readableSystemIds: [...new Set(readableSystemIds)],
         runResolve,
-        openUrl: ({ systemIds }) => openUrlFor({ systemIds, providers }),
+        openUrl: ({ systemIds }) =>
+          openUrlFor({ subject: subjectOf(systemIds[0]), providers }),
       });
       if (!result.ok) {
         // A viewer who may read none of the linked systems is denied, never
@@ -214,7 +254,7 @@ export function createEmbedRouter({
       registry.list().map((widget) => ({
         id: widget.qualifiedId,
         surface: widget.surface,
-        title: widget.title,
+        title: resolveText(widget.title as Text),
         ownerPluginId: widget.ownerPluginId,
       })),
   );

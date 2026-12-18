@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
-import type { SystemAccessResolver } from "@checkstack/triage-backend";
-import { createTriageChangeNotifier } from "@checkstack/triage-backend";
+import type { SystemAccessResolver } from "@checkstack/triage-backend-api";
+import { createTriageChangeNotifier } from "@checkstack/triage-backend-api";
 import {
   createAutomationTaskSource,
   createAutomationTriageSource,
@@ -39,7 +39,7 @@ describe("deriveAutomationTriageDrafts", () => {
       systemId: "s1",
       dedupeKey: "a1",
       gateResourceId: "a1",
-      kind: "automation",
+      kind: "automation.automation",
       severity: "warn",
       foldedCount: 2,
       foldedUnit: "runs",
@@ -111,8 +111,8 @@ describe("deriveAutomationFailedTasks", () => {
       systemIds: ["s1"],
     });
     expect(tasks.map((t) => [t.localId, t.kind])).toEqual([
-      ["a2", "automation_failed"],
-      ["a1", "automation_failed"],
+      ["a2", "automation.failed"],
+      ["a1", "automation.failed"],
     ]);
     expect(tasks[1].detail).toBe("2 failed runs in 24 h: boom");
   });

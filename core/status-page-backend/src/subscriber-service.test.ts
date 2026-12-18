@@ -2,13 +2,23 @@ import { Versioned } from "@checkstack/backend-api";
 import { describe, test, expect } from "bun:test";
 import { z } from "zod";
 import type { Logger, RpcClient, SafeDatabase } from "@checkstack/backend-api";
-import type { SubscriptionCategory } from "@checkstack/status-page-common";
+import type { WidgetResolveContext } from "@checkstack/status-page-backend-api";
+
+/** The local category ids the test widgets declare. */
+type SubscriptionCategory = "incident" | "maintenance" | "health";
+/** The plugin that owns each category (the notification's source plugin). */
+const CATEGORY_OWNER: Record<SubscriptionCategory, string> = {
+  incident: "incident",
+  maintenance: "maintenance",
+  health: "healthcheck",
+};
+/** The qualified id a subscriber stores for a category. */
+const categoryId = (c: SubscriptionCategory) => `${CATEGORY_OWNER[c]}.${c}`;
 import { SubscriberService } from "./subscriber-service";
 import type { SubscriberMailer } from "./subscriber-mailer";
 import type {
   RegisteredWidgetType,
   WidgetTypeRegistry,
-  WidgetResolveContext,
 } from "./widget-registry";
 import * as schema from "./schema";
 import { statusPages, statusPageSubscribers } from "./schema";
@@ -99,12 +109,13 @@ function scopedWidget(
   return {
     id: category,
     qualifiedId: widgetTypeFor(category),
-    ownerPluginId: "statuspage",
+    ownerPluginId: CATEGORY_OWNER[category],
     label: category,
     description: "",
     category: "Status",
     binding: "systems",
-    subscriptionCategory: category,
+    dtoVersion: 1,
+    subscriptionCategory: { id: category, label: category },
     config: new Versioned({ version: 1, schema: z.unknown() }),
     dtoSchema: z.object({}),
     boundResources: () => [],
@@ -115,7 +126,20 @@ function scopedWidget(
 
 function registryOf(widgets: RegisteredWidgetType[]): WidgetTypeRegistry {
   const map = new Map(widgets.map((w) => [w.qualifiedId, w]));
-  return { register: () => {}, get: (id) => map.get(id), list: () => [...map.values()] };
+  return {
+    register: () => {},
+    get: (id) => map.get(id),
+    list: () => [...map.values()],
+    // Every installed plugin contributes its category, whether or not the page
+    // under test has a widget of it.
+    listSubscriptionCategories: () =>
+      (["incident", "maintenance", "health"] as const).map((c) => ({
+        id: categoryId(c),
+        label: c,
+        defaultEnabled: c !== "health",
+        ownerPluginId: CATEGORY_OWNER[c],
+      })),
+  };
 }
 
 function recordingMailer(): { mailer: SubscriberMailer; sent: string[] } {
@@ -275,7 +299,7 @@ describe("SubscriberService.notifyForSystems (per-category widget scoping)", () 
     const svc = makeService({
       pages: [publishedPage(widgets)],
       subsByPage: new Map([
-        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: ["health"] }]],
+        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("health")] }]],
       ]),
       widgets,
       mailer,
@@ -338,7 +362,7 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
     const svc = makeService({
       pages: [publishedPage(widgets)],
       subsByPage: new Map([
-        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: ["incident"] }]],
+        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("incident")] }]],
       ]),
       widgets,
       mailer,
@@ -359,7 +383,7 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
     const svc = makeService({
       pages: [publishedPage(widgets)],
       subsByPage: new Map([
-        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: ["incident"] }]],
+        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("incident")] }]],
       ]),
       widgets,
       mailer,
@@ -409,7 +433,7 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
     const svc = makeService({
       pages: [publishedPage(widgets)],
       subsByPage: new Map([
-        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: ["incident"] }]],
+        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("incident")] }]],
       ]),
       widgets,
       mailer,
@@ -430,7 +454,7 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
     const svc = makeService({
       pages: [publishedPage(widgets)],
       subsByPage: new Map([
-        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: ["health"] }]],
+        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("health")] }]],
       ]),
       widgets,
       mailer,
@@ -504,7 +528,7 @@ describe("SubscriberService.notifyForSystems (category + system scope)", () => {
             {
               email: "a@x.com",
               unsubscribeToken: "u1",
-              categories: ["incident"],
+              categories: [categoryId("incident")],
               systemIds: ["sys-A"],
             },
           ],
@@ -694,7 +718,7 @@ describe("SubscriberService.notifyForSystems (origin-environment gate)", () => {
     const svc = makeService({
       pages: [publishedPage(widgets, { publishedEnvironmentIds: ["prod"] })],
       subsByPage: new Map([
-        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: ["health"] }]],
+        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("health")] }]],
       ]),
       widgets,
       mailer,
@@ -715,7 +739,7 @@ describe("SubscriberService.notifyForSystems (origin-environment gate)", () => {
     const svc = makeService({
       pages: [publishedPage(widgets, { publishedEnvironmentIds: ["prod"] })],
       subsByPage: new Map([
-        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: ["health"] }]],
+        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("health")] }]],
       ]),
       widgets,
       mailer,
@@ -736,7 +760,7 @@ describe("SubscriberService.notifyForSystems (origin-environment gate)", () => {
     const svc = makeService({
       pages: [publishedPage(widgets, { publishedEnvironmentIds: null })],
       subsByPage: new Map([
-        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: ["health"] }]],
+        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("health")] }]],
       ]),
       widgets,
       mailer,
@@ -759,7 +783,7 @@ describe("SubscriberService.notifyForSystems (origin-environment gate)", () => {
     const svc = makeService({
       pages: [publishedPage(widgets, { publishedEnvironmentIds: ["prod"] })],
       subsByPage: new Map([
-        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: ["health"] }]],
+        ["p1", [{ email: "a@x.com", unsubscribeToken: "u1", categories: [categoryId("health")] }]],
       ]),
       widgets,
       mailer,

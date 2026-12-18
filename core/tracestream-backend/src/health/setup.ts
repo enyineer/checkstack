@@ -6,12 +6,11 @@
  * here - the plugin's own maintenance is registered separately in index.ts).
  */
 
+import type { Logger, RpcClient } from "@checkstack/backend-api";
 import type {
-  Logger,
   HealthCheckStrategyExtensionPoint,
   HealthCheckCollectorExtensionPoint,
-  RpcClient,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { CacheManager } from "@checkstack/cache-api";
 import { createCachedScope } from "@checkstack/cache-utils";
@@ -99,7 +98,7 @@ export function registerHealthIntegration({
   const healthQueue =
     queueManager.getQueue<HealthCheckJobPayload>(HEALTH_CHECK_QUEUE);
   const enqueueRun: EnqueueRun = async ({ payload, jobId }) => {
-    await healthQueue.enqueue(payload, { jobId });
+    await healthQueue.enqueue({ data: payload, options: { jobId } });
   };
   const onIngestFlush = createFastPath({
     resolveAssignments,

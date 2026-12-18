@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import { ORPCError } from "@orpc/server";
 import type { RpcClient } from "@checkstack/backend-api";
-import type { TargetReader } from "@checkstack/automation-backend";
+import type { TargetReader } from "@checkstack/automation-backend-api";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   createEnvironmentsTargetProvider,

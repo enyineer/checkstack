@@ -17,7 +17,7 @@ import { Lightbulb, LogIn } from "lucide-react";
  * this widget renders on Home too (a guest's fallback Home, or a pinned
  * dashboard holding it). The first-run guidance lives in the welcome tour.
  *
- * Registered as a DashboardSlot extension with priority 0 so it renders first.
+ * Registered as a DashboardSlot extension with order 0 so it renders first.
  */
 export const DashboardWelcomeSection: React.FC = () => (
   <HomeNotices placement="welcome-widget" />

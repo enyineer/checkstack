@@ -1,0 +1,35 @@
+import { z } from "zod";
+
+/** The LOCAL id of the widget type; the host stores it as `{{pluginBaseName}}.{{localName}}`. */
+export const WIDGET_ID = "{{localName}}";
+
+/**
+ * What the status-page author configures on the block. Persisted with the
+ * page: change it only through a new `Versioned` version with a migration.
+ */
+export const {{localNamePascal}}WidgetConfigSchema = z.object({
+  headline: z
+    .string()
+    .max(120)
+    .default("")
+    .describe("The headline shown above the message"),
+  message: z
+    .string()
+    .max(2000)
+    .default("")
+    .describe("The text shown to visitors of the status page"),
+});
+export type {{localNamePascal}}WidgetConfig = z.infer<
+  typeof {{localNamePascal}}WidgetConfigSchema
+>;
+
+/**
+ * What the widget resolves for a PUBLIC visitor: the allow-listed fields and
+ * nothing else. The backend validates its output against it and the renderer
+ * only draws data that parses, so an internal field can never leak by accident.
+ */
+export const {{localNamePascal}}WidgetDtoSchema = z.object({
+  headline: z.string().max(120),
+  message: z.string().max(2000),
+});
+export type {{localNamePascal}}WidgetDto = z.infer<typeof {{localNamePascal}}WidgetDtoSchema>;

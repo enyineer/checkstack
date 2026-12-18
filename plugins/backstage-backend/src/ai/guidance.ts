@@ -1,4 +1,4 @@
-import type { AiGuidanceSection } from "@checkstack/ai-backend";
+import type { AiGuidanceSection } from "@checkstack/ai-backend-api";
 
 /**
  * The Backstage playbook: the link review (reject/accept) and the catalog
@@ -31,7 +31,7 @@ const BACKSTAGE_LINK_INSTRUCTION = [
 ].join("\n");
 
 const BACKSTAGE_IMPORT_INSTRUCTION = [
-  "To import systems from a Backstage catalog, create a GitOps provider of type `backstage` with {{tool:gitops.createProvider}} (read its fields first with {{tool:gitops.listProviderTypes}}): the Backstage URL, a read-only catalog service-account token, and the namespace/kind allow-list.",
+  "To import systems from a Backstage catalog, create a GitOps provider of type `backstage.import` with {{tool:gitops.createProvider}} (read its fields first with {{tool:gitops.listProviderTypes}}): the Backstage URL, a read-only catalog service-account token, and the namespace/kind allow-list.",
   "Only entities annotated `checkstack.dev/import: \"true\"` inside the allow-list create systems. Checkstack owns each system, records the link as provenance, and orphans a system whose entity disappears, exactly like a GitHub or GitLab provider. Run a sync at once with {{tool:gitops.triggerSync}}.",
 ].join("\n");
 

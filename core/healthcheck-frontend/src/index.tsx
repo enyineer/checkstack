@@ -1,4 +1,5 @@
 import { resourceManagedByReads } from "@checkstack/auth-frontend";
+import { defineTourChapters } from "@checkstack/tips-common";
 import {
   IaLandingStatSlot,
   NavItemDecoratorSlot,
@@ -23,8 +24,10 @@ import {
   healthMetricsDataSource,
   healthStatusDataSource,
 } from "./dashboards/extensions";
+import { healthcheckOverviewTemplatePanels } from "./dashboards/template-panels";
 import { healthCheckSystemHubExtensions } from "./system-hub";
 import { healthCheckProblemEvidence } from "./problems/HealthCheckProblemEvidence";
+import { healthStatusPageExtensions } from "./status-page/extensions";
 
 import {
   CatalogApi,
@@ -64,14 +67,6 @@ const managerGate: Gate = {
     { procedure: healthCheckContract.associateSystem },
   ],
 };
-
-// Export slot definitions for other plugins to use
-export {
-  HealthCheckDiagramSlot,
-  type HealthCheckDiagramSlotContext,
-  createDiagramExtensionFactory,
-  type TypedAggregatedBucket,
-} from "./slots";
 
 // Export hooks for reusable data fetching
 export { useHealthCheckData } from "./hooks";
@@ -174,15 +169,13 @@ export default createFrontendPlugin({
       gate: managerGate,
     },
   ],
-  tour: {
-    contribution: healthcheckTourContribution,
-    stepDone: {
-      [`${FIRST_STEPS_CHAPTER_ID}/attach-check`]: useHasAssignedCheck,
-    },
-  },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: healthcheckTourContribution, stepDone: { [`${FIRST_STEPS_CHAPTER_ID}/attach-check`]: useHasAssignedCheck, } }),
     // The problem page renders health-check problem evidence (then vs now).
     healthCheckProblemEvidence,
+    // The status-page widgets healthcheck owns, drawn in the builder preview.
+    // The public page loads the same list from the lean public remote.
+    ...healthStatusPageExtensions,
     ext.slot(IaLandingStatSlot, {
       id: "landing.failing-count",
       component: HealthCheckLandingStat,
@@ -192,10 +185,10 @@ export default createFrontendPlugin({
       ],
       metadata: { routeIds: [healthcheckRoutes.routes.config.id] },
     }),
-    // Built-in custom result viewers (rank 0: a plugin may outrank them).
+    // Built-in custom result viewers (precedence 0: a plugin may outrank them).
     ext.slot(ResultViewerSlot, {
       id: "result-viewer.tls-certificate-chain",
-      metadata: { viewerKind: tlsCertificateChainViewer.id, rank: 0 },
+      metadata: { viewerKind: tlsCertificateChainViewer.id, precedence: 0 },
       load: () =>
         import("./components/result-viewers/CustomResultViewers").then((m) => ({
           default: m.TlsCertificateChainViewer,
@@ -203,7 +196,7 @@ export default createFrontendPlugin({
     }),
     ext.slot(ResultViewerSlot, {
       id: "result-viewer.dns-records",
-      metadata: { viewerKind: dnsRecordsViewer.id, rank: 0 },
+      metadata: { viewerKind: dnsRecordsViewer.id, precedence: 0 },
       load: () =>
         import("./components/result-viewers/CustomResultViewers").then((m) => ({
           default: m.DnsRecordsViewer,
@@ -211,7 +204,7 @@ export default createFrontendPlugin({
     }),
     ext.slot(ResultViewerSlot, {
       id: "result-viewer.sql-result-grid",
-      metadata: { viewerKind: sqlResultGridViewer.id, rank: 0 },
+      metadata: { viewerKind: sqlResultGridViewer.id, precedence: 0 },
       load: () =>
         import("./components/result-viewers/CustomResultViewers").then((m) => ({
           default: m.SqlResultGridViewer,
@@ -226,6 +219,7 @@ export default createFrontendPlugin({
     }),
     // System dashboard data sources (dashboards plugin slot).
     healthMetricsDataSource,
+    healthcheckOverviewTemplatePanels,
     healthStatusDataSource,
     ext.slot(SystemStateBadgesSlot, {
       id: "system-health-badge",

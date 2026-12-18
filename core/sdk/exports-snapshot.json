@@ -33,6 +33,7 @@
       "MetricstreamApi": "const",
       "NavigationApi": "const",
       "NotificationApi": "const",
+      "OncallApi": "const",
       "OutboundProxyApi": "const",
       "PluginManagerApi": "const",
       "ProblemsApi": "const",
@@ -42,6 +43,7 @@
       "SecretsApi": "const",
       "SloApi": "const",
       "StatusPageApi": "const",
+      "StorageApi": "const",
       "TelemetryApi": "const",
       "ThemeApi": "const",
       "TipsApi": "const",
@@ -49,6 +51,7 @@
       "TriageApi": "const",
       "UpdatesApi": "const",
       "UsageReportingApi": "const",
+      "VoiceApi": "const",
       "createCheckstackClient": "function",
       "defineHealthCheck": "function",
       "defineIntegration": "function"

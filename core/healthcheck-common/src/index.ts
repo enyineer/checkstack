@@ -16,6 +16,7 @@ export * from "./run-explanation";
 export * from "./result-viewers";
 export * from "./strategy-category";
 export * from "./slots";
+export * from "./diagram-slot";
 export * from "./result-viewers";
 export * from "./run-trace-ids";
 export * from "./run-queue";

@@ -1,4 +1,4 @@
-import type { AiGuidanceSection } from "./guidance";
+import type { AiGuidanceSection } from "@checkstack/ai-backend-api";
 
 /**
  * How to answer "how do I extend Checkstack": read the generated extension

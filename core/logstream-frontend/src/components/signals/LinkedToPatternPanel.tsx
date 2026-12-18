@@ -147,6 +147,7 @@ export function LinkedToPatternPanel({
   return (
     <aside
       aria-label="Linked to the selected pattern"
+      data-nav-ok="detail panel, not navigation"
       className="self-start rounded-md border border-border bg-card"
     >
       <header className="space-y-2 px-4 py-3">

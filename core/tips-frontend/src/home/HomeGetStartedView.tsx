@@ -1,7 +1,6 @@
 import React from "react";
 import { Check, Circle } from "lucide-react";
 import {
-  CollapsedSectionRow,
   SectionCard,
   SectionCardAction,
   SectionCardList,
@@ -15,29 +14,24 @@ export const ASK_ADMIN_TEXT = "Ask your admin to add you to a team.";
 
 /**
  * The Get started section for a visible {@link GetStartedView}: the checklist
- * with progress and "Not now", or its one-line row when the shell collapsed
- * it. Presentational; the container decides whether to render it at all.
+ * with progress and "Not now", or just its header (with the progress as the
+ * summary) while folded. Presentational; the container decides whether to
+ * render it at all.
  */
 export const HomeGetStartedView: React.FC<{
   view: GetStartedView;
   collapsed: boolean;
-  onExpand: () => void;
+  onCollapsedChange: (collapsed: boolean) => void;
   onDismiss: () => void;
-}> = ({ view, collapsed, onExpand, onDismiss }) => {
-  if (collapsed) {
-    return (
-      <CollapsedSectionRow
-        title={GET_STARTED_TITLE}
-        summary={view.total > 0 ? view.progress : ASK_ADMIN_TEXT}
-        onExpand={onExpand}
-      />
-    );
-  }
-
+}> = ({ view, collapsed, onCollapsedChange, onDismiss }) => {
   return (
     <SectionCard
       title={GET_STARTED_TITLE}
       data-testid="home-get-started"
+      collapsible
+      collapsed={collapsed}
+      onCollapsedChange={onCollapsedChange}
+      summary={view.total > 0 ? view.progress : ASK_ADMIN_TEXT}
       meta={view.total > 0 ? view.progress : undefined}
       action={<SectionCardAction onClick={onDismiss}>Not now</SectionCardAction>}
     >

@@ -150,6 +150,9 @@
             "route": {
               "type": "string"
             },
+            "score": {
+              "type": "number"
+            },
             "shortcuts": {
               "items": {
                 "type": "string"
@@ -267,6 +270,9 @@
             },
             "route": {
               "type": "string"
+            },
+            "score": {
+              "type": "number"
             },
             "shortcuts": {
               "items": {

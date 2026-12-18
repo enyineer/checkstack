@@ -1,4 +1,5 @@
 import { telemetrySourceFailingEvidence } from "./problem-evidence";
+import { defineTourChapters } from "@checkstack/tips-common";
 import {
   createFrontendPlugin,
   defineFieldRenderer,
@@ -95,8 +96,8 @@ export default createFrontendPlugin({
       gate: { public: true },
     },
   ],
-  tour: { contribution: telemetryTourContribution },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: telemetryTourContribution }),
     telemetrySourceFailingEvidence,
     // Every sample rate (a fraction stored 0 to 1) is edited as a percentage.
     ext.slot(FieldRendererSlot, {

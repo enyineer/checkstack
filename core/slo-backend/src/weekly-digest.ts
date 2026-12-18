@@ -2,11 +2,11 @@ import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
 import type { Logger, EmitHookFn, Hook } from "@checkstack/backend-api";
 import { countLabel, extractErrorMessage } from "@checkstack/common";
-import { sloHooks } from "./hooks";
+import { sloHooks } from "@checkstack/slo-common";
 
-/** The weekly digest, as the `slo.weekly.digest` hook carries it. */
+/** The weekly digest, as the `slo.weekly-digest.generated` hook carries it. */
 export type WeeklyDigestPayload =
-  typeof sloHooks.sloWeeklyDigest extends Hook<infer T> ? T : never;
+  typeof sloHooks.weeklyDigestGenerated extends Hook<infer T> ? T : never;
 
 /**
  * Core logic for the weekly SLO digest.
@@ -96,7 +96,7 @@ export async function runWeeklyDigest(deps: {
     topPerformers,
     worstPerformers,
   };
-  await emitHook(sloHooks.sloWeeklyDigest, digest);
+  await emitHook({ hook: sloHooks.weeklyDigestGenerated, payload: digest });
   if (deliver) {
     try {
       await deliver(digest);

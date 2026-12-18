@@ -14,26 +14,33 @@ import { groupSettingsPages } from "../settings-route.logic";
 
 /**
  * The settings section nav: Personal ("you"), Organization ("managers"),
- * Platform ("admins"), each listing the pages the caller may see. On small
- * screens it is hidden: the settings search box lists the pages when focused,
- * so one control picks the page (UX critic M14).
+ * Platform ("admins"), each listing the pages the caller may see. Rendered
+ * inside the settings sidebar (docked column and mobile drawer).
  */
 export function SettingsNav({
   pages,
   activePageId,
+  onNavigate,
 }: {
   pages: readonly ResolvedSettingsPage[];
   activePageId: string | undefined;
+  /** Called after a page link was clicked (closes the mobile drawer). */
+  onNavigate?: () => void;
 }): React.ReactElement {
   const t = useText();
   const groups = groupSettingsPages({ pages });
   return (
     <>
-      <nav aria-label="Settings sections" className="hidden space-y-4 md:block">
+      <nav
+        aria-label="Settings sections"
+        // Inside the sidebar column, which carries `data-nav-column`.
+        data-nav-ok="inside the settings sidebar column"
+        className="space-y-4"
+      >
         {groups.map(({ group, meta, pages: groupPages }) => (
           <div key={group} className="space-y-1">
             <h2 className="flex items-baseline justify-between px-2 text-xs font-bold text-muted-foreground">
-              <span>{meta.label}</span>
+              <span>{t(meta.label)}</span>
               <span className="font-normal">{meta.audience}</span>
             </h2>
             <ul>
@@ -44,6 +51,7 @@ export function SettingsNav({
                     <Link
                       to={resolveSettingsPath({ page })}
                       data-tour={`nav:settings:${page.id}`}
+                      onClick={onNavigate}
                       aria-current={current ? "page" : undefined}
                       className={cn(
                         "flex h-[30px] items-center gap-2 rounded px-2 text-sm",

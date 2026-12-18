@@ -1,4 +1,4 @@
-import type { UsageCounter } from "@checkstack/usage-reporting-backend";
+import type { UsageCounter } from "@checkstack/usage-reporting-backend-api";
 
 /**
  * Handle for the opt-in usage reporting counter `incidents_opened` (incidents created). Set once in

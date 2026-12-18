@@ -13,7 +13,7 @@ import {
   type LinkedStreamStatusLike,
   type TriageChangeNotifier,
   type TriageIssueSource,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 import * as schema from "./schema";
 import { logStreamSystemLinks } from "./schema";
 import { createSystemLinkOperations } from "./api/system-links";
@@ -22,13 +22,13 @@ import { createSystemLinkOperations } from "./api/system-links";
  * The triage issue kind this plugin reports.
  */
 export const LOG_PATTERN_TRIAGE_KIND = defineTriageIssueKind({
-  id: "log_pattern",
+  id: "logstream.log_pattern",
   label: "Log pattern",
   reason: "Log alert",
 });
 
 /** Stable triage source id (same as the dashboard signal source). */
-export const LOGSTREAM_TRIAGE_SOURCE_ID = "logstream";
+export const LOGSTREAM_TRIAGE_SOURCE_ID = "logstream.issues";
 
 /**
  * Signal-worthy event types, mirroring the dashboard filler: a log `spike` is

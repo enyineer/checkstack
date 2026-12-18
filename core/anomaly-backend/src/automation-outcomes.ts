@@ -16,7 +16,7 @@ import {
   type DefinedOutcome,
   type OutcomeAnchor,
   type TargetDimension,
-} from "@checkstack/automation-backend";
+} from "@checkstack/automation-backend-api";
 import {
   AnomalySeverityEnum,
   anomalyEntity,

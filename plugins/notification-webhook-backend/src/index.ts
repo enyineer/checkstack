@@ -1,21 +1,7 @@
+import { createWebhookFetch, markdownMessageFormat, notificationStrategyExtensionPoint, postJson, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { z } from "zod";
 import { field, defineForm } from "@checkstack/common";
-import {
-  createBackendPlugin,
-  configString,
-  Versioned,
-  type NotificationStrategy,
-  type NotificationSendContext,
-  type NotificationDeliveryResult,
-  secret,
-} from "@checkstack/backend-api";
-import {
-  notificationStrategyExtensionPoint,
-  postJson,
-  createWebhookFetch,
-  validateWebhookUrl,
-  type WebhookEgressOptions,
-} from "@checkstack/notification-backend";
+import { createBackendPlugin, configString, Versioned, secret } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import { buildWebhookPayload } from "./payload";
 import { buildSignatureHeaders } from "./signing";
@@ -140,6 +126,12 @@ function createWebhookStrategy({
       version: 1,
       schema: webhookConfigSchemaV1,
     }),
+
+    // The JSON body carries the platform's markdown as is; the receiver renders it.
+    messageFormat: markdownMessageFormat,
+
+    // Team endpoints, and the image URL travels in the payload.
+    capabilities: { team: true, images: true },
 
     contactResolution: { type: "user-config", field: "url" },
 

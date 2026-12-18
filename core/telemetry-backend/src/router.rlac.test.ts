@@ -65,7 +65,7 @@ function stubService(overrides: Partial<TelemetryService> = {}): TelemetryServic
       endpoints: [{ kind: "otlp", path: "/api/x/v1/logs", label: "OTLP logs" }],
     }),
     resolveRunnableConfig: async () => ({}),
-    runConfigTest: async () => ({ supported: true, ok: true }),
+    runConfigTest: async () => ({ supported: true, ok: true, message: "Connection ok." }),
     listSatelliteSources: async () => ({ sources: [] }),
     handleStreamDeleted: async () => {},
     ...overrides,
@@ -207,6 +207,30 @@ describe("testSourceConfig (fresh editor, typeScoped)", () => {
       { context },
     );
     expect(result.ok).toBe(true);
+    expect(result.message).toBe("Connection ok.");
+    expect(typeof result.durationMs).toBe("number");
+  });
+
+  it("answers a failing and a throwing dry run with a failed result", async () => {
+    const context = createMockRpcContext({ user: teamUser, ...grantAuth(["src-1"]) });
+    const failing = await call(
+      buildRouter({
+        runConfigTest: async () => ({ supported: true, ok: false, message: "401 from vendor" }),
+      }).testSourceConfig,
+      { sourceTypeId: "p.type", config: {} },
+      { context },
+    );
+    expect(failing).toMatchObject({ supported: true, ok: false, message: "401 from vendor" });
+    const throwing = await call(
+      buildRouter({
+        runConfigTest: async () => {
+          throw new Error("secret store down");
+        },
+      }).testExistingSource,
+      { sourceTypeId: "p.type", config: {}, sourceId: "src-1" },
+      { context },
+    );
+    expect(throwing).toMatchObject({ supported: true, ok: false, message: "secret store down" });
   });
 
   it("a caller with no grant is FORBIDDEN", async () => {

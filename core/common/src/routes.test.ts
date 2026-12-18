@@ -7,7 +7,7 @@ import {
   resolveRoute,
   routeFullPath,
 } from "./routes";
-import { IaNodes, mountViolation, type IaPlacementSpec } from "./ia";
+import { IaNodes, isReservedMountPath, mountViolation, type IaPlacementSpec } from "./ia";
 
 const OPEN = { exempt: "public", reason: "test" } as const;
 const TOP = {
@@ -97,18 +97,14 @@ describe("createRoutes", () => {
     );
   });
 
-  it("rejects a mount outside RESERVED_MOUNTS", () => {
+  it("rejects a mount outside the default and the reserved nouns", () => {
     expect(() =>
-      // @ts-expect-error a third-party plugin has no reserved noun
-      createRoutes("thirdparty", { list: { path: "/", ia: OPEN } }, { mount: "/systems" }),
-    ).toThrow(/reserved noun "\/systems"/);
-    expect(() =>
-      // @ts-expect-error only /<pluginId> is allowed
+      // @ts-expect-error only /<pluginId> or a reserved noun is allowed
       createRoutes("thirdparty", { list: { path: "/", ia: OPEN } }, { mount: "/elsewhere" }),
     ).toThrow(/may not mount/);
   });
 
-  it("allows a core plugin listed for a reserved noun to co-mount under it", () => {
+  it("lets a plugin co-mount under a reserved noun", () => {
     const routes = createRoutes(
       "incident",
       {
@@ -212,23 +208,16 @@ describe("mountViolation", () => {
     ).toBeUndefined();
   });
 
-  it("rejects a plugin whose id equals a reserved noun it is not listed for", () => {
-    expect(
-      mountViolation({ pluginId: "systems", mount: "/systems" }),
-    ).toBeDefined();
-  });
-
   it("rejects malformed mounts", () => {
     expect(mountViolation({ pluginId: "foo", mount: "foo" })).toBeDefined();
     expect(mountViolation({ pluginId: "foo", mount: "/foo/" })).toBeDefined();
   });
 
-  it("accepts settings pages for listed plugins only", () => {
+  it("accepts a reserved noun for any plugin (the registry decides who may keep it)", () => {
     expect(
       mountViolation({ pluginId: "secrets", mount: "/settings" }),
     ).toBeUndefined();
-    expect(
-      mountViolation({ pluginId: "slo", mount: "/settings" }),
-    ).toBeDefined();
+    expect(isReservedMountPath({ path: "/systems/abc" })).toBe(true);
+    expect(isReservedMountPath({ path: "/thirdparty/x" })).toBe(false);
   });
 });

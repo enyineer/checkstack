@@ -1,8 +1,5 @@
-import {
-  createRuleGatedAccessResolver,
-  notificationFollowExtensionPoint,
-  notificationResourceAccessExtensionPoint,
-} from "@checkstack/notification-backend";
+import { createRuleGatedAccessResolver, notificationFollowExtensionPoint, notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
+import { hostServices } from "@checkstack/backend-api/host";
 import { AuthApi } from "@checkstack/auth-common";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
@@ -16,17 +13,15 @@ import {
   satelliteSettingsPage,
 } from "@checkstack/satellite-common";
 import { resolveRoute } from "@checkstack/common";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import {
   ScriptPackagesApi,
   scriptPackagesChangedHook,
   sandboxPolicyChangedHook,
 } from "@checkstack/script-packages-common";
 import { resolveSatelliteRunSecrets } from "./run-secret-resolver";
-import {
-  SatelliteCheckBridgeRegistryImpl,
-  satelliteCheckBridgeExtensionPoint,
-} from "./check-bridge";
+import { satelliteCheckBridgeExtensionPoint } from "@checkstack/satellite-backend-api";
+import { SatelliteCheckBridgeHost } from "./check-bridge";
 import { SatelliteService } from "./service";
 import { createSatelliteRouter } from "./router";
 import { createSatelliteFollowResourceSync } from "./follow-resource-sync";
@@ -34,13 +29,9 @@ import { createSatelliteLivenessCache } from "./liveness-cache";
 import { HeartbeatMonitor } from "./heartbeat-monitor";
 import { SatelliteWsHandler } from "./satellite-ws-handler";
 import { ConfigRelay } from "./config-relay";
-import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
+import { entityKindExtensionPoint } from "@checkstack/gitops-backend-api";
 import { registerSatelliteGitOpsKinds } from "./satellite-gitops-kinds";
-import {
-  entityExtensionPoint,
-  withEntityWrite,
-  type EntityHandle,
-} from "@checkstack/automation-backend";
+import { entityExtensionPoint, withEntityWrite, type EntityHandle } from "@checkstack/automation-backend-api";
 import {
   createSatelliteConnectionRead,
   satelliteChangeToPayload,
@@ -49,7 +40,7 @@ import {
 } from "./entity";
 import { satelliteTriggers } from "./automations";
 import { buildSatelliteProblemDispatch, satelliteProblemReport } from "./problems";
-import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import {
   NotificationApi,
   targetToRegistration,
@@ -59,15 +50,13 @@ import {
   satelliteOfflineProblem,
   satelliteTarget,
 } from "@checkstack/satellite-common";
-import {
-  SatelliteCapabilityRegistryImpl,
-  satelliteCapabilityExtensionPoint,
-} from "./capability-registry";
+import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend-api";
+import { SatelliteCapabilityRegistryImpl } from "./capability-registry";
+import { satelliteHooks } from "@checkstack/satellite-common";
 import {
   satelliteCapabilityConfigChangedHook,
-  satelliteHooks,
   satelliteTestRunRequestedHook,
-} from "./hooks";
+} from "./internal-hooks";
 import { createSatelliteLifecycle } from "./satellite-lifecycle";
 import { createScopedCache } from "@checkstack/cache-api";
 import { createSatelliteTestRunRouter } from "./test-run-router";
@@ -85,20 +74,23 @@ export default createBackendPlugin({
     // handler + the broadcast config-change relay are wired in
     // afterPluginsReady. See capability-registry.ts.
     const capabilityRegistry = new SatelliteCapabilityRegistryImpl();
-    env.registerExtensionPoint(satelliteCapabilityExtensionPoint, ({ plugin }) => ({
-      register: (handler) =>
-        capabilityRegistry.register({ handler, plugin }),
-      notifyCapabilityConfigChanged: (input) =>
-        capabilityRegistry.notifyCapabilityConfigChanged(input),
-    }));
+    env.registerExtensionPoint({
+      ref: satelliteCapabilityExtensionPoint,
+      create: ({ plugin }) => capabilityRegistry.forOwner({ plugin }),
+    });
 
     // ─── Satellite check bridge (dependency inversion) ───────────────────
-    // satellite-backend OWNS the health-check bridge contract (assignments out,
-    // results in, config secrets on request); the plugin that owns health
-    // checks CONTRIBUTES the implementation. Satellite never imports it. See
-    // check-bridge.ts.
-    const checkBridge = new SatelliteCheckBridgeRegistryImpl();
-    env.registerExtensionPoint(satelliteCheckBridgeExtensionPoint, () => checkBridge);
+    // satellite-backend OWNS the bridge contract (assignments out, results in,
+    // config secrets on request) as a SINGLE-OWNER extension point; the plugin
+    // that owns health checks CONTRIBUTES the implementation. Satellite never
+    // imports it. See check-bridge.ts.
+    const checkBridge = new SatelliteCheckBridgeHost();
+    env.registerExtensionPoint({
+      ref: satelliteCheckBridgeExtensionPoint,
+      create: ({ plugin }) =>
+      checkBridge.forOwner({ pluginId: plugin.pluginId }),
+    }
+    );
 
     // Created once in init; reused by the WS handler + heartbeat monitor.
     env.registerInit({
@@ -113,7 +105,7 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         signalService: coreServices.signalService,
         cacheManager: coreServices.cacheManager,
-        wsRegistry: coreServices.wsRegistry,
+        wsRegistry: hostServices.wsRegistry,
         secrets: coreServices.secrets,
       },
       init: async ({
@@ -130,8 +122,8 @@ export default createBackendPlugin({
         // and calls `notify` from its outbox for the messages that are due.
         // Registered in init: contributions are not allowed from register().
         const offlineProblems = env
-          .getExtensionPoint(problemsExtensionPoint)
-          .register(satelliteOfflineProblem, {
+          .getExtensionPoint(problemKindExtensionPoint)
+          .register({ kind: satelliteOfflineProblem,
             notify: async (context) => {
               await notificationClient.notifyFollowers(
                 buildSatelliteProblemDispatch({ context }),
@@ -247,8 +239,9 @@ export default createBackendPlugin({
           lifecycle,
           logger,
           livenessCache: createSatelliteLivenessCache({ cacheManager }),
+          capabilities: capabilityRegistry,
         });
-        rpc.registerRouter(router, satelliteContract);
+        rpc.registerRouter({ router, contract: satelliteContract });
 
         // Register the "Satellites" navigation command in the command palette
         // so the sidebar destination is reachable from Cmd+K. Gated on manage
@@ -297,7 +290,7 @@ export default createBackendPlugin({
           bindSatelliteRemovedEmitter,
         } = initResult;
         bindSatelliteRemovedEmitter((payload) =>
-          emitHook(satelliteHooks.satelliteRemoved, payload),
+          emitHook({ hook: satelliteHooks.satelliteRemoved, payload }),
         );
 
         // Wire ConfigRelay to the contributed health-check bridge
@@ -319,7 +312,8 @@ export default createBackendPlugin({
             pluginId: pluginMetadata.pluginId,
             provider: cacheManager.getProvider(),
           }),
-          emitRequest: (input) => emitHook(satelliteTestRunRequestedHook, input),
+          emitRequest: (input) =>
+            emitHook({ hook: satelliteTestRunRequestedHook, payload: input }),
         });
 
         const wsHandler = new SatelliteWsHandler(
@@ -556,9 +550,9 @@ export default createBackendPlugin({
         // Deliver a test run when THIS pod holds the satellite's socket; every
         // pod receives the hook (broadcast), the others ignore it.
         checkBridge.bindTestRunner((input) => testRunRouter.request(input));
-        onHook(
-          satelliteTestRunRequestedHook,
-          async ({ correlationId, satelliteId }) => {
+        onHook({
+          hook: satelliteTestRunRequestedHook,
+          listener: async ({ correlationId, satelliteId }) => {
             await testRunRouter.deliver({
               correlationId,
               satelliteId,
@@ -566,32 +560,32 @@ export default createBackendPlugin({
               send: (id, message) => wsHandler.sendTestRun(id, message),
             });
           },
-          { mode: "broadcast" },
-        );
+          options: { mode: "broadcast" },
+        });
 
         // Fan the script-packages.changed broadcast out to THIS instance's
         // connected satellites. Every core instance subscribes in broadcast
         // mode, so each pushes to its own satellites; offline satellites
         // converge via the assignment-carried lockfile hash on reconnect.
-        onHook(
-          scriptPackagesChangedHook,
-          async ({ lockfileHash }) => {
+        onHook({
+          hook: scriptPackagesChangedHook,
+          listener: async ({ lockfileHash }) => {
             wsHandler.pushRefreshScriptPackagesToAll(lockfileHash);
           },
-          { mode: "broadcast" },
-        );
+          options: { mode: "broadcast" },
+        });
 
         // Fan the global sandbox-policy change out to THIS instance's connected
         // satellites (push-on-change relay). Broadcast mode so every core pod
         // pushes to its own satellites; offline satellites converge via the
         // policy carried in `authenticated` on reconnect.
-        onHook(
-          sandboxPolicyChangedHook,
-          async ({ policy }) => {
+        onHook({
+          hook: sandboxPolicyChangedHook,
+          listener: async ({ policy }) => {
             wsHandler.pushSandboxPolicyToAll(policy);
           },
-          { mode: "broadcast" },
-        );
+          options: { mode: "broadcast" },
+        });
 
         // Capability-config relay: a domain plugin's
         // `notifyCapabilityConfigChanged` emits this domain event; every pod
@@ -600,39 +594,21 @@ export default createBackendPlugin({
         // config is rebuilt fresh from the domain plugin's durable tables, so a
         // missed event self-heals on the next connect.
         capabilityRegistry.bindConfigChangeEmitter((input) => {
-          void emitHook(satelliteCapabilityConfigChangedHook, input);
+          void emitHook({
+            hook: satelliteCapabilityConfigChangedHook,
+            payload: input,
+          });
         });
-        onHook(
-          satelliteCapabilityConfigChangedHook,
-          async (input) => {
+        onHook({
+          hook: satelliteCapabilityConfigChangedHook,
+          listener: async (input) => {
             await wsHandler.pushCapabilityConfig(input);
           },
-          { mode: "broadcast" },
-        );
+          options: { mode: "broadcast" },
+        });
 
         logger.debug("✅ Satellite Backend afterPluginsReady complete.");
       },
     });
   },
 });
-
-// Re-export hooks for other plugins to use
-export { satelliteHooks } from "./hooks";
-
-// Satellite capability extension point: domain plugins (logstream /
-// metricstream) import these to contribute telemetry/capability handlers.
-export {
-  satelliteCapabilityExtensionPoint,
-  type SatelliteCapabilityHandler,
-  type SatelliteCapabilityRegistry,
-} from "./capability-registry";
-
-// Satellite check bridge: the plugin that owns health checks imports these to
-// contribute assignments / result ingest / config-secret resolution, so the
-// satellite platform never imports a health-check package.
-export {
-  satelliteCheckBridgeExtensionPoint,
-  type SatelliteCheckBridge,
-  type SatelliteCheckBridgeRegistry,
-  type SatelliteConfigSecrets,
-} from "./check-bridge";

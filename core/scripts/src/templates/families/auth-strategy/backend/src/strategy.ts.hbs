@@ -1,0 +1,137 @@
+import { z } from "zod";
+import {
+  defineForm,
+  field,
+  qualifyId,
+  Versioned,
+  type ConnectionTestOutcome,
+} from "@checkstack/common";
+import { configString, MAX_URL_CHARS, secret } from "@checkstack/backend-api";
+import {
+  oauthCallbackUrl,
+  type AuthStrategy,
+} from "@checkstack/auth-backend-api";
+import { pluginMetadata } from "./plugin-metadata";
+
+/** The id this plugin contributes; the host stores and routes it as `{{pluginBaseName}}.{{localName}}`. */
+export const STRATEGY_ID = qualifyId({
+  pluginId: pluginMetadata.pluginId,
+  localId: "{{localName}}",
+});
+
+export const {{localNameCamel}}ConfigSchema = defineForm(
+  z.object({
+    discoveryUrl: field.ui(configString({}).url().max(MAX_URL_CHARS), {
+      label: "Discovery URL",
+      description: "The provider's OpenID Connect discovery document",
+      help: {
+        summary: "Usually the issuer address followed by /.well-known/openid-configuration.",
+      },
+      placeholder: "https://id.example.com/.well-known/openid-configuration",
+      section: "provider",
+    }),
+    clientId: field.ui(secret().max(512), {
+      label: "Client ID",
+      description: "The client id of the application you registered at the provider",
+      section: "provider",
+    }),
+    clientSecret: field.ui(secret().max(1024), {
+      label: "Client secret",
+      description: "The client secret of that application",
+      section: "provider",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "provider",
+        title: "Identity provider",
+        description: "The OpenID Connect application people sign in through.",
+      },
+    ],
+  },
+).schema;
+
+export type {{localNamePascal}}Config = z.infer<typeof {{localNameCamel}}ConfigSchema>;
+
+/** Check the discovery document the provider publishes: it must name the endpoints sign-in needs. */
+export async function testDiscovery({
+  config,
+  signal,
+}: {
+  config: { discoveryUrl: string };
+  signal?: AbortSignal;
+}): Promise<ConnectionTestOutcome> {
+  const response = await fetch(config.discoveryUrl, {
+    signal: AbortSignal.any([
+      AbortSignal.timeout(10_000),
+      ...(signal ? [signal] : []),
+    ]),
+  });
+  if (!response.ok) {
+    return {
+      ok: false,
+      message: `The discovery document answered HTTP ${response.status}.`,
+    };
+  }
+  const document = z
+    .object({
+      authorization_endpoint: z.string().optional(),
+      token_endpoint: z.string().optional(),
+    })
+    .safeParse(await response.json());
+  if (
+    !document.success ||
+    !document.data.authorization_endpoint ||
+    !document.data.token_endpoint
+  ) {
+    return {
+      ok: false,
+      message: "The discovery document does not name an authorization and a token endpoint.",
+    };
+  }
+  return { ok: true, message: "The provider's discovery document is valid." };
+}
+
+export const {{localNameCamel}}Strategy: AuthStrategy<{{localNamePascal}}Config> = {
+  id: "{{localName}}",
+  kind: "oauth",
+  label: "{{localTitle}}",
+  description: "Sign in with {{localTitle}} (OpenID Connect)",
+  icon: "KeyRound",
+  category: "sso",
+  config: new Versioned({
+    version: 1,
+    schema: {{localNameCamel}}ConfigSchema,
+  }),
+  // A provider better-auth has no built-in client for is described as a
+  // generic OAuth 2.0 / OpenID Connect provider: the host registers it.
+  oauth: {
+    protocol: "generic",
+    describe: ({ config }) => ({
+      clientId: config.clientId,
+      clientSecret: config.clientSecret,
+      discoveryUrl: config.discoveryUrl,
+      scopes: ["openid", "profile", "email"],
+      pkce: true,
+    }),
+  },
+  test: ({ config, signal }) => testDiscovery({ config, signal }),
+  setup: ({ baseUrl }) => ({
+    urls: [
+      {
+        id: "callback",
+        label: "Redirect URL",
+        url: oauthCallbackUrl({ baseUrl, strategyId: STRATEGY_ID }),
+        description: "Register it as a redirect URI of the application at your provider.",
+      },
+    ],
+  }),
+  adminInstructions: `
+## Register the application
+
+1. In your identity provider, create an OpenID Connect application
+2. Enter the **Redirect URL** listed on this page as its redirect URI
+3. Copy its client id, client secret and the provider's discovery URL into the fields below
+`.trim(),
+};

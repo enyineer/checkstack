@@ -1,3 +1,4 @@
+import { resolveText } from "@checkstack/common";
 import React from "react";
 import { Link } from "react-router";
 import type { StatusKind } from "@checkstack/common";
@@ -7,7 +8,11 @@ import {
   acknowledgementText,
 } from "@checkstack/triage-frontend";
 import { Button, cn, TightText } from "@checkstack/ui";
-import type { BannerFact, OutageBannerModel } from "./outageBanner.logic";
+import {
+  dedupeBannerLinks,
+  type BannerFact,
+  type OutageBannerModel,
+} from "./outageBanner.logic";
 import type { ReportedAction } from "./systemActions.logic";
 
 /** Top rule colour per status (literal classes so Tailwind keeps them). */
@@ -41,7 +46,7 @@ const Fact: React.FC<{ fact: BannerFact }> = ({ fact }) => (
  * status-coloured top rule and a two-column grid of labelled facts (Down for,
  * Failing, Response, Reach) from `catalog.getSystemSituation`, then the shared
  * Acknowledge (triage, managers only) and the view's ONE filled button - the
- * highest-priority `SystemActionsSlot` primary candidate ("Open INC-208",
+ * highest-`precedence` `SystemActionsSlot` primary candidate ("Open INC-208",
  * "Declare incident", "Open maintenance"). The status itself is carried by the
  * header badge and the top rule, never by a left stripe.
  */
@@ -77,7 +82,10 @@ export const SystemOutageBanner: React.FC<{
       <div className="min-w-0 flex-[1_1_320px] space-y-2">
         {banner.facts.length > 0 && (
           <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-            {banner.facts.map((fact) => (
+            {dedupeBannerLinks({
+              facts: banner.facts,
+              primaryHref: primaryState?.href,
+            }).map((fact) => (
               <Fact key={fact.id} fact={fact} />
             ))}
           </dl>
@@ -101,11 +109,11 @@ export const SystemOutageBanner: React.FC<{
           primaryState &&
           (primaryState.href ? (
             <Button asChild size="sm">
-              <Link to={primaryState.href}>{primaryState.label}</Link>
+              <Link to={primaryState.href}>{resolveText(primaryState.label)}</Link>
             </Button>
           ) : (
             <Button size="sm" onClick={() => onSelectAction(primary.id)}>
-              {primaryState.label}
+              {resolveText(primaryState.label)}
             </Button>
           ))}
       </div>

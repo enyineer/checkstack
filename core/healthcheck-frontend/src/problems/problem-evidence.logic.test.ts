@@ -32,7 +32,7 @@ const evidence: HealthCheckProblemEvidence = {
 
 describe("health-check problem evidence", () => {
   it("is valid evidence of the kind", () => {
-    expect(healthCheckProblem.evidence.safeParse(evidence).success).toBe(true);
+    expect(healthCheckProblem.evidence.safeValidate(evidence).success).toBe(true);
   });
 
   it("lists failing collectors first with their error and failed assertions", () => {

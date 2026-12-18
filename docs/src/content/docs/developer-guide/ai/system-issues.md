@@ -35,23 +35,20 @@ The procedure requires `triage.issues.read` (a default rule). Each source is the
 
 ## Contributing issues
 
-Register a `TriageIssueSource` through `triageIssuesExtensionPoint` from `@checkstack/triage-backend`:
+Register a `TriageIssueSource` through `triageIssuesExtensionPoint` from `@checkstack/triage-backend-api`:
 
 ```ts
-import { triageIssuesExtensionPoint } from "@checkstack/triage-backend";
+import { triageIssuesExtensionPoint } from "@checkstack/triage-backend-api";
 
-env.getExtensionPoint(triageIssuesExtensionPoint).register(
-  {
-    sourceId: "incident",
-    kind: "incident",
-    accessRule: incidentAccess.incident.read,
-    readAll: async () =>
-      deriveIncidentTriageDrafts({
-        incidentsBySystem: await service.listOpenIncidentsBySystem(),
-      }),
-  },
-  pluginMetadata,
-);
+env.getExtensionPoint(triageIssuesExtensionPoint).register({
+  sourceId: "incident.issues", // qualified by your plugin
+  kinds: [INCIDENT_TRIAGE_KIND], // from defineTriageIssueKind, ids like "incident.incident"
+  accessRule: incidentAccess.incident.read,
+  readAll: async () =>
+    deriveIncidentTriageDrafts({
+      incidentsBySystem: await service.listOpenIncidentsBySystem(),
+    }),
+});
 ```
 
 `readAll` returns drafts for ALL systems from shared, durable storage; triage caches the result on the shared cache and applies the gate. Keep the pure mapping from domain rows to drafts next to the source and unit-test it. Reuse the dashboard signal deriver from your `*-common` package where one exists, so the dashboard and the tool name a problem the same way.

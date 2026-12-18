@@ -1,11 +1,14 @@
+import { defaultEsmScriptRunner, type EsmScriptRunResult } from "@checkstack/backend-api/sandbox";
+import { z } from "zod";
 import {
   Versioned,
-  z,
   configString,
   withConfigMeta,
   requestTimeoutMs,
-  defaultEsmScriptRunner,
-  type EsmScriptRunResult,
+  MAX_SCRIPT_CHARS,
+  maxEntries,
+} from "@checkstack/backend-api";
+import {
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -16,11 +19,9 @@ import {
   aggregatedRate,
   type InferAggregatedResult,
   type CollectorRunContext,
-  MAX_SCRIPT_CHARS,
-  maxEntries,
   quoteInstanceValue,
   firstScriptLine,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -140,8 +141,11 @@ const inlineScriptConfigSchema = z.object({
     .describe(
       'TypeScript or JavaScript module that runs on every check. Return the result with `export default defineHealthCheck({ success, message?, value? })` (from `@checkstack/sdk/healthcheck`, which also type-checks the shape); throwing an error fails the run too. Node built-ins are available, e.g. `import os from "node:os"`.',
     ),
-  secretEnv: withConfigMeta(maxEntries({ schema: secretEnvMappingSchema }), {
-    "x-secret-env": true,
+  secretEnv: withConfigMeta({
+    schema: maxEntries({ schema: secretEnvMappingSchema }),
+    meta: {
+      "x-secret-env": true,
+    },
   })
     .optional()
     .describe(
@@ -480,17 +484,15 @@ export class InlineScriptCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: InlineScriptAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<InlineScriptResult>,
+    { existing, run }: { existing: InlineScriptAggregatedResult | undefined; run: HealthCheckRunForAggregation<InlineScriptResult> },
   ): InlineScriptAggregatedResult {
     const metadata = run.metadata;
 
     return {
       avgExecutionTimeMs: mergeAverage(
-        existing?.avgExecutionTimeMs,
-        metadata?.executionTimeMs,
+        { existing: existing?.avgExecutionTimeMs, value: metadata?.executionTimeMs },
       ),
-      successRate: mergeRate(existing?.successRate, metadata?.success),
+      successRate: mergeRate({ existing: existing?.successRate, success: metadata?.success }),
     };
   }
 }

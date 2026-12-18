@@ -1,0 +1,1284 @@
+import type { ConnectionTestResult } from "@checkstack/common";
+import React from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  CircleX,
+  Download,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { Link } from "react-router";
+import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { usePluginClient } from "@checkstack/frontend-api";
+import { storageRoutes } from "@checkstack/storage-common";
+import {
+  needsLicenseAcknowledgement,
+  VoiceApi,
+  type SpeechEnginePreference,
+  type SpeechLibrary,
+  type SpeechLibraryEntryStatus,
+  type SpeechLibraryFile,
+  type SpeechLibraryPod,
+} from "@checkstack/voice-common";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Checkbox,
+  Input,
+  Label,
+  LoadingSpinner,
+  QueryErrorState,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  formatDate,
+  useConfirm,
+} from "@checkstack/ui";
+
+import { useSpeechUpload } from "./speech-upload";
+import {
+  SpeechPreviewButton,
+  type PreviewOutcome,
+} from "./SpeechPreviewButton";
+
+const MB = 1_000_000;
+const AUTOMATIC = "__automatic__";
+
+export const SETUP_LABEL: Record<
+  SpeechLibraryEntryStatus["meta"]["setup"],
+  string
+> = {
+  install: "Installed on your servers",
+  "self-hosted": "Your own server",
+  cloud: "Cloud",
+  "provider-native": "Call provider",
+};
+
+export const KIND_LABEL: Record<
+  SpeechLibraryEntryStatus["meta"]["kind"],
+  string
+> = {
+  tts: "Text to speech",
+  stt: "Speech recognition",
+  both: "Both",
+};
+
+const megabytes = (bytes: number) =>
+  `${Math.max(1, Math.round(bytes / MB))} MB`;
+
+/** Whether any server is still installing something (the page polls while true). */
+export function anyInstalling({
+  library,
+}: {
+  library: SpeechLibrary | undefined;
+}): boolean {
+  return (
+    library?.entries.some((entry) =>
+      entry.pods.some((pod) => pod.state === "installing"),
+    ) ?? false
+  );
+}
+
+/** The three groups of cards, in display order. */
+export function groupEntries({ library }: { library: SpeechLibrary }) {
+  return [
+    {
+      id: "tts",
+      title: "Text to speech",
+      entries: library.entries.filter((entry) => entry.meta.kind === "tts"),
+    },
+    {
+      id: "stt",
+      title: "Speech recognition",
+      entries: library.entries.filter((entry) => entry.meta.kind === "stt"),
+    },
+    {
+      id: "both",
+      title: "Text to speech and speech recognition",
+      entries: library.entries.filter((entry) => entry.meta.kind === "both"),
+    },
+  ].filter((group) => group.entries.length > 0);
+}
+
+export function PodLine({
+  pod,
+}: {
+  pod: SpeechLibraryPod;
+}): React.ReactElement {
+  return (
+    <li
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
+      data-testid={`pod-${pod.label}`}
+      data-state={pod.state}
+    >
+      <span className="min-w-0 break-all font-medium">
+        {pod.label}
+        {pod.thisServer ? " (this server)" : ""}
+      </span>
+      {pod.meetsRequirements ? (
+        <span className="inline-flex items-center gap-1 text-muted-foreground">
+          <CheckCircle2 className="size-3.5" aria-hidden /> Requirements met
+        </span>
+      ) : (
+        <span className="inline-flex items-center gap-1 text-destructive">
+          <CircleX className="size-3.5" aria-hidden />{" "}
+          {pod.requirementIssues.join(" ")}
+        </span>
+      )}
+      <span aria-live="polite">
+        {pod.state === "ready" && <Badge>Ready</Badge>}
+        {pod.state === "not_installed" && (
+          <Badge variant="outline">Not installed</Badge>
+        )}
+        {pod.state === "installing" && (
+          <Badge variant="outline">
+            Installing
+            {pod.progress === undefined
+              ? ""
+              : ` ${Math.round(pod.progress * 100)}%`}
+          </Badge>
+        )}
+        {pod.state === "failed" && <Badge variant="destructive">Failed</Badge>}
+      </span>
+      {pod.state === "failed" && pod.reason && (
+        <span className="w-full break-words text-destructive">
+          {pod.reason}
+        </span>
+      )}
+    </li>
+  );
+}
+
+function Facts({
+  entry,
+}: {
+  entry: SpeechLibraryEntryStatus;
+}): React.ReactElement {
+  const { meta } = entry;
+  const { requirements } = meta;
+  const requirementText =
+    meta.setup === "install"
+      ? `${requirements.cpuCores} CPU core${requirements.cpuCores === 1 ? "" : "s"}${requirements.recommendedCpuCores !== undefined && requirements.recommendedCpuCores > requirements.cpuCores ? ` (${requirements.recommendedCpuCores} recommended)` : ""}, ${requirements.ramMb} MB RAM on each server that speaks, ${requirements.diskMb} MB disk, ${requirements.gpu === "none" ? "no GPU" : `GPU ${requirements.gpu}`}, ${requirements.arches.join(" and ")}`
+      : requirements.gpu === "none"
+        ? "None on your servers"
+        : `GPU ${requirements.gpu} on the speech server`;
+  return (
+    <dl className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[8rem_1fr]">
+      <dt className="text-muted-foreground">Requirements</dt>
+      <dd className="break-words">{requirementText}</dd>
+      <dt className="text-muted-foreground">Latency</dt>
+      <dd className="break-words">{meta.latency}</dd>
+      <dt className="text-muted-foreground">Languages</dt>
+      <dd className="break-words">{meta.languages.join(", ")}</dd>
+      {entry.voices.length > 0 && (
+        <>
+          <dt className="text-muted-foreground">Voices</dt>
+          <dd className="break-words">
+            {entry.voices.map((voice) => voice.label).join(", ")}
+          </dd>
+        </>
+      )}
+      <dt className="text-muted-foreground">Cost</dt>
+      <dd className="break-words">{meta.cost}</dd>
+      <dt className="text-muted-foreground">Privacy</dt>
+      <dd className="break-words">{meta.privacy}</dd>
+      <dt className="text-muted-foreground">Good</dt>
+      <dd className="break-words">{meta.pros.join(" - ")}</dd>
+      <dt className="text-muted-foreground">Limits</dt>
+      <dd className="break-words">{meta.cons.join(" - ")}</dd>
+      <dt className="text-muted-foreground">Licenses</dt>
+      <dd className="break-words">
+        <ul className="space-y-0.5">
+          {meta.licenses.map((license) => (
+            <li key={`${license.spdx}-${license.scope}`}>
+              <span className="font-medium">{license.spdx}</span>:{" "}
+              {license.scope}
+            </li>
+          ))}
+        </ul>
+      </dd>
+      {entry.downloadBytes > 0 && (
+        <>
+          <dt className="text-muted-foreground">Download</dt>
+          <dd>{megabytes(entry.downloadBytes)} per server</dd>
+        </>
+      )}
+    </dl>
+  );
+}
+
+/** Install button, with the license acknowledgement for a copyleft entry. */
+export function InstallControl({
+  entry,
+  canManage,
+  busy,
+  onInstall,
+}: {
+  entry: SpeechLibraryEntryStatus;
+  canManage: boolean;
+  busy: boolean;
+  onInstall: (args: { acknowledgeLicense: boolean }) => void;
+}): React.ReactElement {
+  const [confirming, setConfirming] = React.useState(false);
+  const [accepted, setAccepted] = React.useState(false);
+  const restrictive = needsLicenseAcknowledgement({
+    licenses: entry.meta.licenses,
+  });
+  const checkboxId = `vc-license-${entry.meta.id}`;
+  if (!confirming) {
+    return (
+      <Button
+        disabled={!canManage || busy}
+        onClick={() => {
+          if (restrictive) setConfirming(true);
+          else onInstall({ acknowledgeLicense: false });
+        }}
+      >
+        <Download className="mr-1.5 h-4 w-4" aria-hidden />
+        Install
+      </Button>
+    );
+  }
+  return (
+    <div className="w-full space-y-3 rounded-md border border-border bg-surface-inset p-3">
+      <Alert variant="warning">
+        <AlertTitle>License notice</AlertTitle>
+        <AlertDescription>{entry.meta.licenseNotice}</AlertDescription>
+      </Alert>
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id={checkboxId}
+          checked={accepted}
+          onCheckedChange={setAccepted}
+        />
+        <Label htmlFor={checkboxId} className="text-sm leading-snug">
+          I have read the license notice and accept these terms for installing{" "}
+          {entry.meta.name}.
+        </Label>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          disabled={!accepted || busy}
+          onClick={() => onInstall({ acknowledgeLicense: true })}
+        >
+          Install {entry.meta.name}
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setConfirming(false);
+            setAccepted(false);
+          }}
+        >
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** A readable name for a qualified provider id (`voice-twilio.twilio` -> `twilio`). */
+function providerLabelOf({ providerId }: { providerId: string }): string {
+  return providerId.slice(providerId.indexOf(".") + 1);
+}
+
+/** Connection form of a self-hosted server or a cloud entry. */
+export function ConnectionForm({
+  entry,
+  canManage,
+  saving,
+  onSave,
+  onTest,
+  testResult,
+  testing,
+}: {
+  entry: SpeechLibraryEntryStatus;
+  canManage: boolean;
+  saving: boolean;
+  onSave: (args: {
+    baseUrl: string;
+    model: string;
+    voice: string;
+    apiKeySecretId: string | null;
+  }) => void;
+  onTest: (args: {
+    baseUrl: string;
+    model: string;
+    voice: string;
+    apiKeySecretId: string | null;
+  }) => void;
+  testResult: ConnectionTestResult | undefined;
+  testing: boolean;
+}): React.ReactElement {
+  const cloud = entry.meta.setup === "cloud";
+  const [baseUrl, setBaseUrl] = React.useState(entry.settings?.baseUrl ?? "");
+  const [model, setModel] = React.useState(entry.settings?.model ?? "");
+  const [voice, setVoice] = React.useState(entry.settings?.voice ?? "");
+  const [secret, setSecret] = React.useState(
+    entry.settings?.apiKeySecretId ?? "",
+  );
+  const id = (field: string) => `vc-${entry.meta.id}-${field}`;
+  const values = {
+    baseUrl: cloud ? (entry.connection?.fixedBaseUrl ?? "") : baseUrl.trim(),
+    model: model.trim(),
+    voice: voice.trim(),
+    apiKeySecretId: secret.trim() === "" ? null : secret.trim(),
+  };
+  const valid = cloud || /^https?:\/\/\S+$/.test(values.baseUrl);
+  return (
+    <div className="w-full space-y-3">
+      {!cloud && (
+        <div className="space-y-1">
+          <Label htmlFor={id("url")}>Base URL</Label>
+          <Input
+            id={id("url")}
+            value={baseUrl}
+            onChange={(event) => setBaseUrl(event.target.value)}
+            placeholder="http://gpu-box:8000/v1"
+            disabled={!canManage}
+          />
+        </div>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label htmlFor={id("model")}>Model</Label>
+          <Input
+            id={id("model")}
+            value={model}
+            onChange={(event) => setModel(event.target.value)}
+            placeholder={
+              entry.connection?.placeholders.model ??
+              entry.connection?.defaults.model
+            }
+            disabled={!canManage}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={id("voice")}>Voice</Label>
+          <Input
+            id={id("voice")}
+            value={voice}
+            onChange={(event) => setVoice(event.target.value)}
+            placeholder={
+              entry.connection?.placeholders.voice ??
+              entry.connection?.defaults.voice
+            }
+            disabled={!canManage}
+          />
+        </div>
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor={id("secret")}>API key (name of a secret)</Label>
+        <Input
+          id={id("secret")}
+          value={secret}
+          onChange={(event) => setSecret(event.target.value)}
+          placeholder={
+            entry.connection?.placeholders.secret ??
+            (cloud ? "api-key" : "Optional")
+          }
+          disabled={!canManage}
+        />
+        <p className="text-xs text-muted-foreground">
+          Create the key in Settings, then Secrets and enter its name here. The
+          key itself is never stored with the voice settings.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          disabled={!canManage || saving || !valid}
+          onClick={() => onSave(values)}
+        >
+          Save connection
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={!canManage || testing || !valid}
+          onClick={() => onTest(values)}
+        >
+          {testing ? "Testing..." : "Test"}
+        </Button>
+      </div>
+      {testResult && (
+        <Alert variant={testResult.ok ? "success" : "error"} aria-live="polite">
+          <AlertTitle>
+            {testResult.ok ? "The server works" : "The test failed"}
+          </AlertTitle>
+          <AlertDescription className="break-words">
+            {testResult.message}
+          </AlertDescription>
+        </Alert>
+      )}
+    </div>
+  );
+}
+
+/** Which alternative of an entry (a whisper model) is picked: the installed one, else the recommended one. */
+export function defaultVariantChoice({
+  entry,
+}: {
+  entry: SpeechLibraryEntryStatus;
+}): string | undefined {
+  return (
+    entry.variants.find((variant) => variant.selected)?.id ??
+    entry.variants.find((variant) => variant.recommended)?.id ??
+    entry.variants[0]?.id
+  );
+}
+
+/** The alternatives of an entry, as a radio list (the whisper models). */
+export function VariantPicker({
+  entry,
+  choice,
+  onChoose,
+  disabled,
+}: {
+  entry: SpeechLibraryEntryStatus;
+  choice: string | undefined;
+  onChoose: (variantId: string) => void;
+  disabled: boolean;
+}): React.ReactElement {
+  return (
+    <fieldset
+      className="space-y-2"
+      disabled={disabled}
+      data-testid={`variants-${entry.meta.id}`}
+    >
+      <legend className="mb-1 text-sm font-medium">Speech model</legend>
+      <p className="text-xs text-muted-foreground">
+        Pick one. The file is checked against a pinned SHA-256 after it is
+        downloaded, and every server keeps its own copy.
+      </p>
+      <ul className="divide-y divide-border rounded-md border border-border bg-surface-inset">
+        {entry.variants.map((variant) => {
+          const inputId = `vc-variant-${entry.meta.id}-${variant.id}`;
+          return (
+            <li
+              key={variant.id}
+              className="flex flex-wrap items-start gap-3 p-3"
+            >
+              <input
+                id={inputId}
+                type="radio"
+                name={`vc-variant-${entry.meta.id}`}
+                className="mt-1"
+                checked={choice === variant.id}
+                onChange={() => onChoose(variant.id)}
+              />
+              <label htmlFor={inputId} className="min-w-0 flex-1 text-sm">
+                <span className="font-medium">{variant.label}</span> (
+                {megabytes(variant.sizeBytes)})
+                {variant.recommended && (
+                  <Badge variant="outline" className="ml-2">
+                    Recommended for this server
+                  </Badge>
+                )}
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  {variant.description}
+                </span>
+              </label>
+              {variant.selected && <Badge>In use</Badge>}
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
+  );
+}
+
+/**
+ * The voices of a model (Kokoro, Kitten): all are installed with it, so
+ * switching downloads nothing. Each can be heard before it is chosen.
+ */
+export function VoicePicker({
+  entry,
+  disabled,
+  onChoose,
+  onPreview,
+}: {
+  entry: SpeechLibraryEntryStatus;
+  disabled: boolean;
+  onChoose: (voiceId: string) => void;
+  onPreview: (args: {
+    entryId: string;
+    voiceId?: string;
+  }) => Promise<PreviewOutcome>;
+}): React.ReactElement {
+  const ready = entry.pods.some((pod) => pod.state === "ready");
+  return (
+    <fieldset className="space-y-2" data-testid={`voices-${entry.meta.id}`}>
+      <legend className="mb-1 text-sm font-medium">Voice</legend>
+      <p className="text-xs text-muted-foreground">
+        Calls speak with the chosen voice. Preview speaks a sample sentence on
+        the server that answers, as a caller hears it on the phone.
+      </p>
+      <ul className="divide-y divide-border rounded-md border border-border bg-surface-inset">
+        {entry.voices.map((voice) => {
+          const inputId = `vc-voice-${entry.meta.id}-${voice.id}`;
+          return (
+            <li key={voice.id} className="flex flex-wrap items-start gap-3 p-3">
+              <input
+                id={inputId}
+                type="radio"
+                name={`vc-voice-${entry.meta.id}`}
+                className="mt-1"
+                checked={voice.selected}
+                disabled={disabled}
+                onChange={() => onChoose(voice.id)}
+              />
+              <label htmlFor={inputId} className="min-w-0 flex-1 text-sm">
+                <span className="font-medium">{voice.label}</span>
+                {voice.selected && <Badge className="ml-2">In use</Badge>}
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  {voice.description}
+                </span>
+              </label>
+              <SpeechPreviewButton
+                size="sm"
+                label="Preview"
+                testId={`preview-${entry.meta.id}-${voice.id}`}
+                disabled={disabled || !ready}
+                onPreview={() =>
+                  onPreview({ entryId: entry.meta.id, voiceId: voice.id })
+                }
+              />
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
+  );
+}
+
+const shortSha = (sha256: string) => `${sha256.slice(0, 12)}...`;
+
+/**
+ * "Install without internet access": the pinned files of the entry (URL,
+ * checksum, size, exactly as the offline bundle lists them) with an upload
+ * control each. A file goes to the shared storage, which verifies it; every
+ * server then installs from there.
+ */
+export function UploadFiles({
+  entry,
+  storage,
+  canManage,
+  onUpload,
+}: {
+  entry: SpeechLibraryEntryStatus;
+  storage: SpeechLibrary["storage"];
+  canManage: boolean;
+  onUpload: LibraryHandlers["onUpload"];
+}): React.ReactElement {
+  const [busy, setBusy] = React.useState<string | undefined>();
+  const [messages, setMessages] = React.useState<
+    Record<string, { ok: boolean; text: string } | undefined>
+  >({});
+  const ready = storage.state === "ready";
+  return (
+    <details
+      className="rounded-md border border-border bg-surface-inset p-3"
+      data-testid={`upload-${entry.meta.id}`}
+    >
+      <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+        <Upload className="size-4" aria-hidden /> Install without internet
+        access
+      </summary>
+      <div className="mt-3 space-y-3">
+        <p className="text-xs text-muted-foreground">
+          Download each file below on a computer that has internet access (the
+          corporate network guide shows how to fetch them all at once), then
+          upload it here. The file is checked against the pinned SHA-256 and
+          size and stored in your shared storage; every server installs from
+          there without contacting the internet.
+        </p>
+        {!ready && (
+          <Alert variant="warning" data-testid="upload-needs-storage">
+            <AlertTitle>Uploading needs large-file storage</AlertTitle>
+            <AlertDescription>
+              Configure an S3-compatible bucket or a shared folder in{" "}
+              <Link
+                className="underline"
+                to={resolveRoute(storageRoutes.routes.home)}
+              >
+                Settings, then Storage
+              </Link>{" "}
+              first. {storage.message ?? ""}
+            </AlertDescription>
+          </Alert>
+        )}
+        <ul className="space-y-3">
+          {entry.files.map((file) => {
+            const inputId = `vc-upload-${entry.meta.id}-${file.sha256.slice(0, 12)}`;
+            const message = messages[file.sha256];
+            return (
+              <li
+                key={file.sha256}
+                className="space-y-1 text-xs"
+                data-testid={`file-${file.sha256.slice(0, 12)}`}
+                data-uploaded={file.uploaded}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="min-w-0 break-words font-medium">
+                    {file.label}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {megabytes(file.size)}
+                  </span>
+                  {file.uploaded ? (
+                    <Badge>Uploaded</Badge>
+                  ) : (
+                    <Badge variant="outline">Not uploaded</Badge>
+                  )}
+                </div>
+                <p className="break-all text-muted-foreground">
+                  {file.url} (SHA-256{" "}
+                  <span title={file.sha256}>{shortSha(file.sha256)}</span>)
+                </p>
+                <div className="space-y-1">
+                  <Label htmlFor={inputId} className="sr-only">
+                    Upload {file.label}
+                  </Label>
+                  <Input
+                    id={inputId}
+                    type="file"
+                    disabled={!canManage || !ready || busy !== undefined}
+                    onChange={(event) => {
+                      const data = event.target.files?.[0];
+                      event.target.value = "";
+                      if (!data) return;
+                      if (data.size !== file.size) {
+                        setMessages((previous) => ({
+                          ...previous,
+                          [file.sha256]: {
+                            ok: false,
+                            text: `This is not the pinned file (its size is ${data.size}, expected ${file.size}). It was not uploaded.`,
+                          },
+                        }));
+                        return;
+                      }
+                      setBusy(file.sha256);
+                      setMessages((previous) => ({
+                        ...previous,
+                        [file.sha256]: undefined,
+                      }));
+                      void onUpload({ entryId: entry.meta.id, file, data })
+                        .then((result) =>
+                          setMessages((previous) => ({
+                            ...previous,
+                            [file.sha256]: result.ok
+                              ? { ok: true, text: "Uploaded and verified." }
+                              : { ok: false, text: result.message },
+                          })),
+                        )
+                        .finally(() => setBusy(undefined));
+                    }}
+                  />
+                  {busy === file.sha256 && (
+                    <p className="text-muted-foreground" aria-live="polite">
+                      Uploading and verifying...
+                    </p>
+                  )}
+                  {message && (
+                    <p
+                      className={
+                        message.ok
+                          ? "text-muted-foreground"
+                          : "break-words text-destructive"
+                      }
+                      role={message.ok ? "status" : "alert"}
+                    >
+                      {message.text}
+                    </p>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </details>
+  );
+}
+
+export interface LibraryHandlers {
+  canManage: boolean;
+  busy: boolean;
+  onInstall: (args: {
+    entryId: string;
+    acknowledgeLicense: boolean;
+    variantId?: string;
+  }) => void;
+  /** Upload one pinned file (an install without internet access). Resolves with a message when it was refused. */
+  onUpload: (args: {
+    entryId: string;
+    file: SpeechLibraryFile;
+    data: File;
+  }) => Promise<{ ok: true } | { ok: false; message: string }>;
+  onUninstall: (args: { entryId: string }) => void;
+  /** Choose the voice a model speaks with. */
+  onChooseVoice: (args: { entryId: string; voiceId: string }) => void;
+  /** Speak the sample sentence with a voice on the server; resolves with the audio. */
+  onPreview: (args: {
+    entryId: string;
+    voiceId?: string;
+    text?: string;
+  }) => Promise<PreviewOutcome>;
+  onSave: (args: {
+    entryId: string;
+    baseUrl: string;
+    model: string;
+    voice: string;
+    apiKeySecretId: string | null;
+  }) => void;
+  onTest: (args: {
+    entryId: string;
+    baseUrl: string;
+    model: string;
+    voice: string;
+    apiKeySecretId: string | null;
+  }) => void;
+  testResults: Record<string, ConnectionTestResult | undefined>;
+  testing: string | undefined;
+}
+
+export function EntryCard({
+  entry,
+  handlers,
+  storage,
+  isRecommended = false,
+}: {
+  entry: SpeechLibraryEntryStatus;
+  handlers: LibraryHandlers;
+  storage: SpeechLibrary["storage"];
+  /** The voice the "Install a voice" step offers. */
+  isRecommended?: boolean;
+}): React.ReactElement {
+  const { meta } = entry;
+  const remote = meta.setup === "self-hosted" || meta.setup === "cloud";
+  const local = meta.setup === "install";
+  const failing = entry.pods.some((pod) => pod.state === "failed");
+  const installing = entry.pods.some((pod) => pod.state === "installing");
+  const [picked, setPicked] = React.useState<string | undefined>();
+  const choice = picked ?? defaultVariantChoice({ entry });
+  const switching =
+    entry.installed &&
+    entry.variants.length > 0 &&
+    choice !== entry.variants.find((variant) => variant.selected)?.id;
+  return (
+    <article
+      className="space-y-3 rounded-lg border border-border bg-card p-4"
+      aria-labelledby={`vc-card-${meta.id}`}
+      data-testid={`entry-${meta.id}`}
+    >
+      <header className="flex flex-wrap items-center gap-2">
+        <h4
+          id={`vc-card-${meta.id}`}
+          className="min-w-0 flex-1 break-words text-base font-semibold"
+        >
+          {meta.name}
+        </h4>
+        <Badge variant="outline">{KIND_LABEL[meta.kind]}</Badge>
+        <Badge variant="outline">{SETUP_LABEL[meta.setup]}</Badge>
+        {entry.installed && <Badge>{local ? "Installed" : "Configured"}</Badge>}
+        {meta.onlyWithProvider && (
+          <Badge variant="outline">
+            Only with {providerLabelOf({ providerId: meta.onlyWithProvider })}
+          </Badge>
+        )}
+        {isRecommended && (
+          <Badge data-testid={`recommended-${meta.id}`}>Recommended</Badge>
+        )}
+      </header>
+      <p className="text-sm text-muted-foreground">{meta.summary}</p>
+      <Facts entry={entry} />
+      {local && entry.pods.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs font-medium">Your servers</p>
+          <ul className="space-y-1.5">
+            {entry.pods.map((pod) => (
+              <PodLine key={`${pod.label}-${pod.thisServer}`} pod={pod} />
+            ))}
+          </ul>
+        </div>
+      )}
+      {entry.licenseAcknowledgedAt && (
+        <p
+          className="text-xs text-muted-foreground"
+          data-testid={`ack-${meta.id}`}
+        >
+          License accepted on {formatDate(entry.licenseAcknowledgedAt)}.
+        </p>
+      )}
+      {local && entry.engineProblem && (
+        <Alert variant="error" data-testid={`engine-problem-${meta.id}`}>
+          <AlertTitle>The engine program is missing on this server</AlertTitle>
+          <AlertDescription>{entry.engineProblem}</AlertDescription>
+        </Alert>
+      )}
+      {local && entry.variants.length > 0 && (
+        <VariantPicker
+          entry={entry}
+          choice={choice}
+          onChoose={setPicked}
+          disabled={!handlers.canManage || handlers.busy}
+        />
+      )}
+      {local && (
+        <div className="flex flex-wrap gap-2">
+          {!entry.installed && (
+            <InstallControl
+              entry={entry}
+              canManage={handlers.canManage}
+              busy={handlers.busy}
+              onInstall={({ acknowledgeLicense }) =>
+                handlers.onInstall({
+                  entryId: meta.id,
+                  acknowledgeLicense,
+                  ...(choice === undefined ? {} : { variantId: choice }),
+                })
+              }
+            />
+          )}
+          {switching && (
+            <Button
+              disabled={!handlers.canManage || handlers.busy}
+              onClick={() =>
+                handlers.onInstall({
+                  entryId: meta.id,
+                  acknowledgeLicense: false,
+                  variantId: choice,
+                })
+              }
+            >
+              <Download className="mr-1.5 h-4 w-4" aria-hidden />
+              Switch model
+            </Button>
+          )}
+          {entry.installed && (
+            <Button
+              variant="secondary"
+              disabled={!handlers.canManage || handlers.busy}
+              onClick={() => handlers.onUninstall({ entryId: meta.id })}
+            >
+              <Trash2 className="mr-1.5 h-4 w-4" aria-hidden />
+              Uninstall
+            </Button>
+          )}
+          {failing && !installing && (
+            <span className="inline-flex items-center gap-1 text-xs text-destructive">
+              <AlertTriangle className="size-3.5" aria-hidden /> Retried
+              automatically every minute.
+            </span>
+          )}
+        </div>
+      )}
+      {local && entry.installed && entry.voices.length > 0 && (
+        <VoicePicker
+          entry={entry}
+          disabled={!handlers.canManage}
+          onChoose={(voiceId) =>
+            handlers.onChooseVoice({ entryId: meta.id, voiceId })
+          }
+          onPreview={handlers.onPreview}
+        />
+      )}
+      {local &&
+        entry.installed &&
+        entry.voices.length === 0 &&
+        meta.kind !== "stt" && (
+          <SpeechPreviewButton
+            testId={`preview-${meta.id}`}
+            disabled={!entry.pods.some((pod) => pod.state === "ready")}
+            onPreview={() => handlers.onPreview({ entryId: meta.id })}
+          />
+        )}
+      {local && entry.files.length > 0 && (
+        <UploadFiles
+          entry={entry}
+          storage={storage}
+          canManage={handlers.canManage}
+          onUpload={handlers.onUpload}
+        />
+      )}
+      {remote && (
+        <>
+          <ConnectionForm
+            key={`${meta.id}-${entry.installedAt ?? "new"}`}
+            entry={entry}
+            canManage={handlers.canManage}
+            saving={handlers.busy}
+            testing={handlers.testing === meta.id}
+            testResult={handlers.testResults[meta.id]}
+            onSave={(values) =>
+              handlers.onSave({ entryId: meta.id, ...values })
+            }
+            onTest={(values) =>
+              handlers.onTest({ entryId: meta.id, ...values })
+            }
+          />
+          {entry.configured && (
+            <Button
+              variant="ghost"
+              disabled={!handlers.canManage || handlers.busy}
+              onClick={() => handlers.onUninstall({ entryId: meta.id })}
+            >
+              Remove connection
+            </Button>
+          )}
+        </>
+      )}
+      {meta.setup === "provider-native" && (
+        <p className="text-xs text-muted-foreground">
+          Nothing to install: choose the Twilio provider above and calls use
+          Twilio&apos;s speech.
+        </p>
+      )}
+    </article>
+  );
+}
+
+function DefaultPicker({
+  label,
+  kind,
+  library,
+  value,
+  onChange,
+  canManage,
+}: {
+  label: string;
+  kind: "tts" | "stt";
+  library: SpeechLibrary;
+  value: SpeechEnginePreference;
+  onChange: (next: SpeechEnginePreference) => void;
+  canManage: boolean;
+}): React.ReactElement {
+  const usable = library.entries.filter(
+    (entry) =>
+      entry.installed &&
+      (entry.meta.kind === kind || entry.meta.kind === "both") &&
+      entry.meta.setup !== "provider-native",
+  );
+  const [locale, setLocale] = React.useState("");
+  const [localeEntry, setLocaleEntry] = React.useState(
+    usable[0]?.meta.id ?? AUTOMATIC,
+  );
+  const idBase = `vc-default-${kind}`;
+  return (
+    <div className="space-y-2">
+      <Label id={`${idBase}-label`}>{label}</Label>
+      <Select
+        value={value.default ?? AUTOMATIC}
+        onValueChange={(next) =>
+          onChange({ ...value, default: next === AUTOMATIC ? null : next })
+        }
+        disabled={!canManage}
+      >
+        <SelectTrigger
+          aria-labelledby={`${idBase}-label`}
+          data-testid={`${idBase}-select`}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={AUTOMATIC}>
+            Automatic (the best installed engine)
+          </SelectItem>
+          {usable.map((entry) => (
+            <SelectItem key={entry.meta.id} value={entry.meta.id}>
+              {entry.meta.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {Object.entries(value.byLocale).length > 0 && (
+        <ul className="space-y-1 text-xs">
+          {Object.entries(value.byLocale).map(([code, entryId]) => (
+            <li key={code} className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">{code}</span>
+              <span className="min-w-0 break-words">
+                {library.entries.find((entry) => entry.meta.id === entryId)
+                  ?.meta.name ?? entryId}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={!canManage}
+                onClick={() =>
+                  onChange({
+                    ...value,
+                    byLocale: Object.fromEntries(
+                      Object.entries(value.byLocale).filter(
+                        ([key]) => key !== code,
+                      ),
+                    ),
+                  })
+                }
+              >
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canManage && usable.length > 0 && (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="w-24 space-y-1">
+            <Label htmlFor={`${idBase}-locale`}>Locale</Label>
+            <Input
+              id={`${idBase}-locale`}
+              value={locale}
+              onChange={(event) => setLocale(event.target.value)}
+              placeholder="de"
+            />
+          </div>
+          <div className="min-w-40 flex-1 space-y-1">
+            <Label id={`${idBase}-locale-engine-label`}>Engine</Label>
+            <Select value={localeEntry} onValueChange={setLocaleEntry}>
+              <SelectTrigger aria-labelledby={`${idBase}-locale-engine-label`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {usable.map((entry) => (
+                  <SelectItem key={entry.meta.id} value={entry.meta.id}>
+                    {entry.meta.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button
+            variant="secondary"
+            disabled={
+              !/^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})?$/.test(locale.trim()) ||
+              localeEntry === AUTOMATIC
+            }
+            onClick={() => {
+              onChange({
+                ...value,
+                byLocale: { ...value.byLocale, [locale.trim()]: localeEntry },
+              });
+              setLocale("");
+            }}
+          >
+            Use for this locale
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The whole library: storage state, defaults and the card groups. */
+export function SpeechLibraryView({
+  library,
+  handlers,
+  onDefaults,
+}: {
+  library: SpeechLibrary;
+  handlers: LibraryHandlers;
+  onDefaults: (next: {
+    tts?: SpeechEnginePreference;
+    stt?: SpeechEnginePreference;
+  }) => void;
+}): React.ReactElement {
+  return (
+    <div className="space-y-6">
+      <p className="text-sm text-muted-foreground">
+        Every way calls can speak and listen. Installing writes one shared
+        setting; each server then downloads its own checksum-verified copy.
+        Downloads follow your outbound network settings (proxy, mirrors, trusted
+        certificates), see the corporate network guide in the docs.
+      </p>
+      {library.storage.state === "unconfigured" && (
+        <Alert variant="info" data-testid="storage-note">
+          <AlertTitle>No shared large-file storage is configured</AlertTitle>
+          <AlertDescription>
+            Every server downloads from the internet on its own. Configure a
+            large-file storage adapter (S3, a shared folder) in Settings, then
+            Storage so a file is downloaded once and shared.
+          </AlertDescription>
+        </Alert>
+      )}
+      {library.storage.state === "unavailable" && (
+        <Alert variant="error">
+          <AlertTitle>Storage is unavailable</AlertTitle>
+          <AlertDescription>{library.storage.message}</AlertDescription>
+        </Alert>
+      )}
+      <section
+        aria-label="Defaults"
+        className="grid gap-4 rounded-lg border border-border bg-card p-4 sm:grid-cols-2"
+      >
+        <DefaultPicker
+          label="Default text to speech"
+          kind="tts"
+          library={library}
+          value={library.preferences.tts}
+          canManage={handlers.canManage}
+          onChange={(tts) => onDefaults({ tts })}
+        />
+        <DefaultPicker
+          label="Default speech recognition"
+          kind="stt"
+          library={library}
+          value={library.preferences.stt}
+          canManage={handlers.canManage}
+          onChange={(stt) => onDefaults({ stt })}
+        />
+      </section>
+      {groupEntries({ library }).map((group) => (
+        <section
+          key={group.id}
+          aria-labelledby={`vc-group-${group.id}`}
+          className="space-y-3"
+        >
+          <h3 id={`vc-group-${group.id}`} className="text-sm font-semibold">
+            {group.title}
+          </h3>
+          <div className="space-y-3">
+            {group.entries.map((entry) => (
+              <EntryCard
+                key={entry.meta.id}
+                entry={entry}
+                handlers={handlers}
+                storage={library.storage}
+                isRecommended={entry.meta.id === library.recommendedVoiceId}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** Settings section: the speech provider library. */
+export function SpeechLibrarySection(): React.ReactElement {
+  const client = usePluginClient(VoiceApi);
+  const confirm = useConfirm();
+  const status = client.getSpeechLibrary.useGatedQuery(
+    {},
+    {
+      gcTime: 0,
+      refetchInterval: (query: {
+        state: { data: SpeechLibrary | undefined };
+      }) => (anyInstalling({ library: query.state.data }) ? 2000 : 15_000),
+    },
+  );
+  const install = client.installSpeechEntry.useGatedMutation({
+    toast: { ok: "Install started on every server", fail: "Could not install" },
+  });
+  const chooseVoice = client.setSpeechVoice.useGatedMutation({
+    toast: { ok: "Voice changed", fail: "Could not change the voice" },
+  });
+  const preview = client.previewSpeech.useGatedMutation({});
+  const uninstall = client.uninstallSpeechEntry.useGatedMutation({
+    toast: { ok: "Removed", fail: "Could not remove" },
+  });
+  const configure = client.configureSpeechServer.useGatedMutation({
+    toast: { ok: "Connection saved", fail: "Could not save the connection" },
+  });
+  const defaults = client.setSpeechDefaults.useGatedMutation({
+    toast: { ok: "Defaults saved", fail: "Could not save the defaults" },
+  });
+  const test = client.testSpeechServer.useGatedMutation({});
+  const upload = useSpeechUpload();
+  const [testResults, setTestResults] = React.useState<
+    Record<string, ConnectionTestResult | undefined>
+  >({});
+  const [testing, setTesting] = React.useState<string | undefined>();
+
+  if (status.state === "loading") return <LoadingSpinner />;
+  if (status.state === "error") {
+    return (
+      <QueryErrorState
+        error={status.error}
+        resource="the speech library"
+        onRetry={() => void status.refetch()}
+      />
+    );
+  }
+  if (status.state === "denied") {
+    return (
+      <p className="text-sm text-muted-foreground">
+        You may not manage the speech providers.
+      </p>
+    );
+  }
+  if (status.state !== "ready") return <LoadingSpinner />;
+  const busy =
+    install.isPending ||
+    uninstall.isPending ||
+    configure.isPending ||
+    defaults.isPending;
+  return (
+    <SpeechLibraryView
+      library={status.data}
+      onDefaults={(next) => defaults.mutate(next)}
+      handlers={{
+        canManage: install.allowed,
+        busy,
+        testResults,
+        testing,
+        onInstall: ({ entryId, acknowledgeLicense, variantId }) =>
+          install.mutate({
+            entryId,
+            acknowledgeLicense,
+            ...(variantId === undefined ? {} : { variantId }),
+          }),
+        onChooseVoice: ({ entryId, voiceId }) =>
+          chooseVoice.mutate({ entryId, voiceId }),
+        onPreview: async (input) => {
+          try {
+            return {
+              ok: true as const,
+              result: await preview.mutateAsync(input),
+            };
+          } catch (error) {
+            return { ok: false as const, message: extractErrorMessage(error) };
+          }
+        },
+        onUpload: async ({ entryId, file, data }) => {
+          const outcome = await upload({ entryId, sha256: file.sha256, data });
+          // The upload is a plain HTTP request, not an oRPC mutation: refresh the list ourselves.
+          if (outcome.ok) void status.refetch();
+          return outcome;
+        },
+        onUninstall: async ({ entryId }) => {
+          const name =
+            status.data.entries.find((entry) => entry.meta.id === entryId)?.meta
+              .name ?? entryId;
+          const ok = await confirm({
+            title: "Remove speech provider",
+            description: `Remove ${name}? Every server deletes its local copy. Calls that use it fall back to another engine.`,
+            confirmLabel: "Remove",
+            variant: "danger",
+          });
+          if (ok) uninstall.mutate({ entryId });
+        },
+        onSave: ({ entryId, ...values }) =>
+          configure.mutate({ entryId, ...values }),
+        onTest: ({ entryId, ...values }) => {
+          setTesting(entryId);
+          test.mutate(
+            { entryId, ...values },
+            {
+              onSuccess: (result: ConnectionTestResult) =>
+                setTestResults((previous) => ({
+                  ...previous,
+                  [entryId]: result,
+                })),
+              onSettled: () => setTesting(undefined),
+            },
+          );
+        },
+      }}
+    />
+  );
+}

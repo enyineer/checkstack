@@ -91,9 +91,11 @@ describe("DynamicOptionsField numeric value handling", () => {
 
     // The searchable trigger only renders once options have loaded.
     await waitFor(() => {
-      expect(getByRole("button").textContent).toContain("Select VariableIndex");
+      expect(getByRole("combobox").textContent).toContain(
+        "Select VariableIndex",
+      );
     });
-    fireEvent.click(getByRole("button"));
+    fireEvent.click(getByRole("combobox"));
     fireEvent.click(getByText("Variable 2 - samples: 3, 4"));
 
     // Strictly the number 2 - the string "2" fails the backend's z.number().
@@ -110,7 +112,7 @@ describe("DynamicOptionsField numeric value handling", () => {
     // Without stringified matching, 0 never equals option value "0" and the
     // trigger would fall back to the "Select VariableIndex" placeholder.
     await waitFor(() => {
-      expect(getByRole("button").textContent).toContain(
+      expect(getByRole("combobox").textContent).toContain(
         "Variable 0 - samples: 12, 17",
       );
     });
@@ -124,9 +126,11 @@ describe("DynamicOptionsField numeric value handling", () => {
     });
 
     await waitFor(() => {
-      expect(getByRole("button").textContent).toContain("Select VariableIndex");
+      expect(getByRole("combobox").textContent).toContain(
+        "Select VariableIndex",
+      );
     });
-    fireEvent.click(getByRole("button"));
+    fireEvent.click(getByRole("combobox"));
     fireEvent.click(getByText("Variable 2 - samples: 3, 4"));
 
     expect(emitted).toEqual(["2"]);

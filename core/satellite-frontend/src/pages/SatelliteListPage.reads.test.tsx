@@ -1,7 +1,9 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import {
+  adminPersona,
   cleanup,
+  expectNoDuplicateActions,
   mockApi,
   provideApi,
   renderPlugin,
@@ -59,6 +61,18 @@ describe("SatelliteListPage reads", () => {
       apis: [mockApi(SatelliteApi, { listSatellites: async () => ({ satellites: [] }) })],
     });
     expect(await view.findByText("No satellites yet")).toBeTruthy();
+  });
+
+  it("offers Add satellite once while empty, in the empty state and not the header", async () => {
+    const view = await renderPlugin({
+      ui: <SatelliteListPage />,
+      overrides: [signedOutSession],
+      as: adminPersona(),
+      apis: [mockApi(SatelliteApi, { listSatellites: async () => ({ satellites: [] }) })],
+    });
+    await view.findByText("No satellites yet");
+    expect(view.getAllByRole("button", { name: /Add satellite/ })).toHaveLength(1);
+    expectNoDuplicateActions(view.container);
   });
 
   it("never lists or calls for a caller without the read rule", async () => {

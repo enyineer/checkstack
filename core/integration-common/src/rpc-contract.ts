@@ -2,13 +2,13 @@ import { z } from "zod";
 import { integrationAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
+  connectionTestResultSchema,
   createClientDefinition,
   proc,
   ResourceIdSchema,
 } from "@checkstack/common";
 import {
   IntegrationProviderInfoSchema,
-  TestConnectionResultSchema,
   ProviderConnectionRedactedSchema,
   ConnectionSummarySchema,
   CreateConnectionInputSchema,
@@ -58,7 +58,7 @@ export const integrationContract = {
           .describe("Connection config to try, without saving it."),
       })
     )
-    .output(TestConnectionResultSchema),
+    .output(connectionTestResultSchema),
 
   // ==========================================================================
   // CONNECTION MANAGEMENT (read the redacted list, manage to change)
@@ -234,7 +234,7 @@ export const integrationContract = {
         id: ResourceIdSchema.describe("Id of the connection."),
       }),
     )
-    .output(TestConnectionResultSchema),
+    .output(connectionTestResultSchema),
 
   /** Get dynamic options for cascading dropdowns (admin connection editor). */
   getConnectionOptions: proc({

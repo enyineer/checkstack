@@ -15,15 +15,16 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@checkstack/integration-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
+    "@checkstack/command-backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/command-backend": "workspace:*",
-    "@checkstack/secrets-common": "workspace:*",
+    "@checkstack/integration-common": "workspace:*",
     "@checkstack/secrets-backend": "workspace:*",
+    "@checkstack/secrets-backend-api": "workspace:*",
+    "@checkstack/secrets-common": "workspace:*",
+    "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.0",
-    "zod": "^4.2.1",
-    "@orpc/server": "1.15.0"
+    "zod": "^4.2.1"
   },
   "devDependencies": {
     "@checkstack/drizzle-helper": "workspace:*",

@@ -20,7 +20,7 @@ import { evaluateCondition } from "../dispatch/condition";
 import { enrichScopeWithOutcomes, type EntityKindResolver } from "../dispatch/state-scope";
 import { explainCondition } from "../explain/explain-condition";
 import { createOutcomeRegistry } from "./outcome-registry";
-import type { StateOutcomeSpec } from "./outcome-types";
+import type { StateOutcomeSpec } from "@checkstack/automation-backend-api";
 import { fakeReader, lookupOf, sampleCatalog } from "./fake-target-providers";
 import {
   outcomeConditionKey,

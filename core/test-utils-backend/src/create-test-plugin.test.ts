@@ -3,6 +3,7 @@ import {
   coreServices,
   createBackendPlugin,
   createExtensionPoint,
+  createServiceRef,
   defineHook,
   implementContract,
   optional,
@@ -76,9 +77,8 @@ interface WidgetsExtensionPoint {
   addKind(kind: { id: string }): void;
 }
 const widgetKindExtensionPoint =
-  createExtensionPoint<WidgetsExtensionPoint>("widgets.kinds");
-const someOtherPoint = createExtensionPoint<{ announce(id: string): void }>(
-  "elsewhere.announce",
+  createExtensionPoint<WidgetsExtensionPoint>({ id: "widgets.kinds" });
+const someOtherPoint = createExtensionPoint<{ announce(id: string): void }>({ id: "elsewhere.announce" }
 );
 const userCreated = defineHook({
   id: "widgets.test.userCreated",
@@ -89,9 +89,12 @@ const widgetsPlugin = createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     const kinds: Array<{ id: string }> = [];
-    env.registerExtensionPoint(widgetKindExtensionPoint, () => ({
+    env.registerExtensionPoint({
+      ref: widgetKindExtensionPoint,
+      create: () => ({
       addKind: (kind) => kinds.push(kind),
-    }));
+    }),
+    });
     env.registerAccessRules(Object.values(widgetResource.rules));
     env.registerJob({
       id: "sweep",
@@ -100,23 +103,32 @@ const widgetsPlugin = createBackendPlugin({
         logger.info("sweeping");
       },
     });
-    env.registerCleanup(async () => {});
+    env.registerCleanup({ name: "noop", run: async () => {} });
 
     env.registerInit({
       deps: { logger: coreServices.logger, rpc: coreServices.rpc },
       clients: { other: OtherApi, optionalOther: optional(OtherApi) },
       init: async ({ logger, rpc, clients }) => {
         env.getExtensionPoint(someOtherPoint).announce("widgets");
-        rpc.registerRouter(createWidgetRouter(), widgetContract);
+        rpc.registerRouter({ router: createWidgetRouter(), contract: widgetContract });
         const pong = await clients.other.ping();
         logger.info(`other said ${pong.pong}`);
         return { startedWith: clients.optionalOther === undefined ? "alone" : "together" };
       },
       afterPluginsReady: async ({ initResult, onHook, emitHook }) => {
-        onHook(userCreated, async ({ userId }) => {
-          await emitHook(userCreated, { userId: `${userId}:seen` });
+        onHook({
+          hook: userCreated,
+          listener: async ({ userId }) => {
+            await emitHook({
+              hook: userCreated,
+              payload: { userId: `${userId}:seen` },
+            });
+          },
         });
-        await emitHook(userCreated, { userId: initResult.startedWith });
+        await emitHook({
+          hook: userCreated,
+          payload: { userId: initResult.startedWith },
+        });
       },
     });
   },
@@ -370,5 +382,24 @@ describe("callRouter through a registered router", () => {
         as: userPrincipal({ rules: ["*"] }),
       }),
     ).rejects.toThrow(/Expected the call to fail/);
+  });
+});
+
+describe("createTestPlugin: bound service factories", () => {
+  it("records a service the plugin binds per consumer, built for the plugin under test", async () => {
+    const boundRef = createServiceRef<{ owner: string }>("widgets.bound");
+    const plugin = createBackendPlugin({
+      metadata: pluginMetadata,
+      register(env) {
+        env.registerServiceFactory({
+          ref: boundRef,
+          factory: ({ consumer }) => ({ owner: consumer.pluginId }),
+        });
+      },
+    });
+    const t = createTestPlugin({ plugin });
+    await t.registered;
+    expect(t.providedServices.map((service) => service.ref.id)).toEqual(["widgets.bound"]);
+    expect(t.providedServices[0]?.impl).toEqual({ owner: "widgets" });
   });
 });

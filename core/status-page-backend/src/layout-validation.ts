@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { resolveText } from "@checkstack/common";
-import type { ConfigRegistryValidator } from "@checkstack/backend-api";
+import {
+  versionedConfigOf,
+  type ConfigRegistryValidator,
+} from "@checkstack/backend-api";
 import { statusWidgetConfigRegistry } from "@checkstack/status-page-common";
 import type { WidgetTypeRegistry } from "./widget-registry";
 
@@ -117,6 +120,8 @@ export function createWidgetConfigValidator({
   return {
     registry: statusWidgetConfigRegistry,
     schemaOf: ({ typeId }) => registry.get(typeId)?.config.schema,
+    configOf: ({ typeId }) =>
+      versionedConfigOf({ config: registry.get(typeId)?.config }),
     typeIds: () => registry.list().map((widget) => widget.qualifiedId),
   };
 }

@@ -14,7 +14,7 @@ import {
   recordedArtifactType,
 } from "./test-fixtures";
 import type { LoadedAutomation } from "./types";
-import { defineAction } from "../action-types";
+import { defineAction } from "@checkstack/automation-backend-api";
 
 /**
  * Build a minimal automation around a list of actions for tests.

@@ -1,3 +1,5 @@
+import { extensionScope } from "@checkstack/frontend-api";
+import { pluginMetadata } from "@checkstack/healthcheck-common";
 import {
   healthCheckProblem,
   type HealthCheckProblemEvidence as Evidence,
@@ -7,9 +9,17 @@ import {
   type ProblemEvidenceRendererProps,
 } from "@checkstack/problems-common";
 import { StatusGlyph, StatusPill, formatRelativeTime } from "@checkstack/ui";
-import { checkStatusWord, statusToKind } from "../components/healthcheckDisplay.logic";
+import {
+  checkStatusWord,
+  statusToKind,
+} from "../components/healthcheckDisplay.logic";
 import { RESULT_VERDICT_WORD } from "@checkstack/common";
-import { evidenceCollectorRows, evidenceSubject } from "./problem-evidence.logic";
+import {
+  evidenceCollectorRows,
+  evidenceSubject,
+} from "./problem-evidence.logic";
+
+const scope = extensionScope(pluginMetadata);
 
 /**
  * One evidence column of a health-check problem: the run's status, its
@@ -31,20 +41,34 @@ export function HealthCheckProblemEvidence({
           <p className="text-xs text-muted-foreground">
             Run {formatRelativeTime(new Date(evidence.runAt))}
             {evidence.sourceLabel ? ` · ${evidence.sourceLabel}` : ""}
-            {evidence.latencyMs === null ? "" : ` · ${Math.round(evidence.latencyMs)} ms`}
+            {evidence.latencyMs === null
+              ? ""
+              : ` · ${Math.round(evidence.latencyMs)} ms`}
           </p>
         </div>
-        <StatusPill status={statusToKind({ status: evidence.status })} size="sm">
+        <StatusPill
+          status={statusToKind({ status: evidence.status })}
+          size="sm"
+        >
           {checkStatusWord({ status: evidence.status })}
         </StatusPill>
       </div>
-      {evidence.failure && <p className="text-sm text-destructive">{evidence.failure}</p>}
+      {evidence.failure && (
+        <p className="text-sm text-destructive">{evidence.failure}</p>
+      )}
       {rows.length > 0 && (
         <ul className="space-y-2">
           {rows.map((row) => (
             <li key={row.id} className="text-sm">
               <span className="flex items-center gap-2">
-                <StatusGlyph status={row.ok ? "up" : "down"} label={row.ok ? RESULT_VERDICT_WORD.passed : RESULT_VERDICT_WORD.failed} />
+                <StatusGlyph
+                  status={row.ok ? "up" : "down"}
+                  label={
+                    row.ok
+                      ? RESULT_VERDICT_WORD.passed
+                      : RESULT_VERDICT_WORD.failed
+                  }
+                />
                 <code className="text-xs">{row.collectorId}</code>
               </span>
               {row.lines.map((line) => (
@@ -61,7 +85,8 @@ export function HealthCheckProblemEvidence({
 }
 
 /** The problem page's evidence renderer for health-check problems. */
-export const healthCheckProblemEvidence = defineProblemEvidenceRenderer(
-  healthCheckProblem,
-  HealthCheckProblemEvidence,
-);
+export const healthCheckProblemEvidence = defineProblemEvidenceRenderer({
+  scope,
+  kind: healthCheckProblem,
+  component: HealthCheckProblemEvidence,
+});

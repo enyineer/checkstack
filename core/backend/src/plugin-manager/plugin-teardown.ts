@@ -1,4 +1,4 @@
-import type { HookUnsubscribe } from "@checkstack/backend-api";
+import type { CleanupHandler, HookUnsubscribe } from "@checkstack/backend-api";
 import { hasBackendPart } from "@checkstack/common";
 import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 
@@ -127,7 +127,7 @@ export function selectPluginAccessRules<T extends { id: string }>({
 
 /** The in-process registries a plugin registers into, keyed by metadata id. */
 export interface PluginTeardownState {
-  cleanupHandlers: Map<string, Array<() => Promise<void>>>;
+  cleanupHandlers: Map<string, CleanupHandler[]>;
   shutdownHooks: Map<string, unknown[]>;
   hookSubscriptions: Map<string, HookUnsubscribe[]>;
   pluginHttpHandlers: Map<string, unknown>;
@@ -136,11 +136,6 @@ export interface PluginTeardownState {
   pluginJobs: Map<string, { deactivate: () => Promise<void> }>;
   /** Removes the plugin's versioned routers and contracts. */
   removeRouters: (args: { pluginId: string }) => void;
-  /** Removes collectors the plugin owns and those left without a strategy. */
-  removeCollectors: (args: {
-    pluginId: string;
-    remainingPluginIds: Set<string>;
-  }) => void;
   /** Removes the in-memory access rules and capabilities the plugin registered. */
   removeAccessRules: (args: { pluginId: string }) => void;
   /** Removes the extension points the plugin offers and its contributions. */
@@ -166,9 +161,12 @@ export async function teardownPluginInProcess({
   const handlers = state.cleanupHandlers.get(pluginId) ?? [];
   for (const handler of handlers.toReversed()) {
     try {
-      await handler();
+      await handler.run({ reason: "uninstall" });
     } catch (error) {
-      state.logger.error(`Cleanup handler failed for ${pluginId}:`, error);
+      state.logger.error(
+        `Cleanup handler "${handler.name}" failed for ${pluginId}:`,
+        error,
+      );
     }
   }
   state.cleanupHandlers.delete(pluginId);
@@ -199,11 +197,5 @@ export async function teardownPluginInProcess({
   state.pluginMetadataRegistry.delete(pluginId);
   state.removeExtensionPoints({ pluginId });
 
-  state.removeCollectors({
-    pluginId,
-    remainingPluginIds: new Set(
-      [...state.pluginMetadataRegistry.keys()].filter((id) => id !== pluginId),
-    ),
-  });
   state.removeAccessRules({ pluginId });
 }

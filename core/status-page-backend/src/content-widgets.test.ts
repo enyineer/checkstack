@@ -1,17 +1,19 @@
 import { describe, test, expect } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
 import { registerContentWidgets } from "./content-widgets";
+import type { WidgetResolveContext } from "@checkstack/status-page-backend-api";
 import {
   createWidgetTypeRegistry,
   type RegisteredWidgetType,
-  type WidgetResolveContext,
 } from "./widget-registry";
 import { createMockRpcClient } from "@checkstack/test-utils-backend";
 
 /** Minimal resolve ctx; the content widgets ignore it (config IS the DTO). */
 const ctx: WidgetResolveContext = {
   rpcClient: createMockRpcClient(),
-  cache: async (_key, loader) => loader(),
+  cache: ({ loader }) => loader(),
+  locale: "en",
+  now: new Date(),
 };
 
 function registered(): RegisteredWidgetType[] {

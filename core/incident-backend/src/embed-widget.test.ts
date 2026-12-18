@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import type { RpcClient } from "@checkstack/backend-api";
-import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend";
+import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend-api";
 
 import { registerIncidentEmbedWidgets } from "./embed-widget";
 
@@ -46,7 +46,7 @@ describe("incident embed widget", () => {
     } as unknown as RpcClient;
 
     const dto = (await widget().resolve({
-      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { incidents: Array<{ title: string; severity: string; status: string; at: string }> };
 
     // Resolved incidents are dropped; the open one carries human words.
@@ -62,7 +62,7 @@ describe("incident embed widget", () => {
   it("is empty when nothing is linked", async () => {
     const rpc = { forPlugin: () => ({}) } as unknown as RpcClient;
     const dto = (await widget().resolve({
-      context: { systemIds: [], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+      context: { systemIds: [], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { incidents: unknown[] };
     expect(dto.incidents).toEqual([]);
   });
@@ -119,7 +119,7 @@ describe("incident.activeOverview (instance scope)", () => {
     return { rpc, calls };
   }
   const ctx = (systemIds: string[], rpcClient: RpcClient) => ({
-    context: { systemIds, rpcClient, userClient: rpcClient, systemNames: new Map(), environment: "production" },
+    context: { systemIds, rpcClient, userClient: rpcClient, systemNames: new Map(), locale: "en", environment: "production" },
   });
 
   it("is instance scope on the home surface", () => {
@@ -186,7 +186,7 @@ describe("incident widgets read as the viewer, never with the service client", (
           rpcClient: service.client,
           userClient: viewer.client,
           systemNames: new Map(),
-          environment: "production",
+          locale: "en", environment: "production",
         },
       });
       expect(JSON.stringify(dto)).toContain("Team incident");
@@ -205,7 +205,7 @@ describe("incident widgets read as the viewer, never with the service client", (
       } as unknown as RpcClient;
       await expect(
         (id === "incident.open" ? widget() : overviewWidget(id)).resolve({
-          context: { systemIds: ["sys1"], rpcClient: denied, userClient: denied, systemNames: new Map(), environment: "production" },
+          context: { systemIds: ["sys1"], rpcClient: denied, userClient: denied, systemNames: new Map(), locale: "en", environment: "production" },
         }),
       ).rejects.toThrow("FORBIDDEN");
     });

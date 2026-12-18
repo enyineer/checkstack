@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 /**
  * Maintenance windows as a mute source of the problems platform, end to end
  * against REAL Postgres (the problems engine + the maintenance tables):
@@ -36,13 +37,14 @@ import { wireMaintenanceProblems, withMuteEnded } from "./problems";
 const migrationsFolder = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "drizzle");
 const MIN = 60_000;
 
-const checkKind = defineProblemKind({ pluginId: "fakehealth" }, {
+const checkKind = defineProblemKind({
+  plugin: { pluginId: "fakehealth" },
   localId: "check",
   label: "Check failing",
   description: "A check fails.",
   icon: "HeartPulse",
-  key: z.object({ systemId: z.string(), checkId: z.string() }),
-  evidence: z.object({ failing: z.boolean() }),
+  key: new Versioned({ version: 1, schema: z.object({ systemId: z.string(), checkId: z.string() }) }),
+  evidence: new Versioned({ version: 1, schema: z.object({ failing: z.boolean() }) }),
   gate: { by: "resource", resourceType: fixtureSystemType, rule: fixtureSystemRead },
   gateId: (key) => key.systemId,
   systemId: (key) => key.systemId,
@@ -66,13 +68,13 @@ function setup() {
   const signals = withMuteEnded({
     signalService: silentSignals,
     mute: wireMaintenanceProblems({
-      problems: env.extensionPointFor({ pluginId: "maintenance" }),
+      muteSources: env.extensionPointsFor({ pluginId: "maintenance" }).muteSources,
       service,
     }),
     logger: { warn: () => {} },
   });
   const sent: ProblemMessage[] = [];
-  const checks = env.extensionPointFor({ pluginId: "fakehealth" }).register(checkKind, {
+  const checks = env.extensionPointsFor({ pluginId: "fakehealth" }).kinds.register({ kind: checkKind,
     notify: async ({ message }) => {
       sent.push(message);
     },
@@ -109,10 +111,13 @@ function setup() {
   /** The window completes: the status write, then the broadcast the scheduler sends. */
   const complete = async (id: string) => {
     await maintenanceDb.pool.query(`UPDATE maintenances SET status = 'completed' WHERE id = $1`, [id]);
-    await signals.broadcast(MAINTENANCE_UPDATED, {
-      maintenanceId: id,
-      systemIds: ["sys-1"],
-      action: "updated",
+    await signals.broadcast({
+      signal: MAINTENANCE_UPDATED,
+      payload: {
+        maintenanceId: id,
+        systemIds: ["sys-1"],
+        action: "updated",
+      },
     });
     await env.drain();
   };

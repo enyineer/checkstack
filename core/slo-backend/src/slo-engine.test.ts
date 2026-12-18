@@ -283,13 +283,13 @@ describe("SloEngine", () => {
 
       await engine.handleSystemUp({ systemId: "sys-1" });
 
-      expect(mockSignalService.broadcast).toHaveBeenCalledWith(
-        expect.objectContaining({ id: "slo.status.changed" }),
-        expect.objectContaining({
+      expect(mockSignalService.broadcast).toHaveBeenCalledWith({
+        signal: expect.objectContaining({ id: "slo.status.changed" }),
+        payload: expect.objectContaining({
           systemId: "sys-1",
           objectiveId: "obj-1",
         }),
-      );
+      });
     });
 
     it("should do nothing if no open events exist", async () => {

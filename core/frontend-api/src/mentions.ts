@@ -1,4 +1,4 @@
-import type { MentionRef } from "@checkstack/common";
+import { resolveText, type MentionRef, type Text } from "@checkstack/common";
 
 /**
  * Cross-entity mentions, contributed by the plugin that OWNS the record type.
@@ -45,7 +45,7 @@ export interface MentionProvider {
    */
   type: string;
   /** Plural noun shown as the suggestion group heading, e.g. "Incidents". */
-  displayName: string;
+  displayName: Text;
   /**
    * Find records matching what the author has typed so far.
    *
@@ -109,7 +109,7 @@ function registry(): Map<string, MentionProvider> {
 /** Every registered provider, ordered by display name for a stable UI. */
 function listMentionProviders(): MentionProvider[] {
   return [...registry().values()].toSorted((a, b) =>
-    a.displayName.localeCompare(b.displayName),
+    resolveText(a.displayName).localeCompare(resolveText(b.displayName)),
   );
 }
 
@@ -153,7 +153,7 @@ export async function searchMentions({
         return results.slice(0, limitPerType).map((suggestion) => ({
           ...suggestion,
           type: provider.type,
-          displayName: provider.displayName,
+          displayName: resolveText(provider.displayName),
         }));
       } catch {
         return [];
@@ -247,6 +247,15 @@ export async function resolveViewableMentions({
   );
 
   return new Set(perType.flat());
+}
+
+/**
+ * Remove a provider (both halves). The plugin registry calls it when the plugin
+ * that declared the provider is unregistered, so an uninstalled plugin leaves no
+ * mention provider behind.
+ */
+export function unregisterMentionRoutes({ type }: { type: string }): void {
+  registry().delete(type);
 }
 
 /**

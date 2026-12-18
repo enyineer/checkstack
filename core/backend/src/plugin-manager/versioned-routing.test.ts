@@ -1,3 +1,4 @@
+import { hostServices, type HostEventBus } from "@checkstack/backend-api/host";
 import { afterAll, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -8,7 +9,6 @@ import {
   coreServices,
   implementContract,
   type AuthService,
-  type EventBus,
   type RpcContext,
 } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
@@ -55,7 +55,7 @@ function buildRouter({ version }: { version: number }) {
   return os.router({ whoami: os.whoami.handler(async () => ({ version })) });
 }
 
-const noopEventBus: EventBus = {
+const noopEventBus: HostEventBus = {
   subscribe: async () => async () => {},
   emit: async () => {},
   emitLocal: async () => {},
@@ -105,11 +105,9 @@ function buildRegistry(): ServiceRegistry {
   registry.register(coreServices.logger, stub.logger);
   registry.register(coreServices.database, stub.db);
   registry.register(coreServices.fetch, stub.fetch);
-  registry.register(coreServices.healthCheckRegistry, stub.healthCheckRegistry);
-  registry.register(coreServices.collectorRegistry, stub.collectorRegistry);
   registry.register(coreServices.queueManager, stub.queueManager);
   registry.register(coreServices.cacheManager, stub.cacheManager);
-  registry.register(coreServices.eventBus, noopEventBus);
+  registry.register(hostServices.eventBus, noopEventBus);
   registry.register(coreServices.auth, anonymousAuth);
   return registry;
 }

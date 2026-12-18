@@ -1,0 +1,42 @@
+{
+  "package": "@checkstack/auth-backend-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "AuthGenericOAuthProvider": "interface",
+      "AuthOAuthDefinition": "type",
+      "AuthOAuthMappedProfile": "interface",
+      "AuthStrategy": "interface",
+      "AuthStrategyExtensionPoint": "interface",
+      "AuthStrategySetup": "interface",
+      "AuthStrategySetupUrl": "interface",
+      "CLIENT_IP_HEADER": "const",
+      "LEGACY_AUTH_STRATEGY_OWNERS": "const",
+      "LinkCodeChannelExtensionPoint": "interface",
+      "LinkCodeChannelListing": "interface",
+      "LinkCodeChannelProvider": "interface",
+      "LinkCodeDeliveryResult": "type",
+      "LinkCodeFailureCode": "type",
+      "LinkCodeMessage": "interface",
+      "TRUSTED_PROXY_HOPS_ENV": "const",
+      "authStrategyExtensionPoint": "const",
+      "buildAuthErrorUrl": "function",
+      "clearLinkFlowCookieHeader": "function",
+      "encodeAuthError": "function",
+      "isSecureBaseUrl": "function",
+      "linkCodeChannelExtensionPoint": "const",
+      "linkFlowCookieHeader": "function",
+      "linkPendingLocation": "function",
+      "linkPendingResponse": "function",
+      "mergeStoredSecrets": "function",
+      "oauthCallbackUrl": "function",
+      "parseTrustedProxyHops": "function",
+      "readLinkFlowToken": "function",
+      "redirectToAuthError": "function",
+      "resolveClientIp": "function",
+      "runStrategyTest": "function",
+      "trustedProxyHopsFromEnv": "function"
+    }
+  },
+  "patterns": []
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import type { EntityHandle } from "@checkstack/automation-backend";
+import type { EntityHandle } from "@checkstack/automation-backend-api";
 
 import {
   SLO_ENTITY_KIND,

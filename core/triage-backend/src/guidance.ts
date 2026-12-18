@@ -1,4 +1,4 @@
-import type { AiGuidanceSection } from "@checkstack/ai-backend";
+import type { AiGuidanceSection } from "@checkstack/ai-backend-api";
 
 /**
  * How an agent should triage: start with the aggregated read, report what it

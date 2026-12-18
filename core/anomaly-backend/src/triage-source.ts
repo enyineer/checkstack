@@ -1,6 +1,5 @@
 import { resolveRoute, statusKindOrUndefined, systemFilterHref } from "@checkstack/common";
 import {
-  ANOMALY_SIGNAL_SOURCE_ID,
   anomalyAccess,
   anomalyDirectionWord,
   anomalyFieldPhrase,
@@ -20,16 +19,19 @@ import type {
   TriageChangeNotifier,
   TriageEarlySignals,
   TriageIssueSource,
-} from "@checkstack/triage-backend";
-import type { ProblemKindHandle } from "@checkstack/problems-backend";
+} from "@checkstack/triage-backend-api";
+import type { ProblemKindHandle } from "@checkstack/problems-backend-api";
 import type { ProblemEvidenceOf, ProblemKeyOf } from "@checkstack/problems-common";
 import type { ActiveTriageAnomalyRow } from "./service";
 
 /**
  * The triage issue kind this plugin reports.
  */
+/** The qualified id of this plugin's triage issue source. */
+export const ANOMALY_TRIAGE_SOURCE_ID = "anomaly.issues";
+
 export const ANOMALY_TRIAGE_KIND = defineTriageIssueKind({
-  id: "anomaly",
+  id: "anomaly.anomaly",
   label: "Anomaly",
   reason: "Anomaly",
 });
@@ -47,7 +49,7 @@ type ProblemEvidence = ProblemEvidenceOf<typeof metricAnomalyProblem>;
 /** What the source needs of the "Metric anomaly" problem handle: ONE batched lookup. */
 export type AnomalyProblemFinder = Pick<
   ProblemKindHandle<ProblemKey, ProblemEvidence>,
-  "findActiveMany"
+  "findActiveMany" | "dedupeKeyOf"
 >;
 
 /** At most this many metric names are spelled out in a folded issue's detail. */
@@ -155,9 +157,10 @@ export async function findProblemHrefs({
     return hrefs;
   }
   const oldest = new Map<string, Date>();
-  for (const [index, problem] of found.entries()) {
+  for (const ref of refs) {
+    const problem = found.get(finder.dedupeKeyOf({ key: ref.key }));
     if (!problem) continue;
-    const { groupKey } = refs[index];
+    const { groupKey } = ref;
     const seen = oldest.get(groupKey);
     if (seen && seen <= problem.openedAt) continue;
     oldest.set(groupKey, problem.openedAt);
@@ -306,9 +309,9 @@ export function createAnomalyTriageSource({
     href: earlySignalsHref,
   };
   return {
-    sourceId: ANOMALY_SIGNAL_SOURCE_ID,
+    sourceId: ANOMALY_TRIAGE_SOURCE_ID,
     title: "Anomalies",
-    kind: ANOMALY_TRIAGE_KIND,
+    kinds: [ANOMALY_TRIAGE_KIND],
     accessRule: anomalyAccess.feed.read,
     resourceType: catalogResourceTypes.system,
     readAll: async () => {

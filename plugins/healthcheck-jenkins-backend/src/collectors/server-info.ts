@@ -1,7 +1,7 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
+import { Versioned } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -9,7 +9,7 @@ import {
   VersionedAggregated,
   aggregatedAverage,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -186,18 +186,24 @@ export class ServerInfoCollector implements CollectorStrategy<
     };
   }
 
-  mergeResult(
-    existing: ServerInfoAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<ServerInfoResult>,
-  ): ServerInfoAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: {
+    existing: ServerInfoAggregatedResult | undefined;
+    run: HealthCheckRunForAggregation<ServerInfoResult>;
+  }): ServerInfoAggregatedResult {
     const metadata = run.metadata;
 
     return {
-      avgExecutors: mergeAverage(
-        existing?.avgExecutors,
-        metadata?.numExecutors,
-      ),
-      avgTotalJobs: mergeAverage(existing?.avgTotalJobs, metadata?.totalJobs),
+      avgExecutors: mergeAverage({
+        existing: existing?.avgExecutors,
+        value: metadata?.numExecutors,
+      }),
+      avgTotalJobs: mergeAverage({
+        existing: existing?.avgTotalJobs,
+        value: metadata?.totalJobs,
+      }),
     };
   }
 }

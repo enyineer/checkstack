@@ -7,6 +7,7 @@
  * (`POST /bot<token>/<method>` with a JSON body, `{ok, result}` / `{ok:false,
  * error_code, description}` envelopes) is grammY's own.
  */
+import { type NotificationPayload } from "@checkstack/notification-backend-api";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 import { Bot } from "grammy";
 import {
@@ -15,7 +16,7 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger, NotificationPayload } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
 
 import { createTelegramStrategy, type TelegramBotLike } from "./index";
 

@@ -9,8 +9,12 @@
  *   `problem` artifact later steps (and other automations) can use.
  */
 import { z } from "zod";
-import { configString, Versioned, withConfigMeta } from "@checkstack/backend-api";
-import type { ProblemKindHandle, ProblemNotifyContext } from "@checkstack/problems-backend";
+import {
+  configString,
+  Versioned,
+  withConfigMeta,
+} from "@checkstack/backend-api";
+import type { ProblemKindHandle, ProblemNotifyContext } from "@checkstack/problems-backend-api";
 import {
   ProblemSeveritySchema,
   ProblemStateSchema,
@@ -30,8 +34,8 @@ import {
 } from "@checkstack/automation-common";
 import { resolveRoute } from "@checkstack/common";
 import { automationRoutes } from "@checkstack/automation-common";
-import { defineAction, defineArtifactType } from "./action-types";
-import { dryRunPlan, dryRunProblems } from "./dry-run";
+import { defineAction, defineArtifactType } from "@checkstack/automation-backend-api";
+import { dryRunPlan, dryRunProblems } from "@checkstack/automation-backend-api";
 
 type RunFailingKey = ProblemKeyOf<typeof automationRunFailingProblem>;
 type RunFailingEvidence = ProblemEvidenceOf<typeof automationRunFailingProblem>;
@@ -195,12 +199,15 @@ const subjectFields = {
     .max(200)
     .optional()
     .describe("Environment id (optional, needs a system)"),
-  facts: withConfigMeta(z.record(z.string().max(100), FactValueSchema), {
-    "x-help": {
-      summary: "What you know right now, as name and value pairs. Shown on the problem page.",
-      details:
-        "The facts at open are kept next to the facts at close, so readers can compare later. Values may use {{ }} templates.",
-      example: '{ "latencyMs": "{{ trigger.payload.value }}" }',
+  facts: withConfigMeta({
+    schema: z.record(z.string().max(100), FactValueSchema),
+    meta: {
+      "x-help": {
+        summary: "What you know right now, as name and value pairs. Shown on the problem page.",
+        details:
+          "The facts at open are kept next to the facts at close, so readers can compare later. Values may use {{ }} templates.",
+        example: '{ "latencyMs": "{{ trigger.payload.value }}" }',
+      },
     },
   })
     .optional()

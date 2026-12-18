@@ -1,4 +1,7 @@
-import { readScopeSql, type SafeDatabase } from "@checkstack/backend-api";
+import {
+  readScopeSql,
+  type ScopedQueryRunner,
+} from "@checkstack/backend-api";
 import { eq } from "drizzle-orm";
 import {
   TraceStreamConfigSchema,
@@ -8,7 +11,7 @@ import * as schema from "../../schema";
 import { traceStreams } from "../../schema";
 import type { StreamStore } from "../ports";
 
-type Db = SafeDatabase<typeof schema>;
+type Runner = ScopedQueryRunner<typeof schema>;
 
 type StreamRow = typeof traceStreams.$inferSelect;
 
@@ -24,10 +27,10 @@ function mapRow(row: StreamRow): TraceStream {
   };
 }
 
-export function createStreamStore({ db }: { db: Db }): StreamStore {
+export function createStreamStore({ runner }: { runner: Runner }): StreamStore {
   return {
     async listPolicies() {
-      const rows = await db
+      const rows = await runner
         .select({ id: traceStreams.id, config: traceStreams.config })
         .from(traceStreams);
       return rows.map((row) => ({
@@ -37,7 +40,7 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
     },
 
     async list({ scope } = {}) {
-      const rows = await db
+      const rows = await runner
         .select()
         .from(traceStreams)
         .where(scope ? readScopeSql({ scope, column: traceStreams.id }) : undefined);
@@ -45,14 +48,14 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
     },
 
     async listForPicker({ scope } = {}) {
-      return db
+      return runner
         .select({ id: traceStreams.id, name: traceStreams.name })
         .from(traceStreams)
         .where(scope ? readScopeSql({ scope, column: traceStreams.id }) : undefined);
     },
 
     async listForScope() {
-      return db
+      return runner
         .select({
           id: traceStreams.id,
           name: traceStreams.name,
@@ -62,7 +65,7 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
     },
 
     async get({ id }) {
-      const [row] = await db
+      const [row] = await runner
         .select()
         .from(traceStreams)
         .where(eq(traceStreams.id, id))
@@ -74,7 +77,7 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
       const id = crypto.randomUUID();
       const now = new Date();
       const parsed = TraceStreamConfigSchema.parse(config ?? {});
-      const [row] = await db
+      const [row] = await runner
         .insert(traceStreams)
         .values({
           id,
@@ -90,7 +93,7 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
     },
 
     async update({ id, name, description, environmentId, config }) {
-      const [existing] = await db
+      const [existing] = await runner
         .select()
         .from(traceStreams)
         .where(eq(traceStreams.id, id))
@@ -101,7 +104,7 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
       const nextConfig = config
         ? TraceStreamConfigSchema.parse({ ...existing.config, ...config })
         : existing.config;
-      const [row] = await db
+      const [row] = await runner
         .update(traceStreams)
         .set({
           ...(name === undefined ? {} : { name }),
@@ -120,7 +123,11 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
     },
 
     async delete({ id }) {
-      await db.delete(traceStreams).where(eq(traceStreams.id, id));
+      const removed = await runner
+        .delete(traceStreams)
+        .where(eq(traceStreams.id, id))
+        .returning({ id: traceStreams.id });
+      return removed.length > 0;
     },
   };
 }

@@ -37,6 +37,8 @@ const strategies: HealthCheckStrategyDto[] = [
     id: "healthcheck-http",
     displayName: "HTTP",
     category: "networking",
+    categoryLabel: "Networking",
+    categoryOrder: 0,
     configSchema: { type: "object", properties: {} },
     templates: [
       {
@@ -53,6 +55,8 @@ const strategies: HealthCheckStrategyDto[] = [
     id: "healthcheck-tcp",
     displayName: "TCP",
     category: "networking",
+    categoryLabel: "Networking",
+    categoryOrder: 0,
     configSchema: { type: "object", properties: {} },
     templates: [{ id: "port", label: "Port", icon: "Plug", featured: 1, collectors: [] }],
   },
@@ -61,6 +65,8 @@ const strategies: HealthCheckStrategyDto[] = [
     displayName: "DNS",
     description: "Resolve a name and check the records.",
     category: "networking",
+    categoryLabel: "Networking",
+    categoryOrder: 0,
     configSchema: { type: "object", properties: {} },
   },
 ];

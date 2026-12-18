@@ -73,7 +73,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   const [createUserDialogOpen, setCreateUserDialogOpen] = useState(false);
 
   const hasCredentialStrategy = strategies.some(
-    (s) => s.id === "credential" && s.enabled,
+    (s) => s.kind === "local-credential" && s.enabled,
   );
 
   // Mutations

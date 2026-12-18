@@ -483,9 +483,14 @@ export function createIngestPipeline({
     s.lastActivityBroadcastMs = nowMs;
     s.pendingSpansDelta = 0;
     void signalService
-      .broadcast(TRACESTREAM_ACTIVITY, { streamId, spansDelta })
+      .broadcast({
+        signal: TRACESTREAM_ACTIVITY,
+        payload: { streamId, spansDelta },
+      })
       .catch((error: unknown) =>
-        logger.warn(`tracestream: activity broadcast failed for ${streamId}: ${String(error)}`),
+        logger.warn(
+          `tracestream: activity broadcast failed for ${streamId}: ${String(error)}`,
+        ),
       );
   }
 

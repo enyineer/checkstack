@@ -3,10 +3,13 @@ import {
   applySettingsKeywords,
   buildSettingsRegistry,
   buildSettingsSearchIndex,
+  resolveText,
   searchSettings,
 } from "@checkstack/common";
+import type { SecretBackend } from "@checkstack/secrets-backend-api";
 import { secretsSettingsPage } from "@checkstack/secrets-common";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
+import { createFakeSecretBackend, TEST_PLUGIN_ID } from "./testing/fake-backend";
 import { secretStorageKeywords, SECRET_STORAGE_SECTION_ID } from "./storage-keywords";
 
 const VAULT = { id: "vault", label: "HashiCorp Vault" };
@@ -15,7 +18,7 @@ function storageHits({
   backends,
   query,
 }: {
-  backends: readonly { id: string; label: string }[];
+  backends: readonly Pick<SecretBackend, "id" | "label">[];
   query: string;
 }): string[] {
   const pages = applySettingsKeywords({
@@ -39,11 +42,11 @@ describe("secret storage search keywords", () => {
 
   it("finds the storage section by the id and name of every registered backend", () => {
     const registry = createSecretBackendRegistry();
-    registry.register({ ...VAULT, get: async () => undefined, list: async () => [] });
-    registry.register({ id: "acme-kms", label: "Acme KMS", get: async () => undefined, list: async () => [] });
+    registry.register({ backend: createFakeSecretBackend({ localId: "vault", label: VAULT.label, write: false }), owner: { pluginId: TEST_PLUGIN_ID } });
+    registry.register({ backend: createFakeSecretBackend({ localId: "acme-kms", label: "Acme KMS", write: false }), owner: { pluginId: TEST_PLUGIN_ID } });
     const backends = registry.list();
     for (const backend of backends) {
-      for (const query of [backend.id, backend.label]) {
+      for (const query of [backend.id, resolveText(backend.label)]) {
         expect(storageHits({ backends, query })[0]).toBe("/settings/secrets/storage");
       }
     }

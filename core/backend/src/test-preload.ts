@@ -5,6 +5,7 @@
  * It ensures mock.module() is called before mocked modules are imported.
  */
 
+import { hostServices } from "@checkstack/backend-api/host";
 import { mock } from "bun:test";
 import {
   createMockDbModule,
@@ -14,11 +15,6 @@ import {
 import { coreServices, implementContract } from "@checkstack/backend-api";
 import path from "node:path";
 import { registerVersionedRouter } from "./plugin-manager/versioned-router";
-import {
-  CoreHealthCheckRegistry,
-  createScopedHealthCheckRegistry,
-} from "./services/health-check-registry";
-import { CoreCollectorRegistry } from "./services/collector-registry";
 
 // Get absolute paths to the modules we need to mock
 const backendSrcDir = path.join(__dirname);
@@ -113,13 +109,6 @@ mock.module(coreServicesPath, () => ({
       forPlugin: () => ({}),
     }));
 
-    // Real (in-memory) health check registry: strategies arrive through the
-    // `healthcheck.strategy` extension point, reads go through the service.
-    const healthCheckRegistry = new CoreHealthCheckRegistry();
-    registry.registerFactory(coreServices.healthCheckRegistry, (metadata) =>
-      createScopedHealthCheckRegistry(healthCheckRegistry, metadata),
-    );
-
     // Register mock RPC service factory.
     //
     // This MUST mirror the production factory's router wiring: it keys the
@@ -130,11 +119,15 @@ mock.module(coreServicesPath, () => ({
     // router reachability impossible to verify (a 404 looked identical to a
     // wired route to any test that didn't assert hard).
     registry.registerFactory(coreServices.rpc, (metadata) => ({
-      registerRouter: (
-        router: unknown,
-        contract: unknown,
-        options?: { version?: number },
-      ): void => {
+      registerRouter: ({
+        router,
+        contract,
+        version,
+      }: {
+        router: unknown;
+        contract: unknown;
+        version?: number;
+      }): void => {
         if (pluginRpcRouters && pluginContractRegistry) {
           registerVersionedRouter({
             routers: pluginRpcRouters,
@@ -142,7 +135,7 @@ mock.module(coreServicesPath, () => ({
             metadata,
             router,
             contract,
-            version: options?.version,
+            version,
           });
         }
       },
@@ -152,7 +145,7 @@ mock.module(coreServicesPath, () => ({
     }));
 
     // Mirror the production contract registry over the shared contract map.
-    registry.registerFactory(coreServices.contractRegistry, () => ({
+    registry.registerFactory(hostServices.contractRegistry, () => ({
       getContracts: () => pluginContractRegistry ?? new Map(),
       onChange: () => noopUnsubscribe,
     }));
@@ -169,13 +162,17 @@ mock.module(coreServicesPath, () => ({
       emit: async () => {},
       emitLocal: async () => {},
       // eslint-disable-next-line unicorn/consistent-function-scoping
-      subscribe: async () => () => {},
+      subscribe: async () => async () => {},
+    }));
+    registry.registerFactory(hostServices.eventBus, () => ({
+      emit: async () => {},
+      emitLocal: async () => {},
+      // eslint-disable-next-line unicorn/consistent-function-scoping
+      subscribe: async () => async () => {},
+      shutdown: async () => {},
     }));
 
     // Return the registries object to match actual function signature
-    return {
-      healthCheckRegistry,
-      collectorRegistry: new CoreCollectorRegistry(),
-    };
+    return {};
   },
 }));

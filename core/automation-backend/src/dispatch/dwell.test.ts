@@ -18,7 +18,31 @@ import { startStalledSweeper } from "./stalled-sweeper";
 import { makeDispatchDeps, makeRecordingAction, testPlugin } from "./test-fixtures";
 import { createActionRegistry } from "../action-registry";
 import { createTriggerRegistry } from "../trigger-registry";
-import { createNumericStateTrigger } from "../builtin-triggers";
+import { z } from "zod";
+import { defineHook } from "@checkstack/backend-api";
+import {
+  defineNumericStateTrigger,
+  numericStatePayloadFields,
+} from "@checkstack/automation-backend-api";
+
+const testCheckHook = defineHook({
+  id: "test.check.completed",
+  payload: z.object({ systemId: z.string(), latencyMs: z.number().optional() }),
+});
+const createNumericStateTrigger = () =>
+  defineNumericStateTrigger({
+    id: "numeric_state",
+    label: "Numeric threshold",
+    hook: testCheckHook,
+    payloadSchema: z.object({
+      systemId: z.string(),
+      latencyMs: z.number().optional(),
+      ...numericStatePayloadFields,
+    }),
+    readField: ({ payload, field }) =>
+      field === "latencyMs" ? (payload.latencyMs ?? null) : null,
+    contextKey: ({ payload }) => payload.systemId,
+  });
 import type { LoadedAutomation } from "./types";
 
 const EVENT = "test.event";

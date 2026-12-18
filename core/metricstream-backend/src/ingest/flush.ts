@@ -423,17 +423,19 @@ export function createMetricFlusher({
 
     let outcome: FlushOutcome;
     try {
-      outcome = await withScopedTransaction(db, (tx) =>
-        writeFlushPlan({
-          runner: tx,
-          storage,
-          streamId,
-          fold,
-          config,
-          flushAt,
-          rateEstimate,
-        }),
-      );
+      outcome = await withScopedTransaction({
+        db,
+        run: (tx) =>
+          writeFlushPlan({
+            runner: tx,
+            storage,
+            streamId,
+            fold,
+            config,
+            flushAt,
+            rateEstimate,
+          }),
+      });
     } catch (error) {
       logger.error(
         `metricstream: flush write failed for ${streamId}, dropping ${countLabel({ count: items.length, singular: "datapoint" })}: ${String(error)}`,
@@ -506,7 +508,10 @@ export function createMetricFlusher({
     s.lastActivityBroadcastMs = nowMs;
     s.pendingDatapointsDelta = 0;
     void signalService
-      .broadcast(METRICSTREAM_ACTIVITY, { streamId, datapointsDelta })
+      .broadcast({
+        signal: METRICSTREAM_ACTIVITY,
+        payload: { streamId, datapointsDelta },
+      })
       .catch((error: unknown) =>
         logger.warn(
           `metricstream: activity broadcast failed for ${streamId}: ${String(error)}`,

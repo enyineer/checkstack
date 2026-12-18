@@ -1,5 +1,5 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
-import { createSlot, SlotDefinition } from "./slots";
+import { createSlot, type SlotOrdering, SlotDefinition } from "./slots";
 import { pluginRegistry } from "./plugin-registry";
 import { createFrontendPlugin, createSlotExtension } from "./plugin";
 
@@ -165,7 +165,7 @@ describe("SlotDefinition type safety", () => {
       systemName: string;
     }
 
-    const slot: SlotDefinition<SystemContext> =
+    const slot: SlotDefinition<SystemContext, SlotOrdering> =
       createSlot<SystemContext>("system.details");
 
     // The id is accessible

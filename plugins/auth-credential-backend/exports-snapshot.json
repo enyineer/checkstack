@@ -3,6 +3,7 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
+      "credentialStrategy": "const",
       "default": "const"
     }
   },

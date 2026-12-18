@@ -6,7 +6,7 @@ describe("sortTopBarActions", () => {
     const sorted = sortTopBarActions({
       actions: [
         { id: "account", metadata: { position: "account" as const } },
-        { id: "late", metadata: { position: "notifications" as const, priority: 5 } },
+        { id: "late", metadata: { position: "notifications" as const, order: 5 } },
         { id: "bell", metadata: { position: "notifications" as const } },
       ],
     });

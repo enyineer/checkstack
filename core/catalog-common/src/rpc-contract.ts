@@ -139,6 +139,7 @@ export const catalogContract = {
   getEntities: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the whole catalog topology in one call: every system and every group with its member system ids. Prefer {{tool:catalog.listSystems}} with a query when you only need to resolve a name to an id.",
     },
@@ -160,6 +161,7 @@ export const catalogContract = {
   listSystems: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "catalog.listSystems",
       description:
         "List the systems (services and resources) with their ids and names. Pass query (a case-insensitive name substring) to resolve a system name to the id that other tools require, and limit to cap the rows. For one system's environments, links, contacts and groups use {{tool:catalog.getSystem}} and the related reads it names.",
@@ -176,6 +178,7 @@ export const catalogContract = {
   getSystem: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get one system by id with its name, description and metadata. Find the id with {{tool:catalog.listSystems}}. Its environments, links, contacts and groups are separate reads: {{tool:catalog.listSystemEnvironments}}, {{tool:catalog.listSystemLinks}}, {{tool:catalog.listSystemContacts}} and {{tool:catalog.listSystemGroups}}.",
     },
@@ -189,6 +192,7 @@ export const catalogContract = {
   listGroups: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "catalog.listGroups",
       description:
         "List the system groups with their ids and names. Pass query (a case-insensitive name substring) to resolve a group name to its id, and limit to cap the rows.",
@@ -218,6 +222,7 @@ export const catalogContract = {
   listSystemGroups: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the groups a system belongs to. Find the system id with {{tool:catalog.listSystems}}.",
     },
@@ -239,6 +244,7 @@ export const catalogContract = {
   getSystemSituation: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the current situation of one system in one call: its status and since when, the status per environment, which health checks, SLOs or anomalies are failing (from which locations, with the last result), the linked open incidents and maintenance windows, and how many dependent systems and status page components are affected. Resolve the system id with {{tool:catalog.listSystems}}. For problems across all systems use {{tool:system.issues}}; for what changed recently use {{tool:catalog.getSystemActivity}}.",
     },
@@ -256,6 +262,7 @@ export const catalogContract = {
   getSystemActivity: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the recent changes and events of one system, newest first: status changes, incidents opened or resolved, maintenance windows, automation runs, GitOps syncs, health check configuration edits and dependency changes. Use it to answer what changed before a system broke. Page backwards with before. Resolve the system id with {{tool:catalog.listSystems}}.",
     },
@@ -416,6 +423,7 @@ export const catalogContract = {
   listSystemContacts: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the contacts (people or email addresses) assigned to a system. Find the system id with {{tool:catalog.listSystems}}.",
     },
@@ -516,6 +524,7 @@ export const catalogContract = {
   listSystemLinks: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the external links (runbooks, dashboards, boards) attached to a system. Find the system id with {{tool:catalog.listSystems}}.",
     },
@@ -888,6 +897,7 @@ export const catalogContract = {
   listEnvironments: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "catalog.listEnvironments",
       description:
         "List the environments (for example production or staging) with their ids and names. Pass query (a case-insensitive name substring) and limit to narrow the list. Use this to resolve an environment name to its id before calling {{tool:catalog.setSystemEnvironments}}. The organization's default environment has isDefault true.",
@@ -910,6 +920,7 @@ export const catalogContract = {
   getEnvironment: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get one environment by id, including its custom fields when the caller may see them. Find the id with {{tool:catalog.listEnvironments}}.",
     },
@@ -1001,7 +1012,7 @@ export const catalogContract = {
       summary: "Delete an environment and detach it from systems",
       sideEffects: [
         "Deletes the environment; its system memberships are removed with it.",
-        "Emits the `catalog.environment.removed` hook so the log, metric and trace streams clear any reference to it.",
+        "Emits the `catalog.environment.deleted` hook so the log, metric and trace streams clear any reference to it.",
         "Removes the environment's team grants.",
         "Broadcasts a realtime `catalog.changed` signal.",
       ],
@@ -1113,6 +1124,7 @@ export const catalogContract = {
   listSystemEnvironments: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the environments a system belongs to, with their custom fields when the caller may see them. Find the system id with {{tool:catalog.listSystems}}.",
     },

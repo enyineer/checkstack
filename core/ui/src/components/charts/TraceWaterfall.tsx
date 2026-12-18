@@ -234,6 +234,7 @@ const TraceWaterfallRow: React.FC<TraceWaterfallRowProps> = ({
     // The row itself is NOT a control (it holds the expand button, and a
     // button must not contain another focusable control). Pointer users can
     // click anywhere on the row; keyboard and AT users get the span-name button.
+    // clickable-ok: pointer shortcut; the span-name button is the keyboard path
     <div
       onClick={onSelect ? () => onSelect(row.spanId) : undefined}
       className={cn(

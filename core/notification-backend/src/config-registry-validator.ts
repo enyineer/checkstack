@@ -1,4 +1,7 @@
-import type { ConfigRegistryValidator } from "@checkstack/backend-api";
+import {
+  versionedConfigOf,
+  type ConfigRegistryValidator,
+} from "@checkstack/backend-api";
 import { notificationStrategyRegistry } from "@checkstack/notification-common";
 import type { z } from "zod";
 
@@ -17,16 +20,18 @@ export function createNotificationConfigValidator({
   strategyRegistry,
 }: {
   strategyRegistry: {
-    getStrategy(qualifiedId: string): ConfiguredPart | undefined;
+    getStrategy(args: { qualifiedId: string }): ConfiguredPart | undefined;
     getStrategies(): ConfiguredPart[];
   };
 }): ConfigRegistryValidator {
   return {
     registry: notificationStrategyRegistry,
     schemaOf: ({ typeId }) => {
-      const schema: z.ZodType | undefined = strategyRegistry.getStrategy(typeId)?.config?.schema;
+      const schema: z.ZodType | undefined = strategyRegistry.getStrategy({ qualifiedId: typeId })?.config?.schema;
       return schema;
     },
+    configOf: ({ typeId }) =>
+      versionedConfigOf({ config: strategyRegistry.getStrategy({ qualifiedId: typeId })?.config }),
     typeIds: () =>
       strategyRegistry.getStrategies().map((strategy) => strategy.qualifiedId),
   };

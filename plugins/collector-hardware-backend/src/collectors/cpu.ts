@@ -1,7 +1,7 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
+import { Versioned } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -11,7 +11,7 @@ import {
   aggregatedAverage,
   aggregatedMinMax,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
 import {
   sshTransportPlugin,
@@ -211,21 +211,18 @@ export class CpuCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: CpuAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<CpuResult>,
+    { existing, run }: { existing: CpuAggregatedResult | undefined; run: HealthCheckRunForAggregation<CpuResult> },
   ): CpuAggregatedResult {
     const metadata = run.metadata;
 
     return {
       avgUsagePercent: mergeAverage(
-        existing?.avgUsagePercent,
-        metadata?.usagePercent,
+        { existing: existing?.avgUsagePercent, value: metadata?.usagePercent },
       ),
       maxUsagePercent: mergeMinMax(
-        existing?.maxUsagePercent,
-        metadata?.usagePercent,
+        { existing: existing?.maxUsagePercent, value: metadata?.usagePercent },
       ),
-      avgLoadAvg1m: mergeAverage(existing?.avgLoadAvg1m, metadata?.loadAvg1m),
+      avgLoadAvg1m: mergeAverage({ existing: existing?.avgLoadAvg1m, value: metadata?.loadAvg1m }),
     };
   }
 

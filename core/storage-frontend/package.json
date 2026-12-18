@@ -1,0 +1,45 @@
+{
+  "name": "@checkstack/storage-frontend",
+  "version": "0.0.1",
+  "description": "Settings > Platform > Storage: adapters, usage, moves and clean-up",
+  "author": "Checkstack contributors",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "main": "src/index.tsx",
+  "exports": {
+    ".": { "import": "./src/index.tsx" }
+  },
+  "checkstack": {
+    "type": "frontend",
+    "pluginId": "storage",
+    "engines": "^0.149.0"
+  },
+  "scripts": {
+    "pack": "checkstack-scripts plugin-pack",
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@checkstack/common": "workspace:*",
+    "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/storage-common": "workspace:*",
+    "@checkstack/ui": "workspace:*",
+    "lucide-react": "^1.91.0",
+    "react": "19.2.7",
+    "react-router": "^8.5.1"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-frontend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@testing-library/react": "^16.3.2",
+    "@types/bun": "^1.4.4",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.7.2"
+  }
+}

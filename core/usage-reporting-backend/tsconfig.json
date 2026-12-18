@@ -14,10 +14,13 @@
       "path": "../drizzle-helper"
     },
     {
-      "path": "../outbound-proxy-common"
+      "path": "../outbound-proxy-backend-api"
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../usage-reporting-backend-api"
     },
     {
       "path": "../usage-reporting-common"

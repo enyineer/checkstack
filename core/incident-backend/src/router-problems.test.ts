@@ -2,7 +2,7 @@ import { describe, expect, it, mock } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
 import type { RpcContext } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
-import type { ProblemLinkHandle } from "@checkstack/problems-backend";
+import type { ProblemLinkHandle } from "@checkstack/problems-backend-api";
 import type { ProblemSummary } from "@checkstack/problems-common";
 import { incidentAccess } from "@checkstack/incident-common";
 import { createRouter } from "./router";

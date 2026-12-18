@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { Page } from "@playwright/test";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 
 /**
@@ -11,6 +12,10 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  */
 
 const NAV_TIMEOUT = 15_000;
+
+/** A kind detail choice (a segmented control: the page's tab row is the section tabs). */
+const kindDetailTab = (page: Page, name: string) =>
+  page.getByRole("group", { name: "Kind details" }).getByRole("button", { name, exact: true });
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -46,7 +51,7 @@ test.describe("GitOps manifests advertise apiVersion v1", () => {
     await page.screenshot({ path: shotPath("gitops-kind-v1-badge.png") });
 
     // The YAML examples write v1.
-    await page.getByRole("tab", { name: "Examples" }).click();
+    await kindDetailTab(page, "Examples").click();
     await expect(page).toHaveURL(/tab=examples/);
     await expect(
       page.getByText(/apiVersion: checkstack\.io\/v1\b/).first(),

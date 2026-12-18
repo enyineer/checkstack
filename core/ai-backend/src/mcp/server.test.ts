@@ -13,7 +13,7 @@ import type { McpToolExecutor } from "./server";
 import { createProposeApplyMutator, type McpToolMutator } from "./mutator";
 import { createAiToolResolver } from "../resolver";
 import { createAiToolRegistry } from "../tool-registry";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { createProposeApplyService } from "../propose-apply/service";
 import type { AiToolCallStore } from "../propose-apply/store";
 import type { AiToolCallRow } from "../schema";
@@ -21,7 +21,7 @@ import { generateProposalNonce } from "../propose-apply/token";
 import { DOCS_INDEX, type DocsIndexEntry } from "../generated/docs-index";
 import { createGetDocTool } from "../tools/docs-tools";
 import { shapeResultForModel } from "../tool-executor";
-import { ToolValidationError } from "../propose-apply/validation-error";
+import { ToolValidationError } from "@checkstack/ai-backend-api";
 import { MAX_TOOL_RESULT_CHARS } from "../chat/result-clamp.logic";
 import { createMockRpcClient } from "@checkstack/test-utils-backend";
 
@@ -623,9 +623,10 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
       const failing: McpToolMutator = {
         apply: () =>
           Promise.reject(
-            new ToolValidationError("bad", [
-              { path: ["connectionId"], message: "Unknown connection" },
-            ]),
+            new ToolValidationError({
+              message: "bad",
+              issues: [{ path: ["connectionId"], message: "Unknown connection" }],
+            }),
           ),
       };
       const { handler } = buildHarness({

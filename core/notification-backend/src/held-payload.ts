@@ -9,8 +9,8 @@
  * `held-payload.test.ts`), so a field added to the payload type that the
  * schema does not carry (and would silently strip) is a type error.
  */
+import { type NotificationPayload } from "@checkstack/notification-backend-api";
 import { z } from "zod";
-import type { NotificationPayload } from "@checkstack/backend-api";
 
 const ImportanceSchema = z.enum(["info", "warning", "critical"]);
 
@@ -48,7 +48,9 @@ export const HeldNotificationPayloadSchema = z.object({
   alertType: z.string().optional(),
   thread: z
     .object({
-      event: z.enum(["start", "update", "resolve"]),
+      // Open: the platform may add a thread event, and a held row written by a
+      // newer release must still parse.
+      event: z.string().min(1).max(64),
       key: z.string().optional(),
       root: z
         .object({
@@ -58,6 +60,10 @@ export const HeldNotificationPayloadSchema = z.object({
         .optional(),
     })
     .optional(),
+  // A page is never held (see `decideDelivery`); accepted so the schema keeps
+  // covering every payload key.
+  urgency: z.enum(["normal", "page"]).optional(),
+  callFlowId: z.string().optional(),
   interactive: z
     .object({
       acknowledge: z

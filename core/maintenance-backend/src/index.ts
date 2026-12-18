@@ -1,17 +1,17 @@
-import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
+import { problemMuteSourceExtensionPoint } from "@checkstack/problems-backend-api";
 import { wireMaintenanceProblems, withMuteEnded } from "./problems";
-import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+import { defineDashboardWidgetSpec } from "@checkstack/dashboards-common";
 import {
   dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend-api";
 import {
-  UPCOMING_MAINTENANCE_WIDGET_ID,
   upcomingMaintenanceWidgetReader,
 } from "./dashboard-snapshot-readers";
 import {
-  CATALOG_SYSTEM_ENTITY_KIND,
   systemHubExtensionPoint,
 } from "@checkstack/catalog-backend-api";
+import { createResourceDeletedListener } from "./resource-deleted-listener";
 import { createSystemDeletedCleanup } from "./system-deleted-cleanup";
 import {
   createMaintenanceHubContributor,
@@ -34,13 +34,14 @@ import {
 } from "@checkstack/maintenance-common";
 
 import {
+  coreHooks,
   createBackendPlugin,
   coreServices,
   containsPattern,
 } from "@checkstack/backend-api";
-import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
+import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend-api";
 import { registerMaintenanceStatusWidgets } from "./status-page-widget";
-import { widgetExtensionPoint } from "@checkstack/embed-backend";
+import { widgetExtensionPoint } from "@checkstack/embed-backend-api";
 import { registerMaintenanceEmbedWidgets } from "./embed-widget";
 import { inArray, ilike } from "drizzle-orm";
 import {
@@ -50,16 +51,9 @@ import {
   triageTasksExtensionPoint,
   triageTimelineExtensionPoint,
   withTriageNotify,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 import { createMaintenanceTimelineProvider } from "./triage-timeline";
-import {
-  automationActionExtensionPoint,
-  automationArtifactTypeExtensionPoint,
-  automationOutcomeExtensionPoint,
-  automationTemplateExtensionPoint,
-  entityExtensionPoint,
-  type EntityHandle,
-} from "@checkstack/automation-backend";
+import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint, automationOutcomeExtensionPoint, automationTemplateExtensionPoint, automationTriggerExtensionPoint, entityExtensionPoint, type EntityHandle } from "@checkstack/automation-backend-api";
 import { maintenanceAutomationTemplates } from "./automation-templates";
 import { registerMaintenanceOutcomes } from "./automation-outcomes";
 import {
@@ -71,9 +65,12 @@ import {
   createMaintenanceTriageSource,
 } from "./triage-source";
 import { createRouter } from "./router";
-import { CatalogApi, catalogSystemResource } from "@checkstack/catalog-common";
+import {
+  CatalogApi,
+  catalogSystemResource,
+} from "@checkstack/catalog-common";
 import { AuthApi } from "@checkstack/auth-common";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { resolveRoute } from "@checkstack/common";
 import { createMaintenanceCache } from "./cache";
 import {
@@ -81,6 +78,7 @@ import {
   maintenanceArtifactType,
   clearedWindowsArtifactType,
   maintenanceTriggers,
+  maintenanceWindowTriggers,
 } from "./automations";
 import {
   createMaintenanceEntityRead,
@@ -89,7 +87,7 @@ import {
   type MaintenanceEntityState,
 } from "./entity";
 import { statusTransitionJob } from "./jobs";
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 import { maintenanceTourContribution } from "@checkstack/maintenance-common";
 
 // =============================================================================
@@ -110,7 +108,8 @@ export default createBackendPlugin({
     // editing and deleting need the Editor role on any attached system; a
     // maintenance attached only to private systems is hidden from a global
     // reader without a team role.
-    const maintenanceRegistration = env.registerResource(maintenanceResource, {
+    const maintenanceRegistration = env.registerResource({
+      resource: maintenanceResource,
       inherits: { parent: catalogSystemResource, kind: "operational" },
     });
     env.registerCapabilities(Object.values(maintenanceCapabilities));
@@ -140,11 +139,16 @@ export default createBackendPlugin({
         }
         // Describe this plugin's dashboard building blocks to AI agents.
         env.getExtensionPoint(dashboardBlockExtensionPoint).register({
-          widgetId: UPCOMING_MAINTENANCE_WIDGET_ID,
-          title: "Upcoming maintenance",
-          description:
-            "Scheduled maintenance windows coming up. Renders nothing when none are scheduled.",
-          defaultSize: { w: 24, h: 6 },
+          kind: "widget",
+          ...defineDashboardWidgetSpec({
+            pluginMetadata,
+            // Qualified by the helper: `maintenance.dashboard.upcoming`.
+            id: "dashboard.upcoming",
+            title: "Upcoming maintenance",
+            description:
+              "Scheduled maintenance windows coming up. Renders nothing when none are scheduled.",
+            defaultSize: { w: 24, h: 6 },
+          }),
           // ... and let a dashboard wall link show it (server-side snapshots).
           snapshot: upcomingMaintenanceWidgetReader,
         });
@@ -184,6 +188,14 @@ export default createBackendPlugin({
         artifactTypes.register(maintenanceArtifactType);
         artifactTypes.register(clearedWindowsArtifactType);
 
+        // Hook-backed window triggers (`maintenance.window_started|ended`).
+        const automationTriggers = env.getExtensionPoint(
+          automationTriggerExtensionPoint,
+        );
+        for (const trigger of maintenanceWindowTriggers) {
+          automationTriggers.register(trigger);
+        }
+
         // Make maintenance windows followable and declare the maintenance
         // alert type (the platform persists both once every plugin is ready).
         // Followers of a system or group are covered through the affected
@@ -216,7 +228,7 @@ export default createBackendPlugin({
         const signalService = withMuteEnded({
           signalService: triageSignals,
           mute: wireMaintenanceProblems({
-            problems: env.getExtensionPoint(problemsExtensionPoint),
+            muteSources: env.getExtensionPoint(problemMuteSourceExtensionPoint),
             service: maintenanceService,
           }),
           logger,
@@ -238,7 +250,7 @@ export default createBackendPlugin({
             listInProgressMaintenanceIdsForSystems: (systemIds) =>
               maintenanceService.listInProgressMaintenanceIdsForSystems(systemIds),
             statusSince: ({ maintenanceId }) =>
-              maintenanceEntityHandle.inStateSince(maintenanceId, "status"),
+              maintenanceEntityHandle.inStateSince({ id: maintenanceId, field: "status" }),
           },
         });
 
@@ -246,21 +258,21 @@ export default createBackendPlugin({
         // (e.g. Teams admin UI rendering maintenance.maintenance:<id> grants).
         maintenanceRegistration.provide({
           resolver: {
-            resolveNames: async (ids) => {
+            resolve: async ({ ids }) => {
               if (ids.length === 0) return new Map();
               const rows = await typedDb
                 .select({ id: schema.maintenances.id, title: schema.maintenances.title })
                 .from(schema.maintenances)
                 .where(inArray(schema.maintenances.id, ids));
-              return new Map(rows.map((r) => [r.id, r.title]));
+              return new Map(rows.map((r) => [r.id, { id: r.id, name: r.title }]));
             },
-            search: async (query, limit) => {
+            search: async ({ query, limit }) => {
               const rows = await typedDb
                 .select({ id: schema.maintenances.id, title: schema.maintenances.title })
                 .from(schema.maintenances)
                 .where(ilike(schema.maintenances.title, containsPattern(query)))
                 .limit(limit);
-              return rows.map((r) => ({ id: r.id, name: r.title }));
+              return { items: rows.map((r) => ({ id: r.id, name: r.title })) };
             },
           },
           links: {
@@ -288,36 +300,25 @@ export default createBackendPlugin({
           cache,
           entityHandle: maintenanceEntityHandle,
         });
-        rpc.registerRouter(router, maintenanceContract);
+        rpc.registerRouter({ router, contract: maintenanceContract });
 
         const hubSignals = relaySystemSituationChanges(signalService);
         const onAutomationWrite: AutomationWriteFollowUp = async (change) => {
           // Same invariant as the router: write -> invalidate -> signal.
           await cache.invalidateForMutation(change);
-          await hubSignals.broadcast(MAINTENANCE_UPDATED, change);
+          await hubSignals.broadcast({
+            signal: MAINTENANCE_UPDATED,
+            payload: change,
+          });
         };
 
         // A deleted catalog system leaves no dangling target on any window
-        // (the junction has no FK into the catalog schema). Same reactive
-        // tombstone hook incident-backend uses; `work-queue` = once per
-        // cluster, since the cleanup is a write.
+        // (the junction has no FK into the catalog schema). Cleaned up by the
+        // durable `catalog.system.deleted` hook, subscribed in
+        // afterPluginsReady (work-queue = once per cluster, retried).
         const onSystemDeleted = createSystemDeletedCleanup({
           service: maintenanceService,
           onWindowChanged: onAutomationWrite,
-        });
-        entity.onEntityChanged({
-          kind: CATALOG_SYSTEM_ENTITY_KIND,
-          handler: async (change) => {
-            if (change.next !== null) return; // tombstone only
-            logger.debug(
-              `Cleaning up maintenance targets for deleted system: ${change.id}`,
-            );
-            await onSystemDeleted({ systemId: change.id });
-          },
-          delivery: {
-            mode: "work-queue",
-            workerGroup: "maintenance-system-cleanup",
-          },
         });
 
         // Contribute in-progress maintenance windows to triage (Home + the AI
@@ -390,15 +391,30 @@ export default createBackendPlugin({
           maintenanceService,
           maintenanceClient,
           onAutomationWrite,
+          onSystemDeleted,
         };
       },
-      afterPluginsReady: async ({ logger, initResult }) => {
+      afterPluginsReady: async ({ logger, initResult, onHook, emitHook }) => {
         const {
           maintenanceEntityHandle,
           maintenanceService,
           maintenanceClient,
           onAutomationWrite,
+          onSystemDeleted,
         } = initResult;
+
+        // From here on every committed write announces its lifecycle event and
+        // window moments (see MaintenanceService.attachHooks).
+        maintenanceService.attachHooks({ emitHook, logger });
+
+        onHook({
+          hook: coreHooks.resourceDeleted,
+          listener: createResourceDeletedListener({ onSystemDeleted, logger }),
+          options: {
+            mode: "work-queue",
+            workerGroup: "maintenance-system-cleanup",
+          },
+        });
 
         // Register automation actions. Mutation actions mirror window state
         // through the `maintenance` entity handle (created in init) rather

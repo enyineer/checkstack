@@ -3,7 +3,8 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "getPluginSchemaName": "function"
+      "getPluginSchemaName": "function",
+      "qualifyIdsSql": "function"
     },
     "./config": {
       "BACKEND_MIGRATIONS_DIR": "const",

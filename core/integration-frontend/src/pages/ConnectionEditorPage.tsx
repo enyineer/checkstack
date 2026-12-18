@@ -1,7 +1,12 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { TestTube2 } from "lucide-react";
-import { extractErrorMessage, resolveRoute, simpleTestEnvelope } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  resolveRoute,
+  simpleTestEnvelope,
+  type ConnectionTestResult,
+} from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -122,7 +127,7 @@ export const ConnectionEditorPage: React.FC = () => {
       </PageLayout>
     );
   }
-  if (!provider?.hasConnectionSchema || !provider.connectionSchema) {
+  if (!provider?.connectionSchema) {
     return (
       <PageLayout title={title} allowed={gate.allowed}>
         <EmptyState
@@ -155,8 +160,6 @@ export const ConnectionEditorPage: React.FC = () => {
   );
 };
 
-type TestOutcome = { success: boolean; message?: string };
-
 /** The editor itself, mounted once its data is ready (so it seeds once). */
 const ConnectionEditorForm: React.FC<{
   mode: "create" | "edit";
@@ -187,7 +190,7 @@ const ConnectionEditorForm: React.FC<{
   const [fieldErrors, setFieldErrors] = useState<FieldErrorMap>({});
   const [formError, setFormError] = useState<string>();
   const [formKey, setFormKey] = useState(0);
-  const [testResult, setTestResult] = useState<TestOutcome>();
+  const [testResult, setTestResult] = useState<ConnectionTestResult>();
 
   const sections = useMemo(
     () =>
@@ -245,9 +248,9 @@ const ConnectionEditorForm: React.FC<{
 
   // Test: a draft (nothing saved) or, while a stored secret is kept, the saved connection.
   const testPlan = connectionTestPlan({ mode, value: config, keepExistingSecretFields, configDirty });
-  const onTested = (result: TestOutcome) => setTestResult(result);
+  const onTested = (result: ConnectionTestResult) => setTestResult(result);
   const onTestFailed = (error: unknown) =>
-    setTestResult({ success: false, message: extractErrorMessage(error, "Test failed") });
+    setTestResult({ ok: false, message: extractErrorMessage(error, "Test failed") });
   const testDraft = client.testProviderConnection.useGatedMutation({ onSuccess: onTested, onError: onTestFailed });
   const testSaved = client.testConnection.useGatedMutation({
     ...(connection ? { gateInput: { id: connection.id } } : {}),
@@ -378,14 +381,14 @@ const ConnectionEditorForm: React.FC<{
               to test your changes, or enter every secret again.
             </p>
           )}
-          {testResult && !testResult.success && testResult.message && (
+          {testResult && !testResult.ok && testResult.message && (
             <ResultVerdictLine
               subject="Connection test"
               className="text-xs"
               result={simpleTestEnvelope({ success: false, message: testResult.message })}
             />
           )}
-          {testResult?.success && testResult.message && (
+          {testResult?.ok && testResult.message && (
             <p className="text-xs text-muted-foreground">{testResult.message}</p>
           )}
         </EditorSection>

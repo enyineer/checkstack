@@ -16,7 +16,7 @@
  * the router / propose path, the cap at dispatch time where it fails closed).
  */
 import {
-  TARGET_DIMENSIONS,
+  selectionDimensions,
   isSubjectTarget,
   type AutomationDefinition,
   type TargetSelection,
@@ -42,9 +42,7 @@ export const TRIGGER_BEHAVIOR_FORBIDDEN_MESSAGE =
   "Only outcome triggers take a behavior. Remove behavior, or pick an outcome trigger.";
 
 function listedDimensions(selection: TargetSelection | undefined) {
-  return TARGET_DIMENSIONS.filter(
-    (dimension) => (selection?.[dimension]?.length ?? 0) > 0,
-  );
+  return selectionDimensions(selection);
 }
 
 export function collectOutcomeTriggerIssues({

@@ -1,4 +1,18 @@
 /**
+ * The version of the satellite WebSocket protocol this build speaks. Bumped
+ * ONLY for a change older peers cannot ignore (every additive, optional field
+ * keeps the version). Both sides announce theirs (`authenticate.protocolVersion`,
+ * `authenticated.protocolVersion`); a peer that omits it is a pre-versioning
+ * build and counts as {@link SATELLITE_PROTOCOL_BASELINE}. The core and the
+ * agent are deployed independently, so each tolerates a lower or higher peer
+ * version for the optional fields and refuses nothing silently.
+ */
+export const SATELLITE_PROTOCOL_VERSION = 1;
+
+/** The protocol version of a peer that announces none. */
+export const SATELLITE_PROTOCOL_BASELINE = 1;
+
+/**
  * How often satellites send heartbeats to the core (in milliseconds).
  */
 export const HEARTBEAT_INTERVAL_MS = 15_000;

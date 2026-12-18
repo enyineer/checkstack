@@ -1092,6 +1092,18 @@
       }
     },
     {
+      "id": "notification.subscriptions",
+      "path": "/settings/notifications/subscriptions",
+      "legacy": [
+        "/notification/subscriptions"
+      ],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parent": "settings.personal"
+      }
+    },
+    {
       "id": "notification.teamChannelEdit",
       "path": "/notifications/teams/:teamId/channels/:channelId",
       "legacy": [],
@@ -1112,16 +1124,67 @@
       }
     },
     {
-      "id": "notification.subscriptions",
-      "path": "/settings/notifications/subscriptions",
-      "legacy": [
-        "/notification/subscriptions"
-      ],
+      "id": "oncall.pageDetail",
+      "path": "/oncall/pages/:pageId",
+      "legacy": [],
       "chrome": "app",
-      "listed": false,
-      "placement": {
-        "parent": "settings.personal"
-      }
+      "listed": false
+    },
+    {
+      "id": "oncall.pages",
+      "path": "/oncall/pages",
+      "legacy": [],
+      "chrome": "app",
+      "listed": true
+    },
+    {
+      "id": "oncall.pagingSync",
+      "path": "/oncall/paging-sync",
+      "legacy": [],
+      "chrome": "app",
+      "listed": true
+    },
+    {
+      "id": "oncall.policies",
+      "path": "/oncall/policies",
+      "legacy": [],
+      "chrome": "app",
+      "listed": true
+    },
+    {
+      "id": "oncall.policyCreate",
+      "path": "/oncall/policies/new",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false
+    },
+    {
+      "id": "oncall.policyEdit",
+      "path": "/oncall/policies/:policyId",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false
+    },
+    {
+      "id": "oncall.scheduleCreate",
+      "path": "/oncall/schedules/new",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false
+    },
+    {
+      "id": "oncall.scheduleEdit",
+      "path": "/oncall/schedules/:scheduleId",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false
+    },
+    {
+      "id": "oncall.schedules",
+      "path": "/oncall",
+      "legacy": [],
+      "chrome": "app",
+      "listed": true
     },
     {
       "id": "outbound-proxy.settings",
@@ -1407,8 +1470,8 @@
       }
     },
     {
-      "id": "statuspage.incident",
-      "path": "/statuspage/view/:slug/incident/:id",
+      "id": "statuspage.event",
+      "path": "/statuspage/view/:slug/:kind/:id",
       "legacy": [],
       "chrome": "none",
       "listed": false,
@@ -1429,8 +1492,8 @@
       }
     },
     {
-      "id": "statuspage.maintenance",
-      "path": "/statuspage/view/:slug/maintenance/:id",
+      "id": "statuspage.page",
+      "path": "/statuspage/view/:slug",
       "legacy": [],
       "chrome": "none",
       "listed": false,
@@ -1439,13 +1502,64 @@
       }
     },
     {
-      "id": "statuspage.page",
-      "path": "/statuspage/view/:slug",
+      "id": "storage.adapter",
+      "path": "/settings/storage/adapter/:adapterId",
       "legacy": [],
-      "chrome": "none",
+      "chrome": "app",
       "listed": false,
       "placement": {
-        "exempt": "public"
+        "label": "Adapter setup",
+        "parentRoute": "storage.home"
+      }
+    },
+    {
+      "id": "storage.home",
+      "path": "/settings/storage",
+      "legacy": [],
+      "chrome": "app",
+      "listed": true,
+      "placement": {
+        "parent": "settings.platform",
+        "label": "Storage",
+        "order": 4,
+        "icon": "HardDrive",
+        "keywords": [
+          "s3",
+          "minio",
+          "bucket",
+          "blob",
+          "files",
+          "models",
+          "local folder",
+          "volume",
+          "object storage"
+        ],
+        "sections": [
+          {
+            "id": "adapters",
+            "label": "Adapters and usage",
+            "keywords": [
+              "move",
+              "migrate",
+              "clean up",
+              "gc",
+              "usage",
+              "bytes"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "storage.homeSection",
+      "path": "/settings/storage/:section",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parent": "settings.platform",
+        "label": "Storage",
+        "listed": false
       }
     },
     {
@@ -1625,6 +1739,40 @@
       "placement": {
         "parent": "settings.platform"
       }
+    },
+    {
+      "id": "voice.editFlow",
+      "path": "/settings/voice/builder/:flowId",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false
+    },
+    {
+      "id": "voice.home",
+      "path": "/settings/voice",
+      "legacy": [],
+      "chrome": "app",
+      "listed": true,
+      "placement": {
+        "parent": "settings.organization"
+      }
+    },
+    {
+      "id": "voice.homeSection",
+      "path": "/settings/voice/:section",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parent": "settings.organization"
+      }
+    },
+    {
+      "id": "voice.newFlow",
+      "path": "/settings/voice/builder/new",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   aiAccess } from "@checkstack/ai-common";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 /** One selectable answer to an {@link createAskOperatorTool} question. */
 export const AskOperatorOptionSchema = z.object({

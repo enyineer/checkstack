@@ -9,9 +9,11 @@ to add such an import, you have found a design error — invert it (see below).
 
 From most general (bottom, depended-upon) to most specific (top, depends-down):
 
-1. **Foundation**: `@checkstack/common`, `@checkstack/backend-api`,
-   `@checkstack/frontend-api`, `@checkstack/ui`, `@checkstack/tsconfig`,
-   `@checkstack/scripts`, the `*-api` / `*-utils` helpers.
+1. **Foundation** (the bottom layer, below platform and domain): exactly
+   `@checkstack/common`, `@checkstack/backend-api`, `@checkstack/frontend-api`
+   and `@checkstack/ui` (the explicit `FOUNDATION_PACKAGES` list), plus the
+   tooling packages `@checkstack/tsconfig` / `@checkstack/scripts` and the
+   `*-utils` helpers. See "Foundation layer" below.
 2. **Platform / host plugins**: the cross-cutting mechanisms other plugins plug
    INTO — e.g. `auth-*`, `automation-backend`, `ai-backend`,
    `integration-backend`, `command-backend`, `status-page-backend`. These OWN
@@ -29,6 +31,25 @@ depend on a layer **above** it. Concretely:
   `catalog-common` to resolve domain data was exactly this error.
 - A **domain** plugin depends on the **platform** (to get its extension points,
   base API, UI kit), never the reverse.
+
+## Foundation layer
+
+The four foundation packages (`@checkstack/common`, `@checkstack/backend-api`,
+`@checkstack/frontend-api`, `@checkstack/ui`) sit BELOW platform and domain
+plugins and must never import, or declare a dependency on, any domain package.
+A domain contract that is only used by one domain does not belong in the
+foundation: the health-check strategy/collector contracts used to live in
+`@checkstack/backend-api` and now live in `@checkstack/healthcheck-backend-api`
+(no re-export; import from the owning package).
+
+Guards:
+
+- `bun run check:dependency-direction` reads every `package.json`; the list is
+  `FOUNDATION_PACKAGES` and the check is `findFoundationViolations` in
+  `core/scripts/src/doctor/dependency-direction.logic.ts`.
+- `scripts/foundation-domain-free.test.ts` scans the foundation (and the host,
+  `core/backend`) SOURCES for domain imports, so a transitive import that happens
+  to resolve still fails.
 
 ## `*-common` packages are leaves
 
@@ -58,9 +79,11 @@ Reference patterns already in the tree:
 
 - `automationActionExtensionPoint` (automation-backend) — plugins contribute
   actions; automation-backend imports no capability plugin.
-- `aiToolExtensionPoint` / `aiGuidanceExtensionPoint` (ai-backend) - plugins
-  register their hand-authored AI tools and task guidance; ai-backend imports
-  no capability plugin.
+- `aiToolExtensionPoint` / `aiGuidanceExtensionPoint` /
+  `aiScriptContextExtensionPoint` (defined in `ai-backend-api`, implemented by
+  ai-backend) - plugins register their hand-authored AI tools, task guidance and
+  script contexts; ai-backend imports no capability plugin. Contract-projected
+  tools need no extension point: they come from the contract's `ai` metadata.
 - `statusWidgetTypeExtensionPoint` (status-page-backend) — owning plugins
   (healthcheck/incident/maintenance/announcement) contribute their status-page
   widgets, so `status-page-backend` imports no domain package (not
@@ -110,7 +133,7 @@ owner's contract:
   (`checkstack.type: "backend-api"`): extension points, hook definitions,
   contributor / reader interfaces and constants. It is the backend equivalent
   of `*-common`: `@checkstack/catalog-backend-api` (`systemHubExtensionPoint`,
-  `SystemHubContributor`, `catalogHooks`, `CATALOG_SYSTEM_ENTITY_KIND`),
+  `SystemHubContributor`, `CATALOG_SYSTEM_ENTITY_KIND`),
   `@checkstack/healthcheck-backend-api` (`healthCheckHooks`,
   `HEALTH_ENTITY_KIND`, `classifyHealthChange`),
   `@checkstack/dashboards-backend-api` (`dashboardBlockExtensionPoint`, the
@@ -135,6 +158,18 @@ backend/frontend) and the ESLint rules
 sharing one implementation in `scripts/eslint-rules/cross-domain-imports.mjs`).
 All read `DOMAIN_PLUGINS` / `PLATFORM_PLUGINS` from
 `core/scripts/src/doctor/dependency-direction.logic.ts`.
+
+## No platform -> domain exception: resource deletion is a foundation hook
+
+There is NO allow-list of domain packages a platform package may import. A
+platform package that stores a bare id of someone else's resource (a system, a
+group, an environment) cleans up through the generic, typed foundation hook
+`coreHooks.resourceDeleted` (`core.resource.deleted`, from
+`@checkstack/backend-api`): durable, cluster-wide, subscribed with `onHook` in
+`work-queue` mode. Its payload is `{ resourceType, ids }` (a qualified resource
+type, validated by zod). A PLATFORM consumer removes whatever it stores for the
+ids and names no owner; a DOMAIN consumer filters on the owner's exported type
+constant (`catalogResourceTypes.system` from `catalog-common`).
 
 ## Checks
 

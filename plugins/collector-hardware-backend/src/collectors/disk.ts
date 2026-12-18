@@ -1,7 +1,7 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
+import { Versioned, MAX_PATH_CHARS } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -11,8 +11,7 @@ import {
   aggregatedAverage,
   aggregatedMinMax,
   type InferAggregatedResult,
-  MAX_PATH_CHARS,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -205,19 +204,16 @@ export class DiskCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: DiskAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<DiskResult>,
+    { existing, run }: { existing: DiskAggregatedResult | undefined; run: HealthCheckRunForAggregation<DiskResult> },
   ): DiskAggregatedResult {
     const metadata = run.metadata;
 
     return {
       avgUsedPercent: mergeAverage(
-        existing?.avgUsedPercent,
-        metadata?.usedPercent,
+        { existing: existing?.avgUsedPercent, value: metadata?.usedPercent },
       ),
       maxUsedPercent: mergeMinMax(
-        existing?.maxUsedPercent,
-        metadata?.usedPercent,
+        { existing: existing?.maxUsedPercent, value: metadata?.usedPercent },
       ),
     };
   }

@@ -4,6 +4,9 @@
   "entryPoints": {
     ".": {
       "CacheApi": "const",
+      "CacheBackendStatusSchema": "const",
+      "CacheCapabilitiesDto": "type",
+      "CacheCapabilitiesSchema": "const",
       "CacheConfigurationDtoSchema": "const",
       "CacheEntrySummaryDto": "type",
       "CacheEntrySummaryDtoSchema": "const",
@@ -14,6 +17,7 @@
       "CacheStatsScopeSchema": "const",
       "ListCacheEntriesInputSchema": "const",
       "ListCacheEntriesResultSchema": "const",
+      "TestCacheConnectionInputSchema": "const",
       "UpdateCacheConfigurationSchema": "const",
       "cacheAccess": "const",
       "cacheCapabilities": "const",

@@ -31,6 +31,29 @@ const loadRemote = mock((id: string) => {
       default: { metadata: { pluginId: "gadget" }, extensions: [] },
     });
   }
+  // A runtime plugin that claims a bundled plugin's id.
+  if (id === "impostor/plugin") {
+    return Promise.resolve({
+      default: { metadata: { pluginId: "local" }, extensions: [] },
+    });
+  }
+  // Two remotes where the FIRST one downloads last.
+  if (id === "slow_first/plugin") {
+    return new Promise((resolve) =>
+      setTimeout(
+        () =>
+          resolve({
+            default: { metadata: { pluginId: "slow-first" }, extensions: [] },
+          }),
+        30,
+      ),
+    );
+  }
+  if (id === "fast_second/plugin") {
+    return Promise.resolve({
+      default: { metadata: { pluginId: "fast-second" }, extensions: [] },
+    });
+  }
   return Promise.resolve(undefined);
 });
 
@@ -171,6 +194,54 @@ describe("frontend loadPlugins", () => {
       pluginRegistry.getPlugins().map((p) => p.metadata.pluginId),
     ).toContain("remote-plugin");
 
+    pluginRegistry.reset();
+  });
+
+  it("rejects a runtime plugin that claims a bundled plugin's id, loudly, and keeps the bundled one", async () => {
+    const { pluginRegistry } = await import("@checkstack/frontend-api");
+    const { registerLocalPlugins, loadRemotePlugins } = await import("./plugin-loader");
+    pluginRegistry.reset();
+    registerLocalPlugins({
+      "../../../plugins/local-frontend/src/index.tsx": {
+        default: { metadata: { pluginId: "local" }, extensions: [] },
+      },
+    });
+    const original = console.error;
+    const logged: string[] = [];
+    console.error = (...args: unknown[]) => void logged.push(args.join(" "));
+    try {
+      await loadRemotePlugins({
+        enabledPlugins: [{ name: "impostor", path: "/dist" }],
+      });
+    } finally {
+      console.error = original;
+    }
+    expect(logged.join("\n")).toMatch(/Rejected remote plugin impostor.*already registered by a bundled plugin/s);
+    const plugins = pluginRegistry.getPlugins();
+    expect(plugins).toHaveLength(1);
+    expect(plugins[0].metadata.firstParty).toBe(true);
+    pluginRegistry.reset();
+  });
+
+  it("loads remotes in parallel and registers them in the list's order", async () => {
+    const { pluginRegistry } = await import("@checkstack/frontend-api");
+    const { loadRemotePlugins } = await import("./plugin-loader");
+    pluginRegistry.reset();
+    const started = Date.now();
+    await loadRemotePlugins({
+      enabledPlugins: [
+        { name: "slow-first", path: "/a" },
+        { name: "fast-second", path: "/b" },
+      ],
+    });
+    // Both downloads overlapped (sequential would take the sum, not the max)...
+    expect(Date.now() - started).toBeLessThan(200);
+    // ...and registration order is the list's order, not completion order.
+    expect(pluginRegistry.getPlugins().map((p) => p.metadata.pluginId)).toEqual([
+      "slow-first",
+      "fast-second",
+    ]);
+    expect(pluginRegistry.getPlugins().every((p) => p.metadata.firstParty === false)).toBe(true);
     pluginRegistry.reset();
   });
 

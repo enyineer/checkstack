@@ -6,8 +6,6 @@ import {
   defineHeadless,
   defineMetadataExtension,
   extensionScope,
-  TOUR_CHAPTERS_SLOT_ID,
-  type Extension,
 } from "./plugin";
 import { pluginRegistry } from "./plugin-registry";
 import { getMentionProvider } from "./mentions";
@@ -64,7 +62,7 @@ describe("branded extensions", () => {
     const load = async () => ({ default: Noop });
     const ext = defineDashboardWidget({
       id: "a.widget",
-      priority: 5,
+      order: 5,
       title: "Widget",
       description: "A widget",
       defaultSize: { w: 6, h: 4 },
@@ -73,7 +71,7 @@ describe("branded extensions", () => {
     expect(ext.slot.id).toBe(DashboardSlot.id);
     expect(ext.load).toBe(load);
     expect(ext.metadata).toMatchObject({
-      priority: 5,
+      order: 5,
       title: "Widget",
       description: "A widget",
       defaultSize: { w: 6, h: 4 },
@@ -125,24 +123,16 @@ describe("createFrontendPlugin", () => {
   beforeEach(() => pluginRegistry.reset());
   afterEach(() => pluginRegistry.reset());
 
-  it("turns `tour` into the <pluginId>.tour extension and keeps `apis` optional", () => {
-    const contribution = { chapters: [], steps: [], exempt: [] };
-    const stepDone = { "demo.start/one": () => true };
+  it("keeps `apis` optional and carries no field for specific platform plugins", () => {
     const plugin = createFrontendPlugin({
       metadata: { pluginId: "demo" },
       extensions: [defineHeadless({ id: "demo.sync", component: Noop })],
-      tour: { contribution, stepDone },
     });
     expect(plugin.apis).toBeUndefined();
-    expect((plugin as { tour?: unknown }).tour).toBeUndefined();
-    expect(plugin.extensions?.map((e) => e.id)).toEqual(["demo.sync", "demo.tour"]);
-    const tourExt = plugin.extensions?.at(-1) as Extension;
-    expect(tourExt.slot.id).toBe(TOUR_CHAPTERS_SLOT_ID);
-    expect(tourExt.metadata).toEqual({ contribution, stepDone });
-    expect(tourExt.component).toBeUndefined();
+    expect(plugin.extensions?.map((e) => e.id)).toEqual(["demo.sync"]);
   });
 
-  it("returns a plugin without a tour untouched", () => {
+  it("returns the plugin as declared", () => {
     const plugin = createFrontendPlugin({ metadata: { pluginId: "plain" } });
     expect(plugin.extensions).toBeUndefined();
   });
@@ -159,5 +149,54 @@ describe("createFrontendPlugin", () => {
     expect(getMentionProvider({ type: "demo.thing" })?.toRoute({ id: "7" })).toBe(
       "/things/7",
     );
+  });
+});
+
+describe("optional slot metadata", () => {
+  interface TabMeta {
+    label: string;
+    order?: number;
+  }
+  interface HintMeta {
+    order?: number;
+    badge?: string;
+  }
+  const RequiredSlot = createSlot<undefined, TabMeta>("test.required-meta");
+  const OptionalSlot = createSlot<undefined, HintMeta>("test.optional-meta");
+  const DefaultSlot = createSlot("test.default-meta");
+  const NoneSlot = createSlot<undefined, undefined>("test.no-meta");
+
+  it("requires metadata when a field is required and lets a filler omit it when every field is optional", () => {
+    // @ts-expect-error `label` is required, so metadata is required
+    createSlotExtension(RequiredSlot, { id: "a.required", component: Noop });
+    expect(
+      createSlotExtension(RequiredSlot, {
+        id: "a.required",
+        metadata: { label: "Tab" },
+        component: Noop,
+      }).metadata,
+    ).toEqual({ label: "Tab" });
+
+    // Every field optional: no metadata needed, and optional fields can be added
+    // to the slot later without breaking this filler.
+    expect(createSlotExtension(OptionalSlot, { id: "a.optional", component: Noop }).metadata).toBeUndefined();
+    expect(
+      createSlotExtension(OptionalSlot, {
+        id: "a.optional2",
+        metadata: { order: 3 },
+        component: Noop,
+      }).metadata,
+    ).toEqual({ order: 3 });
+
+    // The `createSlot` default is the shared ordering vocabulary.
+    createSlotExtension(DefaultSlot, { id: "a.default", component: Noop });
+    createSlotExtension(DefaultSlot, { id: "a.default2", metadata: { order: 1 }, component: Noop });
+    // @ts-expect-error `priority` is not part of the ordering vocabulary
+    createSlotExtension(DefaultSlot, { id: "a.default3", metadata: { priority: 1 }, component: Noop });
+
+    // A slot that declares `undefined` metadata forbids it.
+    createSlotExtension(NoneSlot, { id: "a.none", component: Noop });
+    // @ts-expect-error this slot takes no metadata
+    createSlotExtension(NoneSlot, { id: "a.none2", metadata: { order: 1 }, component: Noop });
   });
 });

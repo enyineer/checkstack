@@ -13,7 +13,7 @@ import {
   type AiProposalPreview,
   type AiFieldDiff,
 } from "@checkstack/ai-common";
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { describeOutcomes, triggerTargetDiff } from "./outcome-summary";
 
 /** Output returned once a human applies the update (the updated automation). */

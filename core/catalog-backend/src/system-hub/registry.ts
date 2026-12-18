@@ -1,4 +1,7 @@
-import type { ExtensionPointFactory } from "@checkstack/backend-api";
+import {
+  createOwnedRegistry,
+  type ExtensionPointFactory,
+} from "@checkstack/backend-api";
 import type {
   SystemHubContributor,
   SystemHubExtensionPoint,
@@ -21,21 +24,35 @@ export interface SystemHubRegistry {
 }
 
 export function createSystemHubRegistry(): SystemHubRegistry {
-  const contributors = new Map<string, RegisteredSystemHubContributor>();
+  // The source id surfaces in `coverage` and in activity item ids and is not
+  // persisted. It is verified against the contributing plugin (its id, or
+  // `<pluginId>.<suffix>`), so a plugin cannot squat another's source. A
+  // duplicate throws, naming both plugins; a source leaves on uninstall.
+  const contributors = createOwnedRegistry<SystemHubContributor>({
+    name: "catalog.systemHub",
+    idMode: "global",
+    idOf: (contributor) => contributor.sourceId,
+    validate: ({ id, owner }) => {
+      if (id !== owner.pluginId && !id.startsWith(`${owner.pluginId}.`)) {
+        throw new Error(
+          `catalog.systemHub: plugin '${owner.pluginId}' registered source "${id}"; a source id must be "${owner.pluginId}" or start with "${owner.pluginId}.".`,
+        );
+      }
+    },
+  });
   return {
     extensionPoint: ({ plugin }) => ({
       register(contributor: SystemHubContributor) {
-        if (contributors.has(contributor.sourceId)) {
-          throw new Error(
-            `System hub source "${contributor.sourceId}" is already contributed (by ${contributors.get(contributor.sourceId)?.pluginId}); plugin ${plugin.pluginId} tried again`,
-          );
-        }
-        contributors.set(contributor.sourceId, {
-          contributor,
-          pluginId: plugin.pluginId,
+        contributors.register({
+          owner: { pluginId: plugin.pluginId },
+          definition: contributor,
         });
       },
     }),
-    list: () => [...contributors.values()],
+    list: () =>
+      contributors.entries().map((entry) => ({
+        contributor: entry.definition,
+        pluginId: entry.ownerPluginId,
+      })),
   };
 }

@@ -1,4 +1,4 @@
-import type { AiGuidanceSection } from "@checkstack/ai-backend";
+import type { AiGuidanceSection } from "@checkstack/ai-backend-api";
 
 /**
  * How to look into and tune anomaly detection well. Contributed through

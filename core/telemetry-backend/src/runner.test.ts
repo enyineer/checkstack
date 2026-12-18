@@ -4,13 +4,8 @@ import { z } from "zod";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import { createPullRunner, truncateError, type PullRunRow, type PullRunStore } from "./runner";
 import type { SourceSecretStore } from "./secrets";
-import {
-  defineTelemetrySourceType,
-  type RegisteredTelemetrySourceType,
-  type TelemetryPullContext,
-  type TelemetrySinkRegistry,
-  type TelemetrySourceRegistry,
-} from "./extension-points";
+import { type RegisteredTelemetrySourceType, type TelemetrySinkRegistry, type TelemetrySourceRegistry } from "./extension-points";
+import { defineTelemetrySourceType, type TelemetryPullContext } from "@checkstack/telemetry-backend-api";
 
 const passthroughSecrets: SourceSecretStore = {
   apply: async () => {},
@@ -81,6 +76,7 @@ function registryFor(
   };
   return {
     register: () => {},
+    onRemoved: () => {},
     get: (id) => (id === "p.poller" ? type : undefined),
     list: () => [type],
   };

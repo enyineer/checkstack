@@ -26,7 +26,9 @@ describe("ScriptHealthCheckStrategy", () => {
   describe("createClient", () => {
     it("should return a connected client", async () => {
       const strategy = new ScriptHealthCheckStrategy(createMockExecutor());
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({
+        config: { timeout: 5000 },
+      });
 
       expect(connectedClient.client).toBeDefined();
       expect(connectedClient.client.exec).toBeDefined();
@@ -35,7 +37,9 @@ describe("ScriptHealthCheckStrategy", () => {
 
     it("should allow closing the client", async () => {
       const strategy = new ScriptHealthCheckStrategy(createMockExecutor());
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({
+        config: { timeout: 5000 },
+      });
 
       expect(() => connectedClient.close()).not.toThrow();
     });
@@ -46,7 +50,9 @@ describe("ScriptHealthCheckStrategy", () => {
       const strategy = new ScriptHealthCheckStrategy(
         createMockExecutor({ exitCode: 0, stdout: "OK" }),
       );
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({
+        config: { timeout: 5000 },
+      });
 
       const result = await connectedClient.client.exec({
         script: "true",
@@ -63,7 +69,9 @@ describe("ScriptHealthCheckStrategy", () => {
       const strategy = new ScriptHealthCheckStrategy(
         createMockExecutor({ exitCode: 1, stderr: "Error" }),
       );
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({
+        config: { timeout: 5000 },
+      });
 
       const result = await connectedClient.client.exec({
         script: "false",
@@ -79,7 +87,9 @@ describe("ScriptHealthCheckStrategy", () => {
       const strategy = new ScriptHealthCheckStrategy(
         createMockExecutor({ timedOut: true, exitCode: -1 }),
       );
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({
+        config: { timeout: 5000 },
+      });
 
       const result = await connectedClient.client.exec({
         script: "sleep 60",
@@ -95,7 +105,9 @@ describe("ScriptHealthCheckStrategy", () => {
       const strategy = new ScriptHealthCheckStrategy(
         createMockExecutor({ error: new Error("Command not found") }),
       );
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({
+        config: { timeout: 5000 },
+      });
 
       const result = await connectedClient.client.exec({
         script: "no-such-binary-anywhere",
@@ -110,7 +122,9 @@ describe("ScriptHealthCheckStrategy", () => {
     it("should pass script, cwd and env through to executor", async () => {
       const mockExecutor = createMockExecutor({ exitCode: 0 });
       const strategy = new ScriptHealthCheckStrategy(mockExecutor);
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({
+        config: { timeout: 5000 },
+      });
 
       await connectedClient.client.exec({
         script: "./check.sh --verbose --env=prod",
@@ -199,8 +213,11 @@ describe("ScriptHealthCheckStrategy", () => {
         }),
       ];
 
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       // Strategy-level execution time is the run's wall-clock latency.
       expect(aggregated.avgExecutionTime.avg).toBe(125);
@@ -214,25 +231,25 @@ describe("ScriptHealthCheckStrategy", () => {
       // aggregate tiles read 0% / 0ms. Feed 25 transport-successful runs (all
       // with real latency) exactly as the raw-tier aggregation does.
       const strategy = new ScriptHealthCheckStrategy();
-      let aggregated = strategy.mergeResult(
-        undefined,
-        storedRun({
+      let aggregated = strategy.mergeResult({
+        existing: undefined,
+        run: storedRun({
           status: "healthy",
           latencyMs: 34,
           executionTimeMs: 34,
           success: true,
         }),
-      );
+      });
       for (let i = 0; i < 24; i++) {
-        aggregated = strategy.mergeResult(
-          aggregated,
-          storedRun({
+        aggregated = strategy.mergeResult({
+          existing: aggregated,
+          run: storedRun({
             status: "healthy",
             latencyMs: 34,
             executionTimeMs: 34,
             success: true,
           }),
-        );
+        });
       }
 
       expect(aggregated.successRate.rate).toBe(100);
@@ -250,9 +267,9 @@ describe("ScriptHealthCheckStrategy", () => {
       let aggregated: ReturnType<typeof strategy.mergeResult> | undefined;
       for (let i = 0; i < 25; i++) {
         const failsAssertion = i < 13;
-        aggregated = strategy.mergeResult(
-          aggregated,
-          storedRun({
+        aggregated = strategy.mergeResult({
+          existing: aggregated,
+          run: storedRun({
             status: failsAssertion ? "unhealthy" : "healthy",
             latencyMs: 34,
             executionTimeMs: 34,
@@ -261,7 +278,7 @@ describe("ScriptHealthCheckStrategy", () => {
             success: true,
             assertionFailed: failsAssertion ? "exitCode equals 0" : undefined,
           }),
-        );
+        });
       }
 
       expect(aggregated?.successRate.rate).toBe(100);
@@ -288,8 +305,11 @@ describe("ScriptHealthCheckStrategy", () => {
         }),
       ];
 
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.successRate.rate).toBe(50);
       expect(aggregated.errorCount.count).toBe(1);
@@ -300,9 +320,9 @@ describe("ScriptHealthCheckStrategy", () => {
       const strategy = new ScriptHealthCheckStrategy();
       // Both collectors set `error` on timeout; assert timeout is a transport
       // failure even if only the `timedOut` flag were present.
-      const aggregated = strategy.mergeResult(
-        undefined,
-        storedRun({
+      const aggregated = strategy.mergeResult({
+        existing: undefined,
+        run: storedRun({
           status: "unhealthy",
           latencyMs: 1000,
           executionTimeMs: 1000,
@@ -310,7 +330,7 @@ describe("ScriptHealthCheckStrategy", () => {
           timedOut: true,
           collectorError: "Script execution timed out",
         }),
-      );
+      });
 
       expect(aggregated.successRate.rate).toBe(0);
       expect(aggregated.errorCount.count).toBe(1);

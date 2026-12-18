@@ -30,7 +30,7 @@ Reach for the escape hatch (`declareNonReactiveState`) only for data that looks 
 - `bookkeeping` - internal operational data: cursors, caches, heartbeat timestamps (e.g. `satellites.lastHeartbeatAt`, the dependency propagation cursor).
 
 ```ts
-import { entityExtensionPoint } from "@checkstack/automation-backend";
+import { entityExtensionPoint } from "@checkstack/automation-backend-api";
 
 const entity = env.getExtensionPoint(entityExtensionPoint);
 entity.declareNonReactiveState({
@@ -54,7 +54,7 @@ import {
   defineEntityType,
   entityExtensionPoint,
   type EntityHandle,
-} from "@checkstack/automation-backend";
+} from "@checkstack/automation-backend-api";
 
 export const INCIDENT_ENTITY_KIND = entityKind("incident");
 
@@ -111,8 +111,8 @@ interface EntityHandle<TState extends Record<string, unknown>> {
   }): Promise<void>;
   get(id: string): Promise<TState | undefined>;
   getMany(ids: ReadonlyArray<string>): Promise<Record<string, TState>>;
-  inStateSince(id: string, field: keyof TState & string): Promise<Date | null>;
-  inStateForMs(id: string, field: keyof TState & string): Promise<number>;
+  inStateSince(args: { id: string; field: keyof TState & string }): Promise<Date | null>;
+  inStateForMs(args: { id: string; field: keyof TState & string }): Promise<number>;
   transitionCount(args: { id: string; field: keyof TState & string; windowMs: number }): Promise<number>;
 }
 ```
@@ -155,7 +155,7 @@ The per-system `health` aggregate is the canonical example. It has no domain tab
 
 ```ts
 import { z } from "zod";
-import { entityExtensionPoint, type EntityRead } from "@checkstack/automation-backend";
+import { entityExtensionPoint, type EntityRead } from "@checkstack/automation-backend-api";
 
 const HealthEntityStateSchema = z.object({
   status: HealthCheckStatusSchema,
@@ -270,7 +270,7 @@ The rule, the guard, and the test:
 To react to ANOTHER domain's entity changes, use `onEntityChanged` from the same extension point. The internal `ENTITY_CHANGED` hook is deliberately unexported, so `defineEntity` stays the only typed path that emits a change and `onEntityChanged` is the typed, validated path that consumes one. The handler receives the validated `{ kind, id, prev, next, delta, changedFields, actor, occurredAt }`.
 
 ```ts
-import { entityExtensionPoint } from "@checkstack/automation-backend";
+import { entityExtensionPoint } from "@checkstack/automation-backend-api";
 import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend-api";
 
 const entity = env.getExtensionPoint(entityExtensionPoint);
@@ -288,18 +288,18 @@ entity.onEntityChanged({
 
 ### Cleaning up when a catalog system is deleted
 
-A system id is stored as bare text by every plugin that references it (a plugin cannot take a foreign key into the catalog's Postgres schema), so deleting a system cascades into nothing on its own. Each plugin that persists a system id MUST subscribe to the `catalog-system` tombstone, in `work-queue` mode, and remove its own records. Platform plugins (`ai`, `status-page`, `problems`, `triage`) may not import the catalog, so they define a `provideSystemDeletions` contract of their own and the catalog contributes the deletions to it (the dependency points from the catalog to the platform, never the other way).
+A system id is stored as bare text by every plugin that references it (a plugin cannot take a foreign key into the catalog's Postgres schema), so deleting a system cascades into nothing on its own. Each plugin that persists a system id MUST subscribe to the durable, typed `core.resource.deleted` hook (`coreHooks.resourceDeleted` from `@checkstack/backend-api`, payload `{ resourceType, ids }`) in `work-queue` mode, and remove its own records. The catalog emits it for a deleted system (`catalog.system`), group (`catalog.group`) and environment (`catalog.environment`); a domain consumer filters on `catalogResourceTypes` from `catalog-common`, a platform consumer removes whatever it stores for the ids and imports no catalog package. The catalog emits them from its single write service (`createCatalogWriteService`), after the delete committed and only for rows that existed, so every deletion path (admin API, GitOps, automation) is covered and each delete announces once, and a subscription made with `onHook` is unsubscribed when your plugin is uninstalled. The older domain plugins still react to the `catalog-system` tombstone directly with `onEntityChanged`, which is equivalent.
 
 | Plugin | What it removes when the system is deleted |
 | --- | --- |
 | incident | the system from the incident's targets (the incident stays) |
-| maintenance | the system from the window's targets (the window stays) |
+| maintenance | via `coreHooks.resourceDeleted`: the system from the window's targets (the window stays) |
 | dependency, slo, healthcheck, dashboards | their edges, objectives, assignments and system dashboards |
 | logstream, metricstream, tracestream | the stream-to-system links |
 | anomaly | anomalies, baselines, per-assignment overrides and notification mutes |
-| problems, triage | via the catalog-contributed subscriptions: problems, acknowledgements and snoozes |
-| ai | via `aiSystemScopeExtensionPoint.provideSystemDeletions`: the system-scoped memories of the system (a memory has one system, so the whole row goes) |
-| status-page | via `statusPageSystemDeletionExtensionPoint.provideSystemDeletions`: the id leaves every email subscriber's system filter, and a subscriber whose filter named only that system is removed (see [Anonymous email subscriptions](/checkstack/developer-guide/architecture/status-pages/)) |
+| problems, triage | via `coreHooks.resourceDeleted`: problems, acknowledgements and snoozes |
+| ai | via `coreHooks.resourceDeleted`: the system-scoped memories of the system (a memory has one system, so the whole row goes) |
+| status-page | via `coreHooks.resourceDeleted`: the id leaves every email subscriber's system filter, and a subscriber whose filter named only that system is removed (see [Anonymous email subscriptions](/checkstack/developer-guide/architecture/status-pages/)) |
 
 `scripts/system-deleted-cleanup.test.ts` enumerates every backend schema with a `system_id` column and fails when a plugin is neither handled nor exempt with a written reason, so a new plugin cannot forget the cleanup. Each plugin that adds the cleanup also ships a forward-only migration that removes the references accumulated before it existed (guarded by `to_regclass` on the catalog table, so it is a no-op without it).
 
@@ -326,7 +326,7 @@ import {
   defineEntityType,
   entityExtensionPoint,
   type EntityChangeOf,
-} from "@checkstack/automation-backend";
+} from "@checkstack/automation-backend-api";
 
 export const incidentEntity = defineEntityType({
   kind: INCIDENT_ENTITY_KIND, // a branded EntityKind: entityKind("incident")

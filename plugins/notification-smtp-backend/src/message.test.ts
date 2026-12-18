@@ -1,3 +1,4 @@
+import { type NotificationDigest } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
 import {
   buildEmailMessage,
@@ -80,7 +81,6 @@ import {
   buildThreadHeaders,
   generateMessageId,
 } from "./message";
-import type { NotificationDigest } from "@checkstack/backend-api";
 
 const digestBase = (over: Partial<NotificationDigest> = {}): NotificationDigest => ({
   reason: "hourly",

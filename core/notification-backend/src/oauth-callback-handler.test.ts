@@ -1,10 +1,6 @@
+import { type NotificationStrategyRegistry, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
-import {
-  signOAuthState,
-  type ConfigService,
-  type NotificationStrategyRegistry,
-  type RegisteredNotificationStrategy,
-} from "@checkstack/backend-api";
+import { signOAuthState, type ConfigService } from "@checkstack/backend-api";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import {
   createOAuthCallbackHandler,
@@ -37,17 +33,18 @@ function makeRegistry(): NotificationStrategyRegistry {
     ownerPluginId: "test-plugin",
     config: { schema: {}, version: 1 },
     oauth: {
-      clientId: () => "cid",
-      clientSecret: () => "cs",
-      tokenUrl: () => "https://provider.example/token",
-      authorizationUrl: () => "https://provider.example/authorize",
+      client: () => ({ clientId: "cid", clientSecret: "cs" }),
+      endpoints: () => ({
+        tokenUrl: "https://provider.example/token",
+        authorizationUrl: "https://provider.example/authorize",
+      }),
       scopes: ["x"],
-      extractExternalId: () => "ext-1",
+      parseTokenResponse: () => ({ externalId: "ext-1" }),
     },
   } as unknown as RegisteredNotificationStrategy;
   return {
-    register: mock(() => {}),
-    getStrategy: (id: string) => (id === STRATEGY ? strategy : undefined),
+    forPlugin: () => ({ register: mock(() => {}) }),
+    getStrategy: ({ qualifiedId: id }: { qualifiedId: string }) => (id === STRATEGY ? strategy : undefined),
     getStrategies: () => [strategy],
     getStrategiesForUser: () => [strategy],
   } as unknown as NotificationStrategyRegistry;

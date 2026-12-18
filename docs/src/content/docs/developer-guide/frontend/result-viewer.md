@@ -168,7 +168,7 @@ import { ResultViewerSlot } from "@checkstack/healthcheck-common";
 
 ext.slot(ResultViewerSlot, {
   id: "my-plugin.better-sql-grid",
-  metadata: { viewerKind: "sqlResultGrid", rank: 1 },
+  metadata: { viewerKind: "sqlResultGrid", precedence: 1 },
   load: () => import("./BetterSqlGrid"),
 });
 ```

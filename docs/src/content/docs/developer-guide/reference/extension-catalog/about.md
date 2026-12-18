@@ -7,19 +7,20 @@ Slots and extension points owned by `@checkstack/about-common`. This page is gen
 
 ## Frontend slots
 
-### `plugin.about.sections`
+### `about.sections`
 
 Render slot for the platform "About Checkstack" page.
 
 - Export: `AboutSectionsSlot` from `@checkstack/about-common`
 - Defined in: `core/about-common/src/slots.ts`
 - Context: `undefined`
-- Metadata: `{ priority?: number }`
+- Metadata: `SlotOrdering`
 
-Metadata:
+Metadata (`SlotOrdering`):
 
 ```ts
-priority?: number;
+/** Position among the slot's fillers (lower first, default `0`). */
+order?: number;
 ```
 
 Usage:
@@ -32,6 +33,6 @@ import { AboutSectionsSlot } from "@checkstack/about-common";
 createSlotExtension(AboutSectionsSlot, {
   id: "<your-plugin>.<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* { priority?: number } */ },
+  metadata: { /* SlotOrdering */ },
 });
 ```

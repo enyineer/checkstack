@@ -11,6 +11,9 @@ import {
   isSubjectTarget,
   subjectAvailableFor,
   type TriggerSubjectProvision,
+  selectionIds,
+  selectionDimensions,
+  isBuiltinTargetDimension,
 } from "@checkstack/automation-common";
 import type {
   ActionInput,
@@ -23,6 +26,7 @@ import type {
   Target,
   TargetDimension,
   TargetSelection,
+  BuiltinTargetDimension,
   Trigger,
   TriggerBehavior,
   TriggerInfo,
@@ -30,12 +34,28 @@ import type {
 } from "@checkstack/automation-common";
 
 /** Every target dimension, in display order (mirrors `TARGET_DIMENSIONS`). */
-export const TARGET_DIMENSION_ORDER: readonly TargetDimension[] = [
+export const TARGET_DIMENSION_ORDER: readonly BuiltinTargetDimension[] = [
   "systems",
   "groups",
   "environments",
   "teams",
 ];
+
+/**
+ * The display meta of a dimension: the built-in table, or a neutral fallback
+ * for a plugin-contributed dimension (its label comes from the backend).
+ */
+export function dimensionMetaOf(dimension: string): TargetDimensionMeta {
+  return (
+    (TARGET_DIMENSION_META as Record<string, TargetDimensionMeta | undefined>)[dimension] ?? {
+      label: dimension,
+      heading: dimension,
+      singular: "item",
+      plural: "items",
+      searchPlaceholder: `Search ${dimension}`,
+    }
+  );
+}
 
 export interface TargetDimensionMeta {
   /** Tab label. */
@@ -47,7 +67,7 @@ export interface TargetDimensionMeta {
   searchPlaceholder: string;
 }
 
-export const TARGET_DIMENSION_META: Record<TargetDimension, TargetDimensionMeta> = {
+export const TARGET_DIMENSION_META: Record<BuiltinTargetDimension, TargetDimensionMeta> = {
   systems: {
     label: "Systems",
     heading: "Systems",
@@ -148,12 +168,11 @@ export function behaviorOptions(outcome: TriggerOutcomeInfo | undefined): Behavi
 /**
  * What one member of a target is called in the editor's wording. Targets
  * select systems (an instance may be a system's environment slice), so the
- * noun is "system"; the entity kind only shows through for kinds that are
- * clearly not about a system's state (incidents).
+ * default noun is "system"; an outcome whose instances are something else
+ * declares its own `noun` (the incident outcomes say "incident").
  */
 export function entityNoun(outcome: TriggerOutcomeInfo | undefined): string {
-  const kind = outcome?.entityKind ?? "";
-  return kind.includes("incident") ? "incident" : "system";
+  return outcome?.noun ?? "system";
 }
 
 export const MATCH_OPTIONS: ReadonlyArray<{ value: ConditionMatch; label: string; description: string }> = [
@@ -171,7 +190,24 @@ export function idsOf({
   selection: TargetSelection | undefined;
   dimension: TargetDimension;
 }): string[] {
-  return selection?.[dimension] ?? [];
+  return selectionIds({ selection, dimension });
+}
+
+/**
+ * A copy of a selection with one dimension's ids replaced: a built-in
+ * dimension lives under its own key, a contributed one under `extra`.
+ */
+function withDimensionIds<T extends TargetSelection>({
+  selection,
+  dimension,
+  ids,
+}: {
+  selection: T;
+  dimension: TargetDimension;
+  ids: string[];
+}): T {
+  if (isBuiltinTargetDimension(dimension)) return { ...selection, [dimension]: ids };
+  return { ...selection, extra: { ...selection.extra, [dimension]: ids } };
 }
 
 /** The ids of one dimension in the include part or in `exclude`. */
@@ -194,6 +230,10 @@ function cleanSelection(selection: TargetSelection): TargetSelection | undefined
     const ids = selection[dimension];
     if (ids && ids.length > 0) next[dimension] = ids;
   }
+  const extra = Object.fromEntries(
+    Object.entries(selection.extra ?? {}).filter(([, ids]) => ids.length > 0),
+  );
+  if (Object.keys(extra).length > 0) next.extra = extra;
   return Object.keys(next).length > 0 ? next : undefined;
 }
 
@@ -215,7 +255,7 @@ export function normalizeTarget(target: Target | undefined): Target | undefined 
 }
 
 /** Dimensions "This run's system" replaces (environments stay a scope). */
-const SUBJECT_REPLACES: readonly TargetDimension[] = ["systems", "groups", "teams"];
+const SUBJECT_REPLACES: readonly BuiltinTargetDimension[] = ["systems", "groups", "teams"];
 
 /**
  * Switch "This run's system" on or off. On, it replaces picked systems,
@@ -258,23 +298,26 @@ export function toggleTargetId({
   if (mode === "include") {
     // Picking systems, groups or teams replaces "This run's system".
     const { subject: _subject, ...rest } = base;
-    const keepSubject = !SUBJECT_REPLACES.includes(dimension) || nextIds.length === 0;
-    return normalizeTarget({ ...(keepSubject ? base : rest), [dimension]: nextIds });
+    const keepSubject = !(SUBJECT_REPLACES as readonly string[]).includes(dimension) || nextIds.length === 0;
+    return normalizeTarget({
+      ...withDimensionIds({ selection: keepSubject ? base : rest, dimension, ids: nextIds }),
+    });
   }
   return normalizeTarget({
     ...base,
-    exclude: { ...base.exclude, [dimension]: nextIds },
+    exclude: withDimensionIds({ selection: base.exclude ?? {}, dimension, ids: nextIds }),
   });
 }
 
 /** Dimensions a target uses, in the include part or in `exclude`. */
 export function usedDimensions(target: Target | undefined): TargetDimension[] {
   if (!target) return [];
-  return TARGET_DIMENSION_ORDER.filter(
-    (dimension) =>
-      (target[dimension]?.length ?? 0) > 0 ||
-      (target.exclude?.[dimension]?.length ?? 0) > 0,
-  );
+  return [
+    ...new Set([
+      ...selectionDimensions(target),
+      ...selectionDimensions(target.exclude),
+    ]),
+  ];
 }
 
 /** True when every dimension the target uses is one the outcome supports. */
@@ -319,7 +362,7 @@ export type TargetNameLookup = (input: {
 }) => string | undefined;
 
 function countPhrase({ count, dimension }: { count: number; dimension: TargetDimension }): string {
-  const meta = TARGET_DIMENSION_META[dimension];
+  const meta = dimensionMetaOf(dimension);
   return `${count} ${count === 1 ? meta.singular : meta.plural}`;
 }
 
@@ -339,7 +382,7 @@ export function dimensionPhrase({
   dimension: TargetDimension;
   names?: TargetNameLookup;
 }): string {
-  const meta = TARGET_DIMENSION_META[dimension];
+  const meta = dimensionMetaOf(dimension);
   const known = names
     ? ids.flatMap((id) => {
         const name = names({ dimension, id });

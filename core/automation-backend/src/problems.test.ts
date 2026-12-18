@@ -38,10 +38,8 @@ const loadAutomationName = async (id: string) => names[id] ?? null;
 describe("Automation failing problem", () => {
   function harness() {
     const sent: Array<ReturnType<typeof buildRunFailingDispatch>> = [];
-    const sim = createInMemoryProblems(automationRunFailingProblem, {
-      notify: async (context) =>
-        void sent.push(buildRunFailingDispatch({ context, managerUserIds: ["manager-1"] })),
-    });
+    const sim = createInMemoryProblems({ kind: automationRunFailingProblem, notify: async (context) =>
+        void sent.push(buildRunFailingDispatch({ context, managerUserIds: ["manager-1"] })) });
     const report = createRunFailingReporter({
       handle: sim.handle,
       loadAutomationName,
@@ -110,9 +108,7 @@ describe("Automation failing problem", () => {
 describe("Open problem / Close problem actions", () => {
   function harness() {
     const sent: Array<ReturnType<typeof buildAutomationProblemDispatch>> = [];
-    const sim = createInMemoryProblems(automationProblem, {
-      notify: async (context) => void sent.push(buildAutomationProblemDispatch({ context })),
-    });
+    const sim = createInMemoryProblems({ kind: automationProblem, notify: async (context) => void sent.push(buildAutomationProblemDispatch({ context })) });
     const deps = { handle: sim.handle, loadAutomationName, now: () => sim.date() };
     return { sim, sent, open: createOpenProblemAction(deps), close: createCloseProblemAction(deps) };
   }

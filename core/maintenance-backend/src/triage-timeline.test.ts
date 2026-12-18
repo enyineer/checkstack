@@ -33,7 +33,15 @@ describe("deriveMaintenanceTimelines", () => {
       window,
       now: NOW,
     });
-    expect(out.s1?.buckets).toEqual([null, "maintenance", "maintenance", null, null, null]);
+    expect(out.s1?.buckets.map((b) => b.status)).toEqual([
+      null,
+      "maintenance",
+      "maintenance",
+      null,
+      null,
+      null,
+    ]);
+    expect(out.s1?.buckets[1]?.explains).toBe(true);
     expect(out.s1?.nextMaintenanceAt).toBeNull();
   });
 
@@ -43,7 +51,7 @@ describe("deriveMaintenanceTimelines", () => {
       window,
       now: NOW,
     });
-    expect(out.s1?.buckets.every((b) => b === null)).toBe(true);
+    expect(out.s1?.buckets.every((b) => b.status === null)).toBe(true);
   });
 
   it("reports the soonest scheduled start within a day", () => {

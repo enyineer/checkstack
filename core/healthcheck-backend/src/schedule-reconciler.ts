@@ -258,7 +258,7 @@ export async function reconcileHealthCheckJobs(props: {
     const actualIntervalsById = new Map<string, number>();
     for (const job of desired) {
       if (!actualJobIds.has(job.jobId)) continue;
-      const details = await queue.getRecurringJobDetails(job.jobId);
+      const details = await queue.getRecurringJobDetails({ jobId: job.jobId });
       const interval = details?.intervalSeconds;
       if (typeof interval === "number") actualIntervalsById.set(job.jobId, interval);
     }
@@ -286,7 +286,7 @@ export async function reconcileHealthCheckJobs(props: {
       });
     }
     for (const jobId of plan.toCancel) {
-      await queue.cancelRecurring(jobId);
+      await queue.cancelRecurring({ jobId });
       logger.debug(`Reconcile: cancelled orphaned job ${jobId}`);
       // A slice that no longer runs (assignment removed, environment left the
       // system or the assignment) never reports again, so its problem would

@@ -1,11 +1,16 @@
 import { authStrategyRegistry } from "./config-registry";
+import { authClientFlowSchema } from "./client-flow";
+import { authStrategyKindSchema } from "./strategy-kind";
 import {
   createClientDefinition,
   proc,
   lucideIconSchema,
+  pluginIconSchema,
   ResourceIdSchema,
   TEAM_ROLES,
   registryConfig,
+  registryMetaDtoSchema,
+  connectionTestResultSchema,
 } from "@checkstack/common";
 import { z } from "zod";
 import { authAccess } from "./access";
@@ -92,11 +97,11 @@ const AccessRuleDtoSchema = z.object({
   anonymousUsable: z.boolean().optional(),
 });
 
-const StrategyDtoSchema = z.object({
-  id: ResourceIdSchema,
-  displayName: z.string(),
-  description: z.string().optional(),
-  icon: lucideIconSchema.optional(),
+const StrategyDtoSchema = registryMetaDtoSchema.extend({
+  /** Icon name, or the plugin's own `{ svg }` / `{ url }` logo. */
+  icon: pluginIconSchema.optional(),
+  /** How the platform wires the method; see `authStrategyKindSchema`. */
+  kind: authStrategyKindSchema,
   enabled: z.boolean(),
   configVersion: z.number(),
   configSchema: z.record(z.string(), z.unknown()),
@@ -117,48 +122,43 @@ const StrategyDtoSchema = z.object({
   testable: z.boolean(),
 });
 
-/** The outcome of `testStrategy`, in the shape of the setup page's test panel. */
-export const StrategyTestResultSchema = z.object({
-  ok: z.boolean().describe("Whether the connection check passed."),
-  message: z.string().describe("One plain sentence for the admin."),
-  details: z
-    .string()
-    .optional()
-    .describe("Technical detail of a failure (the underlying error)."),
-  durationMs: z.number().nonnegative().optional(),
-});
-
-const EnabledStrategyDtoSchema = z.object({
-  id: ResourceIdSchema,
-  displayName: z.string(),
-  description: z.string().optional(),
-  icon: lucideIconSchema.optional(),
+const EnabledStrategyDtoSchema = registryMetaDtoSchema.extend({
+  icon: pluginIconSchema.optional(),
+  kind: authStrategyKindSchema,
   requiresManualRegistration: z.boolean(),
-  clientFlow: z
-    .discriminatedUnion("type", [
-      z.object({ type: z.literal("oauth") }),
-      z.object({ type: z.literal("redirect"), target: z.string() }),
-      z.object({
-        type: z.literal("form"),
-        target: z.string(),
-        fields: z.array(
-          z.object({
-            name: z.string(),
-            label: z.string(),
-            type: z.enum(["text", "password"]),
-            placeholder: z.string().optional(),
-          }),
-        ),
-      }),
-      z.object({ type: z.literal("credential") }),
-    ])
-    .optional(),
+  /** Absent for a local-credential method: the login page renders its own form. */
+  clientFlow: authClientFlowSchema.optional(),
   /**
    * Whether a signed-in user can connect this method to their account from
    * Settings > Profile > Sign-in methods.
    */
   supportsConnect: z.boolean(),
 });
+
+/** One match of a resource search: the id plus how to show it. */
+const ResourceSearchResultSchema = z.object({
+  id: ResourceIdSchema,
+  name: z.string(),
+  /** A second line of context (the owning system, the environment). */
+  subtitle: z.string().optional(),
+  // closed-icon: a resolved resource shows a lucide glyph, not a plugin logo.
+  icon: lucideIconSchema.optional(),
+  /** Where the resource lives in the app (a frontend route). */
+  url: z.string().optional(),
+  archived: z.boolean().optional(),
+});
+
+const ResourceSearchOutputSchema = z.object({
+  results: z.array(ResourceSearchResultSchema),
+  /** How many resources match in total, when the owning plugin knows it. */
+  total: z.number().int().nonnegative().optional(),
+});
+
+/** A sign-in strategy as the admin pages read it (`getStrategies`). */
+export type AuthStrategyDto = z.infer<typeof StrategyDtoSchema>;
+
+/** An enabled sign-in method as the login page reads it (`getEnabledStrategies`). */
+export type EnabledAuthStrategyDto = z.infer<typeof EnabledStrategyDtoSchema>;
 
 const RegistrationStatusSchema = z.object({
   allowRegistration: z.boolean(),
@@ -687,11 +687,7 @@ export const authContract = {
           .describe("Maximum results to return."),
       }),
     )
-    .output(
-      z.object({
-        results: z.array(z.object({ id: ResourceIdSchema, name: z.string() })),
-      }),
-    ),
+    .output(ResourceSearchOutputSchema),
 
   // The ONE picker endpoint behind every `field.resource` in a form: search
   // the resources of a type the CALLER may use at an action (read to point at
@@ -793,11 +789,7 @@ export const authContract = {
           .describe("Maximum results to return."),
       }),
     )
-    .output(
-      z.object({
-        results: z.array(z.object({ id: ResourceIdSchema, name: z.string() })),
-      }),
-    ),
+    .output(ResourceSearchOutputSchema),
 
   deleteUser: proc({
     docs: {
@@ -1540,7 +1532,7 @@ export const authContract = {
           ),
       }),
     )
-    .output(StrategyTestResultSchema),
+    .output(connectionTestResultSchema),
 
   reloadAuth: proc({
     docs: {
@@ -1763,13 +1755,17 @@ export const authContract = {
     // Exactly the plugins that resolve user contact details today (auth
     // strategies, catalog contacts, incident / maintenance notifications, and
     // notification itself, which resolves the recipient before every external
-    // delivery). Guarded by notification-backend's get-user-scope test.
+    // delivery, oncall, and problems, which resolves the name of a problem's
+    // responder). Guarded by notification-backend's and problems-backend's
+    // service-scope tests.
     serviceScope: [
       "auth-*",
       "catalog",
       "incident",
       "maintenance",
       "notification",
+      "oncall",
+      "problems",
     ],
   })
     .input(z.object({ userId: ResourceIdSchema.describe("User id, from auth.searchUsers.") }))
@@ -1795,8 +1791,9 @@ export const authContract = {
     // `notification` resolves channel recipients; `backstage` reads the
     // Checkstack side of the directory/same-IdP identity mapping (plan v2,
     // decision 10). Both are pinned by a test (`auth-service-scope.test.ts`),
-    // because a mocked RPC client bypasses this allowlist.
-    serviceScope: ["notification", "backstage"],
+    // because a mocked RPC client bypasses this allowlist. `oncall` matches
+    // external schedule people (GoAlert, ...) by VERIFIED email only.
+    serviceScope: ["notification", "backstage", "oncall"],
   })
     .input(
       z.object({
@@ -3467,7 +3464,17 @@ export const authContract = {
     operationType: "query",
     userType: "service",
     access: [],
-  }).output(
+  })
+    .input(
+      z
+        .object({
+          strategyId: ResourceIdSchema.optional().describe(
+            "Which of the calling plugin's strategies; required only when the plugin registered more than one.",
+          ),
+        })
+        .optional(),
+    )
+    .output(
     z.object({
       config: z.record(z.string(), z.unknown()),
       /**

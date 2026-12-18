@@ -1,3 +1,4 @@
+import { defineDashboardWidgetSpec } from "@checkstack/dashboards-common";
 import {
   dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend-api";
@@ -16,8 +17,8 @@ import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { createAnnouncementRouter } from "./router";
 import { createAnnouncementCache} from "./cache";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
-import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
+import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend-api";
 import { registerAnnouncementStatusWidgets } from "./status-page-widget";
 import type { SafeDatabase } from "@checkstack/backend-api";
 
@@ -39,11 +40,16 @@ export default createBackendPlugin({
       init: async ({ database, rpc, signalService, logger, cacheManager }) => {
         // Describe this plugin's dashboard building blocks to AI agents.
         env.getExtensionPoint(dashboardBlockExtensionPoint).register({
-          widgetId: "announcement.dashboard.cards",
-          title: "Announcements",
-          description:
-            "Active announcements for the organization. Renders nothing when there are none, so it suits the top of a home dashboard.",
-          defaultSize: { w: 24, h: 4 },
+          kind: "widget",
+          ...defineDashboardWidgetSpec({
+            pluginMetadata,
+            // Qualified by the helper: `announcement.dashboard.cards`.
+            id: "dashboard.cards",
+            title: "Announcements",
+            description:
+              "Active announcements for the organization. Renders nothing when there are none, so it suits the top of a home dashboard.",
+            defaultSize: { w: 24, h: 4 },
+          }),
           // ... and let a dashboard wall link show it (server-side snapshots).
           snapshot: announcementsWidgetReader,
         });
@@ -61,7 +67,7 @@ export default createBackendPlugin({
 
         // Create and register the announcement router
         const router = createAnnouncementRouter(db, signalService, cache);
-        rpc.registerRouter(router, announcementContract);
+        rpc.registerRouter({ router, contract: announcementContract });
 
         // Register commands in the command palette
         env.getExtensionPoint(searchProviderExtensionPoint).register({
@@ -96,8 +102,8 @@ export default createBackendPlugin({
         const db = database as SafeDatabase<typeof schema>;
 
         // Clean up dismissals when a user is deleted
-        env.onUserDeleted(
-          async ({ userId }) => {
+        env.onUserDeleted({
+          handler: async ({ userId }) => {
             logger.debug(
               `Cleaning up announcement dismissals for deleted user: ${userId}`,
             );
@@ -109,6 +115,7 @@ export default createBackendPlugin({
               `Cleaned up announcement dismissals for user: ${userId}`,
             );
           },
+        }
         );
 
         logger.debug("✅ Announcement Backend afterPluginsReady complete.");

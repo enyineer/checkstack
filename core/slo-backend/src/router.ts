@@ -173,7 +173,7 @@ export function createRouter({
     updateObjective: os.updateObjective.handler(async ({ input }) => {
       const objective = await writes.update({ input });
       if (!objective) {
-        throw notFound("SLO objective");
+        throw notFound({ what: "SLO objective" });
       }
       return objective;
     }),

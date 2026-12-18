@@ -1,5 +1,6 @@
+import { ResourceInheritanceRegistry } from "@checkstack/backend-api/host";
 import { describe, expect, it } from "bun:test";
-import { ResourceInheritanceRegistry } from "@checkstack/backend-api";
+
 import { defineResource } from "@checkstack/common";
 import { RelationTupleStore } from "./relation-tuple-store";
 
@@ -47,6 +48,8 @@ function registry({
   const inheritance = new ResourceInheritanceRegistry();
   const calls = { parentsOf: 0, childrenOf: 0 };
   inheritance.register({
+    owner: { pluginId: "incident" },
+    edge: {
     childType: typeOf("incident", "incident"),
     parentType: "catalog.system",
     kind,
@@ -66,6 +69,7 @@ function registry({
       }
       return out;
     },
+    },
   });
   return { inheritance, calls };
 }
@@ -82,7 +86,6 @@ const privateRow = (objectId: string) => ({
   subjectType: "public",
   subjectId: "*",
 });
-
 
 /** A branded resource type for a test fixture (only `defineResource` mints one). */
 const typeOf = (pluginId: string, noun: string) =>

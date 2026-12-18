@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import type { RpcClient } from "@checkstack/backend-api";
-import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend";
+import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend-api";
 
 import { registerCatalogEmbedWidgets } from "./embed-widget";
 
@@ -32,7 +32,7 @@ describe("catalog mySystems embed widget", () => {
     } as unknown as RpcClient;
 
     const dto = (await widget().resolve({
-      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { systems: Array<{ title: string; subtitle?: string }> };
 
     expect(dto.systems).toEqual([
@@ -48,7 +48,7 @@ describe("catalog mySystems embed widget", () => {
       }),
     } as unknown as RpcClient;
     const dto = (await widget().resolve({
-      context: { systemIds: [], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+      context: { systemIds: [], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { systems: unknown[] };
     expect(dto.systems).toEqual([]);
   });
@@ -65,7 +65,7 @@ describe("catalog mySystems reads as the viewer", () => {
       forPlugin: () => ({ listSystems: async () => ({ systems: [{ id: "sys1", name: "Mine", description: null }] }) }),
     } as unknown as RpcClient;
     const dto = (await widget().resolve({
-      context: { systemIds: ["sys1", "sys2"], rpcClient: service, userClient: viewer, systemNames: new Map(), environment: "production" },
+      context: { systemIds: ["sys1", "sys2"], rpcClient: service, userClient: viewer, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { systems: Array<{ title: string }> };
     expect(dto.systems.map((s) => s.title)).toEqual(["Mine"]);
   });

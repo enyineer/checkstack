@@ -355,6 +355,7 @@ export const healthCheckContract = {
   getRunCaptures: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the raw response captured for one health-check run (response body, headers). Only failing runs and the last healthy run keep one. Run ids come from {{tool:healthcheck.getDetailedHistory}}.",
     },
@@ -377,6 +378,7 @@ export const healthCheckContract = {
   getConfigurations: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "healthcheck.status",
       description:
         "List the health checks and their current status, including which are failing or unhealthy. Use this when asked what is down, failing or unhealthy.",
@@ -417,6 +419,7 @@ export const healthCheckContract = {
     },
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get one health-check configuration by id with its strategy, interval, collectors, assertions and paused state. Secret values are redacted. Find the id with {{tool:healthcheck.status}}.",
     },
@@ -479,6 +482,7 @@ export const healthCheckContract = {
   validateConfiguration: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Validate a proposed health-check configuration against the live strategy and collector registries and return any errors. Persists nothing; pass existingConfigurationId when validating an edit of a stored check.",
     },
@@ -658,6 +662,7 @@ export const healthCheckContract = {
   getSystemConfigurations: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "healthcheck.listSystemChecks",
       description:
         "List the health checks assigned to one system, given its systemId (resolve a system name to its id with {{tool:catalog.listSystems}}). Returns each assigned check's id, name, strategy, interval, collectors, assertions and paused state. Use this to answer which checks monitor a system, or to attribute a failing check to a system; {{tool:healthcheck.status}} lists all checks without the system mapping.",
@@ -673,6 +678,7 @@ export const healthCheckContract = {
   getSystemAssociations: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the check assignments of one system, with each assignment's enabled flag, state thresholds, satellites, environments and notification policy. Resolve the system id with {{tool:catalog.listSystems}}.",
     },
@@ -737,6 +743,7 @@ export const healthCheckContract = {
   getBulkAssignedHealthCheckCounts: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Count the health checks assigned to each of several systems in one call, keyed by system id. Resolve system ids with {{tool:catalog.listSystems}}.",
     },
@@ -771,6 +778,7 @@ export const healthCheckContract = {
   getConfigurationAssignments: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the systems a health check is assigned to, with each assignment's settings (enabled flag, thresholds, satellites, environments, notification policy). Find the check id with {{tool:healthcheck.status}}.",
     },
@@ -852,6 +860,7 @@ export const healthCheckContract = {
   resolveEnqueueEnvironments: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Resolve which environments a one-off run of a check on a system would execute for. Returns environment ids, or a single null for an environment-less run.",
     },
@@ -1006,6 +1015,7 @@ export const healthCheckContract = {
   getRetentionConfig: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the run-data retention settings for one check on one system, or null when the defaults apply. Find the check id with {{tool:healthcheck.status}}.",
     },
@@ -1065,6 +1075,7 @@ export const healthCheckContract = {
   getHistory: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "healthcheck.runHistory",
       description:
         "List individual historical health-check runs for a small window or a few specific failures. Filter by systemId, a startDate and endDate window, and statusFilter (for example unhealthy or degraded), and keep limit small because each run is a row. For a wide window or questions about how often, how much downtime or uptime over the last days, use {{tool:healthcheck.runStats}} instead, which returns counts and latency stats rather than thousands of rows. Use {{tool:healthcheck.status}} for the current state.",
@@ -1122,6 +1133,7 @@ export const healthCheckContract = {
   getRunStats: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "healthcheck.runStats",
       description:
         "Summarize health-check runs over a window: total and per-bucket counts by status, uptime percentage and latency stats (average, min, max, p95). Prefer this over {{tool:healthcheck.runHistory}} for any question about how often, how much downtime, uptime or latency trend over the last hours or days, because it returns compact aggregates instead of raw rows. Filter by systemId, configurationId, startDate, endDate and statusFilter, and set maxBuckets for the time-series resolution (default 24).",
@@ -1179,6 +1191,7 @@ export const healthCheckContract = {
   getBulkRunStats: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get run statistics (counts, uptime percentage, latency, a small bucket series) for several systems over one window in a single call, keyed by system id. Resolve system ids with {{tool:catalog.listSystems}}.",
     },
@@ -1216,6 +1229,7 @@ export const healthCheckContract = {
   getSystemCheckHeartbeats: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the recent run history of every health check of one system in a single call: per check, the uptime percentage and a bucketed series of healthy / degraded / unhealthy run counts (96 buckets over 24 hours by default), keyed by check id. Use it to see when each check started failing. Resolve the system id with {{tool:catalog.listSystems}}.",
     },
@@ -1252,6 +1266,7 @@ export const healthCheckContract = {
   getDetailedHistory: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Page through the global run history with full run results, filtered by system, check, window, source, environment, status, verdict (failed or transport failure) or failing rule. Use it to inspect why specific runs failed: each run's `explanation` says why in plain words (a headline, each check item by name, every rule in field labels attributed to its item). Keep limit small because every run carries its raw result. For counts over a wide window use {{tool:healthcheck.runStats}}.",
     },
@@ -1342,6 +1357,7 @@ export const healthCheckContract = {
   getRunById: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get one health-check run with its full raw result and an `explanation`: why it failed in plain words, each check item (collector) by its distinguishing name, and every rule in field labels attributed to its item. Run ids come from {{tool:healthcheck.getDetailedHistory}}.",
     },
@@ -1358,6 +1374,7 @@ export const healthCheckContract = {
   getAggregatedHistory: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get a bucketed time series of one check on one system over a window (status counts and latency per bucket). Keep targetPoints small; use it for trends instead of listing individual runs.",
     },
@@ -1420,6 +1437,7 @@ export const healthCheckContract = {
   getDetailedAggregatedHistory: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get a bucketed time series with aggregated result data for one check on one system over a window, optionally for one source or environment. Keep targetPoints small.",
     },
@@ -1455,6 +1473,7 @@ export const healthCheckContract = {
   getSystemHealthStatus: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the current rolled-up health status of one system and the status of each of its checks. Resolve the system id with {{tool:catalog.listSystems}}.",
     },
@@ -1469,6 +1488,7 @@ export const healthCheckContract = {
   getBulkSystemHealthStatus: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the current health status of several systems in one call, keyed by system id. Resolve system ids with {{tool:catalog.listSystems}}.",
     },
@@ -1499,6 +1519,7 @@ export const healthCheckContract = {
   getBulkSystemHeartbeat: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get a compact status strip per system over a time window: the window split into equal buckets, each the worst health-check run status in it (healthy, degraded, unhealthy or no_data). Use it to see when systems were down over the last hours or days. Resolve system ids with {{tool:catalog.listSystems}}.",
     },
@@ -1514,6 +1535,7 @@ export const healthCheckContract = {
   getBulkSystemHealthMatrix: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the current health of several systems broken down per check and per environment, keyed by system id. Use it to see whether a failure is limited to one environment.",
     },
@@ -1558,6 +1580,7 @@ export const healthCheckContract = {
   getSystemHealthOverview: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get an overview of one system's checks: each check's name, strategy, interval, enabled and paused state, and current status. Resolve the system id with {{tool:catalog.listSystems}}.",
     },

@@ -1,7 +1,7 @@
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
 import type { Logger } from "@checkstack/backend-api";
-import type { EntityHandle } from "@checkstack/automation-backend";
+import type { EntityHandle } from "@checkstack/automation-backend-api";
 import {
   readPublishedSloEntityState,
   writeSloEntity,

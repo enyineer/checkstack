@@ -1,6 +1,6 @@
+import { type ResourceResolverRegistry } from "@checkstack/backend-api/host";
 import type {
   ResourceResolver,
-  ResourceResolverRegistry,
 } from "@checkstack/backend-api";
 import {
   NavItemKindSchema,
@@ -9,6 +9,7 @@ import {
   type NavItemKind,
 } from "@checkstack/navigation-common";
 import type { NavItemRow } from "./store";
+import { resourceNamesOf } from "@checkstack/backend-api";
 
 /**
  * Turn stored rows into API items: drop rows whose `target` no longer parses
@@ -164,7 +165,7 @@ export async function resolveNavItemNames({
       try {
         resolved.set(resourceType, {
           readable: new Set(readable),
-          names: await resolver.resolveNames(readable),
+          names: await resourceNamesOf({ resolver, ids: readable }),
         });
       } catch (error) {
         onError?.({ resourceType, error });

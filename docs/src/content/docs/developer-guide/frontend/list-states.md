@@ -44,6 +44,32 @@ team-filtered list says "No checks you can see" instead of "No checks yet"
 <ListEmptyState resource="checks" scope={read.scope} />
 ```
 
+### One create action per list page
+
+A list page offers "Create X" ONCE. Put the header action in `PageLayout`'s `createAction` (never in `actions`, which keeps Follow, Configure, Events), and mark the empty state that carries the same call to action with `ownsCreateAction` (`EmptyState`, or `ListEmptyState`). While that empty state is mounted the page hides its header `createAction`; it returns with the first row.
+
+```tsx
+<PageLayout
+  title="Incidents"
+  actions={<FollowButton everything alertType={incidentAlertType} />}
+  createAction={canCreate ? <Button onClick={create}>Report incident</Button> : undefined}
+>
+  <DataTable
+    data={incidents}
+    emptyState={
+      <EmptyState
+        ownsCreateAction
+        title="No open incidents"
+        actions={canCreate ? <Button onClick={create}>Report incident</Button> : undefined}
+      />
+    }
+    noResultsState={<ListEmptyState resource="incidents" actions={<Button onClick={clear}>Clear filters</Button>} />}
+  />
+</PageLayout>
+```
+
+A "no results match your filters" state does NOT own the create action (its actions are not "Create X"), so leave `ownsCreateAction` off there. A section with its own header (a tab of a manage page) uses `useCreateActionScope()` and `CreateActionOwnerContext` to get the same behaviour. `SettingsPageLayout` forwards `createAction` to `PageLayout` too, so settings list pages use the same mechanism. Guard: call `expectNoDuplicateActions(container)` (`@checkstack/test-utils-frontend`) in the page's unit test; the pristine-DB E2E project (`list-actions.empty.spec.ts`) runs the same check on the list routes at 375 and 1440 px. It fails when two controls in one landmark (`main`, `section`, `tr`, `li`, dialog) share an accessible name or an href.
+
 ## `QueryErrorState`
 
 Canonical inline error UI for a failed read. Renders an
@@ -406,3 +432,32 @@ const saved = await withToast(toast, updateConfig(payload), {
 ```
 
 Leave terse one-liners like `toast.error("Title is required")` alone.
+
+## Disclosures
+
+Anything that folds and unfolds (a section, a "more options" toggle, an expandable row) uses `useDisclosure` / `Disclosure` from `@checkstack/ui`, or `SectionCard collapsible`. The trigger then reports the real state in `aria-expanded`, points at the panel with `aria-controls`, and every click flips the state exactly once, so there is always a way back to closed.
+
+```tsx
+const { open, triggerProps, panelProps } = useDisclosure({ defaultOpen: false });
+return (
+  <>
+    <button {...triggerProps}>More options</button>
+    <div {...panelProps}>{open && <Options />}</div>
+  </>
+);
+```
+
+Rules (`bun run check:disclosure` enforces the first three and the clickable-element rule below):
+
+- No literal `aria-expanded={true|false}`.
+- `<Accordion type="single">` needs `collapsible`.
+- Never give an `Accordion` a `key` derived from data: it remounts and reopens folded sections on every refetch. Control it with `value` and `onValueChange`.
+- A dropdown that opens a listbox is a combobox (`role="combobox"`, `aria-haspopup`, `aria-controls`), not a disclosure.
+- Never put a link inside `<summary>`.
+- Test a new disclosure with `disclosureContract({ name, render })` from `@checkstack/test-utils-frontend`: it checks a real `aria-expanded`, one click is one toggle, a way back, focus stays, and the state survives a re-render with new data.
+
+Never make a plain element clickable by itself. A `div`, `span`, `tr` or `li` with `onClick` must be a real `<button>` or link, or declare a control `role` AND a keyboard handler (`onKeyDown`); `bun run check:disclosure` fails otherwise. A justified exception (a stop-propagation wrapper, a pointer shortcut whose keyboard path is another control in the row, a delegated link handler) carries a comment with a reason on the line above the element or inside its tag: `// clickable-ok: <reason>` (in JSX children, `{/* clickable-ok: <reason> */}`). A marker without a reason does not count.
+
+The sidebar's group toggles are disclosures too: every group with children shows a chevron, including the active group, which starts open and can be folded for the current visit (the other groups keep a persisted choice).
+
+A clickable card or table row uses `ClickableCard` (a named, focusable group that opens on Enter and Space; give it a `label` that contains the visible title) or `DataTable`'s `onRowClick`; both leave clicks on a nested link, button or field alone through `isOwnControl`, so no `stopPropagation` wrapper is needed.

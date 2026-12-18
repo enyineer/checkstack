@@ -1,9 +1,14 @@
+import { z } from "zod";
 import { field } from "@checkstack/common";
 import {
-  z,
   configString,
   configNumber,
   secret,
+  MAX_HOSTNAME_CHARS,
+  MAX_CREDENTIAL_CHARS,
+  MAX_IDENTIFIER_CHARS,
+} from "@checkstack/backend-api";
+import {
   baseStrategyConfigSchema,
   aggregatedAverage,
   aggregatedCounter,
@@ -12,10 +17,7 @@ import {
   VersionedAggregated,
   type HealthCheckRunForAggregation,
   type InferAggregatedResult,
-  MAX_HOSTNAME_CHARS,
-  MAX_CREDENTIAL_CHARS,
-  MAX_IDENTIFIER_CHARS,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -261,11 +263,10 @@ export function mergeSnmpAggregated(
   const metadata = run.metadata;
 
   return {
-    avgValue: mergeAverage(existing?.avgValue, metadata?.value),
+    avgValue: mergeAverage({ existing: existing?.avgValue, value: metadata?.value }),
     avgResponseTime: mergeAverage(
-      existing?.avgResponseTime,
-      metadata?.responseTimeMs,
+      { existing: existing?.avgResponseTime, value: metadata?.responseTimeMs },
     ),
-    errorCount: mergeCounter(existing?.errorCount, metadata?.error !== undefined),
+    errorCount: mergeCounter({ existing: existing?.errorCount, increment: metadata?.error !== undefined }),
   };
 }

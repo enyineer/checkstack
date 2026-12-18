@@ -11,6 +11,7 @@
 import { readFileSync } from "node:fs";
 import { Resolver } from "node:dns/promises";
 import { describe, expect, it } from "bun:test";
+import { S3Client } from "bun";
 import { Redis } from "ioredis";
 import { Client as LdapClient } from "ldapts";
 import { createConnection, type RowDataPacket } from "mysql2/promise";
@@ -269,8 +270,46 @@ describeItService("jenkins", "jenkins", () => {
   });
 });
 
+describeItService("asterisk", "asterisk", () => {
+  it("serves ARI", async () => {
+    const { ariUrl, ariUser, ariPassword } = itServices.asterisk;
+    const response = await fetch(`${ariUrl}/ari/asterisk/info`, {
+      headers: { authorization: `Basic ${btoa(`${ariUser}:${ariPassword}`)}` },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ build: expect.anything() });
+  });
+});
+
+describeItService("goalert", "goalert", () => {
+  it("serves its health endpoint and signs the admin in", async () => {
+    const { url, adminUser, adminPassword } = itServices.goalert;
+    expect((await fetch(`${url}/health`)).status).toBe(200);
+    const login = await fetch(`${url}/api/v2/identity/providers/basic`, {
+      method: "POST",
+      redirect: "manual",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        referer: `${url}/`,
+      },
+      body: new URLSearchParams({ username: adminUser, password: adminPassword }).toString(),
+    });
+    expect(login.headers.getSetCookie().join(";")).toContain("goalert_session.2=");
+  });
+});
+
 describe("itServices registry", () => {
   it("is always loadable (no service needed)", () => {
     expect(Object.keys(itServices)).toContain("mysql");
+  });
+});
+
+describeItService("minio", "minio", () => {
+  it("accepts the test credentials and round-trips an object", async () => {
+    const { url, accessKeyId, secretAccessKey, bucket, region } = itServices.minio;
+    const client = new S3Client({ endpoint: url, accessKeyId, secretAccessKey, bucket, region });
+    await client.write("smoke/ok.txt", "ok");
+    expect(await client.file("smoke/ok.txt").text()).toBe("ok");
+    await client.delete("smoke/ok.txt");
   });
 });

@@ -7,7 +7,11 @@ import {
   proc as typedProc,
   registryConfig,
 } from "@checkstack/common";
-import type { ConfigRegistryValidator } from "@checkstack/backend-api";
+import {
+  Versioned,
+  migrationChain,
+  type ConfigRegistryValidator,
+} from "@checkstack/backend-api";
 import type { AnyContractProcedure } from "@orpc/contract";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 import {
@@ -16,7 +20,7 @@ import {
   type RegistryConfigValidators,
 } from "./registry-config-validation";
 import { buildProjectedTool } from "./projection";
-import { ToolValidationError } from "./propose-apply/validation-error";
+import { ToolValidationError } from "@checkstack/ai-backend-api";
 import { OpenAiCompatibleConnectionSchema } from "./openai-provider";
 
 const providers = defineConfigRegistry({
@@ -376,5 +380,48 @@ describe("integration dry run with the real OpenAI-compatible connection schema"
     expect(issues.map((issue) => issue.path.join("."))).toEqual([
       "config.spendCap.windowMinutes",
     ]);
+  });
+});
+
+describe("validateRegistryConfigs: older stored shapes", () => {
+  const V2 = z.object({ url: z.string().url() });
+  const versioned = new Versioned<{ url: string }>({
+    version: 2,
+    schema: V2,
+    migrations: migrationChain<{ baseUrl: string }>()
+      .step({
+        fromVersion: 1,
+        toVersion: 2,
+        description: "baseUrl -> url",
+        migrate: (data: { baseUrl: string }) => ({ url: data.baseUrl }),
+      }),
+  });
+  const migratingValidator: ConfigRegistryValidator = {
+    registry: providers,
+    schemaOf: ({ typeId }) => (typeId === "jira.jira" ? V2 : undefined),
+    configOf: ({ typeId }) => (typeId === "jira.jira" ? versioned : undefined),
+    typeIds: () => ["jira.jira"],
+  };
+  const migratingValidators: RegistryConfigValidators = {
+    get: (id) => (id === providers.id ? migratingValidator : undefined),
+  };
+  const run = (config: Record<string, unknown>) =>
+    validateRegistryConfigs({
+      fields: collectRegistryConfigFields({ schema: CreateInput }),
+      input: { providerId: "jira.jira", name: "x", config },
+      validators: migratingValidators,
+    });
+
+  test("accepts a config written in an older version of the schema", async () => {
+    expect(await run({ baseUrl: "https://example.test" })).toEqual([]);
+  });
+
+  test("still accepts the current shape", async () => {
+    expect(await run({ url: "https://example.test" })).toEqual([]);
+  });
+
+  test("rejects a config no version of the schema accepts", async () => {
+    expect((await run({ nonsense: 1 })).length).toBeGreaterThan(0);
+    expect((await run({ baseUrl: "not a url" })).length).toBeGreaterThan(0);
   });
 });

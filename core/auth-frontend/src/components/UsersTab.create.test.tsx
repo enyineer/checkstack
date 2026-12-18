@@ -30,7 +30,8 @@ const roles = [makeRole({ id: "viewer", name: "Viewer", kind: "preset" })];
 const strategies: AuthStrategy[] = [
   {
     id: "credential",
-    displayName: "Email and password",
+    label: "Email and password",
+    kind: "local-credential",
     enabled: true,
     configVersion: 1,
     configSchema: {},

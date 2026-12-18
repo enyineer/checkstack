@@ -4,6 +4,7 @@
  * global `fetch`, so the fetch seam redirects it to the stub
  * (`it-vendor-redirect.ts`); the intended URL stays assertable.
  */
+import { type NotificationPayload } from "@checkstack/notification-backend-api";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 import {
   createMockLogger,
@@ -12,7 +13,7 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger, NotificationPayload } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
 
 import {
   EMERGENCY_EXPIRE_SECONDS,

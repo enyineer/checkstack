@@ -48,7 +48,7 @@ const filterEmptyTitle = (tone: SystemSignalTone): string => {
 /**
  * Dashboard section: the fleet-health overview and problem-system list.
  *
- * Registered as a DashboardSlot extension with priority 10. One read:
+ * Registered as a DashboardSlot extension with order 10. One read:
  * `triage.getIssues` returns the per-system problems already aggregated,
  * access-gated and ordered by the server (the same answer as Home), so the
  * browser fans out to no plugin and re-aggregates nothing.

@@ -25,6 +25,7 @@ import type { MaintenanceApi } from "@checkstack/maintenance-common";
 import type { MetricstreamApi } from "@checkstack/metricstream-common";
 import type { NavigationApi } from "@checkstack/navigation-common";
 import type { NotificationApi } from "@checkstack/notification-common";
+import type { OncallApi } from "@checkstack/oncall-common";
 import type { OutboundProxyApi } from "@checkstack/outbound-proxy-common";
 import type { PluginManagerApi } from "@checkstack/pluginmanager-common";
 import type { ProblemsApi } from "@checkstack/problems-common";
@@ -34,6 +35,7 @@ import type { ScriptPackagesApi } from "@checkstack/script-packages-common";
 import type { SecretsApi } from "@checkstack/secrets-common";
 import type { SloApi } from "@checkstack/slo-common";
 import type { StatusPageApi } from "@checkstack/status-page-common";
+import type { StorageApi } from "@checkstack/storage-common";
 import type { TelemetryApi } from "@checkstack/telemetry-common";
 import type { ThemeApi } from "@checkstack/theme-common";
 import type { TipsApi } from "@checkstack/tips-common";
@@ -41,6 +43,7 @@ import type { TracestreamApi } from "@checkstack/tracestream-common";
 import type { TriageApi } from "@checkstack/triage-common";
 import type { UpdatesApi } from "@checkstack/updates-common";
 import type { UsageReportingApi } from "@checkstack/usage-reporting-common";
+import type { VoiceApi } from "@checkstack/voice-common";
 
 export interface CheckstackClient {
   ai: InferClient<typeof AiApi>;
@@ -65,6 +68,7 @@ export interface CheckstackClient {
   metricstream: InferClient<typeof MetricstreamApi>;
   navigation: InferClient<typeof NavigationApi>;
   notification: InferClient<typeof NotificationApi>;
+  oncall: InferClient<typeof OncallApi>;
   "outbound-proxy": InferClient<typeof OutboundProxyApi>;
   pluginmanager: InferClient<typeof PluginManagerApi>;
   problems: InferClient<typeof ProblemsApi>;
@@ -74,6 +78,7 @@ export interface CheckstackClient {
   secrets: InferClient<typeof SecretsApi>;
   slo: InferClient<typeof SloApi>;
   statuspage: InferClient<typeof StatusPageApi>;
+  storage: InferClient<typeof StorageApi>;
   telemetry: InferClient<typeof TelemetryApi>;
   theme: InferClient<typeof ThemeApi>;
   tips: InferClient<typeof TipsApi>;
@@ -81,6 +86,7 @@ export interface CheckstackClient {
   triage: InferClient<typeof TriageApi>;
   updates: InferClient<typeof UpdatesApi>;
   "usage-reporting": InferClient<typeof UsageReportingApi>;
+  voice: InferClient<typeof VoiceApi>;
 }
 
 export interface CreateCheckstackClientOptions {
@@ -114,6 +120,7 @@ export { MaintenanceApi } from "@checkstack/maintenance-common";
 export { MetricstreamApi } from "@checkstack/metricstream-common";
 export { NavigationApi } from "@checkstack/navigation-common";
 export { NotificationApi } from "@checkstack/notification-common";
+export { OncallApi } from "@checkstack/oncall-common";
 export { OutboundProxyApi } from "@checkstack/outbound-proxy-common";
 export { PluginManagerApi } from "@checkstack/pluginmanager-common";
 export { ProblemsApi } from "@checkstack/problems-common";
@@ -123,6 +130,7 @@ export { ScriptPackagesApi } from "@checkstack/script-packages-common";
 export { SecretsApi } from "@checkstack/secrets-common";
 export { SloApi } from "@checkstack/slo-common";
 export { StatusPageApi } from "@checkstack/status-page-common";
+export { StorageApi } from "@checkstack/storage-common";
 export { TelemetryApi } from "@checkstack/telemetry-common";
 export { ThemeApi } from "@checkstack/theme-common";
 export { TipsApi } from "@checkstack/tips-common";
@@ -130,6 +138,7 @@ export { TracestreamApi } from "@checkstack/tracestream-common";
 export { TriageApi } from "@checkstack/triage-common";
 export { UpdatesApi } from "@checkstack/updates-common";
 export { UsageReportingApi } from "@checkstack/usage-reporting-common";
+export { VoiceApi } from "@checkstack/voice-common";
 
 // Script-authoring helpers (also available under the per-subpath exports).
 /**

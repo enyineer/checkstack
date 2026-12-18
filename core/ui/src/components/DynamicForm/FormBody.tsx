@@ -2,6 +2,7 @@ import React from "react";
 import { ChevronRight } from "lucide-react";
 
 import { FormError } from "../FormError";
+import { useDisclosure } from "../Disclosure";
 import { cn, focusRing } from "../../utils";
 import type { DynamicFormProps, FormFieldProps, JsonSchema } from "./types";
 import { fieldLabel, findSecretEnvSibling, isFieldRequired } from "./utils";
@@ -153,7 +154,7 @@ export const FormBody: React.FC<FormBodyProps> = ({
             <MoreOptions
               id={`${idPrefix}-more-${section.id ?? "default"}`}
               changed={changedAdvancedLabels({ advanced: section.advanced, values: value })}
-              forceOpen={hasErrorIn({ fields: section.advanced, errors: errors ?? {} })}
+              hasError={hasErrorIn({ fields: section.advanced, errors: errors ?? {} })}
             >
               {section.advanced.map((field) => renderField(field))}
             </MoreOptions>
@@ -167,26 +168,27 @@ export const FormBody: React.FC<FormBodyProps> = ({
 /**
  * Collapsible "More options". Collapsed, it names the changed values so
  * nothing set there is hidden; it opens by itself when a field inside shows
- * an error. No animation, so nothing to gate on `usePerformance`.
+ * an error (`hasError` turning true), but the user can ALWAYS fold it again:
+ * while folded with an error inside, the summary says so ("has errors"), so
+ * the error is never hidden. No animation, so nothing to gate on
+ * `usePerformance`.
  */
 const MoreOptions: React.FC<{
   id: string;
   changed: string[];
-  forceOpen: boolean;
+  hasError: boolean;
   children: React.ReactNode;
-}> = ({ id, changed, forceOpen, children }) => {
-  const [open, setOpen] = React.useState(false);
+}> = ({ id, changed, hasError, children }) => {
+  const { open, setOpen, triggerProps } = useDisclosure({ defaultOpen: false });
   React.useEffect(() => {
-    if (forceOpen) setOpen(true);
-  }, [forceOpen]);
-  const expanded = open || forceOpen;
+    if (hasError) setOpen(true);
+  }, [hasError, setOpen]);
   return (
     <div className="rounded-md border border-border bg-card">
       <button
-        type="button"
-        aria-expanded={expanded}
+        {...triggerProps}
+        // The form's own id keeps the panel addressable from tests and tours.
         aria-controls={id}
-        onClick={() => setOpen(!expanded)}
         className={cn(
           focusRing,
           "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium",
@@ -194,16 +196,21 @@ const MoreOptions: React.FC<{
       >
         <ChevronRight
           aria-hidden
-          className={cn("h-4 w-4 shrink-0", expanded && "rotate-90")}
+          className={cn("h-4 w-4 shrink-0", open && "rotate-90")}
         />
         <span>More options</span>
-        {!expanded && changed.length > 0 && (
+        {!open && hasError && (
+          <span className="truncate text-xs font-medium text-destructive">
+            Has errors
+          </span>
+        )}
+        {!open && !hasError && changed.length > 0 && (
           <span className="truncate text-xs font-normal text-muted-foreground">
             Changed: {changed.join(", ")}
           </span>
         )}
       </button>
-      {expanded && (
+      {open && (
         <div id={id} className="space-y-6 border-t border-border px-3 py-4">
           {children}
         </div>

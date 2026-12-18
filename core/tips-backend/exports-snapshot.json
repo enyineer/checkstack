@@ -3,9 +3,7 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "TourChapterExtensionPoint": "interface",
-      "default": "const",
-      "tourChapterExtensionPoint": "const"
+      "default": "const"
     }
   },
   "patterns": []

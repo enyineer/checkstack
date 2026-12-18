@@ -3,7 +3,7 @@ title: "Extension catalog: problems"
 description: "Slots and extension points defined by the problems plugin: ids, contexts, interfaces and usage examples."
 ---
 
-Slots and extension points owned by `@checkstack/problems-backend`, `@checkstack/problems-common`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
+Slots and extension points owned by `@checkstack/problems-common`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
 
 ## Frontend slots
 
@@ -51,7 +51,7 @@ evidence: ProblemEvidence;
 moment: ProblemEvidenceMoment;
 ```
 
-Metadata (`ProblemEvidenceMetadata`):
+Metadata (`ProblemEvidenceMetadata`, extends SlotOrdering):
 
 ```ts
 kindId: string;
@@ -69,37 +69,4 @@ createSlotExtension(ProblemEvidenceSlot, {
   component: MyComponent, // props: ProblemEvidenceContext
   metadata: { /* ProblemEvidenceMetadata */ },
 });
-```
-
-## Backend extension points
-
-### `problems.kinds`
-
-Register problem kinds, link types and mute sources.
-
-- Export: `problemsExtensionPoint` from `@checkstack/problems-backend`
-- Defined in: `core/problems-backend/src/extension-point.ts`
-- Interface: `ProblemsExtensionPoint`
-
-Interface (`ProblemsExtensionPoint`):
-
-```ts
-/** Register a kind THIS plugin owns (the kind's plugin id must match). */
-register<TKey extends ProblemKey, TEvidence extends ProblemEvidence>(kind: ProblemKind<TKey, TEvidence>, registration?: ProblemKindRegistration<TKey, TEvidence>): ProblemKindHandle<TKey, TEvidence>;
-/** Register a link type THIS plugin owns. */
-registerLinkType(linkType: ProblemLinkType, registration?: ProblemLinkTypeRegistration): ProblemLinkHandle;
-/** Contribute a mute source (maintenance, incident suppression). */
-registerMuteSource(source: ProblemMuteSource): ProblemMuteHandle;
-/** The catalog contributes system deletions: problems of a deleted system (every kind with a `systemId`) are deleted with it. */
-provideSystemDeletions(subscribe: (listener: (args: { systemId: string }) => Promise<void>) => void): void;
-```
-
-Usage:
-
-```ts
-import { problemsExtensionPoint } from "@checkstack/problems-backend";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(problemsExtensionPoint).register(/* see the signature above */);
 ```

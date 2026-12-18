@@ -1,0 +1,34 @@
+{
+  "name": "@checkstack/speech-openai-compatible-backend",
+  "version": "0.0.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "checkstack": {
+    "type": "backend",
+    "pluginId": "speech-openai-compatible"
+  },
+  "scripts": {
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "pack": "bunx @checkstack/scripts plugin-pack"
+  },
+  "dependencies": {
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/outbound-proxy-backend-api": "workspace:*",
+    "@checkstack/voice-backend-api": "workspace:*",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.0.0",
+    "typescript": "^5.0.0"
+  },
+  "description": "OpenAI-compatible speech servers for voice calls: the OpenAI audio API and a self-hosted server (text to speech and speech to text) as speech library connections",
+  "author": {
+    "name": "Checkstack contributors"
+  },
+  "license": "Elastic-2.0"
+}

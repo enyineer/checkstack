@@ -3,7 +3,8 @@ import { call } from "@orpc/server";
 import { type Logger } from "@checkstack/backend-api";
 import { createMockRpcContext, createMockLogger, createMockSignalService, withTransactionMock } from "@checkstack/test-utils-backend";
 import { createCatalogRouter } from "./router";
-import { catalogHooks } from "@checkstack/catalog-backend-api";
+import { coreHooks } from "@checkstack/backend-api";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import type { CatalogCache } from "./cache";
 
 const admin = {
@@ -15,9 +16,13 @@ const admin = {
 
 function makeRouter() {
   const db = withTransactionMock({
-    delete: mock(() => ({ where: mock(() => Promise.resolve()) })),
+    delete: mock(() => ({
+      where: mock(() => ({
+        returning: mock(() => Promise.resolve([{ id: "env-1" }])),
+      })),
+    })),
   });
-  return createCatalogRouter({
+  const router = createCatalogRouter({
     database: db as never,
     notificationClient: {} as never,
     authClient: {} as never,
@@ -26,20 +31,28 @@ function makeRouter() {
     logger: createMockLogger() as Logger,
     signalService: createMockSignalService(),
   });
+  return { router, db };
 }
 
-describe("catalog.environment.removed hook", () => {
+describe("core.resource.deleted hook (environments)", () => {
   it("is emitted with the environment id when an environment is deleted", async () => {
     const emitHook = mock(() => Promise.resolve());
     const context = createMockRpcContext({ user: admin, emitHook });
+    const { router, db } = makeRouter();
     const result = await call(
-      makeRouter().deleteEnvironment,
+      router.deleteEnvironment,
       { environmentId: "env-1" },
       { context },
     );
     expect(result).toEqual({ success: true });
-    expect(emitHook).toHaveBeenCalledWith(catalogHooks.environmentDeleted, {
-      environmentId: "env-1",
+    expect(emitHook).toHaveBeenCalledWith({
+      hook: coreHooks.resourceDeleted,
+      payload: {
+        resourceType: catalogResourceTypes.environment,
+        ids: ["env-1"],
+      },
+      // Recorded through the transaction the delete ran in.
+      tx: db,
     });
   });
 });

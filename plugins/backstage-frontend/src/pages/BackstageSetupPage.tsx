@@ -596,7 +596,7 @@ function IdentitySection({
             <SelectContent>
               {strategyList.map((strategy) => (
                 <SelectItem key={strategy.id} value={strategy.id}>
-                  {strategy.displayName}
+                  {strategy.label}
                 </SelectItem>
               ))}
             </SelectContent>

@@ -3,6 +3,7 @@ import type { AnyContractProcedure } from "@orpc/contract";
 import type { z } from "zod";
 import type { SettingsDefinition } from "@checkstack/common";
 import type { SettingsService } from "./config-service";
+import type { AuthUser } from "./types";
 import {
   autoAuthMiddleware,
   correlationMiddleware,
@@ -19,6 +20,20 @@ export interface RegisterSettingsOptions<T extends z.ZodObject> {
    * (redacted) so other pods can react.
    */
   onChange?: (args: { value: z.infer<T> }) => void | Promise<void>;
+  /**
+   * Runs BEFORE an update is stored, with the incoming patch, the stored value
+   * (secrets decrypted; server-side only) and the caller. Throw (an
+   * `ORPCError`) to refuse the write. Use it for authorization or validation
+   * that the schema cannot express: for example checking that a caller may
+   * reference the secrets a patch names.
+   */
+  beforeChange?: (args: {
+    patch: Partial<z.infer<T>>;
+    previous: z.infer<T>;
+    user: AuthUser | undefined;
+    /** The request context (for read scopes: `resolveCallerReadScope`). */
+    context: RpcContext;
+  }) => void | Promise<void>;
 }
 
 /**
@@ -35,11 +50,13 @@ export function createSettingsRouter<
   definition,
   getSettings,
   onChange,
+  beforeChange,
   afterChange,
 }: {
   definition: SettingsDefinition<T, TGet, TUpdate>;
   getSettings: () => Promise<SettingsService>;
   onChange?: RegisterSettingsOptions<T>["onChange"];
+  beforeChange?: RegisterSettingsOptions<T>["beforeChange"];
   /** Platform-side follow-up (the change hook), given the REDACTED value. */
   afterChange?: (args: { redacted: Partial<z.infer<T>> }) => Promise<void>;
 }): Record<string, unknown> {
@@ -57,7 +74,11 @@ export function createSettingsRouter<
     .use(correlationMiddleware)
     .use(autoAuthMiddleware) as unknown as Record<
     string,
-    { handler: (fn: (args: { input: unknown }) => Promise<unknown>) => unknown }
+    {
+      handler: (
+        fn: (args: { input: unknown; context: RpcContext }) => Promise<unknown>,
+      ) => unknown;
+    }
   >;
 
   const redact = async (settings: SettingsService) =>
@@ -67,9 +88,17 @@ export function createSettingsRouter<
     [names.get]: os[names.get].handler(async () => {
       return redact(await getSettings());
     }),
-    [names.update]: os[names.update].handler(async ({ input }) => {
+    [names.update]: os[names.update].handler(async ({ input, context }) => {
       const settings = await getSettings();
       const patch = input as Partial<z.infer<T>>;
+      if (beforeChange) {
+        await beforeChange({
+          patch,
+          previous: await settings.get(definition),
+          user: context.user,
+          context,
+        });
+      }
       const value =
         definition.updateMode === "replace"
           ? await replace({ settings, definition, value: patch })
@@ -91,6 +120,6 @@ async function replace<T extends z.ZodObject>({
   definition: SettingsDefinition<T>;
   value: Partial<z.infer<T>>;
 }): Promise<z.infer<T>> {
-  await settings.set(definition, value as z.infer<T>);
+  await settings.set({ def: definition, value: value as z.infer<T> });
   return settings.get(definition);
 }

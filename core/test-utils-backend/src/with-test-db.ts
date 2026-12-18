@@ -1,8 +1,8 @@
+import { prepareRuntimeMigrationsFolder } from "@checkstack/backend-api/host";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 import {
-  prepareRuntimeMigrationsFolder,
   type SafeDatabase,
 } from "@checkstack/backend-api";
 
@@ -161,6 +161,32 @@ export async function withTestDb<S extends Record<string, unknown>>(
       }
       await pool.end();
     },
+  };
+}
+
+/**
+ * Open a database on an EXISTING throwaway schema (one another process made
+ * with {@link withTestDb}), e.g. a second process that must see the first one's
+ * rows. It migrates nothing and drops nothing: `close()` only ends the pool.
+ */
+export function openExistingTestSchema<S extends Record<string, unknown>>({
+  schema,
+  schemaName,
+  connectionString,
+}: {
+  schema: S;
+  schemaName: string;
+  connectionString: string;
+}): { db: SafeDatabase<S>; pool: Pool; close: () => Promise<void> } {
+  if (!/^[a-z0-9_]+$/.test(schemaName)) {
+    throw new Error(`Invalid schema name: ${schemaName}`);
+  }
+  const pool = new Pool({ connectionString, options: `-c search_path=${schemaName}`, max: 2 });
+  const fullDb: NodePgDatabase<S> = drizzle({ client: pool, schema });
+  return {
+    db: fullDb as unknown as SafeDatabase<S>,
+    pool,
+    close: () => pool.end(),
   };
 }
 

@@ -170,12 +170,18 @@ function createState({ calls }: { calls: string[] }): PluginTeardownState {
       [
         "widget",
         [
-          async () => {
-            calls.push("cleanup-1");
+          {
+            name: "cleanup-1",
+            run: async () => {
+              calls.push("cleanup-1");
+            },
           },
-          async () => {
-            calls.push("cleanup-2");
-            throw new Error("boom");
+          {
+            name: "cleanup-2",
+            run: async () => {
+              calls.push("cleanup-2");
+              throw new Error("boom");
+            },
           },
         ],
       ],
@@ -198,10 +204,6 @@ function createState({ calls }: { calls: string[] }): PluginTeardownState {
       ],
     ]),
     removeRouters: ({ pluginId }) => calls.push(`routers:${pluginId}`),
-    removeCollectors: ({ pluginId, remainingPluginIds }) =>
-      calls.push(
-        `collectors:${pluginId}:${[...remainingPluginIds].join(",")}`,
-      ),
     removeAccessRules: ({ pluginId }) => calls.push(`access:${pluginId}`),
     removeExtensionPoints: ({ pluginId }) =>
       calls.push(`extension-points:${pluginId}`),
@@ -223,7 +225,6 @@ describe("teardownPluginInProcess", () => {
       "jobs",
       "routers:widget",
       "extension-points:widget",
-      "collectors:widget:catalog",
       "access:widget",
     ]);
     expect(state.cleanupHandlers.has("widget")).toBe(false);

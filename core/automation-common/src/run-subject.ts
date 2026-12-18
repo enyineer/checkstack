@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ENTITY_REF_META_KEY } from "./entity-ref";
+import { ENTITY_REF_META_KEY, RUN_SUBJECT_KINDS } from "./entity-ref";
 
 /**
  * The run's subject: the systems a run is about.
@@ -136,7 +136,7 @@ export function subjectProvisionOfJsonSchema(
       return;
     }
     const record = node as Record<string, unknown>;
-    if (record[ENTITY_REF_META_KEY] === "catalog.system") {
+    if (record[ENTITY_REF_META_KEY] === RUN_SUBJECT_KINDS.system) {
       if (inArray) arrays += 1;
       else singles += 1;
       return;

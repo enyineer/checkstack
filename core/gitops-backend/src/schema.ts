@@ -26,7 +26,7 @@ export const provenanceStatusEnum = pgEnum("provenance_status", [
 /** GitOps provider configurations (GitHub, GitLab, etc.) */
 export const providers = pgTable("providers", {
   id: text("id").primaryKey(),
-  /** Provider type id from the provider-type registry (`github`, `gitlab`, ...). */
+  /** Provider type id from the provider-type registry (qualified, e.g. `gitops-github.github`). */
   type: text("type").notNull(),
   target: text("target").notNull(), // "my-org" or "my-org/my-repo"
   pathPattern: text("path_pattern").notNull(), // e.g., ".checkstack/**/*.yaml"
@@ -47,6 +47,12 @@ export const providers = pgTable("providers", {
    * migrate unchanged (`config` is null).
    */
   config: jsonb("config"),
+  /**
+   * Version of the type-specific `config` shape, as the provider type's
+   * `storedConfig` declares it. A row older than the type's current version is
+   * migrated on read.
+   */
+  configVersion: integer("config_version").notNull().default(1),
   lastSyncAt: timestamp("last_sync_at"),
   lastSyncError: text("last_sync_error"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

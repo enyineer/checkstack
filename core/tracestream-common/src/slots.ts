@@ -35,4 +35,4 @@ export const TraceCorrelationsSlot = createSlot<{
   endTs: Date;
   /** Service name of the trace's root span. */
   rootServiceName: string;
-}>("plugin.tracestream.trace-correlations");
+}>("tracestream.trace-correlations");

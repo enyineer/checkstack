@@ -12,7 +12,7 @@ import {
   chunkIds,
   defineEmbedWidget,
   type WidgetExtensionPoint,
-} from "@checkstack/embed-backend";
+} from "@checkstack/embed-backend-api";
 
 /**
  * The anomaly-owned embed widgets: the confirmed, unsuppressed anomalies on a

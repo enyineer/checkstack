@@ -89,9 +89,7 @@ describe("HealthCheck Router", () => {
   });
 
   it("getStrategies returns strategies from registry", async () => {
-    const context = createMockRpcContext({
-      user: mockUser,
-      healthCheckRegistry: {
+    Object.assign(mockRegistry, {
         getStrategiesWithMeta: mock().mockReturnValue([
           {
             strategy: {
@@ -112,12 +110,89 @@ describe("HealthCheck Router", () => {
           },
         ]),
         getStrategies: mock().mockReturnValue([]),
-      } as never,
-    });
+      });
+    const context = createMockRpcContext({ user: mockUser });
 
     const result = await call(router.getStrategies, undefined, { context });
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe("healthcheck-http.http");
+  });
+
+  it("getStrategies serves a plugin's own category and the registry metadata without failing the picker", async () => {
+    Object.assign(mockRegistry, {
+      getStrategiesWithMeta: mock().mockReturnValue([
+        {
+          strategy: {
+            id: "mainframe",
+            label: "Mainframe",
+            category: "mainframe",
+            categoryLabel: "Mainframes",
+            setupInstructions: "Install the agent first.",
+            docsUrl: "https://docs.example.test/mainframe",
+            order: 5,
+            stability: "beta",
+            deprecated: { reason: "Use the gateway strategy." },
+            config: { version: 1, schema: z.object({}) },
+            aggregatedResult: { schema: z.object({}) },
+          },
+          qualifiedId: "acme.mainframe",
+          ownerPluginId: "acme",
+        },
+      ]),
+    });
+    const context = createMockRpcContext({ user: mockUser });
+
+    const result = await call(router.getStrategies, undefined, { context });
+    expect(result[0]).toMatchObject({
+      id: "acme.mainframe",
+      category: "mainframe",
+      categoryLabel: "Mainframes",
+      categoryOrder: 50,
+      setupInstructions: "Install the agent first.",
+      docsUrl: "https://docs.example.test/mainframe",
+      order: 5,
+      stability: "beta",
+      deprecated: { reason: "Use the gateway strategy." },
+    });
+  });
+
+  it("getCollectors hides a collector whose required strategy capability is not advertised", async () => {
+    const collectorOf = (requiresCapabilities?: string[]) => ({
+      qualifiedId: "collector-sql.rows",
+      collector: {
+        id: "rows",
+        label: "Rows",
+        supportedPlugins: [{ pluginId: "healthcheck-pg" }],
+        allowMultiple: false,
+        requiresCapabilities,
+        config: { version: 1, schema: z.object({}) },
+        result: { version: 1, schema: z.object({}) },
+        aggregatedResult: { version: 1, schema: z.object({}) },
+        resultContract: defineCollectorResult({
+          schema: z.object({ rows: z.number() }),
+          assertable: { rows: { label: "Rows", kind: "percent", unit: "%" } },
+        }),
+      },
+      ownerPlugin: { pluginId: "collector-sql" },
+    });
+    Object.assign(mockCollectorRegistry, {
+      getCollectorsForPlugin: mock().mockReturnValue([collectorOf(["sql"]), collectorOf()]),
+    });
+    const context = createMockRpcContext({ user: mockUser });
+
+    Object.assign(mockRegistry, {
+      getStrategy: mock().mockReturnValue({ id: "pg", capabilities: { sql: true } }),
+    });
+    expect(
+      await call(router.getCollectors, { strategyId: "healthcheck-pg.pg" }, { context }),
+    ).toHaveLength(2);
+
+    Object.assign(mockRegistry, {
+      getStrategy: mock().mockReturnValue({ id: "pg", capabilities: {} }),
+    });
+    expect(
+      await call(router.getCollectors, { strategyId: "healthcheck-pg.pg" }, { context }),
+    ).toHaveLength(1);
   });
 
   it("getConfigurations calls service", async () => {
@@ -163,19 +238,17 @@ describe("HealthCheck Router", () => {
       ownerPlugin: { pluginId: "collector-hardware" },
     };
 
-    const context = createMockRpcContext({
-      user: mockUser,
-      healthCheckRegistry: {
+    Object.assign(mockRegistry, {
         getStrategy: mock().mockReturnValue({ id: "healthcheck-ssh" }),
         getStrategies: mock().mockReturnValue([]),
-      } as never,
-      collectorRegistry: {
+      });
+    Object.assign(mockCollectorRegistry, {
         getCollectorsForPlugin: mock().mockReturnValue([mockCollector]),
         getCollector: mock(),
         getCollectors: mock().mockReturnValue([]),
         register: mock(),
-      } as never,
-    });
+      });
+    const context = createMockRpcContext({ user: mockUser });
 
     const result = await call(
       router.getCollectors,
@@ -189,13 +262,11 @@ describe("HealthCheck Router", () => {
   });
 
   it("getCollectors returns empty for unknown strategy", async () => {
-    const context = createMockRpcContext({
-      user: mockUser,
-      healthCheckRegistry: {
+    Object.assign(mockRegistry, {
         getStrategy: mock().mockReturnValue(undefined),
         getStrategies: mock().mockReturnValue([]),
-      } as never,
-    });
+      });
+    const context = createMockRpcContext({ user: mockUser });
 
     const result = await call(
       router.getCollectors,
@@ -233,21 +304,20 @@ describe("HealthCheck Router", () => {
       ownerPlugin: { id: "collector-file" },
     };
 
-    const validateContext = () =>
-      createMockRpcContext({
-        user: mockUser,
-        healthCheckRegistry: {
+    const validateContext = () => {
+      Object.assign(mockRegistry, {
           getStrategiesWithMeta: mock().mockReturnValue([registeredStrategy]),
           getStrategy: mock().mockReturnValue(registeredStrategy.strategy),
           getStrategies: mock().mockReturnValue([]),
-        } as never,
-        collectorRegistry: {
+        });
+      Object.assign(mockCollectorRegistry, {
           getCollectors: mock().mockReturnValue([registeredCollector]),
           getCollector: mock().mockReturnValue(registeredCollector),
           getCollectorsForPlugin: mock().mockReturnValue([registeredCollector]),
           register: mock(),
-        } as never,
-      });
+        });
+      return createMockRpcContext({ user: mockUser });
+    };
 
     it("returns valid for a well-formed configuration without persisting", async () => {
       const result = await call(

@@ -122,7 +122,7 @@ const ctxBase = makeCtx(makeConnectionStore());
 
 describe("webexMessageArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = webexMessageArtifactType.schema.safeParse({
+    const ok = webexMessageArtifactType.schema.safeValidate({
       messageId: "msg-1",
       roomId: "room-1",
     });
@@ -130,7 +130,7 @@ describe("webexMessageArtifactType", () => {
   });
 
   it("rejects when messageId is missing", () => {
-    const bad = webexMessageArtifactType.schema.safeParse({
+    const bad = webexMessageArtifactType.schema.safeValidate({
       roomId: "room-1",
     });
     expect(bad.success).toBe(false);

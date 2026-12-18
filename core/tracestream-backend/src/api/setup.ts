@@ -1,4 +1,4 @@
-import { containsPattern } from "@checkstack/backend-api";
+import { containsPattern, namesToResources } from "@checkstack/backend-api";
 /**
  * API SEAM. This is a COMPILING STUB filled by the API-router wave (task #22):
  * the oRPC router for stream CRUD, source tokens, trace search, `getTrace`
@@ -15,12 +15,13 @@ import type {
   RpcService,
   RpcClient,
   EventBus,
+  EmitHookFn,
   ResourceRegistration,
 } from "@checkstack/backend-api";
 import {
   createEnvironmentValidator,
   type TelemetrySourceLifecycle,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import { CatalogApi, catalogEnvironmentExists } from "@checkstack/catalog-common";
 import type { SignalService } from "@checkstack/signal-common";
 import { ilike, inArray } from "drizzle-orm";
@@ -79,7 +80,10 @@ export function registerApi({
   onStreamDeleted,
 }: RegisterApiDeps): {
   /** Drop every link to a deleted catalog system (and announce it). */
-  removeSystemLinks(args: { systemId: string }): Promise<number>;
+  removeSystemLinks(args: {
+    systemId: string;
+    emitHook: EmitHookFn;
+  }): Promise<string[]>;
 } {
   const onLinksChanged = () => registration.linksChanged();
   const baseService = createTracestreamService({
@@ -96,9 +100,10 @@ export function registerApi({
   });
   const service: typeof baseService = {
     ...baseService,
-    deleteStream: async (input) => {
-      await baseService.deleteStream(input);
+    deleteStream: async (input, options) => {
+      const result = await baseService.deleteStream(input, options);
       await onStreamDeleted?.({ streamId: input.id });
+      return result;
     },
   };
 
@@ -106,9 +111,10 @@ export function registerApi({
   // reject any linked system the caller cannot read (see system-links-auth.ts).
   const authorizeSystemLinks = createSystemLinkAuthorizer({ internalUrl });
 
-  rpc.registerRouter(
-    createTracestreamRouter({ service, authorizeSystemLinks }),
-    tracestreamContract,
+  rpc.registerRouter({
+    router: createTracestreamRouter({ service, authorizeSystemLinks }),
+    contract: tracestreamContract,
+  }
   );
 
   // Resolve/search stream names for the Teams admin UI (team grants are stored
@@ -116,21 +122,21 @@ export function registerApi({
   // links for team access inheritance.
   registration.provide({
     resolver: {
-      resolveNames: async (ids) => {
-        if (ids.length === 0) return new Map();
+      resolve: async ({ ids }) => {
+        if (ids.length === 0) return namesToResources({ names: new Map() });
         const rows = await db
           .select({ id: traceStreams.id, name: traceStreams.name })
           .from(traceStreams)
           .where(inArray(traceStreams.id, ids));
-        return new Map(rows.map((r) => [r.id, r.name]));
+        return namesToResources({ names: new Map(rows.map((r) => [r.id, r.name])) });
       },
-      search: async (query, limit) => {
+      search: async ({ query, limit }) => {
         const rows = await db
           .select({ id: traceStreams.id, name: traceStreams.name })
           .from(traceStreams)
           .where(ilike(traceStreams.name, containsPattern(query)))
           .limit(limit);
-        return rows;
+        return { items: rows };
       },
     },
     links: {
@@ -142,12 +148,10 @@ export function registerApi({
   });
 
   return {
-    removeSystemLinks: async ({ systemId }) => {
-      const removed = await storage.systemLinks.removeLinksForSystem({
-        systemId,
-      });
-      if (removed > 0) await onLinksChanged();
-      return removed;
-    },
+    // The links' removal and the `updated` event of every stream that lost one
+    // are ONE transaction (see the service); the inheritance edge is announced
+    // after it commits.
+    removeSystemLinks: ({ systemId, emitHook }) =>
+      service.removeSystemLinks({ systemId }, { emitHook }),
   };
 }

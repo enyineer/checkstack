@@ -10,6 +10,14 @@ import {
 } from "../utils/validation";
 import { registerHelpers } from "../utils/template";
 import {
+  PLUGIN_FAMILIES,
+  familyBaseName,
+  familyLocalName,
+  getFamily,
+  type PluginFamily,
+} from "../scaffold/families";
+import { scaffoldFamily } from "../scaffold/scaffold-family";
+import {
   scaffoldPluginSet,
   scaffoldSinglePackage,
   refreshMonorepoReferences,
@@ -27,13 +35,17 @@ import {
   type CreateArgs,
 } from "./create-args";
 
-type Kind = (typeof KINDS)[number];
+type Kind = (typeof KINDS)[number] | "family";
 type Location = "core" | "plugins";
 
 const KIND_CHOICES: { name: string; value: Kind }[] = [
   {
     name: "full      - Whole plugin: common + backend + frontend",
     value: "full",
+  },
+  {
+    name: "family    - A plugin of a known kind (strategy, channel, adapter, widget, ...) with a working example",
+    value: "family",
   },
   { name: "backend   - Backend plugin with oRPC router", value: "backend" },
   {
@@ -63,9 +75,17 @@ const LOCATION_CHOICES: { name: string; value: Location }[] = [
   },
 ];
 
+const FAMILY_CHOICES: { name: string; value: PluginFamily["id"] }[] =
+  PLUGIN_FAMILIES.map((family) => ({
+    name: `${family.id.padEnd(20)} - ${family.label}: ${family.description}`,
+    value: family.id,
+  }));
+
 interface Answers {
   baseName: string;
   kind: Kind;
+  /** The plugin family to start from, when `kind` is `family` (or `--family` was given). */
+  family: PluginFamily | undefined;
   /** Whole plugin as one `checkstack.type: "plugin"` package. */
   single: boolean;
   /** Also scaffold the `*-backend-api` contract package. */
@@ -91,8 +111,8 @@ async function gatherAnswers({ args }: { args: CreateArgs }): Promise<Answers> {
     throw new Error("--yes needs a name: bun run create <name> --yes");
   }
 
-  let kind: Kind = args.kind ?? DEFAULT_KIND;
-  if (args.kind === undefined && !args.yes && !args.single) {
+  let kind: Kind = args.family === undefined ? (args.kind ?? DEFAULT_KIND) : "family";
+  if (args.kind === undefined && args.family === undefined && !args.yes && !args.single) {
     const answer = await inquirer.prompt<{ kind: Kind }>([
       {
         type: "list",
@@ -102,6 +122,26 @@ async function gatherAnswers({ args }: { args: CreateArgs }): Promise<Answers> {
       },
     ]);
     kind = answer.kind;
+  }
+
+  let family: PluginFamily | undefined;
+  if (kind === "family") {
+    let familyId = args.family;
+    if (familyId === undefined) {
+      if (args.yes) {
+        throw new Error("--yes needs --family <id> to scaffold a family.");
+      }
+      const answer = await inquirer.prompt<{ family: PluginFamily["id"] }>([
+        {
+          type: "list",
+          name: "family",
+          message: "Which kind of plugin?",
+          choices: FAMILY_CHOICES,
+        },
+      ]);
+      familyId = answer.family;
+    }
+    family = getFamily({ id: familyId });
   }
 
   let withBackendApi = args.withBackendApi;
@@ -142,7 +182,9 @@ async function gatherAnswers({ args }: { args: CreateArgs }): Promise<Answers> {
       {
         type: "input",
         name: "baseName",
-        message: "Name (e.g. 'catalog' for 'catalog-backend'):",
+        message: family
+          ? `Name (e.g. 'acme' for '${family.namePrefix}acme'):`
+          : "Name (e.g. 'catalog' for 'catalog-backend'):",
         validate: (input: string) => {
           const validation = validatePluginName(extractBaseName(input.trim()));
           return validation.valid || validation.error || false;
@@ -153,7 +195,9 @@ async function gatherAnswers({ args }: { args: CreateArgs }): Promise<Answers> {
     baseName = answer.baseName;
   }
 
-  const fallback = defaultDescription({ baseName, location });
+  const fallback = family
+    ? `${family.label} ${familyLocalName({ family, baseName })}`
+    : defaultDescription({ baseName, location });
   let description = args.description ?? fallback;
   if (args.description === undefined && !args.yes) {
     const answer = await inquirer.prompt<{ description: string }>([
@@ -167,9 +211,12 @@ async function gatherAnswers({ args }: { args: CreateArgs }): Promise<Answers> {
     description = answer.description;
   }
 
+  if (family) baseName = familyBaseName({ family, name: baseName });
+
   return {
     baseName,
     kind,
+    family,
     single: args.single,
     withBackendApi,
     location,
@@ -240,6 +287,29 @@ function printSinglePackageNextSteps({ baseName }: { baseName: string }) {
   );
 }
 
+function printFamilyNextSteps({
+  family,
+  baseName,
+}: {
+  family: PluginFamily;
+  baseName: string;
+}) {
+  console.log("Next steps:");
+  console.log("  1. bun install");
+  console.log(
+    `  2. Read ${baseName}-backend/src/index.ts: it contributes to ${family.extensionPoint.export}`,
+  );
+  console.log(
+    `     (${family.extensionPoint.package}). Replace the example with your implementation.`,
+  );
+  console.log(
+    `  3. bun run --filter '@checkstack/${baseName}-backend' test`,
+  );
+  console.log(
+    "  4. Review the changeset in .changeset/, then run bun run typecheck && bun run lint\n",
+  );
+}
+
 function printNextSteps({
   kind,
   baseName,
@@ -301,9 +371,12 @@ export async function createCommand({ argv }: { argv: string[] }) {
 
   const rootDir = process.cwd();
   const answers = await gatherAnswers({ args });
-  const { baseName, kind, single, withBackendApi, location, description } =
+  const { baseName, family, single, withBackendApi, location, description } =
     answers;
-  const types = typesForKind({ kind, withBackendApi });
+  const kind: (typeof KINDS)[number] = answers.kind === "family" ? "full" : answers.kind;
+  const types = family
+    ? [...family.packageTypes]
+    : typesForKind({ kind, withBackendApi });
 
   const existing = single
     ? findExistingSingle({ baseName, rootDir })
@@ -331,9 +404,16 @@ export async function createCommand({ argv }: { argv: string[] }) {
   const mode: ScaffoldMode = { kind: "monorepo", rootDir, location };
 
   try {
-    const { createdFiles, packageNames } = single
-      ? await scaffoldOnePackage({ mode, baseName, description })
-      : await scaffoldPluginSet({ mode, baseName, description, types });
+    const { createdFiles, packageNames } = family
+      ? await scaffoldFamily({
+          mode,
+          family,
+          name: baseName,
+          description,
+        })
+      : single
+        ? await scaffoldOnePackage({ mode, baseName, description })
+        : await scaffoldPluginSet({ mode, baseName, description, types });
     for (const file of createdFiles) {
       console.log(`  created ${path.relative(rootDir, file)}`);
     }
@@ -355,7 +435,8 @@ export async function createCommand({ argv }: { argv: string[] }) {
     }
 
     console.log(`\nCreated ${packageNames.join(", ")}.\n`);
-    if (single) printSinglePackageNextSteps({ baseName });
+    if (family) printFamilyNextSteps({ family, baseName });
+    else if (single) printSinglePackageNextSteps({ baseName });
     else printNextSteps({ kind, baseName, types });
   } catch (error) {
     console.error(`\nError creating ${baseName}: ${error}\n`);

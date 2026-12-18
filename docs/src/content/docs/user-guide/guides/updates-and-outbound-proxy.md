@@ -3,7 +3,7 @@ title: Updates and outbound proxy
 description: Keep Checkstack up to date, choose the release line, and route its outbound calls to the public internet through a proxy.
 ---
 
-Checkstack can tell you when a newer release is available, and it can route the few calls it makes to the public internet through a proxy. This guide covers the daily update check, the release line and admin notifications (on **Settings > Platform > Updates**, `/settings/updates`), and the outbound proxy for update checks and usage reports (on **Settings > Platform > Outbound proxy**, `/settings/outbound-proxy`).
+Checkstack can tell you when a newer release is available, and it can route the few calls it makes to the public internet through a proxy. This guide covers the daily update check, the release line and admin notifications (on **Settings > Platform > Updates**, `/settings/updates`), and the proxy for update checks and usage reports (on **Settings > Platform > Outbound network**, `/settings/outbound-proxy`).
 
 You need the `updates.settings.manage` access rule for the update check and the `outbound-proxy.settings.manage` rule for the proxy. Both are part of the administrator role.
 
@@ -31,7 +31,7 @@ When a newer release is available and **Notify admins** is on, every user holdin
 
 ## The outbound proxy
 
-**Settings > Platform > Outbound proxy** configures how Checkstack reaches the public internet. It applies to the update check and to usage reports (when you opted in to usage reporting). It does not affect calls to internal services. The proxy belongs to neither feature, so it has its own page; the Updates page links to it.
+**Settings > Platform > Outbound network** configures how Checkstack reaches the public internet. The proxy applies to every outbound download and call: file downloads, the update check and usage reports (when you opted in to usage reporting). It does not affect calls to internal services. The page also holds trusted certificates and download mirrors; see [Running in a corporate network](/checkstack/user-guide/guides/running-in-a-corporate-network/).
 
 - **Proxy URL** - the proxy for outbound calls. The URL often carries credentials, so it is stored encrypted and never shown again; leave the field empty to keep the current value.
 - **Bypass proxy for** - a comma-separated list of hosts or domains that connect directly, without the proxy, for example `localhost, .internal`.

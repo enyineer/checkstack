@@ -13,7 +13,7 @@ import type {
 } from "@checkstack/automation-common";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { FilterRegistry } from "@checkstack/template-engine";
-import type { AutomationHealthStateProvider } from "../health-state-provider";
+import type { AutomationHealthStateProvider } from "@checkstack/automation-backend-api";
 
 import type { ActionRegistry } from "../action-registry";
 import type { ArtifactTypeRegistry } from "../artifact-type-registry";
@@ -25,7 +25,7 @@ import type { RunSecretRegistry } from "./run-secret-registry";
 import type { EntityKindResolver } from "./state-scope";
 import type { OutcomeConditionDeps } from "../outcomes/outcome-conditions";
 import type { LatchStore } from "./latch-store";
-import type { RegisteredOutcome, TargetReader } from "../outcomes/outcome-types";
+import type { RegisteredOutcome, TargetReader } from "@checkstack/automation-backend-api";
 import type { TargetProviderLookup } from "../outcomes/target-resolver";
 
 /**
@@ -381,6 +381,8 @@ export interface CreateRunInput {
   triggerId: string;
   triggerEventId: string;
   triggerPayload: Record<string, unknown>;
+  /** The trigger's payload schema version `triggerPayload` was written at (default 1). */
+  triggerPayloadVersion?: number;
   contextKey: string | null;
   /** The systems the run is about, resolved at run start (see `resolveRunSubject`). Default: empty. */
   subject?: RunSubject;
@@ -487,6 +489,8 @@ export interface UpsertDwellInput {
   contextKey: string | null;
   armedStatus: string | null;
   payloadSnapshot: Record<string, unknown>;
+  /** The payload schema version `payloadSnapshot` was written at (default 1). */
+  payloadVersion?: number;
   actorSnapshot: Record<string, unknown>;
   fireAt: Date;
 }
@@ -499,6 +503,7 @@ export interface LoadedDwell {
   contextKey: string | null;
   armedStatus: string | null;
   payloadSnapshot: Record<string, unknown>;
+  payloadVersion: number;
   actorSnapshot: Record<string, unknown>;
   fireAt: Date;
   createdAt: Date;

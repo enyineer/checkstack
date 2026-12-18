@@ -8,7 +8,7 @@ import {
   type TableColumn,
   type VisualizationProps,
 } from "@checkstack/dashboards-common";
-import { StatusBadge, cn } from "@checkstack/ui";
+import { StatusBadge, cn, focusRing } from "@checkstack/ui";
 import { formatTimestamp, formatValue } from "../lib/format";
 import { TableOptionsSchema, parseOptions } from "../lib/viz-options";
 import { PanelMessage } from "../components/option-fields";
@@ -87,21 +87,30 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw })
                 return (
                   <th
                     key={c.key}
+                    aria-sort={
+                      active ? (sort.dir === -1 ? "descending" : "ascending") : undefined
+                    }
                     className={cn(
-                      "cursor-pointer select-none border-b border-border px-2 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground",
+                      "select-none border-b border-border px-2 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground",
                       c.type === "number" ? "text-right" : "text-left",
                     )}
-                    onClick={() =>
-                      setSort((prev) =>
-                        prev?.key === c.key
-                          ? prev.dir === -1
-                            ? { key: c.key, dir: 1 }
-                            : null
-                          : { key: c.key, dir: -1 },
-                      )
-                    }
                   >
-                    <span className="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      className={cn(
+                        "inline-flex cursor-pointer items-center gap-1 rounded-sm font-medium",
+                        focusRing,
+                      )}
+                      onClick={() =>
+                        setSort((prev) =>
+                          prev?.key === c.key
+                            ? prev.dir === -1
+                              ? { key: c.key, dir: 1 }
+                              : null
+                            : { key: c.key, dir: -1 },
+                        )
+                      }
+                    >
                       {c.label}
                       {active &&
                         (sort.dir === -1 ? (
@@ -109,7 +118,7 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw })
                         ) : (
                           <ArrowUp className="h-3 w-3" />
                         ))}
-                    </span>
+                    </button>
                   </th>
                 );
               })}

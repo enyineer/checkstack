@@ -27,6 +27,7 @@ export {
   type NodePosition,
 } from "./schemas";
 export * from "./plugin-metadata";
+export { dependencyHooks } from "./hooks";
 export * from "./notifications";
 export { dependencyRoutes } from "./routes";
 export {

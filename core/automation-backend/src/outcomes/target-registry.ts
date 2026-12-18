@@ -1,8 +1,11 @@
 import type { PluginMetadata } from "@checkstack/common";
+import { createOwnedRegistry } from "@checkstack/backend-api";
+import { assertQualifiedBy } from "@checkstack/common";
+import { isBuiltinTargetDimension } from "@checkstack/automation-common";
 import type {
   AutomationTargetProvider,
   TargetDimension,
-} from "./outcome-types";
+} from "@checkstack/automation-backend-api";
 
 /**
  * A registered provider plus the plugin that contributed it. The provider is
@@ -32,20 +35,35 @@ export interface TargetProviderRegistry {
 }
 
 export function createTargetProviderRegistry(): TargetProviderRegistry {
-  const providers = new Map<TargetDimension, RegisteredTargetProvider>();
+  // Keyed by the dimension. The four built-ins (`systems`, `groups`,
+  // `environments`, `teams`) are persisted under those short ids in every
+  // stored target, so they keep them; every other dimension must be qualified
+  // by its contributing plugin (`<pluginId>.<id>`), checked in `validate`. A
+  // second provider for a dimension throws naming both plugins; uninstall
+  // removes it.
+  const providers = createOwnedRegistry<RegisteredTargetProvider>({
+    name: "automation.targetProvider",
+    idMode: "global",
+    idOf: (registered) => registered.dimension,
+    validate: ({ definition, owner }) => {
+      if (isBuiltinTargetDimension(definition.dimension)) return;
+      assertQualifiedBy({
+        id: definition.dimension,
+        pluginId: owner.pluginId,
+        kind: "automation target dimension",
+      });
+    },
+  });
 
   return {
     register(provider, pluginMetadata) {
-      const existing = providers.get(provider.dimension);
-      if (existing) {
-        throw new Error(
-          `Target dimension "${provider.dimension}" already has a provider from ${existing.ownerPluginId}; ${pluginMetadata.pluginId} cannot register a second one.`,
-        );
-      }
-      providers.set(provider.dimension, {
-        dimension: provider.dimension,
-        ownerPluginId: pluginMetadata.pluginId,
-        provider,
+      providers.register({
+        owner: pluginMetadata,
+        definition: {
+          dimension: provider.dimension,
+          ownerPluginId: pluginMetadata.pluginId,
+          provider,
+        },
       });
     },
 
@@ -54,7 +72,7 @@ export function createTargetProviderRegistry(): TargetProviderRegistry {
     },
 
     getProviders() {
-      return [...providers.values()];
+      return providers.list();
     },
 
     hasProviders() {

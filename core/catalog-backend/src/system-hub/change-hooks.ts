@@ -1,20 +1,11 @@
-import type {
-  Hook,
-  HookEventMeta,
-  HookSubscribeOptions,
-  HookUnsubscribe,
-  Logger,
-} from "@checkstack/backend-api";
+import type { AfterPluginsReadyContext } from "@checkstack/backend-api";
+import type { HookUnsubscribe, Logger } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import { SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import type { SignalService } from "@checkstack/signal-common";
 import type { RegisteredSystemHubContributor } from "./registry";
 
-type OnHook = <T>(
-  hook: Hook<T>,
-  listener: (payload: T, meta?: HookEventMeta) => Promise<void>,
-  options?: HookSubscribeOptions,
-) => HookUnsubscribe;
+type OnHook = AfterPluginsReadyContext["onHook"];
 
 /**
  * Subscribe to every hub contributor's change hooks and re-emit
@@ -41,15 +32,18 @@ export function subscribeSystemHubChangeHooks({
   for (const { contributor } of contributors) {
     for (const [index, change] of (contributor.changeHooks ?? []).entries()) {
       unsubscribes.push(
-        onHook(
-          change.hook,
-          async (payload) => {
+        onHook({
+          hook: change.hook,
+          listener: async (payload) => {
             const systemIds = [...new Set(change.systemIds(payload))];
             for (const systemId of systemIds) {
               try {
-                await signalService.broadcast(SYSTEM_SITUATION_CHANGED, {
-                  systemId,
-                  sourceId: contributor.sourceId,
+                await signalService.broadcast({
+                  signal: SYSTEM_SITUATION_CHANGED,
+                  payload: {
+                    systemId,
+                    sourceId: contributor.sourceId,
+                  },
                 });
               } catch (error) {
                 logger.warn(
@@ -58,12 +52,12 @@ export function subscribeSystemHubChangeHooks({
               }
             }
           },
-          {
+          options: {
             mode: "work-queue",
             workerGroup: `system-hub.${contributor.sourceId}.${index}`,
             maxRetries: 0,
           },
-        ),
+        }),
       );
     }
   }

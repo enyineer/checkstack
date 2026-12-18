@@ -1,8 +1,5 @@
+import { type NotificationDigest, type NotificationPayload } from "@checkstack/notification-backend-api";
 import { describe, it, expect } from "bun:test";
-import type {
-  NotificationDigest,
-  NotificationPayload,
-} from "@checkstack/backend-api";
 import { buildSlackDigestPayload, SLACK_DIGEST_LIMITS } from "./digest";
 
 function item(

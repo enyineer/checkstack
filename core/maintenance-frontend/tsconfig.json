@@ -26,7 +26,16 @@
       "path": "../notification-frontend"
     },
     {
+      "path": "../status-page-common"
+    },
+    {
+      "path": "../status-page-frontend"
+    },
+    {
       "path": "../test-utils-frontend"
+    },
+    {
+      "path": "../tips-common"
     },
     {
       "path": "../tips-frontend"

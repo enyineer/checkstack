@@ -11,7 +11,7 @@ import path from "node:path";
  * did). This guard scans the production sources for both.
  */
 const ROOT = path.join(import.meta.dir, "..");
-const INTERFACE_HOME = path.join("core", "backend-api", "src");
+const INTERFACE_HOME = path.join("core", "healthcheck-backend-api", "src");
 
 function sourceFiles(): string[] {
   const files: string[] = [];

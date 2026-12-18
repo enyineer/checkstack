@@ -10,10 +10,12 @@
       "MAX_ROTATE_EVERY_DAYS": "const",
       "MIN_MASKABLE_LENGTH": "const",
       "ROTATION_DUE_FRACTION": "const",
+      "SECRET_CHANGE_KINDS": "const",
       "SECRET_NAME_REGEX": "const",
       "SECRET_TEMPLATE_REGEX": "const",
       "SECRET_USE_ACCESS_RULE_ID": "const",
       "ScriptRunOutput": "interface",
+      "SecretChangeKind": "type",
       "SecretListItem": "type",
       "SecretMetadata": "type",
       "SecretName": "type",
@@ -73,7 +75,6 @@
       "secretsSettingsPage": "const",
       "setBackendConfigInputSchema": "const",
       "testBackendInputSchema": "const",
-      "testBackendResultSchema": "const",
       "toSecretTemplate": "function"
     }
   },

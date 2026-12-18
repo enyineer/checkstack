@@ -1,5 +1,5 @@
+import { type NotificationPayload } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
-import type { NotificationPayload } from "@checkstack/backend-api";
 import { buildPushoverParams, PUSHOVER_LIMITS } from "./request";
 
 const NOW = new Date("2026-05-01T10:00:00.000Z");

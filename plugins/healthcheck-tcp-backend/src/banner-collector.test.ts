@@ -87,8 +87,14 @@ describe("BannerCollector", () => {
         },
       ];
 
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: runs[1],
+      });
 
       expect(aggregated.avgReadTimeMs.avg).toBe(75);
       expect(aggregated.bannerRate.rate).toBe(50);

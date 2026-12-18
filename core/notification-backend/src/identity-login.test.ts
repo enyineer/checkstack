@@ -25,8 +25,8 @@ function memoryCache(): JwksCache & { store: Map<string, unknown> } {
   const store = new Map<string, unknown>();
   return {
     store,
-    get: async (key) => store.get(key),
-    set: async (key, value) => {
+    get: async ({ key }) => store.get(key),
+    set: async ({ key, value }) => {
       store.set(key, value);
     },
   };

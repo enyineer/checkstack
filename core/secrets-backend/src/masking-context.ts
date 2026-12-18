@@ -1,7 +1,6 @@
-import type { SecretMaskingContext } from "@checkstack/backend-api";
+export { type SecretMaskingContext } from "@checkstack/backend-api";
+import { type SecretMaskingContext } from "@checkstack/backend-api";
 import { maskSecrets, maskSecretsDeep } from "@checkstack/secrets-common";
-
-export type { SecretMaskingContext } from "@checkstack/backend-api";
 
 /**
  * Build a masking context from a run's resolved secret values.

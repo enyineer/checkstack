@@ -74,12 +74,11 @@ export function defineIntegrationProvider<TConnection>(
     definition: provider,
   };
 
-  if (config && testConnection) {
-    erased.testConnection = async (raw) =>
-      testConnection.call(
-        provider,
-        parseConnectionConfig({ config, raw, providerId: provider.id }),
-      );
+  if (testConnection) {
+    erased.testConnection = async ({ config: raw }) =>
+      testConnection.call(provider, {
+        config: parseConnectionConfig({ config, raw, providerId: provider.id }),
+      });
   }
 
   if (getConnectionOptions) {
@@ -91,7 +90,6 @@ export function defineIntegrationProvider<TConnection>(
       getConnectionOptions.call(provider, {
         ...params,
         getConnectionWithCredentials: async (connectionId) => {
-          if (!config) return;
           const connection = await getRawConnection(connectionId);
           // A connection of another provider is "not found" here: parsing it
           // with this provider's schema would only produce a confusing error.

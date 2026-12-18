@@ -1,6 +1,6 @@
 import type { PluginMetadata } from "@checkstack/common";
 import type { AutomationTemplateInput } from "@checkstack/automation-common";
-import type { DefinedAction, DefinedTrigger } from "./action-types";
+import type { DefinedAction, DefinedTrigger } from "@checkstack/automation-backend-api";
 import { createActionRegistry } from "./action-registry";
 import { createTriggerRegistry } from "./trigger-registry";
 import { createAutomationTemplateRegistry } from "./template-registry";
@@ -14,14 +14,14 @@ import {
 import { aiAnalysisArtifactType, aiAnalyzeAction } from "./ai-action";
 import { createCloseProblemAction, createOpenProblemAction, problemArtifactType } from "./problems";
 import { createArtifactTypeRegistry } from "./artifact-type-registry";
-import { toTriggerDefinition, type AnyEntityTriggerSpec } from "./entity/entity-triggers";
+import { toTriggerDefinition, type AnyEntityTriggerSpec } from "@checkstack/automation-backend-api";
 import { createOutcomeRegistry } from "./outcomes/outcome-registry";
 import { createTargetProviderRegistry } from "./outcomes/target-registry";
 import { compileOutcomes } from "./outcomes/outcome-compiler";
 import { createChangeDeriverRegistry } from "./entity/change-derivers";
-import type { AutomationTargetProvider } from "./outcomes/outcome-types";
-import type { DefinedOutcome } from "./outcomes/define-outcome";
-import type { AutomationOutcomeExtensionPoint } from "./extension-points";
+import type { AutomationTargetProvider } from "@checkstack/automation-backend-api";
+import type { DefinedOutcome } from "@checkstack/automation-backend-api";
+import type { AutomationOutcomeExtensionPoint } from "@checkstack/automation-backend-api";
 
 const silentLogger = {
   debug() {},

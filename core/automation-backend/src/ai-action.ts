@@ -12,7 +12,7 @@
  * is consumed here via the `aiAgentRunnerRef` service - automation-backend
  * already depends on ai-backend, so this is a one-directional consumer.
  */
-import { defineAction, defineArtifactType } from "./action-types";
+import { defineAction, defineArtifactType } from "@checkstack/automation-backend-api";
 import { z } from "zod";
 import {
   Versioned,
@@ -23,7 +23,7 @@ import {
   type AuthUser,
 } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
-import { aiAgentRunnerRef, aiSkillResolverRef } from "@checkstack/ai-backend";
+import { aiAgentRunnerRef, aiSkillResolverRef } from "@checkstack/ai-backend-api";
 import {
   pluginMetadata as aiPluginMetadata,
   OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID,
@@ -32,8 +32,8 @@ import {
 import { AuthApi } from "@checkstack/auth-common";
 import { IntegrationApi } from "@checkstack/integration-common";
 
-import type { ActionRunScope } from "./action-types";
-import { dryRunPlan, dryRunProblems } from "./dry-run";
+import type { ActionRunScope } from "@checkstack/automation-backend-api";
+import { dryRunPlan, dryRunProblems } from "@checkstack/automation-backend-api";
 
 /**
  * Fully-qualified id of the OpenAI-compatible integration provider (owned by
@@ -72,12 +72,14 @@ const outputFieldSchema = z.object({
     .max(1000)
     .describe("What this field means - guides the AI"),
   options: withConfigMeta(
-    z.array(z.string().max(200).describe("An allowed value")),
     {
-      "x-help": {
-        summary: "The only values the AI may return for an enum field.",
-        details:
-          "Only used when the type is enum. Add one row per value, for example low, medium and high, and compare against these exact strings in later conditions.",
+      schema: z.array(z.string().max(200).describe("An allowed value")),
+      meta: {
+        "x-help": {
+          summary: "The only values the AI may return for an enum field.",
+          details:
+            "Only used when the type is enum. Add one row per value, for example low, medium and high, and compare against these exact strings in later conditions.",
+        },
       },
     },
   )
@@ -175,12 +177,15 @@ const aiActionConfigSchema = z.object({
     .max(30)
     .optional()
     .describe("Max tool-call rounds (defaults to 12)"),
-  outputFields: withConfigMeta(z.array(outputFieldSchema).max(20), {
-    "x-help": {
-      summary: "Structured values the AI must return, so later steps can branch on them.",
-      details:
-        "Without fields the step only produces a free-text summary. With them, read each value as artifacts.<actionId>.analysis.data.<key>.",
-      example: "artifacts.triage.analysis.data.severity == \"high\"",
+  outputFields: withConfigMeta({
+    schema: z.array(outputFieldSchema).max(20),
+    meta: {
+      "x-help": {
+        summary: "Structured values the AI must return, so later steps can branch on them.",
+        details:
+          "Without fields the step only produces a free-text summary. With them, read each value as artifacts.<actionId>.analysis.data.<key>.",
+        example: "artifacts.triage.analysis.data.severity == \"high\"",
+      },
     },
   })
     .default([])

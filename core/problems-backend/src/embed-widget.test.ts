@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import type { RpcClient } from "@checkstack/backend-api";
-import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend";
+import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend-api";
 
 import {
   PROBLEMS_OVERVIEW_CAP,
@@ -40,7 +40,7 @@ const rpc = {
 describe("problems embed widgets", () => {
   it("maps severity to a tone and keeps only the summary, never the raw enum", async () => {
     const dto = (await widget("problems.openSection").resolve({
-      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { open: number; problems: Array<{ title: string; subtitle?: string; tone: string }> };
 
     expect(dto.open).toBe(1);
@@ -53,7 +53,7 @@ describe("problems embed widgets", () => {
   it("is empty when nothing is linked", async () => {
     const empty = { forPlugin: () => ({}) } as unknown as RpcClient;
     const dto = (await widget("problems.openHome").resolve({
-      context: { systemIds: [], rpcClient: empty, userClient: empty, systemNames: new Map(), environment: "production" },
+      context: { systemIds: [], rpcClient: empty, userClient: empty, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { open: number; problems: unknown[] };
     expect(dto).toEqual({ open: 0, problems: [] });
   });
@@ -62,7 +62,7 @@ describe("problems embed widgets", () => {
 describe("problems.openOverview (instance scope)", () => {
   const overview = widget("problems.openOverview");
   const ctx = (systemIds: string[], rpcClient: RpcClient) => ({
-    context: { systemIds, rpcClient, userClient: rpcClient, systemNames: new Map(), environment: "production" },
+    context: { systemIds, rpcClient, userClient: rpcClient, systemNames: new Map(), locale: "en", environment: "production" },
   });
 
   function recordingRpc() {
@@ -154,7 +154,7 @@ describe("problems.openOverview: systems, instance-level problems and environmen
         rpcClient: service,
         userClient: client,
         systemNames: new Map([["s1", "Checkout"], ["secret", "Secret"]]),
-        environment: "production",
+        locale: "en", environment: "production",
         ...extra,
       },
     }) as Promise<{ open: number; problems: Array<{ title: string; systems: string[] }> }>;

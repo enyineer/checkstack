@@ -1,5 +1,7 @@
 import {
   extractErrorMessage,
+  qualifyId,
+  resolveText,
   STATUS_RANK,
   worstStatus,
 } from "@checkstack/common";
@@ -265,6 +267,20 @@ export function mergeSituation({
     .flatMap((v) => v.maintenances ?? [])
     .toSorted((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
 
+  const sections = parts.flatMap((part) =>
+    part.outcome === "ok"
+      ? (part.value.sections ?? []).map((section) => ({
+          id: qualifyId({ pluginId: part.sourceId.split(".")[0] ?? part.sourceId, localId: section.id }),
+          sourceId: part.sourceId,
+          title: resolveText(section.title),
+          items: section.items,
+          ...(section.hiddenCount === undefined
+            ? {}
+            : { hiddenCount: section.hiddenCount }),
+        }))
+      : [],
+  );
+
   const downstream = mergeDownstream(
     values.flatMap((v) => (v.downstream ? [v.downstream] : [])),
   );
@@ -302,6 +318,7 @@ export function mergeSituation({
       hiddenDownstreamCount: downstream.hiddenCount,
       statusPageComponents,
     },
+    sections,
     coverage: buildCoverage(statusPages ? [...parts, statusPages] : parts),
   };
 }

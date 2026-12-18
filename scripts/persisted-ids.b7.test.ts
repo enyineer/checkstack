@@ -66,6 +66,25 @@ function migrateGitopsKindId(id: string): string {
   ].join(":");
 }
 
+/**
+ * Backend packages that moved directory with their drizzle chain untouched
+ * (same files, same bytes). The migration hash table keys on file content, so a
+ * move is invisible to a database; the snapshot keeps the old key.
+ */
+const MOVED_MIGRATION_PACKAGES: Readonly<Record<string, string>> = {
+  "core/secrets-backend-local": "plugins/secrets-backend-local",
+  "core/secrets-backend-vault": "plugins/secrets-backend-vault",
+};
+
+/**
+ * Backend packages that were removed together with their chain. Each names how
+ * its stored data survives.
+ */
+const RETIRED_MIGRATION_PACKAGES: Readonly<Record<string, string>> = {
+  "core/script-packages-store-postgres":
+    "the Postgres blob store plugin was replaced by the Storage platform; script-packages-backend/src/legacy-blob-import.ts reads its script_package_blob_data table once and re-stores every archive (never deleting the old rows).",
+};
+
 interface Snapshot {
   migrations: Record<string, { files: string[]; sha: string }>;
   hooks: Record<string, string[]>;
@@ -126,23 +145,31 @@ function idOf(reference: unknown): string | undefined {
 }
 
 const HOOK_MODULES = [
-  "core/catalog-backend-api/src/hooks.ts",
-  "core/status-page-backend/src/hooks.ts",
+  "core/status-page-backend-api/src/hooks.ts",
   "core/incident-backend/src/hooks.ts",
   "core/telemetry-backend/src/events.ts",
-  "core/gitops-backend/src/hooks.ts",
+  "core/telemetry-backend-api/src/hooks.ts",
+  "core/gitops-backend-api/src/hooks.ts",
   "core/auth-backend/src/hooks.ts",
-  "core/notification-backend/src/hooks.ts",
-  "core/dependency-backend/src/hooks.ts",
-  "core/ai-backend/src/hooks.ts",
+  "core/auth-common/src/hooks.ts",
+  "core/notification-backend-api/src/hooks.ts",
+  "core/dependency-common/src/hooks.ts",
+  "core/incident-common/src/hooks.ts",
+  "core/slo-common/src/hooks.ts",
+  "core/maintenance-common/src/hooks.ts",
+  "core/anomaly-common/src/hooks.ts",
+  "core/oncall-common/src/hooks.ts",
+  "core/triage-common/src/hooks.ts",
+  "core/problems-common/src/triggers.ts",
+  "core/satellite-common/src/hooks.ts",
+  "core/ai-backend-api/src/hooks.ts",
   "core/logstream-backend/src/events/bus-hooks.ts",
-  "core/satellite-backend/src/hooks.ts",
-  "core/automation-backend/src/hooks.ts",
+  "core/satellite-backend/src/internal-hooks.ts",
+  "core/automation-backend-api/src/hooks.ts",
   "core/healthcheck-backend-api/src/hooks.ts",
   "core/script-packages-common/src/hooks.ts",
   "core/signal-backend/src/hooks.ts",
   "core/secrets-common/src/hooks.ts",
-  "core/slo-backend/src/hooks.ts",
   "core/backend-api/src/hooks.ts",
   "plugins/integration-jira-backend/src/lifecycle/triggers.ts",
 ];
@@ -277,7 +304,8 @@ describe("typed-id refactor keeps every persisted id byte-identical", () => {
     // Drizzle migrations are append-only: every folder keeps its files, and a
     // folder nobody added to keeps its exact bytes.
     for (const [pkg, snapshot] of Object.entries(before.migrations)) {
-      const now = current.migrations[pkg];
+      if (pkg in RETIRED_MIGRATION_PACKAGES) continue;
+      const now = current.migrations[MOVED_MIGRATION_PACKAGES[pkg] ?? pkg];
       expect({ pkg, exists: now !== undefined }).toEqual({ pkg, exists: true });
       expect({ pkg, missing: snapshot.files.filter((f) => !now!.files.includes(f)) }).toEqual({
         pkg,
@@ -299,9 +327,46 @@ describe("typed-id refactor keeps every persisted id byte-identical", () => {
       "core/healthcheck-backend/src/hooks.ts":
         "core/healthcheck-backend-api/src/hooks.ts",
     };
+    // A hook id is stored in queue deliveries and subscriptions, so every
+    // snapshotted id must still exist in SOME hook module (it may have moved
+    // to another file) or be reachable through the `legacyIds` of the hook that
+    // replaced it (named in the module source).
+    const currentHookIds = new Set(Object.values(current.hooks).flat());
+    // Every `legacyIds: [...]` declared by a hook anywhere in the repo's source:
+    // the ids a rename keeps draining.
+    const legacyHookIds = new Set<string>();
+    {
+      const walk = (dir: string): void => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          if (["node_modules", ".tsbuild", "dist", "generated", ".dev"].includes(entry.name)) continue;
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) walk(full);
+          else if (/\.ts$/.test(entry.name) && !/\.test\.ts$/.test(entry.name)) {
+            const source = readFileSync(full, "utf8");
+            for (const match of source.matchAll(/legacyIds:\s*\[([^\]]*)\]/g)) {
+              for (const id of match[1]!.matchAll(/"([^"]+)"/g)) legacyHookIds.add(id[1]!);
+            }
+          }
+        }
+      };
+      for (const parent of ["core", "plugins"]) walk(path.join(ROOT, parent));
+    }
+    // Hooks retired because one generic, typed hook replaced them. Deliveries
+    // queued under the old id at upgrade time are not drained (the cleanup they
+    // carried is idempotent and the deletion migrations drop dangling rows).
+    const RETIRED_HOOKS: Record<string, string> = {
+      "catalog.environment.removed":
+        "replaced by the generic `core.resource.deleted` hook (resourceType catalog.environment)",
+      "incident.lifecycle.changed":
+        "replaced by `incident.incident.created|updated|resolved|deleted`; the consumers reconcile idempotently and self-heal on the next event, so deliveries queued at upgrade time are not drained",
+    };
     for (const [file, ids] of Object.entries(before.hooks)) {
       const now = MOVED_HOOK_MODULES[file] ?? file;
-      expect({ file, hooks: current.hooks[now] }).toEqual({ file, hooks: ids });
+      const missing = ids.filter((id) => {
+        if (currentHookIds.has(id) || id in RETIRED_HOOKS) return false;
+        return !legacyHookIds.has(id);
+      });
+      expect({ file, now, missing }).toEqual({ file, now, missing: [] });
     }
     for (const [pluginId, kinds] of Object.entries(before.entityKinds)) {
       expect({ pluginId, kinds: current.entityKinds[pluginId] }).toEqual({

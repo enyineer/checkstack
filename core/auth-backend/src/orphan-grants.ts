@@ -13,7 +13,7 @@ import * as schema from "./schema";
  * SAFETY (the whole point of the design - a wrong delete removes a live grant):
  * - Only tuples whose object type has a registered resolver are examined; with no
  *   resolver auth cannot know whether the object exists, so it never deletes.
- * - Existence is decided by the OWNING plugin: its `resolveNames` is asked, set
+ * - Existence is decided by the OWNING plugin: its `resolve` is asked, set
  *   based and in pages, which ids it still knows. Only ids it did not return are
  *   deleted. A resolver that throws skips that type entirely.
  * - Type-level tuples (`object_id = '*'`) are never touched.
@@ -30,7 +30,7 @@ export const ORPHAN_SWEEP_PAGE_SIZE = 500;
 
 /** The narrow slice of a resource resolver the sweep needs. */
 export interface ExistenceResolver {
-  resolveNames(resourceIds: string[]): Promise<Map<string, string>>;
+  resolve(args: { ids: string[] }): Promise<Map<string, unknown>>;
 }
 
 /** Storage the sweep reads and writes (a test seam over `relation_tuple`). */
@@ -112,7 +112,7 @@ export async function sweepOrphanGrants({
         });
         if (ids.length === 0) break;
         afterId = ids.at(-1);
-        const known = await resolver.resolveNames(ids);
+        const known = await resolver.resolve({ ids });
         const missing = ids.filter((id) => !known.has(id));
         if (missing.length > 0) {
           result.removedTuples += await store.deleteObjects({

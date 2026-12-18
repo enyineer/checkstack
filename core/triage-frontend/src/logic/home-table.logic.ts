@@ -82,20 +82,49 @@ export function filterGroupsByTone<
 
 /**
  * Whether a row is expanded: the user's own toggle when there is one, else
- * expanded when Home lists only {@link AUTO_EXPAND_MAX_GROUPS} or fewer
- * systems (nothing to scan, so show the detail straight away).
+ * the row's DEFAULT, which is frozen the first time the row is seen
+ * ({@link freezeRowDefault}): expanded when Home listed only
+ * {@link AUTO_EXPAND_MAX_GROUPS} or fewer systems at that moment (nothing to
+ * scan, so show the detail straight away). A refetch that moves the group
+ * count across the limit therefore never flips a row the user has not
+ * touched. `groupCount` is only the fallback for a row nobody froze yet.
  */
 export function isRowExpanded({
   systemId,
   toggled,
+  defaults = {},
   groupCount,
 }: {
   systemId: string;
   /** The user's explicit choices, keyed by system id. */
   toggled: Readonly<Record<string, boolean>>;
+  /** Defaults frozen at first sight (see {@link freezeRowDefault}). */
+  defaults?: Readonly<Record<string, boolean>>;
   groupCount: number;
 }): boolean {
-  return toggled[systemId] ?? groupCount <= AUTO_EXPAND_MAX_GROUPS;
+  return (
+    toggled[systemId] ??
+    defaults[systemId] ??
+    groupCount <= AUTO_EXPAND_MAX_GROUPS
+  );
+}
+
+/**
+ * Record a row's default the FIRST time it is seen, from the group count at
+ * that moment; a row already recorded keeps its default. Returns the same
+ * object when nothing is new, so it can sit in a ref without churn.
+ */
+export function freezeRowDefault({
+  defaults,
+  systemId,
+  groupCount,
+}: {
+  defaults: Readonly<Record<string, boolean>>;
+  systemId: string;
+  groupCount: number;
+}): Readonly<Record<string, boolean>> {
+  if (systemId in defaults) return defaults;
+  return { ...defaults, [systemId]: groupCount <= AUTO_EXPAND_MAX_GROUPS };
 }
 
 /** What the Owner column says for one row. */
@@ -126,15 +155,31 @@ export function ownerText({ model }: { model: OwnerModel }): string {
   return model.kind === "editor" ? `${model.team} (editor)` : model.team;
 }
 
-/** The Owner column: the owner text and, when someone has it, who acknowledged it. */
+/** "Responder: Ada" or, when others handle other problems, "Responder: Ada +2 others". */
+export function responderText({
+  responder,
+}: {
+  responder: { name: string; others?: number };
+}): string {
+  const others = responder.others ?? 0;
+  if (others <= 0) return `Responder: ${responder.name}`;
+  return `Responder: ${responder.name} +${others} other${others === 1 ? "" : "s"}`;
+}
+
+/**
+ * The Owner column: the owner text, the person handling the problems
+ * ("Responder: Ada", next to the team, never instead of it) and, when someone
+ * has it, who acknowledged it.
+ */
 export function ownerCell({
   group,
 }: {
-  group: Pick<TriageGroup, "ownerTeam" | "ownerSource" | "acknowledgement">;
-}): { owner: string | null; acknowledged: string | null } {
+  group: Pick<TriageGroup, "ownerTeam" | "ownerSource" | "acknowledgement" | "responder">;
+}): { owner: string | null; responder: string | null; acknowledged: string | null } {
   const model = ownerModel({ group });
   return {
     owner: model.kind === "none" ? null : ownerText({ model }),
+    responder: group.responder ? responderText({ responder: group.responder }) : null,
     acknowledged: group.acknowledgement
       ? `Acked by ${group.acknowledgement.byName}`
       : null,

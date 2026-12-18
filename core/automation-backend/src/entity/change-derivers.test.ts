@@ -2,7 +2,11 @@ import { describe, it, expect } from "bun:test";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import type { EntityChanged } from "@checkstack/automation-common";
 
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+
 import { createChangeDeriverRegistry } from "./change-derivers";
+
+const owner = { pluginId: "fake-owner" };
 
 function change(overrides: Partial<EntityChanged> = {}): EntityChanged {
   return {
@@ -27,6 +31,7 @@ describe("ChangeDeriverRegistry", () => {
   it("routes a change through a registered per-kind deriver", () => {
     const reg = createChangeDeriverRegistry();
     reg.register({
+      owner,
       kind: "fake",
       derive: (c) =>
         c.next?.status === "open" ? ["fake.opened"] : ["fake.closed"],
@@ -41,46 +46,47 @@ describe("ChangeDeriverRegistry", () => {
 
   it("only invokes derivers for the matching kind", () => {
     const reg = createChangeDeriverRegistry();
-    reg.register({ kind: "fake", derive: () => ["fake.evt"] });
+    reg.register({ owner, kind: "fake", derive: () => ["fake.evt"] });
     expect(reg.derive(change({ kind: "other" }))).toEqual([]);
   });
 
   it("unions + de-duplicates across multiple derivers for one kind", () => {
     const reg = createChangeDeriverRegistry();
-    reg.register({ kind: "fake", derive: () => ["a", "shared"] });
-    reg.register({ kind: "fake", derive: () => ["shared", "b"] });
+    reg.register({ owner, kind: "fake", derive: () => ["a", "shared"] });
+    reg.register({ owner, kind: "fake", derive: () => ["shared", "b"] });
     expect(reg.derive(change())).toEqual(["a", "shared", "b"]);
   });
 
   it("isolates a throwing deriver from the others", () => {
     const reg = createChangeDeriverRegistry();
     reg.register({
+      owner,
       kind: "fake",
       derive: () => {
         throw new Error("boom");
       },
     });
-    reg.register({ kind: "fake", derive: () => ["safe"] });
+    reg.register({ owner, kind: "fake", derive: () => ["safe"] });
     expect(reg.derive(change())).toEqual(["safe"]);
   });
 
   it("ignores duplicate registration of the same deriver function", () => {
     const reg = createChangeDeriverRegistry();
     const derive = () => ["once"];
-    reg.register({ kind: "fake", derive });
-    reg.register({ kind: "fake", derive });
+    reg.register({ owner, kind: "fake", derive });
+    reg.register({ owner, kind: "fake", derive });
     expect(reg.derive(change())).toEqual(["once"]);
   });
 
   it("rejects an empty kind", () => {
     const reg = createChangeDeriverRegistry();
-    expect(() => reg.register({ kind: "", derive: () => [] })).toThrow();
+    expect(() => reg.register({ owner, kind: "", derive: () => [] })).toThrow();
   });
 
   it("lists kinds with derivers", () => {
     const reg = createChangeDeriverRegistry();
-    reg.register({ kind: "a", derive: () => [] });
-    reg.register({ kind: "b", derive: () => [] });
+    reg.register({ owner, kind: "a", derive: () => [] });
+    reg.register({ owner, kind: "b", derive: () => [] });
     expect(reg.kinds().toSorted()).toEqual(["a", "b"]);
   });
 });
@@ -93,13 +99,14 @@ function ok(payload: (c: EntityChanged) => Record<string, unknown>) {
 describe("ChangeDeriverRegistry — payload mapper", () => {
   it("returns undefined when the kind has no registered mapper", () => {
     const reg = createChangeDeriverRegistry();
-    reg.register({ kind: "fake", derive: () => ["fake.evt"] });
+    reg.register({ owner, kind: "fake", derive: () => ["fake.evt"] });
     expect(reg.payload({ changed: change() })).toBeUndefined();
   });
 
   it("maps a change to the domain-named payload via the registered mapper", () => {
     const reg = createChangeDeriverRegistry();
     reg.register({
+      owner,
       kind: "fake",
       derive: () => ["fake.evt"],
       toPayload: ok((c) => ({ fakeId: c.id, status: c.next?.["status"] })),
@@ -112,6 +119,7 @@ describe("ChangeDeriverRegistry — payload mapper", () => {
   it("only applies the mapper for the matching kind", () => {
     const reg = createChangeDeriverRegistry();
     reg.register({
+      owner,
       kind: "fake",
       derive: () => [],
       toPayload: ok(() => ({ mapped: true })),
@@ -122,6 +130,7 @@ describe("ChangeDeriverRegistry — payload mapper", () => {
   it("prefers a trigger's own payload builder over the kind mapper", () => {
     const reg = createChangeDeriverRegistry();
     reg.register({
+      owner,
       kind: "fake",
       derive: () => ["fake.evt"],
       toPayload: ok(() => ({ from: "kind" })),
@@ -141,6 +150,7 @@ describe("ChangeDeriverRegistry — payload mapper", () => {
   it("passes a builder's drift verdict through unchanged", () => {
     const reg = createChangeDeriverRegistry();
     reg.register({
+      owner,
       kind: "fake",
       derive: () => [],
       triggerPayloads: new Map([
@@ -156,8 +166,8 @@ describe("ChangeDeriverRegistry — payload mapper", () => {
   it("re-registering the SAME mapper for a kind is harmless", () => {
     const reg = createChangeDeriverRegistry();
     const toPayload = ok((c) => ({ id: c.id }));
-    reg.register({ kind: "fake", derive: () => [], toPayload });
-    reg.register({ kind: "fake", derive: () => [], toPayload });
+    reg.register({ owner, kind: "fake", derive: () => [], toPayload });
+    reg.register({ owner, kind: "fake", derive: () => [], toPayload });
     expect(reg.payload({ changed: change({ id: "id-1" }) })).toEqual({
       ok: true,
       payload: { id: "id-1" },
@@ -166,13 +176,35 @@ describe("ChangeDeriverRegistry — payload mapper", () => {
 
   it("throws on a second DISTINCT mapper for the same kind", () => {
     const reg = createChangeDeriverRegistry();
-    reg.register({ kind: "fake", derive: () => [], toPayload: ok(() => ({ a: 1 })) });
+    reg.register({ owner, kind: "fake", derive: () => [], toPayload: ok(() => ({ a: 1 })) });
     expect(() =>
       reg.register({
+        owner,
         kind: "fake",
         derive: () => [],
         toPayload: ok(() => ({ b: 2 })),
       }),
     ).toThrow();
+  });
+});
+
+describe("ChangeDeriverRegistry ownership", () => {
+  it("drops a plugin's derivers and payload mappers on uninstall, leaving others", () => {
+    const reg = createChangeDeriverRegistry();
+    const gone = { pluginId: "derivers-uninstalled" };
+    reg.register({
+      owner: gone,
+      kind: "fake",
+      derive: () => ["gone.evt"],
+      toPayload: () => ({ ok: true, payload: { from: "gone" } }),
+    });
+    reg.register({ owner, kind: "fake", derive: () => ["kept.evt"] });
+    expect(reg.derive(change())).toEqual(["gone.evt", "kept.evt"]);
+
+    unregisterAllRegistriesByOwner({ pluginId: gone.pluginId });
+
+    expect(reg.derive(change())).toEqual(["kept.evt"]);
+    expect(reg.payload({ changed: change() })).toBeUndefined();
+    expect(reg.kinds()).toEqual(["fake"]);
   });
 });

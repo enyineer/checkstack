@@ -14,7 +14,11 @@
     "pack": "bun run --filter '{{scoped pluginBaseName}}' pack",
 {{else}}
     "dev": "bun run --filter '{{scoped pluginBaseName}}-backend' dev",
+{{#if backendOnly}}
+    "pack": "bun run --filter '{{scoped pluginBaseName}}-backend' pack",
+{{else}}
     "pack": "bun run --filter '{{scoped pluginBaseName}}-backend' pack -- --bundle",
+{{/if}}
 {{/if}}
     "doctor": "checkstack-scripts doctor",
     "compat": "checkstack-scripts compat",

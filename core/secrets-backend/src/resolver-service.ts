@@ -1,4 +1,6 @@
-import type { SecretResolverService } from "@checkstack/backend-api";
+
+export { type SecretResolverService } from "@checkstack/backend-api";
+import { type SecretResolverService } from "@checkstack/backend-api";
 import {
   collectSecretNames,
   normalizeSecretEnvValue,
@@ -8,8 +10,6 @@ import {
   type SecretStore,
 } from "./secret-resolver";
 import { createMaskingContext } from "./masking-context";
-
-export type { SecretResolverService } from "@checkstack/backend-api";
 
 /**
  * Build the resolver service over a {@link SecretStore} (typically backed

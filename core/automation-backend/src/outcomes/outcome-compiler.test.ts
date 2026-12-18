@@ -4,7 +4,7 @@ import { entityKind } from "@checkstack/common";
 
 import { createTriggerRegistry } from "../trigger-registry";
 import { createChangeDeriverRegistry } from "../entity/change-derivers";
-import { makeEntityDrivenTriggerSetup } from "../entity-driven-trigger";
+import { makeEntityDrivenTriggerSetup } from "@checkstack/automation-backend-api";
 import { createOutcomeRegistry } from "./outcome-registry";
 import { compileOutcomes, OutcomeTriggerPayloadSchema } from "./outcome-compiler";
 import { collectOutcomeTriggerIssues } from "./outcome-trigger-validation";
@@ -13,9 +13,9 @@ import {
   healthChange,
   healthOutcome,
 } from "../dispatch/outcome-test-fixtures";
-import type { EventOutcomeSpec } from "./outcome-types";
+import type { EventOutcomeSpec } from "@checkstack/automation-backend-api";
 import { z } from "zod";
-import { defineTrigger } from "../action-types";
+import { defineTrigger } from "@checkstack/automation-backend-api";
 
 const noop = () => {};
 const logger = { debug: noop, info: noop, warn: noop, error: noop } as never;
@@ -82,7 +82,7 @@ describe("compileOutcomes", () => {
     };
     expect(OutcomeTriggerPayloadSchema.parse(payload)).toEqual(payload);
     const { triggers } = compiled();
-    expect(triggers.getTrigger(HEALTH_OUTCOME_ID)?.contextKey?.(payload)).toBe("s1");
+    expect(triggers.getTrigger(HEALTH_OUTCOME_ID)?.contextKey?.({ payload })).toBe("s1");
   });
 
   it("routes state changes in both directions, and not a no-op", () => {

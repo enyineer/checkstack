@@ -111,24 +111,29 @@ export const WALL_LINK_UNAVAILABLE_LIMIT_PER_MINUTE = 20;
 /** Systems the wall-link picker returns per page. */
 export const WALL_LINK_SYSTEM_PAGE_SIZE = 25;
 
+/** The built-in view: Home's wall. Every other view is contributed. */
+export const WALL_LINK_HOME_VIEW = "home";
+
 /**
- * What a link shows: Home's wall, or one dashboard. The `dashboard` view is
- * supplied by the dashboards plugin through the triage wall-view extension
- * point; triage itself stays ignorant of dashboards.
+ * What a link shows: Home's wall (`home`), or a contributed view named by its
+ * qualified id (`<pluginId>.<view>`, e.g. the dashboards plugin's
+ * `dashboards.dashboard`). Triage itself stays ignorant of dashboards.
  */
-export const WallLinkViewSchema = z.enum(["home", "dashboard"]);
+export const WallLinkViewSchema = z
+  .string()
+  .min(1)
+  .max(100)
+  .describe("`home` or the qualified id of a contributed wall view.");
 export type WallLinkView = z.infer<typeof WallLinkViewSchema>;
 
 /**
- * The frozen scope: these systems, the systems of these teams, or (view
- * `dashboard`) one dashboard. A dashboard link reads that dashboard's layout
- * and widget snapshots as its creator, narrowed at every read.
+ * The frozen scope: these systems, the systems of these teams, or a CONTRIBUTED
+ * view's own scope (`{ kind, ...fields }`: the dashboards view freezes
+ * `{ kind: "dashboard", dashboardId }`). A view's scope is validated by the
+ * view's provider, which owns its shape; every read narrows it to what the
+ * link's creator can still see.
  */
-export const WallLinkScopeSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("dashboard"),
-    dashboardId: ResourceIdSchema,
-  }),
+export const WallLinkScopeSchema = z.union([
   z.object({
     kind: z.literal("systems"),
     systemIds: z
@@ -143,10 +148,18 @@ export const WallLinkScopeSchema = z.discriminatedUnion("kind", [
       .min(1)
       .max(MAX_WALL_LINK_SCOPE_IDS),
   }),
+  z
+    .looseObject({ kind: z.string().min(1).max(100) })
+    .refine((scope) => scope.kind !== "systems" && scope.kind !== "teams", {
+      message: "A systems or teams scope needs a non-empty id list.",
+    }),
 ]);
 export type WallLinkScope = z.infer<typeof WallLinkScopeSchema>;
-/** The scopes a Home wall link may freeze (the dashboard scope has no systems). */
-export type HomeWallLinkScope = Exclude<WallLinkScope, { kind: "dashboard" }>;
+/** The scopes a Home wall link may freeze. */
+export type HomeWallLinkScope = Extract<
+  WallLinkScope,
+  { kind: "systems" } | { kind: "teams" }
+>;
 
 export const WallLinkStatusSchema = z.enum(["active", "expired", "revoked"]);
 export type WallLinkStatus = z.infer<typeof WallLinkStatusSchema>;
@@ -169,37 +182,31 @@ export const WallLinkSchema = z.object({
 });
 export type WallLink = z.infer<typeof WallLinkSchema>;
 
+/** True for the scopes a Home wall link freezes (systems or teams). */
+export function isHomeWallLinkScope(
+  scope: WallLinkScope,
+): scope is HomeWallLinkScope {
+  return scope.kind === "systems" || scope.kind === "teams";
+}
+
 /**
- * PURE: the problems of a view / scope pairing (a `dashboard` view takes a
- * dashboard scope and no environment; a `home` view takes systems or teams).
- * Empty when consistent. Shared by the contract refinement and the UI.
+ * PURE: the problems of a view / scope pairing. The Home view takes a systems
+ * or teams scope; every other view's scope is validated by the view's provider
+ * (it knows its own shape), so only the Home pairing is checked here. Empty when
+ * consistent. Shared by the contract refinement and the UI.
  */
 export function wallLinkViewProblems({
   view,
   scope,
-  environmentId,
 }: {
   view: WallLinkView;
   scope: WallLinkScope;
   environmentId?: string | null;
 }): string[] {
-  if (view === "dashboard") {
-    const problems: string[] = [];
-    if (scope.kind !== "dashboard") {
-      problems.push(
-        'A dashboard wall link needs a dashboard scope: { kind: "dashboard", dashboardId }.',
-      );
-    }
-    if (environmentId) {
-      problems.push(
-        "A dashboard wall link takes no environment: the dashboard's own queries pick theirs.",
-      );
-    }
-    return problems;
-  }
-  return scope.kind === "dashboard"
-    ? ["A Home wall link needs a systems or teams scope."]
-    : [];
+  if (view !== WALL_LINK_HOME_VIEW) return [];
+  return isHomeWallLinkScope(scope)
+    ? []
+    : ["A Home wall link needs a systems or teams scope."];
 }
 
 export const CreateWallLinkInputSchema = z
@@ -210,7 +217,7 @@ export const CreateWallLinkInputSchema = z
       .min(1)
       .max(100)
       .describe("Name of the wall link, shown in the manager list."),
-    view: WallLinkViewSchema.default("home"),
+    view: WallLinkViewSchema.default(WALL_LINK_HOME_VIEW),
     scope: WallLinkScopeSchema,
     environmentId: z.string().max(200).nullish(),
     /** Omit for a link that lasts until it is revoked. */

@@ -5,7 +5,7 @@ import {
   WALL_LINK_UNAVAILABLE_LIMIT_PER_MINUTE,
   type WallSnapshot,
 } from "@checkstack/triage-common";
-import type { TriageWallViewRead } from "./extension-points";
+import type { TriageWallViewRead } from "@checkstack/triage-backend-api";
 import type * as schema from "./schema";
 import {
   WALL_LINK_RATE_WINDOW_MS,
@@ -48,6 +48,7 @@ describe("authorizeWallLinkScope (create gate)", () => {
   it("a global catalog reader (every system readable) may freeze any systems", () => {
     expect(
       authorizeWallLinkScope({
+        view: "home",
         principal: user({ accessRules: ["*"] }),
         scope: systems,
         readableSystemIds: new Set(["s1", "s2", "s3"]),
@@ -57,6 +58,7 @@ describe("authorizeWallLinkScope (create gate)", () => {
 
   it("a team-grant holder may freeze only the systems its grants allow", () => {
     const verdict = authorizeWallLinkScope({
+        view: "home",
       principal: user(),
       scope: systems,
       readableSystemIds: new Set(["s1"]),
@@ -69,6 +71,7 @@ describe("authorizeWallLinkScope (create gate)", () => {
   it("a user who can read none of the systems is refused", () => {
     expect(
       authorizeWallLinkScope({
+        view: "home",
         principal: user(),
         scope: systems,
         readableSystemIds: new Set(),
@@ -79,6 +82,7 @@ describe("authorizeWallLinkScope (create gate)", () => {
   it("refuses every system when the directory cannot tell what is readable", () => {
     expect(
       authorizeWallLinkScope({
+        view: "home",
         principal: user({ accessRules: ["*"] }),
         scope: systems,
         readableSystemIds: null,
@@ -89,12 +93,14 @@ describe("authorizeWallLinkScope (create gate)", () => {
   it("allows only the creator's own teams", () => {
     expect(
       authorizeWallLinkScope({
+        view: "home",
         principal: user(),
         scope: { kind: "teams", teamIds: ["team-a"] },
         readableSystemIds: null,
       }),
     ).toEqual({ ok: true });
     const verdict = authorizeWallLinkScope({
+        view: "home",
       principal: user({ accessRules: ["*"] }),
       scope: { kind: "teams", teamIds: ["team-a", "team-b"] },
       readableSystemIds: null,
@@ -106,7 +112,7 @@ describe("authorizeWallLinkScope (create gate)", () => {
   it("leaves the choice of a dashboard to the view provider, after the principal checks", () => {
     const dashboard = { kind: "dashboard" as const, dashboardId: "d1" };
     expect(
-      authorizeWallLinkScope({ principal: user(), scope: dashboard, readableSystemIds: null }),
+      authorizeWallLinkScope({ view: "dashboards.dashboard", principal: user(), scope: dashboard, readableSystemIds: null }),
     ).toEqual({ ok: true });
     for (const principal of [
       { type: "service", pluginId: "x" } as AuthUser,
@@ -114,7 +120,7 @@ describe("authorizeWallLinkScope (create gate)", () => {
       user({ viaOAuthToken: true }),
     ]) {
       expect(
-        authorizeWallLinkScope({ principal, scope: dashboard, readableSystemIds: null }).ok,
+        authorizeWallLinkScope({ view: "dashboards.dashboard", principal, scope: dashboard, readableSystemIds: null }).ok,
       ).toBe(false);
     }
   });
@@ -129,7 +135,7 @@ describe("authorizeWallLinkScope (create gate)", () => {
     ];
     for (const principal of principals) {
       expect(
-        authorizeWallLinkScope({ principal, scope: systems, readableSystemIds: all }).ok,
+        authorizeWallLinkScope({ view: "home", principal, scope: systems, readableSystemIds: all }).ok,
       ).toBe(false);
     }
   });
@@ -234,6 +240,7 @@ describe("decideWallLinkAudience (read-time re-validation)", () => {
     const everything = new Set(["s1", "s2", "s3", "s4"]);
     expect(
       decideWallLinkAudience({
+        view: "home",
         scope: systems,
         creator: knownCreator({ readableSystemIds: everything }),
       }),
@@ -243,6 +250,7 @@ describe("decideWallLinkAudience (read-time re-validation)", () => {
   it("a team-grant holder keeps only the systems the grants still allow", () => {
     expect(
       decideWallLinkAudience({
+        view: "home",
         scope: systems,
         creator: knownCreator({ readableSystemIds: new Set(["s2"]) }),
       }),
@@ -256,12 +264,14 @@ describe("decideWallLinkAudience (read-time re-validation)", () => {
   it("a creator who lost every grant gets the link revoked", () => {
     expect(
       decideWallLinkAudience({
+        view: "home",
         scope: systems,
         creator: knownCreator({ readableSystemIds: new Set() }),
       }),
     ).toEqual({ ok: false, revoke: true });
     expect(
       decideWallLinkAudience({
+        view: "home",
         scope: systems,
         creator: knownCreator({ readableSystemIds: new Set(["unrelated"]) }),
       }),
@@ -270,23 +280,23 @@ describe("decideWallLinkAudience (read-time re-validation)", () => {
 
   it("a dashboard scope passes through (the provider narrows per panel) while the creator exists", () => {
     const dashboard = { kind: "dashboard" as const, dashboardId: "d1" };
-    expect(decideWallLinkAudience({ scope: dashboard, creator: knownCreator() })).toEqual({
+    expect(decideWallLinkAudience({ view: "dashboards.dashboard", scope: dashboard, creator: knownCreator() })).toEqual({
       ok: true,
       scope: dashboard,
       restrictSystemIds: null,
     });
-    expect(decideWallLinkAudience({ scope: dashboard, creator: { state: "gone" } })).toEqual({
+    expect(decideWallLinkAudience({ view: "dashboards.dashboard", scope: dashboard, creator: { state: "gone" } })).toEqual({
       ok: false,
       revoke: true,
     });
   });
 
   it("a deleted creator gets the link revoked, for either scope kind", () => {
-    expect(decideWallLinkAudience({ scope: systems, creator: { state: "gone" } })).toEqual({
+    expect(decideWallLinkAudience({ view: "home", scope: systems, creator: { state: "gone" } })).toEqual({
       ok: false,
       revoke: true,
     });
-    expect(decideWallLinkAudience({ scope: teams, creator: { state: "gone" } })).toEqual({
+    expect(decideWallLinkAudience({ view: "home", scope: teams, creator: { state: "gone" } })).toEqual({
       ok: false,
       revoke: true,
     });
@@ -295,6 +305,7 @@ describe("decideWallLinkAudience (read-time re-validation)", () => {
   it("fails closed WITHOUT revoking when the directory cannot say what the creator reads", () => {
     expect(
       decideWallLinkAudience({
+        view: "home",
         scope: systems,
         creator: knownCreator({ readableSystemIds: null }),
       }),
@@ -305,6 +316,7 @@ describe("decideWallLinkAudience (read-time re-validation)", () => {
     const readable = new Set(["s1"]);
     expect(
       decideWallLinkAudience({
+        view: "home",
         scope: teams,
         creator: knownCreator({ teamIds: ["team-b", "team-z"], readableSystemIds: readable }),
       }),
@@ -317,10 +329,11 @@ describe("decideWallLinkAudience (read-time re-validation)", () => {
 
   it("a team scope is revoked when the creator left every team or reads nothing", () => {
     expect(
-      decideWallLinkAudience({ scope: teams, creator: knownCreator({ teamIds: ["other"] }) }),
+      decideWallLinkAudience({ view: "home", scope: teams, creator: knownCreator({ teamIds: ["other"] }) }),
     ).toEqual({ ok: false, revoke: true });
     expect(
       decideWallLinkAudience({
+        view: "home",
         scope: teams,
         creator: knownCreator({ readableSystemIds: new Set() }),
       }),
@@ -330,6 +343,7 @@ describe("decideWallLinkAudience (read-time re-validation)", () => {
   it("a team scope is not narrowed by systems when the directory cannot tell", () => {
     expect(
       decideWallLinkAudience({
+        view: "home",
         scope: teams,
         creator: knownCreator({ readableSystemIds: null }),
       }),

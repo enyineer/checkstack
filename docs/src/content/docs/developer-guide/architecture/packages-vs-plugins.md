@@ -129,7 +129,7 @@ A provider plugin does not implement a loose interface by convention. The owning
 
 ```ts
 import { createBackendPlugin } from "@checkstack/backend-api";
-import { notificationStrategyExtensionPoint } from "@checkstack/notification-backend";
+import { notificationStrategyExtensionPoint } from "@checkstack/notification-backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 
 export default createBackendPlugin({

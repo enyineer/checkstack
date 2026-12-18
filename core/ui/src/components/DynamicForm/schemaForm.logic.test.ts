@@ -2,7 +2,14 @@ import { describe, expect, it } from "bun:test";
 
 import { errorSummary, isDirty, mergeProblems } from "./schemaForm.logic";
 import { enumOptionLabel, fieldPlaceholder, pairsToRecord, recordToPairs, secretReference, secretReferenceName } from "./fieldHints.logic";
-import { createOptionsResolverProxy, indexContributedResolvers, waitForResolver } from "./optionsResolvers.logic";
+import {
+  createOptionsResolverProxy,
+  indexContributedResolvers,
+  mergeOptionPages,
+  normalizeOptionsResult,
+  searchesOnServer,
+  waitForResolver,
+} from "./optionsResolvers.logic";
 
 describe("schemaForm logic", () => {
   it("ignores key order and undefined leaves when deciding dirty", () => {
@@ -76,11 +83,11 @@ describe("options resolvers", () => {
   });
 
   it("indexes contributions, first owner wins", () => {
-    const first = async () => [];
+    const first = async () => ({ items: [] });
     const index = indexContributedResolvers({
       extensions: [
         { metadata: { resolver: "a", resolve: first } },
-        { metadata: { resolver: "a", resolve: async () => [{ value: "x", label: "x" }] } },
+        { metadata: { resolver: "a", resolve: async () => ({ items: [{ value: "x", label: "x" }] }) } },
       ],
     });
     expect(index.get("a")).toBe(first);
@@ -99,14 +106,61 @@ describe("options resolvers", () => {
             "owned",
             async (args: { hostValues: Readonly<Record<string, unknown>> }) => {
               calls.push(args.hostValues);
-              return [{ value: "c", label: "Contributed" }];
+              return { items: [{ value: "c", label: "Contributed" }] };
             },
           ],
         ]),
       getArgs: () => ({ hostValues: { strategy: "x" }, rpcApi: {} as never }),
     });
     expect(await proxy.page({})).toEqual([{ value: "p", label: "Page" }]);
-    expect(await proxy.owned({})).toEqual([{ value: "c", label: "Contributed" }]);
+    expect(await proxy.owned({})).toEqual({
+      items: [{ value: "c", label: "Contributed" }],
+    });
     expect(calls).toEqual([{ strategy: "x" }]);
+  });
+
+  it("threads query, cursor, limit and signal to a contributed resolver and resolves Text labels", async () => {
+    const seen: unknown[] = [];
+    const signal = new AbortController().signal;
+    const proxy = createOptionsResolverProxy({
+      getExplicit: () => undefined,
+      getContributed: () =>
+        new Map([
+          [
+            "big",
+            async (args: { query?: string; cursor?: string; limit?: number; signal?: AbortSignal }) => {
+              seen.push([args.query, args.cursor, args.limit, args.signal]);
+              return {
+                items: [{ value: "a", label: "A", description: "Alpha" }],
+                nextCursor: "n2",
+              };
+            },
+          ],
+        ]),
+      getArgs: () => ({ hostValues: {}, rpcApi: {} as never }),
+    });
+    const result = await proxy.big({}, { query: "al", cursor: "n1", limit: 25, signal });
+    expect(seen).toEqual([["al", "n1", 25, signal]]);
+    expect(result).toEqual({
+      items: [{ value: "a", label: "A", description: "Alpha" }],
+      nextCursor: "n2",
+    });
+  });
+
+  it("normalizes a plain array to one complete page and detects server-side search", () => {
+    expect(normalizeOptionsResult({ result: [{ value: "a", label: "A" }] })).toEqual({
+      items: [{ value: "a", label: "A" }],
+    });
+    expect(searchesOnServer({ page: { items: [] } })).toBe(false);
+    expect(searchesOnServer({ page: { items: [], nextCursor: "c" } })).toBe(true);
+    expect(searchesOnServer({ page: { items: [], truncated: true } })).toBe(true);
+  });
+
+  it("merges a next page without duplicating options", () => {
+    const merged = mergeOptionPages({
+      shown: [{ value: "a", label: "A" }],
+      next: [{ value: "a", label: "A" }, { value: "b", label: "B" }],
+    });
+    expect(merged.map((option) => option.value)).toEqual(["a", "b"]);
   });
 });

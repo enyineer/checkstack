@@ -12,7 +12,7 @@ import type {
   CollectorRunContext,
   RegisteredCollector,
   HealthCheckStrategy,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 
 const silentLogger = {
   debug: mock(),
@@ -45,11 +45,11 @@ function makeStrategy(): {
     config: {
       schema: z.object({ url: configString({ "x-templatable": true }) }),
     },
-    createClient: mock(async (config: unknown) => {
+    createClient: mock(async ({ config }: { config: unknown }) => {
       connectedWith.value = config;
       return {
         client: { kind: "fake-client" },
-        close: () => {
+        close: async () => {
           closed.count += 1;
         },
       };
@@ -372,12 +372,10 @@ describe("runHealthCheckCollection", () => {
     const strategy = {
       id: "http",
       config: { schema: z.object({ url: configString({}) }) },
-      createClient: mock(
-        async (_config: unknown, options?: { signal?: AbortSignal }) => {
-          clientSignal = options?.signal;
-          return { client: {}, close: () => {} };
-        },
-      ),
+      createClient: mock(async ({ signal }: { signal?: AbortSignal }) => {
+        clientSignal = signal;
+        return { client: {}, close: async () => {} };
+      }),
     } as unknown as HealthCheckStrategy;
     const { registered } = makeCollector();
     (
@@ -411,12 +409,9 @@ describe("runHealthCheckCollection", () => {
     const strategy = {
       id: "http",
       config: { schema: z.object({ url: configString({}) }) },
-      createClient: async (
-        _config: unknown,
-        options?: { signal?: AbortSignal },
-      ) => {
-        clientSignal = options?.signal;
-        return { client: {}, close: () => {} };
+      createClient: async ({ signal }: { signal?: AbortSignal }) => {
+        clientSignal = signal;
+        return { client: {}, close: async () => {} };
       },
     } as unknown as HealthCheckStrategy;
     const { registered } = makeCollector();
@@ -435,6 +430,67 @@ describe("runHealthCheckCollection", () => {
     expect(clientSignal?.aborted).toBe(false);
   });
 
+  test("flattens a structured collector failure to its message for the hooks", async () => {
+    const { strategy } = makeStrategy();
+    const { registered } = makeCollector();
+    (
+      registered.collector as unknown as {
+        execute: () => Promise<unknown>;
+      }
+    ).execute = async () => ({
+      result: {},
+      error: { message: "TLS handshake failed", kind: "tls", stage: "tls" },
+    });
+
+    const outcome = await runHealthCheckCollection<Entry>({
+      strategy,
+      strategyConfig: { url: "https://x" },
+      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      runContext,
+      pluginId: "http",
+      logger: silentLogger,
+      hooks: passthroughHooks(registered),
+    });
+
+    expect(outcome.hasCollectorError).toBe(true);
+    expect(outcome.errorMessage).toBe("TLS handshake failed");
+  });
+
+  test("awaits an async close, and never lets a hanging close stall the run", async () => {
+    let closeStarted = false;
+    const strategy = {
+      id: "http",
+      config: { schema: z.object({ url: configString({}) }) },
+      createClient: async () => ({
+        client: {},
+        // Never settles: the bounded teardown window must give up on it.
+        close: () => {
+          closeStarted = true;
+          return new Promise<void>(() => {});
+        },
+      }),
+    } as unknown as HealthCheckStrategy;
+    const { registered } = makeCollector();
+
+    const startedAt = Date.now();
+    const outcome = await runHealthCheckCollection<Entry>({
+      strategy,
+      strategyConfig: { url: "https://x" },
+      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      runContext,
+      pluginId: "http",
+      logger: silentLogger,
+      closeTimeoutMs: 30,
+      hooks: passthroughHooks(registered),
+    });
+
+    expect(closeStarted).toBe(true);
+    expect(outcome.aborted).toBe(false);
+    expect(Date.now() - startedAt).toBeLessThan(2000);
+    // The wait on the hung close is not part of the run's latency.
+    expect(outcome.latencyMs).toBeLessThan(30);
+  });
+
   test("closes a client whose build completes AFTER the timeout fired", async () => {
     let closed = 0;
     let finishBuild: (() => void) | undefined;
@@ -446,7 +502,7 @@ describe("runHealthCheckCollection", () => {
           finishBuild = () =>
             resolve({
               client: {},
-              close: () => {
+              close: async () => {
                 closed += 1;
               },
             });

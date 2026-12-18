@@ -1,6 +1,16 @@
 import { z } from "zod";
 import { sandboxPolicySchema, TransportStageIdSchema } from "@checkstack/common";
 
+/**
+ * The version of ONE capability payload (`telemetry_batch`, `capability_status`,
+ * `capability_secret_request`, `capability_config`). Each capability kind owns
+ * its payload shape and versions it independently of the protocol: the sender
+ * stamps the version it produced, the receiving handler declares the newest one
+ * it understands and migrates older ones. Absent means 1 (a pre-versioning
+ * build).
+ */
+const CapabilityPayloadVersionSchema = z.number().int().min(1).optional();
+
 // =============================================================================
 // RESULT WIRE SHAPES (Satellite → Core)
 // =============================================================================
@@ -152,6 +162,12 @@ const AuthenticateMessageSchema = z.object({
    * core persists this on the satellite row for UI + assignment gating.
    */
   capabilities: z.array(z.string()).optional(),
+  /**
+   * The satellite protocol version this agent speaks (see
+   * `SATELLITE_PROTOCOL_VERSION`). Optional: an older agent omits it and counts
+   * as the baseline.
+   */
+  protocolVersion: z.number().int().min(1).optional(),
 });
 
 const HeartbeatMessageSchema = z.object({
@@ -192,7 +208,10 @@ const HeartbeatMessageSchema = z.object({
 const TelemetryBatchMessageSchema = z.object({
   type: z.literal("telemetry_batch"),
   batchId: z.string(),
+  /** The capability kind, qualified by its owning plugin (`<pluginId>.<id>`). */
   kind: z.string(),
+  /** Version of `payload` (see {@link CapabilityPayloadVersionSchema}). */
+  version: CapabilityPayloadVersionSchema,
   payload: z.unknown(),
   droppedByGroup: z.record(z.string(), z.number()).optional(),
 });
@@ -205,6 +224,8 @@ const TelemetryBatchMessageSchema = z.object({
 const CapabilityStatusMessageSchema = z.object({
   type: z.literal("capability_status"),
   kind: z.string(),
+  /** Version of `payload` (see {@link CapabilityPayloadVersionSchema}). */
+  version: CapabilityPayloadVersionSchema,
   payload: z.unknown(),
 });
 
@@ -226,6 +247,8 @@ const CapabilitySecretRequestMessageSchema = z.object({
   type: z.literal("capability_secret_request"),
   requestId: z.string(),
   kind: z.string(),
+  /** Version of `payload` (see {@link CapabilityPayloadVersionSchema}). */
+  version: CapabilityPayloadVersionSchema,
   payload: z.unknown(),
 });
 
@@ -409,6 +432,11 @@ const AuthenticatedMessageSchema = z.object({
    * `sandbox_policy` push or a reconnect against a newer core delivers it.
    */
   sandboxPolicy: sandboxPolicySchema.optional(),
+  /**
+   * The satellite protocol version of the core (see `SATELLITE_PROTOCOL_VERSION`).
+   * Optional: an older core omits it and counts as the baseline.
+   */
+  protocolVersion: z.number().int().min(1).optional(),
 });
 
 const AuthFailedMessageSchema = z.object({
@@ -547,6 +575,8 @@ const TelemetryAckMessageSchema = z.object({
 const CapabilityConfigMessageSchema = z.object({
   type: z.literal("capability_config"),
   kind: z.string(),
+  /** Version of `payload` (see {@link CapabilityPayloadVersionSchema}). */
+  version: CapabilityPayloadVersionSchema,
   payload: z.unknown(),
 });
 

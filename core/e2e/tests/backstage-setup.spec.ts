@@ -286,7 +286,7 @@ test.describe("backstage setup", () => {
       plugin: "gitops",
       proc: "createProvider",
       input: {
-        type: "backstage",
+        type: "backstage.import",
         config: {
           target: target(),
           displayName: PROVIDER_NAME,

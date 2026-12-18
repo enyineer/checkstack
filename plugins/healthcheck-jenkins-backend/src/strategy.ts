@@ -1,7 +1,15 @@
+import { z } from "zod";
+import {
+  Versioned,
+  configString,
+  secret,
+  MAX_URL_CHARS,
+  MAX_IDENTIFIER_CHARS,
+  MAX_CREDENTIAL_CHARS,
+} from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedRate,
@@ -9,18 +17,12 @@ import {
   mergeAverage,
   mergeRate,
   mergeCounter,
-  z,
-  configString,
-  secret,
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-  MAX_URL_CHARS,
-  MAX_IDENTIFIER_CHARS,
-  MAX_CREDENTIAL_CHARS,
   type StrategyTemplate,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -195,7 +197,7 @@ export class JenkinsHealthCheckStrategy extends HealthCheckStrategyBase<
    * Create a Jenkins transport client for API requests.
    */
   protected async connect(
-    validatedConfig: JenkinsConfig,
+    { config: validatedConfig }: { config: JenkinsConfig },
   ): Promise<ConnectedClient<JenkinsTransportClient>> {
     // Post-render guard: `baseUrl` is a templatable string, so `.url()` cannot
     // run at store time. The executor has already rendered `{{ environment.* }}`
@@ -297,28 +299,26 @@ export class JenkinsHealthCheckStrategy extends HealthCheckStrategyBase<
     return {
       client,
       timings,
-      close: () => {
+      close: async () => {
         // HTTP is stateless, nothing to close
       },
     };
   }
 
   mergeResult(
-    existing: JenkinsAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<JenkinsResult>,
+    { existing, run }: { existing: JenkinsAggregatedResult | undefined; run: HealthCheckRunForAggregation<JenkinsResult> },
   ): JenkinsAggregatedResult {
     const metadata = run.metadata;
 
     const avgResponseTimeMs = mergeAverage(
-      existing?.avgResponseTimeMs,
-      metadata?.responseTimeMs,
+      { existing: existing?.avgResponseTimeMs, value: metadata?.responseTimeMs },
     );
 
     const isSuccess = metadata?.connected ?? false;
-    const successRate = mergeRate(existing?.successRate, isSuccess);
+    const successRate = mergeRate({ existing: existing?.successRate, success: isSuccess });
 
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({ existing: existing?.errorCount, increment: hasError });
 
     return { successRate, avgResponseTimeMs, errorCount };
   }

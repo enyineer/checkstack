@@ -1,9 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import {
-  collectOutcomeSpecs,
-  validateTemplateContributions,
-  type AutomationTargetProvider,
-} from "@checkstack/automation-backend";
+import { type AutomationTargetProvider } from "@checkstack/automation-backend-api";
+import { collectOutcomeSpecs, validateTemplateContributions } from "@checkstack/automation-backend";
 
 /** The catalog's `systems` dimension, as on a real instance (validation reads only its presence). */
 const systemsProvider: AutomationTargetProvider = {

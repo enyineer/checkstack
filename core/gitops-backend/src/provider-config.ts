@@ -1,6 +1,6 @@
-import { decrypt, encrypt } from "@checkstack/backend-api";
-
-import type { GitOpsProviderType } from "./provider-types";
+import { decrypt, encrypt } from "@checkstack/backend-api/host";
+import type { GitOpsProviderType } from "@checkstack/gitops-backend-api";
+import { secretFieldsOf } from "./provider-types";
 
 /**
  * The provider's type-specific JSON config (plan v2, decision 3).
@@ -15,9 +15,40 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The config field names a type stores encrypted (the `authToken` column is separate). */
-function secretFieldsOf({ type }: { type: GitOpsProviderType }): Set<string> {
-  return new Set(type.secretFields ?? ["authToken"]);
+/** The version a provider row's type-specific config is written at. */
+export function currentConfigVersion({
+  type,
+}: {
+  type: Pick<GitOpsProviderType, "storedConfig">;
+}): number {
+  return type.storedConfig?.version ?? 1;
+}
+
+/**
+ * The stored type-specific config carried forward to the type's CURRENT
+ * version. A row written before the type changed its stored shape (its
+ * `config_version` is older) runs the type's migration chain; a row at the
+ * current version, or a type with no `storedConfig`, passes through unchanged.
+ * Secret fields are still encrypted here: a migration moves them as opaque
+ * strings.
+ */
+export async function migrateStoredConfig({
+  type,
+  config,
+  version,
+}: {
+  type: Pick<GitOpsProviderType, "storedConfig">;
+  config: unknown;
+  /** The row's `config_version`. */
+  version: number;
+}): Promise<unknown> {
+  const stored = type.storedConfig;
+  if (!stored || version >= stored.version) return config;
+  const migrated = await stored.migrateRecord({
+    version,
+    data: isRecord(config) ? config : {},
+  });
+  return migrated.data;
 }
 
 /**
@@ -32,14 +63,14 @@ export function serializeProviderConfig({
   secrets,
   existing,
 }: {
-  type: GitOpsProviderType;
+  type: Pick<GitOpsProviderType, "configForm">;
   extra: Record<string, unknown>;
   secrets: Record<string, string>;
   existing: unknown;
 }): Record<string, unknown> {
   const base = isRecord(existing) ? { ...existing } : {};
   const config: Record<string, unknown> = { ...base, ...extra };
-  const secretSet = secretFieldsOf({ type });
+  const secretSet = new Set(secretFieldsOf({ type }));
   for (const [key, value] of Object.entries(secrets)) {
     if (!secretSet.has(key)) continue;
     if (value === "") {
@@ -56,11 +87,11 @@ export function publicProviderConfig({
   type,
   config,
 }: {
-  type: GitOpsProviderType;
+  type: Pick<GitOpsProviderType, "configForm">;
   config: unknown;
 }): Record<string, unknown> {
   if (!isRecord(config)) return {};
-  const secretSet = secretFieldsOf({ type });
+  const secretSet = new Set(secretFieldsOf({ type }));
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(config)) {
     if (secretSet.has(key)) continue;
@@ -74,11 +105,11 @@ export function resolveProviderConfig({
   type,
   config,
 }: {
-  type: GitOpsProviderType;
+  type: Pick<GitOpsProviderType, "configForm">;
   config: unknown;
 }): Record<string, unknown> {
   if (!isRecord(config)) return {};
-  const secretSet = secretFieldsOf({ type });
+  const secretSet = new Set(secretFieldsOf({ type }));
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(config)) {
     if (secretSet.has(key)) {

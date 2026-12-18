@@ -683,14 +683,19 @@ describe("Plugin Config Schema", () => {
 ### ❌ Using Native Zod Method
 ```typescript
 // WRONG: No x-secret metadata
-configSchema: zod.toJSONSchema(p.configSchema)
+import { z } from "zod";
+configSchema: z.toJSONSchema(p.configSchema)
 ```
 
 ### ❌ Forgetting to Import
 ```typescript
-// WRONG: Using wrong function
-import { zod } from "@checkstack/backend-api";
-configSchema: zod.toJSONSchema(p.configSchema)
+// WRONG: zod is not re-exported from @checkstack/backend-api
+import { z } from "@checkstack/backend-api";
+
+// RIGHT: import zod itself, and the converter from backend-api
+import { z } from "zod";
+import { toJsonSchema } from "@checkstack/backend-api";
+configSchema: toJsonSchema(p.configSchema)
 ```
 
 ### ❌ Not Using secret() Helper

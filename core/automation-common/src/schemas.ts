@@ -1481,6 +1481,10 @@ export const ManualRunInputSchema = z.object({
 export const TriggerOutcomeInfoSchema = z.object({
   domain: z.string().describe("Domain the outcome is grouped under, e.g. health."),
   entityKind: z.string().describe("Entity kind the outcome is evaluated on."),
+  noun: z
+    .string()
+    .optional()
+    .describe('What one instance is called in the editor wording, e.g. "incident". Absent: "system".'),
   shape: z
     .enum(["state", "event"])
     .describe("state outcomes hold over time (and can be conditions); event outcomes only fire."),

@@ -99,22 +99,20 @@ export interface WorkerDefinition<T> extends WorkerSpec {
   /** Zod schema of the job data; the handler's `data` type is inferred from it. */
   payload: z.ZodType<T>;
   /** Process one job, with data already parsed by `payload`. */
-  handler: (data: T, job: QueueJob<T>) => Promise<void>;
+  handler: (args: { data: T; job: QueueJob<T> }) => Promise<void>;
 }
 
 /** What `env.registerWorker` returns. */
 export interface WorkerHandle<T> {
   /** Put one job on the worker's queue. */
-  enqueue: (
-    data: T,
-    options?: {
-      priority?: number;
-      /** Seconds before the job becomes available. */
-      startDelay?: number;
-      /** Dedupe key: a job with this id that already exists is not added twice. */
-      jobId?: string;
-    },
-  ) => Promise<string>;
+  enqueue: (args: {
+    data: T;
+    priority?: number;
+    /** Seconds before the job becomes available. */
+    startDelay?: number;
+    /** Dedupe key: a job with this id that already exists is not added twice. */
+    jobId?: string;
+  }) => Promise<string>;
   /** The worker's queue, for advanced use (recurring schedules per record, stats). */
   queue: Queue<T>;
 }
@@ -206,10 +204,13 @@ export function eraseWorker<T>({
           .join("; ");
         const message = `Worker '${definition.id}' (queue '${queue}') received job '${job.id}' whose data does not match its payload schema; moved to failed without retry. Issues: ${issues}`;
         logger.error(message);
-        throw new UnrecoverableJobError(message, { cause: parsed.error });
+        throw new UnrecoverableJobError({ message, cause: parsed.error });
       }
       try {
-        await definition.handler(parsed.data, { ...job, data: parsed.data });
+        await definition.handler({
+          data: parsed.data,
+          job: { ...job, data: parsed.data },
+        });
       } catch (error) {
         logger.error(
           `Worker '${definition.id}' failed: ${extractErrorMessage(error)}`,

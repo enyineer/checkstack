@@ -147,12 +147,12 @@ export function withActionConfigSecrets({
       });
       return store.create(
         { ...input, definition: prepared.definition },
-        { id },
+        { id, onWritten: options?.onWritten },
       );
     },
 
-    async update(input) {
-      if (input.definition === undefined) return store.update(input);
+    async update(input, options) {
+      if (input.definition === undefined) return store.update(input, options);
       const definition = AutomationDefinitionSchema.parse(input.definition);
       return secrets.withLock(input.id, async () => {
         const existing = await store.getById(input.id);
@@ -162,10 +162,10 @@ export function withActionConfigSecrets({
           definition,
           stored: existing.definition,
         });
-        const updated: Automation = await store.update({
-          ...input,
-          definition: prepared.definition,
-        });
+        const updated: Automation = await store.update(
+          { ...input, definition: prepared.definition },
+          options,
+        );
         await secrets.prune({
           automationId: input.id,
           previous: existing.definition,
@@ -175,7 +175,7 @@ export function withActionConfigSecrets({
       });
     },
 
-    async delete(id) {
+    async delete(id, options) {
       await secrets.withLock(id, async () => {
         const existing = await store.getById(id);
         // Delete the internal secrets FIRST: the stored markers are the only
@@ -186,7 +186,7 @@ export function withActionConfigSecrets({
             definition: existing.definition,
           });
         }
-        await store.delete(id);
+        await store.delete(id, options);
       });
     },
   };

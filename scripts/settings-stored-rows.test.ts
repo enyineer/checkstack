@@ -1,11 +1,10 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import {
-  createSettingsService,
-  encrypt,
   type Logger,
   type SafeDatabase,
   type SettingsService,
 } from "../core/backend-api/src/index";
+import { createSettingsService, encrypt } from "../core/backend-api/src/host";
 import type { SettingsStoreDefinition } from "../core/common/src/index";
 import { ConfigServiceImpl } from "../core/backend/src/services/config-service";
 import { retentionSettings } from "../core/notification-common/src/retention-settings";
@@ -14,7 +13,7 @@ import { mcpOAuthSettings } from "../core/auth-common/src/mcp-oauth-settings";
 import { notificationDefaultsSettings } from "../core/healthcheck-common/src/notification-defaults-settings";
 import { globalSandboxDefaultSettings } from "../core/backend-api/src/script-sandbox/global-default";
 import { backendConfigSettings } from "../core/secrets-backend/src/backend-config-store";
-import { vaultConfigSettings } from "../core/secrets-backend-vault/src/vault-config-store";
+import { vaultConfigSettings } from "../plugins/secrets-backend-vault/src/vault-config-store";
 
 /**
  * DATA NEVER BREAKS. Every settings set that replaced a hand-written
@@ -95,7 +94,7 @@ describe("settings sets keep their persisted id and version", () => {
     [mcpOAuthSettings, "ai.mcp-oauth", 1],
     [notificationDefaultsSettings, "healthcheck.notification-defaults", 1],
     [globalSandboxDefaultSettings, "script-sandbox:global-default", 1],
-    [backendConfigSettings, "backend-config", 1],
+    [backendConfigSettings, "backend-config", 2],
     [vaultConfigSettings, "vault-config", 1],
   ];
   for (const [def, id, version] of expected) {
@@ -224,15 +223,18 @@ describe("rows written before the settings migration still load", () => {
         },
       }),
     });
+    // A row written before backend ids were qualified (version 1) names the
+    // chosen backend by its bare id; reading migrates it to the qualified id.
     const loaded = await settings.find(backendConfigSettings);
-    expect(loaded?.activeBackend).toBe("vault");
+    expect(loaded?.activeBackend).toBe("secrets-backend-vault.vault");
+    expect(loaded?.lastCheck?.backend).toBe("secrets-backend-vault.vault");
     expect(loaded?.vault?.address).toBe("https://vault.example");
     expect(loaded?.lastCheck?.ok).toBe(true);
 
-    // Writing back keeps the persisted id and version.
-    await settings.set(backendConfigSettings, loaded!);
+    // Writing back keeps the persisted id and stores the current version.
+    await settings.set({ def: backendConfigSettings, value: loaded! });
     expect(written[0]?.configId).toBe("backend-config");
-    expect(written[0]?.data.version).toBe(1);
+    expect(written[0]?.data.version).toBe(2);
   });
 
   it("vault connection with its encrypted credential", async () => {

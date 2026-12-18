@@ -2,9 +2,9 @@ import { describe, expect, it } from "bun:test";
 import { defineAccessRule } from "@checkstack/common";
 import type { TriageIssueDraft } from "@checkstack/triage-common";
 import type { TriageAckStore } from "./ack-store";
-import type { TriageWallCreator } from "./extension-points";
+import type { TriageWallCreator } from "@checkstack/triage-backend-api";
 import { createCreatorIssueReader } from "./creator-issues";
-import type { SystemAccessResolver } from "./gate";
+import type { SystemAccessResolver } from "@checkstack/triage-backend-api";
 import { createTriageRegistry } from "./registry";
 import { createTriageService, type TriageSourceCache } from "./service";
 import { testKind } from "./kinds.test-utils";
@@ -35,31 +35,22 @@ function serviceWith({ teamGrants }: { teamGrants: string[] }) {
   const drafts = (title: string): TriageIssueDraft[] => [
     { systemId: "s1", dedupeKey: title, severity: "error", title },
   ];
-  registry.addSource(
-    {
-      sourceId: "healthcheck",
-      kind: testKind("check"),
+  registry.addSource({ source: {
+      sourceId: "test.healthcheck",
+      kinds: [testKind("test.check")],
       accessRule: checkRule,
       readAll: async () => [],
-    },
-    meta,
-  );
-  registry.addSource(
-    {
-      sourceId: "incident",
-      kind: testKind("incident"),
+    }, owner: meta });
+  registry.addSource({ source: {
+      sourceId: "test.incident",
+      kinds: [testKind("test.incident")],
       accessRule: incidentRule,
       readAll: async () => drafts("Checkout outage"),
-    },
-    meta,
-  );
-  registry.setDirectory(
-    {
+    }, owner: meta });
+  registry.setDirectory({ directory: {
       describeSystems: async ({ systemIds }) =>
         systemIds.map((id) => ({ id, name: id, href: null, ownerTeam: null })),
-    },
-    meta,
-  );
+    }, owner: meta });
   const resolver: SystemAccessResolver = {
     accessibleSystemIds: async ({ systemIds }) =>
       systemIds.filter((id) => teamGrants.includes(id)),

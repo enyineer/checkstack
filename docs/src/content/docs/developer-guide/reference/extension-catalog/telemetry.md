@@ -3,11 +3,11 @@ title: "Extension catalog: telemetry"
 description: "Slots and extension points defined by the telemetry plugin: ids, contexts, interfaces and usage examples."
 ---
 
-Slots and extension points owned by `@checkstack/telemetry-backend`, `@checkstack/telemetry-common`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
+Slots and extension points owned by `@checkstack/telemetry-common`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
 
 ## Frontend slots
 
-### `plugin.telemetry.signals-explorer.tab`
+### `telemetry.signals-explorer.tab`
 
 One tab of the Signals explorer. Contributed by a stream plugin.
 
@@ -44,13 +44,13 @@ pickerKey?: SignalsFilterKey;
 buildHref: (args: { kind: string; filters?: SignalsFiltersPatch }) => string;
 ```
 
-Metadata (`SignalsExplorerTabMetadata`):
+Metadata (`SignalsExplorerTabMetadata`, extends SlotOrdering):
 
 ```ts
 /** URL segment of the tab: `/signals/<kind>`. */
 kind: string;
 /** Tab label, e.g. "Logs". */
-label: string;
+label: Text;
 /** Tab order, ascending. */
 order: number;
 /** Filter keys this tab honours; the chip row offers only these. */
@@ -75,7 +75,7 @@ createSlotExtension(SignalsExplorerTabSlot, {
 });
 ```
 
-### `plugin.telemetry.stream-system-links`
+### `telemetry.stream-system-links`
 
 The "Linked systems" section of a stream's Settings tab (log, metric and trace streams). Telemetry owns the contract; the catalog plugin fills it with its system picker, so the stream plugins never import another domain frontend.
 
@@ -103,9 +103,9 @@ allowAnyReadable?: boolean;
 /** The stream's qualified resource type (e.g. `logstream.stream`), for the access notes. */
 accessResourceType?: string;
 /** Section title. Defaults to "Linked systems". */
-title?: string;
+title?: Text;
 /** Plugin-specific wording for what the links mean. */
-description: string;
+description: Text;
 ```
 
 Usage:
@@ -119,78 +119,4 @@ createSlotExtension(StreamSystemLinksSlot, {
   id: "<your-plugin>.<what-it-adds>",
   component: MyComponent, // props: StreamSystemLinksSlotContext
 });
-```
-
-## Backend extension points
-
-### `telemetry.deriveTap`
-
-Connect a signal's post-flush record tap to the platform's derive dispatcher so derive sources can read it.
-
-- Export: `telemetryDeriveTapExtensionPoint` from `@checkstack/telemetry-backend`
-- Defined in: `core/telemetry-backend/src/extension-points.ts`
-- Interface: `TelemetryDeriveTapExtensionPoint`
-
-Interface (`TelemetryDeriveTapExtensionPoint`):
-
-```ts
-register(input: { /** The signal whose flushed batches the caller will dispatch. */ signal: TelemetrySignal; onReady(dispatch: TelemetryDeriveDispatch): void; }): void;
-```
-
-Usage:
-
-```ts
-import { telemetryDeriveTapExtensionPoint } from "@checkstack/telemetry-backend";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(telemetryDeriveTapExtensionPoint).register(/* see the signature above */);
-```
-
-### `telemetry.sink`
-
-Register the sink a signal-owning plugin uses to store ingested telemetry records.
-
-- Export: `telemetrySinkExtensionPoint` from `@checkstack/telemetry-backend`
-- Defined in: `core/telemetry-backend/src/extension-points.ts`
-- Interface: `TelemetrySinkExtensionPoint`
-
-Interface (`TelemetrySinkExtensionPoint`):
-
-```ts
-register(contribution: TelemetrySinkContribution): void;
-```
-
-Usage:
-
-```ts
-import { telemetrySinkExtensionPoint } from "@checkstack/telemetry-backend";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(telemetrySinkExtensionPoint).register(/* contribution: TelemetrySinkContribution */);
-```
-
-### `telemetry.source`
-
-Register a telemetry source type (a way to pull or receive telemetry from an external system).
-
-- Export: `telemetrySourceExtensionPoint` from `@checkstack/telemetry-backend`
-- Defined in: `core/telemetry-backend/src/extension-points.ts`
-- Interface: `TelemetrySourceExtensionPoint`
-
-Interface (`TelemetrySourceExtensionPoint`):
-
-```ts
-register(def: TelemetrySourceTypeDefinition): void;
-```
-
-Usage:
-
-```ts
-import { telemetrySourceExtensionPoint } from "@checkstack/telemetry-backend";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(telemetrySourceExtensionPoint).register(/* def: TelemetrySourceTypeDefinition */);
 ```

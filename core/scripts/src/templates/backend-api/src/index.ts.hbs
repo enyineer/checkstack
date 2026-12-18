@@ -23,9 +23,10 @@ export interface {{pluginNamePascal}}ExtensionPoint {
  * contributors call `register` from their own `register()`.
  */
 export const {{pluginNameCamel}}ExtensionPoint =
-  createExtensionPoint<{{pluginNamePascal}}ExtensionPoint>(
-    "{{pluginBaseName}}.contributors",
-  );
+  createExtensionPoint<{{pluginNamePascal}}ExtensionPoint>({
+    id: "{{pluginBaseName}}.contributors",
+    description: "Contribute to {{pluginTitle}}.",
+  });
 
 /**
  * Hooks other plugins can subscribe to. Declared here (not in the backend) so a

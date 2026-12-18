@@ -82,25 +82,7 @@
             "type": "string"
           },
           "scope": {
-            "oneOf": [
-              {
-                "properties": {
-                  "dashboardId": {
-                    "maxLength": 255,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "kind": {
-                    "const": "dashboard",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "kind",
-                  "dashboardId"
-                ],
-                "type": "object"
-              },
+            "anyOf": [
               {
                 "properties": {
                   "kind": {
@@ -146,14 +128,26 @@
                   "teamIds"
                 ],
                 "type": "object"
+              },
+              {
+                "additionalProperties": {},
+                "properties": {
+                  "kind": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
               }
             ]
           },
           "view": {
-            "enum": [
-              "home",
-              "dashboard"
-            ],
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -217,26 +211,7 @@
                 ]
               },
               "scope": {
-                "oneOf": [
-                  {
-                    "additionalProperties": false,
-                    "properties": {
-                      "dashboardId": {
-                        "maxLength": 255,
-                        "minLength": 1,
-                        "type": "string"
-                      },
-                      "kind": {
-                        "const": "dashboard",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "dashboardId"
-                    ],
-                    "type": "object"
-                  },
+                "anyOf": [
                   {
                     "additionalProperties": false,
                     "properties": {
@@ -284,6 +259,20 @@
                       "teamIds"
                     ],
                     "type": "object"
+                  },
+                  {
+                    "additionalProperties": {},
+                    "properties": {
+                      "kind": {
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "type": "object"
                   }
                 ]
               },
@@ -296,10 +285,8 @@
                 "type": "string"
               },
               "view": {
-                "enum": [
-                  "home",
-                  "dashboard"
-                ],
+                "maxLength": 100,
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -347,11 +334,8 @@
             "type": "string"
           },
           "scope": {
-            "enum": [
-              "starred",
-              "teams",
-              "all"
-            ],
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -394,11 +378,8 @@
             ]
           },
           "scope": {
-            "enum": [
-              "starred",
-              "teams",
-              "all"
-            ],
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -479,11 +460,8 @@
           "scope": {
             "anyOf": [
               {
-                "enum": [
-                  "starred",
-                  "teams",
-                  "all"
-                ],
+                "maxLength": 100,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -516,11 +494,8 @@
             ]
           },
           "scope": {
-            "enum": [
-              "starred",
-              "teams",
-              "all"
-            ],
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -531,11 +506,8 @@
         "additionalProperties": false,
         "properties": {
           "scope": {
-            "enum": [
-              "starred",
-              "teams",
-              "all"
-            ],
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           },
           "systemStatuses": {
@@ -622,11 +594,8 @@
             "type": "boolean"
           },
           "scope": {
-            "enum": [
-              "starred",
-              "teams",
-              "all"
-            ],
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           },
           "systemId": {
@@ -650,12 +619,26 @@
         "properties": {
           "availableScopes": {
             "items": {
-              "enum": [
-                "starred",
-                "teams",
-                "all"
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "order"
               ],
-              "type": "string"
+              "type": "object"
             },
             "type": "array"
           },
@@ -794,7 +777,7 @@
                         "type": "string"
                       },
                       "kind": {
-                        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                        "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.[a-z][a-z0-9_]{0,63}$",
                         "type": "string"
                       },
                       "kindLabel": {
@@ -917,6 +900,34 @@
                       },
                       "required": [
                         "id",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "responder": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "others": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "userId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "userId",
                         "name"
                       ],
                       "type": "object"
@@ -1053,12 +1064,34 @@
             ]
           },
           "scope": {
-            "enum": [
-              "starred",
-              "teams",
-              "all"
-            ],
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
+          },
+          "scopeInfo": {
+            "additionalProperties": false,
+            "properties": {
+              "emptyText": {
+                "type": "string"
+              },
+              "id": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "summary"
+            ],
+            "type": "object"
           },
           "snoozed": {
             "maximum": 9007199254740991,
@@ -1132,6 +1165,7 @@
           "snoozed",
           "scope",
           "availableScopes",
+          "scopeInfo",
           "checkedSources",
           "inaccessibleSources",
           "failedSources",
@@ -1158,11 +1192,8 @@
             ]
           },
           "scope": {
-            "enum": [
-              "starred",
-              "teams",
-              "all"
-            ],
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1214,10 +1245,16 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "actionLabel": {
+                  "type": "string"
+                },
                 "detail": {
                   "type": "string"
                 },
                 "dueAt": {
+                  "type": "string"
+                },
+                "dueNoun": {
                   "type": "string"
                 },
                 "href": {
@@ -1228,6 +1265,12 @@
                 },
                 "kind": {
                   "type": "string"
+                },
+                "kindLabel": {
+                  "type": "string"
+                },
+                "rank": {
+                  "type": "number"
                 },
                 "sourceId": {
                   "type": "string"
@@ -1240,6 +1283,8 @@
                 "id",
                 "sourceId",
                 "kind",
+                "kindLabel",
+                "rank",
                 "title"
               ],
               "type": "object"
@@ -1272,11 +1317,8 @@
             ]
           },
           "scope": {
-            "enum": [
-              "starred",
-              "teams",
-              "all"
-            ],
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1316,11 +1358,8 @@
             ]
           },
           "scope": {
-            "enum": [
-              "starred",
-              "teams",
-              "all"
-            ],
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1740,10 +1779,8 @@
                     "type": "object"
                   },
                   "view": {
-                    "enum": [
-                      "home",
-                      "dashboard"
-                    ],
+                    "maxLength": 100,
+                    "minLength": 1,
                     "type": "string"
                   }
                 },
@@ -1854,26 +1891,7 @@
                   ]
                 },
                 "scope": {
-                  "oneOf": [
-                    {
-                      "additionalProperties": false,
-                      "properties": {
-                        "dashboardId": {
-                          "maxLength": 255,
-                          "minLength": 1,
-                          "type": "string"
-                        },
-                        "kind": {
-                          "const": "dashboard",
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "kind",
-                        "dashboardId"
-                      ],
-                      "type": "object"
-                    },
+                  "anyOf": [
                     {
                       "additionalProperties": false,
                       "properties": {
@@ -1921,6 +1939,20 @@
                         "teamIds"
                       ],
                       "type": "object"
+                    },
+                    {
+                      "additionalProperties": {},
+                      "properties": {
+                        "kind": {
+                          "maxLength": 100,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "type": "object"
                     }
                   ]
                 },
@@ -1933,10 +1965,8 @@
                   "type": "string"
                 },
                 "view": {
-                  "enum": [
-                    "home",
-                    "dashboard"
-                  ],
+                  "maxLength": 100,
+                  "minLength": 1,
                   "type": "string"
                 }
               },
@@ -2085,11 +2115,8 @@
             "type": "array"
           },
           "scope": {
-            "enum": [
-              "starred",
-              "teams",
-              "all"
-            ],
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2120,11 +2147,8 @@
           "scope": {
             "anyOf": [
               {
-                "enum": [
-                  "starred",
-                  "teams",
-                  "all"
-                ],
+                "maxLength": 100,
+                "minLength": 1,
                 "type": "string"
               },
               {

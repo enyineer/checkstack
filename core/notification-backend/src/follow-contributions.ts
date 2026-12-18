@@ -1,5 +1,5 @@
 import {
-  createExtensionPoint,
+  createOwnedRegistry,
   type ExtensionPointFactory,
   type Logger,
   type SafeDatabase,
@@ -12,32 +12,8 @@ import {
   type AnyNotificationTarget,
   type RegisteredNotificationTargetRecord,
 } from "@checkstack/notification-common";
+import type { NotificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
 import * as schema from "./schema";
-
-/**
- * How a plugin makes things followable:
- *
- * ```ts
- * init: async () => {
- *   const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
- *   follows.registerTarget(incidentTarget);      // a kind of resource you own
- *   follows.registerAlertType(incidentAlertType); // a kind of notification you send
- * },
- * ```
- *
- * Both are bound to the registering plugin: a target or alert type owned by
- * another plugin is rejected. Everything contributed is persisted once every
- * plugin is ready (targets first, so alert types can point at them), and at
- * once when contributed later by a plugin installed at runtime.
- */
-export interface NotificationFollowExtensionPoint {
-  registerTarget(target: AnyNotificationTarget): void;
-  registerAlertType(alertType: AlertType): void;
-}
-
-/** Make a plugin's resources followable and its notifications reach their followers. */
-export const notificationFollowExtensionPoint =
-  createExtensionPoint<NotificationFollowExtensionPoint>("notification.follow");
 
 export async function persistTarget({
   database,
@@ -77,6 +53,29 @@ export function createFollowContributions() {
   let persisters: FollowPersisters | undefined;
   let logger: Logger | undefined;
 
+  const idOfContribution = (c: Contribution): string =>
+    c.kind === "target" ? c.record.targetTypeId : c.record.alertTypeId;
+
+  // Contributions are owner-tracked: a duplicate id throws naming both plugins,
+  // and an uninstalled plugin's not-yet-persisted contributions are dropped
+  // (what was already persisted stays: persisted data never breaks).
+  const dropWaiting = ({ kind, id }: { kind: Contribution["kind"]; id: string }) => {
+    const index = waiting.findIndex((c) => c.kind === kind && idOfContribution(c) === id);
+    if (index !== -1) waiting.splice(index, 1);
+  };
+  const targets = createOwnedRegistry<AnyNotificationTarget>({
+    name: "notification.follow.target",
+    idMode: "verify",
+    idOf: (target) => target.targetTypeId,
+    onRemoved: (entry) => dropWaiting({ kind: "target", id: entry.id }),
+  });
+  const alertTypes = createOwnedRegistry<AlertType>({
+    name: "notification.follow.alertType",
+    idMode: "verify",
+    idOf: (alertType) => alertType.alertTypeId,
+    onRemoved: (entry) => dropWaiting({ kind: "alertType", id: entry.id }),
+  });
+
   const write = async (c: Contribution, p: FollowPersisters) => {
     await (c.kind === "target" ? p.target(c.record) : p.alertType(c.record));
   };
@@ -99,6 +98,7 @@ export function createFollowContributions() {
           `Plugin ${plugin.pluginId} registered notification target ${target.targetTypeId} it does not own`,
         );
       }
+      targets.register({ owner: plugin, definition: target });
       contribute({ kind: "target", record: targetToRegistration(target) });
     },
     registerAlertType: (alertType) => {
@@ -107,6 +107,7 @@ export function createFollowContributions() {
           `Plugin ${plugin.pluginId} registered alert type ${alertType.alertTypeId} it does not own`,
         );
       }
+      alertTypes.register({ owner: plugin, definition: alertType });
       contribute({ kind: "alertType", record: alertTypeToRecord(alertType) });
     },
   });

@@ -19,7 +19,7 @@ import { targetForRun } from "./outcome-conditions";
 export const SUBJECT_UNRESOLVED_SUMMARY =
   "This run's system (resolved when the automation runs).";
 import type { OutcomeRegistry } from "./outcome-registry";
-import type { TargetReader } from "./outcome-types";
+import type { TargetReader } from "@checkstack/automation-backend-api";
 import {
   namesById,
   resolveTarget,

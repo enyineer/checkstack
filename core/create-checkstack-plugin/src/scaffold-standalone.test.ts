@@ -6,6 +6,7 @@ import {
   scaffoldStandaloneWorkspace,
   localSiblingNames,
 } from "./scaffold-standalone";
+import { PLUGIN_API_VERSION, type FamilyId } from "@checkstack/scripts/scaffold";
 import { createNpmViewResolver } from "./npm-view-resolver";
 
 const tmpDirs: string[] = [];
@@ -275,7 +276,11 @@ describe("scaffoldStandaloneWorkspace - single package (the default layout)", ()
     const pkg = readPkg(path.join(single, "packages", "widget", "package.json"));
     expect(pkg.name).toBe("@acme/widget");
     // The host range comes from the (stubbed) registry resolution of the SDK.
-    expect(pkg.checkstack).toEqual({ type: "plugin", engines: "^9.0.0" });
+    expect(pkg.checkstack).toEqual({
+      type: "plugin",
+      engines: "^9.0.0",
+      apiVersion: PLUGIN_API_VERSION,
+    });
     expect(pkg.exports).toEqual({
       "./common": { import: "./src/common/index.ts" },
       "./backend": { import: "./src/backend/index.ts" },
@@ -426,5 +431,112 @@ describe("scaffoldStandaloneWorkspace - with a backend-api contract package", ()
         resolveVersion: () => Promise.resolve("1.0.0"),
       }),
     ).rejects.toThrow("three-package layout");
+  });
+});
+
+describe("scaffoldStandaloneWorkspace - a plugin family", () => {
+  async function scaffold({ family, baseName }: { family: FamilyId; baseName: string }) {
+    const root = makeTmpDir();
+    await scaffoldStandaloneWorkspace({
+      rootDir: root,
+      baseName,
+      description: "Family plugin",
+      packageScope: "acme",
+      layout: "single",
+      family,
+      resolveVersion: createNpmViewResolver({
+        runNpmView: ({ packageName }) =>
+          Promise.resolve({ version: `9.9.9-${packageName.length}` }),
+        localSiblings: localSiblingNames({
+          baseName,
+          packageScope: "acme",
+          layout: "single",
+          family,
+        }),
+      }),
+    });
+    return root;
+  }
+
+  it("emits the root workspace and ONE prefixed backend package for a backend-only family", async () => {
+    const root = await scaffold({ family: "notification-channel", baseName: "acme" });
+    expect(fs.readdirSync(path.join(root, "packages"))).toEqual([
+      "notification-acme-backend",
+    ]);
+    const pkg = readPkg(
+      path.join(root, "packages", "notification-acme-backend", "package.json"),
+    );
+    expect(pkg.name).toBe("@acme/notification-acme-backend");
+    expect(pkg.checkstack).toEqual({
+      type: "backend",
+      pluginId: "notification-acme",
+      engines: "^9.0.0",
+      apiVersion: PLUGIN_API_VERSION,
+    });
+    // Every platform range was resolved; the family is not a manifest field.
+    expect(JSON.stringify(pkg)).not.toContain("workspace:");
+    expect(JSON.stringify(pkg)).not.toContain("family");
+  });
+
+  it("wires the root to the family's backend package, without --bundle", async () => {
+    const root = await scaffold({ family: "notification-channel", baseName: "acme" });
+    const scripts = readPkg(path.join(root, "package.json")).scripts as Record<
+      string,
+      string
+    >;
+    expect(scripts.dev).toBe("bun run --filter '@acme/notification-acme-backend' dev");
+    expect(scripts.pack).toBe("bun run --filter '@acme/notification-acme-backend' pack");
+    const tsconfig = JSON.parse(
+      fs.readFileSync(path.join(root, "tsconfig.json"), "utf8"),
+    ) as { references: Array<{ path: string }> };
+    expect(tsconfig.references).toEqual([
+      { path: "./packages/notification-acme-backend" },
+    ]);
+    const changeset = fs.readFileSync(
+      path.join(root, ".changeset", "initial.md"),
+      "utf8",
+    );
+    expect(changeset).toContain('"@acme/notification-acme-backend": patch');
+    const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+    expect(readme).toContain("Notification channel");
+    expect(readme).not.toContain("listItems");
+  });
+
+  it("emits the common, backend and frontend trio for a widget family and bundles it", async () => {
+    const root = await scaffold({ family: "status-widget", baseName: "status-widget-acme" });
+    expect(fs.readdirSync(path.join(root, "packages")).toSorted()).toEqual([
+      "status-widget-acme-backend",
+      "status-widget-acme-common",
+      "status-widget-acme-frontend",
+    ]);
+    const backend = readPkg(
+      path.join(root, "packages", "status-widget-acme-backend", "package.json"),
+    );
+    expect((backend.checkstack as { bundle: string[] }).bundle).toEqual([
+      "@acme/status-widget-acme-common",
+      "@acme/status-widget-acme-frontend",
+    ]);
+    const scripts = readPkg(path.join(root, "package.json")).scripts as Record<
+      string,
+      string
+    >;
+    expect(scripts.pack).toContain("-- --bundle");
+  });
+
+  it("knows the local siblings of a family so their ranges stay workspace ranges", () => {
+    expect(
+      localSiblingNames({
+        baseName: "acme",
+        packageScope: "acme",
+        layout: "single",
+        family: "dashboard-widget",
+      }),
+    ).toEqual(
+      new Set([
+        "@acme/dashboard-widget-acme-common",
+        "@acme/dashboard-widget-acme-backend",
+        "@acme/dashboard-widget-acme-frontend",
+      ]),
+    );
   });
 });

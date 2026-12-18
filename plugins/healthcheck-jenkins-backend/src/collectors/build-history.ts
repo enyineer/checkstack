@@ -1,8 +1,11 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
-  z,
   configString,
+  MAX_PATH_CHARS,
+} from "@checkstack/backend-api";
+import {
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -10,9 +13,8 @@ import {
   VersionedAggregated,
   aggregatedAverage,
   type InferAggregatedResult,
-  MAX_PATH_CHARS,
   quoteInstanceValue,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
 import {
   jenkinsTransportPlugin,
@@ -383,19 +385,16 @@ export class BuildHistoryCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: BuildHistoryAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<BuildHistoryResult>,
+    { existing, run }: { existing: BuildHistoryAggregatedResult | undefined; run: HealthCheckRunForAggregation<BuildHistoryResult> },
   ): BuildHistoryAggregatedResult {
     const metadata = run.metadata;
 
     return {
       avgSuccessRate: mergeAverage(
-        existing?.avgSuccessRate,
-        metadata?.successRate,
+        { existing: existing?.avgSuccessRate, value: metadata?.successRate },
       ),
       avgBuildDuration: mergeAverage(
-        existing?.avgBuildDuration,
-        metadata?.avgDurationMs,
+        { existing: existing?.avgBuildDuration, value: metadata?.avgDurationMs },
       ),
     };
   }

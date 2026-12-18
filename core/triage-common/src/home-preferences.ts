@@ -10,7 +10,7 @@ const HiddenSectionIdsSchema = z.array(z.string().min(1).max(100)).max(50);
 
 export const HomePreferencesSchema = z.object({
   scope: TriageScopeSchema.nullable().describe(
-    "The triage scope the user chose: starred, teams (My teams) or all. Null when none was chosen yet, then the default applies.",
+    "The triage scope id the user chose (`all` or a contributed scope such as catalog.teams). Null when none was chosen yet, then the default applies.",
   ),
   hiddenSections: HiddenSectionIdsSchema.default([])
     .describe(

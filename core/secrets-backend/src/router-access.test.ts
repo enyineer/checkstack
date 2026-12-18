@@ -4,8 +4,10 @@ import { type AuthUser, type RpcContext } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { createSecretsRouter } from "./router";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
-import type { SecretBackend } from "./secret-backend";
-import type { SecretReferenceContributor } from "./secret-reference";
+import type { SecretBackend, SecretReferenceContributor } from "@checkstack/secrets-backend-api";
+import { Versioned } from "@checkstack/common";
+import { z } from "zod";
+import { TEST_PLUGIN_ID, testBackendId } from "./testing/fake-backend";
 import type { SecretPolicyStore } from "./policy-store";
 
 /**
@@ -91,20 +93,23 @@ function memoryBackend({
   const names = new Set(initial);
   const writes: Array<{ name: string; createdBy?: string }> = [];
   const backend: SecretBackend = {
-    id: "local",
+    id: testBackendId("local"),
     label: "Local",
-    get: async () => undefined,
-    list: async () =>
-      [...names].map((name) => ({
+    config: new Versioned({ version: 1, schema: z.object({}) }),
+    capabilities: { write: writable, default: writable, versions: false, rotate: false },
+    get: async ({ name }) => (names.has(name) ? { value: "stored" } : undefined),
+    list: async () => ({
+      items: [...names].map((name) => ({
         id: name,
         name,
         description: null,
-        backend: "local",
+        backend: testBackendId("local"),
         hasValue: true,
         createdBy: null,
         createdAt: new Date("2026-01-01"),
         updatedAt: new Date("2026-01-01"),
       })),
+    }),
     ...(writable
       ? {
           set: async (input: { name: string; createdBy?: string }) => {
@@ -159,16 +164,21 @@ function build({
 } = {}) {
   const memory = memoryBackend({ writable, initial });
   const registry = createSecretBackendRegistry();
-  registry.register(memory.backend);
+  registry.register({ backend: memory.backend, owner: { pluginId: TEST_PLUGIN_ID } });
   const rotations: Array<{ name: string; rotateEveryDays: number | null }> = [];
   const rotated: string[] = [];
   const policyStore = {
     list: async () => [],
+    transaction: async (run: (tx: unknown) => Promise<unknown>) =>
+      run({ execute: async () => undefined }),
     setRotateEveryDays: async (input: {
       name: string;
       rotateEveryDays: number | null;
     }) => {
-      rotations.push(input);
+      rotations.push({
+        name: input.name,
+        rotateEveryDays: input.rotateEveryDays,
+      });
     },
     recordRotation: async ({ name }: { name: string }) => {
       rotated.push(name);
@@ -177,11 +187,12 @@ function build({
   const changes: Array<{ name: string; change: string }> = [];
   const router = createSecretsRouter({
     backends: registry,
-    getActiveBackendId: async () => "local",
+    getActiveBackendId: async () => testBackendId("local"),
     setActiveBackendId: async () => {},
     emitChanged: async (change) => {
       changes.push(change);
     },
+    recordLifecycle: async () => {},
     policyStore: withPolicyStore ? policyStore : undefined,
     listReferenceContributors: () => contributors,
     now: () => new Date("2026-06-01T00:00:00Z"),
@@ -612,7 +623,7 @@ describe("secrets router: backend configuration stays global (global: true)", ()
       const { router } = build();
       const context = contextFor({ kind, grants: TEAM });
       const set = await code(
-        call(router.setBackendConfig, { activeBackend: "local" }, { context }),
+        call(router.setBackendConfig, { activeBackend: testBackendId("local") }, { context }),
       );
       const test = await code(call(router.testBackend, {}, { context }));
       expect(set).toBe(allowed ? undefined : "FORBIDDEN");
@@ -633,7 +644,7 @@ describe("secrets router: backend configuration stays global (global: true)", ()
         call(
           router.setBackendConfig,
           {
-            activeBackend: "local",
+            activeBackend: testBackendId("local"),
             config: { address: "https://vault.example", credential: "x" },
           },
           { context },

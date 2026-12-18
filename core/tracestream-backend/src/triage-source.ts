@@ -13,7 +13,7 @@ import {
   type LinkedStreamStatusLike,
   type TriageChangeNotifier,
   type TriageIssueSource,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 import * as schema from "./schema";
 import { traceStreamSystemLinks } from "./schema";
 import { createSystemLinkStore } from "./storage/postgres/system-links";
@@ -22,13 +22,13 @@ import { createSystemLinkStore } from "./storage/postgres/system-links";
  * The triage issue kind this plugin reports.
  */
 export const TRACE_TRIAGE_KIND = defineTriageIssueKind({
-  id: "trace",
+  id: "tracestream.trace",
   label: "Trace",
   reason: "Trace alert",
 });
 
 /** Stable triage source id (same as the dashboard signal source). */
-export const TRACESTREAM_TRIAGE_SOURCE_ID = "tracestream";
+export const TRACESTREAM_TRIAGE_SOURCE_ID = "tracestream.issues";
 
 /** Look-back window for a stream's newest important event (as the dashboard). */
 const LINKED_STATUS_WINDOW_MS = 24 * 3_600_000;

@@ -57,7 +57,7 @@ const addCheckAction = ext.metadata(SystemActionsSlot, {
   id: "system-action.add-check",
   metadata: {
     placement: "menu",
-    priority: 10,
+    order: 10,
     group: "monitor",
     useAction: useAddHealthCheckAction,
   },

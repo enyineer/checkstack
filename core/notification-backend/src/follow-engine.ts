@@ -1,5 +1,8 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
-import { withScopedTransaction, type SafeDatabase } from "@checkstack/backend-api";
+import {
+  withScopedTransaction,
+  type SafeDatabase,
+} from "@checkstack/backend-api";
 import {
   FOLLOW_EVERYTHING,
   decideFollow,
@@ -19,10 +22,11 @@ import {
 } from "@checkstack/notification-common";
 import * as schema from "./schema";
 import {
+  filterReadableByResolver,
   principalKey,
   type NotificationReadPrincipal,
   type NotificationResourceAccessResolver,
-} from "./resource-access";
+} from "@checkstack/notification-backend-api";
 
 /**
  * Server side of follows: loads the parent graph and the stored settings a
@@ -590,7 +594,8 @@ export async function filterRecipientsByReadAccess({
     const principals = [...keys].map((key) => principalOf(key));
     let readable: Map<string, Set<string>>;
     try {
-      readable = await resolver.filterReadable({
+      readable = await filterReadableByResolver({
+        resolver,
         targetTypeId,
         principals,
         resourceKeys: [...resourceKeys],
@@ -771,71 +776,74 @@ async function convertLegacySpec({
   alertTypeId: string;
   legacySpecId: string;
 }): Promise<number> {
-  return withScopedTransaction(db, async (tx) => {
-    const claimed = await tx
-      .insert(schema.followMigrations)
-      .values({ legacySpecId, alertTypeId, migratedFollows: 0 })
-      .onConflictDoNothing()
-      .returning({ id: schema.followMigrations.legacySpecId });
-    if (claimed.length === 0) return 0;
+  return withScopedTransaction({
+    db,
+    run: async (tx) => {
+      const claimed = await tx
+        .insert(schema.followMigrations)
+        .values({ legacySpecId, alertTypeId, migratedFollows: 0 })
+        .onConflictDoNothing()
+        .returning({ id: schema.followMigrations.legacySpecId });
+      if (claimed.length === 0) return 0;
 
-    const [spec] = await tx
-      .select({ targetTypeId: schema.subscriptionSpecs.targetTypeId })
-      .from(schema.subscriptionSpecs)
-      .where(eq(schema.subscriptionSpecs.specId, legacySpecId))
-      .limit(1);
-    if (!spec) return 0;
+      const [spec] = await tx
+        .select({ targetTypeId: schema.subscriptionSpecs.targetTypeId })
+        .from(schema.subscriptionSpecs)
+        .where(eq(schema.subscriptionSpecs.specId, legacySpecId))
+        .limit(1);
+      if (!spec) return 0;
 
-    const prefix = `${legacySpecId}.`;
-    const subs = await tx
-      .select({
-        userId: schema.notificationSubscriptions.userId,
-        groupId: schema.notificationSubscriptions.groupId,
-      })
-      .from(schema.notificationSubscriptions)
-      // An exact prefix compare: LIKE would treat `_` / `%` in a spec id as
-      // wildcards and convert another spec's subscribers.
-      .where(
-        sql`left(${schema.notificationSubscriptions.groupId}, ${prefix.length}) = ${prefix}`,
-      );
-
-    let count = 0;
-    for (const sub of subs) {
-      const resourceKey = sub.groupId.slice(prefix.length);
-      if (!resourceKey) continue;
-      await tx
-        .insert(schema.notificationFollows)
-        .values({
-          userId: sub.userId,
-          targetTypeId: spec.targetTypeId,
-          resourceKey,
-          mode: "follow",
-          alertTypeIds: [alertTypeId],
-          minImportance: "info",
+      const prefix = `${legacySpecId}.`;
+      const subs = await tx
+        .select({
+          userId: schema.notificationSubscriptions.userId,
+          groupId: schema.notificationSubscriptions.groupId,
         })
-        .onConflictDoUpdate({
-          target: [
-            schema.notificationFollows.userId,
-            schema.notificationFollows.targetTypeId,
-            schema.notificationFollows.resourceKey,
-          ],
-          // Merge: NULL (all) stays all; otherwise add this alert type once.
-          set: {
-            alertTypeIds: sql`
-              CASE WHEN ${schema.notificationFollows.alertTypeIds} IS NULL THEN NULL
-                            WHEN ${alertTypeId}::text = ANY(${schema.notificationFollows.alertTypeIds}) THEN ${schema.notificationFollows.alertTypeIds}
-                            ELSE array_append(${schema.notificationFollows.alertTypeIds}, ${alertTypeId}::text) END
-            `,
-          },
-          // A mute the user already set wins: never widen it.
-          setWhere: eq(schema.notificationFollows.mode, "follow"),
-        });
-      count++;
-    }
-    await tx
-      .update(schema.followMigrations)
-      .set({ migratedFollows: count })
-      .where(eq(schema.followMigrations.legacySpecId, legacySpecId));
-    return count;
+        .from(schema.notificationSubscriptions)
+        // An exact prefix compare: LIKE would treat `_` / `%` in a spec id as
+        // wildcards and convert another spec's subscribers.
+        .where(
+          sql`left(${schema.notificationSubscriptions.groupId}, ${prefix.length}) = ${prefix}`,
+        );
+
+      let count = 0;
+      for (const sub of subs) {
+        const resourceKey = sub.groupId.slice(prefix.length);
+        if (!resourceKey) continue;
+        await tx
+          .insert(schema.notificationFollows)
+          .values({
+            userId: sub.userId,
+            targetTypeId: spec.targetTypeId,
+            resourceKey,
+            mode: "follow",
+            alertTypeIds: [alertTypeId],
+            minImportance: "info",
+          })
+          .onConflictDoUpdate({
+            target: [
+              schema.notificationFollows.userId,
+              schema.notificationFollows.targetTypeId,
+              schema.notificationFollows.resourceKey,
+            ],
+            // Merge: NULL (all) stays all; otherwise add this alert type once.
+            set: {
+              alertTypeIds: sql`
+                CASE WHEN ${schema.notificationFollows.alertTypeIds} IS NULL THEN NULL
+                     WHEN ${alertTypeId}::text = ANY(${schema.notificationFollows.alertTypeIds}) THEN ${schema.notificationFollows.alertTypeIds}
+                     ELSE array_append(${schema.notificationFollows.alertTypeIds}, ${alertTypeId}::text) END
+              `,
+            },
+            // A mute the user already set wins: never widen it.
+            setWhere: eq(schema.notificationFollows.mode, "follow"),
+          });
+        count++;
+      }
+      await tx
+        .update(schema.followMigrations)
+        .set({ migratedFollows: count })
+        .where(eq(schema.followMigrations.legacySpecId, legacySpecId));
+      return count;
+    },
   });
 }

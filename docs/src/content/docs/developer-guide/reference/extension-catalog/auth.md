@@ -3,16 +3,51 @@ title: "Extension catalog: auth"
 description: "Slots and extension points defined by the auth plugin: ids, contexts, interfaces and usage examples."
 ---
 
-Slots and extension points owned by `@checkstack/auth-backend`, `@checkstack/auth-frontend`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
+Slots and extension points owned by `@checkstack/auth-common`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
 
 ## Frontend slots
 
-### `plugin.auth.team-detail.sections`
+### `auth.sign-in-method`
+
+Renders the interaction of a sign-in method whose client flow is `custom` (a passkey prompt, a device-code screen, an OTP step, ...). The strategy's backend declares `clientFlow: { type: "custom", slot: "<pluginId>.<name>" }` and its frontend plugin fills this slot with a component that renders only when `context.slotId` is its own. The login page owns the chrome (title, back button); the filler owns the body and finishes by navigating to `returnPath`.
+
+- Export: `SignInMethodSlot` from `@checkstack/auth-common`
+- Defined in: `core/auth-common/src/slots.ts`
+- Context: `SignInMethodContext`
+
+Context (`SignInMethodContext`):
+
+```ts
+/** The `slot` id of the strategy's `custom` client flow. A filler renders only its own. */
+slotId: string;
+/** The sign-in method's id and name. */
+strategyId: string;
+label: string;
+/** The `target` of the flow, when the strategy declared one. */
+target?: string;
+/** Where to land after a successful sign-in (already validated, same-origin). */
+returnPath: string;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { SignInMethodSlot } from "@checkstack/auth-common";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(SignInMethodSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: SignInMethodContext
+});
+```
+
+### `auth.team-detail.sections`
 
 Sections other plugins add to a team's page under Settings &gt; Teams and access, below its members (e.g. the team's notification channels). Each section gates and loads its own data and renders nothing when the caller may not see it; the team page stays ignorant of the contributors.
 
-- Export: `TeamDetailSectionsSlot` from `@checkstack/auth-frontend`
-- Defined in: `core/auth-frontend/src/slots.ts`
+- Export: `TeamDetailSectionsSlot` from `@checkstack/auth-common`
+- Defined in: `core/auth-common/src/slots.ts`
 - Context: `TeamDetailSectionContext`
 
 Context (`TeamDetailSectionContext`):
@@ -28,61 +63,11 @@ Usage:
 
 ```tsx
 import { createSlotExtension } from "@checkstack/frontend-api";
-import { TeamDetailSectionsSlot } from "@checkstack/auth-frontend";
+import { TeamDetailSectionsSlot } from "@checkstack/auth-common";
 
 // in createFrontendPlugin({ extensions: [...] })
 createSlotExtension(TeamDetailSectionsSlot, {
   id: "<your-plugin>.<what-it-adds>",
   component: MyComponent, // props: TeamDetailSectionContext
 });
-```
-
-## Backend extension points
-
-### `auth.linkCodeChannel`
-
-Contribute the "deliver a link code to a user's confirmed channel" implementation (notification-backend does).
-
-- Export: `linkCodeChannelExtensionPoint` from `@checkstack/auth-backend`
-- Defined in: `core/auth-backend/src/link-code-channels.ts`
-- Interface: `LinkCodeChannelExtensionPoint`
-
-Interface (`LinkCodeChannelExtensionPoint`):
-
-```ts
-register(provider: LinkCodeChannelProvider): void;
-```
-
-Usage:
-
-```ts
-import { linkCodeChannelExtensionPoint } from "@checkstack/auth-backend";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(linkCodeChannelExtensionPoint).register(/* provider: LinkCodeChannelProvider */);
-```
-
-### `auth.strategy`
-
-Register an authentication strategy (credential, OAuth, SAML, ...) with the better-auth instance.
-
-- Export: `authStrategyExtensionPoint` from `@checkstack/auth-backend`
-- Defined in: `core/auth-backend/src/index.ts`
-- Interface: `AuthStrategyExtensionPoint`
-
-Interface (`AuthStrategyExtensionPoint`):
-
-```ts
-register(strategy: AuthStrategy<unknown>): void;
-```
-
-Usage:
-
-```ts
-import { authStrategyExtensionPoint } from "@checkstack/auth-backend";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(authStrategyExtensionPoint).register(/* strategy: AuthStrategy<unknown> */);
 ```

@@ -62,7 +62,7 @@ function manifest({
     author: "Tests",
     license: "MIT",
     main: type === "frontend" ? "src/index.tsx" : "src/index.ts",
-    checkstack: { type, engines: HOST_ENGINES, ...extra },
+    checkstack: { type, engines: HOST_ENGINES, apiVersion: 1, ...extra },
   });
 }
 
@@ -125,7 +125,7 @@ describe("doctor: single-package plugin", () => {
     },
     files: ["src", "dist"],
     scripts: { build: "vite build" },
-    checkstack: { type: "plugin", engines: HOST_ENGINES },
+    checkstack: { type: "plugin", engines: HOST_ENGINES, apiVersion: 1 },
   });
 
   const backendIndex = `
@@ -175,7 +175,7 @@ export default createFrontendPlugin({ metadata: pluginMetadata });
       files: singleFiles({
         "package.json": JSON.stringify({
           ...manifestJson,
-          checkstack: { type: "plugin", engines: "^99.0.0" },
+          checkstack: { type: "plugin", engines: "^99.0.0", apiVersion: 1 },
           dependencies: { react: "^18.0.0" },
         }),
         "vite.config.ts": "export default {};\n",
@@ -203,7 +203,7 @@ export default createFrontendPlugin({ metadata: pluginMetadata });
       files: singleFiles({
         "package.json": JSON.stringify({
           ...manifestJson,
-          checkstack: { type: "plugin" },
+          checkstack: { type: "plugin", apiVersion: 1 },
         }),
       }),
     });
@@ -352,7 +352,7 @@ export const pluginMetadata = definePluginMetadata({ pluginId: "fixture" });
         "package.json": JSON.stringify({
           name: "fixture-common",
           version: "0.0.1",
-          checkstack: { type: "common", engines: HOST_ENGINES },
+          checkstack: { type: "common", engines: HOST_ENGINES, apiVersion: 1 },
         }),
       },
     });

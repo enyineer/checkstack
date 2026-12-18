@@ -17,7 +17,7 @@
       "path": "../cache-utils"
     },
     {
-      "path": "../command-backend"
+      "path": "../command-backend-api"
     },
     {
       "path": "../common"
@@ -35,7 +35,7 @@
       "path": "../signal-common"
     },
     {
-      "path": "../status-page-backend"
+      "path": "../status-page-backend-api"
     },
     {
       "path": "../test-utils-backend"

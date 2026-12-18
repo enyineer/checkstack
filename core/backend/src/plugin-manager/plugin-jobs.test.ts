@@ -28,29 +28,35 @@ function createRecordingQueue() {
   const recurring = new Map<string, Scheduled>();
   const enqueued: unknown[] = [];
   const queue = {
-    consume: async (
-      consumer: QueueConsumer<unknown>,
-      options: { consumerGroup: string; maxRetries?: number },
-    ) => {
+    consume: async ({
+      consumer,
+      options,
+    }: {
+      consumer: QueueConsumer<unknown>;
+      options: { consumerGroup: string; maxRetries?: number };
+    }) => {
       consumers.set(options.consumerGroup, consumer);
       consumeOptions.set(options.consumerGroup, options);
     },
-    scheduleRecurring: async (
-      data: unknown,
+    scheduleRecurring: async ({
+      data,
+      options,
+    }: {
+      data: unknown;
       options: {
         jobId: string;
         cronPattern?: string;
         intervalSeconds?: number;
-      },
-    ) => {
+      };
+    }) => {
       recurring.set(options.jobId, { data, ...options });
       return options.jobId;
     },
-    cancelRecurring: async (jobId: string) => {
+    cancelRecurring: async ({ jobId }: { jobId: string }) => {
       recurring.delete(jobId);
     },
     listRecurringJobs: async () => [...recurring.keys()],
-    enqueue: async (data: unknown) => {
+    enqueue: async ({ data }: { data: unknown }) => {
       enqueued.push(data);
       return "job-1";
     },
@@ -296,8 +302,7 @@ describe("registerJob", () => {
     const { jobs, queueFor } = createHarness();
     const stale = queueFor("demo-sweep");
     await stale.queue.scheduleRecurring(
-      {},
-      { jobId: "demo-sweep-old-key", cronPattern: "* * * * *" },
+      { data: {}, options: { jobId: "demo-sweep-old-key", cronPattern: "* * * * *" } },
     );
     jobs.registerJob({ id: "sweep", cron: "* * * * *", run: async () => {} });
     await jobs.activate();
@@ -308,8 +313,7 @@ describe("registerJob", () => {
     const { jobs, queueFor } = createHarness();
     const queue = queueFor("demo-sweep");
     await queue.queue.scheduleRecurring(
-      {},
-      { jobId: "somebody-elses-job", cronPattern: "* * * * *" },
+      { data: {}, options: { jobId: "somebody-elses-job", cronPattern: "* * * * *" } },
     );
     jobs.registerJob({ id: "sweep", cron: "* * * * *", run: async () => {} });
     await jobs.activate();
@@ -373,13 +377,13 @@ describe("registerWorker", () => {
       payload: SyncPayload,
       handler: async () => {},
     });
-    await worker.enqueue({ id: "x" });
+    await worker.enqueue({ data: { id: "x" } });
     expect(queueFor("demo-sync").enqueued).toEqual([{ id: "x" }]);
   });
 
   it("consumes in the derived group with the queue's default retries", async () => {
     const { jobs, queueFor } = createHarness();
-    const handler = mock(async (_data: { id: string }) => {});
+    const handler = mock(async (_args: { data: { id: string } }) => {});
     jobs.registerWorker({ id: "sync", payload: SyncPayload, handler });
     await jobs.activate();
     const queue = queueFor("demo-sync");
@@ -387,7 +391,7 @@ describe("registerWorker", () => {
       consumerGroup: "demo-sync-worker",
     });
     await queue.deliver({ group: "demo-sync-worker", data: { id: "y" } });
-    expect(handler.mock.calls[0]?.[0]).toEqual({ id: "y" });
+    expect(handler.mock.calls[0]?.[0].data).toEqual({ id: "y" });
   });
 
   it("logs and rethrows a failing handler so the queue retries it", async () => {
@@ -446,7 +450,7 @@ describe("registerWorker payload parsing", () => {
   it("hands the handler the PARSED data (unknown keys stripped, defaults applied)", async () => {
     const { jobs, queueFor } = createHarness();
     const handler = mock(
-      async (_data: { id: string; attempt: number }) => {},
+      async (_args: { data: { id: string; attempt: number } }) => {},
     );
     jobs.registerWorker({
       id: "sync",
@@ -459,12 +463,12 @@ describe("registerWorker payload parsing", () => {
       group: "demo-sync-worker",
       data: { id: "a", legacy: true },
     });
-    expect(handler.mock.calls[0]?.[0]).toEqual({ id: "a", attempt: 1 });
+    expect(handler.mock.calls[0]?.[0].data).toEqual({ id: "a", attempt: 1 });
   });
 
   it("logs a malformed job with worker, queue and job id and fails it without retry", async () => {
     const { jobs, queueFor, errors } = createHarness();
-    const handler = mock(async (_data: { id: string }) => {});
+    const handler = mock(async (_args: { data: { id: string } }) => {});
     jobs.registerWorker({ id: "sync", payload: SyncPayload, handler });
     await jobs.activate();
 
@@ -494,7 +498,7 @@ describe("registerWorker payload parsing", () => {
       id: "typed",
       // @ts-expect-error -- the handler expects `count`, the schema yields `id`.
       payload: SyncPayload,
-      handler: async (_data: { count: number }) => {},
+      handler: async (_args: { data: { count: number } }) => {},
     });
     // @ts-expect-error -- `payload` is required on every worker.
     jobs.registerWorker({ id: "untyped", handler: async () => {} });
@@ -504,7 +508,7 @@ describe("registerWorker payload parsing", () => {
       handler: async () => {},
     });
     // @ts-expect-error -- enqueue takes the schema's type.
-    void handle.enqueue({ count: 1 });
+    void handle.enqueue({ data: { count: 1 } });
   });
 });
 

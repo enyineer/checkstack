@@ -13,6 +13,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  ConnectionTestPanel,
   PluginConfigForm,
   useEditorForm,
 } from "@checkstack/ui";
@@ -28,6 +29,7 @@ import {
   Timer,
   Hourglass,
 } from "lucide-react";
+import { cacheBackendWarning } from "./cacheBackendWarning.logic";
 
 interface DefinitionRowProps {
   icon: React.ComponentType<{ className?: string }>;
@@ -90,8 +92,19 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
     void editor.submit((form) => updateConfigMutation.mutateAsync(form));
   };
 
-  const isMemoryCache = selectedPluginId === "memory";
   const plugins: CachePluginDto[] = pluginsList ?? [];
+  const selectedPlugin = plugins.find((plugin) => plugin.id === selectedPluginId);
+  const warning = cacheBackendWarning({
+    capabilities: selectedPlugin?.capabilities,
+  });
+  const testMutation = cacheClient.testConnection.useMutation();
+  const onTest = () =>
+    testMutation.mutateAsync({ pluginId: selectedPluginId, config });
+  const unavailableReason =
+    editor.data?.status === "unavailable"
+      ? (editor.data.unavailableReason ??
+        "The active cache backend is not installed.")
+      : undefined;
   const isSaving = updateConfigMutation.isPending;
 
   return (
@@ -104,25 +117,25 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
           </p>
         </CardHeader>
         <CardContent className="space-y-6">
-          {isMemoryCache && (
+          {unavailableReason !== undefined && (
+            <Alert variant="error">
+              <AlertTriangle className="h-5 w-5" />
+              <div>
+                <AlertTitle>Cache backend unavailable</AlertTitle>
+                <AlertDescription>
+                  {unavailableReason} Reads miss and writes are dropped until
+                  you install the backend again or save another one below.
+                </AlertDescription>
+              </div>
+            </Alert>
+          )}
+
+          {warning && (
             <Alert variant="warning">
               <AlertTriangle className="h-5 w-5" />
               <div>
-                <AlertTitle>
-                  In-memory cache: single instance only
-                </AlertTitle>
-                <AlertDescription>
-                  The in-memory cache is per-pod: each instance keeps its own
-                  copy, so it is only safe for development and single-instance
-                  deployments. If you run more than one instance, platform
-                  caches that sit on the hot path - system health status and the
-                  authenticated read path (user roles, role access rules,
-                  anonymous access) - can go stale on other pods until their
-                  short TTL expires, because a change on one pod cannot evict
-                  another pod&apos;s copy. For any horizontally-scaled
-                  deployment, select a distributed backend such as Redis so
-                  every instance shares one coherent cache.
-                </AlertDescription>
+                <AlertTitle>{warning.title}</AlertTitle>
+                <AlertDescription>{warning.description}</AlertDescription>
               </div>
             </Alert>
           )}
@@ -138,6 +151,15 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             onConfigChange={(next) => editor.patch({ config: next })}
             disabled={!canUpdate}
           />
+
+          {selectedPluginId && (
+            <ConnectionTestPanel
+              onTest={onTest}
+              resetKey={JSON.stringify({ selectedPluginId, config })}
+              disabled={!canUpdate}
+              idleHint="Check that Checkstack can reach the cache backend with these settings before you save."
+            />
+          )}
         </CardContent>
         <CardFooter className="flex justify-end gap-2">
           <Button onClick={handleSave} disabled={!canUpdate || isSaving}>

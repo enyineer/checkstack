@@ -1,12 +1,17 @@
+import {
+  emitResourceLifecycle,
+  type EmitHookFn,
+  type Logger,
+  type OutboxExecutor,
+  type SafeDatabase,
+} from "@checkstack/backend-api";
 import type {
   CollectorRegistry,
-  EmitHookFn,
   HealthCheckRegistry,
-  Logger,
-  SafeDatabase,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   HEALTHCHECK_CONFIG_CHANGED,
+  healthCheckResourceTypes,
   type CollectorConfigEntry,
   type CreateHealthCheckConfiguration,
   type HealthCheckConfiguration,
@@ -85,6 +90,10 @@ export interface MutationActor {
   name: string | null;
 }
 
+type Tx = Parameters<
+  Parameters<SafeDatabase<typeof schema>["transaction"]>[0]
+>[0];
+
 type AssociateProps = Parameters<HealthCheckService["associateSystem"]>[0];
 
 /** The per-assignment fields compared to tell whether a write changed anything. */
@@ -94,6 +103,24 @@ type AssignmentSnapshot = Awaited<
 
 function snapshotKey(snapshot: AssignmentSnapshot | undefined): string {
   return snapshot === undefined ? "" : JSON.stringify(snapshot);
+}
+
+/**
+ * The top-level configuration fields a change log diff touched (`name`,
+ * `config`, `collectors`, ...): the first segment of each changed path. Secret
+ * markers (`secrets.*`) are part of the config they belong to.
+ */
+export function topLevelFieldsOf({
+  changes,
+}: {
+  changes: ReadonlyArray<ConfigChangeEntry>;
+}): string[] {
+  const fields = new Set<string>();
+  for (const change of changes) {
+    const head = change.path.split(/[.[]/)[0] ?? change.path;
+    fields.add(head === "secrets" ? "config" : head);
+  }
+  return [...fields];
 }
 
 export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
@@ -159,7 +186,10 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
     systemId?: string;
   }) => {
     try {
-      await signalService?.broadcast(HEALTHCHECK_CONFIG_CHANGED, payload);
+      await signalService?.broadcast({
+        signal: HEALTHCHECK_CONFIG_CHANGED,
+        payload,
+      });
     } catch (error) {
       logger.warn(
         `Failed to broadcast healthcheck.config.changed signal: ${extractErrorMessage(error, "unknown")}`,
@@ -181,6 +211,70 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
     }
   };
 
+  /**
+   * Announce a committed configuration write on the generic `core.resource.*`
+   * hooks, so a listener can react to any health-check configuration without
+   * knowing the owner. One helper per event: each call carries its event and
+   * the owner's type constant literally. Ids only, never record data. A no-op
+   * until the plugin's `emitHook` is available. Every helper runs INSIDE the
+   * write's own transaction (the service's `inTransaction` hook) and records
+   * the event through `tx`, so it commits or rolls back with the write.
+   */
+  const announceCreated = async ({
+    ids,
+    tx,
+  }: {
+    ids: readonly string[];
+    tx: OutboxExecutor;
+  }) => {
+    const emitHook = getEmitHook();
+    if (!emitHook) return;
+    await emitResourceLifecycle({
+      emitHook,
+      event: "created",
+      resourceType: healthCheckResourceTypes.configuration,
+      ids,
+      tx,
+    });
+  };
+  const announceUpdated = async ({
+    ids,
+    changedFields,
+    tx,
+  }: {
+    ids: readonly string[];
+    changedFields: readonly string[];
+    tx: OutboxExecutor;
+  }) => {
+    const emitHook = getEmitHook();
+    if (!emitHook) return;
+    await emitResourceLifecycle({
+      emitHook,
+      event: "updated",
+      resourceType: healthCheckResourceTypes.configuration,
+      ids,
+      changedFields,
+      tx,
+    });
+  };
+  const announceDeleted = async ({
+    ids,
+    tx,
+  }: {
+    ids: readonly string[];
+    tx: OutboxExecutor;
+  }) => {
+    const emitHook = getEmitHook();
+    if (!emitHook) return;
+    await emitResourceLifecycle({
+      emitHook,
+      event: "deleted",
+      resourceType: healthCheckResourceTypes.configuration,
+      ids,
+      tx,
+    });
+  };
+
   const emitAssignmentChanged = async ({
     systemId,
     configurationId,
@@ -190,9 +284,12 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
   }) => {
     const emitHook = getEmitHook();
     if (emitHook) {
-      await emitHook(healthCheckHooks.assignmentChanged, {
-        systemId,
-        configurationId,
+      await emitHook({
+        hook: healthCheckHooks.assignmentChanged,
+        payload: {
+          systemId,
+          configurationId,
+        },
       });
     }
   };
@@ -315,7 +412,10 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       const created = await guarded({
         strategyConfig: input.config,
         collectors: input.collectors,
-        write: () => service.createConfiguration(input),
+        write: () =>
+          service.createConfiguration(input, {
+            inTransaction: ({ tx, id }) => announceCreated({ ids: [id], tx }),
+          }),
       });
       await logChange({
         actor,
@@ -365,8 +465,47 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
         registry,
         collectorRegistry,
       });
+      // Diff the REDACTED before/after so no secret value enters the log.
+      // Computed inside the write transaction (the announcement depends on it)
+      // and reused for the change log afterwards.
+      let changes: ConfigChangeEntry[] = [];
       const write = () =>
-        service.updateConfigurationDetailed(id, body, { mergeSecrets });
+        service.updateConfigurationDetailed(id, body, {
+          mergeSecrets,
+          inTransaction: async ({ tx, configuration }) => {
+            changes = stored
+              ? [
+                  ...buildConfigDiff({
+                    before: service.redactConfiguration(stored),
+                    after: service.redactConfiguration(configuration),
+                  }),
+                  // Secret-only edits: reference NAMES and "inline secret
+                  // updated" markers, never a value (see config-secret-diff.ts).
+                  ...(await buildSecretChanges({
+                    strategySchema: registry.getStrategy(
+                      configuration.strategyId,
+                    )?.config.schema,
+                    getCollectorSchema: (collectorId) =>
+                      collectorRegistry.getCollector(collectorId)?.collector
+                        .config.schema,
+                    before: stored,
+                    after: configuration,
+                    incoming: secretDiffIncoming,
+                  })),
+                ].slice(0, MAX_CHANGE_ENTRIES)
+              : [];
+            // An update that changed nothing (a re-applied GitOps sync)
+            // announces nothing. Without a stored row to diff against, the
+            // fields are unknown.
+            if (!stored || changes.length > 0) {
+              await announceUpdated({
+                ids: [configuration.id],
+                changedFields: topLevelFieldsOf({ changes }),
+                tx,
+              });
+            }
+          },
+        });
       // A changed strategy config or collector list is re-checked against the
       // other checks (never against itself); an edit that touches neither
       // cannot create a duplicate.
@@ -382,27 +521,6 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       if (!result) return;
       const config = result.configuration;
 
-      // Diff the REDACTED before/after so no secret value enters the log.
-      const changes = stored
-        ? [
-            ...buildConfigDiff({
-              before: service.redactConfiguration(stored),
-              after: service.redactConfiguration(config),
-            }),
-            // Secret-only edits: reference NAMES and "inline secret updated"
-            // markers, never a value (see config-secret-diff.ts).
-            ...(await buildSecretChanges({
-              strategySchema: registry.getStrategy(config.strategyId)?.config
-                .schema,
-              getCollectorSchema: (collectorId) =>
-                collectorRegistry.getCollector(collectorId)?.collector.config
-                  .schema,
-              before: stored,
-              after: config,
-              incoming: secretDiffIncoming,
-            })),
-          ].slice(0, MAX_CHANGE_ENTRIES)
-        : [];
       if (logUnchanged || changes.length > 0) {
         await logChange({
           actor,
@@ -443,7 +561,12 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       const systemIds = existing
         ? await service.getAssignedSystemIds(id)
         : [];
-      await service.deleteConfiguration(id);
+      // Only a row that existed was deleted.
+      await service.deleteConfiguration(id, {
+        inTransaction: existing
+          ? ({ tx }) => announceDeleted({ ids: [id], tx })
+          : undefined,
+      });
       if (existing) {
         await logChange({
           actor,
@@ -468,7 +591,15 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       id: string;
       actor: MutationActor;
     }): Promise<void> {
-      await service.pauseConfiguration(id);
+      const before = await service.getConfiguration(id);
+      // Pausing a missing or already paused check announces nothing.
+      await service.pauseConfiguration(id, {
+        inTransaction:
+          before && !before.paused
+            ? ({ tx }) =>
+                announceUpdated({ ids: [id], changedFields: ["paused"], tx })
+            : undefined,
+      });
       await logChange({ actor, configurationId: id, action: "paused" });
       await afterConfigurationWrite({ configurationId: id, action: "updated" });
       // A paused check leaves the rollup: recompute every system it is
@@ -497,7 +628,14 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       id: string;
       actor: MutationActor;
     }): Promise<void> {
-      await service.resumeConfiguration(id);
+      const before = await service.getConfiguration(id);
+      // Resuming a missing or already running check announces nothing.
+      await service.resumeConfiguration(id, {
+        inTransaction: before?.paused
+          ? ({ tx }) =>
+              announceUpdated({ ids: [id], changedFields: ["paused"], tx })
+          : undefined,
+      });
       await logChange({ actor, configurationId: id, action: "resumed" });
       await afterConfigurationWrite({ configurationId: id, action: "updated" });
     },
@@ -523,18 +661,32 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       onlyWhenChanged?: boolean;
     }): Promise<{ changed: boolean }> {
       const { systemId, configurationId } = assignment;
-      const readSnapshot = async () => {
-        const rows = await service.getSystemAssociations(systemId);
+      const readSnapshot = async ({ executor }: { executor?: Tx } = {}) => {
+        const rows = await service.getSystemAssociations(systemId, executor);
         return rows.find((row) => row.configurationId === configurationId);
       };
       const before = onlyWhenChanged ? await readSnapshot() : undefined;
-      await service.associateSystem(assignment);
-      if (onlyWhenChanged) {
-        const after = await readSnapshot();
-        if (before && snapshotKey(before) === snapshotKey(after)) {
-          return { changed: false };
-        }
-      }
+      let unchanged = false;
+      await service.associateSystem(assignment, {
+        inTransaction: async ({ tx }) => {
+          // The re-read runs on the write's own transaction, so it sees the
+          // row this call just wrote.
+          if (onlyWhenChanged) {
+            const after = await readSnapshot({ executor: tx });
+            if (before && snapshotKey(before) === snapshotKey(after)) {
+              unchanged = true;
+              return;
+            }
+          }
+          // An assignment is part of the configuration it belongs to.
+          await announceUpdated({
+            ids: [configurationId],
+            changedFields: ["assignments"],
+            tx,
+          });
+        },
+      });
+      if (unchanged) return { changed: false };
       await logChange({
         actor,
         configurationId,
@@ -569,7 +721,10 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       const configuration = await guarded({
         strategyConfig: input.configuration.config,
         collectors: input.configuration.collectors,
-        write: () => service.createAndAssign(input),
+        write: () =>
+          service.createAndAssign(input, {
+            inTransaction: ({ tx, id }) => announceCreated({ ids: [id], tx }),
+          }),
       });
       await logChange({
         actor,
@@ -607,7 +762,15 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       actor: MutationActor;
       queueManager: QueueManager;
     }): Promise<void> {
-      await service.disassociateSystem(systemId, configurationId);
+      await service.disassociateSystem(systemId, configurationId, {
+        // An assignment is part of the configuration it belongs to.
+        inTransaction: ({ tx }) =>
+          announceUpdated({
+            ids: [configurationId],
+            changedFields: ["assignments"],
+            tx,
+          }),
+      });
       await logChange({
         actor,
         configurationId,

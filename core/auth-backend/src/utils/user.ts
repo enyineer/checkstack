@@ -164,43 +164,47 @@ export const enrichApplicationPrincipal = async (
 ): Promise<ApplicationPrincipalEnrichment | undefined> =>
   // The four reads are pure DB work, so batch them under a single
   // `SET LOCAL search_path` instead of paying the proxy's per-query cycle.
-  withScopedTransaction(db, async (tx) => {
-    const apps = await tx
-      .select()
-      .from(schema.application)
-      .where(eq(schema.application.id, applicationId))
-      .limit(1);
-    const app = apps[0];
-    if (!app) return;
+  withScopedTransaction({
+    db,
+    run: async (tx) => {
+      const apps = await tx
+        .select()
+        .from(schema.application)
+        .where(eq(schema.application.id, applicationId))
+        .limit(1);
+      const app = apps[0];
+      if (!app) return;
 
-    const appRoles = await tx
-      .select({ roleId: schema.applicationRole.roleId })
-      .from(schema.applicationRole)
-      .where(eq(schema.applicationRole.applicationId, applicationId));
-    const roleIds = appRoles.map((r) => r.roleId);
+      const appRoles = await tx
+        .select({ roleId: schema.applicationRole.roleId })
+        .from(schema.applicationRole)
+        .where(eq(schema.applicationRole.applicationId, applicationId));
+      const roleIds = appRoles.map((r) => r.roleId);
 
-    const accessRulesSet = new Set<string>();
-    const rulesByRole = await loadEffectiveRoleRules({
-      runner: tx,
-      roleIds,
-      registry: getCapabilities(),
-    });
-    for (const roleId of roleIds) {
-      for (const rule of rulesByRole.get(roleId) ?? []) accessRulesSet.add(rule);
-    }
+      const accessRulesSet = new Set<string>();
+      const rulesByRole = await loadEffectiveRoleRules({
+        runner: tx,
+        roleIds,
+        registry: getCapabilities(),
+      });
+      for (const roleId of roleIds) {
+        for (const rule of rulesByRole.get(roleId) ?? [])
+          accessRulesSet.add(rule);
+      }
 
-    const appTeams = await tx
-      .select({ teamId: schema.applicationTeam.teamId })
-      .from(schema.applicationTeam)
-      .where(eq(schema.applicationTeam.applicationId, applicationId));
+      const appTeams = await tx
+        .select({ teamId: schema.applicationTeam.teamId })
+        .from(schema.applicationTeam)
+        .where(eq(schema.applicationTeam.applicationId, applicationId));
 
-    return {
-      id: app.id,
-      name: app.name,
-      roles: roleIds,
-      accessRules: [...accessRulesSet],
-      teamIds: appTeams.map((t) => t.teamId),
-    };
+      return {
+        id: app.id,
+        name: app.name,
+        roles: roleIds,
+        accessRules: [...accessRulesSet],
+        teamIds: appTeams.map((t) => t.teamId),
+      };
+    },
   });
 
 /**

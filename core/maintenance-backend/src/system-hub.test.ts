@@ -96,41 +96,57 @@ describe("buildMaintenanceActivity", () => {
 
 describe("relaySystemSituationChanges", () => {
   it("re-announces each affected system once after a maintenance.updated broadcast", async () => {
-    const broadcast = mock(async (_signal: unknown, _payload: unknown) => {});
+    const broadcast = mock(
+      async (_args: { signal: unknown; payload: unknown }) => {},
+    );
     const sendToUser = mock(async () => {});
     const relayed = relaySystemSituationChanges({
       broadcast,
       sendToUser,
     } as unknown as SignalService);
 
-    await relayed.broadcast(MAINTENANCE_UPDATED, {
-      maintenanceId: "m1",
-      systemIds: ["sys-1", "sys-2", "sys-1"],
-      action: "updated",
+    await relayed.broadcast({
+      signal: MAINTENANCE_UPDATED,
+      payload: {
+        maintenanceId: "m1",
+        systemIds: ["sys-1", "sys-2", "sys-1"],
+        action: "updated",
+      },
     });
 
-    expect(broadcast.mock.calls.map((call) => call[0])).toEqual([
+    expect(broadcast.mock.calls.map((call) => call[0].signal)).toEqual([
       MAINTENANCE_UPDATED,
       SYSTEM_SITUATION_CHANGED,
       SYSTEM_SITUATION_CHANGED,
     ]);
-    expect(broadcast.mock.calls.slice(1).map((call) => call[1])).toEqual([
+    expect(
+      broadcast.mock.calls.slice(1).map((call) => call[0].payload),
+    ).toEqual([
       { systemId: "sys-1", sourceId: "maintenance" },
       { systemId: "sys-2", sourceId: "maintenance" },
     ]);
   });
 
   it("passes other signals and methods through untouched", async () => {
-    const broadcast = mock(async (_signal: unknown, _payload: unknown) => {});
+    const broadcast = mock(
+      async (_args: { signal: unknown; payload: unknown }) => {},
+    );
     const sendToUser = mock(async () => {});
     const relayed = relaySystemSituationChanges({
       broadcast,
       sendToUser,
     } as unknown as SignalService);
 
-    await relayed.broadcast(SYSTEM_SITUATION_CHANGED, { systemId: "sys-1" });
-    await relayed.sendToUser(SYSTEM_SITUATION_CHANGED, "u1", {
-      systemId: "sys-1",
+    await relayed.broadcast({
+      signal: SYSTEM_SITUATION_CHANGED,
+      payload: { systemId: "sys-1" },
+    });
+    await relayed.sendToUser({
+      signal: SYSTEM_SITUATION_CHANGED,
+      userId: "u1",
+      payload: {
+        systemId: "sys-1",
+      },
     });
     expect(broadcast).toHaveBeenCalledTimes(1);
     expect(sendToUser).toHaveBeenCalledTimes(1);

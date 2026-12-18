@@ -4,6 +4,7 @@ import {
   createFrontendPlugin,
   extensionScope,
 } from "@checkstack/frontend-api";
+import { defineTourChapters } from "@checkstack/tips-common";
 import { PUBLIC_GATE } from "@checkstack/common";
 import { WallLinkViewSlot } from "@checkstack/triage-common";
 import { AuthApi } from "@checkstack/auth-common";
@@ -12,6 +13,8 @@ import { WallDashboardPicker } from "./components/WallDashboardPicker";
 import { dashboardsSystemHubExtensions } from "./system-hub";
 import { dashboardsIndexGate } from "./gates";
 import {
+  DASHBOARD_WALL_VIEW,
+  DashboardWallScopeSchema,
   dashboardsContract,
   dashboardsResourceTypes,
   dashboardsRoutes,
@@ -68,8 +71,8 @@ export default createFrontendPlugin({
       chrome: "none",
     },
   ],
-  tour: { contribution: dashboardsTourContribution },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: dashboardsTourContribution }),
     // Built-in panel types go through the same slot third-party plugins use.
     ...builtinVisualizations,
     // "N dashboards" on the Explore landing card.
@@ -124,9 +127,12 @@ export default createFrontendPlugin({
       // renderer reads none, so it must not be gated on the list.
       optionalReads: [dashboardsContract.listDashboards],
       metadata: {
-        view: "dashboard",
+        view: DASHBOARD_WALL_VIEW,
         label: "Dashboard",
         order: 10,
+        scopeOf: ({ targetId }) => ({ kind: "dashboard", dashboardId: targetId }),
+        targetIdOf: ({ scope }) =>
+          DashboardWallScopeSchema.safeParse(scope).data?.dashboardId,
         TargetPicker: WallDashboardPicker,
       },
       load: () =>

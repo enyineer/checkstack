@@ -15,7 +15,13 @@
   },
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/outbound-proxy-common": "workspace:*"
+    "@checkstack/cache-api": "workspace:*",
+    "@checkstack/cache-utils": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/outbound-proxy-backend-api": "workspace:*",
+    "@checkstack/outbound-proxy-common": "workspace:*",
+    "@checkstack/secrets-common": "workspace:*",
+    "@orpc/server": "1.15.0"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",

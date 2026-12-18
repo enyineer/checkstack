@@ -17,3 +17,6 @@ export * from "./widget-editor-parts";
 export * from "./widget-examples";
 export * from "./ai-tools";
 export * from "./propose";
+export * from "./widget-namespaces";
+export * from "./parent-resource";
+export * from "./public-event-detail-slot";

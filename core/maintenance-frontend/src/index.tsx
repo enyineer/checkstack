@@ -1,4 +1,5 @@
 import { resourceManagedByReads } from "@checkstack/auth-frontend";
+import { defineTourChapters } from "@checkstack/tips-common";
 import { createFrontendPlugin, extensionScope } from "@checkstack/frontend-api";
 import { CalendarClock } from "lucide-react";
 import {
@@ -20,6 +21,8 @@ import { SystemMaintenanceBadge } from "./components/SystemMaintenanceBadge";
 import { CatalogBrowseMaintenanceBadgeDataFiller } from "./components/CatalogBrowseMaintenanceBadgeDataFiller";
 import { MaintenanceAccessMeta } from "./components/MaintenanceAccessMeta";
 import { maintenanceTourContribution } from "@checkstack/maintenance-common";
+
+import { maintenanceStatusPageExtensions } from "./status-page/extensions";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -84,8 +87,11 @@ export default createFrontendPlugin({
       gate: { procedure: maintenanceContract.getMaintenance },
     },
   ],
-  tour: { contribution: maintenanceTourContribution },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: maintenanceTourContribution }),
+    // The status-page widget and public detail page maintenance owns. The public
+    // page loads the same list from the lean public remote.
+    ...maintenanceStatusPageExtensions,
     // Maintenance's own detail slot, filled with auth's generic
     // ResourceManagedBy here so auth-frontend (platform) never imports the
     // maintenance domain.
@@ -132,7 +138,7 @@ export default createFrontendPlugin({
       reads: [maintenanceContract.listMaintenances],
       // Only labels the affected systems.
       optionalReads: [CatalogApi.contract.getEntities],
-      priority: 20,
+      order: 20,
       title: "Upcoming maintenance",
       description: "Scheduled maintenance windows coming up",
       icon: CalendarClock,

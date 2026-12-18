@@ -84,7 +84,7 @@ Charts, tooltips and the shared formatters (`formatDate`, `formatDateTime`, `for
 
 ```tsx
 import { DistributionBar, type DistributionSlice } from "@checkstack/ui";
-import type { HealthCheckDiagramSlotContext } from "@checkstack/healthcheck-frontend";
+import type { HealthCheckDiagramSlotContext } from "@checkstack/healthcheck-common";
 
 export function HttpStatusDistribution({
   buckets,
@@ -151,12 +151,12 @@ type TypedAggregatedBucket<TAggregatedResult> = AggregatedBucketBase & {
 
 ### Register a diagram extension
 
-Create a pre-typed helper with `createDiagramExtensionFactory` in your strategy's FRONTEND package and register one aggregated component with it. The factory comes from `@checkstack/healthcheck-frontend`, so it never belongs in a `*-common` package (a `*-common` package must not depend on a frontend). Keep only the metadata and the result types in the common package. The names below are placeholders for your own plugin:
+Create a pre-typed helper with `createDiagramExtensionFactory` in your strategy's FRONTEND package and register one aggregated component with it. The slot, its context types and the factory live in `@checkstack/healthcheck-common`, so a third-party strategy plugin never depends on `@checkstack/healthcheck-frontend` (and never bundles it into its remote). The names below are placeholders for your own plugin:
 
 ```tsx
 // @checkstack/healthcheck-myproto-frontend/src/index.tsx
 import { createFrontendPlugin } from "@checkstack/frontend-api";
-import { createDiagramExtensionFactory } from "@checkstack/healthcheck-frontend";
+import { createDiagramExtensionFactory } from "@checkstack/healthcheck-common";
 import {
   pluginMetadata,
   type MyProtoAggregatedResult,

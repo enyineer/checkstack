@@ -3,7 +3,7 @@ import { z } from "zod";
 import { Versioned, type RpcClient } from "@checkstack/backend-api";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
-import { defineAction, type DefinedActionOf } from "../action-types";
+import { defineAction, type DefinedActionOf } from "@checkstack/automation-backend-api";
 import { dispatchTrigger } from "./engine";
 import { defineAccessRule, definePluginMetadata } from "@checkstack/common";
 import { makeDispatchDeps, testPlugin } from "./test-fixtures";

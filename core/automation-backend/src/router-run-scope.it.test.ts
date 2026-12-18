@@ -142,6 +142,7 @@ describe.skipIf(!isIntegrationEnabled())(
           automationStore: unusedStore,
           actionRegistry,
           authClient,
+          emitHook: async () => {},
         }),
         triggerRegistry: createTriggerRegistry(),
         actionRegistry,

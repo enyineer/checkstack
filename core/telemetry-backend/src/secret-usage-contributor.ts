@@ -10,7 +10,7 @@ import {
   collectSecretReferenceCandidates,
   type SecretReferenceCandidate,
   type SecretReferenceContributor,
-} from "@checkstack/secrets-backend";
+} from "@checkstack/secrets-backend-api";
 import * as schema from "./schema";
 
 export interface TelemetrySourceSecretRow {

@@ -46,7 +46,7 @@ import {
   type ValidationFeedbackResult,
   type AgentToolCallbacks,
 } from "./sdk-tools";
-import { ToolValidationError } from "../propose-apply/validation-error";
+import { ToolValidationError } from "@checkstack/ai-backend-api";
 import { toolResultCharBudget } from "./result-clamp.logic";
 import {
   estimateMessagesTokens,
@@ -65,7 +65,7 @@ import { buildChatSystemPrompt } from "./system-prompt";
 import { createUserScopedRpcClient } from "@checkstack/backend-api";
 import type { AiMemoryStore } from "../memory-store";
 import type { ScopedSystemAccessResolver } from "../system-access-resolver";
-import type { AiSkillResolver } from "../skill-resolver";
+import type { AiSkillResolver } from "@checkstack/ai-backend-api";
 import { accessibleSystems } from "../tools/memory-tools";
 
 type AiDatabase = SafeDatabase<typeof schema>;
@@ -1176,6 +1176,7 @@ export function createChatService({
           conversationId,
           userId,
           firstMessage: userText,
+          recordUsage, // the title call counts against the spend ledger
         });
       }
 

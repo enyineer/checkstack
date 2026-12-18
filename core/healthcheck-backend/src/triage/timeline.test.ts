@@ -12,7 +12,7 @@ describe("heartbeatToTimeline", () => {
           { start: "d", status: "no_data" },
         ],
       }),
-    ).toEqual(["up", "degraded", "down", null]);
+    ).toEqual([{ status: "up" }, { status: "degraded" }, { status: "down" }, { status: null }]);
   });
 });
 
@@ -38,7 +38,7 @@ describe("createHeartbeatTimelineProvider", () => {
       environmentId: "prod",
       now: window.to,
     });
-    expect(out).toEqual({ s1: { buckets: ["down"] } });
+    expect(out).toEqual({ s1: { buckets: [{ status: "down" }] } });
     expect(calls).toEqual([
       { systemIds: ["s1"], startDate: window.from, endDate: window.to, buckets: 36, environmentId: "prod" },
     ]);

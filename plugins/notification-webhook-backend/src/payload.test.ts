@@ -1,5 +1,5 @@
+import { type NotificationPayload } from "@checkstack/notification-backend-api";
 import { describe, it, expect } from "bun:test";
-import type { NotificationPayload } from "@checkstack/backend-api";
 import {
   buildWebhookPayload,
   webhookPayloadSchema,

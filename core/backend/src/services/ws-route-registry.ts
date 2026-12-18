@@ -1,8 +1,9 @@
-import type {
-  WebSocketRouteRegistry,
-  WebSocketRouteHandler,
-  WebSocketRouteStore,
-} from "@checkstack/backend-api";
+import {
+  type WebSocketRouteRegistry,
+  type WebSocketRouteHandler,
+  type WebSocketRouteStore,
+} from "@checkstack/backend-api/host";
+import { createOwnedRegistry } from "@checkstack/backend-api";
 
 /**
  * Global store for all registered WebSocket route handlers.
@@ -10,20 +11,35 @@ import type {
  * `WebSocketRouteRegistry` that auto-prefixes the pluginId.
  */
 export class WebSocketRouteStoreImpl implements WebSocketRouteStore {
-  private handlers = new Map<string, WebSocketRouteHandler>();
+  // Built on `createOwnedRegistry`: a duplicate path throws naming both plugins
+  // and an uninstalled plugin's routes stop upgrading. The scoped registry below
+  // prefixes every path with the contributing plugin's id (not dot-separated, so
+  // not a qualified id): ids are taken as given.
+  private readonly handlers = createOwnedRegistry<{
+    fullPath: string;
+    handler: WebSocketRouteHandler;
+  }>({
+    name: "core.wsRoute",
+    idMode: "global",
+    idOf: (entry) => entry.fullPath,
+  });
 
   /** Register a handler at a fully-qualified path (e.g., "satellite" or "satellite/connect"). */
-  registerHandler(fullPath: string, handler: WebSocketRouteHandler): void {
-    if (this.handlers.has(fullPath)) {
-      throw new Error(
-        `WebSocket route already registered: /api/ws/${fullPath}`,
-      );
-    }
-    this.handlers.set(fullPath, handler);
+  registerHandler({
+    fullPath,
+    handler,
+    owner,
+  }: {
+    fullPath: string;
+    handler: WebSocketRouteHandler;
+    /** The contributing plugin. */
+    owner: { pluginId: string };
+  }): void {
+    this.handlers.register({ owner, definition: { fullPath, handler } });
   }
 
   getHandler(fullPath: string): WebSocketRouteHandler | undefined {
-    return this.handlers.get(fullPath);
+    return this.handlers.get(fullPath)?.handler;
   }
 }
 
@@ -41,7 +57,7 @@ export function createScopedWsRegistry(
       // Paths are documented to start with `/` (see WebSocketRouteRegistry).
       const suffix = path === "/" ? "" : path;
       const fullPath = `${pluginId}${suffix}`;
-      store.registerHandler(fullPath, handler);
+      store.registerHandler({ fullPath, handler, owner: { pluginId } });
     },
   };
 }

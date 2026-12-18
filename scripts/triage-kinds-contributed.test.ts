@@ -23,14 +23,14 @@ function isTestFile(file: string): boolean {
 }
 
 export function contributedKindIds(source: string): string[] {
-  return [...source.matchAll(/defineTriageIssueKind\(\{\s*id:\s*"([a-z0-9_]+)"/g)].map(
+  return [...source.matchAll(/defineTriageIssueKind\(\{\s*id:\s*"([a-z0-9_.-]+)"/g)].map(
     (match) => match[1] ?? "",
   );
 }
 
 export function namedKinds({ source, ids }: { source: string; ids: readonly string[] }): string[] {
   if (ids.length === 0) return [];
-  const alternatives = ids.join("|");
+  const alternatives = ids.map((id) => id.replaceAll(".", "\\.")).join("|");
   const patterns = [
     new RegExp(`\\.kind\\s*(?:===|!==)\\s*"(${alternatives})"`, "g"),
     new RegExp(`\\bkind:\\s*"(${alternatives})"`, "g"),
@@ -42,15 +42,15 @@ export function namedKinds({ source, ids }: { source: string; ids: readonly stri
 
 describe("namedKinds", () => {
   it("finds comparisons, assignments and kind-keyed maps", () => {
-    const ids = contributedKindIds('defineTriageIssueKind({ id: "incident", label: "x" })');
-    expect(ids).toEqual(["incident"]);
+    const ids = contributedKindIds('defineTriageIssueKind({ id: "incident.incident", label: "x" })');
+    expect(ids).toEqual(["incident.incident"]);
     expect(
       namedKinds({
         ids,
         source:
-          'if (i.kind === "incident") {}\nconst a = { kind: "incident" };\nconst m: Record<TriageIssueKind, string> = {};\nscope.kind === "dashboard";',
+          'if (i.kind === "incident.incident") {}\nconst a = { kind: "incident.incident" };\nconst m: Record<TriageIssueKind, string> = {};\nscope.kind === "dashboard";',
       }),
-    ).toEqual(['.kind === "incident"', 'kind: "incident"', "Record<TriageIssueKind, ...>"]);
+    ).toEqual(['.kind === "incident.incident"', 'kind: "incident.incident"', "Record<TriageIssueKind, ...>"]);
   });
 });
 

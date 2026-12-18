@@ -13,7 +13,7 @@ import { Glob } from "bun";
  *  1. COMPLETENESS - every `HomeSectionSlot` registration in the repo is in
  *     {@link HOME_SECTION_FILES}. Adding a section without listing the files
  *     that render it fails here, so it cannot skip the check.
- *  2. FRAME - every listed file uses `SectionCard` (or its collapsed form), has
+ *  2. FRAME - every listed file uses `SectionCard` (its folded form is `collapsible`), has
  *     no raw `<h1>`..`<h6>` (the frame owns every heading), and does not
  *     hand-roll a bordered `bg-card` box.
  *
@@ -77,7 +77,7 @@ function registeredHomeSections(): string[] {
 /** The problems found in one source file (empty when it follows the rule). */
 export function frameProblems({ source }: { source: string }): string[] {
   const problems: string[] = [];
-  if (!/\bSectionCard\b|\bVerdictFrame\b|\bCollapsedSectionRow\b/.test(source)) {
+  if (!/\bSectionCard\b|\bVerdictFrame\b/.test(source)) {
     problems.push("does not render through SectionCard");
   }
   if (/<h[1-6][\s>]/.test(source)) {

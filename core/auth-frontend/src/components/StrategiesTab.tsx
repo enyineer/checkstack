@@ -66,7 +66,7 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
                   className="size-5 shrink-0 text-muted-foreground"
                 />
                 <div className="min-w-0 flex-1 basis-56">
-                  <div className="font-medium text-foreground">{strategy.displayName}</div>
+                  <div className="font-medium text-foreground">{strategy.label}</div>
                   {strategy.description && (
                     <div className="text-xs text-muted-foreground">{strategy.description}</div>
                   )}
@@ -79,7 +79,7 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
                   <Button asChild variant="secondary" size="sm">
                     <Link
                       to={resolveRoute(authRoutes.routes.strategyEdit, { strategyId: strategy.id })}
-                      aria-label={`${strategyActionLabel({ strategy })} ${strategy.displayName}`}
+                      aria-label={`${strategyActionLabel({ strategy })} ${strategy.label}`}
                     >
                       {strategyActionLabel({ strategy })}
                     </Link>

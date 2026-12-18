@@ -90,7 +90,7 @@ export function MetricsBrowser({ streamId }: MetricsBrowserProps) {
                         {metric.name}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {countLabel({ count: metric.seriesCount, singular: "series", plural: "series" })} series · last seen{" "}
+                        {countLabel({ count: metric.seriesCount, singular: "series", plural: "series" })} · last seen{" "}
                         {formatRelativeTime(metric.lastSeenAt)}
                       </span>
                     </span>

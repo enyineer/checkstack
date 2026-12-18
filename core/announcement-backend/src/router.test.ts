@@ -538,10 +538,10 @@ describe("Announcement Router", () => {
       expect(mockDb.delete).toHaveBeenCalled();
 
       // Verify signal was broadcast
-      expect(mockSignalService.broadcast).toHaveBeenCalledWith(
-        ANNOUNCEMENT_UPDATED,
-        { announcementId: "ann-1", action: "deleted" },
-      );
+      expect(mockSignalService.broadcast).toHaveBeenCalledWith({
+        signal: ANNOUNCEMENT_UPDATED,
+        payload: { announcementId: "ann-1", action: "deleted" },
+      });
     });
   });
 

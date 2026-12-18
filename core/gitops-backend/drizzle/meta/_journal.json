@@ -50,6 +50,13 @@
       "when": 1797046977141,
       "tag": "0006_broken_black_bolt",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797597450337,
+      "tag": "0007_pale_gargoyle",
+      "breakpoints": true
     }
   ]
 }

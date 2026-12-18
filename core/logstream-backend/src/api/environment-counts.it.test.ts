@@ -42,26 +42,26 @@ describe.skipIf(!isIntegrationEnabled())(
       const created = await service.createStream({
         name: "Prod logs",
         environmentId: "env-prod",
-      });
+      }, { emitHook: async () => {} });
       expect(created.environmentId).toBe("env-prod");
-      const plain = await service.createStream({ name: "Shared logs" });
+      const plain = await service.createStream({ name: "Shared logs" }, { emitHook: async () => {} });
       expect(plain.environmentId).toBeNull();
 
       const moved = await service.updateStream({
         id: created.id,
         body: { environmentId: "env-stage" },
-      });
+      }, { emitHook: async () => {} });
       expect(moved.environmentId).toBe("env-stage");
       // Omitted keeps it; null clears it.
       const renamed = await service.updateStream({
         id: created.id,
         body: { name: "Renamed" },
-      });
+      }, { emitHook: async () => {} });
       expect(renamed.environmentId).toBe("env-stage");
       const cleared = await service.updateStream({
         id: created.id,
         body: { environmentId: null },
-      });
+      }, { emitHook: async () => {} });
       expect(cleared.environmentId).toBeNull();
     });
 
@@ -69,9 +69,9 @@ describe.skipIf(!isIntegrationEnabled())(
       const prod = await service.createStream({
         name: "A prod",
         environmentId: "env-prod",
-      });
-      await service.createStream({ name: "B stage", environmentId: "env-stage" });
-      const shared = await service.createStream({ name: "C shared" });
+      }, { emitHook: async () => {} });
+      await service.createStream({ name: "B stage", environmentId: "env-stage" }, { emitHook: async () => {} });
+      const shared = await service.createStream({ name: "C shared" }, { emitHook: async () => {} });
 
       const inProd = await service.resolveStreamScope({
         environmentId: "env-prod",
@@ -82,8 +82,8 @@ describe.skipIf(!isIntegrationEnabled())(
     });
 
     it("counts lines from both tiers in one pass, per stream, with problems", async () => {
-      const a = await service.createStream({ name: "A" });
-      const b = await service.createStream({ name: "B" });
+      const a = await service.createStream({ name: "A" }, { emitHook: async () => {} });
+      const b = await service.createStream({ name: "B" }, { emitHook: async () => {} });
       const minute = new Date("2026-03-01T11:30:00.000Z");
       const oldHour = new Date("2026-03-01T06:00:00.000Z");
       await test.db.insert(schema.logSeverityBuckets).values([

@@ -7,7 +7,7 @@ import { createTriggerRegistry } from "./trigger-registry";
 import { createArtifactTypeRegistry } from "./artifact-type-registry";
 import { defineHook } from "@checkstack/backend-api";
 import { validateTemplates } from "./validate-templates";
-import { defineAction, defineTrigger } from "./action-types";
+import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
 
 // ─── Fixtures: a registry seeded with `core.log` + `core.system_degraded` ──
 
@@ -26,7 +26,7 @@ const degradedTrigger = defineTrigger({
   category: "Test",
   payloadSchema: z.object({ systemId: z.string() }),
   hook: degradedHook,
-  contextKey: (p) => p.systemId,
+  contextKey: ({ payload: p }) => p.systemId,
 });
 
 function seededRegistries() {

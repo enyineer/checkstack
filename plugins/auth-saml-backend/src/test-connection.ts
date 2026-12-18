@@ -1,7 +1,9 @@
 import { X509Certificate } from "node:crypto";
 import * as samlify from "samlify";
-import { extractErrorMessage } from "@checkstack/common";
-import type { AuthStrategyTestResult } from "@checkstack/backend-api";
+import {
+  extractErrorMessage,
+  type ConnectionTestOutcome,
+} from "@checkstack/common";
 import { fetchIdpMetadata } from "./helpers";
 
 /** The slice of a SAML config the connection test reads. */
@@ -71,7 +73,7 @@ export async function testSamlConfig({
   config: SamlTestConfig;
   fetchImpl?: (input: string, init?: RequestInit) => Promise<Response>;
   now?: () => Date;
-}): Promise<AuthStrategyTestResult> {
+}): Promise<ConnectionTestOutcome> {
   let metadataXml = config.idpMetadata;
   let source = "metadata you pasted";
   if (!metadataXml && config.idpMetadataUrl) {
@@ -108,7 +110,7 @@ function checkMetadata({
   source: string;
   now: Date;
   config: SamlTestConfig;
-}): AuthStrategyTestResult {
+}): ConnectionTestOutcome {
   let entityId: string;
   let wantsSignedRequests: boolean;
   let certificates: string[];
@@ -147,7 +149,7 @@ function checkMetadata({
   });
 }
 
-function checkManual({ config, now }: { config: SamlTestConfig; now: Date }): AuthStrategyTestResult {
+function checkManual({ config, now }: { config: SamlTestConfig; now: Date }): ConnectionTestOutcome {
   try {
     new URL(config.idpSingleSignOnUrl ?? "");
   } catch {
@@ -171,7 +173,7 @@ function withCertificates({
   certificates: string[];
   now: Date;
   details: string;
-}): AuthStrategyTestResult {
+}): ConnectionTestOutcome {
   if (certificates.length === 0) {
     return {
       ok: false,

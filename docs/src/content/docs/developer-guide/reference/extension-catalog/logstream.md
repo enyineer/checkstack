@@ -7,7 +7,7 @@ Slots and extension points owned by `@checkstack/logstream-common`. This page is
 
 ## Frontend slots
 
-### `plugin.logstream.event-detail`
+### `logstream.event-detail`
 
 Slot inside the EXPANDED log-event row (Explore tab detail block). Fillers add per-event actions or context - e.g. tracestream-frontend contributes a "View trace" jump when the event carries a `traceId`. Fillers MUST self-hide (render null) when they have nothing to offer for the event; the host mounts every filler for every expanded event.
 

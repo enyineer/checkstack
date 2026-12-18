@@ -15,12 +15,8 @@ import {
   webhookPath,
   type WebhookSourceRow,
 } from "./webhooks";
-import {
-  createTelemetrySourceRegistry,
-  defineTelemetrySourceType,
-  type TelemetrySinkRegistry,
-  type TelemetrySourceRegistry,
-} from "./extension-points";
+import { createTelemetrySourceRegistry, type TelemetrySinkRegistry, type TelemetrySourceRegistry } from "./extension-points";
+import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 
 const kit = createSourceTokenKit({ prefix: "ckwh_" });
 
@@ -114,6 +110,22 @@ function registry(): TelemetrySourceRegistry {
           encoding: "base64",
           basestring: "body",
         },
+      },
+    }),
+    { pluginId: "p" },
+  );
+  // Escape hatch: a vendor scheme the descriptor cannot express.
+  r.register(
+    defineTelemetrySourceType({
+      id: "customverify",
+      label: "Custom verify",
+      description: "",
+      signals: ["logs"],
+      config: new Versioned({ version: 1, schema: z.object({}) }),
+      webhook: {
+        handle,
+        verify: async ({ request, secret, rawBody }) =>
+          request.headers.get("x-token") === `${secret}:${rawBody.length}`,
       },
     }),
     { pluginId: "p" },
@@ -542,5 +554,63 @@ describe("webhook body size cap (pre-auth)", () => {
     );
     expect(res.status).toBe(202);
     expect(lastHandled?.body).toBe(body);
+  });
+});
+
+describe("webhook handler: custom verify escape hatch", () => {
+  it("accepts a delivery the contributor's verify approves and forwards the body", async () => {
+    const body = "hello";
+    const res = await makeHandler(sigRow("p.customverify"))(
+      postBody(body, { "x-token": `${HMAC_KEY}:${body.length}` }),
+    );
+    expect(res.status).toBe(202);
+    expect(lastHandled?.body).toBe(body);
+  });
+
+  it("answers 401 when verify returns false and never invokes handle", async () => {
+    const res = await makeHandler(sigRow("p.customverify"))(
+      postBody("hello", { "x-token": "nope" }),
+    );
+    expect(res.status).toBe(401);
+    expect(lastHandled).toBeNull();
+  });
+
+  it("treats a throwing verify as a rejection, not a 500", async () => {
+    const r = createTelemetrySourceRegistry();
+    r.register(
+      defineTelemetrySourceType({
+        id: "boom",
+        label: "Boom",
+        description: "",
+        signals: ["logs"],
+        config: new Versioned({ version: 1, schema: z.object({}) }),
+        webhook: {
+          handle: async () => new Response("ok"),
+          verify: async () => {
+            throw new Error("bad scheme");
+          },
+        },
+      }),
+      { pluginId: "p" },
+    );
+    const handler = createWebhookHandler({
+      loadSource: async () => sigRow("p.boom"),
+      sourceRegistry: r,
+      sinkRegistry: emptySinks,
+      resolveRunnableConfig: async ({ config }) => config,
+      webhookKit: kit,
+      resolveWebhookSecret: async () => HMAC_KEY,
+      markSignatureUnverifiable: async () => {},
+      rateLimiter: new RateLimiter(),
+      logger: createMockLogger(),
+    });
+    expect((await handler(postBody("x"))).status).toBe(401);
+  });
+
+  it("fails closed (401) when no raw secret is stored", async () => {
+    const res = await makeHandler(sigRow("p.customverify"), {
+      webhookSecret: undefined,
+    })(postBody("hello", { "x-token": "anything" }));
+    expect(res.status).toBe(401);
   });
 });

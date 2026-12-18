@@ -1,7 +1,12 @@
-import { createBackendPlugin, coreServices, type SafeDatabase } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
-import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
-import { widgetExtensionPoint } from "@checkstack/embed-backend";
+import {
+  createBackendPlugin,
+  coreServices,
+  coreHooks,
+  type SafeDatabase,
+} from "@checkstack/backend-api";
+import { createResourceDeletedListener } from "./resource-deleted-listener";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
+import { widgetExtensionPoint } from "@checkstack/embed-backend-api";
 import { registerProblemsEmbedWidgets } from "./embed-widget";
 import { AuthApi } from "@checkstack/auth-common";
 import {
@@ -12,9 +17,14 @@ import {
   problemsContract,
   problemsTourContribution,
 } from "@checkstack/problems-common";
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
+import { triageResponderExtensionPoint } from "@checkstack/triage-backend-api";
 import * as schema from "./schema";
-import { problemsExtensionPoint } from "./extension-point";
+import {
+  problemKindExtensionPoint,
+  problemLinkTypeExtensionPoint,
+  problemMuteSourceExtensionPoint,
+} from "@checkstack/problems-backend-api";
 import { createProblemsRegistry } from "./registry";
 import { createProblemsService } from "./service";
 import { createProblemStore } from "./store";
@@ -32,6 +42,7 @@ import {
   timerJobId,
   timerWorker,
 } from "./jobs";
+import { hostServices } from "@checkstack/backend-api/host";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Source event ids are kept long enough to dedupe any realistic redelivery. */
@@ -65,29 +76,37 @@ export default createBackendPlugin({
     env.registerCapabilities(Object.values(problemsCapabilities));
     const registry = createProblemsRegistry();
     const service = createProblemsService({ registry });
-    const systemDeletionSubscribers: Array<
-      (listener: (args: { systemId: string }) => Promise<void>) => void
-    > = [];
 
-    env.registerExtensionPoint(problemsExtensionPoint, ({ plugin }) => ({
-      register: (kind, registration = {}) => {
-        registry.addKind({ kind, registration, pluginId: plugin.pluginId });
-        return service.kindHandle(kind, registration);
-      },
-      registerLinkType: (linkType, registration = {}) => {
-        registry.addLinkType({ linkType, registration, pluginId: plugin.pluginId });
-        return service.linkHandle(linkType, registration);
-      },
-      registerMuteSource: (source) => {
-        const muteKind = registry.addMuteSource({ source, pluginId: plugin.pluginId });
-        return service.muteHandle({ muteKind });
-      },
-      provideSystemDeletions: (subscribe) => {
-        systemDeletionSubscribers.push(subscribe);
-      },
-    }));
+    // One extension point per concern, each with the single verb `register`.
+    env.registerExtensionPoint({
+      ref: problemKindExtensionPoint,
+      create: ({ plugin }) => ({
+        register: ({ kind, ...registration }) => {
+          registry.addKind({ kind, registration, pluginId: plugin.pluginId });
+          return service.kindHandle(kind, registration);
+        },
+      }),
+    });
+    env.registerExtensionPoint({
+      ref: problemLinkTypeExtensionPoint,
+      create: ({ plugin }) => ({
+        register: ({ linkType, ...registration }) => {
+          registry.addLinkType({ linkType, registration, pluginId: plugin.pluginId });
+          return service.linkHandle(linkType, registration);
+        },
+      }),
+    });
+    env.registerExtensionPoint({
+      ref: problemMuteSourceExtensionPoint,
+      create: ({ plugin }) => ({
+        register: ({ source }) => {
+          const muteKind = registry.addMuteSource({ source, pluginId: plugin.pluginId });
+          return service.muteHandle({ muteKind });
+        },
+      }),
+    });
 
-    env.registerSettings(problemRetentionSettings);
+    env.registerSettings({ definition: problemRetentionSettings });
 
     env.registerInit({
       clients: { auth: AuthApi },
@@ -97,6 +116,7 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         settings: coreServices.settings,
         auth: coreServices.auth,
+        pluginIntrospection: hostServices.pluginIntrospection,
       },
       init: async ({ clients: { auth: authClient }, logger, database, rpc, settings, auth }) => {
         // Welcome-tour chapter. Registered on the backend too, so the tour
@@ -129,8 +149,11 @@ export default createBackendPlugin({
         const timers = env.registerWorker({
           ...timerWorker,
           payload: TimerPayloadSchema,
-          handler: async ({ problemId }) => {
-            const result = await store.fireTimer({ problemId, now: new Date() });
+          handler: async ({ data: { problemId } }) => {
+            const result = await store.fireTimer({
+              problemId,
+              now: new Date(),
+            });
             if (result.outboxSeqs.length > 0) await drain();
           },
         });
@@ -146,22 +169,55 @@ export default createBackendPlugin({
           store,
           auth,
           now: () => new Date(),
+          userNames: async ({ ids }) => {
+            const entries = await Promise.all(
+              ids.map(async (userId) => {
+                const found = await authClient.getUserById({ userId });
+                return [userId, found ? (found.name ?? found.email) : null] as const;
+              }),
+            );
+            return new Map(entries);
+          },
           logger,
           scheduleTimer: async ({ problemId, closeAt }) => {
-            await timers.enqueue(
-              { problemId },
-              {
-                jobId: timerJobId({ problemId, closeAt }),
-                startDelay: Math.max(0, Math.ceil((closeAt.getTime() - Date.now()) / 1000)),
-              },
-            );
+            await timers.enqueue({
+              data: { problemId },
+              jobId: timerJobId({ problemId, closeAt }),
+              startDelay: Math.max(
+                0,
+                Math.ceil((closeAt.getTime() - Date.now()) / 1000),
+              ),
+            });
           },
           scheduleDispatch: async ({ problemId, seq }) => {
-            await dispatcher.enqueue({ problemId }, { jobId: dispatchJobId({ problemId, seq }) });
+            await dispatcher.enqueue({
+              data: { problemId },
+              jobId: dispatchJobId({ problemId, seq }),
+            });
           },
         });
 
-        rpc.registerRouter(createProblemsRouter({ service }), problemsContract);
+        rpc.registerRouter({ router: createProblemsRouter({ service }), contract: problemsContract });
+
+        // Home names the responder next to the owner team.
+        env.getExtensionPoint(triageResponderExtensionPoint).register({
+          respondersOf: async ({ systemIds }) =>
+            new Map(
+              [...(await service.respondersOfSystems({ systemIds }))].map(
+                ([systemId, responder]) => [systemId, [responder]] as const,
+              ),
+            ),
+        });
+
+        // A deleted user is no longer anyone's responder.
+        env.onUserDeleted({
+          handler: async ({ userId }) => {
+            const cleared = await service.clearResponderOf({ userId });
+            if (cleared > 0) logger.debug(`[problems] cleared responder of ${cleared} problem(s) of deleted user ${userId}`);
+          },
+          workerGroup: "problems-user-cleanup",
+        }
+        );
 
         // Embed widgets owned by problems (open problems on an entity section
         // and on the home page). Buffered behind the point until embed-backend
@@ -215,9 +271,11 @@ export default createBackendPlugin({
           },
         };
       },
-      afterPluginsReady: async ({ logger, initResult, emitHook }) => {
+      afterPluginsReady: async ({ logger, initResult, emitHook, onHook, pluginIntrospection }) => {
         const { store, bindTriggerEmitter } = initResult;
-        bindTriggerEmitter(({ event, payload }) => emitHook(problemHooks[event], payload));
+        bindTriggerEmitter(({ event, payload }) =>
+          emitHook({ hook: problemHooks[event], payload }),
+        );
 
         // Boot guard: every gate names rules and types that exist here.
         const issues = findGateProblems({
@@ -227,48 +285,27 @@ export default createBackendPlugin({
               .linkTypes()
               .map(({ linkType }) => ({ id: linkType.linkTypeId, gate: linkType.gate })),
           ],
-          registeredRuleIds: new Set(env.pluginManager.getAllAccessRules().map((rule) => rule.id)),
+          registeredRuleIds: new Set(pluginIntrospection.getAllAccessRules().map((rule) => rule.id)),
           registeredResourceTypes: new Set(
-            env.pluginManager.getResourceKinds().map((kind) => kind.resourceType),
+            pluginIntrospection.getResourceKinds().map((kind) => kind.resourceType),
           ),
         });
         if (issues.length > 0) {
           throw new Error(`Problem kind gates are invalid:\n${issues.join("\n")}`);
         }
 
-        // A deleted system's problems go with it (delivered once per cluster
-        // by the catalog, which contributes the subscription).
-        for (const subscribe of systemDeletionSubscribers) {
-          subscribe(async ({ systemId }) => {
-            try {
-              const removed = await store.deleteForSystem({ systemId });
-              logger.debug(`[problems] removed ${removed} problem(s) of deleted system ${systemId}`);
-            } catch (error) {
-              logger.warn(
-                `[problems] removing problems of deleted system ${systemId} failed: ${extractErrorMessage(error)}`,
-              );
-              throw error;
-            }
-          });
-        }
+        // A deleted system's problems go with it. The durable
+        // `core.resource.deleted` hook, delivered work-queue style: once per
+        // cluster, retried, unsubscribed when this plugin is uninstalled.
+        onHook({
+          hook: coreHooks.resourceDeleted,
+          listener: createResourceDeletedListener({
+            deleteForSystem: ({ systemId }) => store.deleteForSystem({ systemId }),
+            logger,
+          }),
+          options: { mode: "work-queue", workerGroup: "problems-system-deleted" },
+        });
       },
     });
   },
 });
-
-export { problemsExtensionPoint } from "./extension-point";
-export type {
-  ProblemKindHandle,
-  ProblemKindRegistration,
-  ProblemLinkEvent,
-  ProblemLinkHandle,
-  ProblemLinkTypeRegistration,
-  ProblemMuteHandle,
-  ProblemMuteSource,
-  ProblemNotifyContext,
-  ProblemReportInput,
-  ProblemReportResult,
-  ProblemSnapshot,
-  ProblemsExtensionPoint,
-} from "./extension-point";
-export { deferProblemKind, type DeferredProblemKindLimits } from "./deferred";

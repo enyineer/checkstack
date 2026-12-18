@@ -1,11 +1,13 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { defineMessages, type PluginMetadata } from "@checkstack/common";
 import {
   createEntityKindRegistry,
   eraseKindDefinition,
   eraseKindExtension,
 } from "./kind-registry";
-import type { ReconcileContext } from "@checkstack/gitops-common";
+import type { ReconcileContext } from "@checkstack/gitops-backend-api";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 
 describe("EntityKindRegistry", () => {
@@ -72,7 +74,7 @@ describe("EntityKindRegistry", () => {
     };
 
     registry.register(def);
-    expect(() => registry.register(def)).toThrow(/already registered/);
+    expect(() => registry.register(def)).toThrow(/Duplicate gitops.entityKind/);
   });
 
   it("registers a kind extension", () => {
@@ -121,7 +123,7 @@ describe("EntityKindRegistry", () => {
 
     registry.registerKindExtension(extDef);
     expect(() => registry.registerKindExtension(extDef)).toThrow(
-      /already registered/,
+      /Duplicate gitops.entityKindExtension/,
     );
   });
 
@@ -589,5 +591,292 @@ describe("erasing kind definitions", () => {
       },
     });
     expect(true).toBe(true);
+  });
+});
+
+describe("EntityKindRegistry ownership", () => {
+  const owner = (pluginId: string) => ({ pluginId }) as unknown as PluginMetadata;
+  const kindDef = (kind: string) => ({
+    apiVersion: CHECKSTACK_API_VERSION,
+    kind,
+    specSchema: z.object({}),
+    reconcile: async () => ({ entityId: "x" }),
+  });
+
+  it("names both plugins when two plugins register the same kind", () => {
+    const registry = createEntityKindRegistry();
+    registry.register(kindDef("Thing"), owner("a"));
+    expect(() => registry.register(kindDef("Thing"), owner("b"))).toThrow(
+      /'a'.*'b'/,
+    );
+  });
+
+  it("drops a plugin's kinds, extensions and documentation on uninstall", () => {
+    const registry = createEntityKindRegistry();
+    registry.register(kindDef("Base"), owner("base-owner"));
+    registry.registerKindExtension(
+      {
+        apiVersion: CHECKSTACK_API_VERSION,
+        kind: "Base",
+        namespace: "ext",
+        specSchema: z.object({}).optional(),
+        reconcile: async () => {},
+      },
+      owner("ext-owner"),
+    );
+    registry.registerSpecSchemaDocumentation(
+      {
+        apiVersion: CHECKSTACK_API_VERSION,
+        kind: "Base",
+        fieldPath: "spec.x",
+        label: "X",
+        schema: z.string(),
+      },
+      owner("ext-owner"),
+    );
+    registry.register(kindDef("Other"), owner("other-owner"));
+
+    unregisterAllRegistriesByOwner({ pluginId: "ext-owner" });
+    const base = registry.describeKind({ kind: "Base" });
+    expect(base?.extensions).toHaveLength(0);
+    expect(base?.specSchemaDocumentation).toHaveLength(0);
+
+    unregisterAllRegistriesByOwner({ pluginId: "base-owner" });
+    expect(registry.describeKind({ kind: "Base" })).toBeUndefined();
+    expect(registry.getKind({ apiVersion: CHECKSTACK_API_VERSION, kind: "Other" })).toBeDefined();
+  });
+});
+
+describe("EntityKindRegistry namespaces and Text docs", () => {
+  const owner = (pluginId: string): PluginMetadata => ({ pluginId });
+  const base = {
+    apiVersion: CHECKSTACK_API_VERSION,
+    kind: "System",
+    specSchema: z.object({ description: z.string().optional() }),
+    reconcile: async () => ({ entityId: "id" }),
+  };
+
+  it("refuses an extension namespace that shadows a field of the kind's own spec", () => {
+    const registry = createEntityKindRegistry();
+    registry.register(base, owner("catalog"));
+    registry.registerKindExtension(
+      {
+        apiVersion: CHECKSTACK_API_VERSION,
+        kind: "System",
+        namespace: "description",
+        specSchema: z.string().optional(),
+        reconcile: async () => {},
+      },
+      owner("rogue"),
+    );
+    expect(() =>
+      registry.getMergedSpecSchema({ apiVersion: CHECKSTACK_API_VERSION, kind: "System" }),
+    ).toThrow(/plugin 'rogue'.*owned by plugin 'catalog'/);
+  });
+
+  it("names both plugins when a second plugin registers the same extension namespace", () => {
+    const registry = createEntityKindRegistry();
+    const extension = {
+      apiVersion: CHECKSTACK_API_VERSION,
+      kind: "System",
+      namespace: "healthchecks",
+      specSchema: z.array(z.string()).optional(),
+      reconcile: async () => {},
+    };
+    registry.registerKindExtension(extension, owner("healthcheck"));
+    expect(() => registry.registerKindExtension(extension, owner("rogue"))).toThrow(
+      /'healthcheck'.*'rogue'/,
+    );
+  });
+
+  it("resolves Text in kind docs, label and extension docs into plain served strings", () => {
+    const registry = createEntityKindRegistry();
+    const messages = defineMessages({ pluginId: "catalog" }, { summary: "A system", title: "Full" });
+    registry.register(
+      {
+        ...base,
+        label: "System",
+        icon: "Server",
+        docs: {
+          summary: messages.summary,
+          description: "What a system is.",
+          examples: [{ title: messages.title, yaml: "kind: System" }],
+          minimalExample: "kind: System",
+          notes: [messages.summary],
+        },
+      },
+      owner("catalog"),
+    );
+    registry.registerKindExtension(
+      {
+        apiVersion: CHECKSTACK_API_VERSION,
+        kind: "System",
+        namespace: "groups",
+        specSchema: z.array(z.string()).optional(),
+        docs: {
+          summary: messages.summary,
+          description: "Groups.",
+          example: "kind: System",
+        },
+        reconcile: async () => {},
+      },
+      owner("catalog"),
+    );
+    const described = registry.describeKind({ kind: "System" });
+    expect(described?.label).toBe("System");
+    expect(described?.icon).toBe("Server");
+    expect(described?.docs?.summary).toBe("A system");
+    expect(described?.docs?.examples[0]?.title).toBe("Full");
+    expect(described?.docs?.notes).toEqual(["A system"]);
+    expect(described?.extensions[0]?.docs?.summary).toBe("A system");
+  });
+});
+
+describe("EntityKindRegistry reserved first-party namespace", () => {
+  const firstParty = (pluginId: string): PluginMetadata => ({
+    pluginId,
+    firstParty: true,
+  });
+  const thirdParty = (pluginId: string): PluginMetadata => ({
+    pluginId,
+    firstParty: false,
+  });
+  const systemKind = {
+    apiVersion: CHECKSTACK_API_VERSION,
+    kind: "System",
+    specSchema: z.object({ description: z.string().optional() }),
+    reconcile: async () => ({ entityId: "id" }),
+  };
+
+  function setup() {
+    const registry = createEntityKindRegistry();
+    registry.register(systemKind, firstParty("catalog"));
+    return registry;
+  }
+
+  it("rejects a third-party plugin registering a first-party kind, with a clear error", () => {
+    const registry = setup();
+    expect(() =>
+      registry.register({ ...systemKind, kind: "System" }, thirdParty("acme")),
+    ).toThrow(/third-party plugin and cannot register a kind named like the first-party kind "System"/);
+  });
+
+  it("rejects a name that impersonates a first-party kind (case and separators)", () => {
+    const registry = setup();
+    expect(() =>
+      registry.register({ ...systemKind, kind: "S-ystem" }, thirdParty("acme")),
+    ).toThrow(/first-party kind "System"/);
+    expect(() =>
+      registry.register({ ...systemKind, kind: "SYSTEM" }, thirdParty("acme")),
+    ).toThrow(/reserved/);
+  });
+
+  it("lets a third-party plugin register a kind that does not look like a first-party one", () => {
+    const registry = setup();
+    registry.register({ ...systemKind, kind: "Widget" }, thirdParty("acme"));
+    expect(
+      registry.getKind({ apiVersion: CHECKSTACK_API_VERSION, kind: "Widget" }),
+    ).toBeDefined();
+  });
+
+  it("lets a third-party plugin extend a first-party kind under its own namespace", () => {
+    const registry = setup();
+    registry.registerKindExtension(
+      {
+        apiVersion: CHECKSTACK_API_VERSION,
+        kind: "System",
+        namespace: "acme-pagerduty",
+        specSchema: z.object({ service: z.string() }).optional(),
+        reconcile: async () => {},
+      },
+      thirdParty("acme-pagerduty"),
+    );
+    expect(
+      registry.getExtensions({ apiVersion: CHECKSTACK_API_VERSION, kind: "System" }),
+    ).toHaveLength(1);
+    expect(
+      registry.getMergedSpecSchema({ apiVersion: CHECKSTACK_API_VERSION, kind: "System" })
+        .safeParse({ "acme-pagerduty": { service: "s" } }).success,
+    ).toBe(true);
+  });
+
+  it("rejects a third-party extension namespace that is not its own", () => {
+    const registry = setup();
+    expect(() =>
+      registry.registerKindExtension(
+        {
+          apiVersion: CHECKSTACK_API_VERSION,
+          kind: "System",
+          namespace: "healthchecks",
+          specSchema: z.unknown(),
+          reconcile: async () => {},
+        },
+        thirdParty("acme"),
+      ),
+    ).toThrow(/its extension namespace must be its plugin id or start with "acme-"/);
+  });
+
+  it("rejects a third-party namespace that shadows a first-party extension namespace", () => {
+    const registry = setup();
+    registry.registerKindExtension(
+      {
+        apiVersion: CHECKSTACK_API_VERSION,
+        kind: "System",
+        namespace: "acme",
+        specSchema: z.unknown(),
+        reconcile: async () => {},
+      },
+      firstParty("acme"),
+    );
+    expect(() =>
+      registry.registerKindExtension(
+        {
+          apiVersion: CHECKSTACK_API_VERSION,
+          kind: "System",
+          namespace: "acme",
+          specSchema: z.unknown(),
+          reconcile: async () => {},
+        },
+        thirdParty("acme"),
+      ),
+    ).toThrow(/first-party namespace "acme"/);
+  });
+
+  it("rejects a third-party namespace that shadows a field of the kind's own spec", () => {
+    const registry = createEntityKindRegistry();
+    registry.register(
+      { ...systemKind, specSchema: z.object({ acme: z.string().optional() }) },
+      firstParty("catalog"),
+    );
+    expect(() =>
+      registry.registerKindExtension(
+        {
+          apiVersion: CHECKSTACK_API_VERSION,
+          kind: "System",
+          namespace: "acme",
+          specSchema: z.unknown(),
+          reconcile: async () => {},
+        },
+        thirdParty("acme"),
+      ),
+    ).toThrow(/already a field of the kind's own spec/);
+  });
+
+  it("a first-party plugin that loads later takes its name back from a third-party plugin", () => {
+    const registry = createEntityKindRegistry();
+    registry.register({ ...systemKind, kind: "Dashboard" }, thirdParty("acme"));
+    registry.register({ ...systemKind, kind: "Dashboard" }, firstParty("dashboards"));
+    expect(registry.displacedRegistrations()).toEqual([
+      { what: "kind", name: "Dashboard", pluginId: "acme", displacedBy: "dashboards" },
+    ]);
+    expect(registry.getKinds()).toHaveLength(1);
+  });
+
+  it("applies the rules only when the host marked the plugin third-party", () => {
+    const registry = setup();
+    // No marker (unit tests, harnesses): the usual duplicate check still applies.
+    expect(() =>
+      registry.register({ ...systemKind }, { pluginId: "other" }),
+    ).toThrow(/already registered|catalog/i);
   });
 });

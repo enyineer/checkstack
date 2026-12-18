@@ -1,10 +1,10 @@
 import type {
-  CollectorRegistry,
   JobDefinition,
   Logger,
   SafeDatabase,
   VersionedRecord,
 } from "@checkstack/backend-api";
+import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import { baselineAnalyzerJob } from "../jobs";
 import { sql } from "drizzle-orm";
@@ -97,20 +97,23 @@ export function createBaselineAnalyzerJob({
         VersionedRecord<PartialAnomalySettings>
       > = new Map();
       try {
-        const preload = await withScopedTransaction(db, async (tx) => {
-          const templates = await anomalyService.getAnomalyConfigsByIds({
-            configurationIds: activeAssignments.map((a) => a.configurationId),
-            runner: tx,
-          });
-          const assignments =
-            await anomalyService.getAnomalyAssignmentConfigsByKeys({
-              keys: activeAssignments.map((a) => ({
-                systemId: a.systemId,
-                configurationId: a.configurationId,
-              })),
+        const preload = await withScopedTransaction({
+          db,
+          run: async (tx) => {
+            const templates = await anomalyService.getAnomalyConfigsByIds({
+              configurationIds: activeAssignments.map((a) => a.configurationId),
               runner: tx,
             });
-          return { templates, assignments };
+            const assignments =
+              await anomalyService.getAnomalyAssignmentConfigsByKeys({
+                keys: activeAssignments.map((a) => ({
+                  systemId: a.systemId,
+                  configurationId: a.configurationId,
+                })),
+                runner: tx,
+              });
+            return { templates, assignments };
+          },
         });
         templateConfigs = preload.templates;
         assignmentConfigs = preload.assignments;
@@ -303,23 +306,24 @@ export function createBaselineAnalyzerJob({
             // so a per-env baseline never shadows another env's cached entry.
             const cacheKey = `baseline:${assignment.configurationId}:${assignment.systemId}:${environmentId ?? "<none>"}:${f.path}`;
             await cache.set(
-              cacheKey,
-              {
+              { key: cacheKey, value: {
                 ...f.baseline,
                 computedAt: f.baseline.computedAt.toISOString(),
-              },
-              1000 * 60 * 60 * 24,
+              }, ttlMs: 1000 * 60 * 60 * 24 },
             );
 
             if (signalService && f.isNumeric) {
-              await signalService.broadcast(ANOMALY_BASELINE_UPDATED, {
-                systemId: assignment.systemId,
-                configurationId: assignment.configurationId,
-                environmentId,
-                fieldPath: f.path,
-                mean: f.baseline.mean,
-                stdDev: f.baseline.stdDev,
-                sampleCount: f.baseline.sampleCount,
+              await signalService.broadcast({
+                signal: ANOMALY_BASELINE_UPDATED,
+                payload: {
+                  systemId: assignment.systemId,
+                  configurationId: assignment.configurationId,
+                  environmentId,
+                  fieldPath: f.path,
+                  mean: f.baseline.mean,
+                  stdDev: f.baseline.stdDev,
+                  sampleCount: f.baseline.sampleCount,
+                },
               });
             }
           }

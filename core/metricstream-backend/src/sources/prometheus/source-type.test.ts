@@ -8,7 +8,7 @@ import {
 import type {
   BoundTelemetrySink,
   TelemetryPullContext,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import type {
   NormalizedMetricPoint,
   SourceBinding,
@@ -35,7 +35,7 @@ function recordingSink(): {
   const emitted: NormalizedMetricPoint[] = [];
   const sink: BoundTelemetrySink = {
     boundSignals: ["metrics"],
-    emit: async (signal, records) => {
+    emit: async ({ signal, records }) => {
       if (signal === "metrics") {
         emitted.push(...(records as NormalizedMetricPoint[]));
       }

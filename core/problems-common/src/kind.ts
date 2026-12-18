@@ -1,5 +1,12 @@
 import { z } from "zod";
-import type { AccessRule, IconName, PluginMetadata, ResourceType } from "@checkstack/common";
+import type {
+  AccessRule,
+  PluginIcon,
+  PluginMetadata,
+  ResourceType,
+  Text,
+  Versioned,
+} from "@checkstack/common";
 
 /**
  * Who may read a problem of a kind, declared by the kind (never by the
@@ -48,18 +55,37 @@ export type ProblemEvidence = Record<string, unknown>;
 export type ProblemKey = Record<string, unknown>;
 
 export interface ProblemKindInput<TKey extends ProblemKey, TEvidence extends ProblemEvidence> {
+  /** The owning plugin (its `pluginMetadata`): the kind id is `<pluginId>.<localId>`. */
+  plugin: Pick<PluginMetadata, "pluginId">;
   /** Id within the plugin (no dots). The kind id is `<pluginId>.<localId>`. */
   localId: string;
   /** Sentence-case name of the kind ("Health check failing"). */
-  label: string;
+  label: Text;
   /** One sentence: what this kind of problem means. */
-  description: string;
-  /** Lucide icon name. */
-  icon: IconName;
-  /** Identity of one problem thread. Must include every dimension (system, environment, ...). */
-  key: z.ZodType<TKey>;
-  /** What the source knew when the problem opened / closed. */
-  evidence: z.ZodType<TEvidence>;
+  description: Text;
+  /** Icon name, or the plugin's own `{ svg }` / `{ url }` logo. */
+  icon: PluginIcon;
+  /**
+   * Identity of one problem thread. Must include every dimension (system,
+   * environment, ...). Stored with every problem, so it is {@link Versioned}:
+   * a stored key of an older version is migrated when it is read back.
+   */
+  key: Versioned<TKey>;
+  /**
+   * What the source knew when the problem opened / closed. Stored, so
+   * {@link Versioned} like the key; stored evidence is migrated to the current
+   * version when a report arrives and when it is read.
+   */
+  evidence: Versioned<TEvidence>;
+  /**
+   * The string that makes two keys the SAME problem thread (the dedupe key,
+   * stored on the problem and unique per kind while it is open). Default:
+   * {@link canonicalJson} of the key, which means adding a field to the key
+   * changes the dedupe key and orphans open problems. When you evolve the key
+   * shape, supply this and keep returning the string the old shape produced
+   * for the same thread. It MUST stay stable for the life of a kind.
+   */
+  dedupeKey?: (key: TKey) => string;
   /** Who may read problems of this kind. */
   gate: ProblemGate;
   /** The object id the gate checks (a system id, a satellite id, ...). */
@@ -97,11 +123,11 @@ export interface ProblemKind<TKey extends ProblemKey, TEvidence extends ProblemE
   readonly kindId: string;
   readonly ownerPluginId: string;
   readonly localId: string;
-  readonly label: string;
-  readonly description: string;
-  readonly icon: IconName;
-  readonly key: z.ZodType<TKey>;
-  readonly evidence: z.ZodType<TEvidence>;
+  readonly label: Text;
+  readonly description: Text;
+  readonly icon: PluginIcon;
+  readonly key: Versioned<TKey>;
+  readonly evidence: Versioned<TEvidence>;
   readonly gate: ProblemGate;
   readonly recovery: { readonly defaultMs: number; readonly clear: ProblemClear };
   readonly flap: { readonly lookbackMs?: number };
@@ -137,13 +163,20 @@ export const MAX_RECOVERY_MS = 24 * 60 * 60_000;
  * renderer are all typed from this one definition.
  *
  * ```ts
- * export const queueStuckProblem = defineProblemKind(pluginMetadata, {
+ * export const queueStuckProblem = defineProblemKind({
+ *   plugin: pluginMetadata,
  *   localId: "queue-stuck",
  *   label: "Queue stuck",
  *   description: "A queue has not drained for longer than its limit.",
  *   icon: "Hourglass",
- *   key: z.object({ queueId: z.string(), systemId: z.string(), environmentId: z.string().nullable() }),
- *   evidence: z.object({ depth: z.number(), oldestJobAgeSec: z.number() }),
+ *   key: new Versioned({
+ *     version: 1,
+ *     schema: z.object({ queueId: z.string(), systemId: z.string(), environmentId: z.string().nullable() }),
+ *   }),
+ *   evidence: new Versioned({
+ *     version: 1,
+ *     schema: z.object({ depth: z.number(), oldestJobAgeSec: z.number() }),
+ *   }),
  *   gate: { by: "resource", resourceType: catalogResourceTypes.system, rule: catalogAccess.system.read },
  *   gateId: (key) => key.systemId,
  *   systemId: (key) => key.systemId,
@@ -152,9 +185,9 @@ export const MAX_RECOVERY_MS = 24 * 60 * 60_000;
  * ```
  */
 export function defineProblemKind<TKey extends ProblemKey, TEvidence extends ProblemEvidence>(
-  pluginMetadata: Pick<PluginMetadata, "pluginId">,
   input: ProblemKindInput<TKey, TEvidence>,
 ): ProblemKind<TKey, TEvidence> {
+  const pluginMetadata = input.plugin;
   if (input.localId.length === 0 || input.localId.includes(".")) {
     throw new Error(
       `Problem kind localId must be non-empty and contain no '.', got ${JSON.stringify(input.localId)}`,
@@ -167,6 +200,7 @@ export function defineProblemKind<TKey extends ProblemKey, TEvidence extends Pro
   }
   const systemIdOf = input.systemId;
   const environmentIdOf = input.environmentId;
+  const dedupeKeyOf = input.dedupeKey;
   return {
     kindId: `${pluginMetadata.pluginId}.${input.localId}`,
     ownerPluginId: pluginMetadata.pluginId,
@@ -188,7 +222,7 @@ export function defineProblemKind<TKey extends ProblemKey, TEvidence extends Pro
     systemId: (key) => (systemIdOf ? systemIdOf(key) : null),
     environmentId: (key) =>
       environmentIdOf ? environmentIdOf(key) : defaultEnvironmentId(key),
-    dedupeKey: (key) => canonicalJson(key),
+    dedupeKey: (key) => (dedupeKeyOf ? dedupeKeyOf(key) : canonicalJson(key)),
   };
 }
 
@@ -200,18 +234,28 @@ export function defineProblemKind<TKey extends ProblemKey, TEvidence extends Pro
 export interface ErasedProblemKind {
   readonly kindId: string;
   readonly ownerPluginId: string;
-  readonly label: string;
-  readonly description: string;
-  readonly icon: IconName;
+  readonly label: Text;
+  readonly description: Text;
+  readonly icon: PluginIcon;
   readonly gate: ProblemGate;
   readonly recovery: { readonly defaultMs: number; readonly clear: ProblemClear };
   readonly flap: { readonly lookbackMs?: number };
   readonly defaultFollowers?: "gate-rule-holders";
   readonly notifyOnDeescalate: boolean;
-  /** Parse a key; throws a readable error on a wrong shape. */
+  /** The current key schema version (stored with every new problem). */
+  readonly keyVersion: number;
+  /** The current evidence schema version (stored with every new report). */
+  readonly evidenceVersion: number;
+  /** Parse a CURRENT-version key; throws a readable error on a wrong shape. */
   parseKey(key: unknown): ProblemKey;
-  /** Parse evidence; throws a readable error on a wrong shape. */
+  /** Parse CURRENT-version evidence; throws a readable error on a wrong shape. */
   parseEvidence(evidence: unknown): ProblemEvidence;
+  /** Migrate a stored key to the current version, then parse it. */
+  readKey(args: { version: number; data: unknown }): Promise<ProblemKey>;
+  /** Migrate stored evidence to the current version, then parse it. */
+  readEvidence(args: { version: number; data: unknown }): Promise<ProblemEvidence>;
+  /** Run only the migration chain (no validation) on stored evidence. */
+  migrateEvidence(args: { version: number; data: unknown }): Promise<ProblemEvidence>;
   /** Ids derived from an already parsed key. */
   describeKey(key: ProblemKey): {
     dedupeKey: string;
@@ -226,7 +270,7 @@ export function eraseProblemKind<TKey extends ProblemKey, TEvidence extends Prob
   kind: ProblemKind<TKey, TEvidence>,
 ): ErasedProblemKind {
   const parseKey = (key: unknown): TKey => {
-    const parsed = kind.key.safeParse(key);
+    const parsed = kind.key.safeValidate(key);
     if (!parsed.success) {
       throw new Error(`Invalid key for problem kind ${kind.kindId}: ${parsed.error.message}`);
     }
@@ -243,9 +287,17 @@ export function eraseProblemKind<TKey extends ProblemKey, TEvidence extends Prob
     flap: kind.flap,
     ...(kind.defaultFollowers ? { defaultFollowers: kind.defaultFollowers } : {}),
     notifyOnDeescalate: kind.notifyOnDeescalate,
+    keyVersion: kind.key.version,
+    evidenceVersion: kind.evidence.version,
     parseKey,
+    readKey: ({ version, data }) => kind.key.parse({ version, data }),
+    readEvidence: ({ version, data }) => kind.evidence.parse({ version, data }),
+    migrateEvidence: async ({ version, data }) => {
+      const migrated = await kind.evidence.migrateRecord({ version, data });
+      return migrated.data as ProblemEvidence;
+    },
     parseEvidence: (evidence) => {
-      const parsed = kind.evidence.safeParse(evidence);
+      const parsed = kind.evidence.safeValidate(evidence);
       if (!parsed.success) {
         throw new Error(
           `Invalid evidence for problem kind ${kind.kindId}: ${parsed.error.message}`,

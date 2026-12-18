@@ -5,7 +5,7 @@ import { railContacts } from "./systemRail.logic";
 const createdAt = new Date("2026-01-01T00:00:00Z");
 
 describe("railContacts", () => {
-  it("puts on-call contacts first and resolves names and addresses", () => {
+  it("resolves names and addresses and keeps the stored order", () => {
     const contacts: SystemContact[] = [
       {
         id: "a",
@@ -33,46 +33,19 @@ describe("railContacts", () => {
         label: null,
         createdAt,
       },
-      {
-        id: "d",
-        systemId: "s",
-        type: "mailbox",
-        email: "pager@example.com",
-        label: "primary oncall",
-        createdAt,
-      },
     ];
     expect(railContacts(contacts)).toEqual([
-      { id: "b", name: "Ada", email: "ada@example.com", label: "On-call", onCall: true },
-      {
-        id: "d",
-        name: "pager@example.com",
-        email: "pager@example.com",
-        label: "primary oncall",
-        onCall: true,
-      },
-      {
-        id: "a",
-        name: "team@example.com",
-        email: "team@example.com",
-        label: "Team inbox",
-        onCall: false,
-      },
-      { id: "c", name: "u2", email: undefined, label: null, onCall: false },
+      { id: "a", name: "team@example.com", email: "team@example.com", label: "Team inbox" },
+      { id: "b", name: "Ada", email: "ada@example.com", label: "On-call" },
+      { id: "c", name: "u2", email: undefined, label: null },
     ]);
   });
 
-  it("does not treat words merely containing 'call' as on-call", () => {
+  it("a contact labelled on-call is not treated specially (schedules decide who is on call)", () => {
     const contacts: SystemContact[] = [
-      {
-        id: "x",
-        systemId: "s",
-        type: "mailbox",
-        email: "x@example.com",
-        label: "Callback list",
-        createdAt,
-      },
+      { id: "x", systemId: "s", type: "mailbox", email: "x@example.com", label: "Callback list", createdAt },
+      { id: "y", systemId: "s", type: "mailbox", email: "y@example.com", label: "On-call", createdAt },
     ];
-    expect(railContacts(contacts)[0].onCall).toBe(false);
+    expect(railContacts(contacts).map((c) => c.id)).toEqual(["x", "y"]);
   });
 });

@@ -81,29 +81,31 @@ type GadgetRouter = ReturnType<typeof createGadgetRouter>;
 const gadgetsPlugin = createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    const registration = env.registerResource(gadgetResource, {});
-    env.registerSettings(themeSettings);
-    env.onUserDeleted(async ({ userId, tx }) => {
+    const registration = env.registerResource({ resource: gadgetResource });
+    env.registerSettings({ definition: themeSettings });
+    env.onUserDeleted({
+      handler: async ({ userId, tx }) => {
       void tx;
       void userId;
+    },
     });
     env.registerInit({
       deps: { rpc: coreServices.rpc, settings: coreServices.settings },
       init: async ({ rpc, settings }) => {
         registration.provide({
-          resolver: { resolveNames: async () => new Map(), search: async () => [] },
+          resolver: { resolve: async () => new Map(), search: async () => ({ items: [] }) },
         });
         const worker = env.registerWorker({
           id: "assemble",
           payload: z.object({ gadgetId: z.string() }),
-          handler: async ({ gadgetId }) => {
+          handler: async ({ data: { gadgetId } }) => {
             const theme = await settings.get(themeSettings);
             void gadgetId;
             void theme;
           },
         });
-        await worker.enqueue({ gadgetId: "g1" });
-        rpc.registerRouter(createGadgetRouter(), gadgetContract, { version: 1 });
+        await worker.enqueue({ data: { gadgetId: "g1" } });
+        rpc.registerRouter({ router: createGadgetRouter(), contract: gadgetContract, version: 1 });
         return undefined;
       },
     });
@@ -155,7 +157,7 @@ describe("createTestPlugin registrations", () => {
 
     const settings = t.services.get(coreServices.settings);
     expect(await settings.get(themeSettings)).toEqual({ color: "blue" });
-    await settings.set(themeSettings, { color: "red" });
+    await settings.set({ def: themeSettings, value: { color: "red" } });
     expect(await settings.get(themeSettings)).toEqual({ color: "red" });
   });
 

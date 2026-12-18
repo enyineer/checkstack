@@ -49,14 +49,15 @@ The conversation's permission mode is stated once, by the system prompt's permis
 
 ## Path 1: hand-authored composite tools
 
-Register a purpose-built tool through `aiToolExtensionPoint.register` when the model needs a coarser or curated surface than raw CRUD. The name is qualified with the registering plugin id.
+Register a purpose-built tool through `aiToolExtensionPoint.register` when the model needs a coarser or curated surface than raw CRUD. An unqualified name is qualified with the registering plugin id; a dotted name must already start with your plugin id, otherwise registration throws (a plugin cannot publish a tool inside another plugin's namespace). Two plugins claiming one tool name also throw, naming both. A tool may carry a `title`, `category` and `icon` (all `Text`) for the approval and picker UI, and `callAssistant: true` to opt a read tool in to phone calls (see below).
 
 ```ts
-import { aiToolExtensionPoint } from "@checkstack/ai-backend";
+import { aiToolExtensionPoint } from "@checkstack/ai-backend-api";
 import { z } from "zod";
 
-env.getExtensionPoint(aiToolExtensionPoint).register(
-  {
+// The handle is bound to your plugin: there is no plugin metadata argument.
+env.getExtensionPoint(aiToolExtensionPoint).register({
+  tool: {
     name: "incident.summarize",
     description: "Summarize open incidents for a system.",
     effect: "read",
@@ -67,13 +68,15 @@ env.getExtensionPoint(aiToolExtensionPoint).register(
       return { summary: "..." };
     },
   },
-  pluginMetadata,
-);
+  // Names this tool used to have keep resolving (names live in memories,
+  // skills and conversations).
+  aliases: ["incident.digest"],
+});
 ```
 
 ## Path 2: contract-driven exposure
 
-Declare an `ai` block on the contract procedure. `ai-backend` auto-projects it from `coreServices.contractRegistry`: the input schema and access rules are read verbatim, so nothing is duplicated, and the generated `execute` calls the procedure through a user-scoped RPC client.
+Declare an `ai` block on the contract procedure. `ai-backend` auto-projects it from `hostServices.contractRegistry`: the input schema and access rules are read verbatim, so nothing is duplicated, and the generated `execute` calls the procedure through a user-scoped RPC client.
 
 ```ts
 listIncidents: proc({

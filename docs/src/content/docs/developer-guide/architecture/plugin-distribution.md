@@ -542,6 +542,32 @@ Every instance repeats the host-range check when it boots. See
 [Ordering: the check runs before any migration](#ordering-the-check-runs-before-any-migration)
 and the [Security model](#security-model).
 
+## Install sources
+
+The install page lists whatever install sources the host's installer registry has registered. The built-ins are `npm`, `tarball` (upload) and `github`; a `PluginSource` is an open `{ type, ...fields }` envelope, so a new source needs no change to the contract package. List them with `pluginmanager.listInstallSources`.
+
+A plugin contributes a source through `pluginInstallerExtensionPoint`. The id is stored as `<pluginId>.<id>`, the entry leaves with the plugin on uninstall, and a duplicate id throws naming both plugins:
+
+```ts
+import { pluginInstallerExtensionPoint } from "@checkstack/backend-api";
+import { z } from "zod";
+
+env.getExtensionPoint(pluginInstallerExtensionPoint).register({
+  id: "artifactory",
+  label: "Artifactory",
+  description: "Install from the company artifact store.",
+  input: "form",
+  fields: z.object({
+    repo: z.string().describe("Repository"),
+    path: z.string().describe("Artifact path"),
+  }),
+  fetchTarball: async (source) => fetchFromArtifactory(source),
+  installFromArtifact: async (input) => installTarball(input),
+});
+```
+
+`input: "form"` renders `fields` as a form and submits `{ type: "<pluginId>.artifactory", repo, path }`. `input: "upload"` uploads a tarball first and submits its `artifactId`. Persisted install records keep the same JSON shape, so existing installs and reinstall are unaffected.
+
 ## Distribution channels
 
 | Channel              | Best for                                    | Pack mode      |
@@ -728,3 +754,13 @@ the stored tarball bytes and compares to the pinned digest:
 - [Backend test utilities](/checkstack/developer-guide/testing/backend-utilities/) and [frontend testing](/checkstack/developer-guide/testing/frontend-testing/): test before you pack
 - [`plugin-release.yml`](/checkstack/examples/plugin-release.yml): GitHub Actions release workflow template
 - [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/): the operator side
+
+## Frontend remote names
+
+The host loads a plugin's frontend as a Module Federation remote whose name is derived from the package name: `@acme/widget-frontend` becomes `acme_widget_frontend` (every non-alphanumeric character becomes `_`). The derivation is not injective: `@acme/widget-frontend` and `@acme-widget/frontend` give the same name, and the host registers remotes with `force: true`, so a second package would silently replace the first one's frontend. Published remotes embed the name at build time, so the derivation can never change. Instead the collision is refused:
+
+- At install, the compatibility check lists a `remote-name-collision` issue naming both packages and the install stops.
+- `checkstack-scripts doctor` reports the same collision between the frontends it audits and the workspace's packages.
+
+Rename one of the two packages to fix it.
+

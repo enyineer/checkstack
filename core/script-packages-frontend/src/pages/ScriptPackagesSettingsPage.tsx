@@ -4,7 +4,6 @@ import {
   Trash,
   Download,
   RefreshCw,
-  Recycle,
 } from "lucide-react";
 import {
   usePluginClient,
@@ -28,6 +27,7 @@ import {
 } from "../components/version-autofill";
 import { SummaryPanel } from "../components/SummaryPanel";
 import { SurfaceList, SurfaceListRow } from "../components/SurfaceList";
+import { PackageStorageSummary } from "../components/PackageStorageSummary";
 import {
   SettingsPageLayout,
   SettingsSection,
@@ -44,16 +44,10 @@ import {
   AccessDenied,
   LoadingSpinner,
   QueryBoundary,
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
   Accordion,
   AccordionItem,
   AccordionTrigger,
   AccordionContent,
-  useConfirm,
   usePerformance,
   useEditorForm,
   cn,
@@ -106,15 +100,7 @@ const SettingsContent: React.FC = () => {
   const sizeCapQuery = client.getSizeCapConfig.useGatedQuery(undefined, {
     gcTime: 0,
   });
-  const storageQuery = client.getStorageConfig.useGatedQuery(undefined, {
-    gcTime: 0,
-    // Poll while a migration is running so progress + completion show live.
-    refetchInterval: (query) =>
-      query.state.data?.migrationStatus === "migrating" ? 1500 : false,
-  });
-  const backendsQuery = client.listStorageBackends.useGatedQuery();
   const satellitesQuery = client.listSatelliteSyncState.useGatedQuery();
-  const blobGcQuery = client.getBlobGcState.useGatedQuery();
   const auditQuery = client.getAuditState.useGatedQuery();
 
   // Live-refresh the audit findings when a scheduled or on-demand pass
@@ -127,18 +113,13 @@ const SettingsContent: React.FC = () => {
   const removeMutation = client.removePackage.useGatedMutation();
   const setEnabledMutation = client.setPackageEnabled.useGatedMutation();
   const installMutation = client.installNow.useGatedMutation();
-  const migrateMutation = client.migrateStorage.useGatedMutation();
-  const gcMutation = client.gcBlobs.useGatedMutation();
   const setRegistryMutation = client.setRegistryConfig.useGatedMutation();
   const setSizeCapMutation = client.setSizeCapConfig.useGatedMutation();
-  const setStorageBackendMutation = client.setStorageBackend.useGatedMutation();
   const auditMutation = client.auditNow.useGatedMutation();
 
   const { isLowPower } = usePerformance();
   const [name, setName] = React.useState("");
   const [version, setVersion] = React.useState("");
-  const [migrateTarget, setMigrateTarget] = React.useState<string>("");
-  const confirm = useConfirm();
   const [error, setError] = React.useState<string | null>(null);
 
   // Editable Advanced-config state, seeded once from the loader queries.
@@ -184,16 +165,6 @@ const SettingsContent: React.FC = () => {
   const setWarnMb = (value: number | undefined) => sizeCapEditor.patch({ warnMb: value });
   const setBlockMb = (value: number | undefined) => sizeCapEditor.patch({ blockMb: value });
 
-  const storageEditor = useEditorForm({
-    data: readyData(storageQuery),
-    key: (cfg) => cfg.activeBackend ?? "storage",
-    toForm: (cfg) => ({ backend: cfg.activeBackend }),
-    initial: { backend: "" },
-  });
-  const storageBackend = storageEditor.form.backend;
-  const setStorageBackend = (value: string) =>
-    storageEditor.patch({ backend: value });
-
   if (accessLoading) return <LoadingSpinner />;
   if (!allowed) {
     return (
@@ -205,7 +176,6 @@ const SettingsContent: React.FC = () => {
 
   const installState = readyData(installStateQuery);
   const sizeCap = readyData(sizeCapQuery);
-  const storage = readyData(storageQuery);
   const satellites = readyData(satellitesQuery)?.items ?? [];
   // Reads that only fill in values: a failed one is named in one alert (with
   // a retry) instead of showing as "unknown", "never" or an empty list.
@@ -213,10 +183,7 @@ const SettingsContent: React.FC = () => {
     { label: "install state", read: installStateQuery },
     { label: "registry", read: registryQuery },
     { label: "size limits", read: sizeCapQuery },
-    { label: "storage", read: storageQuery },
-    { label: "storage backends", read: backendsQuery },
     { label: "satellite sync", read: satellitesQuery },
-    { label: "blob clean-up", read: blobGcQuery },
   ].filter(({ read }) => read.state === "error");
 
   // Inline pinned-version validation: mirror the backend `addPackage`
@@ -249,16 +216,6 @@ const SettingsContent: React.FC = () => {
     try {
       const res = await installMutation.mutateAsync({});
       if (!res.started && res.reason) setError(res.reason);
-    } catch (error_) {
-      setError(extractErrorMessage(error_));
-    }
-  };
-
-  const handleGc = async () => {
-    setError(null);
-    try {
-      const res = await gcMutation.mutateAsync({});
-      if (!res.ran && res.reason) setError(res.reason);
     } catch (error_) {
       setError(extractErrorMessage(error_));
     }
@@ -326,40 +283,11 @@ const SettingsContent: React.FC = () => {
     }
   };
 
-  const handleSaveStorageBackend = async () => {
-    setError(null);
-    if (!storageBackend) return;
-    try {
-      await setStorageBackendMutation.mutateAsync({ backend: storageBackend });
-    } catch (error_) {
-      setError(extractErrorMessage(error_));
-    }
-  };
-
-  const handleMigrate = async () => {
-    setError(null);
-    if (!migrateTarget) return;
-    const confirmed = await confirm({
-      title: "Migrate storage backend",
-      description: `Copy every blob to "${migrateTarget}", verify by content hash, then atomically switch the active backend. Installs are paused until the migration completes. Continue?`,
-      confirmLabel: "Migrate",
-      variant: "warning",
-    });
-    if (!confirmed) return;
-    try {
-      const res = await migrateMutation.mutateAsync({ target: migrateTarget });
-      if (!res.started && res.reason) setError(res.reason);
-    } catch (error_) {
-      setError(extractErrorMessage(error_));
-    }
-  };
-
   const overWarn =
     installState && sizeCap
       ? installState.totalSizeBytes > sizeCap.warnBytes
       : false;
 
-  const blobGc = readyData(blobGcQuery);
   const audit = readyData(auditQuery);
   const auditAdvisories = audit?.advisories ?? [];
   const auditState = audit?.state;
@@ -367,11 +295,6 @@ const SettingsContent: React.FC = () => {
     total: auditAdvisories.length,
     counts: auditState?.counts,
   });
-  const availableBackends = readyData(backendsQuery)?.backends ?? [];
-  const migrating = storage?.migrationStatus === "migrating";
-  const migrationTargets = availableBackends.filter(
-    (b) => b !== storage?.activeBackend,
-  );
 
   return (
     <SettingsPageLayout title="Script packages">
@@ -479,7 +402,7 @@ const SettingsContent: React.FC = () => {
               size="sm"
               variant="secondary"
               onClick={handleAudit}
-              disabled={auditMutation.isPending || migrating}
+              disabled={auditMutation.isPending}
             >
               <RefreshCw
                 className={cn(
@@ -717,13 +640,13 @@ const SettingsContent: React.FC = () => {
       </SettingsSection>
 
       {/* Advanced configuration — collapsed by default so the common case
-          (install state + allowlist above) stays the focus. Registry /
-          storage are read-only summaries; the storage section also holds
-          the rare, destructive migrate flow behind a confirmation modal. */}
+          (install state + allowlist above) stays the focus. Package archives
+          live in the Storage platform; the storage section only summarizes
+          it and links to Settings > Storage, where adapters are managed. */}
       <SettingsSection
         id="advanced"
         title="Advanced"
-        description="Registry, storage backend, size caps, blob cleanup and satellite sync."
+        description="Registry, where archives are stored, size caps and satellite sync."
       >
         <div>
           <Accordion type="multiple" className="w-full">
@@ -800,130 +723,10 @@ const SettingsContent: React.FC = () => {
 
             <AccordionItem value="storage" className="border-b">
               <AccordionTrigger className="text-sm hover:no-underline">
-                <span className="flex items-center gap-2">
-                  Storage backend
-                  {migrating && (
-                    <Badge variant="secondary" className="font-normal">
-                      <RefreshCw
-                        className={cn(
-                          "mr-1 h-3 w-3",
-                          !isLowPower && "animate-spin",
-                        )}
-                      />
-                      migrating
-                    </Badge>
-                  )}
-                </span>
+                Where archives are stored
               </AccordionTrigger>
               <AccordionContent className="space-y-3 text-sm">
-                <div className="flex flex-wrap items-end gap-2">
-                  <div className="w-48">
-                    <Label htmlFor="active-backend">Active backend</Label>
-                    <Select
-                      value={storageBackend}
-                      onValueChange={setStorageBackend}
-                      disabled={migrating || !setStorageBackendMutation.allowed}
-                    >
-                      <SelectTrigger id="active-backend">
-                        <SelectValue placeholder="Select backend" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {availableBackends.map((b) => (
-                          <SelectItem key={b} value={b}>
-                            {b}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  {setStorageBackendMutation.allowed && (
-                  <Button
-                    type="button"
-                    onClick={handleSaveStorageBackend}
-                    disabled={
-                      !storageBackend ||
-                      storageBackend === storage?.activeBackend ||
-                      migrating ||
-                      setStorageBackendMutation.isPending
-                    }
-                  >
-                    Set active
-                  </Button>
-                  )}
-                  {migrating && (
-                    <Badge variant="secondary">
-                      <RefreshCw
-                        className={cn(
-                          "mr-1 h-3 w-3",
-                          !isLowPower && "animate-spin",
-                        )}
-                      />
-                      migrating to {storage?.migrationTarget} (
-                      {storage?.migratedCount} copied)
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Setting the active backend does not move existing blobs - use
-                  Migrate below to copy them. Use this only for an initial
-                  selection or when both backends already hold every blob.
-                </p>
-
-                {storage?.migrationStatus === "error" &&
-                  storage.migrationError && (
-                    <p className="text-xs text-status-down-text">
-                      Migration failed: {storage.migrationError}
-                    </p>
-                  )}
-                {storage?.migrationStatus === "completed" && (
-                  <p className="text-xs text-status-up-text">
-                    Migration complete. Active backend is now{" "}
-                    {storage.activeBackend}.
-                  </p>
-                )}
-
-                {/* Migrate: copy all blobs to a target backend, then flip.
-                    Guarded by a confirmation modal so the destructive flow
-                    is never a single stray click. */}
-                {migrateMutation.allowed && migrationTargets.length > 0 && (
-                  <div className="flex items-end gap-2">
-                    <div className="w-48">
-                      <Label htmlFor="migrate-target">Migrate blobs to</Label>
-                      <Select
-                        value={migrateTarget}
-                        onValueChange={setMigrateTarget}
-                        disabled={migrating}
-                      >
-                        <SelectTrigger id="migrate-target">
-                          <SelectValue placeholder="Select target backend" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {migrationTargets.map((b) => (
-                            <SelectItem key={b} value={b}>
-                              {b}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <Button
-                      type="button"
-                      onClick={() => void handleMigrate()}
-                      disabled={
-                        !migrateTarget || migrating || migrateMutation.isPending
-                      }
-                    >
-                      <RefreshCw className="h-4 w-4" />
-                      Migrate
-                    </Button>
-                  </div>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  Migration copies every blob to the target, verifies each by
-                  content hash, then atomically switches the active backend.
-                  Reads fall back across both backends while it runs, so
-                  scripts keep working. Installs are paused during a migration.
-                </p>
+                <PackageStorageSummary />
               </AccordionContent>
             </AccordionItem>
 
@@ -977,56 +780,6 @@ const SettingsContent: React.FC = () => {
                   </Button>
                   )}
                 </div>
-              </AccordionContent>
-            </AccordionItem>
-
-            <AccordionItem value="gc" className="border-b">
-              <AccordionTrigger className="text-sm hover:no-underline">
-                <span className="flex items-center gap-2">
-                  <Recycle className="h-3.5 w-3.5 text-muted-foreground" />
-                  Storage cleanup
-                </span>
-              </AccordionTrigger>
-              <AccordionContent className="space-y-3 text-sm">
-                <p className="text-xs text-muted-foreground">
-                  Garbage collection prunes content-addressed blobs no longer
-                  referenced by the current or recently-superseded package set,
-                  reclaiming Postgres / S3 storage. It runs automatically once a
-                  day; unreferenced blobs are kept for a grace period before
-                  deletion so in-flight syncs are never disrupted.
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-muted-foreground">Last run:</span>
-                  <Badge variant="secondary">
-                    {blobGc?.lastRunAt
-                      ? formatDateTime(blobGc.lastRunAt)
-                      : "never"}
-                  </Badge>
-                  {blobGc && blobGc.lastRunAt && (
-                    <Badge variant="secondary">
-                      {blobGc.lastDeleted} blob(s),{" "}
-                      {formatBytes(blobGc.lastBytesReclaimed)} reclaimed
-                    </Badge>
-                  )}
-                </div>
-                {blobGc && blobGc.totalBytesReclaimed > 0 && (
-                  <div className="text-xs text-muted-foreground">
-                    Total reclaimed to date:{" "}
-                    {formatBytes(blobGc.totalBytesReclaimed)}
-                  </div>
-                )}
-                {gcMutation.allowed && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={handleGc}
-                    disabled={gcMutation.isPending || migrating}
-                  >
-                    <Recycle className="h-4 w-4" />
-                    {gcMutation.isPending ? "Cleaning up…" : "Run cleanup now"}
-                  </Button>
-                )}
               </AccordionContent>
             </AccordionItem>
 

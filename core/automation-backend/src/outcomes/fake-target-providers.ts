@@ -8,7 +8,7 @@ import type {
   AutomationTargetProvider,
   TargetDimension,
   TargetReader,
-} from "./outcome-types";
+} from "@checkstack/automation-backend-api";
 import type { TargetProviderLookup } from "./target-resolver";
 
 export interface FakeDimensionData {

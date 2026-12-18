@@ -26,9 +26,9 @@ export const MAX_SOURCE_TYPE_ID_CHARS = 255;
 
 import {
   ResourceIdSchema,
+  connectionTestResultSchema,
   defineConfigRegistry,
-  registryConfig,
-} from "@checkstack/common";
+  registryConfig, pluginIconSchema } from "@checkstack/common";
 
 /**
  * Optional owning team for a create call. A team member with a create-capability
@@ -275,7 +275,7 @@ export const SourceTypeDescriptorSchema = z.object({
   displayName: z.string(),
   description: z.string(),
   /** Lucide icon name rendered in the source catalog grid. */
-  icon: z.string().optional(),
+  icon: pluginIconSchema.optional(),
   /** Signals this type can emit; an instance binds a non-empty subset. */
   signals: z.array(TelemetrySignalSchema).min(1),
   modes: z.array(SourceModeSchema).min(1),
@@ -386,11 +386,9 @@ export const TestExistingSourceSchema = TestSourceConfigInlineSchema.extend({
   ),
 });
 
-export const TestSourceConfigResultSchema = z.object({
+export const TestSourceConfigResultSchema = connectionTestResultSchema.extend({
   /** False when the type has no pull seam (webhook/listener types). */
   supported: z.boolean(),
-  ok: z.boolean(),
-  message: z.string().optional(),
   /** Records the dry-run produced, per signal (nothing is persisted). */
   recordCounts: z.record(TelemetrySignalSchema, z.number()).optional(),
 });

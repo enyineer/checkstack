@@ -1,14 +1,8 @@
+import { markdownMessageFormat } from "@checkstack/notification-backend-api";
+import { defineNotificationStrategy, type ErasedNotificationSendContext, type NotificationStrategyRegistry, type RegisteredNotificationStrategy, principalKey, type NotificationResourceAccessResolver } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import {
-  Versioned,
-  defineNotificationStrategy,
-  type ErasedNotificationSendContext,
-  type NotificationStrategyRegistry,
-  type RegisteredNotificationStrategy,
-  type SafeDatabase,
-  type VerificationService,
-} from "@checkstack/backend-api";
+import { Versioned, type SafeDatabase, type VerificationService } from "@checkstack/backend-api";
 import { createMemoryConfig, createMockLogger } from "@checkstack/test-utils-backend";
 import {
   DEFAULT_TEAM_CHANNEL_SCHEDULE,
@@ -31,7 +25,6 @@ import {
 import type { NewHeldItem, HeldItem } from "./delivery-stores";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
 import { secret } from "@checkstack/common";
-import { principalKey, type NotificationResourceAccessResolver } from "./resource-access";
 
 // ─── Fakes ──────────────────────────────────────────────────────────────────
 
@@ -112,6 +105,8 @@ function hookStrategy({
     id: "hook",
     label: "Hook",
     description: "Test hook",
+    messageFormat: markdownMessageFormat,
+    capabilities: { team: true, digest: true, interactions: true },
     config: new Versioned({ version: 1, schema: z.object({}) }),
     contactResolution: { type: "auth-email" },
     team: {
@@ -177,7 +172,7 @@ async function setup({
   const digestsSent: string[][] = [];
   const strategy = hookStrategy({ sent, digestsSent, listMode });
   const registry = {
-    getStrategy: (id: string) => (id === strategy.qualifiedId ? strategy : undefined),
+    getStrategy: ({ qualifiedId: id }: { qualifiedId: string }) => (id === strategy.qualifiedId ? strategy : undefined),
     getStrategies: () => [strategy],
   } as unknown as NotificationStrategyRegistry;
   const strategyService = {
@@ -204,8 +199,8 @@ async function setup({
   const store = new Map<string, unknown>();
   const cacheScope = {
     provider: {
-      get: async <T>(key: string) => store.get(key) as T | undefined,
-      set: async (key: string, value: unknown) => {
+      get: async <T>({ key }: { key: string }) => store.get(key) as T | undefined,
+      set: async ({ key, value }: { key: string; value: unknown }) => {
         store.set(key, value);
       },
     },
@@ -243,7 +238,7 @@ async function setup({
     .extensionPoint({ plugin: { pluginId: "triage" } as never })
     .register({
       id: "triage.acknowledge",
-      paramsSchema: z.object({ systemId: z.string() }),
+      params: new Versioned({ version: 1, schema: z.object({ systemId: z.string() }) }),
       execute: async () => ({ status: "done", message: "ok" }),
     });
   const configService = createMemoryConfig();

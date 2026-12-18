@@ -191,11 +191,9 @@ export const NotificationBell = () => {
                 e.stopPropagation();
                 toggleExpanded(group.key);
               }}
-              aria-label={
-                isExpanded
-                  ? "Collapse update history"
-                  : "Show update history"
-              }
+              aria-expanded={isExpanded}
+              aria-controls={`bell-thread-history-${group.key}`}
+              aria-label="Update history"
             >
               <Badge
                 variant="secondary"
@@ -232,6 +230,7 @@ export const NotificationBell = () => {
         )}
         {collapsed && isExpanded && (
           <CollapsedGroupTimeline
+            id={`bell-thread-history-${group.key}`}
             notifications={group.notifications}
             truncationNote={timelineTruncationNote({ thread: group })}
           />

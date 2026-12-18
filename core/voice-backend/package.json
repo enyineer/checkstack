@@ -1,0 +1,64 @@
+{
+  "name": "@checkstack/voice-backend",
+  "version": "0.0.1",
+  "description": "Voice call platform: call flows, call builder, interpreter, speech and voice provider extension points",
+  "author": "Checkstack contributors",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": {
+    ".": {
+      "import": "./src/index.ts"
+    },
+    "./library": {
+      "import": "./src/library/index.ts"
+    },
+    "./flow-nodes": {
+      "import": "./src/flow-nodes/index.ts"
+    }
+  },
+  "checkstack": {
+    "type": "backend",
+    "engines": "^0.149.0",
+    "bundle": [
+      "@checkstack/voice-common",
+      "@checkstack/voice-backend-api",
+      "@checkstack/voice-frontend"
+    ]
+  },
+  "scripts": {
+    "dev": "checkstack-dev",
+    "pack": "checkstack-scripts plugin-pack",
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "generate": "checkstack-migrate-generate",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/cache-utils": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/notification-backend-api": "workspace:*",
+    "@checkstack/notification-common": "workspace:*",
+    "@checkstack/outbound-proxy-backend-api": "workspace:*",
+    "@checkstack/storage-backend-api": "workspace:*",
+    "@checkstack/voice-backend-api": "workspace:*",
+    "@checkstack/voice-common": "workspace:*",
+    "@orpc/server": "1.15.0",
+    "drizzle-orm": "^0.45.1",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@checkstack/dev-server": "workspace:*",
+    "@checkstack/drizzle-helper": "workspace:*",
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/storage-backend": "workspace:*",
+    "@checkstack/storage-common": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.4.4",
+    "drizzle-kit": "^0.28.1",
+    "typescript": "^5.7.2"
+  }
+}

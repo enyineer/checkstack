@@ -2,12 +2,10 @@ import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { call } from "@orpc/server";
 import type { EmitHookFn, Logger } from "@checkstack/backend-api";
-import type { EntityHandle, EntityType } from "@checkstack/automation-backend";
+import type { EntityHandle, EntityType } from "@checkstack/automation-backend-api";
 import { createEntityKindRegistry } from "@checkstack/gitops-backend";
-import {
-  CHECKSTACK_API_VERSION,
-  type ReconcileContext,
-} from "@checkstack/gitops-common";
+import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
+import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import {
   createMockLogger,
@@ -53,7 +51,8 @@ const changedPayloadSchema = z.object({
   id: z.string().optional(),
 });
 const environmentDeletedPayloadSchema = z.object({
-  environmentId: z.string(),
+  resourceType: z.string(),
+  ids: z.array(z.string()),
 });
 
 function fakeHandle<TState extends Record<string, unknown>>({
@@ -106,6 +105,8 @@ function createWorld() {
     }));
 
   const store: CatalogWriteStore = {
+    inTransaction: async ({ run }) =>
+      run({ tx: { execute: async () => undefined } as never, store: store as never }),
     getSystem: async (id) => systems.get(id),
     getSystemByName: async (name) =>
       [...systems.values()].find(
@@ -137,9 +138,7 @@ function createWorld() {
       systems.set(id, row);
       return row;
     },
-    deleteSystem: async (id) => {
-      systems.delete(id);
-    },
+    deleteSystem: async (id) => systems.delete(id),
     getGroups: async () => groupsPopulated(),
     createGroup: async (data, id = crypto.randomUUID()) => {
       const row: GroupRow = {
@@ -164,9 +163,7 @@ function createWorld() {
       groups.set(id, row);
       return row;
     },
-    deleteGroup: async (id) => {
-      groups.delete(id);
-    },
+    deleteGroup: async (id) => groups.delete(id),
     addSystemToGroup: async ({ groupId, systemId }) => {
       if (
         !systemGroups.some(
@@ -174,13 +171,17 @@ function createWorld() {
         )
       ) {
         systemGroups.push({ groupId, systemId });
+        return true;
       }
+      return false;
     },
     removeSystemFromGroup: async ({ groupId, systemId }) => {
       const index = systemGroups.findIndex(
         (m) => m.groupId === groupId && m.systemId === systemId,
       );
-      if (index !== -1) systemGroups.splice(index, 1);
+      if (index === -1) return false;
+      systemGroups.splice(index, 1);
+      return true;
     },
     getEnvironment: async (id) => {
       const environment = environments.get(id);
@@ -219,9 +220,7 @@ function createWorld() {
       environments.set(id, row);
       return row;
     },
-    deleteEnvironment: async (id) => {
-      environments.delete(id);
-    },
+    deleteEnvironment: async (id) => environments.delete(id),
     setSystemEnvironments: async ({ systemId, environmentIds }) => {
       for (let i = systemEnvironments.length - 1; i >= 0; i--) {
         if (systemEnvironments[i]?.systemId === systemId) {
@@ -231,7 +230,14 @@ function createWorld() {
       for (const environmentId of environmentIds) {
         systemEnvironments.push({ systemId, environmentId });
       }
+      return true;
     },
+    reorderGroups: async () => {},
+    setDefaultEnvironment: async ({ environmentId }) => ({
+      found: true,
+      defaultEnvironmentId: environmentId,
+      changedIds: environmentId ? [environmentId] : [],
+    }),
   };
 
   const notificationClient: CatalogNotificationClient = {
@@ -256,7 +262,7 @@ function createWorld() {
   };
 
   const signalService: Pick<SignalService, "broadcast"> = {
-    broadcast: async (signal, payload) => {
+    broadcast: async ({ signal, payload }) => {
       const parsed = changedPayloadSchema.parse(payload);
       log.push(
         `signal:${signal.id}:${parsed.entity}:${parsed.action}:${parsed.id ?? ""}`,
@@ -264,9 +270,9 @@ function createWorld() {
     },
   };
 
-  const emitHook: EmitHookFn = async (hook, payload) => {
+  const emitHook: EmitHookFn = async ({ hook, payload }) => {
     const parsed = environmentDeletedPayloadSchema.parse(payload);
-    log.push(`hook:${hook.id}:${parsed.environmentId}`);
+    log.push(`hook:${hook.id}:${parsed.ids.join(",")}`);
   };
 
   const cache = {
@@ -531,6 +537,9 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
     const gitLog = await run("git");
     expect(gitLog).toEqual(apiLog);
     expect(gitLog).toEqual([
+      // The outbox event is recorded INSIDE the delete's transaction
+      // (the entity `apply`), before the tombstone and the side effects.
+      "hook:core.resource.deleted:sys-1",
       "entity.tombstone:system:sys-1",
       "notification.remove:catalog.system:sys-1",
       "cache.topology",
@@ -620,6 +629,7 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
     const gitDelete = git.take({ $ID: gitGroup.entityId });
     expect(gitDelete).toEqual(api.take({ $ID: apiGroup.id }));
     expect(gitDelete).toEqual([
+      "hook:core.resource.deleted:$ID",
       "entity.tombstone:group:$ID",
       "notification.remove:catalog.group:$ID",
       "cache.topology",
@@ -665,7 +675,7 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
     const gitDelete = git.take();
     expect(gitDelete).toEqual(api.take());
     expect(gitDelete).toEqual([
-      "hook:catalog.environment.removed:env-1",
+      "hook:core.resource.deleted:env-1",
       "signal:catalog.changed:environment:deleted:env-1",
       "grants.release:catalog.environment:env-1",
     ]);
@@ -787,7 +797,10 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
 
     const gitLog = git.take();
     expect(gitLog).toEqual(api.take());
-    expect(gitLog).toEqual(["signal:catalog.changed:membership:updated:sys-1"]);
+    expect(gitLog).toEqual([
+      "hook:core.resource.updated:sys-1",
+      "signal:catalog.changed:membership:updated:sys-1",
+    ]);
     expect(git.systemEnvironments).toEqual([
       { systemId: "sys-1", environmentId: "env-prod" },
     ]);

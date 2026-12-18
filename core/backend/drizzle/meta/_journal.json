@@ -43,6 +43,13 @@
       "when": 1796970876005,
       "tag": "0005_bent_gateway",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797610293286,
+      "tag": "0006_pale_deadpool",
+      "breakpoints": true
     }
   ]
 }

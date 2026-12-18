@@ -14,7 +14,6 @@ import { createMockLogger } from "@checkstack/test-utils-backend";
 import {
   _resetBuiltinTriggerTickHandlersForTests,
   BUILTIN_TRIGGER_QUEUE,
-  createNumericStateTrigger,
   createTimeCronTrigger,
   createTimeIntervalTrigger,
   runBuiltinTriggerTick,
@@ -49,14 +48,19 @@ interface QueueFixture {
 function makeQueueFixture(): QueueFixture {
   const fixture: QueueFixture = {
     queueManager: undefined as never,
-    scheduleMock: mock(async (_payload: unknown, options: { jobId: string }) =>
-      options.jobId,
+    scheduleMock: mock(
+      async ({ options }: { data: unknown; options: { jobId: string } }) =>
+        options.jobId,
     ),
-    cancelMock: mock(async (_jobId: string) => undefined),
+    cancelMock: mock(async (_args: { jobId: string }) => undefined),
     consumeMock: mock(async () => undefined),
   };
   fixture.consumeMock = mock(
-    async (consumer: (job: FakeJob) => Promise<void>) => {
+    async ({
+      consumer,
+    }: {
+      consumer: (job: FakeJob) => Promise<void>;
+    }) => {
       fixture.consumer = consumer;
     },
   );
@@ -93,9 +97,12 @@ describe("automation.cron", () => {
     });
 
     expect(fx.scheduleMock).toHaveBeenCalledTimes(1);
-    const [scheduleData, scheduleOptions] = fx.scheduleMock.mock.calls[0] as [
-      BuiltinTriggerTickPayload,
-      { jobId: string; cronPattern?: string },
+    const [{ data: scheduleData, options: scheduleOptions }] = fx.scheduleMock
+      .mock.calls[0] as [
+      {
+        data: BuiltinTriggerTickPayload;
+        options: { jobId: string; cronPattern?: string };
+      },
     ];
     expect(scheduleData.jobId).toBe("builtin:cron:auto-1:t-1");
     expect(scheduleOptions.cronPattern).toBe("*/5 * * * *");
@@ -109,7 +116,9 @@ describe("automation.cron", () => {
 
     // Teardown cancels the recurring job + drops the handler.
     await teardown();
-    expect(fx.cancelMock).toHaveBeenCalledWith("builtin:cron:auto-1:t-1");
+    expect(fx.cancelMock).toHaveBeenCalledWith({
+      jobId: "builtin:cron:auto-1:t-1",
+    });
     await fx.consumer!(tick("builtin:cron:auto-1:t-1"));
     // No additional fire after teardown — handler was removed.
     expect(fire).toHaveBeenCalledTimes(1);
@@ -131,7 +140,7 @@ describe("automation.cron", () => {
       logger,
     });
     const jobIds = fx.scheduleMock.mock.calls.map(
-      (c) => (c[1] as { jobId: string }).jobId,
+      (c) => (c[0] as { options: { jobId: string } }).options.jobId,
     );
     expect(jobIds).toContain("builtin:cron:auto-A:x");
     expect(jobIds).toContain("builtin:cron:auto-B:x");
@@ -156,9 +165,10 @@ describe("automation.interval", () => {
       logger,
     });
 
-    const [, scheduleOptions] = fx.scheduleMock.mock.calls[0] as [
-      BuiltinTriggerTickPayload,
-      { jobId: string; intervalSeconds?: number; startDelay?: number },
+    const [{ options: scheduleOptions }] = fx.scheduleMock.mock.calls[0] as [
+      {
+        options: { jobId: string; intervalSeconds?: number; startDelay?: number };
+      },
     ];
     expect(scheduleOptions.intervalSeconds).toBe(30);
     expect(scheduleOptions.startDelay).toBe(30);
@@ -186,73 +196,5 @@ describe("builtin trigger consumer", () => {
 
   it("uses the shared queue name", () => {
     expect(BUILTIN_TRIGGER_QUEUE).toBe("automation-builtin-triggers");
-  });
-});
-
-describe("numeric_state trigger", () => {
-  const trigger = createNumericStateTrigger();
-
-  it("is hook-backed on healthcheck.check.completed", () => {
-    expect(trigger.hook?.id).toBe("healthcheck.check.completed");
-    expect(trigger.setup).toBeUndefined();
-  });
-
-  it("extracts systemId as the context key", () => {
-    expect(
-      trigger.contextKey?.({
-        systemId: "sys-1",
-        configurationId: "c",
-        status: "unhealthy",
-        field: "latencyMs",
-        value: 1,
-      }),
-    ).toBe("sys-1");
-  });
-
-  it("evaluateConfig fires when top-level latencyMs is above the bound", () => {
-    const payload = {
-      systemId: "sys-1",
-      configurationId: "c",
-      status: "degraded",
-      latencyMs: 600,
-    } as unknown as Parameters<NonNullable<typeof trigger.evaluateConfig>>[0];
-    expect(
-      trigger.evaluateConfig!(payload, { field: "latencyMs", above: 500 }),
-    ).toBe(true);
-    expect(
-      trigger.evaluateConfig!(payload, { field: "latencyMs", above: 700 }),
-    ).toBe(false);
-  });
-
-  it("evaluateConfig reads a collector field under result (collectors map)", () => {
-    const payload = {
-      systemId: "sys-1",
-      configurationId: "c",
-      status: "healthy",
-      result: { http: { responseTimeMs: 120 } },
-    } as unknown as Parameters<NonNullable<typeof trigger.evaluateConfig>>[0];
-    expect(
-      trigger.evaluateConfig!(payload, {
-        field: "collectors.http.responseTimeMs",
-        below: 200,
-      }),
-    ).toBe(true);
-    expect(
-      trigger.evaluateConfig!(payload, {
-        field: "collectors.http.responseTimeMs",
-        below: 100,
-      }),
-    ).toBe(false);
-  });
-
-  it("evaluateConfig is false when the field is missing", () => {
-    const payload = {
-      systemId: "sys-1",
-      configurationId: "c",
-      status: "healthy",
-    } as unknown as Parameters<NonNullable<typeof trigger.evaluateConfig>>[0];
-    expect(
-      trigger.evaluateConfig!(payload, { field: "latencyMs", above: 1 }),
-    ).toBe(false);
   });
 });

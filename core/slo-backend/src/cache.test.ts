@@ -9,14 +9,14 @@ import { createSloCache } from "./cache";
 function createMemoryProvider(): CacheProvider {
   const store = new Map<string, unknown>();
   return {
-    get: async <T>(key: string) => store.get(key) as T | undefined,
-    set: async (key, value) => {
+    get: async <T>({ key }: { key: string }) => store.get(key) as T | undefined,
+    set: async ({ key, value }) => {
       store.set(key, value);
     },
-    delete: async (key) => {
+    delete: async ({ key }) => {
       store.delete(key);
     },
-    deleteByPrefix: async (prefix) => {
+    deleteByPrefix: async ({ prefix }) => {
       let removed = 0;
       for (const key of [...store.keys()]) {
         if (key.startsWith(prefix)) {
@@ -26,7 +26,7 @@ function createMemoryProvider(): CacheProvider {
       }
       return removed;
     },
-    has: async (key) => store.has(key),
+    has: async ({ key }) => store.has(key),
   };
 }
 
@@ -38,6 +38,8 @@ function createManager(provider: CacheProvider): CacheManager {
     getPlugin: () => undefined,
     getActiveConfig: () => ({}),
     setActiveBackend: async () => {},
+    testBackend: async () => ({ ok: true, message: "ready" }),
+    getActiveState: () => ({ status: "active", pluginId: "test" }),
     shutdown: async () => {},
   };
 }

@@ -1,7 +1,11 @@
 import path from "node:path";
 import fs from "node:fs";
 import { createRequire } from "node:module";
-import { backendEntryFile, hasBackendPart } from "@checkstack/common";
+import {
+  backendEntryFile,
+  hasBackendPart,
+  type CheckstackPackageType,
+} from "@checkstack/common";
 
 /**
  * Walks the plugin's `package.json#dependencies` and returns the file paths
@@ -52,7 +56,7 @@ interface PackageJson {
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
   checkstack?: {
-    type?: "backend" | "frontend" | "common" | "plugin" | "tooling" | "backend-api";
+    type?: CheckstackPackageType;
     pluginId?: string;
   };
   main?: string;

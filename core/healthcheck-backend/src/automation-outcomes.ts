@@ -15,15 +15,12 @@
  */
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
-import {
-  defineOutcome,
-  type AutomationOutcomeExtensionPoint,
-  type DefinedOutcome,
-  type OutcomeAnchor,
-  type TargetDimension,
-} from "@checkstack/automation-backend";
+import { defineOutcome, type AutomationOutcomeExtensionPoint, type DefinedOutcome, type OutcomeAnchor, type TargetDimension } from "@checkstack/automation-backend-api";
 import { healthEntity, type HealthEntityState } from "./health-entity";
-import { encodeHealthEntityId, parseHealthEntityId } from "@checkstack/healthcheck-backend-api";
+import {
+  encodeHealthEntityId,
+  parseHealthEntityId,
+} from "@checkstack/healthcheck-backend-api";
 
 /** Local outcome ids (qualified to `healthcheck.<id>` on registration). */
 export const HEALTH_OUTCOME_IDS = {

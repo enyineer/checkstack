@@ -143,7 +143,7 @@ An Organization or Platform page appears (settings menu, settings search, the co
 Register the page from the plugin's backend so the palette and agents can find it. Contribute it through the command plugin's `searchProviderExtensionPoint` in your `init` (an extension point is available from `init`, not from `register`):
 
 ```ts
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 
 env.registerInit({
   deps: {},
@@ -217,7 +217,7 @@ export const gitopsPlugin = createFrontendPlugin({
 
 A page registration also takes `sectionLoads` (the body of each section that declares `route`, by section id), `subRouteLoads` (the body of each sub-route, by its `path`) and `scope` (the global scope controls its routes show). Secrets, for example, registers `subRouteLoads: { "/:name": SecretDetailPage }`.
 
-Inside the page, wrap the content in `SettingsPageLayout` (it renders the title, description and section tabs from the descriptor) and render each section only when the shell shows it:
+Inside the page, wrap the content in `SettingsPageLayout` (it renders the title, description and section tabs from the descriptor; on a sub-route of the page, such as an editor, the tabs are left out) and render each section only when the shell shows it:
 
 ```tsx
 const showProviders = useSettingsSectionShown("providers");
@@ -233,24 +233,28 @@ return (
 );
 ```
 
-A list page that shows the same create action in its header and in its empty state passes `emptyStateOwnsActions` while the list is empty. The layout then hides the header actions, so "Create satellite" appears once; they return as soon as the list has a row:
+A list page puts its "Create x" call to action in `createAction` (forwarded to `PageLayout`), and keeps its other header controls (a follow button, "Events") in `actions`. An `EmptyState` that carries the same create action sets `ownsCreateAction`; the header `createAction` is then hidden while that empty state is mounted, so "Create satellite" appears once, and it returns as soon as the list has a row. No page flag is needed:
 
 ```tsx
 const satellites = client.listSatellites.useGatedQuery();
-// Only a READY empty list hands the actions to the empty state.
-const isEmpty = satellites.state === "ready" && satellites.data.satellites.length === 0;
 
-<SettingsPageLayout title="Satellites" actions={createAction} emptyStateOwnsActions={isEmpty}>
+<SettingsPageLayout
+  title="Satellites"
+  actions={<FollowButton everything alertType={alertType} />}
+  createAction={canManage ? createButton : undefined}
+>
   <QueryBoundary
     query={satellites}
     resource="satellites"
-    empty={{ actions: createAction }}
+    empty={<EmptyState title="No satellites yet" actions={createButton} ownsCreateAction />}
     isEmpty={(data) => data.satellites.length === 0}
   >
     {(data) => <DataTable data={data.satellites} />}
   </QueryBoundary>
 </SettingsPageLayout>
 ```
+
+A section title must differ from the page title: the settings shell already renders the page title as the single `h1`, so a `SettingsSection` that repeats it ("Secrets" under "Secrets") says it twice. Name the section for what it holds ("All secrets"). The `settings-titles.spec.ts` E2E guard crawls every settings page and fails when two headings of a page read the same.
 
 `useSettingsPage()` returns the resolved view (visible sections, the active section and each section's `href`) when a page needs more than a yes/no per section.
 

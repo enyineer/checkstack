@@ -1,3 +1,4 @@
+import { notificationFollowExtensionPoint, notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
 import {
   createBackendPlugin,
   type EmitHookFn,
@@ -5,14 +6,10 @@ import {
   containsPattern,
 } from "@checkstack/backend-api";
 import { coreServices } from "@checkstack/backend-api";
-import { and, asc, eq, inArray, ilike, sql } from "drizzle-orm";
-import {
-  aiGuidanceExtensionPoint,
-  aiSystemScopeExtensionPoint,
-} from "@checkstack/ai-backend";
-import { statusPageSystemDeletionExtensionPoint } from "@checkstack/status-page-backend";
+import { and, asc, inArray, ilike, sql } from "drizzle-orm";
+import { aiGuidanceExtensionPoint, aiSystemScopeExtensionPoint } from "@checkstack/ai-backend-api";
 import { buildCatalogGuidance } from "./ai/guidance";
-import { widgetExtensionPoint } from "@checkstack/embed-backend";
+import { widgetExtensionPoint } from "@checkstack/embed-backend-api";
 import { registerCatalogEmbedWidgets } from "./embed-widget";
 import { systemHubExtensionPoint } from "@checkstack/catalog-backend-api";
 import { createSystemHubRegistry } from "./system-hub/registry";
@@ -22,14 +19,7 @@ import { resolveSystemEnvironmentNames } from "./system-hub/environment-names";
 import { createCallerPlatformClients } from "./system-hub/caller-clients";
 import { subscribeSystemHubChangeHooks } from "./system-hub/change-hooks";
 import { createPlatformChangeContributors } from "./system-hub/platform-changes";
-import {
-  automationActionExtensionPoint,
-  automationArtifactTypeExtensionPoint,
-  automationTargetProviderExtensionPoint,
-  automationTemplateExtensionPoint,
-  entityExtensionPoint,
-  type EntityHandle,
-} from "@checkstack/automation-backend";
+import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint, automationTargetProviderExtensionPoint, automationTemplateExtensionPoint, entityExtensionPoint, type EntityHandle } from "@checkstack/automation-backend-api";
 import { catalogAutomationTemplates } from "./automation-templates";
 import {
   createCatalogTargetProviders,
@@ -40,7 +30,6 @@ import {
   setTargetMembershipNotifier,
   teamGrantChangeToMembership,
 } from "./target-membership";
-import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend-api";
 import {
   catalogGroupEntity,
   catalogSystemEntity,
@@ -70,13 +59,10 @@ import {
 } from "@checkstack/notification-common";
 import { AuthApi, authGrantHooks } from "@checkstack/auth-common";
 import {
-  createSystemAccessResolver,
   triageScopeExtensionPoint,
-  homeCoverageGapExtensionPoint,
-  triageTasksExtensionPoint,
-} from "@checkstack/triage-backend";
-import { problemsExtensionPoint } from "@checkstack/problems-backend";
-import { createOnCallTaskSource } from "./triage-on-call";
+  triageCoverageGapExtensionPoint,
+  triageSystemDirectoryExtensionPoint,
+} from "@checkstack/triage-backend-api";
 import {
   createTeamsTriageScope,
   createTriageSystemDirectory,
@@ -86,12 +72,8 @@ import {
   type InferClient,
   countLabel,
   extractErrorMessage } from "@checkstack/common";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { searchCatalogSystems } from "./system-search";
-import {
-  notificationFollowExtensionPoint,
-  notificationResourceAccessExtensionPoint,
-} from "@checkstack/notification-backend";
 import { createCatalogNotificationAccessResolver } from "./notification-access";
 import { EntityService } from "./services/entity-service";
 import { registerCatalogGitOpsKinds } from "./catalog-gitops-register";
@@ -99,7 +81,7 @@ import {
   createCatalogWriteService,
   type CatalogWriteService,
 } from "./services/catalog-writes";
-import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
+import { entityKindExtensionPoint } from "@checkstack/gitops-backend-api";
 
 import {
   catalogTriggers,
@@ -108,10 +90,10 @@ import {
 } from "./automations";
 
 // Database schema is still needed for types in creating the router
-import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend-api";
 import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 import { catalogTourContribution } from "@checkstack/catalog-common";
 
 export let db: SafeDatabase<typeof schema> | undefined;
@@ -128,25 +110,17 @@ export {
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    const systemRegistration = env.registerResource(catalogSystemResource);
-    const groupRegistration = env.registerResource(catalogGroupResource);
-    const environmentRegistration = env.registerResource(
-      catalogEnvironmentResource,
+    const systemRegistration = env.registerResource({ resource: catalogSystemResource });
+    const groupRegistration = env.registerResource({ resource: catalogGroupResource });
+    const environmentRegistration = env.registerResource({ resource: catalogEnvironmentResource }
     );
     env.registerCapabilities(Object.values(catalogCapabilities));
-
-    // Listeners (triage, problems) told once per cluster when a system is deleted.
-    const systemDeletedListeners: Array<
-      (args: { systemId: string }) => Promise<void>
-    > = [];
 
     // ─── System hub ────────────────────────────────────────────────────
     // Domain plugins contribute their per-system situation + activity here
     // (buffered behind the extension point, so load order does not matter).
     const systemHubRegistry = createSystemHubRegistry();
-    env.registerExtensionPoint(
-      systemHubExtensionPoint,
-      systemHubRegistry.extensionPoint,
+    env.registerExtensionPoint({ ref: systemHubExtensionPoint, create: systemHubRegistry.extensionPoint }
     );
 
     env.registerInit({
@@ -186,7 +160,9 @@ export default createBackendPlugin({
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
           .register(systemRecordArtifactType);
         usageMetrics.register({ kind: "size",
-            key: "systems",
+            name: "systems",
+            label: "Systems",
+            description: "Number of catalog systems (bucketed).",
             collect: async () => {
               const [row] = await database
                 .select({ n: usageCount() })
@@ -266,21 +242,21 @@ export default createBackendPlugin({
         // render grants by name and power the grant picker without depending on
         // catalog.
         systemRegistration.provide({ resolver: {
-          resolveNames: async (ids) => {
+          resolve: async ({ ids }) => {
             if (ids.length === 0) return new Map();
             const rows = await typedDb
               .select({ id: schema.systems.id, name: schema.systems.name })
               .from(schema.systems)
               .where(inArray(schema.systems.id, ids));
-            return new Map(rows.map((r) => [r.id, r.name]));
+            return new Map(rows.map((r) => [r.id, { id: r.id, name: r.name }]));
           },
-          search: async (query, limit) => {
+          search: async ({ query, limit }) => {
             const rows = await typedDb
               .select({ id: schema.systems.id, name: schema.systems.name })
               .from(schema.systems)
               .where(ilike(schema.systems.name, containsPattern(query)))
               .limit(limit);
-            return rows;
+            return { items: rows };
           },
         } });
 
@@ -288,26 +264,26 @@ export default createBackendPlugin({
         // team-scoped), so their grants (`catalog.group:<id>` /
         // `catalog.environment:<id>`) must render by name in the Teams admin UI.
         groupRegistration.provide({ resolver: {
-          resolveNames: async (ids) => {
+          resolve: async ({ ids }) => {
             if (ids.length === 0) return new Map();
             const rows = await typedDb
               .select({ id: schema.groups.id, name: schema.groups.name })
               .from(schema.groups)
               .where(inArray(schema.groups.id, ids));
-            return new Map(rows.map((r) => [r.id, r.name]));
+            return new Map(rows.map((r) => [r.id, { id: r.id, name: r.name }]));
           },
-          search: async (query, limit) => {
+          search: async ({ query, limit }) => {
             const rows = await typedDb
               .select({ id: schema.groups.id, name: schema.groups.name })
               .from(schema.groups)
               .where(ilike(schema.groups.name, containsPattern(query)))
               .limit(limit);
-            return rows;
+            return { items: rows };
           },
         } });
 
         environmentRegistration.provide({ resolver: {
-          resolveNames: async (ids) => {
+          resolve: async ({ ids }) => {
             if (ids.length === 0) return new Map();
             const rows = await typedDb
               .select({
@@ -316,9 +292,9 @@ export default createBackendPlugin({
               })
               .from(schema.environments)
               .where(inArray(schema.environments.id, ids));
-            return new Map(rows.map((r) => [r.id, r.name]));
+            return new Map(rows.map((r) => [r.id, { id: r.id, name: r.name }]));
           },
-          search: async (query, limit) => {
+          search: async ({ query, limit }) => {
             const rows = await typedDb
               .select({
                 id: schema.environments.id,
@@ -327,7 +303,7 @@ export default createBackendPlugin({
               .from(schema.environments)
               .where(ilike(schema.environments.name, containsPattern(query)))
               .limit(limit);
-            return rows;
+            return { items: rows };
           },
         } });
 
@@ -337,34 +313,18 @@ export default createBackendPlugin({
         // Triage (Home): the "My teams" scope and the system directory
         // (names, links, owner teams, readable-system count). Triage is a
         // platform plugin and imports no catalog package; we contribute.
-        // Problems: a deleted system's problems go with it. Problems is a
-        // platform plugin and imports no catalog package; we contribute.
-        env.getExtensionPoint(problemsExtensionPoint).provideSystemDeletions((listener) => {
-          systemDeletedListeners.push(listener);
-        });
-
-        // Status pages: subscribers that filtered on a deleted system.
-        env
-          .getExtensionPoint(statusPageSystemDeletionExtensionPoint)
-          .provideSystemDeletions((listener) => {
-            systemDeletedListeners.push(listener);
-          });
-
         // Home's "without owner" coverage gap.
         env
-          .getExtensionPoint(homeCoverageGapExtensionPoint)
-          .registerCoverageGap(createNoOwnerCoverageGap({ authClient }));
+          .getExtensionPoint(triageCoverageGapExtensionPoint)
+          .register(createNoOwnerCoverageGap({ authClient }));
 
         const triageScopes = env.getExtensionPoint(triageScopeExtensionPoint);
         triageScopes.register(
           createTeamsTriageScope({ authClient }),
         );
-        triageScopes.provideDirectory(
+        env.getExtensionPoint(triageSystemDirectoryExtensionPoint).register(
           createTriageSystemDirectory({
             authClient,
-            onSystemDeleted: (listener) => {
-              systemDeletedListeners.push(listener);
-            },
             reader: {
               searchSystemNames: async ({ systemIds, query, limit, offset }) => {
                 if (systemIds.length === 0) return { systems: [], total: 0 };
@@ -417,28 +377,6 @@ export default createBackendPlugin({
           }),
         );
 
-        // "My tasks" on Home: the systems whose on-call contact is the user.
-        env.getExtensionPoint(triageTasksExtensionPoint).register(
-          createOnCallTaskSource({
-            resolver: createSystemAccessResolver(rpcClient),
-            reader: {
-              listUserContacts: ({ userId }) =>
-                typedDb
-                  .select({
-                    systemId: schema.systemContacts.systemId,
-                    systemName: schema.systems.name,
-                    label: schema.systemContacts.label,
-                  })
-                  .from(schema.systemContacts)
-                  .innerJoin(
-                    schema.systems,
-                    eq(schema.systems.id, schema.systemContacts.systemId),
-                  )
-                  .where(eq(schema.systemContacts.userId, userId)),
-            },
-          }),
-        );
-
         const cache = createCatalogCache({ cacheManager, logger });
 
         // System hub reads: contributors from the registry, platform sources
@@ -487,7 +425,7 @@ export default createBackendPlugin({
           systemHub,
           platformClientsFor,
         });
-        rpc.registerRouter(catalogRouter, catalogContract);
+        rpc.registerRouter({ router: catalogRouter, contract: catalogContract });
         registerCatalogEmbedWidgets(env.getExtensionPoint(widgetExtensionPoint));
 
         // Catalog owns the "system" and "group" follow targets: users follow
@@ -509,12 +447,12 @@ export default createBackendPlugin({
         // authorize `system`-scoped memories without importing catalog.
         const aiSystemScope = env.getExtensionPoint(aiSystemScopeExtensionPoint);
         aiSystemScope.register({
-          read: catalogAccess.system.read,
-          manage: catalogAccess.system.manage,
-        });
-        // ... and a deleted system's memories go with it.
-        aiSystemScope.provideSystemDeletions((listener) => {
-          systemDeletedListeners.push(listener);
+          scopes: {
+            system: {
+              read: catalogAccess.system.read,
+              manage: catalogAccess.system.manage,
+            },
+          },
         });
         // "Investigating one system": the hub read chain for agents.
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
@@ -524,17 +462,19 @@ export default createBackendPlugin({
 
         // Register catalog systems as searchable in the command palette
         env.getExtensionPoint(searchProviderExtensionPoint).register({
-          provider: {
-            id: "systems",
-            name: "Systems",
-            priority: 100, // High priority - systems are primary search target
-            search: async (query, { filterAccessibleIds }) =>
-              searchCatalogSystems({
-                systems: await typedDb.select().from(schema.systems),
-                query,
-                filterAccessibleIds,
-              }),
-          },
+          providers: [
+            {
+              id: "systems",
+              name: "Systems",
+              priority: 100, // High priority - systems are primary search target
+              search: async ({ query, context: { filterAccessibleIds } }) =>
+                searchCatalogSystems({
+                  systems: await typedDb.select().from(schema.systems),
+                  query,
+                  filterAccessibleIds,
+                }),
+            },
+          ],
           commands: [
             {
               id: "create",
@@ -570,7 +510,6 @@ export default createBackendPlugin({
         initResult,
       }) => {
         const { systemEntity } = initResult;
-        const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const typedDb = database as SafeDatabase<typeof schema>;
         storedEmitHook = emitHook;
 
@@ -578,14 +517,17 @@ export default createBackendPlugin({
         // target: report them through the same membership seam so first / all
         // outcome aggregates and outcome waits re-evaluate. One pod claims
         // each change (work-queue); auth stays ignorant of the listener.
-        onHook(
-          authGrantHooks.teamGrantsChanged,
-          async (change) => {
+        onHook({
+          hook: authGrantHooks.teamGrantsChanged,
+          listener: async (change) => {
             const membership = teamGrantChangeToMembership(change);
             if (membership) await notifyTargetMembershipChanged(membership);
           },
-          { mode: "work-queue", workerGroup: "catalog-team-grant-targets" },
-        );
+          options: {
+            mode: "work-queue",
+            workerGroup: "catalog-team-grant-targets",
+          },
+        });
 
         // Re-emit `catalog.system.situation_changed` for every hub source's
         // change hooks, so open system pages refresh their hub reads.
@@ -621,40 +563,20 @@ export default createBackendPlugin({
           entityService,
           cache,
           getSystemEntity: () => systemEntity,
+          emitHook,
         })) {
           automationActions.register(action);
         }
 
-        // Tell subscribers (triage, problems) once per cluster when a system is deleted:
-        // the `catalog-system` entity tombstone, delivered work-queue style.
-        entityPoint.onEntityChanged({
-          kind: CATALOG_SYSTEM_ENTITY_KIND,
-          handler: async (change) => {
-            if (change.next !== null) return; // tombstone only
-            for (const listener of systemDeletedListeners) {
-              try {
-                await listener({ systemId: change.id });
-              } catch (error) {
-                logger.warn(
-                  `System-deleted listener failed for ${change.id}: ${String(error)}`,
-                );
-              }
-            }
-          },
-          delivery: {
-            mode: "work-queue",
-            workerGroup: "catalog-system-deleted-listeners",
-          },
-        });
-
         // Subscribe to user deletion to clean up user contacts
-        env.onUserDeleted(
-          async ({ userId }) => {
+        env.onUserDeleted({
+          handler: async ({ userId }) => {
             logger.debug(`Cleaning up contacts for deleted user: ${userId}`);
             const userCleanupService = new EntityService(typedDb);
             await userCleanupService.deleteContactsByUserId(userId);
             logger.debug(`Cleaned up contacts for user: ${userId}`);
           },
+        }
         );
       },
     });

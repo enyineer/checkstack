@@ -2,7 +2,7 @@ import { resolveText } from "@checkstack/common";
 import { useMemo } from "react";
 import { chapterPromise, pickWelcomeChapters } from "@checkstack/tips-common";
 import type { HomeSectionContext } from "@checkstack/frontend-api";
-import { CollapsedSectionRow, useAnyModalOpen } from "@checkstack/ui";
+import { useAnyModalOpen } from "@checkstack/ui";
 import { TourWelcomeCardView } from "./TourWelcomeCardView";
 import { useTourActions } from "./useTourActions";
 import { useTourModel } from "./useTourModel";
@@ -10,11 +10,11 @@ import { useTourModel } from "./useTourModel";
 /**
  * The Home welcome card (a lower-band Home section): up to 6 chapters picked
  * for what this person can do. Shown until they answer it; never a modal.
- * While Home is red (`collapsed`) it folds to one line.
+ * While Home is red (`collapsed`) it folds to its header; the header toggle unfolds it.
  */
 export function TourWelcomeCard({
   collapsed = false,
-  expand,
+  setCollapsed,
 }: Partial<HomeSectionContext> = {}): React.ReactElement | null {
   const model = useTourModel();
   const actions = useTourActions({ model });
@@ -47,19 +47,12 @@ export function TourWelcomeCard({
   ) {
     return null;
   }
-  if (collapsed && expand) {
-    return (
-      <CollapsedSectionRow
-        title="Welcome tour"
-        summary={`${cards.length} ${cards.length === 1 ? "chapter" : "chapters"} to try`}
-        onExpand={expand}
-      />
-    );
-  }
   return (
     <div>
       <TourWelcomeCardView
         chapters={cards}
+        collapsed={collapsed}
+        onCollapsedChange={setCollapsed}
         onShow={({ chapterId }) => actions.open({ chapterId, keepWelcome: true })}
         onFullTour={() => actions.open()}
         onNotNow={actions.dismissWelcome}

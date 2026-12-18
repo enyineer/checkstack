@@ -36,12 +36,18 @@ const sheetContentVariants = cva(
 
 interface SheetContentProps
   extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>,
-    VariantProps<typeof sheetContentVariants> {}
+    VariantProps<typeof sheetContentVariants> {
+  /**
+   * Which edge the sheet rises from. `right` (default) is a drawer; `bottom`
+   * is a sheet for a phone, bounded to 88% of the visible height.
+   */
+  side?: "right" | "bottom";
+}
 
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   SheetContentProps
->(({ className, children, size, onEscapeKeyDown, ...props }, ref) => {
+>(({ className, children, size, side = "right", onEscapeKeyDown, ...props }, ref) => {
   const { isLowPower } = usePerformance();
   // Expose the content element so popovers/comboboxes rendered inside the
   // sheet portal INTO it — otherwise the modal scroll-lock blocks their
@@ -62,15 +68,25 @@ const SheetContent = React.forwardRef<
         ref={setRefs}
         className={cn(
           sheetContentVariants({ size }),
-          // Bound the height to the DYNAMIC viewport (not the layout viewport),
-          // so on mobile the drawer ends at the visible bottom instead of behind
-          // the browser URL bar - otherwise its trailing content (e.g. the last
-          // nav items) is unreachable. Top-anchored; `dvh` tracks the chrome.
-          // The safe-area insets (0 on desktop) keep the drawer clear of a
-          // notch and the system gesture bar (viewport-fit=cover).
-          "top-[env(safe-area-inset-top)] right-[env(safe-area-inset-right)] h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))]",
-          !isLowPower &&
-            "duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
+          side === "bottom"
+            ? [
+                // A bottom sheet: full width, as tall as its content up to 88% of the
+                // visible viewport, clear of the system gesture bar.
+                "inset-x-0 bottom-[env(safe-area-inset-bottom)] top-auto h-auto max-h-[calc(88dvh-env(safe-area-inset-bottom))] rounded-t-lg border-l-0 border-t",
+                !isLowPower &&
+                  "duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
+              ]
+            : [
+                // Bound the height to the DYNAMIC viewport (not the layout viewport),
+                // so on mobile the drawer ends at the visible bottom instead of behind
+                // the browser URL bar - otherwise its trailing content (e.g. the last
+                // nav items) is unreachable. Top-anchored; `dvh` tracks the chrome.
+                // The safe-area insets (0 on desktop) keep the drawer clear of a
+                // notch and the system gesture bar (viewport-fit=cover).
+                "top-[env(safe-area-inset-top)] right-[env(safe-area-inset-right)] h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))]",
+                !isLowPower &&
+                  "duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
+              ],
           className,
         )}
         {...props}

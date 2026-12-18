@@ -14,13 +14,24 @@ import { accessApiRef } from "./core-apis";
 /**
  * Strongly-typed extension entry returned by `useSlotExtensions`.
  *
- * `metadata` is typed by the slot's metadata parameter, falling back to
- * `undefined` for slots that declare no metadata.
+ * `metadata` is typed by the slot's metadata parameter: `undefined` for slots
+ * that declare none, optional when every field of the metadata is optional.
  */
 export type SlotExtensionEntry<TSlot extends SlotDefinition<unknown, unknown>> =
   Extension<TSlot> & {
-    metadata: SlotMetadata<TSlot>;
+    metadata: SlotMetadataOf<TSlot>;
   };
+
+/**
+ * What a consumer reads from `entry.metadata`: the slot's metadata type, or
+ * `| undefined` when every field is optional (a filler may omit the object).
+ */
+export type SlotMetadataOf<TSlot extends SlotDefinition<unknown, unknown>> =
+  SlotMetadata<TSlot> extends undefined
+    ? undefined
+    : Record<never, never> extends SlotMetadata<TSlot>
+      ? SlotMetadata<TSlot> | undefined
+      : SlotMetadata<TSlot>;
 
 /**
  * PURE: the extensions a caller may see, by the `reads` each declared

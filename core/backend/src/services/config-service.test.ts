@@ -1,13 +1,13 @@
+import { DecryptionError, encrypt, decrypt, isEncrypted } from "@checkstack/backend-api/host";
 import { describe, it, expect, beforeAll } from "bun:test";
 import { z } from "zod";
 import {
   isSecretSchema,
-  DecryptionError,
   type Logger,
   type SafeDatabase,
   secret,
 } from "@checkstack/backend-api";
-import { encrypt, decrypt, isEncrypted } from "@checkstack/backend-api";
+
 import { Versioned } from "@checkstack/common";
 import { ConfigServiceImpl } from "./config-service";
 

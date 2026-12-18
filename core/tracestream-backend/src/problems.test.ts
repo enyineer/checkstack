@@ -32,12 +32,10 @@ function spikeAt(at: number): Pick<ImportantEvent, "streamId" | "type" | "detail
 
 function harness({ systemIds = ["sys-1", "sys-2"] }: { systemIds?: string[] } = {}) {
   const sent: Array<NonNullable<ReturnType<typeof buildTraceSpikeDispatch>>> = [];
-  const sim = createInMemoryProblems(traceErrorSpikeProblem, {
-    notify: async (context) => {
+  const sim = createInMemoryProblems({ kind: traceErrorSpikeProblem, notify: async (context) => {
       const dispatch = buildTraceSpikeDispatch({ context, systemIds });
       if (dispatch) sent.push(dispatch);
-    },
-  });
+    } });
   const spike = () => sim.handle.report(traceSpikeProblemReport({ event: spikeAt(sim.now()), stream })!);
   return { sim, sent, spike };
 }

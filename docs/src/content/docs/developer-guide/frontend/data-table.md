@@ -125,6 +125,10 @@ import { TableScroller } from "@checkstack/ui";
 > [!WARNING]
 > Do not put a table inside a wrapper with `overflow-hidden` or `overflow-x-auto`: it traps the sticky scrollbar. Use `overflow-clip` for rounded corners. Development builds log a warning naming the wrapper, and `scripts/table-scroller.test.ts` fails on a raw `<table>` without `TableScroller` or a table in an `overflow-x-auto` wrapper.
 
+## Row click
+
+`onRowClick` opens the row from its empty cell space only. A click or Enter on a control inside the row (a link, a button, a checkbox, a menu item) keeps that control's meaning and never also opens the row (`isOwnControl` in `@checkstack/ui`), so cells do not need `stopPropagation` wrappers. A menu rendered in a portal counts as someone else's control too.
+
 ## Row actions
 
 Row action buttons (edit, delete, and friends) must look identical in every

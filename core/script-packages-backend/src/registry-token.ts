@@ -1,4 +1,4 @@
-import { decrypt, isEncrypted } from "@checkstack/backend-api";
+import { decrypt, isEncrypted } from "@checkstack/backend-api/host";
 import { internalSecretName } from "@checkstack/secrets-common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 

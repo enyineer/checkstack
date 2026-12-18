@@ -14,7 +14,7 @@ export interface DashboardWidget {
   description?: string;
   icon?: React.ComponentType<{ className?: string }>;
   defaultSize: { w: number; h: number };
-  priority: number;
+  order: number;
   extension: SlotExtensionEntry<typeof DashboardSlot>;
 }
 
@@ -22,7 +22,7 @@ const DEFAULT_WIDGET_SIZE = { w: 24, h: 8 };
 
 /**
  * Every section contributed to the platform's `DashboardSlot`, as widgets
- * ordered by priority. Any plugin that adds a home section is automatically
+ * ordered by order. Any plugin that adds a home section is automatically
  * placeable on dashboards - no dashboards-specific registration needed.
  */
 export function useDashboardWidgets(): ReadonlyMap<string, DashboardWidget> {
@@ -35,11 +35,11 @@ export function useDashboardWidgets(): ReadonlyMap<string, DashboardWidget> {
         description: resolveOptionalText(extension.metadata?.description),
         icon: extension.metadata?.icon,
         defaultSize: extension.metadata?.defaultSize ?? DEFAULT_WIDGET_SIZE,
-        priority: extension.metadata?.priority ?? 0,
+        order: extension.metadata?.order ?? 0,
         extension,
       }),
     );
-    widgets.sort((a, b) => a.priority - b.priority || a.title.localeCompare(b.title));
+    widgets.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
     return new Map(widgets.map((w) => [w.id, w]));
   }, [extensions]);
 }

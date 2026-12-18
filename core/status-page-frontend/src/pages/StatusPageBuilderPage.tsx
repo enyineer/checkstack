@@ -52,6 +52,7 @@ import {
   readyData,
   usePluginClient,
   useSlotExtensions,
+  useText,
   useApi,
   accessApiRef,
 } from "@checkstack/frontend-api";
@@ -63,7 +64,6 @@ import {
   statusPageRoutes,
   statusPublicRoutes,
   StatusWidgetRendererSlot,
-  SUBSCRIPTION_CATEGORY_LABELS,
   type StatusPageBlock,
   type StatusPageVisibility,
   type StatusPageSubscriber,
@@ -326,13 +326,20 @@ const CustomDomainSection: React.FC<{
  * . all systems" or "Health & status changes . 2 systems". A NULL categories /
  * systemIds means the legacy "everything" scope.
  */
-function describeSubscriberScope(s: StatusPageSubscriber): string {
+function describeSubscriberScope({
+  subscriber: s,
+  categoryLabels,
+}: {
+  subscriber: StatusPageSubscriber;
+  /** Label per qualified category id, from the registered widget types. */
+  categoryLabels: ReadonlyMap<string, string>;
+}): string {
   const categories =
     s.categories === null
       ? "All updates"
       : s.categories.length === 0
         ? "No updates"
-        : s.categories.map((c) => SUBSCRIPTION_CATEGORY_LABELS[c]).join(", ");
+        : s.categories.map((c) => categoryLabels.get(c) ?? c).join(", ");
   const systems =
     s.systemIds && s.systemIds.length > 0
       ? `${s.systemIds.length} system${s.systemIds.length === 1 ? "" : "s"}`
@@ -350,7 +357,8 @@ const SubscribersSection: React.FC<{
   enabled: boolean;
   quota: number | null;
   verificationRequired: boolean;
-}> = ({ pageId, enabled, quota, verificationRequired }) => {
+  categoryLabels: ReadonlyMap<string, string>;
+}> = ({ pageId, enabled, quota, verificationRequired, categoryLabels }) => {
   const client = usePluginClient(StatusPageApi);
   const toast = useToast();
   const subscribersRead = client.listStatusPageSubscribers.useGatedQuery({
@@ -517,7 +525,7 @@ const SubscribersSection: React.FC<{
                   </Badge>
                 </span>
                 <span className="truncate text-xs text-muted-foreground">
-                  {describeSubscriberScope(s)}
+                  {describeSubscriberScope({ subscriber: s, categoryLabels })}
                 </span>
               </div>
               <Button
@@ -590,6 +598,18 @@ export const StatusPageBuilderPage: React.FC = () => {
     () => widgetTypesData?.widgetTypes ?? [],
     [widgetTypesData],
   );
+  // Subscriber category labels come from the widgets that declare them.
+  const categoryLabels = useMemo(
+    () =>
+      new Map(
+        widgetTypes.flatMap((w) =>
+          w.subscriptionCategory
+            ? [[w.subscriptionCategory.id, w.subscriptionCategory.label] as const]
+            : [],
+        ),
+      ),
+    [widgetTypes],
+  );
   // The page follows the systems its (saved) widgets show: configuration
   // access, so editing it needs a role on every one of them.
   const savedSystemIds = useMemo(
@@ -609,6 +629,7 @@ export const StatusPageBuilderPage: React.FC = () => {
   );
   // Plugin-supplied "manage the content" links per widget type (e.g.
   // announcements link to their Settings page).
+  const t = useText();
   const rendererExtensions = useSlotExtensions(StatusWidgetRendererSlot);
   const manageLinks = new Map(
     rendererExtensions.flatMap((extension) =>
@@ -1065,6 +1086,7 @@ export const StatusPageBuilderPage: React.FC = () => {
                   enabled={page.emailSubscriptionsEnabled}
                   quota={page.emailSubscribersHourlyQuota}
                   verificationRequired={page.emailVerificationRequired}
+                  categoryLabels={categoryLabels}
                 />
               </>
             )}
@@ -1158,7 +1180,7 @@ export const StatusPageBuilderPage: React.FC = () => {
                       to={manageLinks.get(block.type)?.href ?? "/"}
                       className="inline-flex text-sm text-link hover:underline"
                     >
-                      {manageLinks.get(block.type)?.label}
+                      {t(manageLinks.get(block.type)?.label ?? "")}
                     </Link>
                   )}
                 </Card>

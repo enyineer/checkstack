@@ -1,6 +1,5 @@
 import {
   createBackendPlugin,
-  type AuthStrategy,
   migrationChain,
   configString,
   coreServices,
@@ -14,7 +13,8 @@ import {
   redirectToAuthError,
   resolveClientIp,
   trustedProxyHopsFromEnv,
-} from "@checkstack/auth-backend";
+  type AuthStrategy,
+} from "@checkstack/auth-backend-api";
 import {
   AuthApi,
   authRoutes,
@@ -40,7 +40,7 @@ import {
   resolveAcsLinkIntent,
   samlLinkBindingCookieHeader,
 } from "./helpers";
-import { extractErrorMessage, resolveRoute, defineForm, field } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, defineForm, field, Versioned } from "@checkstack/common";
 import { testSamlConfig } from "./test-connection";
 import { resolveSamlBaseUrl, samlAcsUrl, samlSetupUrls } from "./urls";
 
@@ -378,15 +378,7 @@ const samlConfigV4 = defineForm(
 
 type SamlConfig = z.infer<typeof samlConfigV4>;
 
-// SAML Strategy Definition
-const samlStrategy: AuthStrategy<SamlConfig> = {
-  id: "saml",
-  displayName: "SAML SSO",
-  description: "Enterprise single sign-on via SAML 2.0",
-  icon: "KeyRound",
-  configVersion: 4,
-  configSchema: samlConfigV4,
-  migrations: migrationChain<z.infer<typeof _samlConfigV1>>({
+const samlMigrations = migrationChain<z.infer<typeof _samlConfigV1>>({
     examples: [
       _samlConfigV1.parse({
         idpMetadataUrl: "https://idp.example.com/metadata",
@@ -430,7 +422,28 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
         const { linkExistingAccountsByEmail, ...rest } = oldConfig;
         return rest;
       },
-    }),
+    });
+
+// SAML Strategy Definition
+const samlStrategy: AuthStrategy<SamlConfig> = {
+  // Persisted (config rows, `account.providerId`) and registered at the IdP
+  // (the ACS URL): it never changes.
+  id: "saml",
+  kind: "external",
+  label: "SAML SSO",
+  description: "Enterprise single sign-on via SAML 2.0",
+  icon: "KeyRound",
+  category: "enterprise",
+  order: 20,
+  docsUrl: "/checkstack/user-guide/reference/authentication-strategies/",
+  keywords: ["sso", "single sign-on", "okta", "azure ad", "adfs", "onelogin", "identity provider"],
+  // Maps IdP groups to roles on every sign-in.
+  capabilities: { roleSync: true },
+  config: new Versioned({
+    version: 4,
+    schema: samlConfigV4,
+    migrations: samlMigrations,
+  }),
   requiresManualRegistration: false,
   // Signed-in users can connect their IdP account: /saml/login?linkIntent=...
   // carries the intent through RelayState.
@@ -442,7 +455,7 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
   // Reads the IdP metadata (or the manual certificate) and reports its expiry.
   test: ({ config }) => testSamlConfig({ config }),
   // The ACS and SP metadata URLs, built where the real sign-in builds them.
-  setupUrls: ({ baseUrl }) => samlSetupUrls({ baseUrl }),
+  setup: ({ baseUrl }) => ({ urls: samlSetupUrls({ baseUrl }) }),
   adminInstructions: `
 ## SAML SSO Configuration
 
@@ -514,11 +527,11 @@ export default createBackendPlugin({
           get: <T>(key: string) =>
             cacheManager
               .getProvider()
-              .get<T>(`${pluginMetadata.pluginId}:${key}`),
+              .get<T>({ key: `${pluginMetadata.pluginId}:${key}` }),
           set: <T>(key: string, value: T, ttlMs?: number) =>
             cacheManager
               .getProvider()
-              .set<T>(`${pluginMetadata.pluginId}:${key}`, value, ttlMs),
+              .set<T>({ key: `${pluginMetadata.pluginId}:${key}`, value, ttlMs }),
         };
 
         const getSamlInstances = async (): Promise<{
@@ -720,11 +733,12 @@ export default createBackendPlugin({
         };
 
         // SSO initiation endpoint: /saml/login
-        rpc.registerHttpHandler(async (req: Request) => {
+        rpc.registerHttpHandler({
+          handler: async (req: Request) => {
           try {
             const { sp, idp, enabled } = await getSamlInstances();
             if (!enabled) {
-              return redirectToAuthError("SAML authentication is not enabled");
+              return redirectToAuthError({ message: "SAML authentication is not enabled" });
             }
 
             // A Connect from Settings > Profile carries its link intent
@@ -752,7 +766,7 @@ export default createBackendPlugin({
                 logger.warn(
                   "Refused a SAML Connect from a browser without the session that started it.",
                 );
-                return redirectToAuthError(LINK_INTENT_BROWSER_MISMATCH_MESSAGE);
+                return redirectToAuthError({ message: LINK_INTENT_BROWSER_MISMATCH_MESSAGE });
               }
               binding = bound.binding;
             }
@@ -776,11 +790,11 @@ export default createBackendPlugin({
             return new Response(undefined, { status: 302, headers });
           } catch (error) {
             logger.error("SAML login initiation failed:", error);
-            return redirectToAuthError(
-              extractErrorMessage(error, "Failed to initiate SAML login"),
-            );
+            return redirectToAuthError({ message: extractErrorMessage(error, "Failed to initiate SAML login"), });
           }
-        }, "saml/login");
+        },
+          path: "saml/login",
+        });
 
         // The Connect binding is single-use: every ACS answer clears it.
         // Assertion Consumer Service: /saml/acs
@@ -790,7 +804,7 @@ export default createBackendPlugin({
             // A disabled strategy must never mint a session, even for an
             // otherwise valid (e.g. IdP-initiated) assertion.
             if (!enabled) {
-              return redirectToAuthError("SAML authentication is not enabled");
+              return redirectToAuthError({ message: "SAML authentication is not enabled" });
             }
 
             // Parse the POST body
@@ -798,7 +812,7 @@ export default createBackendPlugin({
             const samlResponse = formData.get("SAMLResponse");
 
             if (!samlResponse || typeof samlResponse !== "string") {
-              return redirectToAuthError("Missing SAML response");
+              return redirectToAuthError({ message: "Missing SAML response" });
             }
 
             // Parse and validate the SAML response
@@ -807,13 +821,13 @@ export default createBackendPlugin({
             });
 
             if (!parseResult.extract) {
-              return redirectToAuthError("Failed to parse SAML assertion");
+              return redirectToAuthError({ message: "Failed to parse SAML assertion" });
             }
 
             const { nameID, attributes } = parseResult.extract;
 
             if (!nameID) {
-              return redirectToAuthError("Missing NameID in SAML assertion");
+              return redirectToAuthError({ message: "Missing NameID in SAML assertion" });
             }
 
             // Replay protection: a captured assertion must be usable exactly
@@ -830,9 +844,7 @@ export default createBackendPlugin({
                 logger.warn(
                   `Rejected replayed SAML assertion for NameID: ${nameID}`,
                 );
-                return redirectToAuthError(
-                  "This SAML response has already been used. Please sign in again.",
-                );
+                return redirectToAuthError({ message: "This SAML response has already been used. Please sign in again.", });
               }
             } else {
               logger.warn(
@@ -871,7 +883,7 @@ export default createBackendPlugin({
                   ? `Refused a SAML Connect for NameID ${nameID}: the browser that posted the assertion did not start it.`
                   : `Refused a SAML Connect for NameID ${nameID}: the assertion does not answer the request this browser sent.`,
               );
-              return redirectToAuthError(LINK_INTENT_BROWSER_MISMATCH_MESSAGE);
+              return redirectToAuthError({ message: LINK_INTENT_BROWSER_MISMATCH_MESSAGE });
             }
             const linkIntent: BoundLinkIntent | undefined =
               acsLink.kind === "connect"
@@ -944,17 +956,19 @@ export default createBackendPlugin({
               error,
               "SAML authentication failed",
             );
-            return redirectToAuthError(message);
+            return redirectToAuthError({ message: message });
           }
         };
-        rpc.registerHttpHandler(
-          async (req: Request) =>
+        rpc.registerHttpHandler({
+          handler: async (req: Request) =>
             withSamlLinkBindingCleared({ response: await handleAcs(req) }),
-          "saml/acs",
+          path: "saml/acs",
+        }
         );
 
         // SP Metadata endpoint: /saml/metadata
-        rpc.registerHttpHandler(async () => {
+        rpc.registerHttpHandler({
+          handler: async () => {
           try {
             const { sp } = await getSamlInstances();
             const metadata = sp.getMetadata();
@@ -969,7 +983,9 @@ export default createBackendPlugin({
             logger.error("Failed to generate SP metadata:", error);
             return new Response("Failed to generate metadata", { status: 500 });
           }
-        }, "saml/metadata");
+        },
+          path: "saml/metadata",
+        });
 
         logger.debug("✅ SAML authentication initialized");
       },

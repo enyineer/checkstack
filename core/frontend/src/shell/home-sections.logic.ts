@@ -3,6 +3,8 @@ import {
   evaluateGate,
   type Gate,
   type GatePrincipal,
+  type Text,
+  resolveText,
 } from "@checkstack/common";
 
 /**
@@ -51,7 +53,7 @@ export function homeSections({
     gate?: Gate;
     pageTitle?: boolean;
     band?: HomeBand;
-    title?: string;
+    title?: Text;
     hideable?: boolean;
     fallback?: ComponentType;
   }>;
@@ -79,7 +81,7 @@ export function homeSections({
       gate: section.gate,
       pageTitle: section.pageTitle === true,
       band,
-      title: section.title ?? section.id,
+      title: resolveText(section.title ?? section.id),
       hideable: band === "lower" && section.hideable !== false,
       fallback: section.fallback,
     });
@@ -141,24 +143,28 @@ export function homeBands({
 }
 
 /**
- * Whether a lower-band section is collapsed to one line: while Home is red,
- * until the user expanded it during this visit. Nothing collapses before the
+ * Whether a lower-band section is folded to its header. The USER's choice
+ * (`choices[id]`: `true` folded, `false` unfolded) always wins, in both
+ * directions and across refetches; a section the user never touched follows
+ * the default: folded while Home is red. Nothing folds by default before the
  * attention state is known (`loaded`), so a slow first answer never flashes
- * collapsed rows.
+ * folded sections.
  */
 export function isSectionCollapsed({
   band,
   attention,
-  expandedIds,
+  choices,
   id,
 }: {
   band: HomeBand;
   attention: { red: boolean; loaded: boolean };
-  expandedIds: ReadonlySet<string>;
+  choices: Readonly<Record<string, boolean>>;
   id: string;
 }): boolean {
   if (band === "top") return false;
-  return attention.loaded && attention.red && !expandedIds.has(id);
+  const choice = choices[id];
+  if (choice !== undefined) return choice;
+  return attention.loaded && attention.red;
 }
 
 /**

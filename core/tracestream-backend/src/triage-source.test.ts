@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { resolveRoute } from "@checkstack/common";
 import { tracestreamRoutes } from "@checkstack/tracestream-common";
-import { createTriageChangeNotifier } from "@checkstack/triage-backend";
+import { createTriageChangeNotifier } from "@checkstack/triage-backend-api";
 import {
   TRACESTREAM_TRIAGE_EVENTS,
   TRACESTREAM_TRIAGE_SOURCE_ID,
@@ -27,7 +27,7 @@ describe("tracestream triage source", () => {
       },
     });
     expect(source.sourceId).toBe(TRACESTREAM_TRIAGE_SOURCE_ID);
-    expect(source.kind.id).toBe("trace");
+    expect(source.kinds[0].id).toBe("tracestream.trace");
     expect(source.accessRule.pluginId).toBe("tracestream");
     expect(source.accessRule.resource).toBe("stream");
     expect(source.resourceType).toBe("tracestream.stream");
@@ -54,7 +54,7 @@ describe("tracestream triage source", () => {
       const mapping = (TRACESTREAM_TRIAGE_EVENTS as Record<string, { severity: string; title: string }>)[type];
       expect(drafts[index]).toMatchObject({
         systemId: "sys-1",
-        kind: "trace",
+        kind: "tracestream.trace",
         severity: mapping.severity,
         title: mapping.title,
         dedupeKey: `st-${index}`,

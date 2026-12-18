@@ -30,6 +30,7 @@ import {
   runSubjectScope,
   type RunSubject,
 } from "@checkstack/automation-common";
+import type { ArtifactTypeRegistry } from "../artifact-type-registry";
 import type { DispatchContext, DispatchDeps } from "./types";
 import { bindArtifact } from "./find-artifact";
 
@@ -126,7 +127,10 @@ export async function seedContextArtifacts({
         scope,
         actionId: artifact.actionId,
         localName: localArtifactName(deps, artifact.artifactType),
-        data: artifact.data,
+        data: await migrateStoredArtifactData({
+          artifactTypes: deps.registries.artifactTypes,
+          artifact,
+        }),
         ref: { artifactId: artifact.id, automationId: artifact.automationId },
       });
     }
@@ -201,9 +205,41 @@ export async function resolveConsumedArtifacts(
     // `consumedArtifacts[localId]`.
     const found = byQualifiedType.get(`${ownerPluginId}.${localType}`);
     if (found) {
-      result[localType] = found.data;
+      result[localType] = await migrateStoredArtifactData({
+        artifactTypes: ctx.deps.registries.artifactTypes,
+        artifact: found,
+      });
     }
   }
 
   return result;
+}
+
+/**
+ * A stored artifact's data at its type's CURRENT schema version. A row written
+ * at an older version runs the type's migration chain; a row of the current
+ * version (or of a type that is no longer registered) is returned as stored.
+ * A migration that throws leaves the stored data in place so one bad row
+ * never fails the step that merely reads it.
+ */
+export async function migrateStoredArtifactData({
+  artifactTypes,
+  artifact,
+}: {
+  artifactTypes: Pick<ArtifactTypeRegistry, "getArtifactType">;
+  artifact: { artifactType: string; schemaVersion: number; data: Record<string, unknown> };
+}): Promise<Record<string, unknown>> {
+  const type = artifactTypes.getArtifactType(artifact.artifactType);
+  if (!type || artifact.schemaVersion >= type.schema.version) {
+    return artifact.data;
+  }
+  try {
+    const migrated = await type.schema.migrateRecord({
+      version: artifact.schemaVersion,
+      data: artifact.data,
+    });
+    return migrated.data as Record<string, unknown>;
+  } catch {
+    return artifact.data;
+  }
 }

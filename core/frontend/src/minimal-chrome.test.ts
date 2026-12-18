@@ -25,7 +25,7 @@ describe("minimal chrome", () => {
       source.indexOf("function MinimalLayout"),
       source.indexOf("function SettingsShellHost"),
     );
-    for (const part of ["<Sidebar", "<TopBar", "<AnnouncementBanner"]) {
+    for (const part of ["<Sidebar", "<TopBar", "AppBannerSlot"]) {
       expect(layout).not.toContain(part);
     }
     expect(layout).toContain("id={MAIN_CONTENT_ID}");

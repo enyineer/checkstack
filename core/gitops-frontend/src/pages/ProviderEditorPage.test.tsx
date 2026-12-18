@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { Navigate, Route, Routes } from "react-router";
 import { cleanup, mockApi, renderPlugin, userPersona } from "@checkstack/test-utils-frontend";
-import { GitOpsApi, gitopsAccess, githubProviderForm, gitlabProviderForm } from "@checkstack/gitops-common";
+import { GitOpsApi, gitopsAccess } from "@checkstack/gitops-common";
+import { githubProviderForm, gitlabProviderForm } from "../test-provider-forms";
 import { ProviderEditorPage } from "./ProviderEditorPage";
 
 afterEach(() => cleanup());

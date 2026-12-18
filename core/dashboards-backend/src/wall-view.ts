@@ -6,6 +6,7 @@ import {
 } from "@checkstack/common";
 import {
   DASHBOARD_WALL_VIEW,
+  DashboardWallScopeSchema,
   DASHBOARD_WIDGET_PANEL_TYPE,
   WALL_MAX_SNAPSHOT_BYTES,
   WALL_READER_TIMEOUT_MS,
@@ -20,12 +21,13 @@ import {
   type WallWidgetState,
   WidgetPanelOptionsSchema,
 } from "@checkstack/dashboards-common";
+import { parseStoredQuery } from "./building-blocks";
 import type { TriageCreatorIssueReader } from "@checkstack/triage-common";
 import type {
   TriageWallCreator,
   TriageWallViewProvider,
   TriageWallViewRead,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 import {
   RESTRICTED_MESSAGE,
   RESTRICTED_STATE,
@@ -182,7 +184,9 @@ export function createDashboardWallView(
     if (!reader || !spec) return UNSUPPORTED_STATE;
     const systemId = querySystemId({ query, dashboard });
     if (!systemId || !readableSystems.has(systemId)) return RESTRICTED_STATE;
-    const parsed = spec.querySchema.safeParse(query.query);
+    const parsed = spec.querySchema.safeParse(
+      parseStoredQuery({ spec, query: query.query }),
+    );
     if (!parsed.success) {
       return { status: "error", message: "This panel's query is not valid." };
     }
@@ -314,9 +318,19 @@ export function createDashboardWallView(
   return {
     view: DASHBOARD_WALL_VIEW,
 
-    async authorizeCreate({ principal, scope }) {
-      if (scope.kind !== "dashboard") {
+    async authorizeCreate({ principal, scope: rawScope, environmentId }) {
+      const parsed = DashboardWallScopeSchema.safeParse(rawScope);
+      if (!parsed.success) {
         return { ok: false, problems: ["A dashboard link needs a dashboard."] };
+      }
+      const scope = parsed.data;
+      if (environmentId) {
+        return {
+          ok: false,
+          problems: [
+            "A dashboard wall link takes no environment: the dashboard's own queries pick theirs.",
+          ],
+        };
       }
       const dashboard = await deps.getDashboard({ id: scope.dashboardId });
       if (!dashboard || !(await deps.canViewDashboard({ principal, dashboard }))) {
@@ -331,12 +345,14 @@ export function createDashboardWallView(
     },
 
     async read({
-      scope,
+      scope: rawScope,
       creator,
       now,
       readIssues,
     }): Promise<TriageWallViewRead> {
-      if (scope.kind !== "dashboard") return { state: "unavailable", revoke: false };
+      const parsed = DashboardWallScopeSchema.safeParse(rawScope);
+      if (!parsed.success) return { state: "unavailable", revoke: false };
+      const scope = parsed.data;
       const dashboard = await deps.getDashboard({ id: scope.dashboardId });
       // Deleted: nothing will ever be shown again.
       if (!dashboard) return { state: "unavailable", revoke: true };

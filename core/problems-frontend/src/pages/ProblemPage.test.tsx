@@ -1,8 +1,15 @@
 import "@checkstack/test-utils-frontend/setup";
 import { describe, expect, it } from "bun:test";
-import { mockApi, renderPlugin } from "@checkstack/test-utils-frontend";
+import {
+  fireEvent,
+  mockApi,
+  renderPlugin,
+  userPersona,
+  waitFor,
+} from "@checkstack/test-utils-frontend";
 import {
   ProblemsApi,
+  problemsAccess,
   problemsRoutes,
   type ProblemDetail,
   type ProblemState,
@@ -16,11 +23,13 @@ function detail({
   recoveryMs = 5 * MIN,
   flapCount = 0,
   backfilled,
+  responder,
 }: {
   state: ProblemState;
   recoveryMs?: number;
   flapCount?: number;
   backfilled?: boolean;
+  responder?: { userId: string; name: string };
 }): ProblemDetail {
   const openedAt = new Date("2026-06-01T04:38:00Z");
   return {
@@ -43,6 +52,8 @@ function detail({
     flapCount,
     flapStartedAt: flapCount > 0 ? openedAt : null,
     occurrence: 1,
+    responderUserId: responder?.userId ?? null,
+    responderName: responder?.name ?? null,
     href: "/problems/p-1",
     key: { satelliteId: "sat-1" },
     evidenceAtOpen: { satelliteName: "eu-west-probe" },
@@ -59,12 +70,27 @@ function detail({
   };
 }
 
-async function renderProblem(problem: ProblemDetail) {
+async function renderProblem(
+  problem: ProblemDetail,
+  options: {
+    rules?: string[];
+    setProblemResponder?: (input: { id: string; userId: string | null }) => Promise<unknown>;
+  } = {},
+) {
   return renderPlugin({
     plugin: problemsPlugin,
     route: problemsRoutes.routes.detail,
     routeParams: { problemId: problem.id },
-    apis: [mockApi(ProblemsApi, { getProblem: async () => problem })],
+    ...(options.rules ? { as: userPersona({ rules: options.rules }) } : {}),
+    apis: [
+      mockApi(ProblemsApi, {
+        getProblem: async () => problem,
+        setProblemResponder: (async (input: { id: string; userId: string | null }) =>
+          (options.setProblemResponder ?? (async () => ({ status: "changed", responderUserId: input.userId })))(
+            input,
+          )) as never,
+      }),
+    ],
   });
 }
 
@@ -109,5 +135,61 @@ describe("ProblemPage", () => {
     expect(normalText).toContain("opened");
     expect(normalText).not.toContain("first seen");
     expect(normalText).not.toContain("First seen");
+  });
+
+  it("shows who is handling the problem", async () => {
+    const view = await renderProblem(
+      detail({ state: "open", responder: { userId: "u1", name: "Ada" } }),
+    );
+    expect((await view.findByTestId("problem-responder")).textContent).toBe("Ada is handling it");
+    view.unmount();
+    const none = await renderProblem(detail({ state: "open" }));
+    expect((await none.findByTestId("problem-responder")).textContent).toBe(
+      "Nobody is handling it yet",
+    );
+  });
+
+  describe("responder control", () => {
+    const withResponder = detail({ state: "open", responder: { userId: "u1", name: "Ada" } });
+    const operator = [problemsAccess.responder.qualifiedId];
+
+    it("lets an operator clear the responder", async () => {
+      const calls: Array<{ id: string; userId: string | null }> = [];
+      const view = await renderProblem(withResponder, {
+        rules: operator,
+        setProblemResponder: async (input) => {
+          calls.push(input);
+          return { status: "changed", responderUserId: null };
+        },
+      });
+      fireEvent.click(await view.findByRole("button", { name: "Clear responder" }));
+      await waitFor(() => expect(calls).toEqual([{ id: "p-1", userId: null }]));
+      expect(view.queryByRole("button", { name: "Change responder" })).not.toBeNull();
+    });
+
+    it("offers Assign when nobody is handling it", async () => {
+      const view = await renderProblem(detail({ state: "open" }), { rules: operator });
+      expect(await view.findByRole("button", { name: "Assign responder" })).toBeTruthy();
+      expect(view.queryByRole("button", { name: "Clear responder" })).toBeNull();
+    });
+
+    it("shows read-only text to a caller without the assign rule", async () => {
+      const view = await renderProblem(withResponder, { rules: [] });
+      expect((await view.findByTestId("problem-responder")).textContent).toBe("Ada is handling it");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(view.queryByRole("button", { name: /responder/i })).toBeNull();
+    });
+
+    it("keeps the previous responder on screen when the change fails", async () => {
+      const view = await renderProblem(withResponder, {
+        rules: operator,
+        setProblemResponder: async () => {
+          throw new Error("denied");
+        },
+      });
+      fireEvent.click(await view.findByRole("button", { name: "Clear responder" }));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect((await view.findByTestId("problem-responder")).textContent).toBe("Ada is handling it");
+    });
   });
 });

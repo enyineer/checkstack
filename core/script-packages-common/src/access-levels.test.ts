@@ -19,10 +19,6 @@ describe("script-packages access levels", () => {
       "listPackages",
       "getRegistryConfig",
       "getSizeCapConfig",
-      "getStorageConfig",
-      "listStorageBackends",
-      "getStorageMigrationState",
-      "getBlobGcState",
       "getAuditState",
       "listSatelliteSyncState",
     ] as const) {
@@ -40,9 +36,6 @@ describe("script-packages access levels", () => {
       "setRegistryConfig",
       "installNow",
       "setSizeCapConfig",
-      "setStorageBackend",
-      "migrateStorage",
-      "gcBlobs",
       "auditNow",
     ] as const) {
       expect(ruleIds(name)).toEqual(["script-packages.manage"]);

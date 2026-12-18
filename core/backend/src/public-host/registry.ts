@@ -1,7 +1,9 @@
-import type {
-  PublicHostMatch,
-  PublicHostResolver,
-  PublicHostResolverExtensionPoint,
+import {
+  createOwnedRegistry,
+  type ExtensionPointFactory,
+  type PublicHostMatch,
+  type PublicHostResolver,
+  type PublicHostResolverExtensionPoint,
 } from "@checkstack/backend-api";
 
 /**
@@ -63,8 +65,8 @@ export interface PublicHostRegistryOptions {
 }
 
 export interface PublicHostRegistry {
-  /** The extension-point impl plugins call to contribute resolvers. */
-  extensionPoint: PublicHostResolverExtensionPoint;
+  /** The extension-point factory plugins call (bound per plugin) to contribute resolvers. */
+  extensionPoint: ExtensionPointFactory<PublicHostResolverExtensionPoint>;
   /**
    * Resolve a normalized host to a match, or null. Caches hits AND misses for
    * `ttlMs`, and single-flights concurrent lookups for the same host, so a flood
@@ -91,17 +93,26 @@ export function createPublicHostRegistry(
   const ttlMs = options.ttlMs ?? 60_000;
   const now = options.now ?? (() => Date.now());
   const maxEntries = options.maxEntries ?? 10_000;
-  const resolvers: PublicHostResolver[] = [];
   const cache = new Map<string, CacheEntry>();
+  // A resolver has no id of its own: an owned list, so an uninstalled plugin's
+  // resolver stops matching hosts. The cache is derived state: drop it when a
+  // resolver leaves, or a removed plugin's hosts would keep resolving for a TTL.
+  const resolvers = createOwnedRegistry<PublicHostResolver>({
+    name: "core.publicHost",
+    idMode: "prefix",
+    onRemoved: () => cache.clear(),
+  });
   const inflight = new Map<string, Promise<PublicHostMatch | null>>();
 
   async function resolveUncached(
     host: string,
   ): Promise<PublicHostMatch | null> {
-    for (const resolver of resolvers) {
+    for (const entry of resolvers.entries()) {
       try {
-        const match = await resolver.resolve(host);
-        if (match) return match;
+        const match = await entry.definition.resolve({ host });
+        // The owner is the plugin that registered the resolver, never a
+        // value the resolver supplies.
+        if (match) return { ...match, pluginId: entry.ownerPluginId };
       } catch {
         // A failing resolver must not break host routing for other surfaces;
         // skip it and try the next one. (Treated as "no match" for this host.)
@@ -111,11 +122,20 @@ export function createPublicHostRegistry(
   }
 
   return {
-    extensionPoint: {
+    extensionPoint: ({ plugin }) => ({
       register: (resolver) => {
-        resolvers.push(resolver);
+        resolvers.register({ owner: plugin, definition: resolver });
+        // A new resolver can claim hosts that were cached as misses.
+        cache.clear();
       },
-    },
+      unregister: ({ id }) => {
+        const qualified = `${plugin.pluginId}.${id}`;
+        if (resolvers.getEntry(qualified)?.ownerPluginId === plugin.pluginId) {
+          resolvers.unregister({ id: qualified });
+          cache.clear();
+        }
+      },
+    }),
     async resolve(host) {
       const cached = cache.get(host);
       if (cached && cached.expiresAt > now()) return cached.value;

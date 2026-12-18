@@ -5,6 +5,45 @@ description: "Register triggers, actions, artifact types, and pure filters into 
 
 A plugin contributes to the automation platform by registering definitions into the extension points during its `register()` phase. This page is the reference for each registration. Triggers and artifact types are usually registered in `register()`; actions that capture a service instance register in `init()` (where the service exists) via the same buffered extension point.
 
+## The contract package
+
+Everything a plugin contributes to automation lives in `@checkstack/automation-backend-api`: the extension points (`automationTriggerExtensionPoint`, `automationActionExtensionPoint`, `automationArtifactTypeExtensionPoint`, `automationFilterExtensionPoint`, `automationTemplateExtensionPoint`, `automationOutcomeExtensionPoint`, `automationTargetProviderExtensionPoint`, `automationHealthStateExtensionPoint`, `entityExtensionPoint`), the `define*` helpers, the definition types and `automationHooks`. Depend on it instead of `@checkstack/automation-backend`, which is the plugin itself and exports only the test harness (`validateTemplateContributions`, `collectOutcomeSpecs`). `automation-backend` re-exports nothing from the contract package.
+
+```ts
+import {
+  defineAction,
+  defineTrigger,
+  automationActionExtensionPoint,
+} from "@checkstack/automation-backend-api";
+```
+
+### Labels, ids and versions
+
+- Labels and descriptions of artifact types, triggers, actions, outcomes and filters are `Text` (a plain string or a message reference). The registry resolves them on the way out.
+- `category` on a trigger or action is an open grouping key, not a label: use the same string for every entry of one group.
+- Ids you contribute are persisted by stored automations, so they are qualified with your plugin id (`<pluginId>.<id>`). Filter names, trigger ids, action ids, artifact types and outcome ids all follow this. A rename keeps the old id in `aliases`.
+- An artifact type's `schema` is a zod schema (version 1) or a `Versioned` schema. Artifact rows record the version they were written at, and an older row is migrated when an action consumes it. A trigger's `payloadSchema` takes the same two forms; dwell timers and runs record the payload version, and a dwell snapshot older than the current version is migrated before it fires. An entity's field-level history records `stateVersion` (default 1).
+
+### Several artifacts and structured failures
+
+An action declares its primary artifact type in `produces` and any further ones in `alsoProduces`. It returns the primary artifact in `artifact` and the rest in `artifacts`, built with `producedArtifact`, which checks the data against the type:
+
+```ts
+return {
+  success: true,
+  artifact: { issueKey: issue.key },
+  artifacts: [producedArtifact({ type: commentArtifactType, data: { commentId } })],
+  externalId: issue.key,
+  externalUrl: issue.url,
+};
+```
+
+`error` is a string or `{ message, code?, retryable? }`; the run history records the code and the retry hint. Optional `effect` (`read` / `write` / `destructive`), `timeoutMs`, `idempotent` and `aliases` describe the action to the editor and to agents.
+
+### Target dimensions
+
+An outcome's targets select systems by a dimension. The catalog contributes the four built-ins (`systems`, `groups`, `environments`, `teams`) under their historical short ids. Any other plugin registers a dimension with `automationTargetProviderExtensionPoint.register({ dimension: "<pluginId>.<id>", label, icon, ... })`; the dimension id must be qualified by the registering plugin, and a target lists its ids under `extra` (`{ extra: { "oncall.schedules": ["sch-1"] } }`). An outcome names the dimensions it accepts in `targetDimensions`. An anchor that is about more than systems adds `subjects: [{ kind, id }]`.
+
 ## Registering a trigger
 
 A trigger is hook-backed (subscribes to one of your plugin's hooks) or setup-backed (manages its own emission, e.g. a cron schedule). Declare a `contextKey` extractor so the engine can scope artifact lookups and `wait_for_trigger` matches. A trigger that needs per-automation configuration declares a versioned `config` - exactly like an action's `config` (see [Registering an action](#registering-an-action)).
@@ -15,7 +54,7 @@ Declare every trigger with `defineTrigger`. It infers the payload type from `pay
 import {
   automationTriggerExtensionPoint,
   defineTrigger,
-} from "@checkstack/automation-backend";
+} from "@checkstack/automation-backend-api";
 import { Versioned } from "@checkstack/backend-api";
 import { z } from "zod";
 
@@ -27,7 +66,7 @@ triggers.register(
     category: "Incidents",
     payloadSchema: z.object({ incidentId: z.string(), severity: z.string() }),
     hook: incidentHooks.incidentCreated, // must emit { incidentId, severity }
-    contextKey: (p) => p.incidentId, // p is typed from payloadSchema
+    contextKey: ({ payload: p }) => p.incidentId, // p is typed from payloadSchema
   }),
   pluginMetadata,
 );
@@ -48,7 +87,7 @@ triggers.register(
     pickerGroup: "outcomes",
     payloadSchema: problemTriggerPayloadSchema,
     hook: problemHooks.opened,
-    contextKey: (p) => p.problemId,
+    contextKey: ({ payload: p }) => p.problemId,
   }),
   pluginMetadata,
 );
@@ -56,30 +95,33 @@ triggers.register(
 
 ### Structured config gates (`evaluateConfig`)
 
-A hook-backed trigger can carry an optional `evaluateConfig(payload, config)` predicate. The fan-in calls it (with the incoming payload + the per-automation trigger `config`) before starting a run; a `false` result skips that firing. It runs before the operator's template `filter`. Use it for structured triggers whose firing depends on typed config rather than a hand-written expression - the built-in `numeric_state` trigger uses it for its `above` / `below` threshold. The predicate MUST be pure and synchronous.
+A hook-backed trigger can carry an optional `evaluateConfig({ payload, config })` predicate. The fan-in calls it (with the incoming payload + the per-automation trigger `config`) before starting a run; a `false` result skips that firing. It runs before the operator's template `filter`. Use it for structured triggers whose firing depends on typed config rather than a hand-written expression. Every trigger callback (`contextKey`, `evaluateConfig`, `projectPayload`) takes ONE object argument and may return a promise, so a later release can pass more fields and a callback can look something up without a signature change. Keep it cheap: it runs for every firing of every automation that selected the trigger.
+
+The platform ships no hook-specific trigger. To offer a numeric threshold over your own hook, use `defineNumericStateTrigger`; the health-check plugin contributes `healthcheck.numeric_state` over `healthcheck.check.completed` exactly this way (its pre-1.0 id, `automation.numeric_state`, stays as an alias and stored automations were rewritten by a data migration).
 
 ```ts
-triggers.register(
-  defineTrigger({
-    id: "numeric_state",
-    label: "Numeric threshold",
-    payloadSchema: numericStatePayloadSchema,
-    config: new Versioned({
-      version: 1,
-      schema: z.object({ field: z.string(), above: z.number().optional() }),
-    }),
-    hook: someCheckCompletedHook,
-    contextKey: (p) => p.systemId,
-    evaluateConfig: (payload, config) =>
-      extractField(payload, config.field) > (config.above ?? Infinity),
-  }),
-  pluginMetadata,
-);
+import {
+  defineNumericStateTrigger,
+  numericStatePayloadFields,
+} from "@checkstack/automation-backend-api";
+
+export const latencyTrigger = defineNumericStateTrigger({
+  id: "numeric_state",
+  label: "Numeric threshold",
+  hook: checkCompletedHook,
+  // The payload schema must include the two fields the trigger adds.
+  payloadSchema: checkPayloadSchema.extend(numericStatePayloadFields),
+  readField: ({ payload, field }) => readNumber(payload, field), // null = no value
+  contextKey: ({ payload }) => payload.systemId,
+  aliases: ["automation.numeric_state"], // former qualified ids
+});
 ```
+
+A trigger renamed or moved to another plugin lists its former qualified ids in `aliases`; the registry resolves them, and the owning plugin ships a data migration (or a definition upgrade for GitOps files) that rewrites stored references.
 
 ### Per-automation payload (`projectPayload`)
 
-A hook-backed trigger can also declare `projectPayload(payload, config)`. It runs after `evaluateConfig` passed, with the same payload and this automation's config, and its result becomes the run's `trigger.payload`. Use it when part of the payload depends on the automation's own config. For example, the Jira lifecycle trigger reports whether a change made the issue start or stop matching THIS automation's filter. Declare the added fields in `payloadSchema` so the editor offers them. Like `evaluateConfig` it must be pure and synchronous; a throw skips the firing.
+A hook-backed trigger can also declare `projectPayload({ payload, config })`. It runs after `evaluateConfig` passed, with the same payload and this automation's config, and its result becomes the run's `trigger.payload`. Use it when part of the payload depends on the automation's own config. For example, the Jira lifecycle trigger reports whether a change made the issue start or stop matching THIS automation's filter. Declare the added fields in `payloadSchema` so the editor offers them. Like `evaluateConfig` it may be async; a throw skips the firing.
 
 ```ts
 triggers.register(
@@ -89,9 +131,9 @@ triggers.register(
     payloadSchema: issueLifecyclePayloadSchema, // adds `lifecycle`
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
     hook: issueChangedHook,
-    contextKey: (p) => p.contextKey,
-    evaluateConfig: (p, config) => issueLifecyclePhase(p, config) !== undefined,
-    projectPayload: (p, config) => ({ ...p, lifecycle: issueLifecyclePhase(p, config) }),
+    contextKey: ({ payload: p }) => p.contextKey,
+    evaluateConfig: ({ payload: p, config }) => issueLifecyclePhase(p, config) !== undefined,
+    projectPayload: ({ payload: p, config }) => ({ ...p, lifecycle: issueLifecyclePhase(p, config) }),
   }),
   pluginMetadata,
 );
@@ -124,9 +166,14 @@ ext.metadata(OptionsResolverSlot, {
   id: "options.state-entities",
   metadata: defineOptionsResolverExtension({
     resolver: AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER,
-    resolve: async ({ rpcApi }) => {
-      const { systems } = await rpcApi.forPlugin(CatalogApi).listSystems({});
-      return systems.map((s) => ({ value: s.id, label: s.name, description: s.id }));
+    resolve: async ({ rpcApi, query, limit = 200 }) => {
+      // `listSystems` filters by name and caps at `limit`: `truncated` makes the
+      // picker search on the server as the user types.
+      const { systems } = await rpcApi.forPlugin(CatalogApi).listSystems({ query, limit });
+      return {
+        items: systems.map((s) => ({ value: s.id, label: s.name, description: s.id })),
+        ...(systems.length >= limit ? { truncated: true } : {}),
+      };
     },
   }),
 }),
@@ -156,7 +203,7 @@ triggers.register(
     payloadSchema: issueChangedPayloadSchema,
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
     hook: issueChangedHook,
-    contextKey: (p) => p.contextKey,
+    contextKey: ({ payload: p }) => p.contextKey,
     connectionProviderId: "integration-jira.jira",
     evaluateConfig: isIssueCreated,
   }),
@@ -169,7 +216,7 @@ triggers.register(
 A trigger that polls an external system should only poll what enabled automations actually reference. The `automationTriggerConfigsRef` service lists the trigger declarations of enabled automations for a set of event ids. It reads the shared `automations` table on every call, so it reflects a create, edit or disable immediately and answers the same on every pod. `config` is the raw stored value; parse it with your own schema.
 
 ```ts
-import { automationTriggerConfigsRef } from "@checkstack/automation-backend";
+import { automationTriggerConfigsRef } from "@checkstack/automation-backend-api";
 
 const reader = await env.getService(automationTriggerConfigsRef);
 const configs = await reader.listEnabledTriggerConfigs({
@@ -200,7 +247,7 @@ Declare every action with `defineAction`. It infers the config type from `config
 import {
   automationActionExtensionPoint,
   defineAction,
-} from "@checkstack/automation-backend";
+} from "@checkstack/automation-backend-api";
 import { Versioned } from "@checkstack/backend-api";
 
 const actions = env.getExtensionPoint(automationActionExtensionPoint);
@@ -244,7 +291,7 @@ An action declares an optional `dryRun` so the editor's **Test this step** panel
 5. **Share the plan with `execute`.** Extract one pure `plan` / `buildRequest` function and call it from both `execute` and `dryRun`, so the preview can never drift from the real call.
 
 ```ts
-import { dryRunPlan, dryRunProblems, redactHeaders } from "@checkstack/automation-backend";
+import { dryRunPlan, dryRunProblems, redactHeaders } from "@checkstack/automation-backend-api";
 
 // One builder, used by execute AND dryRun.
 export function buildPostRequest({ config, token }: { config: PostConfig; token: string }) {
@@ -296,7 +343,7 @@ retired their per-action `sandbox` key (the OS sandbox is global-only)
 this way:
 
 ```ts
-import { Versioned, migrationChain, z } from "@checkstack/backend-api";
+import { Versioned, migrationChain } from "@checkstack/backend-api";
 
 // v1 is the current shape plus the removed key; the chain must end in the
 // current schema's input shape, which the compiler checks.
@@ -343,7 +390,7 @@ An artifact type gives `produces` / `consumes` a typed schema. Mint it with `def
 import {
   automationArtifactTypeExtensionPoint,
   defineArtifactType,
-} from "@checkstack/automation-backend";
+} from "@checkstack/automation-backend-api";
 
 export const issueArtifactType = defineArtifactType({
   id: "issue", // persisted: stored artifacts reference `{pluginId}.issue`
@@ -363,7 +410,7 @@ The local id is namespaced to `{pluginId}.{id}` (e.g. `integration-jira.issue`).
 Mark every field of a trigger payload or artifact schema that holds a system, group or environment id with `entityRef(kind)` (or `entityRefArray(kind)` for a list). The marker is zod metadata (`x-entity`) that survives `.describe()`, `.optional()` and `.min()` and appears in the JSON Schema, so the platform reads it without knowing your plugin:
 
 ```ts
-import { entityRef, entityRefArray } from "@checkstack/automation-backend";
+import { entityRef, entityRefArray } from "@checkstack/automation-backend-api";
 
 const payloadSchema = z.object({
   systemId: entityRef("catalog.system").describe("The system that changed."),
@@ -379,7 +426,7 @@ const incidentArtifactType = defineArtifactType({
 
 What the markers drive:
 
-- **`providesSubject`.** A trigger provides a run subject ("this run's system") when its payload schema has a `catalog.system` ref: one single ref is `one`, an array or several refs is `many`, none is `none`. It is derived at registration, never a hand list, and shown on `TriggerInfo.providesSubject`. Outcome triggers always provide one (the anchor); an outcome whose instance may cover several systems sets `subjectCardinality: "many"`. A trigger definition may override the derivation with `providesSubject`.
+- **`providesSubject`.** A trigger provides a run subject ("this run's system") when its payload schema has a `catalog.system` ref: one single ref is `one`, an array or several refs is `many`, none is `none`. It is derived at registration, never a hand list, and shown on `TriggerInfo.providesSubject`. Outcome triggers always provide one (the anchor); an outcome whose instance may cover several systems sets `subjectCardinality: "many"`. An outcome whose instance is not a system also sets `noun` (`Text`, singular, lowercase, e.g. `"incident"`): the editor words "Fires for every incident that changes" from it, and falls back to "system". The editor never derives the noun from the entity kind. A trigger definition may override the derivation with `providesSubject`.
 - **The run subject.** When a run starts, the engine reads the systems (and an environment) from the payload refs and stores them on the run (`automation_runs.subject`), in scope as `subject.systems` / `subject.system`.
 - **`set_subject` and `setRunSubjectFromArtifact`.** A `set_subject: { from: "{{ artifacts.<id>.<name> }}" }` step reads the artifact's `catalog.system` refs through its type's schema. Engine code can call `setRunSubjectFromArtifact({ ctx, artifactType, data, mode })` for the same effect.
 - `extractEntityRefs({ schema, data, kind })` returns the marked values of any value against its schema.
@@ -391,7 +438,7 @@ A plain `z.string()` named `systemId` is not a reference; only the marker counts
 When an artifact stands for one entity of your plugin (an incident, a maintenance window), declare `closesWhen` so the artifact closes when that entity reaches a final state. Pass the entity type you defined with `defineEntityType`, the artifact field that holds the entity id, a short description, and `isClosed` over the entity's state (`null` means the entity is gone):
 
 ```ts
-import { defineArtifactType } from "@checkstack/automation-backend";
+import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { incidentEntity } from "./incident-entity";
 
 export const incidentArtifactType = defineArtifactType({
@@ -468,14 +515,14 @@ export const myUpgrade: DefinitionUpgrade = {
 Plugins can contribute template filters through `automationFilterExtensionPoint`. Filters MUST be pure and synchronous - the engine evaluates them inline during rendering, with no async or I/O.
 
 ```ts
-import { automationFilterExtensionPoint } from "@checkstack/automation-backend";
+import { automationFilterExtensionPoint } from "@checkstack/automation-backend-api";
 
 const filters = env.getExtensionPoint(automationFilterExtensionPoint);
 filters.register({
-  name: "percent",
-  signature: "percent(decimals)",
+  id: "percent", // qualified on registration: my-plugin.percent
   description: "Format a 0-1 ratio as a percentage string.",
-  filter: (value, decimals) => {
+  args: [{ name: "decimals", optional: true }],
+  filter: ({ value, args: [decimals] }) => {
     const n = typeof value === "number" ? value : Number(value);
     if (!Number.isFinite(n)) return value;
     return `${(n * 100).toFixed(typeof decimals === "number" ? decimals : 0)}%`;
@@ -483,7 +530,7 @@ filters.register({
 });
 ```
 
-A filter whose name collides with a built-in is skipped with a warning rather than overwriting it.
+A filter id is qualified with the registering plugin's id and templates write the qualified name (`{{ ratio | my-plugin.percent(1) }}`), so two plugins can never collide and stored automations always mean the same filter. A filter that reuses a built-in name, or a second registration of the same qualified id, throws at boot naming both plugins. A renamed filter keeps its old local id in `aliases`.
 
 ## Exposing reactive state
 
@@ -494,7 +541,7 @@ import { entityKind } from "@checkstack/common";
 import {
   defineEntityType,
   entityExtensionPoint,
-} from "@checkstack/automation-backend";
+} from "@checkstack/automation-backend-api";
 
 // Kind + state schema, declared once; triggers and outcomes bind to it too.
 export const incidentEntity = defineEntityType({
@@ -528,7 +575,7 @@ import { Versioned } from "@checkstack/backend-api";
 import {
   automationOutcomeExtensionPoint,
   defineOutcome,
-} from "@checkstack/automation-backend";
+} from "@checkstack/automation-backend-api";
 
 env.getExtensionPoint(automationOutcomeExtensionPoint).register(defineOutcome({
   entity: healthEntity, // types `state` below
@@ -565,7 +612,7 @@ env.getExtensionPoint(automationOutcomeExtensionPoint).register(defineOutcome({
 `automationTargetProviderExtensionPoint` takes one `AutomationTargetProvider` per dimension (`systems`, `groups`, `environments`, `teams`). A second provider for the same dimension throws at registration. Every visibility-sensitive method receives a `TargetReader`, an RPC client bound to the principal whose access applies: the signed-in user for search, preview and save-time checks, the automation's `runAs` service account at run time.
 
 ```ts
-import { automationTargetProviderExtensionPoint } from "@checkstack/automation-backend";
+import { automationTargetProviderExtensionPoint } from "@checkstack/automation-backend-api";
 
 env.getExtensionPoint(automationTargetProviderExtensionPoint).register({
   dimension: "groups",

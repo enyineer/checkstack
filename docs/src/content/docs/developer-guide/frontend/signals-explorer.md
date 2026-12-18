@@ -53,7 +53,7 @@ export interface SignalsExplorerTabMetadata {
 export const SignalsExplorerTabSlot = createSlot<
   SignalsExplorerTabContext,
   SignalsExplorerTabMetadata
->("plugin.telemetry.signals-explorer.tab");
+>("telemetry.signals-explorer.tab");
 ```
 
 - **`access`** gates the tab with `useCanAccessType`: the global rule OR any team grant on `objectType`. Use your stream type's read rule and resource type; the multi-stream reads are `listKey`-scoped, so a team grant on one stream is enough.

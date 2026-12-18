@@ -30,6 +30,7 @@ export const AutomationTemplateSchema = z.object({
   /** Grouping label for the picker gallery (e.g. "Incident response"). */
   category: z.string().min(1).max(80),
   /** Optional lucide icon name for the card (falls back to a default). */
+  // closed-icon: a template is a shipped automation preset, not a registry entry.
   icon: lucideIconSchema.optional(),
   /** Id of the plugin that contributed the template (attribution badge). */
   ownerPluginId: z.string().min(1),

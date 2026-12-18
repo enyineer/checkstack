@@ -36,19 +36,15 @@ test.describe("Catalog (empty state)", () => {
     // Onboarding empty state for a brand-new, system-less catalog.
     await expect(page.getByText("No systems yet")).toBeVisible();
 
-    // The empty state offers a CTA straight into the "New system" page.
-    const addFirst = page.getByRole("link", {
-      name: "Add your first system",
-    });
+    // The empty state offers the ONE "Add system" CTA, straight into the
+    // "New system" page; the header does not repeat it.
+    const addFirst = page.getByRole("link", { name: "Add system", exact: true });
+    await expect(addFirst).toHaveCount(1);
     await expect(addFirst).toBeVisible();
     await expect(addFirst).toHaveAttribute("href", "/systems/new");
 
-    // The header carries the edit entry points for managers: the
-    // Configure toggle and "Add system".
+    // The header keeps the Configure toggle for managers.
     await expect(page.getByRole("button", { name: "Configure" })).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "Add system", exact: true }),
-    ).toHaveAttribute("href", "/systems/new");
 
     // Following the CTA opens the full-page create editor.
     await addFirst.click();
@@ -93,7 +89,7 @@ test.describe("Incidents (empty state)", () => {
     // paragraph, not a heading).
     await expect(page.getByText("No open incidents")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Report incident manually" }),
+      page.getByRole("button", { name: "Report incident", exact: true }),
     ).toBeVisible();
   });
 });
@@ -105,10 +101,11 @@ test.describe("Automations (empty state)", () => {
     await expect(
       page.getByRole("heading", { name: "Automations", exact: true }),
     ).toBeVisible({ timeout: 20_000 });
-    // The admin can manage, so the create affordance is present.
+    // The admin can manage: the empty state carries the way to start and the
+    // header does not repeat it as "New automation".
     await expect(
       page.getByRole("link", { name: "New automation" }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     // A manager's empty state teaches how to start instead of just saying "none".
     await expect(page.getByText("Automate your first response")).toBeVisible();
     await expect(

@@ -1,4 +1,5 @@
 import { toJsonSchema, type RpcClient } from "@checkstack/backend-api";
+import { resolveText } from "@checkstack/common";
 import {
   AutomationApi,
   CloseArtifactConfigSchema,
@@ -18,7 +19,7 @@ import {
   type RawCapabilityEntry,
 } from "@checkstack/ai-common";
 import { z } from "zod";
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 /**
  * The single access rule that authorizes BOTH automation capability tools: the
@@ -110,7 +111,7 @@ export function outcomeCatalogEntries(outcome: OutcomeInfo): AutomationCatalogEn
     rows.push({
       id: outcome.qualifiedId,
       displayName: outcome.label,
-      description: `${outcome.description ?? outcome.label}.${outcome.keywords?.length ? ` Also called: ${outcome.keywords.join(", ")}.` : ""} Outcome trigger: put the id in event and add a target (${outcome.targetDimensions.join(", ")}). Behaviors: ${outcome.behaviors.join(", ")}.`,
+      description: `${outcome.description ?? outcome.label}.${outcome.keywords?.length ? ` Also called: ${outcome.keywords.map((keyword) => resolveText(keyword)).join(", ")}.` : ""} Outcome trigger: put the id in event and add a target (${outcome.targetDimensions.join(", ")}). Behaviors: ${outcome.behaviors.join(", ")}.`,
       role: "outcome_trigger",
       category: outcome.domain,
       configSchema,

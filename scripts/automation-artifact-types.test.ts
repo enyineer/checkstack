@@ -37,14 +37,16 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 function isArtifactType(arg: unknown): arg is {
   id: string;
   label: string;
-  schema: z.ZodType;
+  schema: z.ZodType | { schema: z.ZodType };
   lifecycle?: { entityKind: string; idField: string };
 } {
   return (
     isRecord(arg) &&
     typeof arg.id === "string" &&
     typeof arg.label === "string" &&
-    arg.schema instanceof z.ZodType &&
+    // A versioned artifact schema wraps the zod schema of its current version.
+    (arg.schema instanceof z.ZodType ||
+      (isRecord(arg.schema) && arg.schema.schema instanceof z.ZodType)) &&
     !("execute" in arg) &&
     !("config" in arg) &&
     // Other registries that also carry an id + label + zod schema.
@@ -82,8 +84,16 @@ describe("automation artifact types", () => {
     const producers: Array<{ pluginId: string; actionId: string; produces: string }> = [];
     const addType = (
       pluginId: string,
-      type: { id: string; schema: z.ZodType; lifecycle?: { entityKind: string; idField: string } },
-    ) => types.set(`${pluginId}.${type.id}`, type);
+      type: {
+        id: string;
+        schema: z.ZodType | { schema: z.ZodType };
+        lifecycle?: { entityKind: string; idField: string };
+      },
+    ) =>
+      types.set(`${pluginId}.${type.id}`, {
+        schema: type.schema instanceof z.ZodType ? type.schema : type.schema.schema,
+        lifecycle: type.lifecycle,
+      });
     const addProducer = (pluginId: string, action: unknown) => {
       if (!isProducingAction(action)) return;
       producers.push({

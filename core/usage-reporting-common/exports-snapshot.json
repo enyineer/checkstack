@@ -9,6 +9,8 @@
       "Bucket": "type",
       "BucketSchema": "const",
       "ClientErrorEntrySchema": "const",
+      "ContributedMetricDto": "type",
+      "ContributedMetricDtoSchema": "const",
       "DEFAULT_USAGE_REPORT_ENDPOINT": "const",
       "DEPLOYMENT_KINDS": "const",
       "DeploymentKind": "type",

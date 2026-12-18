@@ -7,7 +7,7 @@ import { basename, dirname, join, relative } from "node:path";
  * that panel is tested. For the whole repository this guard asserts:
  *
  * - every `defineProblemKind` in a `*-common` package has an evidence
- *   renderer (`defineProblemEvidenceRenderer(<kind>, ...)`) in a frontend
+ *   renderer (`defineProblemEvidenceRenderer({ scope, kind: <kind>, ... })`) in a frontend
  *   (a kind without one falls back to a raw key/value table);
  * - the renderer is registered: its export name appears in the file of its
  *   frontend that calls `createFrontendPlugin` (an unregistered renderer is
@@ -58,13 +58,13 @@ interface Renderer {
   pkg: string;
 }
 
-/** `export const <exportName> = defineProblemEvidenceRenderer(<kind>, ...` in every frontend. */
+/** `export const <exportName> = defineProblemEvidenceRenderer({ scope, kind: <kind>, ...` in every frontend. */
 function renderers(): Renderer[] {
   return packages({ suffix: "-frontend" }).flatMap((pkg) =>
     sourceFiles({ dir: join(pkg, "src"), ext: /\.tsx?$/ }).flatMap((file) =>
       [
         ...readFileSync(file, "utf8").matchAll(
-          /^export const (\w+) = defineProblemEvidenceRenderer\(\s*(\w+)/gm,
+          /^export const (\w+) = defineProblemEvidenceRenderer\(\s*\{\s*scope,\s*kind:\s*(\w+)/gm,
         ),
       ].map((match) => ({ exportName: match[1]!, kind: match[2]!, file, pkg })),
     ),

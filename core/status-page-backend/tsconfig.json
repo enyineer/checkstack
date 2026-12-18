@@ -8,6 +8,9 @@
       "path": "../ai-backend"
     },
     {
+      "path": "../ai-backend-api"
+    },
+    {
       "path": "../ai-common"
     },
     {
@@ -20,7 +23,7 @@
       "path": "../cache-utils"
     },
     {
-      "path": "../command-backend"
+      "path": "../command-backend-api"
     },
     {
       "path": "../common"
@@ -29,10 +32,13 @@
       "path": "../drizzle-helper"
     },
     {
-      "path": "../notification-backend"
+      "path": "../notification-backend-api"
     },
     {
       "path": "../notification-common"
+    },
+    {
+      "path": "../status-page-backend-api"
     },
     {
       "path": "../status-page-common"
@@ -41,10 +47,10 @@
       "path": "../test-utils-backend"
     },
     {
-      "path": "../tips-backend"
+      "path": "../tips-backend-api"
     },
     {
-      "path": "../usage-reporting-backend"
+      "path": "../usage-reporting-backend-api"
     }
   ]
 }

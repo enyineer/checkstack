@@ -18,17 +18,17 @@ export interface CoverageGapCopy {
  * list still filters correctly, only the explanation is generic.
  */
 const KNOWN_GAP_COPY: Readonly<Record<string, CoverageGapCopy>> = {
-  "no-owner": {
+  "catalog.no-owner": {
     chip: "Without owner",
     explanation:
       "No team owns these systems. Assign an owning team on the system's Access tab.",
   },
-  "no-checks": {
+  "healthcheck.no-checks": {
     chip: "Without checks",
     explanation:
       "No enabled health check watches these systems. Assign a check on the system's Checks tab.",
   },
-  "no-alert-route": {
+  "notification.no-alert-route": {
     chip: "Without alert route",
     explanation:
       "Nobody would be told when these systems have a problem. Follow a system, or have a team with a verified channel follow it.",
@@ -38,7 +38,11 @@ const KNOWN_GAP_COPY: Readonly<Record<string, CoverageGapCopy>> = {
 export function coverageGapCopy({ gapId }: { gapId: string }): CoverageGapCopy {
   const known = KNOWN_GAP_COPY[gapId];
   if (known) return known;
-  const words = gapId.replaceAll("-", " ").trim();
+  // A qualified id is `<pluginId>.<gap>`: word the gap part.
+  const words = gapId
+    .slice(gapId.indexOf(".") + 1)
+    .replaceAll("-", " ")
+    .trim();
   return {
     chip: words.charAt(0).toUpperCase() + words.slice(1),
     explanation: "These systems have this coverage gap.",

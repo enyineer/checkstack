@@ -9,13 +9,7 @@
  * Outcome ids are persisted (stored automations name them): never rename or
  * remove one.
  */
-import {
-  defineOutcome,
-  type AutomationOutcomeExtensionPoint,
-  type DefinedOutcome,
-  type OutcomeAnchor,
-  type TargetDimension,
-} from "@checkstack/automation-backend";
+import { defineOutcome, type AutomationOutcomeExtensionPoint, type DefinedOutcome, type OutcomeAnchor, type TargetDimension } from "@checkstack/automation-backend-api";
 import { maintenanceEntity, type MaintenanceEntityState } from "./entity";
 
 /** Local outcome ids (qualified to `maintenance.<id>` on registration). */

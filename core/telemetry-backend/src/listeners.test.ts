@@ -13,13 +13,8 @@ import {
   type ListenerStore,
 } from "./listeners";
 import type { SourceSecretStore } from "./secrets";
-import {
-  createTelemetrySourceRegistry,
-  defineTelemetrySourceType,
-  type TelemetryListenerContext,
-  type TelemetrySinkRegistry,
-  type TelemetrySourceRegistry,
-} from "./extension-points";
+import { createTelemetrySourceRegistry, type TelemetrySinkRegistry, type TelemetrySourceRegistry } from "./extension-points";
+import { defineTelemetrySourceType, type TelemetryListenerContext } from "@checkstack/telemetry-backend-api";
 
 const passthroughSecrets: SourceSecretStore = {
   apply: async () => {},
@@ -118,11 +113,12 @@ function fakeEventBus(): {
     | null = null;
   let didUnsub = false;
   const bus = {
-    subscribe: async (
-      _pluginId: string,
-      _hook: unknown,
-      h: (payload: { sourceId: string; reason: string }) => Promise<void>,
-    ): Promise<HookUnsubscribe> => {
+    subscribe: async ({
+      listener: h,
+    }: {
+      hook: unknown;
+      listener: (payload: { sourceId: string; reason: string }) => Promise<void>;
+    }): Promise<HookUnsubscribe> => {
       handler = h;
       return async () => {
         didUnsub = true;
@@ -235,6 +231,20 @@ describe("ListenerManager", () => {
     await mgr.start();
     map.delete("a");
     await mgr.reconcileSource({ sourceId: "a" });
+    expect(counters.stops).toBe(1);
+  });
+
+  it("stops only the listeners of a removed source type", async () => {
+    const counters = { starts: 0, stops: 0 };
+    const { mgr } = manager({
+      counters,
+      rows: [row({ id: "a" }), row({ id: "b", sourceTypeId: "p.other" })],
+    });
+    await mgr.start();
+    await mgr.stopForType({ sourceTypeId: "p.syslog" });
+    expect(counters.stops).toBe(1);
+    // Idempotent: nothing left to stop for that type.
+    await mgr.stopForType({ sourceTypeId: "p.syslog" });
     expect(counters.stops).toBe(1);
   });
 

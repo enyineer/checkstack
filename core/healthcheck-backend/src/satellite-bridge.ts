@@ -1,10 +1,10 @@
 import type {
   CollectorRegistry,
   HealthCheckRegistry,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import type { InferClient } from "@checkstack/common";
 import type { CatalogApi } from "@checkstack/catalog-common";
-import type { SatelliteCheckBridge } from "@checkstack/satellite-backend";
+import type { SatelliteCheckBridge } from "@checkstack/satellite-backend-api";
 import type { HealthCheckService } from "./service";
 import type { HealthCheckCache } from "./cache";
 import type { HealthCheckSecretsDeps } from "./config-secrets";

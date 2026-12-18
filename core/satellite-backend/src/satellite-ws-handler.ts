@@ -1,15 +1,14 @@
+import { type WebSocketRouteHandler, type WsConnection, type WsConnectionHandlers } from "@checkstack/backend-api/host";
 import type { Logger } from "@checkstack/backend-api";
-import type {
-  WebSocketRouteHandler,
-  WsConnection,
-  WsConnectionHandlers,
-} from "@checkstack/backend-api";
+
 import { countLabel, extractErrorMessage } from "@checkstack/common";
 import type { SatelliteService } from "./service";
 import type { ConfigRelay } from "./config-relay";
 import type { SatelliteConnectionEvent } from "./entity";
 import {
   SatelliteToCoreMessageSchema,
+  SATELLITE_PROTOCOL_BASELINE,
+  SATELLITE_PROTOCOL_VERSION,
   TELEMETRY_DEDUPE_WINDOW,
   TELEMETRY_BUDGET_BYTES_PER_MIN,
   type CoreToSatelliteMessage,
@@ -22,9 +21,10 @@ import {
   type TestRunMessage,
 } from "@checkstack/satellite-common";
 import type { SandboxPolicy } from "@checkstack/common";
-import type {
-  SatelliteCapabilityHandler,
-  SatelliteCapabilityRouter,
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
+import {
+  checkCapabilityPayload,
+  type SatelliteCapabilityRouter,
 } from "./capability-registry";
 
 /**
@@ -372,6 +372,15 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
         if (rejected) return; // deadline fired while verifying
 
         authenticatedSatellite = satellite;
+        // Core and agent deploy independently: an agent AHEAD of this core is
+        // legal (every field beyond the baseline is optional) but worth saying.
+        const agentProtocol =
+          parsed.protocolVersion ?? SATELLITE_PROTOCOL_BASELINE;
+        if (agentProtocol > SATELLITE_PROTOCOL_VERSION) {
+          this.logger.warn(
+            `Satellite ${satellite.name} speaks protocol ${agentProtocol}, newer than this core's ${SATELLITE_PROTOCOL_VERSION}; fields it adds are ignored. Upgrade the core.`,
+          );
+        }
         connectionId = crypto.randomUUID();
         clearTimeout(authDeadline);
 
@@ -452,6 +461,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
             ? {}
             : { scriptPackagesLockfileHash }),
           ...(sandboxPolicy === undefined ? {} : { sandboxPolicy }),
+          protocolVersion: SATELLITE_PROTOCOL_VERSION,
         });
 
         this.logger.info(
@@ -885,9 +895,29 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
     // instead of being processed a second time.
     conn.telemetryDedupe.set(msg.batchId, { status: "processing" });
 
+    const checked = checkCapabilityPayload({
+      handler,
+      version: msg.version,
+      payload: msg.payload,
+    });
+    if (!checked.ok) {
+      // A payload the handler cannot read will never be readable on a resend:
+      // terminal, non-retryable, and loud.
+      this.logger.warn(
+        `Satellite ${satellite.name} sent a telemetry batch core cannot accept: ${checked.reason}`,
+      );
+      this.finalizeTelemetry(conn, msg.batchId, {
+        accepted: 0,
+        rejected: 0,
+        retryable: false,
+      });
+      return;
+    }
+
     try {
       const outcome = await handler.handleTelemetryBatch({
         satelliteId: satellite.id,
+        version: checked.version,
         payload: msg.payload,
         // Forward the envelope's per-group in-transit drop counts so the handler
         // can attribute the loss to the exact stream (a satellite-buffer drop,
@@ -971,9 +1001,23 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
       });
       return;
     }
+    const checked = checkCapabilityPayload({
+      handler,
+      version: msg.version,
+      payload: msg.payload,
+    });
+    if (!checked.ok) {
+      this.sendMessage(conn.ws, {
+        type: "capability_secret_response",
+        requestId: msg.requestId,
+        error: checked.reason,
+      });
+      return;
+    }
     try {
       const resolved = await handler.resolveSecret({
         satelliteId: satellite.id,
+        version: checked.version,
         payload: msg.payload,
       });
       this.sendMessage(conn.ws, {
@@ -1003,9 +1047,21 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
   ): Promise<void> {
     const handler = this.capabilityRouter?.getHandler(msg.kind);
     if (!handler?.handleCapabilityStatus) return;
+    const checked = checkCapabilityPayload({
+      handler,
+      version: msg.version,
+      payload: msg.payload,
+    });
+    if (!checked.ok) {
+      this.logger.warn(
+        `Satellite ${satellite.name} sent a capability status core cannot accept: ${checked.reason}`,
+      );
+      return;
+    }
     try {
       await handler.handleCapabilityStatus({
         satelliteId: satellite.id,
+        version: checked.version,
         payload: msg.payload,
       });
     } catch (error) {
@@ -1066,6 +1122,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
       this.sendMessage(conn.ws, {
         type: "capability_config",
         kind: handler.kind,
+        version: handler.payloadVersion,
         payload,
       });
     } catch (error) {

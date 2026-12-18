@@ -32,7 +32,7 @@ Run `checkstack-scripts doctor --help` for the authoritative list. In summary:
 | `manifest`            | all        | `package.json` passes the install-time schema, the entry point exists, bundle siblings are in the workspace |
 | `layering`            | plugin     | in a single-package plugin, common imports neither sibling and the frontend and backend never import each other |
 | `compatibility`       | all        | `checkstack.engines` is present (third-party packages), a valid range with an upper bound, and includes the host release your `@checkstack/*` dependencies belong to |
-| `shared-deps`         | frontend, plugin | dependencies on the Module Federation singletons can be satisfied by the host, and the vite config builds through `defineFederationRemote` |
+| `shared-deps`         | all (frontend: singletons) | dependencies on the Module Federation singletons can be satisfied by the host, the vite config builds through `defineFederationRemote`, `zod` overlaps the host's range (^4.2.1), and the frontend's remote name derived from the package name does not collide with another package's |
 | `plugin-id`           | all        | `checkstack.pluginId`, when set, equals the `pluginId` in the code               |
 | `metadata`            | all        | `definePluginMetadata` carries a display `title`                                 |
 | `ai-exposure`         | common     | every contract procedure declares `meta.ai`                                      |
@@ -41,7 +41,7 @@ Run `checkstack-scripts doctor --help` for the authoritative list. In summary:
 | `ia-placement`        | frontend   | every route declares a valid place in the information architecture               |
 | `manage-capabilities` | frontend   | route and settings gates cover the team capability of the types they manage      |
 | `config-bounds`       | backend    | registered config schemas are described and bounded                              |
-| `dependency-direction` | all       | a `-backend-api` contract package depends on no `-backend` or `-frontend`, and a plugin's `-backend` / `-frontend` depends on no other plugin's `-backend` / `-frontend` (platform plugins excepted) |
+| `dependency-direction` | all       | a `-backend-api` contract package depends on no `-backend` or `-frontend`, and a plugin's `-backend` / `-frontend` depends on no other plugin's `-backend` / `-frontend` (platform plugins excepted). A single-package plugin (`checkstack.type` `plugin`) is checked by the parts it imports: `@acme/gadget/backend` and `@acme/gadget/frontend` count like `@acme/gadget-backend` and `@acme/gadget-frontend`, while a `-backend-api` or `/common` import is always fine |
 
 Each finding names the check, the package and what to fix.
 
@@ -63,6 +63,7 @@ Fix it by depending on `@checkstack/healthcheck-backend-api`. See [Packages vs p
 It reports:
 
 - a missing `engines` on a package outside the first-party `@checkstack/*` scope;
+- a missing or malformed `checkstack.apiVersion` (the plugin API generation the plugin was built against; the host serves `1`) or one newer than the host serves, and an unknown field in the `checkstack` block (a typo such as `engine` is otherwise ignored);
 - a value that is not a valid semver range;
 - a range with no upper bound (`>=1.0.0`, `*`), which claims support for every
   future host;

@@ -1,9 +1,9 @@
 import { describe, expect, mock, test } from "bun:test";
+import type { Logger } from "@checkstack/backend-api";
 import type {
   CollectorRegistry,
   HealthCheckRegistry,
-  Logger,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import type { ResultMessage, TestRunMessage } from "@checkstack/satellite-common";
 import { handleTestRun } from "./test-run";
 import type { executeAssignment } from "./execute-assignment";

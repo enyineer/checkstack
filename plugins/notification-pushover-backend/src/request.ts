@@ -1,15 +1,4 @@
-import {
-  markdownToPlainText,
-  type NotificationPayload,
-} from "@checkstack/backend-api";
-import {
-  SUBJECT_STATUS_EMOJI,
-  escapeHtml,
-  omittedSubjectCount,
-  stripUnsafeMarkdownLinks,
-  toRichNotification,
-  truncateText,
-} from "@checkstack/notification-backend";
+import { SUBJECT_STATUS_EMOJI, escapeHtml, markdownToPlainText, type NotificationMessageFormat, omittedSubjectCount, stripUnsafeMarkdownLinks, toRichNotification, truncateText, type NotificationPayload } from "@checkstack/notification-backend-api";
 
 /** Pushover's documented request limits. */
 export const PUSHOVER_LIMITS = {
@@ -18,6 +7,25 @@ export const PUSHOVER_LIMITS = {
   url: 512,
   urlTitle: 100,
 } as const;
+
+/**
+ * Pushover's HTML subset (`html: 1` allows `<b> <i> <u> <a> <font>`), declared
+ * as this channel's `messageFormat`. The body is flattened to plain text and
+ * escaped; the structure around it (bold labels, linked subjects) is the
+ * channel's own HTML.
+ */
+export const pushoverMessageFormat: NotificationMessageFormat = {
+  id: "pushover-html",
+  syntax: {
+    link: ({ name, url }) =>
+      `<a href="${escapeHtml({ text: url })}">${escapeHtml({ text: name })}</a>`,
+    strong: ({ text }) => `<b>${escapeHtml({ text })}</b>`,
+  },
+  fromMarkdown: ({ markdown }) =>
+    escapeHtml({
+      text: markdownToPlainText({ markdown: stripUnsafeMarkdownLinks({ markdown }) }),
+    }),
+};
 
 /**
  * The visible, HTML-formatted message (Pushover `html=1` allows only
@@ -52,7 +60,7 @@ function buildMessageHtml({
   ].join(" · ")}</i>`;
 
   const bodyPlain = rich.body
-    ? markdownToPlainText(stripUnsafeMarkdownLinks({ markdown: rich.body }))
+    ? markdownToPlainText({ markdown: stripUnsafeMarkdownLinks({ markdown: rich.body }) })
     : "";
 
   const assemble = ({

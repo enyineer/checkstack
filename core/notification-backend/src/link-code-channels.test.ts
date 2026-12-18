@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { confirmedLinkCodeChannels } from "./link-code-channels";
+import {
+  confirmedLinkCodeChannels,
+  createLinkCodeChannelProvider,
+} from "./link-code-channels";
 
 const smtp = {
   qualifiedId: "smtp.email",
@@ -37,6 +40,8 @@ describe("confirmedLinkCodeChannels", () => {
       {
         id: "email:smtp.email",
         kind: "email",
+        // The channel is only the verified address: auth drops it without one.
+        requiresVerifiedEmail: true,
         label: "Email",
         strategyQualifiedId: "smtp.email",
         contact: "jane@acme.com",
@@ -152,5 +157,80 @@ describe("confirmedLinkCodeChannels", () => {
         verifiedEmail: "jane@acme.com",
       }),
     ).toEqual([]);
+  });
+});
+
+describe("createLinkCodeChannelProvider (the auth contract)", () => {
+  const strategy = (send: () => Promise<{ success: boolean; error?: string }>) =>
+    ({
+      qualifiedId: "smtp.email",
+      label: "Email",
+      contactResolution: { type: "auth-email" },
+      userConfig: undefined,
+      send,
+    }) as never;
+  const providerFor = ({
+    send,
+    configured = true,
+  }: {
+    send: () => Promise<{ success: boolean; error?: string }>;
+    configured?: boolean;
+  }) =>
+    createLinkCodeChannelProvider({
+      strategies: () => [strategy(send)],
+      strategyService: {
+        getStrategyMeta: async () => ({ enabled: true }),
+        getStrategyConfig: async () => (configured ? {} : undefined),
+        getLayoutConfig: async () => undefined,
+        getUserPreference: async () => undefined,
+      } as never,
+      listIdentities: async () => [],
+      listPersonalContacts: async () => [],
+      getUserName: async () => "Jane",
+      logger: { info() {}, warn() {}, error() {}, debug() {} } as never,
+    });
+  const message = { title: "Code", body: "123 456", action: { label: "Not me", url: "https://x" } };
+
+  it("has a stable id and marks the email channel as backed by the verified address", async () => {
+    const provider = providerFor({ send: async () => ({ success: true }) });
+    expect(provider.id).toBe("notification");
+    expect(
+      await provider.listChannels({ userId: "u", verifiedEmail: "jane@acme.com" }),
+    ).toEqual([
+      {
+        id: "email:smtp.email",
+        kind: "email",
+        label: "Email",
+        requiresVerifiedEmail: true,
+      },
+    ]);
+  });
+
+  it("answers with structured failure codes, never a free-text error", async () => {
+    const base = { userId: "u", verifiedEmail: "jane@acme.com", message };
+    expect(
+      await providerFor({ send: async () => ({ success: true }) }).deliver({
+        ...base,
+        channelId: "email:smtp.email",
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      await providerFor({ send: async () => ({ success: true }) }).deliver({
+        ...base,
+        channelId: "email:nope",
+      }),
+    ).toEqual({ ok: false, code: "unknown-channel" });
+    expect(
+      await providerFor({
+        send: async () => ({ success: false, error: "550 mailbox full" }),
+      }).deliver({ ...base, channelId: "email:smtp.email" }),
+    ).toEqual({ ok: false, code: "delivery-failed", message: "550 mailbox full" });
+    expect(
+      await providerFor({
+        send: async () => {
+          throw new Error("connection reset");
+        },
+      }).deliver({ ...base, channelId: "email:smtp.email" }),
+    ).toMatchObject({ ok: false, code: "delivery-failed" });
   });
 });

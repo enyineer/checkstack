@@ -6,7 +6,7 @@ import {
   chunkIds,
   defineEmbedWidget,
   type WidgetExtensionPoint,
-} from "@checkstack/embed-backend";
+} from "@checkstack/embed-backend-api";
 
 /**
  * The problems-owned embed widgets: "Open problems" on an entity section and on

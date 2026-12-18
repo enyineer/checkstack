@@ -1,5 +1,10 @@
 import { createElement, type ComponentType } from "react";
-import { createSlot, createSlotExtension, type Extension } from "@checkstack/frontend-api";
+import {
+  createSlot,
+  type Extension,
+  type ExtensionScope,
+  type SlotOrdering,
+} from "@checkstack/frontend-api";
 import type { ProblemEvidence, ProblemKey, ProblemKind } from "./kind";
 import type { ProblemDetail } from "./schemas";
 
@@ -14,7 +19,7 @@ export interface ProblemEvidenceContext {
 }
 
 /** Metadata of a {@link ProblemEvidenceSlot} filler: the kind it renders. */
-export interface ProblemEvidenceMetadata {
+export interface ProblemEvidenceMetadata extends SlotOrdering {
   kindId: string;
 }
 
@@ -24,12 +29,15 @@ export interface ProblemEvidenceMetadata {
  * kind and parses the stored evidence first. Kinds without a renderer show
  * their evidence as a table.
  */
-export const ProblemEvidenceSlot = createSlot<ProblemEvidenceContext, ProblemEvidenceMetadata>(
-  "problems.evidence",
-);
+export const ProblemEvidenceSlot = createSlot<
+  ProblemEvidenceContext,
+  ProblemEvidenceMetadata
+>("problems.evidence");
 
 /** Props a kind's evidence renderer receives, typed from the kind. */
-export interface ProblemEvidenceRendererProps<TEvidence extends ProblemEvidence> {
+export interface ProblemEvidenceRendererProps<
+  TEvidence extends ProblemEvidence,
+> {
   evidence: TEvidence;
   moment: ProblemEvidenceMoment;
 }
@@ -41,27 +49,38 @@ export interface ProblemEvidenceRendererProps<TEvidence extends ProblemEvidence>
  * falls back to the table.
  *
  * ```tsx
- * export const queueStuckEvidence = defineProblemEvidenceRenderer(
- *   queueStuckProblem,
- *   ({ evidence }) => <Stat label="Depth" value={evidence.depth} />,
- * );
+ * export const queueStuckEvidence = defineProblemEvidenceRenderer({
+ *   scope: extensionScope(pluginMetadata),
+ *   kind: queueStuckProblem,
+ *   component: ({ evidence }) => <Stat label="Depth" value={evidence.depth} />,
+ * });
  * ```
+ *
+ * The extension id is minted by the scope as
+ * `<contributorPluginId>.problem-evidence.<kindId>`: it is namespaced by the
+ * plugin that contributes the renderer, never by the problems plugin.
  */
 export function defineProblemEvidenceRenderer<
   TKey extends ProblemKey,
   TEvidence extends ProblemEvidence,
->(
-  kind: ProblemKind<TKey, TEvidence>,
-  Renderer: ComponentType<ProblemEvidenceRendererProps<TEvidence>>,
-): Extension<typeof ProblemEvidenceSlot> {
+>({
+  scope,
+  kind,
+  component: Renderer,
+}: {
+  /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+  scope: ExtensionScope;
+  kind: ProblemKind<TKey, TEvidence>;
+  component: ComponentType<ProblemEvidenceRendererProps<TEvidence>>;
+}): Extension<typeof ProblemEvidenceSlot> {
   const Parsed = ({ evidence, moment }: ProblemEvidenceContext) => {
-    const parsed = kind.evidence.safeParse(evidence);
+    const parsed = kind.evidence.safeValidate(evidence);
     if (!parsed.success) return null;
     return createElement(Renderer, { evidence: parsed.data, moment });
   };
   Parsed.displayName = `ProblemEvidence(${kind.kindId})`;
-  return createSlotExtension(ProblemEvidenceSlot, {
-    id: `problems.evidence.${kind.kindId}`,
+  return scope.slot(ProblemEvidenceSlot, {
+    id: `problem-evidence.${kind.kindId}`,
     metadata: { kindId: kind.kindId },
     component: Parsed,
   });
@@ -76,4 +95,6 @@ export interface ProblemActionsContext {
  * Actions in the problem page header, next to Follow (e.g. "Open incident"
  * from incident-frontend). A filler gates itself on its own contract.
  */
-export const ProblemActionsSlot = createSlot<ProblemActionsContext>("problems.detail.actions");
+export const ProblemActionsSlot = createSlot<ProblemActionsContext>(
+  "problems.detail.actions",
+);

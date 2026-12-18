@@ -88,6 +88,7 @@ stale copy otherwise - see [Keep the tooling current](#keep-the-tooling-current)
 |--------|--------|
 | `<dir>` (positional) | The directory (and plugin name) to create. Prompted for when omitted. |
 | `--scope <name>` / `--no-scope` | The npm scope (`acme` for `@acme/widget`), or none. Prompted for when omitted. |
+| `--family <id>` | Start from a plugin family: a working example that contributes to a host extension point (`healthcheck-strategy`, `notification-channel`, `storage-backend`, ...). See [Start from a plugin family](/checkstack/developer-guide/getting-started/plugin-families/). Excludes `--packages` and `--with-backend-api`. |
 | `--packages` | Scaffold three packages instead of one. |
 | `--with-backend-api` | Also scaffold `<name>-backend-api`, the contract other plugins' backends depend on instead of `<name>-backend`. Implies `--packages`. |
 | `--no-git` | Skip `git init`. |

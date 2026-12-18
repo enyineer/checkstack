@@ -162,7 +162,7 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
 
       {phrase && <p className="text-sm text-foreground">{phrase.text}</p>}
 
-      <nav aria-label="System tabs" className="flex flex-wrap gap-2">
+      <nav aria-label="System tabs" data-nav-ok="drawer tab links" className="flex flex-wrap gap-2">
         {tabs.items
           .filter((item) => item.id !== SystemTabIds.overview)
           .map((item) => (

@@ -1,6 +1,6 @@
 import type { EntityEnvelope } from "@checkstack/gitops-common";
 import { extractEntityRefs } from "@checkstack/gitops-common";
-import type { DiscoveredFile } from "../scrapers/types";
+import type { DiscoveredFile } from "@checkstack/gitops-backend-api";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 

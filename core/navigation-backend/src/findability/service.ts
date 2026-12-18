@@ -29,7 +29,7 @@ export function createConfigFindabilitySettingsStore({
 }): FindabilitySettingsStore {
   return {
     get: () => settings.get(findabilitySettings),
-    set: (value) => settings.set(findabilitySettings, value),
+    set: (value) => settings.set({ def: findabilitySettings, value }),
   };
 }
 

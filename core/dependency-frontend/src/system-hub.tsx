@@ -54,7 +54,7 @@ const addDependencyAction = ext.metadata(SystemActionsSlot, {
   id: "system-action.add-dependency",
   metadata: {
     placement: "menu",
-    priority: 8,
+    order: 8,
     group: "manage",
     useAction: useAddDependencyAction,
   },

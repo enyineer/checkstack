@@ -1,10 +1,5 @@
 import { z } from "zod";
-import type {
-  EntityKindDefinition,
-  EntityKindExtensionDefinition,
-  EntityKindRegistry,
-  ReconcileContext,
-} from "@checkstack/gitops-common";
+import { type EntityKindDefinition, type EntityKindExtensionDefinition, type GitOpsKindExtensionPoint, type ReconcileContext } from "@checkstack/gitops-backend-api";
 import {
   CHECKSTACK_API_VERSION,
   entityRefTo,
@@ -16,7 +11,7 @@ import {
 import type {
   HealthCheckRegistry,
   CollectorRegistry,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   AssignmentDefaultsSchema,
   CollectorAssertionsSchema,
@@ -718,7 +713,7 @@ export function registerHealthcheckGitOpsKinds({
   kindRegistry,
   ...deps
 }: HealthcheckGitOpsKindsDeps & {
-  kindRegistry: EntityKindRegistry;
+  kindRegistry: GitOpsKindExtensionPoint;
 }): void {
   kindRegistry.register(buildHealthcheckKind(deps));
   kindRegistry.registerKindExtension(
@@ -735,7 +730,7 @@ export function registerHealthcheckGitOpsDocumentation({
   healthCheckRegistry,
   collectorRegistry,
 }: {
-  kindRegistry: EntityKindRegistry;
+  kindRegistry: GitOpsKindExtensionPoint;
   healthCheckRegistry: HealthCheckRegistry;
   collectorRegistry: CollectorRegistry;
 }): void {

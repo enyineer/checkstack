@@ -16,13 +16,13 @@ import type {
 import {
   formatIncidentReference,
   incidentAccess,
+  incidentHooks,
   incidentResourceTypes,
   incidentRoutes,
   type IncidentHealthOverride,
   type IncidentWithSystems,
 } from "@checkstack/incident-common";
 import * as schema from "./schema";
-import { incidentHooks } from "./hooks";
 import { keepReadableIncidents } from "./system-read-filter";
 
 export const INCIDENT_HUB_SOURCE_ID = "incident";
@@ -257,11 +257,11 @@ export function createIncidentHubContributor({
         }),
       };
     },
-    changeHooks: [
+    changeHooks: Object.values(incidentHooks).map((hook) =>
       systemHubChangeHook({
-        hook: incidentHooks.lifecycleChanged,
+        hook,
         systemIds: (payload) => payload.systemIds,
       }),
-    ],
+    ),
   };
 }

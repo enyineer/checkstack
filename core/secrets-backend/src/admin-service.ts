@@ -1,10 +1,13 @@
 import {
   isInternalSecretName,
   MIN_MASKABLE_LENGTH,
+  type SecretChangeKind,
   type SecretMetadata,
 } from "@checkstack/secrets-common";
-import type { Logger } from "@checkstack/backend-api";
-import type { SecretBackend } from "./secret-backend";
+import type { Logger, OutboxExecutor } from "@checkstack/backend-api";
+import type { SecretBackend } from "@checkstack/secrets-backend-api";
+import { listAllSecretMetadata } from "./list-all";
+import type { SecretsTransaction } from "./policy-store";
 
 /**
  * Cross-plugin secret administration service (exposed via
@@ -35,20 +38,44 @@ export interface SecretAdminService {
  * the stores only exist after `init`.
  */
 export interface SecretWriteLifecycle {
-  afterSet(input: { name: string; created: boolean }): Promise<void>;
-  afterDelete(input: { name: string }): Promise<void>;
+  /**
+   * Run `run` in ONE database transaction: the secret's policy/rotation row
+   * and its `core.resource.*` outbox event are recorded through the same `tx`.
+   */
+  transaction<T>(run: (tx: SecretsTransaction) => Promise<T>): Promise<T>;
+  /** Stamp the rotation record (DB write; runs on `tx`). */
+  afterSet(input: {
+    name: string;
+    created: boolean;
+    tx: SecretsTransaction;
+  }): Promise<void>;
+  /** Drop the secret's policy row (DB write; runs on `tx`). */
+  afterDelete(input: { name: string; tx: SecretsTransaction }): Promise<void>;
+  /** Drop the secret's team grants (cross-plugin RPC; runs AFTER commit). */
+  afterDeleteCommitted(input: { name: string }): Promise<void>;
 }
 
 export function createSecretAdminService({
   getActiveBackend,
   onChanged,
+  recordLifecycle,
   logger,
   getLifecycle,
 }: {
   getActiveBackend: () => Promise<SecretBackend>;
+  /** Announce a committed write on `secrets.secret.changed` (after commit). */
   onChanged: (input: {
     name: string;
-    change: "created" | "rotated" | "deleted";
+    change: SecretChangeKind;
+  }) => Promise<void>;
+  /**
+   * Record the `core.resource.*` lifecycle event THROUGH `tx`, in the same
+   * transaction as the policy-row write.
+   */
+  recordLifecycle: (input: {
+    name: string;
+    change: SecretChangeKind;
+    tx?: OutboxExecutor;
   }) => Promise<void>;
   /**
    * Optional logger so `setSecret` can warn when a value is too short to be
@@ -62,7 +89,7 @@ export function createSecretAdminService({
   return {
     async list() {
       const backend = await getActiveBackend();
-      const all = await backend.list();
+      const all = await listAllSecretMetadata({ backend });
       // Hide platform-internal secrets (registry token, connection creds)
       // from the user-facing list — they aren't user-managed named secrets.
       return all.filter((m) => !isInternalSecretName(m.name));
@@ -70,7 +97,7 @@ export function createSecretAdminService({
 
     async setSecret({ name, value, description, createdBy }) {
       const backend = await getActiveBackend();
-      if (!backend.set) {
+      if (!backend.capabilities.write || !backend.set) {
         throw new Error(
           `Backend "${backend.id}" is read-only; manage secrets in the external store.`,
         );
@@ -85,23 +112,39 @@ export function createSecretAdminService({
           `Secret "${name}" is ${value.length} character(s) long; values shorter than ${MIN_MASKABLE_LENGTH} cannot be auto-redacted from logs or error output. Consider a longer value.`,
         );
       }
-      const existing = await backend.list();
-      const created = !existing.some((m) => m.name === name);
+      const created = (await backend.get({ name })) === undefined;
       await backend.set({ name, value, description, createdBy });
-      await getLifecycle?.()?.afterSet({ name, created });
-      await onChanged({ name, change: created ? "created" : "rotated" });
+      const change: SecretChangeKind = created ? "created" : "rotated";
+      // The value lives in the (possibly external) backend and cannot join a
+      // database transaction. The DB-side record (rotation stamp) and the
+      // outbox event share one transaction.
+      const lifecycle = getLifecycle?.();
+      await (lifecycle
+        ? lifecycle.transaction(async (tx) => {
+            await lifecycle.afterSet({ name, created, tx });
+            await recordLifecycle({ name, change, tx });
+          })
+        : recordLifecycle({ name, change }));
+      await onChanged({ name, change });
       return { created };
     },
 
     async deleteSecret({ name }) {
       const backend = await getActiveBackend();
-      if (!backend.delete) {
+      if (!backend.capabilities.write || !backend.delete) {
         throw new Error(
           `Backend "${backend.id}" is read-only; manage secrets in the external store.`,
         );
       }
       await backend.delete({ name });
-      await getLifecycle?.()?.afterDelete({ name });
+      const lifecycle = getLifecycle?.();
+      await (lifecycle
+        ? lifecycle.transaction(async (tx) => {
+            await lifecycle.afterDelete({ name, tx });
+            await recordLifecycle({ name, change: "deleted", tx });
+          })
+        : recordLifecycle({ name, change: "deleted" }));
+      await lifecycle?.afterDeleteCommitted({ name });
       await onChanged({ name, change: "deleted" });
     },
   };

@@ -167,13 +167,13 @@ export async function pickPage({
   query: string;
   limit: number;
   offset: number;
-  search: (query: string, limit: number) => Promise<Resource[]>;
+  search: (args: { query: string; limit: number }) => Promise<Resource[]>;
   resolveNames: (ids: string[]) => Promise<Map<string, string>>;
 }): Promise<{ items: Resource[]; hasMore: boolean }> {
   let matches: Resource[];
   if (scope.kind === "all") {
     const want = Math.min(offset + limit + 1 + scope.except.size, PICK_FETCH_CAP);
-    const found = await search(query, want);
+    const found = await search({ query, limit: want });
     matches = found.filter((item) => !scope.except.has(item.id)).toSorted(byName);
   } else {
     if (scope.ids.size === 0) return { items: [], hasMore: false };

@@ -11,8 +11,8 @@ Extension points keep dependencies pointing from the specific plugin to the gene
 
 | Layer | Package | Owns |
 | --- | --- | --- |
-| Platform | `@checkstack/triage-backend` | `triageWallViewExtensionPoint`: a provider per wall-link view (`dashboard`). Triage owns the token, expiry, rate limits and the anonymous endpoint, and imports no domain plugin. |
-| Domain | `@checkstack/dashboards-backend` (the contract lives in `@checkstack/dashboards-backend-api`) | `dashboardBlockExtensionPoint`: one `register` call per data source or widget, with its optional `snapshot` reader. Registers the `dashboard` view provider with triage. |
+| Platform | `@checkstack/triage-backend-api` | `triageWallViewExtensionPoint`: a provider per wall-link view (`dashboards.dashboard`). Triage owns the token, expiry, rate limits and the anonymous endpoint, and imports no domain plugin. |
+| Domain | `@checkstack/dashboards-backend` (the contract lives in `@checkstack/dashboards-backend-api`) | `dashboardBlockExtensionPoint`: one `register` call per data source or widget (`kind: "dataSource"` or `"widget"`), with its optional `snapshot` reader. Registers the `dashboard` view provider with triage. |
 | Domain | `healthcheck-backend`, `slo-backend`, `metricstream-backend`, `logstream-backend`, `tracestream-backend` | One reader per data source, registered next to the data source spec. |
 | Domain | `maintenance-backend`, `announcement-backend` | One reader per widget they own (`maintenance.dashboard.upcoming`, `announcement.dashboard.cards`). |
 
@@ -57,14 +57,14 @@ export const mySnapshotReader: DashboardSnapshotReader<MyQuery> = {
 // data source and its wall-screen reader register once.
 env
   .getExtensionPoint(dashboardBlockExtensionPoint)
-  .register({ ...myDataSourceSpec, snapshot: mySnapshotReader });
+  .register({ kind: "dataSource", ...myDataSourceSpec, snapshot: mySnapshotReader });
 ```
 
 The read arguments:
 
 | Argument | Meaning |
 | --- | --- |
-| `query` | The panel query, already parsed with the data source's `querySchema`. |
+| `query` | The panel query, migrated to the data source's current `queryVersion` and parsed with its `querySchema`. |
 | `systemId` | The catalog system the query reads (its own, else the dashboard's). The dashboards plugin has already checked that the creator can read it. |
 | `timeRange` | The dashboard's range resolved at a quantized `now`, so every pod asks for the same window. |
 | `maxDataPoints` | The points a wall panel can use (300). |
@@ -123,10 +123,14 @@ export const myWidgetReader: DashboardWidgetSnapshotReader = {
 };
 
 env.getExtensionPoint(dashboardBlockExtensionPoint).register({
-  widgetId: "my.dashboard.widget",
-  title: "My widget",
-  description: "What the widget shows.",
-  defaultSize: { w: 24, h: 6 },
+  kind: "widget",
+  ...defineDashboardWidgetSpec({
+    pluginMetadata,
+    id: "dashboard.widget", // stored as "my.dashboard.widget"
+    title: "My widget",
+    description: "What the widget shows.",
+    defaultSize: { w: 24, h: 6 },
+  }),
   snapshot: myWidgetReader,
 });
 ```

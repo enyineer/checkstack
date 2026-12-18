@@ -251,30 +251,30 @@ export const teamsProvider: IntegrationProvider<TeamsConnectionConfig> = {
     return [];
   },
 
-  async testConnection(config): Promise<TestConnectionResult> {
+  async testConnection({ config }): Promise<TestConnectionResult> {
     try {
       const parsedConfig = TeamsConnectionSchema.parse(config);
       const tokenResult = await getAppToken(parsedConfig);
       if (!tokenResult.success) {
         return {
-          success: false,
+          ok: false,
           message: `Authentication failed: ${tokenResult.error}`,
         };
       }
       const teamsResult = await fetchTeams(tokenResult.token);
       if (!teamsResult.success) {
         return {
-          success: false,
+          ok: false,
           message: `API access failed: ${teamsResult.error}`,
         };
       }
       return {
-        success: true,
+        ok: true,
         message: `Connected successfully. Found ${teamsResult.teams.length} team(s).`,
       };
     } catch (error) {
       return {
-        success: false,
+        ok: false,
         message: `Validation failed: ${extractErrorMessage(error, "Invalid configuration")}`,
       };
     }

@@ -1,4 +1,4 @@
-import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { createFrontendPlugin, extensionScope } from "@checkstack/frontend-api";
 import {
   pluginMetadata,
   ANNOUNCEMENTS_WIDGET_ID,
@@ -25,7 +25,7 @@ export default createFrontendPlugin({
   routes: [],
   extensions: [
     defineStatusWidgetRenderer({
-      pluginMetadata,
+      scope: extensionScope(pluginMetadata),
       id: ANNOUNCEMENTS_WIDGET_ID,
       dtoSchema: AnnouncementsWidgetDtoSchema,
       component: StatusAnnouncementsWidget,

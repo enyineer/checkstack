@@ -20,4 +20,4 @@ export {
 } from "@checkstack/tracestream-common";
 
 /** The telemetry kind the agent tags forwarded trace batches with. */
-export const TRACESTREAM_TELEMETRY_KIND = "tracestream";
+export const TRACESTREAM_TELEMETRY_KIND = "tracestream.forward";

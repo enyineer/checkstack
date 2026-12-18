@@ -1,21 +1,12 @@
+import { type NotificationStrategy, type NotificationStrategyRegistry, principalKey, type NotificationReadPrincipal, type NotificationAudienceEvent, type NotificationAudienceSink } from "@checkstack/notification-backend-api";
 import { describe, it, expect, mock } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
-import type {
-  AuthUser,
-  Logger,
-  NotificationStrategy,
-  NotificationStrategyRegistry,
-} from "@checkstack/backend-api";
-import { principalKey, type NotificationReadPrincipal } from "./resource-access";
+import type { AuthUser, Logger } from "@checkstack/backend-api";
 import { createNotificationRouter } from "./router";
 import type { NotificationCache } from "./cache";
 import type { AudienceDispatchClaims } from "./audience-dispatch";
 import { AudienceSinkDeliveryError } from "./audience-dispatch";
-import type {
-  NotificationAudienceEvent,
-  NotificationAudienceSink,
-} from "./audience";
 import * as schema from "./schema";
 import { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
@@ -754,12 +745,12 @@ describe("notification router · notifyFollowers (dispatch)", () => {
 function sharedAudienceClaims(): AudienceDispatchClaims {
   const seen = new Set<string>();
   const keyOf = ({
-    resourceType,
+    sinkId,
     idempotencyKey,
   }: {
-    resourceType: string;
+    sinkId: string;
     idempotencyKey: string;
-  }) => `${resourceType}|${idempotencyKey}`;
+  }) => `${sinkId}|${idempotencyKey}`;
   return {
     claim: async (args) => {
       const key = keyOf(args);
@@ -784,14 +775,16 @@ describe("notification router · notifyFollowers (audience sink retry)", () => {
     let flakyDown = true;
     const sinks: NotificationAudienceSink[] = [
       {
+        id: "test.system-sink",
         resourceType: SYSTEM_TARGET,
-        deliver: async (event) => {
+        deliver: async ({ event }) => {
           deliveredEvents.push(event);
         },
       },
       {
+        id: "test.group-sink",
         resourceType: GROUP_TARGET,
-        deliver: async (event) => {
+        deliver: async ({ event }) => {
           if (flakyDown) throw new Error("smtp down");
           flakyEvents.push(event);
         },
@@ -851,8 +844,8 @@ describe("notification router · notifyFollowers (audience sink retry)", () => {
     }
     expect(caught).toBeInstanceOf(AudienceSinkDeliveryError);
     const error = caught as AudienceSinkDeliveryError;
-    expect(error.failedResourceTypes).toEqual([GROUP_TARGET]);
-    expect(error.message).toContain(GROUP_TARGET);
+    expect(error.failedSinkIds).toEqual(["test.group-sink"]);
+    expect(error.message).toContain("test.group-sink");
     // The delivered sink got the event; the failed one did not.
     expect(scenario.deliveredEvents).toHaveLength(1);
     expect(scenario.flakyEvents).toHaveLength(0);
@@ -1192,7 +1185,7 @@ function makeStrategyRegistry(
 
   return {
     getStrategies: mock(() => fullStrategies),
-    getStrategy: mock((id: string) =>
+    getStrategy: mock(({ qualifiedId: id }: { qualifiedId: string }) =>
       fullStrategies.find((s) => s.qualifiedId === id),
     ),
     register: mock(),

@@ -14,7 +14,6 @@ import { MaintenanceApi, maintenanceRoutes } from "@checkstack/maintenance-commo
 import { ProblemsApi } from "@checkstack/problems-common";
 import { useHomeScopeSystemIds } from "@checkstack/triage-common";
 import {
-  CollapsedSectionRow,
   SectionCard,
   SectionCardAction,
   SectionCardBlock,
@@ -80,7 +79,7 @@ const speaks = (read: GatedRead<unknown>): boolean =>
  */
 export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
   collapsed,
-  expand,
+  setCollapsed,
 }) => {
   const sloClient = usePluginClient(SloApi);
   const problemsClient = usePluginClient(ProblemsApi);
@@ -163,26 +162,21 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
     parts.some((read) => read.state === "error");
   if (!parts.some((read) => speaks(read)) || !anythingToSay) return null;
 
-  if (collapsed) {
-    const summary = reliabilitySummary({
-      atRisk: sloView?.atRisk ?? 0,
-      sloTotal: sloView?.total ?? 0,
-      recurring: recurringTotal,
-      maintenance: nextWindows.length,
-    });
-    return (
-      <CollapsedSectionRow
-        title={TITLE}
-        summary={summary || (showCreate ? "No SLOs yet" : "Some parts could not load")}
-        onExpand={expand}
-      />
-    );
-  }
+  const summary = reliabilitySummary({
+    atRisk: sloView?.atRisk ?? 0,
+    sloTotal: sloView?.total ?? 0,
+    recurring: recurringTotal,
+    maintenance: nextWindows.length,
+  });
 
   return (
     <SectionCard
       title={TITLE}
       data-testid="home-reliability"
+      collapsible
+      collapsed={collapsed}
+      onCollapsedChange={setCollapsed}
+      summary={summary || (showCreate ? "No SLOs yet" : "Some parts could not load")}
       meta={`SLOs now, recurring problems over ${RECURRING_WINDOW_DAYS}d`}
     >
       {slos.state === "error" && (

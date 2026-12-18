@@ -1,0 +1,451 @@
+import { createHash } from "node:crypto";
+import type { CachedScope } from "@checkstack/cache-utils";
+import {
+  matchingPronunciations,
+  type PronunciationOverride,
+  type SynthesizeArgs,
+  DEFAULT_AUDIO_FORMAT,
+  supportsLocale,
+  type AudioFormat,
+  type TtsEngine,
+  type TtsResult,
+  type TtsSynthesizer,
+} from "@checkstack/voice-backend-api";
+import { chunkText } from "./tts/chunker";
+import { ttsClipKey, type ClipStore } from "./tts/clip-store";
+import { normalizeSpokenText } from "./tts/text-normalize";
+
+/** A voice the engine does not list never reaches it. */
+const assertVoice = ({
+  engine,
+  voice,
+}: {
+  engine: TtsEngine;
+  voice: string | undefined;
+}) => {
+  if (voice === undefined || engine.voices === undefined) return;
+  if (!engine.voices.some((declared) => declared.id === voice)) {
+    throw new Error(`The engine "${engine.id}" has no voice "${voice}".`);
+  }
+};
+const CACHE_TTL_MS = 24 * 3_600_000;
+
+interface CachedAudio {
+  audio: string;
+  format: AudioFormat;
+  durationMs: number;
+}
+
+export type TtsStatus =
+  | { available: true; engineId: string }
+  | { available: false; engineId: string | null; reason: string };
+
+export const NO_ENGINE_REASON = "No text-to-speech engine is registered.";
+
+/** Stable cache key of one prompt: engine, locale, voice and text hashed together. */
+export function ttsCacheKey({
+  engineId,
+  text,
+  locale,
+  voice,
+  pronunciations,
+}: SynthesizeArgs & { engineId: string }): string {
+  const hash = createHash("sha256")
+    .update(
+      JSON.stringify(
+        pronunciations && pronunciations.length > 0
+          ? [engineId, locale, voice ?? "", text, pronunciations]
+          : [engineId, locale, voice ?? "", text],
+      ),
+    )
+    .digest("hex");
+  return `tts:${hash}`;
+}
+
+/** The text of a prompt that a call fills in later (`{{variable}}`): not known when a flow is saved. */
+const hasPlaceholder = ({ text }: { text: string }) => text.includes("{{");
+
+/** Joins the pieces of a chunked prompt into one result (all pieces share the 8 kHz format). */
+export function concatResults({
+  pieces,
+}: {
+  pieces: readonly TtsResult[];
+}): TtsResult {
+  const size = pieces.reduce((sum, piece) => sum + piece.audio.byteLength, 0);
+  const audio = new Uint8Array(size);
+  let offset = 0;
+  for (const piece of pieces) {
+    audio.set(piece.audio, offset);
+    offset += piece.audio.byteLength;
+  }
+  return {
+    audio,
+    format: pieces[0]?.format ?? "pcm_s16le_8k",
+    durationMs: pieces.reduce((sum, piece) => sum + piece.durationMs, 0),
+  };
+}
+
+const toCached = ({ result }: { result: TtsResult }): CachedAudio => ({
+  audio: Buffer.from(result.audio).toString("base64"),
+  format: result.format,
+  durationMs: result.durationMs,
+});
+const fromCached = ({ stored }: { stored: CachedAudio }): TtsResult => ({
+  audio: new Uint8Array(Buffer.from(stored.audio, "base64")),
+  format: stored.format,
+  durationMs: stored.durationMs,
+});
+
+export interface TtsService extends TtsSynthesizer {
+  status(): Promise<TtsStatus>;
+  /** Speak with the engine of ONE library entry (a preview of an installed voice), whatever the default is. */
+  synthesizeWith(
+    args: SynthesizeArgs & { entryId: string },
+  ): Promise<TtsResult>;
+  /** The id (qualified) of the engine that speaks for a library entry, or undefined when none is registered. */
+  engineIdOfEntry(args: { entryId: string }): string | undefined;
+  /**
+   * Synthesize the fixed texts of a call flow ahead of time and pin their
+   * clips to `owner`, so a call only synthesizes what it fills in. A text that
+   * contains a `{{variable}}` is rendered only as far as its chunks are fixed.
+   * Does nothing for an engine that answers whole prompts quickly.
+   */
+  prerender(args: {
+    owner: string;
+    texts: ReadonlyArray<{ text: string; locale: string }>;
+  }): Promise<{
+    chunks: number;
+    synthesized: number;
+    skipped: boolean;
+  }>;
+}
+
+/**
+ * Text to speech over the registered engines. The highest-priority AVAILABLE
+ * engine speaks.
+ *
+ * - A fast engine (a small local program, a remote server) speaks a whole prompt and
+ *   the audio is cached in the shared platform cache, so a prompt synthesized
+ *   on one pod is reused by all of them.
+ * - A model engine (`chunked`: a neural model) speaks in chunks of a few words:
+ *   the first chunk is heard while the next is computed, and every chunk is
+ *   cached in the shared storage under (engine, voice, normalized text), so a
+ *   fixed prompt is synthesized once for the whole cluster.
+ */
+export function createTtsService({
+  engines,
+  cache,
+  preferred = async () => {},
+  voiceFor = async () => {},
+  pronunciations = async () => [],
+  clips,
+}: {
+  engines: () => readonly TtsEngine[];
+  cache: Pick<CachedScope, "wrap">;
+  /** The library ENTRY id the administrator chose for a locale (library default); its engine is tried first. */
+  preferred?: (args: { locale: string }) => Promise<string | undefined>;
+  /** The voice the administrator chose for a library entry, when the call names none. */
+  voiceFor?: (args: { entryId: string }) => Promise<string | undefined>;
+  /** The administrator's own pronunciations (part of the clip key, so a change re-renders). */
+  pronunciations?: () => Promise<readonly PronunciationOverride[]>;
+  /** The shared clip storage; without it (or while it is unconfigured) chunks use the shared cache. */
+  clips?: ClipStore;
+}): TtsService {
+  /** The engines in the order they are tried: those that speak the language first, the chosen entry's engine before the rest. */
+  const ranked = async ({ locale }: { locale: string }) => {
+    const byPriority = engines().toSorted(
+      (a, b) => (b.priority ?? 0) - (a.priority ?? 0),
+    );
+    const speaking = byPriority.filter((engine) =>
+      supportsLocale({ declared: engine.locales, locale }),
+    );
+    const others = byPriority.filter((engine) => !speaking.includes(engine));
+    const chosen = await preferred({ locale }).catch(() => {});
+    const first =
+      chosen === undefined
+        ? undefined
+        : speaking.find((engine) => engine.libraryEntryId === chosen);
+    return first
+      ? [first, ...speaking.filter((engine) => engine !== first), ...others]
+      : [...speaking, ...others];
+  };
+
+  const voiceOf = async ({ engine }: { engine: TtsEngine }) =>
+    engine.libraryEntryId === undefined
+      ? undefined
+      : voiceFor({ entryId: engine.libraryEntryId });
+
+  /** What an engine returns must be a format it declared (the platform plays no other). */
+  const assertFormat = ({
+    engine,
+    result,
+  }: {
+    engine: TtsEngine;
+    result: TtsResult;
+  }): TtsResult => {
+    const declared = engine.outputFormats ?? [DEFAULT_AUDIO_FORMAT];
+    if (!declared.includes(result.format)) {
+      throw new Error(
+        `The engine "${engine.id}" returned "${result.format}" audio, which it does not declare.`,
+      );
+    }
+    return result;
+  };
+
+  async function pick({ locale = "en" }: { locale?: string } = {}): Promise<
+    | { engine: TtsEngine }
+    | { engine: undefined; reason: string; engineId: string | null }
+  > {
+    const list = await ranked({ locale });
+    if (list.length === 0)
+      return { engine: undefined, reason: NO_ENGINE_REASON, engineId: null };
+    let first: { id: string; reason: string } | undefined;
+    for (const engine of list) {
+      const check = await engine.checkAvailable();
+      if (check.available) return { engine };
+      first ??= { id: engine.id, reason: check.reason };
+    }
+    return { engine: undefined, reason: first!.reason, engineId: first!.id };
+  }
+
+  const inflight = new Map<string, Promise<TtsResult>>();
+
+  /** One chunk of a chunked engine: the shared clip, else synthesized (once per pod at a time) and stored. */
+  async function chunkAudio({
+    engine,
+    chunk,
+    locale,
+    voice,
+    overrides,
+  }: {
+    engine: TtsEngine;
+    chunk: string;
+    locale: string;
+    voice: string | undefined;
+    overrides: readonly PronunciationOverride[];
+  }): Promise<{ key: string; result: TtsResult; synthesized: boolean }> {
+    // Only the pronunciations that occur in the chunk: changing another word re-renders nothing.
+    const matched = matchingPronunciations({
+      text: chunk,
+      pronunciations: [...(engine.pronunciations ?? []), ...overrides],
+    });
+    const key = ttsClipKey({
+      engineId: engine.id,
+      voice: voice ?? "",
+      locale,
+      normalizedText:
+        matched.length > 0 ? `${chunk}\n${JSON.stringify(matched)}` : chunk,
+    });
+    const useClips =
+      clips !== undefined && (await clips.ready().catch(() => false));
+    if (useClips) {
+      const hit = await clips.get({ key }).catch(() => {});
+      if (hit) return { key, result: hit, synthesized: false };
+    }
+    let synthesized = false;
+    const compute = async (): Promise<TtsResult> => {
+      synthesized = true;
+      return assertFormat({
+        engine,
+        result: await engine.synthesize({
+          text: chunk,
+          locale,
+          voice,
+          ...(matched.length > 0 ? { pronunciations: matched } : {}),
+        }),
+      });
+    };
+    if (useClips) {
+      let pending = inflight.get(key);
+      if (!pending) {
+        pending = compute().then(async (result) => {
+          await clips
+            .put({ key, result, engineId: engine.id, voice: voice ?? "" })
+            .catch(() => {});
+          return result;
+        });
+        inflight.set(key, pending);
+        void pending.then(
+          () => inflight.delete(key),
+          () => inflight.delete(key),
+        );
+      }
+      const result = await pending;
+      return { key, result, synthesized };
+    }
+    const stored = await cache.wrap<CachedAudio>({
+      key,
+      loader: async () => toCached({ result: await compute() }),
+      ttlMs: CACHE_TTL_MS,
+    });
+    return { key, result: fromCached({ stored }), synthesized };
+  }
+
+  async function* chunked({
+    engine,
+    args,
+  }: {
+    engine: TtsEngine;
+    args: SynthesizeArgs;
+  }): AsyncGenerator<TtsResult, void, undefined> {
+    const voice = args.voice ?? (await voiceOf({ engine }));
+    assertVoice({ engine, voice });
+    const overrides = await pronunciations();
+    const chunks = chunkText({
+      text: normalizeSpokenText({ text: args.text }),
+    });
+    const start = (index: number) => {
+      const promise = chunkAudio({
+        engine,
+        chunk: chunks[index]!,
+        locale: args.locale,
+        voice,
+        overrides,
+      });
+      promise.catch(() => {});
+      return promise;
+    };
+    let next: Promise<{ result: TtsResult }> | undefined =
+      chunks.length > 0 ? start(0) : undefined;
+    for (let index = 0; index < chunks.length; index++) {
+      const current = next!;
+      // The next chunk is computed while this one is played.
+      next = index + 1 < chunks.length ? start(index + 1) : undefined;
+      const { result } = await current;
+      yield result;
+    }
+  }
+
+  async function* stream({
+    engine,
+    args,
+  }: {
+    engine: TtsEngine;
+    args: SynthesizeArgs;
+  }): AsyncGenerator<TtsResult, void, undefined> {
+    if (engine.chunked) {
+      yield* chunked({ engine, args });
+      return;
+    }
+    assertVoice({ engine, voice: args.voice });
+    const text = normalizeSpokenText({ text: args.text });
+    const matched = matchingPronunciations({
+      text,
+      pronunciations: [
+        ...(engine.pronunciations ?? []),
+        ...(await pronunciations()),
+      ],
+    });
+    const spoken = {
+      ...args,
+      text,
+      ...(matched.length > 0 ? { pronunciations: matched } : {}),
+    };
+    const stored = await cache.wrap<CachedAudio>({
+      key: ttsCacheKey({ ...spoken, engineId: engine.id }),
+      loader: async () =>
+        toCached({
+          result: assertFormat({
+            engine,
+            result: await engine.synthesize(spoken),
+          }),
+        }),
+      ttlMs: CACHE_TTL_MS,
+    });
+    yield fromCached({ stored });
+  }
+
+  async function whole({
+    engine,
+    args,
+  }: {
+    engine: TtsEngine;
+    args: SynthesizeArgs;
+  }): Promise<TtsResult> {
+    const pieces: TtsResult[] = [];
+    for await (const piece of stream({ engine, args })) pieces.push(piece);
+    return pieces.length === 1 ? pieces[0]! : concatResults({ pieces });
+  }
+
+  return {
+    async status() {
+      const chosen = await pick();
+      return chosen.engine
+        ? { available: true, engineId: chosen.engine.id }
+        : {
+            available: false,
+            engineId: chosen.engineId,
+            reason: chosen.reason,
+          };
+    },
+    async synthesize(args): Promise<TtsResult> {
+      const chosen = await pick({ locale: args.locale });
+      if (!chosen.engine) throw new Error(chosen.reason);
+      return whole({ engine: chosen.engine, args });
+    },
+    async *synthesizeStream(args) {
+      const chosen = await pick({ locale: args.locale });
+      if (!chosen.engine) throw new Error(chosen.reason);
+      yield* stream({ engine: chosen.engine, args });
+    },
+    engineIdOfEntry: ({ entryId }) =>
+      engines().find((candidate) => candidate.libraryEntryId === entryId)?.id,
+    async synthesizeWith({ entryId, ...args }) {
+      const engine = engines().find(
+        (candidate) => candidate.libraryEntryId === entryId,
+      );
+      if (!engine)
+        throw new Error(
+          `No text-to-speech engine is registered for "${entryId}".`,
+        );
+      const check = await engine.checkAvailable();
+      if (!check.available) throw new Error(check.reason);
+      return whole({ engine, args });
+    },
+    async prerender({ owner, texts }) {
+      if (clips === undefined || !(await clips.ready().catch(() => false))) {
+        return { chunks: 0, synthesized: 0, skipped: true };
+      }
+      const overrides = await pronunciations();
+      const keys = new Set<string>();
+      let synthesized = 0;
+      let skipped = false;
+      // Fixed chunks per (locale, chunk): a chunk shared by several prompts is rendered once.
+      const fixed = new Map<string, { locale: string; chunk: string }>();
+      for (const { text, locale } of texts) {
+        for (const chunk of chunkText({
+          text: normalizeSpokenText({ text }),
+        })) {
+          if (!hasPlaceholder({ text: chunk }))
+            fixed.set(`${locale}\u0000${chunk}`, { locale, chunk });
+        }
+      }
+      for (const { locale, chunk } of fixed.values()) {
+        const chosen = await pick({ locale });
+        if (!chosen.engine) throw new Error(chosen.reason);
+        // A fast engine needs no prepared clips (it speaks a whole prompt at once).
+        if (!chosen.engine.chunked) {
+          skipped = true;
+          continue;
+        }
+        const voice = await voiceOf({ engine: chosen.engine });
+        const clip = await chunkAudio({
+          engine: chosen.engine,
+          chunk,
+          locale,
+          voice,
+          overrides,
+        });
+        keys.add(clip.key);
+        if (clip.synthesized) synthesized += 1;
+      }
+      if (!skipped || keys.size > 0)
+        await clips.pin({ owner, keys: [...keys] });
+      return {
+        chunks: keys.size,
+        synthesized,
+        skipped: skipped && keys.size === 0,
+      };
+    },
+  };
+}

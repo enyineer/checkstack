@@ -1,3 +1,4 @@
+import { hostServices } from "@checkstack/backend-api/host";
 import { describe, expect, it, mock } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
@@ -39,18 +40,18 @@ async function install({ engines }: { engines?: string }) {
   const broadcastInstallation = mock(async () => {});
   const record = mock(async () => {});
   const registry = new ServiceRegistry();
-  registry.register(coreServices.pluginInstallerRegistry, {
+  registry.register(hostServices.pluginInstallerRegistry, {
     fetchTarball: async () => ({
       tarball: new Uint8Array(),
       packageJson: packageJson({ engines }),
     }),
   } as never);
-  registry.register(coreServices.pluginArtifactStore, { store } as never);
+  registry.register(hostServices.pluginArtifactStore, { store } as never);
 
   const result = await installOriginator({
     source: { type: "npm", packageName: "@acme/widget-backend" },
     pluginManager: { broadcastInstallation } as never,
-    db: { insert } as never,
+    db: { insert, select: () => ({ from: async () => [] }) } as never,
     registry,
     workspaceRoot: dir,
     runtimeDir: dir,

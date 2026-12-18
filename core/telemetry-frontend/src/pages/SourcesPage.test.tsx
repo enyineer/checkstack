@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { Route, Routes, useLocation } from "react-router";
 import { fireEvent } from "@testing-library/react";
 import {
+  adminPersona,
   cleanup,
+  expectNoDuplicateActions,
   mockApi,
   renderPlugin,
   teamPersona,
@@ -47,6 +49,35 @@ describe("Settings > Telemetry sources: no false all-clear", () => {
       ],
     });
     expect(await view.findByText("Ingest telemetry from anywhere")).toBeTruthy();
+  });
+
+  it("offers Add source once while the list is empty", async () => {
+    const view = await renderPlugin({
+      ui: <SourcesPage />,
+      as: adminPersona(),
+      apis: [
+        mockApi(TelemetryApi, {
+          listSources: async () => ({ sources: [] }),
+          listSourceTypes: async () => ({
+            sourceTypes: [
+              {
+                id: "p.t",
+                ownerPluginId: "p",
+                displayName: "Type",
+                description: "A type",
+                signals: ["logs"],
+                modes: ["push"],
+                configSchema: {},
+                supportsSatellite: false,
+              },
+            ],
+          }),
+        }),
+      ],
+    });
+    await view.findByText("Ingest telemetry from anywhere");
+    expect(view.getAllByRole("button", { name: /Add source/ })).toHaveLength(1);
+    expectNoDuplicateActions(view.container);
   });
 
   it("words an empty team-filtered list as what the caller can see", async () => {

@@ -20,7 +20,7 @@ import { Versioned } from "@checkstack/backend-api";
  */
 
 import { z } from "zod";
-import { defineTelemetrySourceType } from "@checkstack/telemetry-backend";
+import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 import { TRACESTREAM_TOKEN_PREFIX } from "@checkstack/tracestream-common";
 
 /**

@@ -7,6 +7,7 @@ import {
   type SettingsPageView,
 } from "@checkstack/frontend-api";
 import { SettingsPageLayout } from "./SettingsPageLayout";
+import { EmptyState } from "./EmptyState";
 
 /**
  * Inside the settings shell the descriptor's title and description win, so a
@@ -56,28 +57,66 @@ describe("SettingsPageLayout title", () => {
   });
 });
 
-describe("SettingsPageLayout header actions", () => {
-  function renderActions({ emptyStateOwnsActions }: { emptyStateOwnsActions?: boolean }) {
+describe("SettingsPageLayout create action", () => {
+  function renderCreate({ empty }: { empty: boolean }) {
     return render(
       <MemoryRouter>
         <SettingsPageLayout
           title="Satellites"
-          actions={<button type="button">Create satellite</button>}
-          emptyStateOwnsActions={emptyStateOwnsActions}
+          actions={<button type="button">Follow</button>}
+          createAction={<button type="button">Create satellite</button>}
         >
-          <p>body</p>
+          {empty ? (
+            <EmptyState
+              title="No satellites"
+              ownsCreateAction
+              actions={<button type="button">Create satellite</button>}
+            />
+          ) : (
+            <p>rows</p>
+          )}
         </SettingsPageLayout>
       </MemoryRouter>,
     );
   }
 
-  it("renders the header actions by default", () => {
-    const { getAllByRole } = renderActions({});
+  it("renders the create action in the header beside the other actions", () => {
+    const { getAllByRole, getByRole } = renderCreate({ empty: false });
     expect(getAllByRole("button", { name: "Create satellite" })).toHaveLength(1);
+    expect(getByRole("button", { name: "Follow" })).toBeTruthy();
   });
 
-  it("hides the header actions while the empty state owns the call to action", () => {
-    const { queryByRole } = renderActions({ emptyStateOwnsActions: true });
-    expect(queryByRole("button", { name: "Create satellite" })).toBeNull();
+  it("offers the create action once while an empty state owns it", () => {
+    const { getAllByRole, getByRole } = renderCreate({ empty: true });
+    expect(getAllByRole("button", { name: "Create satellite" })).toHaveLength(1);
+    // Non-create header actions are untouched.
+    expect(getByRole("button", { name: "Follow" })).toBeTruthy();
+  });
+});
+
+describe("SettingsPageLayout section tabs", () => {
+  const tabsView = (overrides: Partial<SettingsPageView> = {}): SettingsPageView =>
+    view({
+      pageId: "access",
+      title: "Teams and access",
+      layout: "tabs",
+      sections: [
+        { id: "teams", label: "Teams", description: "", href: "/settings/access/teams" },
+        { id: "roles", label: "Roles", description: "", href: "/settings/access/roles" },
+      ],
+      activeSectionId: "teams",
+      ...overrides,
+    });
+
+  it("renders the section tabs on the page itself", () => {
+    const { queryByRole } = renderLayout({ pageView: tabsView() });
+    expect(queryByRole("tablist")).not.toBeNull();
+  });
+
+  it("omits the tab strip on a sub-route such as the role editor", () => {
+    const { queryByRole } = renderLayout({
+      pageView: tabsView({ subRoute: true, activeSectionId: undefined }),
+    });
+    expect(queryByRole("tablist")).toBeNull();
   });
 });

@@ -3,7 +3,7 @@ import {
   type TransportClient,
 } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
-import type { TransportTimings } from "@checkstack/backend-api";
+import type { TransportTimings } from "@checkstack/healthcheck-backend-api";
 
 /**
  * HTTP request configuration.

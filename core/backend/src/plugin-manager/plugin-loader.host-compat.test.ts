@@ -10,6 +10,7 @@ import {
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { hostServices } from "@checkstack/backend-api/host";
 import {
   coreServices,
   createBackendPlugin,
@@ -113,7 +114,7 @@ function pluginWithMigrations({
   const plugin = createBackendPlugin({
     metadata: { pluginId },
     register(env) {
-      if (provides) env.registerService(provides, { hello: () => pluginId });
+      if (provides) env.registerService({ ref: provides, impl: { hello: () => pluginId } });
       env.registerInit({
         deps,
         init: async () => {
@@ -183,7 +184,7 @@ async function boot({
   const registry = new ServiceRegistry();
   registry.register(coreServices.logger, createMockLogger());
   registry.register(coreServices.queueManager, createMockQueueManager());
-  registry.register(coreServices.eventBus, createMockEventBus() as never);
+  registry.register(hostServices.eventBus, createMockEventBus() as never);
   registry.register(coreServices.rpcClient, { forPlugin: () => ({}) } as never);
   const skipped: IncompatiblePlugin[] = [];
   await loadPlugins({
@@ -196,6 +197,7 @@ async function boot({
       registeredAccessRules: [],
       getAllAccessRules: () => [],
       registerContractAccessRules: () => {},
+      registerReadinessCheck: () => {},
       registeredCapabilities: [],
       shutdownHooks: new Map(),
       getAllCapabilities: () => [],

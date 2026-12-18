@@ -18,6 +18,10 @@ import {
 } from "@checkstack/frontend-api";
 import { publicSlugFromPath } from "./public-path";
 import {
+  publicEventDetailFromPath,
+  type BuildDetailHref,
+} from "@checkstack/status-page-common";
+import {
   LoadingSpinner,
   PerformanceProvider,
   ThemeProvider,
@@ -26,10 +30,8 @@ import {
 } from "@checkstack/ui";
 import {
   PublicStatusPageView,
-  PublicIncidentDetailView,
-  PublicMaintenanceDetailView,
+  PublicEventDetailHost,
   RendererRemotesProvider,
-  type BuildDetailHref,
 } from "@checkstack/status-page-frontend";
 import { ConsoleLoggerApi } from "./apis/logger-api";
 import { CoreFetchApi } from "./apis/fetch-api";
@@ -63,63 +65,24 @@ function FullScreen({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * The trailing `/incident/:id` or `/maintenance/:id` of the current path,
- * regardless of any leading public prefix (`/statuspage/view/:slug` on the admin
- * origin, or bare `/` on a custom domain). Drives the MemoryRouter's initial
- * entry so a deep-linked / full-navigation detail URL renders the right page.
+ * Route element for a public detail page (`/:kind/:id`). Which kinds exist is
+ * not known here: every kind is a page the owning plugin contributed through
+ * `PublicEventDetailSlot` from its lean public remote.
  */
-function eventDetailFromPath(
-  pathname: string,
-): { kind: "incident" | "maintenance"; id: string } | null {
-  const match = pathname.match(/\/(incident|maintenance)\/([^/]+)\/?$/);
-  if (!match) return null;
-  const kind = match[1] === "maintenance" ? "maintenance" : "incident";
-  return { kind, id: decodeURIComponent(match[2] ?? "") };
-}
-
-/**
- * The in-memory router path of a public detail page (`/<kind>/:id`). These
- * are paths of the public status page's own MemoryRouter, not app routes.
- */
-function detailRoutePath({
-  kind,
-}: {
-  kind: "incident" | "maintenance";
-}): string {
-  return `/${kind}/:id`;
-}
-
-/** Route element for the incident detail page (reads `:id` from the router). */
-const IncidentRoute: React.FC<{
+const EventDetailRoute: React.FC<{
   slug: string;
   backHref: string;
   buildDetailHref: BuildDetailHref;
 }> = ({ slug, backHref, buildDetailHref }) => {
-  const { id = "" } = useParams();
+  const { kind = "", id = "" } = useParams();
   return (
-    <PublicIncidentDetailView
+    <PublicEventDetailHost
       slug={slug}
+      kind={kind}
       id={id}
       backHref={backHref}
       // On a custom domain the detail pages live at the host ROOT, so `#`
       // mentions must use this host's real paths, not the admin origin's.
-      buildDetailHref={buildDetailHref}
-    />
-  );
-};
-
-/** Route element for the maintenance detail page. */
-const MaintenanceRoute: React.FC<{
-  slug: string;
-  backHref: string;
-  buildDetailHref: BuildDetailHref;
-}> = ({ slug, backHref, buildDetailHref }) => {
-  const { id = "" } = useParams();
-  return (
-    <PublicMaintenanceDetailView
-      slug={slug}
-      id={id}
-      backHref={backHref}
       buildDetailHref={buildDetailHref}
     />
   );
@@ -211,7 +174,9 @@ function PublicRoot() {
     `${realBase}/${kind}/${id}`;
   const backHref = realBase || "/";
 
-  const detail = eventDetailFromPath(globalThis.location?.pathname ?? "");
+  const detail = publicEventDetailFromPath({
+    pathname: globalThis.location?.pathname ?? "",
+  });
   const initialEntry = detail ? `/${detail.kind}/${detail.id}` : "/";
 
   return (
@@ -226,7 +191,7 @@ function PublicRoot() {
               {/* Lets the page load third-party widget renderer remotes on
                   demand (built-in widgets need none). */}
               <RendererRemotesProvider value={loadRendererRemotes}>
-                {/* Minimal in-memory router: the status view + the two detail
+                {/* Minimal in-memory router: the status view + the generic detail
                     pages. Seeded from the current path so a deep link renders
                     correctly; navigation between them is full-page. */}
                 {/* No plugin replaces the placeholder AccessApi here; the
@@ -236,19 +201,9 @@ function PublicRoot() {
                 <MemoryRouter initialEntries={[initialEntry]}>
                   <Routes>
                     <Route
-                      path={detailRoutePath({ kind: "incident" })}
+                      path="/:kind/:id"
                       element={
-                        <IncidentRoute
-                          slug={slug}
-                          backHref={backHref}
-                          buildDetailHref={buildDetailHref}
-                        />
-                      }
-                    />
-                    <Route
-                      path={detailRoutePath({ kind: "maintenance" })}
-                      element={
-                        <MaintenanceRoute
+                        <EventDetailRoute
                           slug={slug}
                           backHref={backHref}
                           buildDetailHref={buildDetailHref}

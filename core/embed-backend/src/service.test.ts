@@ -13,9 +13,11 @@ import {
   widgetApplies,
 } from "./service";
 import {
-  createWidgetRegistry,
   defineEmbedWidget,
   type EmbedWidgetRegistration,
+} from "@checkstack/embed-backend-api";
+import {
+  createWidgetRegistry,
   type RegisteredWidget,
 } from "./widget-registry";
 
@@ -27,7 +29,7 @@ const health = defineEmbedWidget({
   title: "Health",
   appliesTo: { entityKinds: ["component"] },
   dataSource: {
-    procedure: "healthcheck.getBulkSystemHealthStatus",
+    procedure: "demo.getBulkSystemHealthStatus",
     inputMapping: { systemIds: "systemIds" },
   },
   layout: { version: 1, root: { type: "statusDot", tone: "success" } },
@@ -42,7 +44,7 @@ const problems = defineEmbedWidget({
   surface: "entity-section",
   title: "Open problems",
   appliesTo: { entityKinds: ["component"] },
-  dataSource: { procedure: "problems.listProblems", inputMapping: { systemIds: "systemIds" } },
+  dataSource: { procedure: "demo.listProblems", inputMapping: { systemIds: "systemIds" } },
   layout: { version: 1, root: { type: "list", items: { path: "problems" } } },
   dtoSchema: z.object({ problems: z.array(z.string()) }),
   async resolve() {
@@ -55,7 +57,7 @@ const homeWidget = defineEmbedWidget({
   surface: "home",
   title: "Home thing",
   appliesTo: {},
-  dataSource: { procedure: "catalog.listSystems", inputMapping: {} },
+  dataSource: { procedure: "demo.listSystems", inputMapping: {} },
   layout: { version: 1, root: { type: "text", markdown: "hi" } },
   dtoSchema: z.object({ ok: z.boolean() }),
   async resolve() {
@@ -65,7 +67,7 @@ const homeWidget = defineEmbedWidget({
 
 function registryWith(...registrations: EmbedWidgetRegistration[]) {
   const registry = createWidgetRegistry();
-  for (const registration of registrations) registry.register(registration, plugin);
+  for (const registration of registrations) registry.register({ registration, plugin });
   return registry;
 }
 
@@ -154,7 +156,7 @@ describe("resolveWidgetData", () => {
   const widget = registryWith(health).get("demo.health") as RegisteredWidget;
   const base = {
     widget,
-    openUrl: ({ systemIds }: { systemIds: readonly string[] }) => `/systems/${systemIds[0]}`,
+    openUrl: async ({ systemIds }: { systemIds: readonly string[] }) => `/systems/${systemIds[0]}`,
   };
 
   it("allows a global reader to see every bound system", async () => {
@@ -162,7 +164,7 @@ describe("resolveWidgetData", () => {
       ...base,
       linkedSystemIds: ["sys_1", "sys_2"],
       readableSystemIds: ["sys_1", "sys_2"],
-      runResolve: ({ systemIds }) => widget.resolve({ context: { systemIds, rpcClient: undefined as never, userClient: undefined as never, systemNames: new Map(), environment: "production" } }),
+      runResolve: ({ systemIds }) => widget.resolve({ context: { systemIds, rpcClient: undefined as never, userClient: undefined as never, systemNames: new Map(), environment: "production", locale: "en" } }),
     });
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -178,7 +180,7 @@ describe("resolveWidgetData", () => {
       ...base,
       linkedSystemIds: ["sys_1", "sys_2", "sys_3"],
       readableSystemIds: ["sys_2"],
-      runResolve: ({ systemIds }) => widget.resolve({ context: { systemIds, rpcClient: undefined as never, userClient: undefined as never, systemNames: new Map(), environment: "production" } }),
+      runResolve: ({ systemIds }) => widget.resolve({ context: { systemIds, rpcClient: undefined as never, userClient: undefined as never, systemNames: new Map(), environment: "production", locale: "en" } }),
     });
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -240,7 +242,7 @@ describe("resolveInstanceWidgetData", () => {
     scope: "instance",
     title: "Fleet",
     appliesTo: {},
-    dataSource: { procedure: "catalog.listSystems", inputMapping: {} },
+    dataSource: { procedure: "demo.listSystems", inputMapping: {} },
     layout: { version: 1, root: { type: "text", markdown: "hi" } },
     dtoSchema: z.object({ ids: z.array(z.string()), more: z.boolean() }),
     async resolve({ context }) {
@@ -249,7 +251,7 @@ describe("resolveInstanceWidgetData", () => {
     isTruncated: (data) => data.more,
   });
   const widget = registryWith(instance).get("demo.fleet") as RegisteredWidget;
-  const run = (systemIds: readonly string[]) => widget.resolve({ context: { systemIds, rpcClient: undefined as never, userClient: undefined as never, systemNames: new Map(), environment: "production" } });
+  const run = (systemIds: readonly string[]) => widget.resolve({ context: { systemIds, rpcClient: undefined as never, userClient: undefined as never, systemNames: new Map(), environment: "production", locale: "en" } });
 
   it("publishes the scope on the public descriptor", () => {
     const [descriptor] = listWidgets({
@@ -268,7 +270,7 @@ describe("resolveInstanceWidgetData", () => {
       readableSystemIds: ["a", "b"],
       filteredSystemIds: ["a", "b"],
       runResolve: ({ systemIds }) => run(systemIds),
-      openUrl: () => "/",
+      openUrl: async () => "/",
     });
     expect(result.ok && result.envelope.data).toEqual({ ids: ["a", "b"], more: true });
     expect(result.ok && result.envelope.truncated).toBe(true);
@@ -284,7 +286,7 @@ describe("resolveInstanceWidgetData", () => {
         seen.push([...systemIds]);
         return run(systemIds);
       },
-      openUrl: () => "/",
+      openUrl: async () => "/",
     });
     expect(seen).toEqual([["b"]]);
     expect(result.ok && result.envelope.truncated).toBe(false);
@@ -298,7 +300,7 @@ describe("resolveInstanceWidgetData", () => {
       runResolve: async () => {
         throw new Error("must not run");
       },
-      openUrl: () => "/",
+      openUrl: async () => "/",
     });
     expect(result).toEqual({ ok: false, reason: "no-readable-system" });
   });
@@ -309,7 +311,7 @@ describe("resolveInstanceWidgetData", () => {
       readableSystemIds: ["a"],
       filteredSystemIds: [],
       runResolve: ({ systemIds }) => run(systemIds),
-      openUrl: () => "/",
+      openUrl: async () => "/",
     });
     expect(result.ok && result.envelope.data).toEqual({ ids: [], more: false });
   });
@@ -326,6 +328,9 @@ describe("buildWidgetContext", () => {
     systemNames: new Map([["s1", "One"]]),
     instance: true,
     filter: undefined,
+    locale: "en",
+    signal: undefined,
+    principal: undefined,
   };
 
   it("carries the viewer's own client next to the service client, so widgets can read as the viewer", () => {

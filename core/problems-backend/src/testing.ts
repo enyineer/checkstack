@@ -9,7 +9,8 @@
  * ```ts
  * const problemsDb = await withTestDb({ schema: problemsSchema, migrationsFolder: problemsMigrationsFolder });
  * const env = createProblemsTestEnv({ db: problemsDb.db, now });
- * const handle = env.extensionPoint.register(myKind, { notify: async ({ message }) => sent.push(message) });
+ * const { kinds } = env.extensionPointsFor({ pluginId: "my-plugin" });
+ * const handle = kinds.register({ kind: myKind, notify: async ({ message }) => sent.push(message) });
  * await handle.report({ ... });
  * await env.drain();
  * ```
@@ -23,7 +24,11 @@ import { createProblemsRegistry } from "./registry";
 import { createProblemsService } from "./service";
 import { createProblemStore } from "./store";
 import { createOutboxStore, dispatchOutbox } from "./outbox";
-import type { ProblemsExtensionPoint } from "./extension-point";
+import type {
+  ProblemKindExtensionPoint,
+  ProblemLinkTypeExtensionPoint,
+  ProblemMuteSourceExtensionPoint,
+} from "@checkstack/problems-backend-api";
 
 /** The problems tables, for `withTestDb({ schema })`. */
 export * as problemsSchema from "./schema";
@@ -34,8 +39,12 @@ export const problemsMigrationsFolder = path.resolve(
   "drizzle",
 );
 
-/** What one contributing plugin sees (without the catalog-only system deletions). */
-export type ProblemsTestExtensionPoint = Omit<ProblemsExtensionPoint, "provideSystemDeletions">;
+/** The three extension points one contributing plugin sees. */
+export interface ProblemsTestExtensionPoints {
+  kinds: ProblemKindExtensionPoint;
+  linkTypes: ProblemLinkTypeExtensionPoint;
+  muteSources: ProblemMuteSourceExtensionPoint;
+}
 
 export function createProblemsTestEnv({
   db,
@@ -57,22 +66,29 @@ export function createProblemsTestEnv({
     auth: { resolveReadScope: async () => EMPTY_READ_SCOPE },
     now: () => now.value,
     logger: { warn: () => {}, debug: () => {} },
+    userNames: async ({ ids }) => new Map(ids.map((id) => [id, id] as const)),
     scheduleTimer: async () => {},
     scheduleDispatch: async () => {},
   });
 
   /** The extension point as a plugin with id `pluginId` gets it. */
-  const extensionPointFor = ({ pluginId }: { pluginId: string }): ProblemsTestExtensionPoint => ({
-    register: (kind, registration = {}) => {
-      registry.addKind({ kind, registration, pluginId });
-      return service.kindHandle(kind, registration);
+  const extensionPointsFor = ({ pluginId }: { pluginId: string }): ProblemsTestExtensionPoints => ({
+    kinds: {
+      register: ({ kind, ...registration }) => {
+        registry.addKind({ kind, registration, pluginId });
+        return service.kindHandle(kind, registration);
+      },
     },
-    registerLinkType: (linkType, registration = {}) => {
-      registry.addLinkType({ linkType, registration, pluginId });
-      return service.linkHandle(linkType, registration);
+    linkTypes: {
+      register: ({ linkType, ...registration }) => {
+        registry.addLinkType({ linkType, registration, pluginId });
+        return service.linkHandle(linkType, registration);
+      },
     },
-    registerMuteSource: (source) =>
-      service.muteHandle({ muteKind: registry.addMuteSource({ source, pluginId }) }),
+    muteSources: {
+      register: ({ source }) =>
+        service.muteHandle({ muteKind: registry.addMuteSource({ source, pluginId }) }),
+    },
   });
 
   /** Send every due outbox row (kind `notify` and link hooks), as the dispatcher job does. */
@@ -104,7 +120,7 @@ export function createProblemsTestEnv({
     await drain();
   };
 
-  return { extensionPointFor, drain, advance, sweepMutes, triggers };
+  return { extensionPointsFor, drain, advance, sweepMutes, triggers };
 }
 
 /**
@@ -136,7 +152,8 @@ import type {
   ProblemKindRegistration,
   ProblemNotifyContext,
   ProblemSnapshot,
-} from "./extension-point";
+} from "@checkstack/problems-backend-api";
+import { resolveText } from "@checkstack/common";
 import {
   applyReport,
   applyTimer,
@@ -159,17 +176,24 @@ export interface InMemoryProblemMessage<TKey extends ProblemKey, TEvidence exten
  * opens and recovers its problems and words its messages, without a database.
  *
  * ```ts
- * const problems = createInMemoryProblems(satelliteOfflineProblem, registration);
+ * const problems = createInMemoryProblems({ kind: satelliteOfflineProblem, notify });
  * await problems.handle.report({ ..., condition: "bad" });
  * problems.advance(5 * 60_000); // fire close timers
  * expect(problems.messages.map((m) => m.message)).toEqual(["opened", "recovered"]);
  * ```
  */
-export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extends ProblemEvidence>(
-  kind: ProblemKind<TKey, TEvidence>,
-  registration: ProblemKindRegistration<TKey, TEvidence> = {},
-  options: { now?: number; defaultFollowerUserIds?: string[] } = {},
-) {
+export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extends ProblemEvidence>({
+  kind,
+  notify,
+  now,
+  defaultFollowerUserIds,
+}: {
+  kind: ProblemKind<TKey, TEvidence>;
+  now?: number;
+  defaultFollowerUserIds?: string[];
+} & ProblemKindRegistration<TKey, TEvidence>) {
+  const registration: ProblemKindRegistration<TKey, TEvidence> = notify ? { notify } : {};
+  const options = { now, defaultFollowerUserIds };
   interface Row {
     record: ProblemRecord;
     key: TKey;
@@ -200,10 +224,10 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
     flapCount: row.record.flapCount,
     flapStartedAt: row.record.flapStartedAt,
     occurrence: row.record.occurrence,
-    evidenceAtOpen: kind.evidence.parse(row.record.evidenceAtOpen),
-    evidenceLatest: kind.evidence.parse(row.record.evidenceLatest),
+    evidenceAtOpen: kind.evidence.validate(row.record.evidenceAtOpen),
+    evidenceLatest: kind.evidence.validate(row.record.evidenceLatest),
     evidenceAtClose: row.record.evidenceAtClose
-      ? kind.evidence.parse(row.record.evidenceAtClose)
+      ? kind.evidence.validate(row.record.evidenceAtClose)
       : null,
     href: `/problems/${row.record.id}`,
   });
@@ -251,7 +275,7 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
   const summaryOf = (row: Row): ProblemSummary => ({
     id: row.record.id,
     kindId: kind.kindId,
-    kindLabel: kind.label,
+    kindLabel: resolveText(kind.label),
     icon: kind.icon,
     title: row.record.title,
     summary: row.record.summary,
@@ -268,14 +292,16 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
     flapCount: row.record.flapCount,
     flapStartedAt: row.record.flapStartedAt,
     occurrence: row.record.occurrence,
+    responderUserId: null,
+    responderName: null,
     href: `/problems/${row.record.id}`,
   });
 
   const handle: ProblemKindHandle<TKey, TEvidence> = {
     report: async (input) => {
       fireTimers();
-      const key = kind.key.parse(input.key);
-      const evidence = kind.evidence.parse(input.evidence);
+      const key = kind.key.validate(input.key);
+      const evidence = kind.evidence.validate(input.evidence);
       const dedupeKey = kind.dedupeKey(key);
       const current = activeOf(dedupeKey);
       const latest = latestOf(dedupeKey);
@@ -320,14 +346,19 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
       return before - rows.length;
     },
     findActive: async (rawKey) => {
-      const row = activeOf(kind.dedupeKey(kind.key.parse(rawKey)));
+      const row = activeOf(kind.dedupeKey(kind.key.validate(rawKey)));
       return row ? summaryOf(row) : null;
     },
-    findActiveMany: async (rawKeys) =>
-      rawKeys.map((rawKey) => {
-        const row = activeOf(kind.dedupeKey(kind.key.parse(rawKey)));
-        return row ? summaryOf(row) : null;
-      }),
+    findActiveMany: async (rawKeys) => {
+      const found = new Map<string, ProblemSummary>();
+      for (const rawKey of rawKeys) {
+        const dedupeKey = kind.dedupeKey(kind.key.validate(rawKey));
+        const row = activeOf(dedupeKey);
+        if (row) found.set(dedupeKey, summaryOf(row));
+      }
+      return found;
+    },
+    dedupeKeyOf: ({ key }) => kind.dedupeKey(kind.key.validate(key)),
   };
 
   return {

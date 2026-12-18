@@ -1,7 +1,7 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
+import { Versioned } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -11,7 +11,7 @@ import {
   aggregatedAverage,
   aggregatedMinMax,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -187,14 +187,23 @@ export class MinecraftServerCollector implements CollectorStrategy<
     return undefined;
   }
 
-  mergeResult(
-    existing: MinecraftServerAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<MinecraftServerResult>,
-  ): MinecraftServerAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: {
+    existing: MinecraftServerAggregatedResult | undefined;
+    run: HealthCheckRunForAggregation<MinecraftServerResult>;
+  }): MinecraftServerAggregatedResult {
     const metadata = run.metadata;
 
-    const avgState = mergeAverage(existing?.avgTps, metadata?.tps);
-    const minState = mergeMinMax(existing?.minTps, metadata?.tps);
+    const avgState = mergeAverage({
+      existing: existing?.avgTps,
+      value: metadata?.tps,
+    });
+    const minState = mergeMinMax({
+      existing: existing?.minTps,
+      value: metadata?.tps,
+    });
 
     return {
       avgTps: { ...avgState, avg: Math.round(avgState.avg * 10) / 10 },

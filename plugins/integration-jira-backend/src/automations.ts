@@ -7,12 +7,7 @@
  * the operator pasting the issue key — this is the "close-Jira-on-
  * incident-resolve" showcase flow.
  */
-import {
-  defineAction,
-  defineArtifactType,
-  readConsumedArtifact,
-  type DefinedAction,
-} from "@checkstack/automation-backend";
+import { defineAction, defineArtifactType, readConsumedArtifact, type DefinedAction } from "@checkstack/automation-backend-api";
 import { z } from "zod";
 import {
   configString,
@@ -21,11 +16,7 @@ import {
   type Logger,
   type PlainConfigMeta,
 } from "@checkstack/backend-api";
-import {
-  dryRunPlan,
-  dryRunProblems,
-  redactHeaders,
-} from "@checkstack/automation-backend";
+import { dryRunPlan, dryRunProblems, redactHeaders } from "@checkstack/automation-backend-api";
 import {
   connectionStoreRef,
   type ConnectionStore,
@@ -217,11 +208,14 @@ export const jiraCreateIssueConfigSchema = z.object({
    * picks a Jira field from the cascading dropdown and provides a
    * template value (rendered before this action runs).
    */
-  fieldMappings: withConfigMeta(z.array(jiraFieldMappingSchema).max(100), {
-    "x-help": {
-      summary: "Set more Jira fields, such as labels, components or custom fields.",
-      details:
-        "The field list depends on the project and issue type, so choose those first. Adding a stable label such as checkstack-sys-<systemId> makes the issue easy to find again with a search step.",
+  fieldMappings: withConfigMeta({
+    schema: z.array(jiraFieldMappingSchema).max(100),
+    meta: {
+      "x-help": {
+        summary: "Set more Jira fields, such as labels, components or custom fields.",
+        details:
+          "The field list depends on the project and issue type, so choose those first. Adding a stable label such as checkstack-sys-<systemId> makes the issue easy to find again with a search step.",
+      },
     },
   })
     .optional()

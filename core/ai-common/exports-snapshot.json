@@ -4,6 +4,8 @@
   "entryPoints": {
     ".": {
       "AI_MODEL_FAMILIES": "const",
+      "AI_SKILL_TARGET_AI_ANALYZE": "const",
+      "AI_SKILL_TARGET_CHAT": "const",
       "AiApi": "const",
       "AiChatIntegration": "type",
       "AiChatIntegrationSchema": "const",

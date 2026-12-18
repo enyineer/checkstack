@@ -51,6 +51,7 @@ export interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaPro
   "x-advanced"?: boolean; // Under the section's "More options"
   "x-order"?: number; // Position within the section
   "x-placeholder"?: string; // Example text in an empty input
+  "x-messages"?: { title?: string; description?: string; placeholder?: string; help?: string }; // Message keys of the translatable texts (a translation provider reads them)
   "x-width"?: "sm" | "md" | "full";
   "x-enum-labels"?: Record<string, FieldEnumLabel>; // Labels of enum values
   "x-enum-style"?: "select" | "segmented" | "cards";
@@ -118,10 +119,37 @@ export interface ResolverOption {
   description?: string;
 }
 
-/** Function that resolves dynamic options, receives form values as context */
+/**
+ * What a picker asks of a resolver beyond the form values: the text the user
+ * typed (`query`), the page to fetch (`cursor`), the page size (`limit`), and
+ * an `AbortSignal` that fires when the answer is no longer needed. A resolver
+ * over a small fixed set may ignore all of it.
+ */
+export interface OptionsRequest {
+  query?: string;
+  cursor?: string;
+  limit?: number;
+  signal?: AbortSignal;
+}
+
+/** One page of resolved options. */
+export interface OptionsResult {
+  items: ResolverOption[];
+  /** More options exist: request them with this as `cursor`. */
+  nextCursor?: string;
+  /** Cut at `limit` by a resolver that only filters by `query` (see `OptionsPage.truncated`). */
+  truncated?: boolean;
+}
+
+/**
+ * Function that resolves dynamic options, receives form values as context.
+ * Returns the options (a plain array when the set is small and complete) or a
+ * page of them.
+ */
 export type OptionsResolver = (
   formValues: Record<string, unknown>,
-) => Promise<ResolverOption[]>;
+  request?: OptionsRequest,
+) => Promise<ResolverOption[] | OptionsResult>;
 
 /**
  * JSON Schema for config forms with DynamicForm-specific extensions.

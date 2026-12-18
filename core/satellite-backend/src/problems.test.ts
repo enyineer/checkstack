@@ -13,11 +13,7 @@ const sat = { satelliteId: "sat-1", name: "edge-eu", region: "eu-west-1" };
 
 function harness() {
   const sent: Array<ReturnType<typeof buildSatelliteProblemDispatch>> = [];
-  const sim = createInMemoryProblems(
-    satelliteOfflineProblem,
-    { notify: async (context) => void sent.push(buildSatelliteProblemDispatch({ context })) },
-    { defaultFollowerUserIds: ["admin-1"] },
-  );
+  const sim = createInMemoryProblems({ kind: satelliteOfflineProblem, notify: async (context) => void sent.push(buildSatelliteProblemDispatch({ context })), defaultFollowerUserIds: ["admin-1"] });
   const report = (condition: "bad" | "clear") =>
     sim.handle.report(
       satelliteProblemReport({

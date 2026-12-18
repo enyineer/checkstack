@@ -15,20 +15,20 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@checkstack/navigation-common": "workspace:*",
+    "@checkstack/ai-backend-api": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/ai-backend": "workspace:*",
+    "@checkstack/command-backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/command-backend": "workspace:*",
-    "@checkstack/triage-backend": "workspace:*",
-    "drizzle-orm": "^0.45.0",
-    "@orpc/server": "1.15.0"
+    "@checkstack/navigation-common": "workspace:*",
+    "@checkstack/triage-backend-api": "workspace:*",
+    "@orpc/server": "1.15.0",
+    "drizzle-orm": "^0.45.0"
   },
   "devDependencies": {
     "@checkstack/drizzle-helper": "workspace:*",
     "@checkstack/scripts": "workspace:*",
-    "@checkstack/tsconfig": "workspace:*",
     "@checkstack/test-utils-backend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
     "@types/node": "^26.2.0",
     "drizzle-kit": "^0.31.10",
     "typescript": "^5.0.0"

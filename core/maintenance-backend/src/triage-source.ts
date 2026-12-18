@@ -5,7 +5,6 @@ import {
   maintenanceAccess,
   maintenanceResourceTypes,
   maintenanceRoutes,
-  MAINTENANCE_SIGNAL_SOURCE,
   type MaintenanceWithSystems,
 } from "@checkstack/maintenance-common";
 import {
@@ -20,7 +19,7 @@ import {
   type TriageIssueSource,
   type TriageTaskDraft,
   type TriageTaskSource,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 
 /**
  * The triage issue kind this plugin reports.
@@ -28,11 +27,34 @@ import {
  * expected: triage demotes them instead of raising them.
  */
 export const MAINTENANCE_TRIAGE_KIND = defineTriageIssueKind({
-  id: "maintenance",
+  id: "maintenance.maintenance",
   label: "Maintenance",
   reason: "Maintenance",
-  demotes: ["check"],
+  // healthcheck's kind: ignored when health checks are not installed.
+  demotes: ["healthcheck.check"],
+  // Demoted failures read as "in maintenance", not as a neutral dip.
+  demotedStatus: "maintenance",
 });
+
+/** Qualified ids of this plugin's triage issue and task sources. */
+export const MAINTENANCE_TRIAGE_SOURCE_ID = "maintenance.issues";
+export const MAINTENANCE_TASK_SOURCE_ID = "maintenance.tasks";
+
+/** "My tasks" kinds: a window that needs action soon, and one that is coming. */
+export const MAINTENANCE_SOON_TASK_KIND = {
+  id: "maintenance.soon",
+  label: "Maintenance soon",
+  actionLabel: "Open maintenance",
+  rank: 1,
+  dueNoun: "Maintenance",
+} as const;
+export const MAINTENANCE_UPCOMING_TASK_KIND = {
+  id: "maintenance.upcoming",
+  label: "Upcoming maintenance",
+  actionLabel: "Open maintenance",
+  rank: 2,
+  dueNoun: "Maintenance",
+} as const;
 
 /** The slice of `MaintenanceService` the issue source needs. */
 export interface ActiveMaintenanceReader {
@@ -99,9 +121,9 @@ export function createMaintenanceTriageSource({
   notifier?: TriageChangeNotifier;
 }): TriageIssueSource {
   return {
-    sourceId: MAINTENANCE_SIGNAL_SOURCE,
+    sourceId: MAINTENANCE_TRIAGE_SOURCE_ID,
     title: "Maintenance",
-    kind: MAINTENANCE_TRIAGE_KIND,
+    kinds: [MAINTENANCE_TRIAGE_KIND],
     accessRule: maintenanceAccess.maintenance.read,
     readAll: async () =>
       deriveMaintenanceTriageDrafts({
@@ -140,7 +162,7 @@ export function deriveMaintenanceSoonTasks({
     const task: TriageTaskDraft & { maintenanceId: string } = {
       maintenanceId: m.id,
       localId: m.id,
-      kind: "maintenance_soon",
+      kind: MAINTENANCE_SOON_TASK_KIND.id,
       title: `Maintenance starts soon: ${m.title}`,
       detail:
         m.systemIds.length === 1
@@ -198,7 +220,7 @@ export function deriveUpcomingMaintenanceTasks({
     if (affected.length === 0) continue;
     tasks.push({
       localId: `upcoming:${m.id}`,
-      kind: "maintenance_upcoming",
+      kind: MAINTENANCE_UPCOMING_TASK_KIND.id,
       title: m.title,
       detail:
         affected.length === 1
@@ -217,10 +239,10 @@ export function deriveUpcomingMaintenanceTasks({
 
 /**
  * "My tasks" source. Two kinds:
- * - `maintenance_soon` ("needs action"): windows starting within 24 h, for
+ * - `maintenance.soon` ("needs action"): windows starting within 24 h, for
  *   principals who may MANAGE them (`maintenance.manage` globally, or a team
  *   grant on the window);
- * - `maintenance_upcoming`: the next windows within 7 days on systems the
+ * - `maintenance.upcoming`: the next windows within 7 days on systems the
  *   principal can READ (global `catalog.system.read` or a team grant), so
  *   everyone sees what is coming, not only the managers.
  * Triage hands in the Home scope and environment as `systemIds` (maintenance
@@ -237,8 +259,9 @@ export function createMaintenanceTaskSource({
   now?: () => Date;
 }): TriageTaskSource {
   return {
-    sourceId: MAINTENANCE_SIGNAL_SOURCE,
+    sourceId: MAINTENANCE_TASK_SOURCE_ID,
     title: "Maintenance",
+    kinds: [MAINTENANCE_SOON_TASK_KIND, MAINTENANCE_UPCOMING_TASK_KIND],
     readForPrincipal: async ({ principal, systemIds }) => {
       const maintenances = await service.listMaintenances({
         status: "scheduled",

@@ -7,11 +7,7 @@
  * template writes one, so the last incident shows on the system and other
  * automations, scripts and the API can read it from the system record.
  */
-import {
-  defineAutomationTemplate,
-  qualifiedCapabilityId,
-  type AutomationTemplateInput,
-} from "@checkstack/automation-backend";
+import { defineAutomationTemplate, qualifiedCapabilityId, type AutomationTemplateInput } from "@checkstack/automation-backend-api";
 import { pluginMetadata } from "@checkstack/catalog-common";
 
 const UPDATE_METADATA = qualifiedCapabilityId({ pluginMetadata, id: "update_metadata" });

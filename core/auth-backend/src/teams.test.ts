@@ -1,5 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { createAuthRouter } from "./router";
+import { fixturePasswordStrategy, fixtureRegistry } from "./test-strategies";
 import { createNoopAuthCache, type AuthCache } from "./auth-cache";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { authGrantHooks } from "@checkstack/auth-common";
@@ -124,18 +125,9 @@ describe("Teams and Resource Access Control", () => {
     return mockDb as unknown as AuthDatabase;
   }
 
-  const mockRegistry = {
-    getStrategies: () => [
-      {
-        id: "credential",
-        displayName: "Credentials",
-        description: "Email and password authentication",
-        configSchema: z.object({ enabled: z.boolean() }),
-        configVersion: 1,
-        requiresManualRegistration: true,
-      },
-    ],
-  };
+  const mockRegistry = fixtureRegistry({
+    strategies: [fixturePasswordStrategy()],
+  });
 
   const mockConfigService = {
     get: mock(() => Promise.resolve(undefined)),
@@ -1591,10 +1583,14 @@ describe("Teams and Resource Access Control", () => {
       await call(makeRouter(mockDb).writeRelation, writeInput, { context });
       expect(mockDb.transaction).toHaveBeenCalled(); // handler ran
       // Listeners (catalog's automation teams target) learn the grant changed.
-      expect(context.emitHook).toHaveBeenCalledWith(
-        authGrantHooks.teamGrantsChanged,
-        { teamIds: ["team-2"], objectType: "catalog.system", objectIds: ["sys-1"] },
-      );
+      expect(context.emitHook).toHaveBeenCalledWith({
+        hook: authGrantHooks.teamGrantsChanged,
+        payload: {
+          teamIds: ["team-2"],
+          objectType: "catalog.system",
+          objectIds: ["sys-1"],
+        },
+      });
     });
 
     it("FORBIDS a caller who cannot manage the object (viewer-only / no grant) - no elevation", async () => {
@@ -2563,7 +2559,7 @@ describe("Teams and Resource Access Control", () => {
       { id: "sys-2", name: "Checkout API" },
     ];
     const registryWithResolver = {
-      get: () => ({ search: async () => matches }) as never,
+      get: () => ({ search: async () => ({ items: matches }) }) as never,
     };
     const makeRouter = () =>
       createAuthRouter(

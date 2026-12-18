@@ -1,7 +1,7 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
+import { Versioned } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -11,7 +11,7 @@ import {
   aggregatedAverage,
   aggregatedMinMax,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
 import {
   sshTransportPlugin,
@@ -209,21 +209,18 @@ export class MemoryCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: MemoryAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<MemoryResult>,
+    { existing, run }: { existing: MemoryAggregatedResult | undefined; run: HealthCheckRunForAggregation<MemoryResult> },
   ): MemoryAggregatedResult {
     const metadata = run.metadata;
 
     return {
       avgUsedPercent: mergeAverage(
-        existing?.avgUsedPercent,
-        metadata?.usedPercent,
+        { existing: existing?.avgUsedPercent, value: metadata?.usedPercent },
       ),
       maxUsedPercent: mergeMinMax(
-        existing?.maxUsedPercent,
-        metadata?.usedPercent,
+        { existing: existing?.maxUsedPercent, value: metadata?.usedPercent },
       ),
-      avgUsedMb: mergeAverage(existing?.avgUsedMb, metadata?.usedMb),
+      avgUsedMb: mergeAverage({ existing: existing?.avgUsedMb, value: metadata?.usedMb }),
     };
   }
 

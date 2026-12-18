@@ -1,4 +1,5 @@
-import type { EntityEnvelope, KindSpecIssue } from "@checkstack/gitops-common";
+import type { EntityEnvelope } from "@checkstack/gitops-common";
+import type { KindSpecIssue } from "@checkstack/gitops-backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import type { InternalEntityKindRegistry } from "../kind-registry";
 

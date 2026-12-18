@@ -2,7 +2,7 @@ import { defineAccessRule } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
- * Outbound proxy access rules. One rule gates the proxy settings. It is global
+ * Outbound network access rules. One rule gates the settings, the download tests and the offline bundle export. It is global
  * (platform admins, who hold every rule) and never team-scoped: the setting is
  * instance-wide and belongs to no resource.
  */
@@ -11,7 +11,7 @@ export const outboundProxyAccess = {
     resource: "settings",
     level: "manage",
     description:
-      "Configure the outbound proxy for calls to the public internet (update checks and usage reports)",
+      "Configure outbound network access: the proxy, trusted certificates and download mirrors",
   }),
 };
 

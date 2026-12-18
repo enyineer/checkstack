@@ -19,6 +19,14 @@ type Definition = Record<string, unknown>;
 /** Fake db for the boot migration: one select, captured updates. */
 function bootDb(rows: Array<{ id: string; definition: Definition; managedBy?: string }>) {
   const written: Definition[] = [];
+  const tx = {
+    update: () => ({
+      set: (input: { definition: Definition }) => {
+        written.push(input.definition);
+        return { where: () => Promise.resolve() };
+      },
+    }),
+  };
   const db = {
     select: () => ({
       from: () =>
@@ -31,12 +39,7 @@ function bootDb(rows: Array<{ id: string; definition: Definition; managedBy?: st
           })),
         ),
     }),
-    update: () => ({
-      set: (input: { definition: Definition }) => {
-        written.push(input.definition);
-        return { where: () => Promise.resolve() };
-      },
-    }),
+    transaction: async (run: (t: typeof tx) => Promise<unknown>) => run(tx),
   };
   return { db, written };
 }
@@ -63,6 +66,7 @@ describe("boot upgrade validation", () => {
     const result = await runDefinitionUpgradeMigration({
       db: db as never,
       logger: { info: (message: string) => messages.push(message) },
+      emitHook: async () => {},
     });
     expect(result.migrated).toBe(0);
     expect(written).toEqual([]);
@@ -91,6 +95,7 @@ describe("definition upgrade registry", () => {
         const result = await runDefinitionUpgradeMigration({
           db: db as never,
           logger: { info: () => {} },
+          emitHook: async () => {},
         });
         expect(result.migrated).toBe(1);
         expect(written[0]).toEqual(
@@ -139,7 +144,7 @@ describe("definition upgrade registry", () => {
     const { warnings } = await reconcile(current);
     expect(warnings).toEqual([]);
     const { db, written } = bootDb([{ id: "a", definition: current }]);
-    await runDefinitionUpgradeMigration({ db: db as never, logger: { info: () => {} } });
+    await runDefinitionUpgradeMigration({ db: db as never, logger: { info: () => {} }, emitHook: async () => {} });
     expect(written).toEqual([]);
   });
 });

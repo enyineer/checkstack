@@ -14,6 +14,20 @@ describe("defineHook", () => {
     expect(() => hook.payload.parse({ id: 1 })).toThrow();
   });
 
+  it("is public unless marked internal", () => {
+    expect(defineHook({ id: "demo.a.b", payload: z.object({}) }).internal).toBe(false);
+    expect(
+      defineHook({ id: "demo.a.b", payload: z.object({}), internal: true }).internal,
+    ).toBe(true);
+  });
+
+  it("pins the queue to the original id across renames", () => {
+    expect(defineHook({ id: "a.b.c", payload: z.object({}) }).queueId).toBe("a.b.c");
+    expect(
+      defineHook({ id: "a.b.d", payload: z.object({}), legacyIds: ["a.b.old", "a.b.older"] }).queueId,
+    ).toBe("a.b.old");
+  });
+
   it("marks a best-effort hook", () => {
     const hook = defineHook({
       id: "demo.signal",
@@ -21,5 +35,23 @@ describe("defineHook", () => {
       bestEffort: true,
     });
     expect(hook.bestEffort).toBe(true);
+  });
+
+  it("defaults to version 1 and carries an optional description and legacy ids", () => {
+    const plain = defineHook({ id: "demo.a", payload: z.object({}) });
+    expect(plain.version).toBe(1);
+    expect(plain.description).toBeUndefined();
+    expect(plain.legacyIds).toBeUndefined();
+
+    const renamed = defineHook({
+      id: "demo.deleted",
+      payload: z.object({}),
+      version: 2,
+      description: "Something was deleted.",
+      legacyIds: ["demo.removed"],
+    });
+    expect(renamed.version).toBe(2);
+    expect(renamed.description).toBe("Something was deleted.");
+    expect(renamed.legacyIds).toEqual(["demo.removed"]);
   });
 });

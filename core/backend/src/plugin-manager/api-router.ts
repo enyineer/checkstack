@@ -1,5 +1,9 @@
+import {
+  hostServices,
+  notifyUnhandledError,
+} from "@checkstack/backend-api/host";
 import type { Hono, Context } from "hono";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import type { OutboxExecutor, SafeDatabase } from "@checkstack/backend-api";
 import { RPCHandler } from "@orpc/server/fetch";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { SmartCoercionPlugin } from "@orpc/json-schema";
@@ -10,10 +14,7 @@ import {
   RpcContext,
   Logger,
   Fetch,
-  HealthCheckRegistry,
-  CollectorRegistry,
   resolveActor,
-  notifyUnhandledError,
   type EmitHookFn,
   type Hook,
 } from "@checkstack/backend-api";
@@ -117,13 +118,9 @@ async function resolveRequestContext({
   const auth = await getService(coreServices.auth);
   const db = await getService(coreServices.database);
   const fetch = await getService(coreServices.fetch);
-  const healthCheckRegistry = await getService(
-    coreServices.healthCheckRegistry,
-  );
-  const collectorRegistry = await getService(coreServices.collectorRegistry);
   const queueManager = await getService(coreServices.queueManager);
   const cacheManager = await getService(coreServices.cacheManager);
-  const eventBus = await getService(coreServices.eventBus);
+  const eventBus = await getService(hostServices.eventBus);
   // Optional: a procedure's `meta.emits` needs it; without one it logs and skips.
   const signalService = await getService(coreServices.signalService);
   // Optional: provided by the GitOps plugin; a procedure's `meta.gitops` lock
@@ -135,8 +132,6 @@ async function resolveRequestContext({
     !logger ||
     !db ||
     !fetch ||
-    !healthCheckRegistry ||
-    !collectorRegistry ||
     !queueManager ||
     !cacheManager ||
     !eventBus
@@ -146,8 +141,6 @@ async function resolveRequestContext({
       !logger && "logger",
       !db && "db",
       !fetch && "fetch",
-      !healthCheckRegistry && "healthCheckRegistry",
-      !collectorRegistry && "collectorRegistry",
       !queueManager && "queueManager",
       !cacheManager && "cacheManager",
       !eventBus && "eventBus",
@@ -165,12 +158,25 @@ async function resolveRequestContext({
 
   const user = await (auth as AuthService).authenticate(c.req.raw);
 
-  const emitHook: EmitHookFn = async <T>(hook: Hook<T>, payload: T) => {
+  const emitHook: EmitHookFn = async <T>({
+    hook,
+    payload,
+    tx,
+  }: {
+    hook: Hook<T>;
+    payload: T;
+    tx?: OutboxExecutor;
+  }) => {
     // Capture the authenticated caller as the event actor so automations can
     // filter on who/what caused the event (falls back to the system actor for
     // unauthenticated callers).
-    await (eventBus as EventBus).emit(hook, payload, {
-      actor: resolveActor(user),
+    await (eventBus as EventBus).emit({
+      hook,
+      payload,
+      ...(tx ? { tx } : {}),
+      meta: {
+        actor: resolveActor(user),
+      },
     });
   };
 
@@ -201,8 +207,6 @@ async function resolveRequestContext({
     logger: logger as Logger,
     db: db as SafeDatabase<Record<string, unknown>>,
     fetch: fetch as Fetch,
-    healthCheckRegistry: healthCheckRegistry as HealthCheckRegistry,
-    collectorRegistry: collectorRegistry as CollectorRegistry,
     queueManager: queueManager as QueueManager,
     cacheManager: cacheManager as CacheManager,
     user,
@@ -219,8 +223,8 @@ async function resolveRequestContext({
     ...(gitopsLock ? { gitopsLock } : {}),
     ...(signalService
       ? {
-          broadcastSignal: <T,>(signal: Signal<T>, payload: T) =>
-            signalService.broadcast(signal, payload),
+          broadcastSignal: <T>(args: { signal: Signal<T>; payload: T }) =>
+            signalService.broadcast(args),
         }
       : {}),
   };

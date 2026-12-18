@@ -4,8 +4,11 @@ import {
   NoSuchObjectError,
   SizeLimitExceededError,
 } from "ldapts";
-import { extractErrorMessage } from "@checkstack/common";
-import type { AuthStrategyTestResult } from "@checkstack/backend-api";
+import { buildLdapTlsOptions, type LdapTlsConfig } from "./ldap-tls";
+import {
+  extractErrorMessage,
+  type ConnectionTestOutcome,
+} from "@checkstack/common";
 
 /** The slice of an LDAP config the connection test reads. */
 export interface LdapTestConfig {
@@ -15,7 +18,7 @@ export interface LdapTestConfig {
   baseDN: string;
   searchFilter: string;
   timeout: number;
-  tlsOptions: { rejectUnauthorized: boolean; ca?: string | undefined };
+  tlsOptions: LdapTlsConfig;
 }
 
 /** The slice of an `ldapts` client the test drives (so tests pass a fake). */
@@ -37,17 +40,18 @@ export interface LdapTestClient {
 /** The most entries one test counts; more is reported as "more than N". */
 export const LDAP_TEST_SIZE_LIMIT = 1000;
 
-function defaultCreateClient({ config }: { config: LdapTestConfig }): LdapTestClient {
-  const secure = config.url.startsWith("ldaps://");
+async function defaultCreateClient({
+  config,
+}: {
+  config: LdapTestConfig;
+}): Promise<LdapTestClient> {
   return new LdapClient({
     url: config.url.trim(),
     timeout: config.timeout,
-    tlsOptions: secure
-      ? {
-          rejectUnauthorized: config.tlsOptions.rejectUnauthorized,
-          ...(config.tlsOptions.ca ? { ca: config.tlsOptions.ca } : {}),
-        }
-      : undefined,
+    tlsOptions: await buildLdapTlsOptions({
+      url: config.url,
+      tlsOptions: config.tlsOptions,
+    }),
   });
 }
 
@@ -73,9 +77,11 @@ export async function testLdapConfig({
   createClient = defaultCreateClient,
 }: {
   config: LdapTestConfig;
-  createClient?: (args: { config: LdapTestConfig }) => LdapTestClient;
-}): Promise<AuthStrategyTestResult> {
-  const client = createClient({ config });
+  createClient?: (args: {
+    config: LdapTestConfig;
+  }) => LdapTestClient | Promise<LdapTestClient>;
+}): Promise<ConnectionTestOutcome> {
+  const client = await createClient({ config });
   const hasServiceAccount = Boolean(config.bindDN && config.bindPassword);
   let stage: "connect" | "search" = "connect";
   try {

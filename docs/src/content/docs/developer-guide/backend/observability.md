@@ -176,9 +176,10 @@ CHECKSTACK_METRICS_ENABLED=1 bun run --filter '@checkstack/backend' start
 
 ### What is exported
 
-The instruments live in `@checkstack/backend-api`'s `instrumentation`
-module (lazy accessors that any plugin can record through) plus a few
-host-owned observable instruments:
+The scoped-database instruments live in `@checkstack/backend-api`'s
+`instrumentation` module (recorded by the scoped-db proxy), the health-check and
+queue instruments in their own packages, plus a few host-owned observable
+instruments:
 
 | Metric                                 | Kind      | Labels                | What it tells you                                             |
 | -------------------------------------- | --------- | --------------------- | ------------------------------------------------------------- |
@@ -375,15 +376,29 @@ an untrusted snapshot from an issue. Flags: `--top <n>` (rows per table),
 
 ### Recording from a plugin
 
-Plugins do not wire anything up: import the accessor and record. It is a
-no-op until the host enables the exporter, so it is always safe to call:
+Plugins do not wire anything up: create the instrument from the platform
+meter and record. It is a no-op until the host enables the exporter, so it is
+always safe to call. Create it lazily, once, in the plugin's own module:
 
 ```ts
-import { queueEnqueuedCounter } from "@checkstack/backend-api";
+import { getPlatformMeter, type MetricCounter } from "@checkstack/backend-api";
 
-queueEnqueuedCounter().add(1, { queue: myQueue.name });
+let enqueued: MetricCounter | undefined;
+export function jobsEnqueuedCounter(): MetricCounter {
+  enqueued ??= getPlatformMeter().createCounter("checkstack.myplugin.enqueued", {
+    description: "Jobs my plugin enqueued.",
+    unit: "{job}",
+  });
+  return enqueued;
+}
+
+jobsEnqueuedCounter().add(1, { queue: myQueue.name });
 ```
 
-The scoped-DB proxy, the health-check queue executor, and the in-memory
-queue already record through these accessors, so DB, health-check, and
-queue metrics populate with no per-plugin work.
+The scoped-DB proxy records its instruments through the host entry point
+(`@checkstack/backend-api/host`), and the health-check queue executor and the
+in-memory queue define their own instruments in their own packages
+(`core/healthcheck-backend/src/metrics.ts`,
+`plugins/queue-memory-backend/src/metrics.ts`), so DB, health-check, and queue
+metrics populate with no per-plugin work. The platform keeps no domain metric
+names in `@checkstack/backend-api`.

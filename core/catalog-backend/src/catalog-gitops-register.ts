@@ -1,4 +1,4 @@
-import type { EntityKindRegistry } from "@checkstack/gitops-common";
+import { type GitOpsKindExtensionPoint } from "@checkstack/gitops-backend-api";
 import { catalogContract } from "@checkstack/catalog-common";
 import {
   environmentKindStatic,
@@ -44,7 +44,7 @@ export function registerCatalogGitOpsKinds({
   getWrites,
   getReads,
 }: {
-  kindRegistry: EntityKindRegistry;
+  kindRegistry: GitOpsKindExtensionPoint;
   getWrites: () => CatalogWriteService;
   getReads: () => CatalogGitOpsReads;
 }): void {

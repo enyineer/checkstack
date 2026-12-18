@@ -5,6 +5,7 @@
  * accident; `frontend-extension-ids.test.ts` compares this snapshot with the
  * committed fixture.
  */
+import path from "node:path";
 import { loadFrontendPlugins } from "./load-frontend-plugins.ts";
 import type { FrontendPlugin } from "../../core/frontend-api/src/plugin.ts";
 
@@ -17,18 +18,30 @@ async function loadAllPlugins(): Promise<FrontendPlugin[]> {
   if (errors.length > 0) {
     throw new Error(`Could not import plugins: ${errors.join("; ")}`);
   }
-  // The announcement plugin also ships a second, public-page plugin.
-  const publicMod = (await import(
-    "../../core/announcement-frontend/src/public-plugin.tsx"
-  )) as Record<string, unknown>;
-  const publicPlugin = Object.values(publicMod).find(
-    (v): v is FrontendPlugin =>
-      typeof v === "object" &&
-      v !== null &&
-      "metadata" in v &&
-      typeof (v as FrontendPlugin).metadata?.pluginId === "string",
-  );
-  return publicPlugin ? [...plugins, publicPlugin] : plugins;
+  // A plugin that owns a status-page widget also ships a second, LEAN public
+  // plugin (`src/public-plugin.tsx`, built as the public Module Federation
+  // remote) carrying the same renderer extensions.
+  const publicPlugins: FrontendPlugin[] = [];
+  const entries = [
+    ...new Bun.Glob("core/*-frontend/src/public-plugin.tsx").scanSync({
+      cwd: path.join(import.meta.dir, "../.."),
+    }),
+  ].toSorted();
+  for (const entry of entries) {
+    const mod = (await import(path.join(import.meta.dir, "../..", entry))) as Record<
+      string,
+      unknown
+    >;
+    const found = Object.values(mod).find(
+      (v): v is FrontendPlugin =>
+        typeof v === "object" &&
+        v !== null &&
+        "metadata" in v &&
+        typeof (v as FrontendPlugin).metadata?.pluginId === "string",
+    );
+    if (found) publicPlugins.push(found);
+  }
+  return [...plugins, ...publicPlugins];
 }
 
 export async function snapshotExtensionIds(): Promise<ExtensionIdSnapshot> {

@@ -1,7 +1,13 @@
+import { z } from "zod";
+import {
+  Versioned,
+  configString,
+  MAX_HOSTNAME_CHARS,
+  migrationChain,
+} from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedRate,
@@ -9,16 +15,12 @@ import {
   mergeAverage,
   mergeRate,
   mergeCounter,
-  z,
-  configString,
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-  MAX_HOSTNAME_CHARS,
-  migrationChain,
   type StrategyTemplate,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
@@ -324,27 +326,25 @@ export class TcpHealthCheckStrategy extends HealthCheckStrategyBase<
   });
 
   mergeResult(
-    existing: TcpAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<TcpResult>,
+    { existing, run }: { existing: TcpAggregatedResult | undefined; run: HealthCheckRunForAggregation<TcpResult> },
   ): TcpAggregatedResult {
     const metadata = run.metadata;
 
     const avgConnectionTime = mergeAverage(
-      existing?.avgConnectionTime,
-      metadata?.connectionTimeMs,
+      { existing: existing?.avgConnectionTime, value: metadata?.connectionTimeMs },
     );
 
     const isSuccess = metadata?.connected ?? false;
-    const successRate = mergeRate(existing?.successRate, isSuccess);
+    const successRate = mergeRate({ existing: existing?.successRate, success: isSuccess });
 
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({ existing: existing?.errorCount, increment: hasError });
 
     return { avgConnectionTime, successRate, errorCount };
   }
 
   protected async connect(
-    validatedConfig: TcpConfig,
+    { config: validatedConfig }: { config: TcpConfig },
   ): Promise<ConnectedClient<TcpTransportClient>> {
     // Post-render guard: `host` is a templatable string, so `.min(1)` cannot run
     // at store time. The executor has already rendered `{{ environment.* }}`
@@ -383,7 +383,7 @@ export class TcpHealthCheckStrategy extends HealthCheckStrategyBase<
     return {
       client,
       timings,
-      close: () => socket.close(),
+      close: async () => socket.close(),
     };
   }
 }

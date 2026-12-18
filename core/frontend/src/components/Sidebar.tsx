@@ -17,6 +17,7 @@ import { openSearchPalette } from "@checkstack/command-frontend";
 import { IA_SETTINGS, IaNodes, type IaNodeId } from "@checkstack/common";
 import {
   IA_GROUP_ORDER,
+  effectiveSidebarMode,
   isGroupCollapsed,
   parseGroupCollapseOverrides,
   selectActiveNavRouteId,
@@ -39,9 +40,11 @@ import {
   HoverFlyout,
   focusRing,
   usePerformance,
+  useDisclosure,
 } from "@checkstack/ui";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { IaNodeIcon } from "../shell/IaNodeIcon";
+import { useActiveSidebarMode } from "./useActiveSidebarMode";
 import { useAppRoutes } from "../shell/current-route";
 
 /** Tag a click on a sidebar link, for opt-in usage reporting. */
@@ -188,34 +191,134 @@ interface NavListProps {
   mobile?: boolean;
 }
 
-/** The docked list: used by the desktop sidebar AND the mobile drawer. */
-function DockedNavList({ onNavigate, mobile = false }: NavListProps): React.ReactElement {
+/** One level-1 group of the docked list: the landing row, its fold, its children. */
+function NavGroup({
+  root,
+  active,
+  activeChildId,
+  open,
+  onOpenChange,
+  onNavigate,
+}: {
+  root: SidebarRoot<NavRoute>;
+  active: boolean;
+  activeChildId: string | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onNavigate?: () => void;
+}): React.ReactElement {
   const { isLowPower } = usePerformance();
-  const { roots, activeRoot, activeChildId } = useSidebarModel();
   const t = useText();
+  const hasChildren = root.children.length > 0;
+  // Controlled by the sidebar (it persists the choice), so the trigger's
+  // aria-expanded / aria-controls are real and one click is one toggle.
+  const { triggerProps, panelProps } = useDisclosure({ open, onOpenChange });
+  return (
+    <div className="flex flex-col gap-0.5">
+      <div className="flex items-center">
+        <NavLink
+          to={root.landing}
+          end={root.landing === "/"}
+          data-tour={`nav:node:${root.id}`}
+          onClick={onNavigate}
+          aria-current={active ? "page" : undefined}
+          className={cn(rowClass(active), "flex-1")}
+        >
+          <IaNodeIcon node={root.id} className="shrink-0" />
+          <span className="flex-1 truncate">{root.label}</span>
+          <NodeBadge node={root.id} mode="docked" />
+        </NavLink>
+        {hasChildren && (
+          <button
+            {...triggerProps}
+            aria-label={`${open ? "Collapse" : "Expand"} ${root.label}`}
+            className={cn(
+              "ml-0.5 flex h-[34px] w-7 items-center justify-center rounded text-muted-foreground hover:bg-hover",
+              focusRing,
+            )}
+          >
+            <ChevronDown
+              className={cn(
+                "h-3.5 w-3.5",
+                !isLowPower && "transition-transform",
+                !open && "-rotate-90",
+              )}
+              aria-hidden="true"
+            />
+          </button>
+        )}
+      </div>
+      {hasChildren && (
+        <div {...panelProps} className="pb-1">
+          <div className="flex flex-col gap-0.5">
+            {root.children.map((child) => (
+              <NavLink
+                key={child.id}
+                to={child.path}
+                data-tour={`nav:route:${child.id}`}
+                onClick={onNavigate}
+                aria-current={child.id === activeChildId ? "page" : undefined}
+                className={childClass(child.id === activeChildId)}
+              >
+                <span className="truncate">{t(child.nav.label)}</span>
+              </NavLink>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The docked list: used by the desktop sidebar AND the mobile drawer. Every
+ * group with children shows a chevron, the ACTIVE one included. The active
+ * group starts open (so the highlighted page is visible) but can be folded;
+ * that fold is for the current visit to the group only (navigating to another
+ * group and back re-opens it). Other groups keep a persisted choice.
+ */
+export function DockedNavList({
+  onNavigate,
+  mobile = false,
+}: NavListProps): React.ReactElement {
+  const { roots, activeRoot, activeChildId } = useSidebarModel();
   const [overrides, setOverrides] =
     useState<GroupCollapseOverrides>(loadExpanded);
+  // The active group's transient fold, tied to the root it was made on.
+  const [activeFold, setActiveFold] = useState<
+    { root: IaNodeId; folded: boolean } | undefined
+  >();
   const allRoots = useMemo(
     () => new Set<string>(roots.map((root) => root.id)),
     [roots],
   );
 
-  const collapsed = (node: IaNodeId): boolean =>
-    isGroupCollapsed({
+  const collapsed = (node: IaNodeId): boolean => {
+    if (node === activeRoot) {
+      return activeFold?.root === node && activeFold.folded;
+    }
+    return isGroupCollapsed({
       group: node,
-      overrides: node === activeRoot ? {} : overrides,
+      overrides,
       collapsedByDefault: allRoots,
       activeGroup: activeRoot,
     });
+  };
 
-  const toggle = (node: IaNodeId): void => {
-    const next = { ...overrides, [node]: !collapsed(node) };
+  const setOpen = ({ node, open }: { node: IaNodeId; open: boolean }): void => {
+    if (node === activeRoot) {
+      setActiveFold({ root: node, folded: !open });
+      return;
+    }
+    const next = { ...overrides, [node]: !open };
     persistExpanded(next);
     setOverrides(next);
   };
 
   return (
     <nav
+      // Inside the sidebar column, which carries `data-nav-column`.
+      data-nav-ok="inside the app sidebar column"
       className="flex flex-col gap-0.5"
       aria-label="Main"
       onClickCapture={markSidebarClick}
@@ -239,65 +342,17 @@ function DockedNavList({ onNavigate, mobile = false }: NavListProps): React.Reac
         context={{ mode: "docked", onNavigate }}
       />
 
-      {roots.map((root) => {
-        const active = root.id === activeRoot;
-        const open = root.children.length > 0 && !collapsed(root.id);
-        return (
-          <div key={root.id} className="flex flex-col gap-0.5">
-            <div className="flex items-center">
-              <NavLink
-                to={root.landing}
-                end={root.landing === "/"}
-                data-tour={`nav:node:${root.id}`}
-                onClick={onNavigate}
-                aria-current={active ? "page" : undefined}
-                className={cn(rowClass(active), "flex-1")}
-              >
-                <IaNodeIcon node={root.id} className="shrink-0" />
-                <span className="flex-1 truncate">{root.label}</span>
-                <NodeBadge node={root.id} mode="docked" />
-              </NavLink>
-              {root.children.length > 0 && root.id !== activeRoot && (
-                <button
-                  type="button"
-                  onClick={() => toggle(root.id)}
-                  aria-expanded={open}
-                  aria-label={`${open ? "Collapse" : "Expand"} ${root.label}`}
-                  className={cn(
-                    "ml-0.5 flex h-[34px] w-7 items-center justify-center rounded text-muted-foreground hover:bg-hover",
-                    focusRing,
-                  )}
-                >
-                  <ChevronDown
-                    className={cn(
-                      "h-3.5 w-3.5",
-                      !isLowPower && "transition-transform",
-                      !open && "-rotate-90",
-                    )}
-                    aria-hidden="true"
-                  />
-                </button>
-              )}
-            </div>
-            {open && (
-              <div className="flex flex-col gap-0.5 pb-1">
-                {root.children.map((child) => (
-                  <NavLink
-                    key={child.id}
-                    to={child.path}
-                    data-tour={`nav:route:${child.id}`}
-                    onClick={onNavigate}
-                    aria-current={child.id === activeChildId ? "page" : undefined}
-                    className={childClass(child.id === activeChildId)}
-                  >
-                    <span className="truncate">{t(child.nav.label)}</span>
-                  </NavLink>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
+      {roots.map((root) => (
+        <NavGroup
+          key={root.id}
+          root={root}
+          active={root.id === activeRoot}
+          activeChildId={activeChildId}
+          open={!collapsed(root.id)}
+          onOpenChange={(open) => setOpen({ node: root.id, open })}
+          onNavigate={onNavigate}
+        />
+      ))}
     </nav>
   );
 }
@@ -327,6 +382,7 @@ function SettingsEntry({
   compact: boolean;
   onNavigate?: () => void;
 }): React.ReactElement | null {
+  const t = useText();
   const visible = useShowSettingsEntry();
   const { pathname } = useLocation();
   const active =
@@ -347,7 +403,7 @@ function SettingsEntry({
     >
       <IaNodeIcon node={IaNodes.settings} className="shrink-0" />
       <span className={compact ? "text-[11px] leading-[14px]" : undefined}>
-        {IA_SETTINGS.label}
+        {t(IA_SETTINGS.label)}
       </span>
     </NavLink>
   );
@@ -368,6 +424,7 @@ function RailNavList(): React.ReactElement {
   const t = useText();
   return (
     <nav
+      data-nav-ok="inside the app sidebar column"
       className="flex flex-col items-center gap-1"
       aria-label="Main, collapsed"
       onClickCapture={markSidebarClick}
@@ -440,14 +497,26 @@ export interface SidebarProps {
 export function Sidebar({
   mobileOpen,
   onMobileOpenChange,
-  mode,
+  mode: preferredMode,
   onModeChange,
 }: SidebarProps): React.ReactElement {
+  const t = useText();
+  const { extension: modeExtension, backTo } = useActiveSidebarMode();
+  // A sidebar mode (Settings) always renders docked; the stored docked / rail
+  // preference is untouched, so the app sidebar returns as the user left it.
+  const mode = effectiveSidebarMode({
+    preference: preferredMode,
+    modeActive: modeExtension !== undefined,
+  });
   const rail = mode === "rail";
   const toggleLabel = rail ? "Expand sidebar" : "Collapse sidebar to rail";
   return (
     <>
       <aside
+        // The persistent app-level navigation column (nav-depth guard): at
+        // most two of these may show at once (this one and an editor's
+        // section index).
+        data-nav-column={modeExtension ? "sidebar-mode" : "app-sidebar"}
         className={cn(
           "relative z-30 hidden shrink-0 flex-col border-r border-border bg-surface py-3.5 md:flex",
           // From md to lg the DOCUMENT scrolls: the sidebar stays put beside
@@ -459,45 +528,72 @@ export function Sidebar({
             : "w-56 overflow-y-auto px-2.5",
         )}
       >
-        <Brand compact={rail} />
-        {rail ? <RailNavList /> : <DockedNavList />}
-        <div className="min-h-5 flex-1" />
-        <div className={cn("flex flex-col gap-0.5", rail && "items-center")}>
-          <SettingsEntry compact={rail} />
-          <button
-            type="button"
-            onClick={() => onModeChange(rail ? "docked" : "rail")}
-            title={`${toggleLabel} ([)`}
-            aria-label={toggleLabel}
-            className={cn(
-              rail ? railItemClass(false) : rowClass(false),
-              "text-muted-foreground",
-            )}
-          >
-            {rail ? (
-              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span className={rail ? "text-[11px] leading-[14px]" : undefined}>
-              {rail ? "Expand" : "Collapse"}
-            </span>
-          </button>
-        </div>
+        {modeExtension ? (
+          <ExtensionComponent
+            extension={modeExtension}
+            context={{ mode: "docked", backTo }}
+          />
+        ) : (
+          <>
+            <Brand compact={rail} />
+            {rail ? <RailNavList /> : <DockedNavList />}
+            <div className="min-h-5 flex-1" />
+            <div className={cn("flex flex-col gap-0.5", rail && "items-center")}>
+              <SettingsEntry compact={rail} />
+              <button
+                type="button"
+                onClick={() => onModeChange(rail ? "docked" : "rail")}
+                title={`${toggleLabel} ([)`}
+                aria-label={toggleLabel}
+                className={cn(
+                  rail ? railItemClass(false) : rowClass(false),
+                  "text-muted-foreground",
+                )}
+              >
+                {rail ? (
+                  <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span className={rail ? "text-[11px] leading-[14px]" : undefined}>
+                  {rail ? "Expand" : "Collapse"}
+                </span>
+              </button>
+            </div>
+          </>
+        )}
       </aside>
 
       <Sheet open={mobileOpen} onOpenChange={onMobileOpenChange}>
         <SheetContent className="flex flex-col overflow-y-auto p-0">
           <SheetHeader className="border-b border-border px-4 py-3">
-            <SheetTitle className="text-base">Navigation</SheetTitle>
+            <SheetTitle className="text-base">
+              {t(modeExtension?.metadata?.label ?? "Navigation")}
+            </SheetTitle>
           </SheetHeader>
           <div className="flex flex-1 flex-col p-2.5">
-            <DockedNavList mobile onNavigate={() => onMobileOpenChange(false)} />
-            <div className="min-h-5 flex-1" />
-            <SettingsEntry
-              compact={false}
-              onNavigate={() => onMobileOpenChange(false)}
-            />
+            {modeExtension ? (
+              <ExtensionComponent
+                extension={modeExtension}
+                context={{
+                  mode: "drawer",
+                  backTo,
+                  onNavigate: () => onMobileOpenChange(false),
+                }}
+              />
+            ) : (
+              <>
+                <DockedNavList
+                  mobile
+                  onNavigate={() => onMobileOpenChange(false)}
+                />
+                <div className="min-h-5 flex-1" />
+                <SettingsEntry
+                  compact={false}
+                  onNavigate={() => onMobileOpenChange(false)}
+                />
+              </>
+            )}
           </div>
         </SheetContent>
       </Sheet>

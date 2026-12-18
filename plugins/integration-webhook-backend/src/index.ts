@@ -1,16 +1,13 @@
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
 import {
   coreServices,
   createBackendPlugin,
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import type { InferClient } from "@checkstack/common";
-import {
-  automationActionExtensionPoint,
-  automationArtifactTypeExtensionPoint,
-} from "@checkstack/automation-backend";
-import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint } from "@checkstack/automation-backend-api";
 import { NotificationApi } from "@checkstack/notification-common";
-import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import {
   webhookDeliveryAlertType,
   webhookDeliveryProblem,
@@ -42,8 +39,8 @@ export default createBackendPlugin({
         // (Extension points are contributed from init, never register().)
         const notifications: InferClient<typeof NotificationApi> = clients.notification;
         const deliveryProblems = env
-          .getExtensionPoint(problemsExtensionPoint)
-          .register(webhookDeliveryProblem, {
+          .getExtensionPoint(problemKindExtensionPoint)
+          .register({ kind: webhookDeliveryProblem,
             notify: async (context) => {
               await notifications.notifyFollowers(buildWebhookProblemDispatch({ context }));
             },

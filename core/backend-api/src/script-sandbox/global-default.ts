@@ -101,6 +101,6 @@ export async function writeGlobalSandboxDefault({
     base: resolveDefaultSandboxProfile(),
     override: policy,
   });
-  await settings.set(globalSandboxDefaultSettings, resolved);
+  await settings.set({ def: globalSandboxDefaultSettings, value: resolved });
   return resolved;
 }

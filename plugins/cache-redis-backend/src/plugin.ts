@@ -1,5 +1,9 @@
-import type { CachePlugin, CacheProvider } from "@checkstack/cache-api";
-import type { Logger } from "@checkstack/backend-api";
+import type {
+  CacheCapabilities,
+  CachePlugin,
+  CacheProvider,
+  CreateProviderArgs,
+} from "@checkstack/cache-api";
 import { z } from "zod";
 import { secret, Versioned } from "@checkstack/backend-api";
 import { RedisCache } from "./redis-cache";
@@ -30,10 +34,20 @@ export type RedisCacheConfigInput = z.infer<typeof configSchema>;
  * and only suitable for a single instance (dev / single-pod).
  */
 export class RedisCachePlugin implements CachePlugin<RedisCacheConfigInput> {
+  // The persisted active-backend id: never rename.
   id = "redis";
   label = "Redis cache";
   description =
     "Distributed Redis-backed cache for horizontally-scaled (multi-pod) deployments";
+  icon = "Database" as const;
+  capabilities: CacheCapabilities = {
+    distributed: true,
+    persistent: false,
+    // `getStats` answers cluster scope with null figures; listing keys would
+    // scan the whole keyspace, so `listEntries` is not implemented.
+    stats: true,
+    listEntries: false,
+  };
   config = new Versioned({ version: 1, schema: configSchema });
 
   /**
@@ -42,7 +56,10 @@ export class RedisCachePlugin implements CachePlugin<RedisCacheConfigInput> {
    */
   constructor(private readonly namespace: string | undefined) {}
 
-  createProvider(config: RedisCacheConfigInput, logger: Logger): CacheProvider {
+  createProvider({
+    config,
+    logger,
+  }: CreateProviderArgs<RedisCacheConfigInput>): CacheProvider {
     return new RedisCache(
       {
         host: config.host,

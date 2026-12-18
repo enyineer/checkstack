@@ -3,6 +3,8 @@ import { call } from "@orpc/server";
 import { type Logger } from "@checkstack/backend-api";
 import { createMockRpcContext, createMockLogger, createMockSignalService, withTransactionMock } from "@checkstack/test-utils-backend";
 import { CATALOG_CHANGED } from "@checkstack/catalog-common";
+import { coreHooks } from "@checkstack/backend-api";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { createCatalogRouter } from "./router";
 import type { CatalogCache } from "./cache";
 
@@ -38,7 +40,9 @@ function makeRouter({ existingIds }: { existingIds: string[] }) {
       set: mock((set: unknown) => ({
         where: mock(() => {
           updates.push(set);
-          return Promise.resolve();
+          return Object.assign(Promise.resolve(), {
+            returning: () => Promise.resolve([]),
+          });
         }),
       })),
     })),
@@ -53,21 +57,32 @@ function makeRouter({ existingIds }: { existingIds: string[] }) {
     logger: createMockLogger() as Logger,
     signalService,
   });
-  return { router, updates, signalService };
+  return { router, updates, signalService, db };
 }
 
 describe("Catalog Router - setDefaultEnvironment", () => {
   it("sets the default, returns it, and broadcasts catalog.changed", async () => {
-    const { router, updates, signalService } = makeRouter({
+    const { router, updates, signalService, db } = makeRouter({
       existingIds: ["env-1"],
     });
-    const context = createMockRpcContext({ user: admin });
+    const emitHook = mock(() => Promise.resolve());
+    const context = createMockRpcContext({ user: admin, emitHook });
     const result = await call(
       router.setDefaultEnvironment,
       { environmentId: "env-1" },
       { context },
     );
     expect(result).toEqual({ defaultEnvironmentId: "env-1" });
+    expect(emitHook).toHaveBeenCalledWith({
+      hook: coreHooks.resourceUpdated,
+      payload: {
+        resourceType: catalogResourceTypes.environment,
+        ids: ["env-1"],
+        changedFields: ["isDefault"],
+      },
+      // Recorded through the transaction the flag flip ran in.
+      tx: db,
+    });
     expect(updates).toEqual([{ isDefault: false }, { isDefault: true }]);
     expect(signalService.wasSignalEmitted(CATALOG_CHANGED.id)).toBe(true);
   });

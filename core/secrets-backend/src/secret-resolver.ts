@@ -1,11 +1,8 @@
+export { type SecretResolutionResult } from "@checkstack/backend-api";
+import { type SecretResolutionResult } from "@checkstack/backend-api";
 import { z } from "zod";
 import { SECRET_TEMPLATE_REGEX } from "@checkstack/secrets-common";
-import {
-  isSecretSchema,
-  type SecretResolutionResult,
-} from "@checkstack/backend-api";
-
-export type { SecretResolutionResult } from "@checkstack/backend-api";
+import { isSecretSchema } from "@checkstack/backend-api";
 
 /**
  * Interface for resolving secret names to their decrypted values.

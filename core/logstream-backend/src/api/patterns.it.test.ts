@@ -53,13 +53,12 @@ describe.skipIf(!isIntegrationEnabled())("logstream patterns (integration)", () 
       async subscribe() {
         return async () => {};
       },
-      async emit(_hook, payload) {
+      async emit({ hook: _hook, payload }) {
         emitted.push(payload);
       },
-      async emitLocal(_hook, payload) {
+      async emitLocal({ hook: _hook, payload }) {
         emitted.push(payload);
       },
-      async shutdown() {},
     };
     return { bus, emitted };
   };
@@ -94,7 +93,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream patterns (integration)", () 
       const result = await buildOps().createPattern({
         streamId: STREAM,
         template: "user logged in <*>",
-      });
+      }, { emitHook: async () => {} });
       expect(result.id).toBe(
         computeUserPatternId({ streamId: STREAM, template: "user logged in <*>" }),
       );
@@ -108,14 +107,14 @@ describe.skipIf(!isIntegrationEnabled())("logstream patterns (integration)", () 
 
     it("rejects an all-wildcard template", async () => {
       await expect(
-        buildOps().createPattern({ streamId: STREAM, template: "<*> <*>" }),
+        buildOps().createPattern({ streamId: STREAM, template: "<*> <*>" }, { emitHook: async () => {} }),
       ).rejects.toThrow(/at least one literal token/i);
     });
 
     it("409s on a duplicate USER template (does not clobber the existing row)", async () => {
-      await buildOps().createPattern({ streamId: STREAM, template: "dup <*>" });
+      await buildOps().createPattern({ streamId: STREAM, template: "dup <*>" }, { emitHook: async () => {} });
       await expect(
-        buildOps().createPattern({ streamId: STREAM, template: "dup <*>" }),
+        buildOps().createPattern({ streamId: STREAM, template: "dup <*>" }, { emitHook: async () => {} }),
       ).rejects.toThrow(/already exists/i);
       expect(await test.db.select().from(schema.logPatterns)).toHaveLength(1);
     });
@@ -143,7 +142,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream patterns (integration)", () 
       const promoted = await buildOps(undefined, bus).createPattern({
         streamId: STREAM,
         template,
-      });
+      }, { emitHook: async () => {} });
 
       // Same id, origin flips to user, counts + first/last-seen preserved.
       expect(promoted.id).toBe(id);
@@ -168,9 +167,9 @@ describe.skipIf(!isIntegrationEnabled())("logstream patterns (integration)", () 
 
     it("still 409s when the same template is ALREADY a user pattern (not promote)", async () => {
       const template = "already user <*>";
-      await buildOps().createPattern({ streamId: STREAM, template });
+      await buildOps().createPattern({ streamId: STREAM, template }, { emitHook: async () => {} });
       await expect(
-        buildOps().createPattern({ streamId: STREAM, template }),
+        buildOps().createPattern({ streamId: STREAM, template }, { emitHook: async () => {} }),
       ).rejects.toThrow(/already exists/i);
     });
 
@@ -182,7 +181,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream patterns (integration)", () 
       await buildOps().createPattern({
         streamId: STREAM,
         template: "boundary pattern <*>",
-      });
+      }, { emitHook: async () => {} });
       expect(await test.db.select().from(schema.logPatterns)).toHaveLength(
         MAX_USER_PATTERNS_PER_STREAM,
       );
@@ -191,7 +190,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream patterns (integration)", () 
         buildOps().createPattern({
           streamId: STREAM,
           template: "one too many <*>",
-        }),
+        }, { emitHook: async () => {} }),
       ).rejects.toThrow(/maximum of 200 custom patterns/i);
       // Nothing was inserted past the cap.
       expect(await test.db.select().from(schema.logPatterns)).toHaveLength(
@@ -217,7 +216,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream patterns (integration)", () 
       });
       // Promotion would push the protected set to cap + 1 -> refused.
       await expect(
-        buildOps().createPattern({ streamId: STREAM, template: minedTemplate }),
+        buildOps().createPattern({ streamId: STREAM, template: minedTemplate }, { emitHook: async () => {} }),
       ).rejects.toThrow(/maximum of 200 custom patterns/i);
       // The mined row is untouched (still mined).
       const [mined] = await test.db
@@ -251,11 +250,11 @@ describe.skipIf(!isIntegrationEnabled())("logstream patterns (integration)", () 
       const created = await buildOps().createPattern({
         streamId: STREAM,
         template: "del <*>",
-      });
+      }, { emitHook: async () => {} });
       await buildOps().deletePattern({
         streamId: STREAM,
         patternId: created.id,
-      });
+      }, { emitHook: async () => {} });
       expect(await test.db.select().from(schema.logPatterns)).toHaveLength(0);
     });
 
@@ -271,7 +270,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream patterns (integration)", () 
         origin: "mined",
       });
       await expect(
-        buildOps().deletePattern({ streamId: STREAM, patternId: "mined-1" }),
+        buildOps().deletePattern({ streamId: STREAM, patternId: "mined-1" }, { emitHook: async () => {} }),
       ).rejects.toThrow(/user-authored/i);
       expect(await test.db.select().from(schema.logPatterns)).toHaveLength(1);
     });
@@ -280,10 +279,10 @@ describe.skipIf(!isIntegrationEnabled())("logstream patterns (integration)", () 
       const created = await buildOps().createPattern({
         streamId: STREAM,
         template: "ref <*>",
-      });
+      }, { emitHook: async () => {} });
       const ops = buildOps(async () => ["Payments error rate"]);
       await expect(
-        ops.deletePattern({ streamId: STREAM, patternId: created.id }),
+        ops.deletePattern({ streamId: STREAM, patternId: created.id }, { emitHook: async () => {} }),
       ).rejects.toThrow(/Payments error rate/);
       // Still present: the delete was refused.
       expect(await test.db.select().from(schema.logPatterns)).toHaveLength(1);
@@ -326,7 +325,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream patterns (integration)", () 
         streamId: STREAM,
         body: raw,
       });
-      await buildOps().createPattern({ streamId: STREAM, template });
+      await buildOps().createPattern({ streamId: STREAM, template }, { emitHook: async () => {} });
       await test.db
         .insert(schema.logEvents)
         .values(mkEvent(raw, "2026-06-09T10:00:00.000Z"));

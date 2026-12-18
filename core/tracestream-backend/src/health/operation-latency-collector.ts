@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
 /**
  * `operation-latency` collector: assert on ONE service/operation's latency +
@@ -12,21 +13,19 @@ import { defineCollectorResult } from "@checkstack/common";
  */
 
 import { field } from "@checkstack/common";
+import { Versioned, configString } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
   mergeAverage,
   mergeMinMax,
-  configString,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
   type CollectorRunContext,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultSchema,
@@ -42,7 +41,6 @@ import {
   type TraceStreamHealthClient,
 } from "./strategy";
 import { buildOperationLatency } from "./window";
-
 
 export const OPERATION_LATENCY_COLLECTOR_ID = "operation-latency";
 
@@ -302,15 +300,14 @@ export class OperationLatencyCollector
   }
 
   mergeResult(
-    existing: OperationLatencyAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<OperationLatencyResultShape>,
+    { existing, run: newRun }: { existing: OperationLatencyAggregatedResult | undefined; run: HealthCheckRunForAggregation<OperationLatencyResultShape> },
   ): OperationLatencyAggregatedResult {
     const m = newRun.metadata;
     return {
-      avgP95Ms: mergeAverage(existing?.avgP95Ms, m?.p95Ms),
-      avgMs: mergeAverage(existing?.avgMs, m?.avgMs),
-      maxMs: mergeMinMax(existing?.maxMs, m?.maxMs),
-      avgErrorRate: mergeAverage(existing?.avgErrorRate, m?.errorRate),
+      avgP95Ms: mergeAverage({ existing: existing?.avgP95Ms, value: m?.p95Ms }),
+      avgMs: mergeAverage({ existing: existing?.avgMs, value: m?.avgMs }),
+      maxMs: mergeMinMax({ existing: existing?.maxMs, value: m?.maxMs }),
+      avgErrorRate: mergeAverage({ existing: existing?.avgErrorRate, value: m?.errorRate }),
     };
   }
 }

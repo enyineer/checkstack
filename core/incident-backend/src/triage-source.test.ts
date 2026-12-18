@@ -1,7 +1,7 @@
 import { describe, test, expect, mock } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
 import type { IncidentWithSystems } from "@checkstack/incident-common";
-import type { SystemAccessResolver } from "@checkstack/triage-backend";
+import type { SystemAccessResolver } from "@checkstack/triage-backend-api";
 import {
   createIncidentTaskSource,
   createIncidentTriageSource,
@@ -48,7 +48,7 @@ describe("deriveIncidentTriageDrafts", () => {
     ]);
     expect(drafts[0]).toMatchObject({
       systemId: "sys-1",
-      kind: "incident",
+      kind: "incident.incident",
       relatedIncidentId: "inc-1",
       gateResourceId: "inc-1",
       reference: "INC-1",
@@ -74,7 +74,7 @@ describe("createIncidentTriageSource", () => {
         })),
       },
     });
-    expect(source.sourceId).toBe("incident");
+    expect(source.sourceId).toBe("incident.issues");
     expect((await source.readAll()).map((d) => d.systemId)).toEqual(["sys-1"]);
   });
 });

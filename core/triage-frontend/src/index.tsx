@@ -5,6 +5,7 @@ import {
   createFrontendPlugin,
   extensionScope,
 } from "@checkstack/frontend-api";
+import { defineTourChapters } from "@checkstack/tips-common";
 import { IaNodes, PUBLIC_GATE } from "@checkstack/common";
 import {
   pluginMetadata,
@@ -12,7 +13,6 @@ import {
   triageRoutes,
   wallLinksSettingsPage,
 } from "@checkstack/triage-common";
-import { AuthApi } from "@checkstack/auth-common";
 import { problemsContract } from "@checkstack/problems-common";
 import { triageTourContribution } from "@checkstack/triage-common";
 import { HomeTriageSkeleton } from "./components/HomeTriageSkeleton";
@@ -58,8 +58,8 @@ export const triagePlugin = createFrontendPlugin({
       },
     ],
   },
-  tour: { contribution: triageTourContribution },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: triageTourContribution }),
     ext.slot(HomeSectionSlot, {
       id: "home-section",
       // The queue itself; a caller who may not read it gets no section (Home
@@ -72,8 +72,6 @@ export const triagePlugin = createFrontendPlugin({
         triageContract.getMyTasks,
         triageContract.getHomePreferences,
         problemsContract.listProblems,
-        // Names the caller's teams in the "My teams" scope line.
-        AuthApi.contract.getMyTeams,
       ],
       metadata: {
         id: "triage",

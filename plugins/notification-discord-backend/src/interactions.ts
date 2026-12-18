@@ -1,11 +1,6 @@
+import { type NotificationInteractionHandler, type NotificationInteractionHttpResponse, type NotificationInteractionOutcome, type NotificationInteractionParseResult } from "@checkstack/notification-backend-api";
 import { createPublicKey, verify } from "node:crypto";
 import { z } from "zod";
-import type {
-  NotificationInteractionHandler,
-  NotificationInteractionHttpResponse,
-  NotificationInteractionOutcome,
-  NotificationInteractionParseResult,
-} from "@checkstack/backend-api";
 
 /** Discord signs with a timestamp; anything older is treated as a replay. */
 export const DISCORD_MAX_SKEW_SECONDS = 300;

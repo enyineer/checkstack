@@ -6,7 +6,8 @@ import {
 } from "@checkstack/backend-api";
 import {
   tracestreamAccess,
-  tracestreamContract } from "@checkstack/tracestream-common";
+  tracestreamContract,
+} from "@checkstack/tracestream-common";
 import {
   callerHasGlobalRule,
   findUnattachableSystems,
@@ -42,19 +43,27 @@ export function createTracestreamRouter({
 
   return os.router({
     // ── Stream CRUD ─────────────────────────────────────────────────────
-    createStream: os.createStream.handler(async ({ input }) => {
+    createStream: os.createStream.handler(async ({ input, context }) => {
       // `teamId` is consumed by the create-mode middleware (owning-team grant)
       // and must NOT reach the insert - streams have no such column.
       const { teamId: _teamId, ...rest } = input;
-      return service.createStream(rest);
+      // The service records the `core.resource.created` event in the SAME
+      // transaction as the insert.
+      return service.createStream(rest, { emitHook: context.emitHook });
     }),
 
-    updateStream: os.updateStream.handler(async ({ input }) =>
-      service.updateStream({ id: input.id, body: input.body }),
-    ),
+    updateStream: os.updateStream.handler(async ({ input, context }) => {
+      return service.updateStream(
+        { id: input.id, body: input.body },
+        { emitHook: context.emitHook },
+      );
+    }),
 
-    deleteStream: os.deleteStream.handler(async ({ input }) => {
-      await service.deleteStream({ id: input.id });
+    deleteStream: os.deleteStream.handler(async ({ input, context }) => {
+      await service.deleteStream(
+        { id: input.id },
+        { emitHook: context.emitHook },
+      );
     }),
 
     listStreams: os.listStreams.handler(async ({ context }) =>
@@ -204,10 +213,12 @@ export function createTracestreamRouter({
           message: `You need the Editor role on every system you link. Not manageable: ${unmanageable.join(", ")}.`,
         });
       }
-      await service.setSystemLinks({
-        streamId: input.streamId,
-        systemIds: requested,
-      });
+      // Linked systems are a sub-entity of the stream: the service records an
+      // `updated` of it (only for a real change) in the SAME transaction.
+      await service.setSystemLinks(
+        { streamId: input.streamId, systemIds: requested },
+        { emitHook: context.emitHook },
+      );
     }),
 
     listStreamsForSystem: os.listStreamsForSystem.handler(

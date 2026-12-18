@@ -1,23 +1,16 @@
-import {
-  createBackendPlugin,
-  coreServices,
-  createServiceRef,
-  runOnce,
-  type SafeDatabase,
-  containsPattern,
-  configRegistryValidatorExtensionPoint,
-  notificationResourceAccessExtensionPoint,
-} from "@checkstack/backend-api";
+import { notificationFollowExtensionPoint, notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
+import { hostServices } from "@checkstack/backend-api/host";
+import { createBackendPlugin, coreServices, runOnce, type SafeDatabase, containsPattern, configRegistryValidatorExtensionPoint } from "@checkstack/backend-api";
 import { createTelemetryConfigValidator } from "./config-registry-validator";
 import {
   secretReferenceExtensionPoint,
-} from "@checkstack/secrets-backend";
+} from "@checkstack/secrets-backend-api";
 import {
   createTelemetrySecretReferenceContributor,
 } from "./secret-usage-contributor";
 import {
   satelliteCapabilityExtensionPoint,
-} from "@checkstack/satellite-backend";
+} from "@checkstack/satellite-backend-api";
 import {
   telemetrySourceResource,
   telemetryCapabilities,
@@ -27,8 +20,7 @@ import {
   telemetrySourceHealthAlertType,
   telemetrySourceTarget,
 } from "@checkstack/telemetry-common";
-import { deferProblemKind, problemsExtensionPoint } from "@checkstack/problems-backend";
-import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+import { deferProblemKind, problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import { NotificationApi } from "@checkstack/notification-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { createTelemetrySourceNotificationAccessResolver } from "./notification-access";
@@ -39,64 +31,29 @@ import {
   createTelemetrySourceProblemReporter,
 } from "./problems";
 import { eq, ilike, inArray } from "drizzle-orm";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import * as schema from "./schema";
 import {
-  createTelemetrySinkRegistry,
-  createTelemetrySourceRegistry,
   telemetrySinkExtensionPoint,
   telemetrySourceExtensionPoint,
   telemetryDeriveTapExtensionPoint,
+  telemetryPushTokenVerifierRef,
+  telemetrySourceLifecycleRef,
+  type PushTokenVerifier,
+  type TelemetrySourceLifecycle,
+} from "@checkstack/telemetry-backend-api";
+import {
+  createTelemetrySinkRegistry,
+  createTelemetrySourceRegistry,
 } from "./extension-points";
 import { createDeriveTapPoint } from "./derive";
 import { registerBuiltinDeriveSourceTypes } from "./derive-sources";
 import { registerTelemetry} from "./setup";
-import type { PushTokenVerifier } from "./push-tokens";
-import type { TelemetrySourceLifecycle } from "./service";
 import { backfillPromotedSourceGrants } from "./grant-backfill";
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
-import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
 import { buildTelemetryGuidance } from "./ai-guidance";
 import { telemetryTourContribution } from "@checkstack/telemetry-common";
-
-// The extension points ARE this package's public API: signal-owning plugins
-// contribute sinks, any plugin contributes source types.
-export * from "./extension-points";
-// Consumer-facing cross-pod hooks: push-endpoint-owning plugins subscribe to
-// converge their ingest-auth caches on token mint/revoke.
-export {
-  telemetryPushTokenInvalidatedHook,
-  type TelemetryPushTokenInvalidatedPayload,
-} from "./events";
-// Shared stream-bind authorization every sink contribution reuses.
-export * from "./sink-guards";
-// PUSH mode: the verifier service + the ingest-token lookup adapter endpoint
-// owners consume to authenticate presented push tokens.
-export * from "./push-tokens";
-// The source-lifecycle surface a signal-owning plugin calls on stream deletion.
-export type { TelemetrySourceLifecycle } from "./service";
-
-/**
- * Cross-plugin push-token verifier. An endpoint-owning plugin (any push source
- * type's owner - the built-in stream plugins are ordinary consumers) injects
- * this to authenticate presented bearer tokens: build an ingest-token lookup
- * with `createPushTokenLookup({ verifier, sourceTypeId, signal })`, feed it to
- * `createIngestAuthenticator`, and call `verifier.recordPushSeen(sourceId)`
- * after a successful delivery. Backend-only - never exposed to a browser.
- */
-export const telemetryPushTokenVerifierRef =
-  createServiceRef<PushTokenVerifier>("telemetry.pushTokenVerifier");
-
-/**
- * Cross-plugin source-lifecycle service. A SIGNAL-OWNING plugin (logstream,
- * metricstream, tracestream) injects this and calls `handleStreamDeleted` when
- * it deletes one of its streams, so the platform cascades: sources left with no
- * bindings are fully deleted (secrets, schedule, push-token revoke) and sources
- * that keep other bindings drop the deleted one and evict their push verdict.
- * Idempotent and safe to call after the stream row is already gone. Backend-only.
- */
-export const telemetrySourceLifecycleRef =
-  createServiceRef<TelemetrySourceLifecycle>("telemetry.sourceLifecycle");
 
 /**
  * Telemetry platform backend. Owns the signal-agnostic source/sink
@@ -109,20 +66,26 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    const sourceRegistration = env.registerResource(telemetrySourceResource);
+    const sourceRegistration = env.registerResource({ resource: telemetrySourceResource });
     env.registerCapabilities(Object.values(telemetryCapabilities));
 
     // The plugin owns both registries; contributions are buffered behind the
     // extension points, so load order does not matter.
     const sinkRegistry = createTelemetrySinkRegistry();
-    env.registerExtensionPoint(telemetrySinkExtensionPoint, ({ plugin }) => ({
+    env.registerExtensionPoint({
+      ref: telemetrySinkExtensionPoint,
+      create: ({ plugin }) => ({
       register: (contribution) => sinkRegistry.register(contribution, plugin),
-    }));
+    }),
+    });
 
     const sourceRegistry = createTelemetrySourceRegistry();
-    env.registerExtensionPoint(telemetrySourceExtensionPoint, ({ plugin }) => ({
+    env.registerExtensionPoint({
+      ref: telemetrySourceExtensionPoint,
+      create: ({ plugin }) => ({
       register: (def) => sourceRegistry.register(def, plugin),
-    }));
+    }),
+    });
 
     // Built-in signal-to-signal DERIVE source types (log-to-metric,
     // log-to-trace) - platform-generic, so the platform registers them itself.
@@ -135,9 +98,10 @@ export default createBackendPlugin({
     // The derive TAP point: sink-owning plugins connect their post-flush
     // batches here (buffered); setup() activates it with the dispatcher.
     const deriveTapPoint = createDeriveTapPoint();
-    env.registerExtensionPoint(
-      telemetryDeriveTapExtensionPoint,
-      () => deriveTapPoint.point,
+    env.registerExtensionPoint({
+      ref: telemetryDeriveTapExtensionPoint,
+      create: ({ plugin }) => deriveTapPoint.forPlugin({ owner: plugin }),
+    }
     );
 
     // The push-token verifier needs the db, which only exists in init(). Register
@@ -146,7 +110,9 @@ export default createBackendPlugin({
     // holder bridge. Consumers resolve the ref and call it at ingest time, long
     // after init() has filled the holder.
     let pushTokenVerifier: PushTokenVerifier | null = null;
-    env.registerService(telemetryPushTokenVerifierRef, {
+    env.registerService({
+      ref: telemetryPushTokenVerifierRef,
+      impl: {
       lookupPushToken: (input) => {
         if (!pushTokenVerifier) {
           throw new Error(
@@ -159,12 +125,15 @@ export default createBackendPlugin({
         // Best-effort: silently no-op if a push somehow lands before init().
         await pushTokenVerifier?.recordPushSeen(sourceId);
       },
+    },
     });
 
     // The source-lifecycle service (stream-deletion cascade) is the db-backed
     // service too, so it uses the same register-phase bridge as the verifier.
     let sourceLifecycle: TelemetrySourceLifecycle | null = null;
-    env.registerService(telemetrySourceLifecycleRef, {
+    env.registerService({
+      ref: telemetrySourceLifecycleRef,
+      impl: {
       handleStreamDeleted: async (input) => {
         if (!sourceLifecycle) {
           throw new Error(
@@ -173,6 +142,7 @@ export default createBackendPlugin({
         }
         await sourceLifecycle.handleStreamDeleted(input);
       },
+    },
     });
 
     // ─── Problems: "Telemetry source failing" ─────────────────────────────
@@ -180,7 +150,7 @@ export default createBackendPlugin({
     // the problems platform owns the lifecycle and calls `notify` from its
     // outbox for the messages that are due (global source readers by default).
     let problemNotifications: InferClient<typeof NotificationApi> | undefined;
-    const sourceProblems = deferProblemKind(telemetrySourceFailingProblem, {
+    const sourceProblems = deferProblemKind({ kind: telemetrySourceFailingProblem,
         notify: async (context) => {
           if (!problemNotifications) {
             throw new Error("Notification client not ready yet; the outbox retries");
@@ -203,7 +173,7 @@ export default createBackendPlugin({
         queueManager: coreServices.queueManager,
         instanceRuntime: coreServices.instanceRuntime,
         advisoryLock: coreServices.advisoryLock,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
+        resourceResolverRegistry: hostServices.resourceResolverRegistry,
         secrets: coreServices.secrets,
       },
       init: async ({
@@ -220,7 +190,7 @@ export default createBackendPlugin({
         secrets,
       }) => {
         // Problem kinds are contributed from init (register() only declares).
-        sourceProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint), { logger });
+        sourceProblems.registerOn({ extensionPoint: env.getExtensionPoint(problemKindExtensionPoint), logger });
         const { resolver: secretResolver, internal: internalSecrets } = secrets;
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(telemetryTourContribution);
@@ -251,21 +221,21 @@ export default createBackendPlugin({
         // rows. The resolver lets the Teams admin UI render them by name AND
         // lets auth's orphan sweep tell which sources still exist.
         sourceRegistration.provide({ resolver: {
-          resolveNames: async (ids) => {
+          resolve: async ({ ids }) => {
             if (ids.length === 0) return new Map();
             const rows = await db
               .select({ id: schema.telemetrySources.id, name: schema.telemetrySources.name })
               .from(schema.telemetrySources)
               .where(inArray(schema.telemetrySources.id, ids));
-            return new Map(rows.map((row) => [row.id, row.name]));
+            return new Map(rows.map((row) => [row.id, { id: row.id, name: row.name }]));
           },
-          search: async (query, limit) => {
+          search: async ({ query, limit }) => {
             const rows = await db
               .select({ id: schema.telemetrySources.id, name: schema.telemetrySources.name })
               .from(schema.telemetrySources)
               .where(ilike(schema.telemetrySources.name, containsPattern(query)))
               .limit(limit);
-            return rows;
+            return { items: rows };
           },
         } });
 
@@ -356,7 +326,7 @@ export default createBackendPlugin({
           timeoutMs: 5000,
           run: stopTelemetry,
         });
-        env.registerCleanup(stopTelemetry);
+        env.registerCleanup({ name: "stop-telemetry", run: stopTelemetry });
 
         logger.debug(
           `Telemetry platform initialized (${countLabel({ count: sourceRegistry.list().length, singular: "source type" })}, ${countLabel({ count: sinkRegistry.list().length, singular: "sink" })} at init)`,
@@ -416,6 +386,3 @@ export default createBackendPlugin({
     });
   },
 });
-
-// Gate the stream plugins call before persisting a stream environment id.
-export * from "./environment-validation";

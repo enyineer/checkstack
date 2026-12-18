@@ -67,17 +67,29 @@ async function barEdge({
   return rect[edge];
 }
 
-/** Scroll the document by `by` px (clamped to the page) and return where it landed. */
+/**
+ * Scroll the document by `by` px (clamped to the page) and return where it
+ * landed. The page is live: Home re-renders from data, lazy sections swap a
+ * skeleton for a shorter body, and the browser's scroll anchoring moves the
+ * position when content changes height (450 asked, 601 landed; 400 asked, 290
+ * left after a clamp). So the target is re-derived from the page as it is NOW
+ * and the scroll re-issued on every poll, until the position equals it.
+ */
 async function scrollDocumentBy({ page, by }: { page: Page; by: number }): Promise<number> {
-  const target = await page.evaluate((offset) => {
-    const doc = document.scrollingElement as HTMLElement;
-    const max = doc.scrollHeight - window.innerHeight;
-    const top = Math.min(offset, max);
-    window.scrollTo(0, top);
-    return top;
-  }, by);
-  await expect.poll(async () => (await stateValue({ page, key: "docScrollTop" }))).toBe(target);
-  return target;
+  let landed = -1;
+  await expect
+    .poll(async () => {
+      const read = await page.evaluate((offset) => {
+        const doc = document.scrollingElement as HTMLElement;
+        const expected = Math.min(offset, doc.scrollHeight - window.innerHeight);
+        if (doc.scrollTop !== expected) window.scrollTo(0, expected);
+        return { top: doc.scrollTop, expected };
+      }, by);
+      landed = read.top;
+      return read.top === read.expected;
+    })
+    .toBe(true);
+  return landed;
 }
 
 /**
@@ -124,6 +136,14 @@ async function shot({ page, name }: { page: Page; name: string }): Promise<void>
 }
 
 const PROFILE = "/settings/profile";
+/**
+ * A page of the APP sidebar. Under `/settings` the sidebar is the settings nav
+ * (a mode of the sidebar with its own "Settings" navigation and a "Back to app"
+ * link), so the checks that read the app navigation ("Main", the drawer's
+ * Incidents link) must start on an app page. The settings pages keep covering
+ * the scroll and bar checks that do not depend on which nav is shown.
+ */
+const APP_PAGE = "/maintenance";
 
 test.describe("page scrolling below lg (390x844)", () => {
   test.use({ viewport: { width: 390, height: 844 } });
@@ -172,37 +192,42 @@ test.describe("page scrolling below lg (390x844)", () => {
 
   test("the last element is reachable above the bottom inset", async ({ page }) => {
     await openTall({ page, route: PROFILE });
-    await page.evaluate(() => window.scrollTo(0, document.scrollingElement!.scrollHeight));
+    // The page's content settles while it loads (a skeleton is swapped for the
+    // real, differently tall body): scroll to the end again on every read, so the
+    // check is made against the end of the page as it is when it is read.
+    let spacer = { bottom: 0, height: 0, viewport: 0 };
     await expect
       .poll(async () => {
-        const state = await scrollState(page);
-        return state.docScrollTop + state.viewportHeight >= state.docScrollHeight - 1;
+        spacer = await page.getByTestId("shell-end-spacer").evaluate((el) => {
+          window.scrollTo(0, document.scrollingElement!.scrollHeight);
+          const rect = el.getBoundingClientRect();
+          return { bottom: rect.bottom, height: rect.height, viewport: window.innerHeight };
+        });
+        return spacer.bottom <= spacer.viewport + 1;
       })
       .toBe(true);
-    const spacer = await page.getByTestId("shell-end-spacer").evaluate((el) => {
-      const rect = el.getBoundingClientRect();
-      return { bottom: rect.bottom, height: rect.height, viewport: window.innerHeight };
-    });
     // The 1rem clearance trails the content and is itself fully on screen.
     expect(spacer.height).toBeGreaterThanOrEqual(16);
-    expect(spacer.bottom).toBeLessThanOrEqual(spacer.viewport + 1);
   });
 
   test("back navigation restores the scroll position, a new page starts at the top", async ({
     page,
   }) => {
+    // A settings page is naturally tall, so the restore does not depend on
+    // injected padding (which a navigation would drop).
     await openTall({ page, route: PROFILE });
     const saved = await scrollDocumentBy({ page, by: 500 });
     expect(saved).toBeGreaterThan(300);
 
-    // Navigate in-app (SPA), through the drawer.
+    // Navigate in-app (SPA), through the drawer. Under /settings the drawer is
+    // the settings nav; its "Back to app" link leaves for the app.
     await tap({ page, locator: page.getByRole("button", { name: "Open navigation" }) });
     const drawer = page.getByRole("dialog");
     await expect(drawer).toBeVisible();
     // Let the slide-in settle: a tap mid-animation lands on the scrim.
     await page.waitForTimeout(600);
-    await tap({ page, locator: drawer.getByRole("link", { name: /^Incidents/ }).first() });
-    await expect(page).toHaveURL(/\/incidents/, { timeout: NAV_TIMEOUT });
+    await tap({ page, locator: drawer.getByRole("link", { name: "Back to app" }) });
+    await expect(page).not.toHaveURL(/\/settings/, { timeout: NAV_TIMEOUT });
     await expect.poll(async () => (await stateValue({ page, key: "docScrollTop" }))).toBe(0);
 
     await page.goBack();
@@ -355,7 +380,7 @@ for (const size of [
     test.use({ viewport: size });
 
     test("the document scrolls, the top bar and sidebar stay pinned", async ({ page }) => {
-      await page.goto(PROFILE, { timeout: NAV_TIMEOUT });
+      await page.goto(APP_PAGE, { timeout: NAV_TIMEOUT });
       await expect(page.locator("main#main-content")).toBeVisible({ timeout: NAV_TIMEOUT });
       await padPage({ page, px: 1800 });
       const state = await scrollState(page);
@@ -371,7 +396,7 @@ for (const size of [
       expect(sidebar.top).toBe(0);
       expect(sidebar.left).toBe(0);
       expect(sidebar.height).toBe(size.height);
-      await shot({ page, name: `${size.width}x${size.height}-profile-scrolled-light` });
+      await shot({ page, name: `${size.width}x${size.height}-app-page-scrolled-light` });
     });
 
     test("the last element clears the bottom, a full-height page fills one screen", async ({ page }) => {
@@ -547,7 +572,19 @@ test.describe("page scrolling on desktop (1440x900)", () => {
       return top;
     });
     expect(landed).toBeGreaterThan(50);
-    await expect.poll(async () => (await stateValue({ page, key: "mainScrollTop" }))).toBe(landed);
+    // The page's content may still settle after the scroll (a skeleton swapped
+    // for the real, shorter section clamps the position): the position must be
+    // the landed one, limited by what is reachable NOW.
+    await expect
+      .poll(async () =>
+        page
+          .locator("main#main-content")
+          .evaluate(
+            (el, requested) => el.scrollTop === Math.min(requested, el.scrollHeight - el.clientHeight),
+            landed,
+          ),
+      )
+      .toBe(true);
     const after = await scrollState(page);
     expect(after.docScrollTop).toBe(0);
     expect((await barEdge({ page, edge: "top" }))).toBe(0);

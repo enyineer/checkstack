@@ -1,5 +1,8 @@
+import { hostServices } from "@checkstack/backend-api/host";
+import { parseInstanceNamespace, createInstanceRuntime, type WsConnectionHandlers } from "@checkstack/backend-api/host";
 import type { Server } from "bun";
 import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { TrieRouter } from "hono/router/trie-router";
 import { PluginManager } from "./plugin-manager";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -25,12 +28,12 @@ import { RELEASE_VERSION } from "./generated/release-version";
 import {
   coreServices,
   coreHooks,
+  DEFAULT_MAX_REQUEST_BODY_BYTES,
   publicHostResolverExtensionPoint,
   publicPathExtensionPoint,
   queueBackendExtensionPoint,
   cacheBackendExtensionPoint,
-  parseInstanceNamespace,
-  createInstanceRuntime,
+  pluginInstallerExtensionPoint,
   type PublicHostMatch,
 } from "@checkstack/backend-api";
 import {
@@ -45,6 +48,7 @@ import {
   hasFrontendPart,
   isRuleGranted,
   parsePluginAssetPath,
+  qualifyId,
   stripApiVersionFromPath,
 } from "@checkstack/common";
 import {
@@ -52,6 +56,7 @@ import {
   normalizeHost,
   resolveRequestHost,
 } from "./public-host/registry";
+import { createPublicPathRegistry } from "./public-host/public-path-registry";
 import { createHostRoutingMiddleware } from "./public-host/middleware";
 import { createCorsOriginResolver } from "./public-host/cors";
 import { injectBootstrap } from "./bootstrap-html";
@@ -98,7 +103,6 @@ import {
 } from "@checkstack/signal-backend";
 import type {
   BackendPlugin,
-  WsConnectionHandlers,
 } from "@checkstack/backend-api";
 import { createDevAuthService } from "./services/dev-auth";
 import {
@@ -161,16 +165,17 @@ const pluginManager = new PluginManager();
 // owning plugins contribute their resolver via `publicHostResolverExtensionPoint`
 // (buffered until set, so registration order does not matter).
 const publicHostRegistry = createPublicHostRegistry();
-pluginManager.registerExtensionPoint(
-  publicHostResolverExtensionPoint,
-  () => publicHostRegistry.extensionPoint,
+pluginManager.registerExtensionPoint({
+  ref: publicHostResolverExtensionPoint,
+  create: publicHostRegistry.extensionPoint,
+}
 );
 
 // Same-origin public path prefixes (e.g. `/statuspage/view`) contributed by
 // owning plugins. Surfaced to the frontend via `/api/config` + the inlined boot
 // blob so the SPA entry loads the LEAN public bundle for these paths instead of
 // booting the admin app. The platform never interprets the prefixes.
-const publicPathPrefixes: string[] = [];
+const publicPathRegistry = createPublicPathRegistry();
 
 // Which INSTANCE this backend runs as. The default instance carries the empty
 // namespace; a non-empty `CHECKSTACK_INSTANCE_NAMESPACE` (validated/normalized
@@ -182,13 +187,8 @@ const instanceNamespace = parseInstanceNamespace(
   process.env.CHECKSTACK_INSTANCE_NAMESPACE,
 );
 
-pluginManager.registerExtensionPoint(publicPathExtensionPoint, () => ({
-  register: ({ pathPrefix }) => {
-    if (!publicPathPrefixes.includes(pathPrefix)) {
-      publicPathPrefixes.push(pathPrefix);
-    }
-  },
-}));
+pluginManager.registerExtensionPoint({ ref: publicPathExtensionPoint, create: publicPathRegistry.extensionPoint }
+);
 
 /** The app's own host (from BASE_URL); requests on it skip host resolution. */
 const primaryHost = normalizeHost(
@@ -454,6 +454,19 @@ app.use("/api/*", async (c, next) => {
   c.res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
 });
 
+// Request body size. Bun's own limit (`maxRequestBodySize` below) is the host
+// CEILING for the few routes that stream a large upload; every route keeps the
+// previous 128 MiB unless its plugin opted in with
+// `registerHttpHandler(handler, path, { maxBodyBytes })`. Declared lengths over
+// the limit are refused before a byte is read; chunked bodies are counted.
+app.use("/api/*", async (c, next) => {
+  const maxSize = pluginManager.getRequestBodyLimit(new URL(c.req.raw.url).pathname);
+  return bodyLimit({
+    maxSize,
+    onError: (context) => context.json({ error: "Payload Too Large" }, 413),
+  })(c, next);
+});
+
 // Runtime config endpoint - returns BASE_URL for frontend. On a custom-domain
 // public host it ALSO returns `publicHost` (the resolver's opaque bootstrap
 // hint, e.g. `{ kind: "status-page", slug }`) so the public bundle knows what
@@ -474,7 +487,7 @@ app.get("/api/config", async (c) => {
   // the "preview instance" banner; the default instance omits it.
   return c.json({
     baseUrl,
-    publicPathPrefixes,
+    publicPathPrefixes: publicPathRegistry.prefixes(),
     ...(instanceNamespace ? { instanceNamespace } : {}),
   });
 });
@@ -676,7 +689,7 @@ if (frontendDistPath && fs.existsSync(frontendDistPath)) {
       ? { baseUrl: requestOrigin(c), publicHost: publicMatch.bootstrap }
       : {
           baseUrl: process.env.BASE_URL || "http://localhost:3000",
-          publicPathPrefixes,
+          publicPathPrefixes: publicPathRegistry.prefixes(),
           ...(instanceNamespace ? { instanceNamespace } : {}),
         };
     // The public bundle loads no host plugins, so it never needs the list.
@@ -792,13 +805,16 @@ const init = async () => {
   // 1.65. Register the instance runtime so plugins can namespace shared-infra
   // state (redis/BullMQ key prefixes, shared cache prefixes, consumer groups).
   // Registered BEFORE the queue/cache services so those can resolve it at init.
-  pluginManager.registerService(
-    coreServices.instanceRuntime,
-    createInstanceRuntime({ namespace: instanceNamespace }),
+  pluginManager.registerService({
+    ref: coreServices.instanceRuntime,
+    impl: createInstanceRuntime({ namespace: instanceNamespace }),
+  }
   );
   // 1.66. Read-only platform facts (release version, loaded plugins) for
   // platform plugins that cannot import this package (usage reporting).
-  pluginManager.registerService(coreServices.platformInfo, {
+  pluginManager.registerService({
+    ref: coreServices.platformInfo,
+    impl: {
     releaseVersion: RELEASE_VERSION,
     listLoadedPlugins: async () => {
       const rows = await db
@@ -821,6 +837,7 @@ const init = async () => {
         firstParty: row.name.startsWith("@checkstack/") && row.source === null,
       }));
     },
+  },
   });
 
   if (instanceNamespace) {
@@ -837,10 +854,13 @@ const init = async () => {
     configService,
     rootLogger
   );
-  pluginManager.registerExtensionPoint(queueBackendExtensionPoint, () => ({
-    register: (plugin) => queueRegistry.register(plugin),
-  }));
-  pluginManager.registerService(coreServices.queueManager, queueManager);
+  pluginManager.registerExtensionPoint({
+    ref: queueBackendExtensionPoint,
+    create: ({ plugin: owner }) => ({
+    register: (plugin) => queueRegistry.register({ plugin, owner }),
+  }),
+  });
+  pluginManager.registerService({ ref: coreServices.queueManager, impl: queueManager });
   shutdownTargets.queueManager = queueManager;
 
   // Backlog gauge: now that the QueueManager exists, expose queue pending/
@@ -855,10 +875,13 @@ const init = async () => {
     configService,
     rootLogger
   );
-  pluginManager.registerExtensionPoint(cacheBackendExtensionPoint, () => ({
-    register: (plugin) => cacheRegistry.register(plugin),
-  }));
-  pluginManager.registerService(coreServices.cacheManager, cacheManager);
+  pluginManager.registerExtensionPoint({
+    ref: cacheBackendExtensionPoint,
+    create: ({ plugin: owner }) => ({
+    register: (plugin) => cacheRegistry.register({ plugin, owner }),
+  }),
+  });
+  pluginManager.registerService({ ref: coreServices.cacheManager, impl: cacheManager });
   shutdownTargets.cacheManager = cacheManager;
 
   // 1.9. Register Plugin Install Services (artifact store + installer registry)
@@ -873,14 +896,32 @@ const init = async () => {
     runtimeDir: runtimePluginsDir,
     artifactStore: pluginArtifactStore,
   });
-  pluginManager.registerService(
-    coreServices.pluginArtifactStore,
-    pluginArtifactStore,
+  pluginManager.registerService({ ref: hostServices.pluginArtifactStore, impl: pluginArtifactStore }
   );
-  pluginManager.registerService(
-    coreServices.pluginInstallerRegistry,
-    pluginInstallerRegistry,
+  pluginManager.registerService({ ref: hostServices.pluginInstallerRegistry, impl: pluginInstallerRegistry }
   );
+  // Plugins contribute install sources (shown as tabs in the install UI).
+  // A contributed id is qualified `<pluginId>.<id>`; the entry leaves with the
+  // plugin on uninstall (owned registry).
+  pluginManager.registerExtensionPoint({
+    ref: pluginInstallerExtensionPoint,
+    create: ({ plugin }) => ({
+      register: (installer) => {
+        pluginInstallerRegistry.register({
+          owner: plugin,
+          installer: {
+            id: qualifyId({ pluginId: plugin.pluginId, localId: installer.id }),
+            label: installer.label,
+            description: installer.description,
+            input: installer.input,
+            fields: installer.fields,
+            fetchTarball: (source) => installer.fetchTarball(source),
+            installFromArtifact: (input) => installer.installFromArtifact(input),
+          },
+        });
+      },
+    }),
+  });
   // Per-instance event recorder (instanceId is the bun process pid for now;
   // upgrade to a stable instance id when multi-region deploys land).
   const eventRecorder = new PluginEventRecorder(db, `bun-${process.pid}`);
@@ -1035,7 +1076,7 @@ const init = async () => {
   // 2. Initialize Signal Service (before plugins so they can use it)
   // SignalService requires EventBus which is a lazy factory depending on QueueManager
   rootLogger.debug("Initializing signal service...");
-  const eventBus = await pluginManager.getService(coreServices.eventBus);
+  const eventBus = await pluginManager.getService(hostServices.eventBus);
   shutdownTargets.eventBus = eventBus;
   if (!eventBus) {
     throw new Error("EventBus not available - required for SignalService");
@@ -1044,7 +1085,7 @@ const init = async () => {
     eventBus,
     rootLogger.child({ service: "SignalService" })
   );
-  pluginManager.registerService(coreServices.signalService, signalService);
+  pluginManager.registerService({ ref: coreServices.signalService, impl: signalService });
 
   // 2.5. Register OpenAPI endpoint BEFORE plugins load
   // Must be registered before /api/:pluginId/* catch-all route
@@ -1271,6 +1312,8 @@ const init = async () => {
   // 8. Load Cache Configuration AFTER plugins (cache plugins register first)
   rootLogger.info("📦 Loading cache configuration...");
   await cacheManager.loadConfiguration();
+  // Follow backend switches made on other pods (the pointer is shared).
+  cacheManager.startPolling(5000);
 
   // 8b. Core-owned scheduled jobs (once per cluster per tick).
   const coreJobs = createPluginJobs({
@@ -1290,10 +1333,10 @@ const init = async () => {
   // single-package `plugin`, per the shared `plugins` row) reach the browser,
   // identified by package name: the hook carries `hasFrontendRemote`, computed
   // from the row, never from a name suffix or pod-local state.
-  await eventBus.subscribe(
-    "core",
-    coreHooks.pluginInstalled,
-    async ({ packageName, version, hasFrontendRemote }) => {
+  await eventBus.subscribe({
+    pluginId: "core",
+    hook: coreHooks.pluginInstalled,
+    listener: async ({ packageName, version, hasFrontendRemote }) => {
       await invalidatePluginAssetRecord({
         cache: pluginAssetCache,
         name: packageName,
@@ -1305,22 +1348,27 @@ const init = async () => {
       });
       if (!signal) {
         rootLogger.debug(
-          `Skipping PLUGIN_INSTALLED signal for package without a frontend remote: ${packageName}`
+          `Skipping PLUGIN_INSTALLED signal for package without a frontend remote: ${packageName}`,
         );
         return;
       }
-      rootLogger.debug(`Broadcasting PLUGIN_INSTALLED signal for: ${packageName}`);
-      await signalService.broadcast(PLUGIN_INSTALLED, {
-        packageName: signal.packageName,
-        version,
+      rootLogger.debug(
+        `Broadcasting PLUGIN_INSTALLED signal for: ${packageName}`,
+      );
+      await signalService.broadcast({
+        signal: PLUGIN_INSTALLED,
+        payload: {
+          packageName: signal.packageName,
+          version,
+        },
       });
     },
-    { mode: "work-queue", workerGroup: "frontend-signal-installed" }
-  );
-  await eventBus.subscribe(
-    "core",
-    coreHooks.pluginDeregistered,
-    async ({ packageName, hasFrontendRemote }) => {
+    options: { mode: "work-queue", workerGroup: "frontend-signal-installed" },
+  });
+  await eventBus.subscribe({
+    pluginId: "core",
+    hook: coreHooks.pluginDeregistered,
+    listener: async ({ packageName, hasFrontendRemote }) => {
       await invalidatePluginAssetRecord({
         cache: pluginAssetCache,
         name: packageName,
@@ -1332,19 +1380,25 @@ const init = async () => {
       });
       if (!signal) {
         rootLogger.debug(
-          `Skipping PLUGIN_DEREGISTERED signal for package without a frontend remote: ${packageName}`
+          `Skipping PLUGIN_DEREGISTERED signal for package without a frontend remote: ${packageName}`,
         );
         return;
       }
       rootLogger.debug(
-        `Broadcasting PLUGIN_DEREGISTERED signal for: ${packageName}`
+        `Broadcasting PLUGIN_DEREGISTERED signal for: ${packageName}`,
       );
-      await signalService.broadcast(PLUGIN_DEREGISTERED, {
-        packageName: signal.packageName,
+      await signalService.broadcast({
+        signal: PLUGIN_DEREGISTERED,
+        payload: {
+          packageName: signal.packageName,
+        },
       });
     },
-    { mode: "work-queue", workerGroup: "frontend-signal-deregistered" }
-  );
+    options: {
+      mode: "work-queue",
+      workerGroup: "frontend-signal-deregistered",
+    },
+  });
 
   // The anonymous access-rules cache now lives on the shared platform cache
   // (auth-backend's scope); auth-backend DELETES the entry cluster-wide when the
@@ -1365,11 +1419,14 @@ const init = async () => {
   });
 
   // Register the core "init" readiness probe. Plugin-contributed probes are
-  // additive — see coreServices.readinessRegistry for the plugin-facing API.
+  // additive — see hostServices.readinessRegistry for the plugin-facing API.
   pluginManager.getReadinessRegistry().register({
-    name: "core.init",
-    critical: true,
-    check: async () => ({ ok: initialized, message: initialized ? undefined : "init not complete" }),
+    owner: { pluginId: "core" },
+    check: {
+      name: "core.init",
+      critical: true,
+      check: async () => ({ ok: initialized, message: initialized ? undefined : "init not complete" }),
+    },
   });
 
   rootLogger.info("✅ Checkstack Core initialized.");
@@ -1593,7 +1650,19 @@ const IDLE_TIMEOUT_SECONDS = (() => {
 // sends each a 1001 "going away" close frame so clients reconnect elsewhere.
 const openSockets = new Set<import("bun").ServerWebSocket<ServerWsData>>();
 
+/**
+ * The host ceiling of one request body (default 2 GiB): what a plugin route may
+ * opt into with `maxBodyBytes` (the speech library's model upload is the
+ * example). Routes that did not opt in stay at the 128 MiB default (see the
+ * body-limit middleware above).
+ */
+const MAX_UPLOAD_CEILING_BYTES = (() => {
+  const raw = Number(process.env.CHECKSTACK_MAX_UPLOAD_BYTES);
+  return Number.isSafeInteger(raw) && raw >= DEFAULT_MAX_REQUEST_BODY_BYTES ? raw : 2 * 1024 * 1024 * 1024;
+})();
+
 const server = Bun.serve<ServerWsData>({
+  maxRequestBodySize: MAX_UPLOAD_CEILING_BYTES,
   // Listen port. Defaults to 3000; overridable via PORT so a second instance
   // (e.g. an isolated E2E stack) can run alongside a dev server on another port.
   port: Number(process.env.PORT) || 3000,

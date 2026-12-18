@@ -21,6 +21,9 @@
  * the providers, so the answer is the same on every pod.
  */
 import {
+  isBuiltinTargetDimension,
+  selectionDimensions,
+  selectionIds,
   type Target,
   type TargetDimension,
   type TargetDimensionRole,
@@ -28,10 +31,7 @@ import {
   type TargetOption,
   type TargetSelection,
 } from "@checkstack/automation-common";
-import type {
-  AutomationTargetProvider,
-  TargetReader,
-} from "./outcome-types";
+import type { AutomationTargetProvider, TargetReader } from "@checkstack/automation-backend-api";
 
 /** The registry surface the resolver needs (a fake in tests). */
 export interface TargetProviderLookup {
@@ -61,26 +61,43 @@ export interface ResolvedTarget {
   issues: TargetIssue[];
 }
 
-/** Include dimensions that form a union (environments are a scope). */
-const UNION_DIMENSIONS: ReadonlyArray<TargetDimension> = [
+/** The built-in include dimensions that form a union (environments are a scope). */
+const BUILTIN_UNION_DIMENSIONS: ReadonlyArray<TargetDimension> = [
   "systems",
   "groups",
   "teams",
 ];
 
-const DIMENSION_NOUN: Record<TargetDimension, { one: string; many: string }> = {
+/**
+ * Include dimensions that form a union for one selection: the built-in union
+ * dimensions plus every plugin-contributed dimension the selection lists.
+ * Environments are a scope, never part of the union.
+ */
+function unionDimensionsOf(selection: TargetSelection | undefined): TargetDimension[] {
+  const extra = selectionDimensions(selection).filter(
+    (dimension) => !isBuiltinTargetDimension(dimension),
+  );
+  return [...BUILTIN_UNION_DIMENSIONS, ...extra];
+}
+
+const BUILTIN_DIMENSION_NOUN: Record<string, { one: string; many: string }> = {
   systems: { one: "system", many: "systems" },
   groups: { one: "group", many: "groups" },
   environments: { one: "environment", many: "environments" },
   teams: { one: "team", many: "teams" },
 };
 
+/** The singular / plural noun of a dimension; a contributed one reads as its id. */
+const DIMENSION_NOUN = new Proxy(BUILTIN_DIMENSION_NOUN, {
+  get: (target, key: string) =>
+    target[key] ?? { one: key, many: key },
+});
+
 function idsOf(
   selection: TargetSelection | undefined,
   dimension: TargetDimension,
 ): string[] {
-  const ids = selection?.[dimension];
-  return ids ? [...new Set(ids)] : [];
+  return [...new Set(selectionIds({ selection, dimension }))];
 }
 
 /**
@@ -165,7 +182,7 @@ export async function resolveTarget({
     }
     const resolution = await provider.resolveSystems({ ids });
     const unknownIds = [...new Set(resolution.unknownIds)];
-    const authored = selection?.[dimension] ?? [];
+    const authored = selectionIds({ selection, dimension });
     for (const unknownId of unknownIds) {
       const index = authored.indexOf(unknownId);
       issues.push({
@@ -187,7 +204,7 @@ export async function resolveTarget({
 
   // 1. Include union.
   let union: Set<string> | undefined;
-  for (const dimension of UNION_DIMENSIONS) {
+  for (const dimension of unionDimensionsOf(target)) {
     const systems = await resolvePart({
       selection: target,
       dimension,
@@ -220,7 +237,7 @@ export async function resolveTarget({
   }
 
   // 3. Exclusions.
-  for (const dimension of UNION_DIMENSIONS) {
+  for (const dimension of unionDimensionsOf(target.exclude)) {
     const excluded = await resolvePart({
       selection: target.exclude,
       dimension,
@@ -331,7 +348,7 @@ export async function matchTargetMembership({
 
   const matchedBy: TargetDimension[] = [];
   let hasUnion = false;
-  for (const dimension of UNION_DIMENSIONS) {
+  for (const dimension of unionDimensionsOf(target)) {
     const result = await contains(target, dimension);
     if (result === undefined) continue;
     hasUnion = true;
@@ -345,7 +362,7 @@ export async function matchTargetMembership({
   if (inScope === true) matchedBy.push("environments");
   if (!included) return { matched: false, matchedBy: [] };
 
-  for (const dimension of UNION_DIMENSIONS) {
+  for (const dimension of unionDimensionsOf(target.exclude)) {
     if (await contains(target.exclude, dimension)) {
       return { matched: false, matchedBy: [] };
     }

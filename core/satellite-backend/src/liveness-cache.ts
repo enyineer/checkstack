@@ -64,7 +64,7 @@ export function createSatelliteLivenessCache({
   return {
     async getOnlineIds(compute) {
       try {
-        const cached = await cache.get<string[]>(ONLINE_IDS_KEY);
+        const cached = await cache.get<string[]>({ key: ONLINE_IDS_KEY });
         if (cached) return cached;
       } catch {
         // Fall through and compute: an unreachable cache must degrade to the
@@ -74,7 +74,11 @@ export function createSatelliteLivenessCache({
       const fresh = await compute();
 
       try {
-        await cache.set(ONLINE_IDS_KEY, fresh, LIVENESS_TTL_MS);
+        await cache.set({
+          key: ONLINE_IDS_KEY,
+          value: fresh,
+          ttlMs: LIVENESS_TTL_MS,
+        });
       } catch {
         // Same: failing to STORE is not a reason to fail the read.
       }
@@ -84,7 +88,7 @@ export function createSatelliteLivenessCache({
 
     async invalidate() {
       try {
-        await cache.delete(ONLINE_IDS_KEY);
+        await cache.delete({ key: ONLINE_IDS_KEY });
       } catch {
         // The TTL bounds the staleness anyway, so a failed invalidation is at
         // worst LIVENESS_TTL_MS of lag - never a wrong answer for longer.

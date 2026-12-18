@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
+import { type RegisteredAiTool } from "@checkstack/ai-backend-api";
 import {
   createAiToolRegistry,
   createGuidanceRegistry,
-  type RegisteredAiTool,
 } from "@checkstack/ai-backend";
 import { buildHealthcheckAiTools } from "./register-ai-tools";
 import {

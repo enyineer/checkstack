@@ -136,3 +136,60 @@ describe("decideDelivery", () => {
     expect(decideDelivery({ now: at("2026-01-15T10:20:00Z"), importance: "critical", quiet: DEFAULT_QUIET_HOURS, channel: { ...instant, mode: "hourly" } })).toEqual({ kind: "send" });
   });
 });
+
+describe("decideDelivery: page urgency matrix (guard)", () => {
+  const NIGHT_AT = new Date("2026-03-02T03:00:00Z");
+  const NOON_AT = new Date("2026-03-02T11:00:00Z");
+  const modes = ["instant", "hourly", "daily"] as const;
+  const importances = ["info", "warning", "critical"] as const;
+  const bools = [true, false] as const;
+
+  for (const mode of modes) {
+    for (const at of [NIGHT_AT, NOON_AT]) {
+      for (const criticalBypass of bools) {
+        for (const quietHoursEnabled of bools) {
+          for (const respectQuietHours of bools) {
+            for (const importance of importances) {
+              const quiet = {
+                ...DEFAULT_QUIET_HOURS,
+                timeZone: "Europe/Berlin",
+                quietHoursEnabled,
+                criticalBypass,
+              };
+              const channel = {
+                ...DEFAULT_CHANNEL_PREFS,
+                mode,
+                respectQuietHours,
+              };
+              const label = `${mode} ${at.toISOString()} bypass=${criticalBypass} quiet=${quietHoursEnabled} respect=${respectQuietHours} ${importance}`;
+              it(`page is always sent: ${label}`, () => {
+                expect(
+                  decideDelivery({ now: at, importance, urgency: "page", quiet, channel }),
+                ).toEqual({ kind: "send" });
+              });
+              it(`non-page never bypasses beyond the existing rules: ${label}`, () => {
+                const normal = decideDelivery({ now: at, importance, quiet, channel });
+                const explicit = decideDelivery({ now: at, importance, urgency: "normal", quiet, channel });
+                expect(explicit).toEqual(normal);
+                // Without critical bypass, a periodic channel always holds.
+                if (mode !== "instant" && !(importance === "critical" && criticalBypass)) {
+                  expect(normal.kind).toBe("hold");
+                }
+                // Inside an honoured quiet window a non-bypassing message is held.
+                if (
+                  mode === "instant" &&
+                  at === NIGHT_AT &&
+                  quietHoursEnabled &&
+                  respectQuietHours &&
+                  !(importance === "critical" && criticalBypass)
+                ) {
+                  expect(normal.kind).toBe("hold");
+                }
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+});

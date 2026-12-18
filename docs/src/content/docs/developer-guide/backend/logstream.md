@@ -21,7 +21,7 @@ The backend plugin is thin orchestration (`src/index.ts`): it builds the shared 
 
 ### Endpoints
 
-Raw handlers are registered with `rpc.registerHttpHandler(handler, path)` and mount at `/api/logstream{path}`:
+Raw handlers are registered with `rpc.registerHttpHandler({ handler, path })` and mount at `/api/logstream{path}`:
 
 - `POST /api/logstream/v1/logs` accepts OTLP `ExportLogsServiceRequest` as `application/json` or `application/x-protobuf`, optionally gzipped, and replies with an `ExportLogsServiceResponse` in the same content type, carrying `partialSuccess` when some records were dropped.
 - `POST /api/logstream/ingest` accepts native `application/x-ndjson` (one JSON object per line) or `application/json` (a bare array, a `{ logs: [...] }` envelope, or a single object), optionally gzipped, and replies `202` with `accepted` and `rejected` counts.
@@ -112,7 +112,7 @@ The parse tree is per-pod and in-memory for throughput. On a stream's first line
 
 ### Custom and protected patterns
 
-User-authored patterns (`origin: 'user'`, capped per stream) are installed as protected clusters: they match first within their leaf by exact wildcard-aware comparison, are never similarity-matched or template-refined, and are never evicted. Authoring one on any pod reaches every other pod through the `logstream.patterns.changed` broadcast, with hydration as the convergence backstop. Creating a template that already exists as a mined pattern promotes the existing row in place, keeping its id and history.
+User-authored patterns (`origin: 'user'`, capped per stream) are installed as protected clusters: they match first within their leaf by exact wildcard-aware comparison, are never similarity-matched or template-refined, and are never evicted. Authoring one on any pod reaches every other pod through the `logstream.patterns.changed` broadcast (an internal, backend-only hook between the API and ingest areas), with hydration as the convergence backstop. Creating a template that already exists as a mined pattern promotes the existing row in place, keeping its id and history.
 
 ### Hidden patterns
 
@@ -178,12 +178,30 @@ The resource type and both access rules use the same noun, `stream`, so grants k
 - `updateStream` and `deleteStream` use `by: "id"` on the stream id under the `manage` rule.
 - `listStreams` and `listStreamSummaries` use `listFilter` (the handler applies the caller's read scope to the stream query, so pages and totals count only readable streams).
 - The viewer reads (`searchEvents`, `getSeverityBuckets`, `getPatternBuckets`, `listPatterns`, `listImportantEvents`, `getStreamOverview`) use `by: "id"` under the `read` rule.
-- The multi-stream reads behind the Signals explorer (`searchEventsAcrossStreams`, `getSeverityBucketsAcrossStreams`, `listPatternsAcrossStreams`) take a stream scope instead of one id. They declare `{ by: "listFilter" }` and authorize in the handler: `authorizeStreamScope` from `@checkstack/telemetry-common` keeps the readable streams before any data is read, caps them at 20 and reports denied explicit ids. Each carries `accessNote: MULTI_STREAM_ACCESS_NOTE`; the behavior is pinned in `router.rlac.test.ts`. Search is one keyset query over `log_events_stream_ts_idx`. `countLogsAcrossStreams` backs the tab count (`countLinesForStreams`: one grouped query per tier over the severity buckets, no per-stream loop). A log stream has a nullable `environmentId` (`log_streams.environment_id`, a bare catalog environment id with no foreign key, set on `createStream` and `updateStream`, where `null` clears it). The environment must exist in the catalog: `createStream` and `updateStream` reject an unknown id with a BAD_REQUEST (`createEnvironmentValidator` from `@checkstack/telemetry-backend`, backed by the catalog `getEnvironment` read). The catalog emits the `catalogHooks.environmentDeleted` hook (`catalog.environment.removed`) when an environment is deleted, from the admin API and from GitOps; the plugin subscribes in work-queue mode and sets `environment_id` to null on affected streams (`clearDeletedEnvironment`, idempotent). `resolveStreamScope` returns it so every multi-stream read honours the scope's `environmentId`. See [Signals explorer tabs](/checkstack/developer-guide/frontend/signals-explorer/).
+- The multi-stream reads behind the Signals explorer (`searchEventsAcrossStreams`, `getSeverityBucketsAcrossStreams`, `listPatternsAcrossStreams`) take a stream scope instead of one id. They declare `{ by: "listFilter" }` and authorize in the handler: `authorizeStreamScope` from `@checkstack/telemetry-common` keeps the readable streams before any data is read, caps them at 20 and reports denied explicit ids. Each carries `accessNote: MULTI_STREAM_ACCESS_NOTE`; the behavior is pinned in `router.rlac.test.ts`. Search is one keyset query over `log_events_stream_ts_idx`. `countLogsAcrossStreams` backs the tab count (`countLinesForStreams`: one grouped query per tier over the severity buckets, no per-stream loop). A log stream has a nullable `environmentId` (`log_streams.environment_id`, a bare catalog environment id with no foreign key, set on `createStream` and `updateStream`, where `null` clears it). The environment must exist in the catalog: `createStream` and `updateStream` reject an unknown id with a BAD_REQUEST (`createEnvironmentValidator` from `@checkstack/telemetry-backend-api`, backed by the catalog `getEnvironment` read). The catalog emits the `core.resource.deleted` hook (`coreHooks.resourceDeleted`, resource type `catalog.environment`) when an environment is deleted, from the admin API and from GitOps; the plugin subscribes in work-queue mode and sets `environment_id` to null on affected streams (`clearDeletedEnvironment`, idempotent). `resolveStreamScope` returns it so every multi-stream read honours the scope's `environmentId`. See [Signals explorer tabs](/checkstack/developer-guide/frontend/signals-explorer/).
 - The pattern writes (`createPattern`, `deletePattern`, `setPatternHidden`, `setPatternMuted`) use `idParam` on the owning `streamId` under the `manage` rule.
 - `listPatternAlerts` uses `by: "id"` on the stream id under the `read` rule and a handler-enforced, caller-scoped healthcheck read (`accessNote`; pinned in `pattern-alerts.test.ts`).
 - `listStreamsForPicker` uses `by: "type"`, so a team-scoped stream manager can populate the health-strategy stream dropdown without holding the global rule.
 
 The backend registers a `resourceResolverRegistry` entry under `logstream.stream` so the Teams UI can render grant names. Push-source tokens are a separate ingest-only authorization (platform-minted) and are never RBAC principals.
+
+## Lifecycle events
+
+Every committed write to a log stream announces the generic `core.resource.created`, `core.resource.updated` or `core.resource.deleted` hook with `resourceType: logstreamResourceTypes.stream` and the affected ids (ids only; a listener re-reads the record through the API). The handlers call `emitResourceLifecycle` from `@checkstack/backend-api` after the service call returns, so a failed write emits nothing.
+
+```ts
+await emitResourceLifecycle({
+  emitHook: context.emitHook,
+  event: "updated",
+  resourceType: logstreamResourceTypes.stream,
+  ids: [stream.id],
+  changedFields: ["name"],
+});
+```
+
+- `createStream` emits `created`; `updateStream` emits `updated` with the supplied body fields as `changedFields`; `deleteStream` emits `deleted` only when a stream was actually removed.
+- Pattern writes (`createPattern`, `deletePattern`, `setPatternHidden`, `setPatternMuted`) and `setSystemLinks` change a sub-entity of the stream, so they emit `updated` with `changedFields` `["patterns"]` or `["systemLinks"]` (`setSystemLinks` only when the linked set changed).
+- A deleted catalog environment clears `environmentId` on the streams that pointed at it and announces them as `updated` (`changedFields: ["environmentId"]`). A deleted catalog system drops its stream links and announces the affected streams as `updated` (`changedFields: ["systemLinks"]`).
 
 ## Token cache convention
 

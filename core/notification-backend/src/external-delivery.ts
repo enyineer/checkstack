@@ -1,16 +1,6 @@
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
-import {
-  type Logger,
-  type NotificationDeliveryResult,
-  type NotificationDigest,
-  type NotificationDigestReason,
-  type NotificationPayload,
-  type ErasedNotificationSendContext,
-  type NotificationStrategyRegistry,
-  type RegisteredNotificationStrategy,
-  type RpcClient,
-  type SafeDatabase,
-} from "@checkstack/backend-api";
+import { DIGEST_MAX_ITEMS, buildDigestPlainPayload, type ErasedNotificationSendContext, type NotificationDeliveryResult, type NotificationDigest, type NotificationDigestReason, type NotificationPayload, type NotificationStrategyRegistry, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
+import { extractErrorMessage, resolveRoute, resolveText } from "@checkstack/common";
+import { type Logger, type RpcClient, type SafeDatabase } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { notificationRoutes } from "@checkstack/notification-common";
 import type * as schema from "./schema";
@@ -34,8 +24,8 @@ import {
   INTERACTION_ACTION_TTL_MS,
   type InteractionStore,
 } from "./interaction-stores";
-import { buildDigestPlainPayload, DIGEST_MAX_ITEMS } from "./rich-digest";
 import { resolveContact } from "./resolve-contact";
+import { prepareAckParams } from "./ack-params";
 import { resolveStrategyUserConfig } from "./resolve-user-config";
 import type { StrategyService } from "./strategy-service";
 import { HeldNotificationPayloadSchema } from "./held-payload";
@@ -171,7 +161,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     loaded?: Map<string, Map<string, string>>;
   }): Promise<string | undefined> => {
     if (strategy.contactResolution.type !== "identity") {
-      return resolveContact({ strategy, userEmail, userPreference });
+      return resolveContact({ strategy, userId, userEmail, userPreference });
     }
     const batch = loaded?.get(strategy.qualifiedId);
     if (batch) return batch.get(userId);
@@ -210,7 +200,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     // Personal channels: one query per channel for every recipient's address.
     if (identityContacts) {
       for (const strategyQualifiedId of preparedConfigs.keys()) {
-        const strategy = strategyRegistry.getStrategy(strategyQualifiedId);
+        const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyQualifiedId });
         if (strategy?.contactResolution.type !== "identity") continue;
         try {
           context.identityContacts.set(
@@ -251,18 +241,20 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
 
     if (acknowledge && thread?.event !== "resolve") {
       const action = acknowledgeActions.get(acknowledge.actionId);
-      const parsed = action?.paramsSchema.safeParse(acknowledge.params);
-      if (!action || !parsed?.success) {
+      const parsed = action
+        ? prepareAckParams({ action, params: acknowledge.params })
+        : undefined;
+      if (!action || !parsed?.ok) {
         logger.warn(
           `[external-delivery] Ignoring acknowledge button: ${action ? "invalid params" : `unknown action ${acknowledge.actionId}`}`,
         );
       } else {
-        context.ackLabel = action.label;
+        context.ackLabel = action.label === undefined ? undefined : resolveText(action.label);
         const expiresAt = new Date(
           clock().getTime() + INTERACTION_ACTION_TTL_MS,
         );
         for (const [strategyQualifiedId, prepared] of preparedConfigs) {
-          const strategy = strategyRegistry.getStrategy(strategyQualifiedId);
+          const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyQualifiedId });
           if (
             !strategy?.interactions?.isEnabled({
               strategyConfig: prepared.strategyConfig,
@@ -273,7 +265,8 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
           try {
             const handles = await interactions.createActions({
               actionId: acknowledge.actionId,
-              params: parsed.data as Record<string, unknown>,
+              params: parsed.params,
+              paramsVersion: parsed.paramsVersion,
               strategyQualifiedId,
               recipients: recipients.map((userId) => ({
                 userId,
@@ -317,6 +310,10 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       importance: NotificationPayload["importance"];
       /** The alert type id (e.g. `healthcheck.unhealthy`), when known. */
       alertType?: string;
+      /** `page` is never held for quiet hours or digests. Default `normal`. */
+      urgency?: "normal" | "page";
+      /** Opaque call flow id for voice channels. */
+      callFlowId?: string;
     };
     preparedConfigs: Map<string, PreparedStrategyConfig>;
     qualifiedAction: NotificationPayload["action"];
@@ -374,12 +371,15 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
           ...rich,
           type: "notification",
           ...(notification.alertType ? { alertType: notification.alertType } : {}),
+          ...(notification.urgency === "page" ? { urgency: "page" as const } : {}),
+          ...(notification.callFlowId ? { callFlowId: notification.callFlowId } : {}),
         };
 
         // Quiet hours / digest: hold the notification instead of sending.
         const decision = decideDelivery({
           now: clock(),
           importance,
+          urgency: notification.urgency ?? "normal",
           quiet: userSchedule.quiet,
           channel: channelPrefsFor({
             schedule: userSchedule,
@@ -443,6 +443,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
             displayName: user.name ?? undefined,
           },
           contact,
+          notificationId,
           notification: payload,
           strategyConfig,
           userConfig,
@@ -521,7 +522,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     strategyQualifiedId: string;
     items: HeldItem[];
   }): Promise<DigestDeliveryOutcome> => {
-    const strategy = strategyRegistry.getStrategy(strategyQualifiedId);
+    const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyQualifiedId });
     if (!strategy) return { outcome: "dropped", reason: "channel removed" };
 
     const meta = await strategyService.getStrategyMeta(strategyQualifiedId);

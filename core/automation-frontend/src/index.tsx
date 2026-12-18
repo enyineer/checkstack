@@ -1,4 +1,5 @@
-import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { createFrontendPlugin, extensionScope } from "@checkstack/frontend-api";
+import { defineTourChapters } from "@checkstack/tips-common";
 import {
   automationRoutes,
   automationSettingsPage,
@@ -11,6 +12,8 @@ import {
   automationProblemEvidence,
   automationRunFailingEvidence,
 } from "./problem-evidence";
+
+const ext = extensionScope(pluginMetadata);
 
 // Run presentation helpers other plugins' automation surfaces reuse (e.g. the
 // catalog system hub's Automations tab), so they never re-implement them.
@@ -75,9 +78,11 @@ const loadAutomationEditPage = () =>
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  tour: { contribution: automationTourContribution },
   // Evidence of the "Automation failing" and "Automation problem" kinds.
-  extensions: [automationRunFailingEvidence, automationProblemEvidence],
+  extensions: [
+    defineTourChapters({ scope: ext, contribution: automationTourContribution }),
+    automationRunFailingEvidence, automationProblemEvidence,
+  ],
   // Settings > Organization > Automations (run retention).
   settings: {
     pages: [{ descriptor: automationSettingsPage, load: loadSettingsPage }],

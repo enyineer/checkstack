@@ -2,7 +2,7 @@ import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { secret, Versioned } from "@checkstack/backend-api";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
-import type { ReconcileContext } from "@checkstack/gitops-common";
+import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import { internalSecretName } from "@checkstack/secrets-common";
 import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";

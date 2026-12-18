@@ -1,11 +1,14 @@
+import { hostServices } from "@checkstack/backend-api/host";
 import path from "node:path";
 import fs from "node:fs";
 import type { Hono } from "hono";
 import { z } from "zod";
 import { eq, and, inArray } from "drizzle-orm";
 import type {
+  CleanupHandler,
   ClientsContext,
   ClientsSpec,
+  PluginReadinessCheck,
   ExtensionPoint,
   SafeDatabase,
   ShutdownHook,
@@ -27,6 +30,7 @@ import {
 import {
   BACKEND_PLUGIN_TYPES,
   countLabel,
+  isFirstPartyPackage,
   type AccessRule,
   type InstanceAccess,
 } from "@checkstack/common";
@@ -108,7 +112,15 @@ export interface PluginLoaderDeps {
   /**
    * Map of pluginId -> cleanup handlers (stored in registration order, executed LIFO)
    */
-  cleanupHandlers: Map<string, Array<() => Promise<void>>>;
+  cleanupHandlers: Map<string, CleanupHandler[]>;
+  /**
+   * Adds a plugin's readiness probe to the host's `/ready` registry, namespaced
+   * as `<pluginId>.<name>` and owned by the plugin (removed on uninstall).
+   */
+  registerReadinessCheck: (args: {
+    pluginId: string;
+    check: PluginReadinessCheck;
+  }) => void;
   /** Map of pluginId -> shutdown hooks (registration order, run LIFO at shutdown). */
   shutdownHooks: Map<string, ShutdownHook[]>;
   /** Receives the topological init order once it is known (for shutdown ordering). */
@@ -193,7 +205,7 @@ function resolvePluginIdentifier({
 /**
  * Registers a single plugin - called during Phase 1.
  */
-export function registerPlugin({
+export async function registerPlugin({
   backendPlugin,
   pluginPath,
   pluginName,
@@ -240,6 +252,13 @@ export function registerPlugin({
   }
 
   const pluginId = backendPlugin.metadata.pluginId;
+  // The host decides first-party-ness from the package it loaded, overriding
+  // anything the plugin's own metadata claims.
+  const hostMetadata = {
+    ...backendPlugin.metadata,
+    firstParty:
+      pluginName !== undefined && isFirstPartyPackage({ name: pluginName }),
+  };
 
   // Store metadata for request-time context injection
   deps.pluginMetadataRegistry.set(pluginId, backendPlugin.metadata);
@@ -272,7 +291,7 @@ export function registerPlugin({
       deps.registeredCapabilities.push(...capabilities);
     },
     getResolverRegistry: () =>
-      deps.registry.get(coreServices.resourceResolverRegistry, { pluginId }),
+      deps.registry.get(hostServices.resourceResolverRegistry, { pluginId }),
   });
 
   // Jobs, workers and user-deleted cleanups registered through `env`; handed to
@@ -286,8 +305,8 @@ export function registerPlugin({
   const userDeletedHandlers: NonNullable<PendingInit["userDeletedHandlers"]> =
     [];
 
-  // Execute Register
-  backendPlugin.register({
+  // Execute Register (a plugin may declare asynchronously)
+  await backendPlugin.register({
     registerInit: <
       D extends Deps,
       S extends Record<string, unknown> | undefined = undefined,
@@ -328,16 +347,21 @@ export function registerPlugin({
     },
     registerJob: jobs.registerJob,
     registerWorker: jobs.registerWorker,
-    onUserDeleted: (handler, options) => {
+    onUserDeleted: ({ handler, workerGroup }) => {
       userDeletedHandlers.push({
         handler,
-        workerGroup: options?.workerGroup ?? "user-cleanup",
+        workerGroup: workerGroup ?? "user-cleanup",
       });
     },
-    registerService: (ref: ServiceRef<unknown>, impl: unknown) => {
+    registerService: ({ ref, impl }: { ref: ServiceRef<unknown>; impl: unknown }) => {
       deps.registry.register(ref, impl);
       providedBy.set(ref.id, pluginId);
       rootLogger.debug(`   -> Registered service '${ref.id}'`);
+    },
+    registerServiceFactory: ({ ref, factory }) => {
+      deps.registry.registerFactory(ref, (consumer) => factory({ consumer }));
+      providedBy.set(ref.id, pluginId);
+      rootLogger.debug(`   -> Registered bound service '${ref.id}'`);
     },
     // Registry-backed resolver for arbitrary cross-plugin refs. The
     // consumer identity is THIS plugin (`pluginId`), which is the correct
@@ -347,7 +371,7 @@ export function registerPlugin({
     // rather than silently resolving `undefined`.
     getService: <T>(ref: ServiceRef<T>): Promise<T> =>
       deps.registry.get(ref, { pluginId }),
-    registerExtensionPoint: (ref, create) => {
+    registerExtensionPoint: ({ ref, create }) => {
       deps.extensionPointManager.registerExtensionPoint({ ref, create, owner: pluginId });
     },
     getExtensionPoint: (ref) => {
@@ -359,20 +383,21 @@ export function registerPlugin({
             `your contribution needs exist. Contributions made before the owner is up are buffered.`,
         );
       }
+      assertOrderingDeclared({ ref, pluginId, pendingInits });
       return deps.extensionPointManager.getExtensionPoint({
         ref,
-        plugin: backendPlugin.metadata,
+        plugin: hostMetadata,
       });
     },
     registerAccessRules: registerAccessRulesFor,
-    registerSettings: (definition, options) =>
+    registerSettings: ({ definition, ...options }) =>
       registerPluginSettings({
         pluginId,
         registry: deps.registry,
         definition,
         options,
       }),
-    registerResource: (resource, options) =>
+    registerResource: ({ resource, ...options }) =>
       resources.registerResource(resource, options),
     registerCapabilities: (capabilities) => {
       assertCapabilitiesOwnedBy({ pluginId, capabilities });
@@ -382,29 +407,38 @@ export function registerPlugin({
         `   -> Registered ${countLabel({ count: capabilities.length, singular: "capability", plural: "capabilities" })} for ${pluginId}`,
       );
     },
-    registerRouter: (
-      router: Router<AnyContractRouter, RpcContext>,
-      contract: AnyContractRouter,
-      options?: { version?: number },
-    ) => {
+    registerRouter: ({
+      router,
+      contract,
+      version: requestedVersion,
+    }: {
+      router: Router<AnyContractRouter, RpcContext>;
+      contract: AnyContractRouter;
+      version?: number;
+    }) => {
       const version = registerVersionedRouter({
         routers: deps.pluginRpcRouters,
         contracts: deps.pluginContractRegistry,
         metadata: backendPlugin.metadata,
         router,
         contract,
-        version: options?.version,
+        version: requestedVersion,
       });
       deps.registerContractAccessRules({ pluginId, contract });
       rootLogger.debug(
         `   -> Registered router and contract for ${pluginId} (v${version})`,
       );
     },
-    registerCleanup: (cleanup: () => Promise<void>) => {
+    registerCleanup: (cleanup) => {
       const existing = deps.cleanupHandlers.get(pluginId) || [];
       existing.push(cleanup);
       deps.cleanupHandlers.set(pluginId, existing);
-      rootLogger.debug(`   -> Registered cleanup handler for ${pluginId}`);
+      rootLogger.debug(
+        `   -> Registered cleanup handler '${cleanup.name}' for ${pluginId}`,
+      );
+    },
+    registerReadinessCheck: (check) => {
+      deps.registerReadinessCheck({ pluginId, check });
     },
     registerShutdownHook: (hook: ShutdownHook) => {
       const existing = deps.shutdownHooks.get(pluginId) || [];
@@ -412,19 +446,45 @@ export function registerPlugin({
       deps.shutdownHooks.set(pluginId, existing);
       rootLogger.debug(`   -> Registered shutdown hook '${hook.name}' for ${pluginId}`);
     },
-    pluginManager: {
-      getAllAccessRules: () => deps.getAllAccessRules(),
-      getAllCapabilities: () => deps.getAllCapabilities(),
-      getAnonymousUsableAccessRuleIds: () =>
-        deps.getAnonymousUsableAccessRuleIds(),
-      getResourceKinds: () => deps.getResourceKinds(),
-    },
   });
 
   registering = false;
 
   // Resources whose rules no declared capability claims get derived defaults.
   resources.finalize();
+}
+
+/**
+ * An extension point created with `initBeforeConsumersOf` (the queue and cache
+ * backends) only works when its contributor initializes BEFORE the consumers of
+ * those services, and the host orders inits from `registerInit({ contributes })`.
+ * A contributor that forgets `contributes` would be initialized in the wrong
+ * order and the manager would run without its backend, so the host refuses the
+ * contribution LOUDLY instead of letting it silently misorder.
+ */
+export function assertOrderingDeclared({
+  ref,
+  pluginId,
+  pendingInits,
+}: {
+  ref: ExtensionPoint<unknown>;
+  pluginId: string;
+  pendingInits: readonly Pick<PendingInit, "metadata" | "contributes">[];
+}): void {
+  if (!ref.initBeforeConsumersOf || ref.initBeforeConsumersOf.length === 0) return;
+  const declared = pendingInits.some(
+    (pending) =>
+      pending.metadata.pluginId === pluginId &&
+      (pending.contributes ?? []).some((point) => point.id === ref.id),
+  );
+  if (declared) return;
+  throw new Error(
+    `Plugin ${pluginId} contributes to extension point '${ref.id}' without declaring it. ` +
+      `Add \`contributes: [<the extension point>]\` to its registerInit(): the host orders ` +
+      `this plugin's init before the consumers of ` +
+      `${ref.initBeforeConsumersOf.map((service) => `'${service.id}'`).join(", ")}, ` +
+      `and without it the contribution would arrive after they started.`,
+  );
 }
 
 /**
@@ -587,7 +647,13 @@ export async function loadPlugins({
       });
 
       const backendPlugin: BackendPlugin = pluginModule.default;
-      registerPlugin({
+      // A runtime-installed plugin never resolves a host service.
+      if (plugin.isUninstallable && backendPlugin?.metadata?.pluginId) {
+        deps.registry.denyHostServices({
+          pluginId: backendPlugin.metadata.pluginId,
+        });
+      }
+      await registerPlugin({
         backendPlugin,
         pluginPath: plugin.path,
         pluginName: plugin.name,
@@ -616,7 +682,7 @@ export async function loadPlugins({
 
   // Phase 1.5: Register manual plugins
   for (const backendPlugin of manualPlugins) {
-    registerPlugin({
+    await registerPlugin({
       backendPlugin,
       // Use the supplied dir (dev server passes the plugin's path so its
       // migrations run); fall back to "" for manual plugins without one.
@@ -888,7 +954,7 @@ export async function loadPlugins({
 
   // Emit pluginInitialized hooks for all plugins after Phase 2 completes
   // (EventBus is now available)
-  const eventBus = await deps.registry.get(coreServices.eventBus, {
+  const eventBus = await deps.registry.get(hostServices.eventBus, {
     pluginId: "core",
   });
   /**
@@ -910,8 +976,11 @@ export async function loadPlugins({
    */
   for (const p of pendingInits) {
     try {
-      await eventBus.emit(coreHooks.pluginInitialized, {
-        pluginId: p.metadata.pluginId,
+      await eventBus.emit({
+        hook: coreHooks.pluginInitialized,
+        payload: {
+          pluginId: p.metadata.pluginId,
+        },
       });
     } catch (error) {
       rootLogger.error(
@@ -999,9 +1068,12 @@ export async function loadPlugins({
   let accessRulesHookFailures = 0;
   for (const [pluginId, accessRules] of accessRulesByPlugin) {
     try {
-      await eventBus.emit(coreHooks.accessRulesRegistered, {
-        pluginId,
-        accessRules,
+      await eventBus.emit({
+        hook: coreHooks.accessRulesRegistered,
+        payload: {
+          pluginId,
+          accessRules,
+        },
       });
     } catch (error) {
       accessRulesHookFailures += 1;
@@ -1060,7 +1132,7 @@ export async function loadPlugins({
 
         resolvedDeps["clients"] = await resolveClientsFor({ p });
 
-        const eventBus = await deps.registry.get(coreServices.eventBus, {
+        const eventBus = await deps.registry.get(hostServices.eventBus, {
           pluginId: "core",
         });
         await p.afterPluginsReady(
@@ -1106,7 +1178,9 @@ export async function loadPlugins({
 
   // Every plugin is settled: tell the subscribers that were waiting for that.
   try {
-    await eventBus.emitLocal(coreHooks.pluginsReady, {});
+    await eventBus.emitLocal({ hook: coreHooks.pluginsReady, payload: {} });
+    // Every listener exists now: start relaying the transactional outbox.
+    eventBus.startOutboxRelay?.();
   } catch (error) {
     rootLogger.error("❌ pluginsReady hook subscriber threw:", error);
     throw new Error("Failed pluginsReady hook", { cause: error });
@@ -1419,10 +1493,10 @@ async function bootstrapRuntimePlugins({
   skipNames: ReadonlySet<string>;
 }): Promise<void> {
   const installerRegistry = await registry
-    .get(coreServices.pluginInstallerRegistry, { pluginId: "core" })
+    .get(hostServices.pluginInstallerRegistry, { pluginId: "core" })
     .catch(() => {});
   const artifactStore = await registry
-    .get(coreServices.pluginArtifactStore, { pluginId: "core" })
+    .get(hostServices.pluginArtifactStore, { pluginId: "core" })
     .catch(() => {});
   if (!installerRegistry || !artifactStore) {
     rootLogger.debug(

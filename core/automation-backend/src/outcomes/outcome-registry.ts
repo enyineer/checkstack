@@ -1,7 +1,11 @@
 import type { PluginMetadata } from "@checkstack/common";
-import { enforceConfigBounds, toJsonSchema } from "@checkstack/backend-api";
+import {
+  createOwnedRegistry,
+  enforceConfigBounds,
+  toJsonSchema,
+} from "@checkstack/backend-api";
 import { TARGET_DIMENSIONS } from "@checkstack/automation-common";
-import type { OutcomeSpec, RegisteredOutcome } from "./outcome-types";
+import type { OutcomeSpec, RegisteredOutcome } from "@checkstack/automation-backend-api";
 
 /** An outcome dropped at validation, and why. */
 export interface DroppedOutcome {
@@ -42,7 +46,12 @@ export interface OutcomeRegistry {
 const OUTCOME_ID_RE = /^[a-z][a-z0-9_]*$/;
 
 export function createOutcomeRegistry(): OutcomeRegistry {
-  const outcomes = new Map<string, CatalogOutcome>();
+  // Ids are `<pluginId>.<localId>` ("prefix") and persisted by automations.
+  // A duplicate throws naming both plugins; uninstall removes the entries.
+  const outcomes = createOwnedRegistry<CatalogOutcome>({
+    name: "automation.outcome",
+    idMode: "prefix",
+  });
 
   return {
     register(spec, pluginMetadata) {
@@ -50,11 +59,6 @@ export function createOutcomeRegistry(): OutcomeRegistry {
       if (!OUTCOME_ID_RE.test(spec.id)) {
         throw new Error(
           `Outcome ${qualifiedId}: id must be a lower-case slug (letters, digits, underscores).`,
-        );
-      }
-      if (outcomes.has(qualifiedId)) {
-        throw new Error(
-          `Outcome ${qualifiedId} already registered, likely a duplicate registration in ${pluginMetadata.pluginId}.`,
         );
       }
       if (spec.targetDimensions.length === 0) {
@@ -92,15 +96,15 @@ export function createOutcomeRegistry(): OutcomeRegistry {
           ? toJsonSchema(spec.params.schema)
           : undefined,
       };
-      outcomes.set(qualifiedId, stored);
+      outcomes.register({ owner: pluginMetadata, definition: stored });
     },
 
     validate({ knownEntityKinds }) {
       const known = new Set(knownEntityKinds);
       const dropped: DroppedOutcome[] = [];
-      for (const [qualifiedId, outcome] of outcomes) {
+      for (const { id: qualifiedId, definition: outcome } of outcomes.entries()) {
         if (known.has(outcome.entityKind)) continue;
-        outcomes.delete(qualifiedId);
+        outcomes.unregister({ id: qualifiedId });
         dropped.push({
           qualifiedId,
           ownerPluginId: outcome.ownerPluginId,
@@ -111,7 +115,7 @@ export function createOutcomeRegistry(): OutcomeRegistry {
     },
 
     getOutcomes() {
-      return [...outcomes.values()];
+      return outcomes.list();
     },
 
     getOutcome(qualifiedId) {

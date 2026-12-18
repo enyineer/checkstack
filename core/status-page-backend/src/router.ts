@@ -7,13 +7,14 @@ import {
   statusPageAccess,
   statusPageContract } from "@checkstack/status-page-common";
 import { isRuleGranted } from "@checkstack/common";
-import { CATALOG_SYSTEM_TYPE, findUnmanageableAddedSystems } from "./system-gate";
-import { statusPageHooks } from "./hooks";
+import { statusPageParentResource } from "@checkstack/status-page-common";
+import { findUnmanageableAddedSystems } from "./system-gate";
+import { statusPageHooks } from "@checkstack/status-page-backend-api";
 import {
   createUserScopedRpcClient,
   forwardableAuthHeadersFrom,
 } from "@checkstack/backend-api";
-import type { StatusPageService } from "./service";
+import type { ResolveRequestInfo, StatusPageService } from "./service";
 import { describeLayoutIssues } from "./layout-validation";
 import type { SubscriberService } from "./subscriber-service";
 
@@ -24,6 +25,21 @@ export interface StatusPageRouterDeps {
   subscriberService: SubscriberService;
   /** Loopback base URL for the user-scoped publish gate. */
   internalUrl: string;
+}
+
+/** The widget-resolve request info of an incoming public request. */
+function requestInfoOf({
+  headers,
+  signal,
+}: {
+  headers: Headers | undefined;
+  signal: AbortSignal | undefined;
+}): ResolveRequestInfo {
+  const raw = headers?.get("accept-language")?.split(",")[0]?.split(";")[0]?.trim();
+  return {
+    ...(raw ? { locale: raw } : {}),
+    ...(signal === undefined ? {} : { signal }),
+  };
 }
 
 export function createStatusPageRouter({
@@ -87,7 +103,7 @@ export function createStatusPageRouter({
         const systemIdsOf = (layout: Parameters<typeof service.collectBoundResources>[0]) =>
           service
             .collectBoundResources(layout)
-            .filter((b) => b.resourceType === CATALOG_SYSTEM_TYPE)
+            .filter((b) => b.resourceType === statusPageParentResource.resourceType)
             .map((b) => b.resourceId);
         const user = context.user;
         const unmanageable = await findUnmanageableAddedSystems({
@@ -128,12 +144,17 @@ export function createStatusPageRouter({
           ? `service:${context.user.pluginId}`
           : context.user.id
         : "system";
-      await context.emitHook(statusPageHooks.published, {
-        pageId: page.id,
-        slug: page.slug,
-        exposedResources: exposed.map((b) => `${b.resourceType}:${b.resourceId}`),
-        publishedBy,
-        publishedAt: page.publishedAt ?? new Date().toISOString(),
+      await context.emitHook({
+        hook: statusPageHooks.published,
+        payload: {
+          pageId: page.id,
+          slug: page.slug,
+          exposedResources: exposed.map(
+            (b) => `${b.resourceType}:${b.resourceId}`,
+          ),
+          publishedBy,
+          publishedAt: page.publishedAt ?? new Date().toISOString(),
+        },
       });
       return page;
     },
@@ -164,8 +185,12 @@ export function createStatusPageRouter({
     return { deleted: await service.remove(input.id) };
   });
 
-  const previewStatusPage = os.previewStatusPage.handler(async ({ input }) =>
-    service.resolveDraftPreview({ id: input.id }),
+  const previewStatusPage = os.previewStatusPage.handler(
+    async ({ input, context, signal }) =>
+      service.resolveDraftPreview({
+        id: input.id,
+        request: requestInfoOf({ headers: context.requestHeaders, signal }),
+      }),
   );
 
   const listWidgetTypes = os.listWidgetTypes.handler(async () => ({
@@ -173,39 +198,45 @@ export function createStatusPageRouter({
   }));
 
   const getPublishedStatusPage = os.getPublishedStatusPage.handler(
-    async ({ input, context }) => {
+    async ({ input, context, signal }) => {
       const isAuthenticated =
         context.user?.type === "user" || context.user?.type === "application";
-      return service.resolvePublished({ slug: input.slug, isAuthenticated });
+      return service.resolvePublished({
+        slug: input.slug,
+        isAuthenticated,
+        request: requestInfoOf({ headers: context.requestHeaders, signal }),
+      });
     },
   );
 
   const getPublishedIncident = os.getPublishedIncident.handler(
-    async ({ input, context }) => {
+    async ({ input, context, signal }) => {
       const isAuthenticated =
         context.user?.type === "user" || context.user?.type === "application";
       return service.resolvePublishedIncident({
         slug: input.slug,
         id: input.id,
         isAuthenticated,
+        request: requestInfoOf({ headers: context.requestHeaders, signal }),
       });
     },
   );
 
   const getPublishedMaintenance = os.getPublishedMaintenance.handler(
-    async ({ input, context }) => {
+    async ({ input, context, signal }) => {
       const isAuthenticated =
         context.user?.type === "user" || context.user?.type === "application";
       return service.resolvePublishedMaintenance({
         slug: input.slug,
         id: input.id,
         isAuthenticated,
+        request: requestInfoOf({ headers: context.requestHeaders, signal }),
       });
     },
   );
 
   const resolvePublicMentions = os.resolvePublicMentions.handler(
-    async ({ input, context }) => {
+    async ({ input, context, signal }) => {
       const isAuthenticated =
         context.user?.type === "user" || context.user?.type === "application";
       return {
@@ -213,6 +244,7 @@ export function createStatusPageRouter({
           slug: input.slug,
           refs: input.refs,
           isAuthenticated,
+          request: requestInfoOf({ headers: context.requestHeaders, signal }),
         }),
       };
     },

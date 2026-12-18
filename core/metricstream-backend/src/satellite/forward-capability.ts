@@ -21,7 +21,7 @@ import {
   METRICSTREAM_TELEMETRY_KIND,
   wireDatapointToNormalized,
 } from "@checkstack/metricstream-common";
-import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend";
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 import * as schema from "../schema";
 import type { MetricIngestSink } from "../sources/ingest-sink";
 import { addInTransitDrops } from "../storage/activity";
@@ -145,6 +145,7 @@ export function createMetricstreamForwardHandler({
 
   return {
     kind: METRICSTREAM_TELEMETRY_KIND,
+    payloadVersion: 1,
     handleTelemetryBatch,
   };
 }

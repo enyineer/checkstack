@@ -16,7 +16,8 @@ import type { IncidentSeverity } from "./schemas";
  * listed only to callers who can read the incident AND each problem (its
  * kind's gate).
  */
-export const incidentProblemLink = defineProblemLinkType(pluginMetadata, {
+export const incidentProblemLink = defineProblemLinkType({
+  plugin: pluginMetadata,
   localId: "incident",
   label: "Incident",
   gate: {

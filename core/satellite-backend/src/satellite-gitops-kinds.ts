@@ -7,10 +7,12 @@ import {
 import {
   CHECKSTACK_API_VERSION,
   toGitOpsSpec,
-  type EntityKindDefinition,
-  type EntityKindRegistry,
-  type ReconcileContext,
 } from "@checkstack/gitops-common";
+import {
+  type EntityKindDefinition,
+  type GitOpsKindExtensionPoint,
+  type ReconcileContext,
+} from "@checkstack/gitops-backend-api";
 import type { SatelliteLifecycle } from "./satellite-lifecycle";
 import { satelliteKindDocs } from "./satellite-gitops-docs";
 
@@ -152,7 +154,7 @@ export function registerSatelliteGitOpsKinds({
   kindRegistry,
   ...deps
 }: SatelliteGitOpsKindsDeps & {
-  kindRegistry: EntityKindRegistry;
+  kindRegistry: GitOpsKindExtensionPoint;
 }): void {
   kindRegistry.register(buildSatelliteKind(deps));
 }

@@ -6,7 +6,7 @@ import { collectSecretNames } from "@checkstack/secrets-common";
 import { z } from "zod";
 import type { InternalEntityKindRegistry } from "../kind-registry";
 import type { SecretStore } from "../secret-resolver";
-import type { DiscoveredFile, Scraper, FetchFn } from "../scrapers/types";
+import type { DiscoveredFile, Scraper, FetchFn } from "@checkstack/gitops-backend-api";
 import { parseEntityDocuments } from "./document-parser";
 import { runKindValidation } from "../manifest/kind-validation";
 import { sortEntitiesByDependency, type CollectedEntity } from "./sort-entities";
@@ -691,48 +691,50 @@ async function upsertProvenance(params: {
   let pendingEvent: NewProvenanceEvent | undefined;
   // Pure-db select + upsert (no plugin/secret RPC between them): one scoped
   // transaction pays a single SET LOCAL search_path for the pair.
-  await withScopedTransaction(db, async (tx) => {
-    const existing = await tx
-      .select()
-      .from(schema.provenance)
-      .where(
-        and(
-          eq(schema.provenance.providerId, providerId),
-          eq(schema.provenance.kind, entity.kind),
-          eq(schema.provenance.entityName, entity.metadata.name),
-        ),
-      );
+  await withScopedTransaction({
+    db,
+    run: async (tx) => {
+      const existing = await tx
+        .select()
+        .from(schema.provenance)
+        .where(
+          and(
+            eq(schema.provenance.providerId, providerId),
+            eq(schema.provenance.kind, entity.kind),
+            eq(schema.provenance.entityName, entity.metadata.name),
+          ),
+        );
 
-    const previous = existing[0];
-    const recordEvent = async (args: {
-      provenanceId: string;
-      resolvedEntityId: string;
-    }) => {
-      const outcome = decideProvenanceEvent({
-        previous: previous
-          ? {
-              hash: previous.lastSyncHash,
-              status: previous.status,
-              errorMessage: previous.errorMessage,
-              entityId: previous.entityId,
-            }
-          : undefined,
-        next:
-          status === "synced"
+      const previous = existing[0];
+      const recordEvent = async (args: {
+        provenanceId: string;
+        resolvedEntityId: string;
+      }) => {
+        const outcome = decideProvenanceEvent({
+          previous: previous
             ? {
-                status,
-                hash: contentHash,
-                entityId: args.resolvedEntityId,
+                hash: previous.lastSyncHash,
+                status: previous.status,
+                errorMessage: previous.errorMessage,
+                entityId: previous.entityId,
               }
-            : {
-                status,
-                hash: contentHash,
-                errorMessage: errorMessage ?? "",
-                entityId: args.resolvedEntityId,
-              },
-      });
-      if (!outcome) return;
-      pendingEvent = {
+            : undefined,
+          next:
+            status === "synced"
+              ? {
+                  status,
+                  hash: contentHash,
+                  entityId: args.resolvedEntityId,
+                }
+              : {
+                  status,
+                  hash: contentHash,
+                  errorMessage: errorMessage ?? "",
+                  entityId: args.resolvedEntityId,
+                },
+        });
+        if (!outcome) return;
+        pendingEvent = {
           provenanceId: args.provenanceId,
           kind: entity.kind,
           entityId: args.resolvedEntityId,
@@ -753,57 +755,58 @@ async function upsertProvenance(params: {
           ),
           outcome,
           errorMessage: outcome === "failed" ? (errorMessage ?? null) : null,
+        };
       };
-    };
 
-    if (previous) {
-      await recordEvent({
-        provenanceId: previous.id,
-        resolvedEntityId: entityId ?? previous.entityId,
+      if (previous) {
+        await recordEvent({
+          provenanceId: previous.id,
+          resolvedEntityId: entityId ?? previous.entityId,
+        });
+        await tx
+          .update(schema.provenance)
+          .set({
+            lastSyncHash: contentHash,
+            secretRefs,
+            // Rewrite an alias to the current version on every re-sync, so a
+            // stored row converges to `checkstack.io/v1` without a data migration.
+            apiVersion: normalizeApiVersion(entity.apiVersion),
+            // Preserve existing entityId on error retries; update on successful reconcile
+            ...(entityId ? { entityId } : {}),
+            status,
+            errorMessage: errorMessage ?? null,
+            warnings: warnings ?? [],
+            repository: file.repository,
+            filePath: file.filePath,
+            lastSyncedAt: new Date(),
+          })
+          .where(eq(schema.provenance.id, previous.id));
+        return;
+      }
+
+      // First-time error: no entityId available yet because the entity failed to create.
+      // We MUST create a provenance record anyway so the error shows in the UI.
+      // We use a "pending-" prefix so the orphan detector knows not to call the delete reconciler.
+      const resolvedEntityId = entityId ?? `pending-${uuidv4()}`;
+
+      const provenanceId = uuidv4();
+      await tx.insert(schema.provenance).values({
+        id: provenanceId,
+        apiVersion: normalizeApiVersion(entity.apiVersion),
+        kind: entity.kind,
+        entityName: entity.metadata.name,
+        entityId: resolvedEntityId,
+        providerId,
+        repository: file.repository,
+        filePath: file.filePath,
+        lastSyncHash: contentHash,
+        secretRefs,
+        status,
+        errorMessage: errorMessage ?? null,
+        warnings: warnings ?? [],
       });
-      await tx
-        .update(schema.provenance)
-        .set({
-          lastSyncHash: contentHash,
-          secretRefs,
-          // Rewrite an alias to the current version on every re-sync, so a
-          // stored row converges to `checkstack.io/v1` without a data migration.
-          apiVersion: normalizeApiVersion(entity.apiVersion),
-          // Preserve existing entityId on error retries; update on successful reconcile
-          ...(entityId ? { entityId } : {}),
-          status,
-          errorMessage: errorMessage ?? null,
-          warnings: warnings ?? [],
-          repository: file.repository,
-          filePath: file.filePath,
-          lastSyncedAt: new Date(),
-        })
-        .where(eq(schema.provenance.id, previous.id));
-      return;
-    }
-
-    // First-time error: no entityId available yet because the entity failed to create.
-    // We MUST create a provenance record anyway so the error shows in the UI.
-    // We use a "pending-" prefix so the orphan detector knows not to call the delete reconciler.
-    const resolvedEntityId = entityId ?? `pending-${uuidv4()}`;
-
-    const provenanceId = uuidv4();
-    await tx.insert(schema.provenance).values({
-      id: provenanceId,
-      apiVersion: normalizeApiVersion(entity.apiVersion),
-      kind: entity.kind,
-      entityName: entity.metadata.name,
-      entityId: resolvedEntityId,
-      providerId,
-      repository: file.repository,
-      filePath: file.filePath,
-      lastSyncHash: contentHash,
-      secretRefs,
-      status,
-      errorMessage: errorMessage ?? null,
-      warnings: warnings ?? [],
-    });
-    await recordEvent({ provenanceId, resolvedEntityId });
+      await recordEvent({ provenanceId, resolvedEntityId });
+    },
   });
   if (pendingEvent) {
     await appendEventBestEffort({ db, event: pendingEvent, logger });

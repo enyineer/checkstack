@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import type { TriageCoverageGap } from "@checkstack/triage-backend";
+import type { TriageCoverageGap } from "@checkstack/triage-backend-api";
 import * as schema from "./schema";
 
 /** Systems per query: stays far below Postgres' bind-parameter limit. */
@@ -49,7 +49,7 @@ export function createNoChecksCoverageGap({
   db: SafeDatabase<typeof schema>;
 }): TriageCoverageGap {
   return {
-    id: "no-checks",
+    id: "healthcheck.no-checks",
     label: "without checks",
     order: 20,
     describe: async ({ systemIds }) => ({

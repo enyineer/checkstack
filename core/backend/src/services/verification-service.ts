@@ -1,12 +1,6 @@
+import { VERIFICATION_CODE_LENGTH, VERIFICATION_DEFAULT_MAX_ATTEMPTS, VERIFICATION_DEFAULT_TTL_MS, VERIFICATION_ISSUES_PER_SUBJECT_PER_HOUR, VERIFICATION_ISSUES_PER_USER_PER_HOUR, VerificationIssueInputSchema, buildVerificationMessage } from "@checkstack/backend-api/host";
 import crypto from "node:crypto";
 import {
-  VERIFICATION_CODE_LENGTH,
-  VERIFICATION_DEFAULT_MAX_ATTEMPTS,
-  VERIFICATION_DEFAULT_TTL_MS,
-  VERIFICATION_ISSUES_PER_SUBJECT_PER_HOUR,
-  VERIFICATION_ISSUES_PER_USER_PER_HOUR,
-  VerificationIssueInputSchema,
-  buildVerificationMessage,
   normalizeVerificationCode,
   type Logger,
   type VerificationChallengeInfo,

@@ -55,12 +55,12 @@ export function UpdatesSettingsPage(): React.ReactElement {
             {showUpdateCheck && <UpdateCheckSection status={data} />}
             <p className="text-sm text-muted-foreground">
               Calls this instance makes to the public internet, including this
-              update check and usage reports, go through the proxy configured in{" "}
+              update check and usage reports, go through the proxy and trusted certificates configured in{" "}
               <Link
                 to={resolveRoute(outboundProxyRoutes.routes.settings)}
                 className="text-link hover:underline"
               >
-                Outbound proxy
+                Outbound network
               </Link>
               .
             </p>

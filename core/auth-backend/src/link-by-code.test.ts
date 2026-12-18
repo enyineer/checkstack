@@ -1,20 +1,24 @@
 import { describe, expect, it } from "bun:test";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import {
   LINK_FLOW_COOKIE,
   describeAssertedIdentity,
 } from "@checkstack/auth-common";
 import {
-  bootstrapSafeChannels,
-  buildLinkCodeMessage,
   clearLinkFlowCookieHeader,
-  decideOwnerApproval,
   isSecureBaseUrl,
   linkFlowCookieHeader,
-  linkFlowState,
   linkPendingLocation,
   linkPendingResponse,
-  mapLinkCodeConfirm,
   readLinkFlowToken,
+  type LinkCodeChannelListing,
+} from "@checkstack/auth-backend-api";
+import {
+  bootstrapSafeChannels,
+  buildLinkCodeMessage,
+  decideOwnerApproval,
+  linkFlowState,
+  mapLinkCodeConfirm,
   verifiedEmailOf,
 } from "./link-by-code";
 import {
@@ -201,16 +205,52 @@ describe("decideOwnerApproval", () => {
 });
 
 describe("confirmed channels", () => {
-  const email = { id: "email:smtp", kind: "email" as const, label: "Email (SMTP)" };
-  const chat = { id: "chat:tg", kind: "chat" as const, label: "Telegram" };
+  const email: LinkCodeChannelListing = {
+    id: "email:smtp",
+    kind: "email",
+    label: "Email (SMTP)",
+    requiresVerifiedEmail: true,
+  };
+  const chat: LinkCodeChannelListing = {
+    id: "chat:tg",
+    kind: "chat",
+    label: "Telegram",
+  };
+  const offeredChat = { id: "chat:tg", kind: "chat", label: "Telegram", requiresVerifiedEmail: false };
 
-  it("drops an email channel without a verified address and masks it otherwise", () => {
+  it("drops a channel that needs a verified address without one and masks it otherwise", () => {
     expect(offerableChannels({ channels: [email, chat], verifiedEmail: undefined })).toEqual([
-      chat,
+      offeredChat,
     ]);
     expect(
       offerableChannels({ channels: [email, chat, chat], verifiedEmail: "jane@acme.com" }),
-    ).toEqual([{ ...email, label: "Email to j•••@acme.com" }, chat]);
+    ).toEqual([
+      {
+        id: email.id,
+        kind: "email",
+        requiresVerifiedEmail: true,
+        label: "Email to j•••@acme.com",
+      },
+      offeredChat,
+    ]);
+  });
+
+  it("decides on the declared trust flag, never on the channel kind", () => {
+    const odd: LinkCodeChannelListing = {
+      id: "x:1",
+      kind: "email",
+      label: "Looks like email, proves nothing",
+    };
+    expect(
+      offerableChannels({ channels: [odd], verifiedEmail: undefined }).map((c) => c.id),
+    ).toEqual(["x:1"]);
+    const trusted: LinkCodeChannelListing = {
+      id: "x:2",
+      kind: "push",
+      label: "Push",
+      requiresVerifiedEmail: true,
+    };
+    expect(offerableChannels({ channels: [trusted], verifiedEmail: undefined })).toEqual([]);
   });
 
   it("masks addresses", () => {
@@ -222,35 +262,73 @@ describe("confirmed channels", () => {
     const delivered: string[] = [];
     const registry = createLinkCodeChannelRegistry();
     registry.register({
-      listChannels: async ({ verifiedEmail }) => (verifiedEmail ? [email, chat] : [chat]),
-      deliver: async ({ channelId }) => {
-        delivered.push(channelId);
-        return { ok: true };
+      provider: {
+        id: "notification",
+        listChannels: async ({ verifiedEmail }) => (verifiedEmail ? [email, chat] : [chat]),
+        deliver: async ({ channelId }) => {
+          delivered.push(channelId);
+          return { ok: true };
+        },
       },
+      owner: { pluginId: "notification" },
     });
     const message = { title: "t", body: "b", action: { label: "l", url: "u" } };
     // An email channel without a verified address is never delivered to,
     // even if a caller names it.
     expect(
       await registry.deliver({ userId: "u", verifiedEmail: undefined, channelId: email.id, message }),
-    ).toEqual({ ok: false, error: "unknown-channel" });
+    ).toEqual({ ok: false, code: "unknown-channel" });
     expect(
       await registry.deliver({ userId: "u", verifiedEmail: undefined, channelId: "chat:forged", message }),
-    ).toEqual({ ok: false, error: "unknown-channel" });
+    ).toEqual({ ok: false, code: "unknown-channel" });
     expect(
       await registry.deliver({ userId: "u", verifiedEmail: undefined, channelId: chat.id, message }),
     ).toEqual({ ok: true });
     expect(delivered).toEqual([chat.id]);
   });
 
+  it("throws on a duplicate provider id, naming both plugins", () => {
+    const registry = createLinkCodeChannelRegistry();
+    const provider = {
+      id: "main",
+      listChannels: async () => [],
+      deliver: async () => ({ ok: true as const }),
+    };
+    registry.register({ provider, owner: { pluginId: "notification" } });
+    expect(() =>
+      registry.register({ provider, owner: { pluginId: "notification" } }),
+    ).toThrow(/registered it twice/);
+  });
+
+  it("stops offering an uninstalled plugin's provider", async () => {
+    const registry = createLinkCodeChannelRegistry();
+    registry.register({
+      provider: {
+        id: "main",
+        listChannels: async () => [chat],
+        deliver: async () => ({ ok: true }),
+      },
+      owner: { pluginId: "link-code-owner" },
+    });
+    expect(await registry.listChannels({ userId: "u", verifiedEmail: undefined })).toEqual([
+      offeredChat,
+    ]);
+    unregisterAllRegistriesByOwner({ pluginId: "link-code-owner" });
+    expect(await registry.listChannels({ userId: "u", verifiedEmail: undefined })).toEqual([]);
+  });
+
   it("a failing provider lists nothing instead of breaking the page", async () => {
     const errors: unknown[] = [];
     const registry = createLinkCodeChannelRegistry({ onProviderError: (e) => errors.push(e) });
     registry.register({
-      listChannels: async () => {
-        throw new Error("boom");
+      provider: {
+        id: "main",
+        listChannels: async () => {
+          throw new Error("boom");
+        },
+        deliver: async () => ({ ok: true }),
       },
-      deliver: async () => ({ ok: true }),
+      owner: { pluginId: "notification" },
     });
     expect(await registry.listChannels({ userId: "u", verifiedEmail: "a@b.c" })).toEqual([]);
     expect(errors).toHaveLength(1);
@@ -298,17 +376,17 @@ describe("linkFlowState (what the waiting browser is told)", () => {
 
 describe("bootstrapSafeChannels (M4)", () => {
   const channels = [
-    { id: "email:smtp", kind: "email" },
-    { id: "chat:telegram", kind: "chat" },
+    { id: "email:smtp", kind: "email", requiresVerifiedEmail: true },
+    { id: "chat:telegram", kind: "chat", requiresVerifiedEmail: false },
   ];
 
   it("keeps every channel of an account with its own password", () => {
     expect(bootstrapSafeChannels({ channels, adminSetPassword: false })).toEqual(channels);
   });
 
-  it("keeps only email for an account still on its administrator-set password", () => {
+  it("keeps only the verified-email channel for an account still on its administrator-set password", () => {
     expect(bootstrapSafeChannels({ channels, adminSetPassword: true })).toEqual([
-      { id: "email:smtp", kind: "email" },
+      { id: "email:smtp", kind: "email", requiresVerifiedEmail: true },
     ]);
   });
 });

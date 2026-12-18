@@ -5,9 +5,9 @@ import type { TriageIssue, TriageIssueDraft } from "@checkstack/triage-common";
 import type { TriageAckStore } from "./ack-store";
 import { createTriageRegistry } from "./registry";
 import { createTriageService, type TriageSourceCache } from "./service";
-import type { SystemAccessResolver } from "./gate";
-import type { TriageEarlySignals } from "./extension-points";
-import { testKind } from "./kinds.test-utils";
+import type { SystemAccessResolver } from "@checkstack/triage-backend-api";
+import type { TriageEarlySignals } from "@checkstack/triage-backend-api";
+import { resolution, testKind, testScope } from "./kinds.test-utils";
 import {
   countOutsideScope,
   earlySignalSystemIds,
@@ -146,10 +146,9 @@ function setup({
   early = undefined as TriageEarlySignals | undefined,
 } = {}) {
   const registry = createTriageRegistry();
-  registry.addSource(
-    {
-      sourceId: "healthcheck",
-      kind: testKind("check"),
+  registry.addSource({ source: {
+      sourceId: "test.healthcheck",
+      kinds: [testKind("test.check")],
       accessRule: hcRule,
       readAll: async () => [
         draft({ systemId: "s1" }),
@@ -157,31 +156,23 @@ function setup({
         draft({ systemId: "s3", severity: "warn" }),
         draft({ systemId: "s4" }),
       ],
-    },
-    meta,
-  );
+    }, owner: meta });
   if (early) {
-    registry.addSource(
-      {
-        sourceId: "anomaly",
-        kind: testKind("anomaly"),
+    registry.addSource({ source: {
+        sourceId: "test.anomaly",
+        kinds: [testKind("test.anomaly")],
         accessRule: anomalyRule,
         readAll: async () => [],
         earlySignals: early,
-      },
-      meta,
-    );
+      }, owner: meta });
   }
-  registry.addScope({ scope: "teams", resolveSystemIds: async () => ["s1"] }, meta);
-  registry.setDirectory(
-    {
+  registry.addScope({ provider: testScope({ scope: "test.teams", resolveSystemIds: async () => resolution(["s1"]), defaultCandidate: true }), owner: meta });
+  registry.setDirectory({ directory: {
       describeSystems: async ({ systemIds }) =>
         systemIds.map((id) => ({ id, name: id, href: null, ownerTeam: null })),
       countReadableSystems: async () => 10,
       ...(readable === null ? {} : { listReadableSystemIds: async () => readable }),
-    },
-    meta,
-  );
+    }, owner: meta });
   return createTriageService({
     registry,
     cache: memoryCache(),
@@ -205,7 +196,7 @@ const nobody: AuthUser = { type: "user", id: "nobody", accessRules: [] };
 describe("getIssues.outsideScope never counts a system the caller cannot read", () => {
   it("global-rule holder: counts the readable systems outside the scope, not the private one", async () => {
     const service = setup();
-    const out = await service.getIssues({ principal: globalHolder, input: { scope: "teams" } });
+    const out = await service.getIssues({ principal: globalHolder, input: { scope: "test.teams" } });
     expect(out.groups.map((g) => g.systemId)).toEqual(["s1"]);
     // s2 down + s3 degraded; s4 (down) is unreadable and must not show up.
     expect(out.outsideScope).toEqual({ down: 1, degraded: 1 });
@@ -213,7 +204,7 @@ describe("getIssues.outsideScope never counts a system the caller cannot read", 
 
   it("team-grant holder: only the systems their grants let them read are counted", async () => {
     const service = setup({ readable: ["s1", "s2", "s3"], grants: ["s1", "s3"] });
-    const out = await service.getIssues({ principal: teamHolder, input: { scope: "teams" } });
+    const out = await service.getIssues({ principal: teamHolder, input: { scope: "test.teams" } });
     expect(out.groups.map((g) => g.systemId)).toEqual(["s1"]);
     // s2 is readable by the directory but not granted: not counted. s4 neither.
     expect(out.outsideScope).toEqual({ down: 0, degraded: 1 });
@@ -221,14 +212,14 @@ describe("getIssues.outsideScope never counts a system the caller cannot read", 
 
   it("a caller with neither the rule nor a grant is refused every system and counts none", async () => {
     const service = setup({ grants: [] });
-    const out = await service.getIssues({ principal: nobody, input: { scope: "teams" } });
+    const out = await service.getIssues({ principal: nobody, input: { scope: "test.teams" } });
     expect(out.groups).toEqual([]);
     expect(out.outsideScope).toEqual({ down: 0, degraded: 0 });
   });
 
   it("without a directory a team caller is checked on the systems that have an issue", async () => {
     const service = setup({ readable: null, grants: ["s3"] });
-    const out = await service.getIssues({ principal: teamHolder, input: { scope: "teams" } });
+    const out = await service.getIssues({ principal: teamHolder, input: { scope: "test.teams" } });
     expect(out.outsideScope).toEqual({ down: 0, degraded: 1 });
   });
 
@@ -242,27 +233,21 @@ describe("getIssues.outsideScope never counts a system the caller cannot read", 
 
   it("follows the environment filter like the listed groups", async () => {
     const registry = createTriageRegistry();
-    registry.addSource(
-      {
-        sourceId: "healthcheck",
-        kind: testKind("check"),
+    registry.addSource({ source: {
+        sourceId: "test.healthcheck",
+        kinds: [testKind("test.check")],
         accessRule: hcRule,
         readAll: async () => [
           draft({ systemId: "s1" }),
           draft({ systemId: "s2", environmentId: "prod" }),
           draft({ systemId: "s3", environmentId: "dev" }),
         ],
-      },
-      meta,
-    );
-    registry.addScope({ scope: "teams", resolveSystemIds: async () => ["s1"] }, meta);
-    registry.setDirectory(
-      {
+      }, owner: meta });
+    registry.addScope({ provider: testScope({ scope: "test.teams", resolveSystemIds: async () => resolution(["s1"]), defaultCandidate: true }), owner: meta });
+    registry.setDirectory({ directory: {
         describeSystems: async () => [],
         listReadableSystemIds: async () => ["s1", "s2", "s3"],
-      },
-      meta,
-    );
+      }, owner: meta });
     const service = createTriageService({
       registry,
       cache: memoryCache(),
@@ -274,7 +259,7 @@ describe("getIssues.outsideScope never counts a system the caller cannot read", 
     });
     const out = await service.getIssues({
       principal: globalHolder,
-      input: { scope: "teams", environmentId: "prod" },
+      input: { scope: "test.teams", environmentId: "prod" },
     });
     expect(out.outsideScope).toEqual({ down: 1, degraded: 0 });
   });
@@ -296,12 +281,12 @@ describe("getIssues.earlySignals", () => {
   it("counts the readable systems in scope and links to the contributor's page", async () => {
     const source = early();
     const service = setup({ early: source });
-    const out = await service.getIssues({ principal: globalHolder, input: { scope: "teams" } });
+    const out = await service.getIssues({ principal: globalHolder, input: { scope: "test.teams" } });
     // Only s1 is in the My teams scope; s2 is outside it, s4 is unreadable.
     expect(out.earlySignals).toEqual({ systemCount: 1, href: "/anomalies?n=1" });
     expect(source.href).toHaveBeenCalledWith({ systemIds: ["s1"] });
     // They are signals, not issues: nothing is listed for them.
-    expect(out.groups.flatMap((g) => g.issues.map((i) => i.source))).toEqual(["healthcheck"]);
+    expect(out.groups.flatMap((g) => g.issues.map((i) => i.source))).toEqual(["test.healthcheck"]);
   });
 
   it("the all scope counts every readable system with a signal, never the private one", async () => {

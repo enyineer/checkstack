@@ -8,7 +8,7 @@ import {
   type TeamChannelCodeResult,
 } from "@checkstack/notification-common";
 import type { AiFieldDiff, AiProposalPreview } from "@checkstack/ai-common";
-import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend";
+import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend-api";
 import type { TeamChannelIssue, TeamChannelService } from "./team-channels";
 
 /**
@@ -37,12 +37,12 @@ export type ProposeTeamChannelResult =
   | { action: "updated"; id: string; code?: TeamChannelCodeResult; next: string };
 
 function draftError(issues: TeamChannelIssue[]): ToolValidationError {
-  return new ToolValidationError(
-    `The team channel draft is invalid. Fix these and propose again:\n${issues
+  return new ToolValidationError({
+    message: `The team channel draft is invalid. Fix these and propose again:\n${issues
       .map((issue) => `- ${issue.path}: ${issue.message}`)
       .join("\n")}`,
-    issues.map((issue) => ({ path: [issue.path], message: issue.message })),
-  );
+    issues: issues.map((issue) => ({ path: [issue.path], message: issue.message })),
+  });
 }
 
 const CONFIRM_HINT =

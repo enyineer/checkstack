@@ -1,7 +1,11 @@
-import { defineArtifactType } from "./action-types";
+import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { describe, it, expect, beforeEach } from "bun:test";
 import { z } from "zod";
-import { defineHook, Versioned } from "@checkstack/backend-api";
+import {
+  defineHook,
+  Versioned,
+  unregisterAllRegistriesByOwner,
+} from "@checkstack/backend-api";
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   createTriggerRegistry,
@@ -15,14 +19,9 @@ import {
   createArtifactTypeRegistry,
   type ArtifactTypeRegistry,
 } from "./artifact-type-registry";
-import type {
-  ActionDefinition,
-  ActionExecutionContext,
-  ArtifactTypeDefinition,
-  TriggerDefinition,
-} from "./action-types";
+import type { ActionDefinition, ActionExecutionContext, ArtifactTypeDefinition, TriggerDefinition } from "@checkstack/automation-backend-api";
 import { createMockRpcClient } from "@checkstack/test-utils-backend";
-import { defineAction, defineTrigger } from "./action-types";
+import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
 
 const testPlugin = { pluginId: "test-plugin" } as const;
 const otherPlugin = { pluginId: "other-plugin" } as const;
@@ -60,7 +59,7 @@ describe("TriggerRegistry", () => {
       category: "Incidents",
       payloadSchema: incidentPayload,
       hook: incidentHook,
-      contextKey: (p) => p.incidentId,
+      contextKey: ({ payload: p }) => p.incidentId,
     });
     registry.register(def, testPlugin);
 
@@ -131,13 +130,13 @@ describe("TriggerRegistry", () => {
         label: "X",
         payloadSchema: incidentPayload,
         hook: incidentHook,
-        contextKey: (p) => p.incidentId,
+        contextKey: ({ payload: p }) => p.incidentId,
       }),
       testPlugin,
     );
     const t = registry.getTrigger("test-plugin.x");
     expect(
-      t?.contextKey?.({ incidentId: "inc-42", severity: "critical" }),
+      t?.contextKey?.({ payload: { incidentId: "inc-42", severity: "critical" } }),
     ).toBe("inc-42");
   });
 
@@ -162,7 +161,23 @@ describe("TriggerRegistry", () => {
       hook: incidentHook,
     });
     registry.register(def, testPlugin);
-    expect(() => registry.register(def, testPlugin)).toThrow(/already registered/);
+    expect(() => registry.register(def, testPlugin)).toThrow(
+      /Duplicate automation\.trigger "test-plugin\.dup"/,
+    );
+  });
+
+  it("drops an uninstalled plugin's triggers, leaving others", () => {
+    const def = defineTrigger({
+      id: "gone",
+      label: "G",
+      payloadSchema: incidentPayload,
+      hook: incidentHook,
+    });
+    registry.register(def, { pluginId: "trigger-uninstalled" });
+    registry.register(def, otherPlugin);
+    unregisterAllRegistriesByOwner({ pluginId: "trigger-uninstalled" });
+    expect(registry.hasTrigger("trigger-uninstalled.gone")).toBe(false);
+    expect(registry.hasTrigger("other-plugin.gone")).toBe(true);
   });
 
   it("namespaces by plugin id (no collision across plugins)", () => {
@@ -275,8 +290,16 @@ describe("ActionRegistry", () => {
   it("rejects duplicate registrations", () => {
     registry.register(jiraCreate, testPlugin);
     expect(() => registry.register(jiraCreate, testPlugin)).toThrow(
-      /already registered/,
+      /Duplicate automation\.action "test-plugin\.jira\.create_issue"/,
     );
+  });
+
+  it("drops an uninstalled plugin's actions, leaving others", () => {
+    registry.register(jiraCreate, { pluginId: "action-uninstalled" });
+    registry.register(jiraCreate, otherPlugin);
+    unregisterAllRegistriesByOwner({ pluginId: "action-uninstalled" });
+    expect(registry.hasAction("action-uninstalled.jira.create_issue")).toBe(false);
+    expect(registry.hasAction("other-plugin.jira.create_issue")).toBe(true);
   });
 
   it("groups actions by category", () => {
@@ -370,7 +393,15 @@ describe("ArtifactTypeRegistry", () => {
     registry.register(jiraIssue, { pluginId: "jira" });
     expect(() =>
       registry.register(jiraIssue, { pluginId: "jira" }),
-    ).toThrow(/already registered/);
+    ).toThrow(/Duplicate automation\.artifactType "jira\.issue"/);
+  });
+
+  it("drops an uninstalled plugin's artifact types, leaving others", () => {
+    registry.register(jiraIssue, { pluginId: "artifact-uninstalled" });
+    registry.register(jiraIssue, { pluginId: "jira" });
+    unregisterAllRegistriesByOwner({ pluginId: "artifact-uninstalled" });
+    expect(registry.hasArtifactType("artifact-uninstalled.issue")).toBe(false);
+    expect(registry.hasArtifactType("jira.issue")).toBe(true);
   });
 
   it("returns all registered types", () => {

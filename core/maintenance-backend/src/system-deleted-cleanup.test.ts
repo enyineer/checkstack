@@ -12,7 +12,9 @@ function createDeleteDb(rows: Array<{ maintenanceId: string }>) {
       return { returning: mock(() => Promise.resolve(rows)) };
     }),
   }));
-  return { db: { delete: deleteFn } as unknown, deleteFn, whereArgs };
+  const tx = { delete: deleteFn };
+  const db = { delete: deleteFn, transaction: (fn: (t: unknown) => unknown) => fn(tx) };
+  return { db: db as unknown, deleteFn, whereArgs };
 }
 
 describe("MaintenanceService.removeSystemAssociations", () => {

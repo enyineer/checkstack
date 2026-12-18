@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { resolveText, type Text } from "@checkstack/common";
 import {
   Card,
   CardHeader,
@@ -58,9 +58,9 @@ export interface StreamSystemLinksSettingsCardProps {
    */
   accessResourceType?: string;
   /** Card title. Defaults to "Linked systems". */
-  title?: string;
+  title?: Text;
   /** Card description copy (plugin-specific wording for what the links mean). */
-  description: ReactNode;
+  description: Text;
 }
 
 /**
@@ -99,8 +99,8 @@ export function StreamSystemLinksSettingsCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
+        <CardTitle>{resolveText(title)}</CardTitle>
+        <CardDescription>{resolveText(description)}</CardDescription>
       </CardHeader>
       <CardContent>
         <StreamSystemLinksEditor

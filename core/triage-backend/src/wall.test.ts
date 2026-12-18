@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import type { StatusKind } from "@checkstack/common";
 import {
   WALL_HEARTBEAT_BUCKETS,
   WallSnapshotSchema,
@@ -28,7 +29,7 @@ const issuesOf = (
     sources: [
       {
         sourceId,
-        kind: testKind(kind),
+        kinds: [testKind(kind)],
         drafts: drafts.map((d) => ({
           dedupeKey: "k",
           severity: "error",
@@ -56,14 +57,16 @@ describe("planWallWindow", () => {
 });
 
 describe("mergeTimelines", () => {
-  it("lets maintenance win, otherwise takes the worst, null when nobody knows", () => {
+  it("lets an explaining bucket win, otherwise takes the worst, null when nobody knows", () => {
+    const b = (statuses: Array<StatusKind | null>, explains = false) =>
+      statuses.map((status) => ({ status, ...(explains && status ? { explains } : {}) }));
     const merged = mergeTimelines({
       buckets: 4,
       timelines: [
-        { buckets: ["up", "down", "degraded", null] },
-        { buckets: [null, "maintenance", null, null], nextMaintenanceAt: "2026-12-08T14:00:00Z" },
+        { buckets: b(["up", "down", "degraded", null]) },
+        { buckets: b([null, "maintenance", null, null], true), nextMaintenanceAt: "2026-12-08T14:00:00Z" },
         undefined,
-        { buckets: ["degraded", null, "up", null], nextMaintenanceAt: "2026-12-08T13:00:00Z" },
+        { buckets: b(["degraded", null, "up", null]), nextMaintenanceAt: "2026-12-08T13:00:00Z" },
       ],
     });
     expect(merged.heartbeat).toEqual(["degraded", "maintenance", "degraded", null]);
@@ -113,7 +116,7 @@ describe("selectWallSystems", () => {
 describe("buildWallSnapshot", () => {
   const window = planWallWindow({ now: NOW });
   const full = (status: "up" | null) =>
-    Array.from({ length: window.buckets }, () => status);
+    Array.from({ length: window.buckets }, () => ({ status }));
 
   const issues = new Map([
     ...issuesOf([{ systemId: "api", since: "2026-12-08T11:30:00Z" }]),

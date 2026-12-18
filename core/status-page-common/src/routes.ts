@@ -50,6 +50,8 @@ const PUBLIC_PAGE = {
  */
 export const statusPublicRoutes = createRoutes("statuspage", {
   page: { path: "/view/:slug", ia: PUBLIC_PAGE },
-  incident: { path: "/view/:slug/incident/:id", ia: PUBLIC_PAGE },
-  maintenance: { path: "/view/:slug/maintenance/:id", ia: PUBLIC_PAGE },
+  // The detail page of one item a widget links to; `:kind` is the detail kind
+  // (`incident`, `maintenance`, ...) the owning plugin contributes a page for
+  // through `PublicEventDetailSlot`. status-page names no kind.
+  event: { path: "/view/:slug/:kind/:id", ia: PUBLIC_PAGE },
 });

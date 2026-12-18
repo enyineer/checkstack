@@ -77,9 +77,7 @@ function baseDeps(
     installerLock: makeSharedInstallerLock(calls),
     resolver: { resolve: async () => [{ entry, blob: new Uint8Array(10) }] },
     blobStore: {
-      id: "postgres",
-      has: async () => false,
-      get: async () => undefined,
+      find: async () => undefined,
       put: async () => {},
     },
     blobIndex: { record: async () => {} },
@@ -91,7 +89,6 @@ function baseDeps(
       warnBytes: 150 * 1024 * 1024,
       blockBytes: 300 * 1024 * 1024,
     }),
-    isMigrationInFlight: async () => false,
     emitChanged: async ({ lockfileHash }) => void emitted.push(lockfileHash),
     ...overrides,
   };
@@ -107,13 +104,6 @@ describe("runInstallNow", () => {
     expect(stateCalls).toContain("ready");
     expect(stateCalls).toContain("released");
     expect(emitted).toHaveLength(1);
-  });
-
-  test("refuses while a storage migration is in flight", async () => {
-    const { deps } = baseDeps({ isMigrationInFlight: async () => true });
-    const out = await runInstallNow(deps);
-    expect(out.started).toBe(false);
-    expect(out.reason).toMatch(/migration/i);
   });
 
   test("refuses when the installer lock is held by another instance", async () => {

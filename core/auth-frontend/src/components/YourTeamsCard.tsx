@@ -20,7 +20,7 @@ import {
   yourTeamRoleLabel,
   type YourTeam,
 } from "./your-teams.logic";
-import { TeamDetailSectionsSlot } from "../slots";
+import { TeamDetailSectionsSlot } from "@checkstack/auth-common";
 
 /**
  * Read-only list of the teams a person belongs to and their role in each.

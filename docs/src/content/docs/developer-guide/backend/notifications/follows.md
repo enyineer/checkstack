@@ -119,7 +119,7 @@ An alert type is followable on the targets it is about, their ancestor types
 
 ```ts
 // incident-backend/src/index.ts
-import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
 
 register(env) {
   const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
@@ -192,7 +192,7 @@ The problems platform passes both for you (see
 
 A user only receives an alert about something they can read. The plugin that
 owns a target type contributes a resolver for it. The extension point and two
-generic resolvers live in `@checkstack/backend-api`, so plugins below
+generic resolvers live in `@checkstack/notification-backend-api`, so plugins below
 notification-backend in the dependency graph (automation, GitOps, script
 packages) can register too:
 
@@ -201,7 +201,7 @@ import {
   createResourceGatedAccessResolver,
   createRuleGatedAccessResolver,
   notificationResourceAccessExtensionPoint,
-} from "@checkstack/backend-api";
+} from "@checkstack/notification-backend-api";
 
 const access = env.getExtensionPoint(notificationResourceAccessExtensionPoint);
 
@@ -239,6 +239,12 @@ Pick the resolver by the rule that gates the target's problems or alerts:
 | `script-packages.packages` | rule-gated | `script-packages.script-packages.read` |
 | incidents, maintenances, health checks | none: governed by their catalog system parents | - |
 
+A resolver answers the principal kinds it declares (`principalKinds`, default
+`user` and `team`). The platform only hands it principals of a declared kind; a
+principal of any other kind (one the platform adds later) is treated as able to
+read nothing, so a new kind can never break or wrongly widen an older resolver.
+The registry rejects a target type outside the contributing plugin's namespace.
+
 A resource whose type has no resolver is judged by its parents: an incident
 is readable when one of its systems is. A resource with no governed type
 above it is readable by everyone signed in. Resolver errors fail closed.
@@ -255,13 +261,20 @@ domain type:
 
 ```ts
 env.getExtensionPoint(notificationAudienceExtensionPoint).register({
+  id: "subscribers", // qualified as "<pluginId>.subscribers"; names the sink in logs and claims
   resourceType: "catalog.system",
-  deliver: async ({ title, body, resourceIds }) => {
-    await notifySubscribers({ title, body, systemIds: resourceIds });
+  deliver: async ({ event, signal }) => {
+    await notifySubscribers({
+      title: event.title,
+      body: event.body,
+      systemIds: event.resourceIds,
+      signal,
+    });
+    return { delivered: 1 }; // optional: for the delivery log
   },
 });
 ``` With an `idempotencyKey` the fan-out happens at most once per (sink, key):
-each sink claims its own (resource type, key) in
+each sink claims its own (sink id, key) in
 `notification_audience_dispatches` before it runs, so a retried call on any pod
 emails nobody twice. A send that fails releases its claim, and `notifyFollowers`
 throws an error naming the failed sinks AFTER the in-app/user deliveries, so the
@@ -311,6 +324,7 @@ Follow menu while that alert type is on. Anomaly detection uses this for its
 per-metric mute list:
 
 ```ts
+// FollowDetailsSlot and followDetails come from "@checkstack/notification-common".
 ext.metadata(FollowDetailsSlot, {
   id: "follow-details.anomaly-system",
   metadata: followDetails({

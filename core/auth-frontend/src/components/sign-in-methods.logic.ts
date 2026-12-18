@@ -1,4 +1,5 @@
 import {
+  type AuthClientFlow,
   ACCOUNT_NOT_LINKED_CODE,
   BOOTSTRAP_CONNECT_REFUSED_CODE,
   BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
@@ -11,20 +12,7 @@ import {
 } from "@checkstack/auth-common";
 
 /** The client flow of an enabled strategy, as `getEnabledStrategies` serves it. */
-export type ClientFlow =
-  | { type: "oauth" }
-  | { type: "redirect"; target: string }
-  | {
-      type: "form";
-      target: string;
-      fields: {
-        name: string;
-        label: string;
-        type: "text" | "password";
-        placeholder?: string;
-      }[];
-    }
-  | { type: "credential" };
+export type ClientFlow = AuthClientFlow;
 
 /** How the Sign-in methods card connects a strategy. */
 export type ConnectPlan =
@@ -49,8 +37,8 @@ export function planConnect({
   clientFlow: ClientFlow | undefined;
   supportsConnect: boolean;
 }): ConnectPlan {
-  if (!supportsConnect) return { kind: "unsupported" };
-  if (!clientFlow || clientFlow.type === "oauth") return { kind: "oauth" };
+  if (!supportsConnect || !clientFlow) return { kind: "unsupported" };
+  if (clientFlow.type === "oauth") return { kind: "oauth" };
   if (clientFlow.type === "redirect") {
     return { kind: "redirect", target: clientFlow.target };
   }

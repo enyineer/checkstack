@@ -179,3 +179,48 @@ export function hostEnginesRange({
   const [, major, minor] = match;
   return major === "0" ? `^0.${minor}.0` : `^${major}.0.0`;
 }
+
+/**
+ * Module Federation remote name of a runtime plugin, derived deterministically
+ * from its npm package name so the host and the plugin's federation config
+ * agree without coordination. MF remote names must be identifier-safe.
+ * e.g. `@acme/widget-frontend` -> `acme_widget_frontend`.
+ *
+ * The derivation is NOT injective (`@acme/widget-frontend` and
+ * `@acme-widget/frontend` both give `acme_widget_frontend`), and published
+ * remotes embed the name at build time, so it can never change. Collisions are
+ * detected instead: see {@link findRemoteNameCollisions}.
+ */
+export function mfRemoteName({ packageName }: { packageName: string }): string {
+  return packageName.replace(/^@/, "").replaceAll(/[^a-zA-Z0-9]/g, "_");
+}
+
+/** Two or more packages whose derived remote names are identical. */
+export interface RemoteNameCollision {
+  remoteName: string;
+  packageNames: string[];
+}
+
+/**
+ * The packages among `packageNames` that share a Module Federation remote name.
+ * The host registers remotes with `force: true`, so a collision silently
+ * replaces one plugin's frontend with another's: refuse it at install and flag
+ * it in `doctor` instead.
+ */
+export function findRemoteNameCollisions({
+  packageNames,
+}: {
+  packageNames: readonly string[];
+}): RemoteNameCollision[] {
+  const byName = new Map<string, Set<string>>();
+  for (const packageName of packageNames) {
+    const remoteName = mfRemoteName({ packageName });
+    const set = byName.get(remoteName) ?? new Set<string>();
+    set.add(packageName);
+    byName.set(remoteName, set);
+  }
+  return [...byName]
+    .filter(([, set]) => set.size > 1)
+    .map(([remoteName, set]) => ({ remoteName, packageNames: [...set].toSorted() }))
+    .toSorted((a, b) => (a.remoteName < b.remoteName ? -1 : 1));
+}

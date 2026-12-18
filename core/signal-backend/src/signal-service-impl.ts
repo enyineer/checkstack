@@ -62,7 +62,10 @@ const AUTH_FILTER_CHUNK = 1000;
 export class SignalServiceImpl implements SignalService {
   private authClient?: AuthClientForSignals;
 
-  constructor(private eventBus: EventBus, private logger: Logger) {}
+  constructor(
+    private eventBus: Pick<EventBus, "emit">,
+    private logger: Logger,
+  ) {}
 
   /**
    * Set the auth client for access-based signal filtering.
@@ -100,7 +103,13 @@ export class SignalServiceImpl implements SignalService {
     }
   }
 
-  async broadcast<T>(signal: Signal<T>, payload: T): Promise<void> {
+  async broadcast<T>({
+    signal,
+    payload,
+  }: {
+    signal: Signal<T>;
+    payload: T;
+  }): Promise<void> {
     const message: SignalMessage<T> = {
       signalId: signal.id,
       pluginId: signal.pluginId,
@@ -115,15 +124,19 @@ export class SignalServiceImpl implements SignalService {
 
     // Emit to EventBus - all backend instances receive and push to their WebSocket clients
     await this.safeSend(`broadcast ${signal.id}`, () =>
-      this.eventBus.emit(SIGNAL_BROADCAST_HOOK, message),
+      this.eventBus.emit({ hook: SIGNAL_BROADCAST_HOOK, payload: message }),
     );
   }
 
-  async sendToUser<T>(
-    signal: Signal<T>,
-    userId: string,
-    payload: T
-  ): Promise<void> {
+  async sendToUser<T>({
+    signal,
+    userId,
+    payload,
+  }: {
+    signal: Signal<T>;
+    userId: string;
+    payload: T;
+  }): Promise<void> {
     const message: SignalMessage<T> = {
       signalId: signal.id,
       pluginId: signal.pluginId,
@@ -135,32 +148,44 @@ export class SignalServiceImpl implements SignalService {
     this.logger.debug(`Sending signal ${signal.id} to user ${userId}`);
 
     await this.safeSend(`${signal.id} -> user ${userId}`, () =>
-      this.eventBus.emit(SIGNAL_USER_HOOK, { userId, message }),
+      this.eventBus.emit({
+        hook: SIGNAL_USER_HOOK,
+        payload: { userId, message },
+      }),
     );
   }
 
-  async sendToUsers<T>(
-    signal: Signal<T>,
-    userIds: string[],
-    payload: T
-  ): Promise<void> {
+  async sendToUsers<T>({
+    signal,
+    userIds,
+    payload,
+  }: {
+    signal: Signal<T>;
+    userIds: string[];
+    payload: T;
+  }): Promise<void> {
     await Promise.all(
-      userIds.map((userId) => this.sendToUser(signal, userId, payload))
+      userIds.map((userId) => this.sendToUser({ signal, userId, payload })),
     );
   }
 
-  async sendToAuthorizedUsers<T>(
-    signal: Signal<T>,
-    userIds: string[],
-    payload: T,
-    pluginMetadata: { pluginId: string },
-    accessRule: { qualifiedId: string }
-  ): Promise<void> {
+  async sendToAuthorizedUsers<T>({
+    signal,
+    userIds,
+    payload,
+    accessRule,
+  }: {
+    signal: Signal<T>;
+    userIds: string[];
+    payload: T;
+    pluginMetadata: { pluginId: string };
+    accessRule: { qualifiedId: string };
+  }): Promise<void> {
     if (userIds.length === 0) return;
 
     if (!this.authClient) {
       this.logger.warn(
-        `sendToAuthorizedUsers called but auth client not set. Skipping signal ${signal.id}`
+        `sendToAuthorizedUsers called but auth client not set. Skipping signal ${signal.id}`,
       );
       return;
     }
@@ -197,15 +222,15 @@ export class SignalServiceImpl implements SignalService {
 
     if (authorizedIds.length === 0) {
       this.logger.debug(
-        `No users authorized for signal ${signal.id} with access ${qualifiedAccessRule}`
+        `No users authorized for signal ${signal.id} with access ${qualifiedAccessRule}`,
       );
       return;
     }
 
     this.logger.debug(
-      `Sending signal ${signal.id} to ${authorizedIds.length}/${userIds.length} authorized users`
+      `Sending signal ${signal.id} to ${authorizedIds.length}/${userIds.length} authorized users`,
     );
 
-    await this.sendToUsers(signal, authorizedIds, payload);
+    await this.sendToUsers({ signal, userIds: authorizedIds, payload });
   }
 }

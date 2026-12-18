@@ -180,7 +180,7 @@ import { queueDepthViewer } from "@checkstack/acme-common";
 
 ext.slot(ResultViewerSlot, {
   id: "result-viewer.acme-queue-depth",
-  metadata: { viewerKind: queueDepthViewer.id, rank: 0 },
+  metadata: { viewerKind: queueDepthViewer.id, precedence: 0 },
   // Lazy: loads only when a result of this kind is shown.
   load: () => import("./QueueDepthViewer"),
 }),

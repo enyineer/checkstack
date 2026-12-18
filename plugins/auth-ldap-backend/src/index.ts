@@ -1,12 +1,12 @@
 import {
   createBackendPlugin,
-  type AuthStrategy,
   migrationChain,
   configString,
   coreServices,
   configBoolean,
   configNumber,
   secret,
+  withTrustCheckstackCertificates,
 } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -15,7 +15,8 @@ import {
   redirectToAuthError,
   resolveClientIp,
   trustedProxyHopsFromEnv,
-} from "@checkstack/auth-backend";
+  type AuthStrategy,
+} from "@checkstack/auth-backend-api";
 import {
   AuthApi,
   LDAP_PLACEHOLDER_EMAIL_DOMAIN,
@@ -32,8 +33,9 @@ import {
   ldapLoginBodySchema,
   TOO_MANY_ATTEMPTS_MESSAGE,
 } from "./helpers";
-import { countLabel, extractErrorMessage, defineForm, field } from "@checkstack/common";
+import { countLabel, extractErrorMessage, defineForm, field, Versioned } from "@checkstack/common";
 import { testLdapConfig } from "./test-connection";
+import { buildLdapTlsOptions } from "./ldap-tls";
 
 // LDAP Configuration Schema V1
 const _ldapConfigV1 = z.object({
@@ -310,6 +312,26 @@ const ldapConfigV4 = ldapConfigV3.extend({
 // Only metadata (sections, labels, help) is added on top: every field keeps the
 // type, bounds and default it has in V3, so stored configs are unchanged.
 const ldapV4Shape = ldapConfigV4.shape;
+const LDAP_FORM_SECTIONS = [
+      { id: "connection", title: "Connection", description: "The directory server Checkstack signs people in against." },
+      {
+        id: "auth",
+        title: "Service account",
+        description: "The account Checkstack uses to search the directory for users.",
+      },
+      {
+        id: "users",
+        title: "User lookup",
+        description: "Where users live, how a login name is found, and what happens on login.",
+      },
+      {
+        id: "groups",
+        title: "Groups & roles",
+        description: "Give people a Checkstack role from their directory groups.",
+      },
+      { id: "advanced", title: "Advanced", description: "Certificate checks and timeouts." },
+    ] as const;
+
 const ldapConfigV5 = defineForm(
   ldapConfigV4.omit({ linkExistingAccountsByEmail: true }).extend({
     url: field.ui(ldapV4Shape.url, {
@@ -384,84 +406,50 @@ const ldapConfigV5 = defineForm(
       advanced: true,
     }),
   }),
-  {
-    sections: [
-      { id: "connection", title: "Connection", description: "The directory server Checkstack signs people in against." },
-      {
-        id: "auth",
-        title: "Service account",
-        description: "The account Checkstack uses to search the directory for users.",
-      },
-      {
-        id: "users",
-        title: "User lookup",
-        description: "Where users live, how a login name is found, and what happens on login.",
-      },
-      {
-        id: "groups",
-        title: "Groups & roles",
-        description: "Give people a Checkstack role from their directory groups.",
-      },
-      { id: "advanced", title: "Advanced", description: "Certificate checks and timeouts." },
-    ],
-  },
+  { sections: LDAP_FORM_SECTIONS },
 ).schema;
 
-type LdapConfig = z.infer<typeof ldapConfigV5>;
+// LDAP Configuration Schema V6 - Adds `tlsOptions.trustCheckstackCertificates`
+// (the platform's Trusted certificates, merged with the system roots).
+const ldapConfigV6 = defineForm(
+  ldapConfigV5.extend({
+    tlsOptions: field.ui(
+      z
+        .object({
+          rejectUnauthorized: configBoolean({})
+            .default(true)
+            .describe("Reject unauthorized SSL certificates"),
+          ca: secret()
+            .max(65_536)
+            .describe("[textarea] Custom CA certificate (PEM format)")
+            .optional(),
+          trustCheckstackCertificates: configBoolean({})
+            .default(true)
+            .describe(
+              "Also trust the certificates added under Settings > Outbound network > Trusted certificates. The system root certificates stay trusted.",
+            )
+            .meta({ title: "Trust Checkstack's certificates" }),
+        })
+        .default({
+          rejectUnauthorized: true,
+          trustCheckstackCertificates: true,
+        })
+        .describe("TLS/SSL configuration"),
+      {
+        label: "TLS options",
+        description: "TLS/SSL configuration",
+        section: "advanced",
+        advanced: true,
+      },
+    ),
+  }),
+  { sections: LDAP_FORM_SECTIONS },
+).schema;
+
+type LdapConfig = z.infer<typeof ldapConfigV6>;
 
 // LDAP Strategy Definition
-const ldapStrategy: AuthStrategy<LdapConfig> = {
-  id: "ldap",
-  displayName: "LDAP",
-  description: "Authenticate using LDAP directory",
-  icon: "Network",
-  configVersion: 5,
-  configSchema: ldapConfigV5,
-  requiresManualRegistration: false,
-  // Signed-in users can connect their directory account (Connect posts the
-  // form with a `linkIntent`).
-  supportsLinkIntent: true,
-  // Binds with the service account and runs the user search (a count only).
-  test: ({ config }) => testLdapConfig({ config }),
-  clientFlow: {
-    type: "form",
-    target: "/api/auth-ldap/ldap/login",
-    fields: [
-      {
-        name: "username",
-        label: "Username",
-        type: "text",
-        placeholder: "Username",
-      },
-      {
-        name: "password",
-        label: "Password",
-        type: "password",
-        placeholder: "Password",
-      },
-    ],
-  },
-  adminInstructions: `
-## LDAP Configuration
-
-Configure LDAP authentication to allow users from your directory to sign in:
-
-1. Enter your LDAP server **URL** (e.g., \`ldaps://ldap.example.com:636\`)
-2. If your server requires bind authentication, provide **Bind DN** and **password**
-3. Set the **Base DN** where user accounts are located
-4. Configure the **search filter** to match usernames (e.g., \`(uid={0})\` or \`(sAMAccountName={0})\`)
-5. Map **LDAP attributes** to user fields (email, name)
-
-### Group to Role Mapping
-Map LDAP groups to Checkstack roles for automatic role assignment:
-1. Enable **Group to Role Mapping**
-2. Set the **Member Of Attribute** (usually \`memberOf\`)
-3. Add mappings from directory group DNs to Checkstack roles
-4. Optionally set a **Default Role** for all LDAP users
-
-> **Active Directory**: Use \`ldaps://\` with port 636, \`sAMAccountName\` for username, and \`userPrincipalName\` for email.
-`.trim(),
-  migrations: migrationChain<z.infer<typeof _ldapConfigV1>>({
+const ldapMigrations = migrationChain<z.infer<typeof _ldapConfigV1>>({
     examples: [_ldapConfigV1.parse({ enabled: true })],
   })
     .step({
@@ -511,7 +499,83 @@ Map LDAP groups to Checkstack roles for automatic role assignment:
         const { linkExistingAccountsByEmail, ...rest } = oldConfig;
         return rest;
       },
-    }),
+    })
+    .step({
+      description:
+        "Add tlsOptions.trustCheckstackCertificates (enabled for existing configs)",
+      fromVersion: 5,
+      toVersion: 6,
+      // IDEMPOTENT: an explicit choice is kept; only a missing field is set.
+      migrate: (oldConfig: z.infer<typeof ldapConfigV5>) => ({
+        ...oldConfig,
+        tlsOptions: withTrustCheckstackCertificates(oldConfig.tlsOptions),
+      }),
+    });
+
+const ldapStrategy: AuthStrategy<LdapConfig> = {
+  // Persisted (config rows, `account.providerId`): it never changes.
+  id: "ldap",
+  kind: "external",
+  label: "LDAP",
+  description: "Authenticate using LDAP directory",
+  icon: "Network",
+  category: "directory",
+  order: 30,
+  docsUrl: "/checkstack/user-guide/reference/authentication-strategies/",
+  keywords: ["directory", "active directory", "ad", "ldaps"],
+  // Maps directory groups to roles on every sign-in.
+  capabilities: { roleSync: true },
+  config: new Versioned({
+    version: 6,
+    schema: ldapConfigV6,
+    migrations: ldapMigrations,
+  }),
+  requiresManualRegistration: false,
+  // Signed-in users can connect their directory account (Connect posts the
+  // form with a `linkIntent`).
+  supportsLinkIntent: true,
+  // Binds with the service account and runs the user search (a count only).
+  test: ({ config }) => testLdapConfig({ config }),
+  clientFlow: {
+    type: "form",
+    target: "/api/auth-ldap/ldap/login",
+    fields: [
+      {
+        name: "username",
+        label: "Username",
+        type: "text",
+        placeholder: "Username",
+        autocomplete: "username",
+      },
+      {
+        name: "password",
+        label: "Password",
+        type: "password",
+        placeholder: "Password",
+        autocomplete: "current-password",
+      },
+    ],
+  },
+  adminInstructions: `
+## LDAP Configuration
+
+Configure LDAP authentication to allow users from your directory to sign in:
+
+1. Enter your LDAP server **URL** (e.g., \`ldaps://ldap.example.com:636\`)
+2. If your server requires bind authentication, provide **Bind DN** and **password**
+3. Set the **Base DN** where user accounts are located
+4. Configure the **search filter** to match usernames (e.g., \`(uid={0})\` or \`(sAMAccountName={0})\`)
+5. Map **LDAP attributes** to user fields (email, name)
+
+### Group to Role Mapping
+Map LDAP groups to Checkstack roles for automatic role assignment:
+1. Enable **Group to Role Mapping**
+2. Set the **Member Of Attribute** (usually \`memberOf\`)
+3. Add mappings from directory group DNs to Checkstack roles
+4. Optionally set a **Default Role** for all LDAP users
+
+> **Active Directory**: Use \`ldaps://\` with port 636, \`sAMAccountName\` for username, and \`userPrincipalName\` for email.
+`.trim(),
 };
 
 export default createBackendPlugin({
@@ -552,22 +616,13 @@ export default createBackendPlugin({
         > => {
           try {
             // Create LDAP client
-            const isSecure = ldapConfig.url.startsWith("ldaps://");
             const client = new LdapClient({
               url: ldapConfig.url.trim(),
               timeout: ldapConfig.timeout,
-              tlsOptions: isSecure
-                ? ldapConfig.tlsOptions.ca
-                  ? {
-                      rejectUnauthorized:
-                        ldapConfig.tlsOptions.rejectUnauthorized,
-                      ca: ldapConfig.tlsOptions.ca,
-                    }
-                  : {
-                      rejectUnauthorized:
-                        ldapConfig.tlsOptions.rejectUnauthorized,
-                    }
-                : undefined,
+              tlsOptions: await buildLdapTlsOptions({
+                url: ldapConfig.url,
+                tlsOptions: ldapConfig.tlsOptions,
+              }),
             });
 
             try {
@@ -621,18 +676,10 @@ export default createBackendPlugin({
               const userClient = new LdapClient({
                 url: ldapConfig.url.trim(),
                 timeout: ldapConfig.timeout,
-                tlsOptions: isSecure
-                  ? ldapConfig.tlsOptions.ca
-                    ? {
-                        rejectUnauthorized:
-                          ldapConfig.tlsOptions.rejectUnauthorized,
-                        ca: ldapConfig.tlsOptions.ca,
-                      }
-                    : {
-                        rejectUnauthorized:
-                          ldapConfig.tlsOptions.rejectUnauthorized,
-                      }
-                  : undefined,
+                tlsOptions: await buildLdapTlsOptions({
+                url: ldapConfig.url,
+                tlsOptions: ldapConfig.tlsOptions,
+              }),
               });
 
               try {
@@ -804,13 +851,14 @@ export default createBackendPlugin({
 
         // Register custom HTTP handler for LDAP login
         // Path /ldap/login will resolve to /api/auth-ldap/ldap/login
-        rpc.registerHttpHandler(async (req: Request) => {
+        rpc.registerHttpHandler({
+          handler: async (req: Request) => {
           try {
             const parsedBody = ldapLoginBodySchema.safeParse(
               await req.json().catch(() => ({})),
             );
             if (!parsedBody.success) {
-              return redirectToAuthError("Username and password are required");
+              return redirectToAuthError({ message: "Username and password are required" });
             }
             const { username, password, linkIntent } = parsedBody.data;
 
@@ -819,9 +867,9 @@ export default createBackendPlugin({
             const { config: rawConfig, enabled } =
               await authClient.getOwnStrategyConfig();
             if (!enabled) {
-              return redirectToAuthError("LDAP authentication is not enabled");
+              return redirectToAuthError({ message: "LDAP authentication is not enabled" });
             }
-            const ldapConfig = ldapConfigV5.parse(rawConfig);
+            const ldapConfig = ldapConfigV6.parse(rawConfig);
 
             // Per-username throttle (shared across pods): generous enough that
             // a real user never hits it, but caps online password guessing.
@@ -830,7 +878,7 @@ export default createBackendPlugin({
             });
             if (!throttle.allowed) {
               logger.warn(`LDAP login throttled for username: ${username}`);
-              return redirectToAuthError(TOO_MANY_ATTEMPTS_MESSAGE);
+              return redirectToAuthError({ message: TOO_MANY_ATTEMPTS_MESSAGE });
             }
 
             // Authenticate with LDAP
@@ -843,11 +891,9 @@ export default createBackendPlugin({
             if (!authResult.success) {
               if (authResult.reason === "invalid-credentials") {
                 await authClient.recordLoginFailure({ subject: username });
-                return redirectToAuthError(INVALID_CREDENTIALS_MESSAGE);
+                return redirectToAuthError({ message: INVALID_CREDENTIALS_MESSAGE });
               }
-              return redirectToAuthError(
-                "LDAP authentication failed. Please try again later or contact an administrator.",
-              );
+              return redirectToAuthError({ message: "LDAP authentication failed. Please try again later or contact an administrator.", });
             }
 
             // A Connect: the intent token alone proves nothing (anyone who
@@ -865,7 +911,7 @@ export default createBackendPlugin({
                 logger.warn(
                   `Refused an LDAP Connect for ${username} from a browser without the session that started it.`,
                 );
-                return redirectToAuthError(LINK_INTENT_BROWSER_MISMATCH_MESSAGE);
+                return redirectToAuthError({ message: LINK_INTENT_BROWSER_MISMATCH_MESSAGE });
               }
               boundIntent = { token: linkIntent, binding: bound.binding };
             }
@@ -936,9 +982,11 @@ export default createBackendPlugin({
               error,
               "Authentication failed. Please try again.",
             );
-            return redirectToAuthError(message);
+            return redirectToAuthError({ message: message });
           }
-        }, "/ldap/login");
+        },
+          path: "/ldap/login",
+        });
 
         logger.debug("✅ LDAP authentication initialized");
       },
@@ -946,4 +994,4 @@ export default createBackendPlugin({
   },
 });
 
-export { ldapConfigV5, ldapStrategy };
+export { ldapConfigV5, ldapConfigV6, ldapStrategy };

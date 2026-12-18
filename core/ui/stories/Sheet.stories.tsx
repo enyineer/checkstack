@@ -58,3 +58,24 @@ export const LargeSize: Story = {
     </Sheet>
   ),
 };
+
+export const FromTheBottom: Story = {
+  render: () => (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button variant="secondary">Open bottom sheet</Button>
+      </SheetTrigger>
+      <SheetContent side="bottom" size="full">
+        <SheetHeader>
+          <SheetTitle>Edit node</SheetTitle>
+          <SheetDescription>
+            A phone-friendly sheet that rises from the bottom edge.
+          </SheetDescription>
+        </SheetHeader>
+        <SheetBody>
+          <p className="text-sm text-muted-foreground">Form contents…</p>
+        </SheetBody>
+      </SheetContent>
+    </Sheet>
+  ),
+};

@@ -1,4 +1,4 @@
-import type { UsageCounter } from "@checkstack/usage-reporting-backend";
+import type { UsageCounter } from "@checkstack/usage-reporting-backend-api";
 
 /**
  * Handle for the opt-in usage reporting counter `tool_calls` (AI tool calls, labelled by tool name). Set once in

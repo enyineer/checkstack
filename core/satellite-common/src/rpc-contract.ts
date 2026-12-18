@@ -32,6 +32,31 @@ export const satelliteContract = {
     z.object({ satellites: z.array(SatelliteWithStatusSchema) }),
   ),
 
+  /**
+   * Label + explainer of the capability ids satellite agents advertise, as
+   * described by the plugins that serve them. An advertised id absent here is
+   * shown as its raw id.
+   */
+  listCapabilityDescriptions: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the satellite agent capabilities that plugins describe (id, label, explainer).",
+    },
+    userType: "authenticated",
+    access: [satelliteAccess.satellite.read],
+  }).output(
+    z.object({
+      capabilities: z.array(
+        z.object({
+          id: z.string(),
+          label: z.string(),
+          description: z.string(),
+        }),
+      ),
+    }),
+  ),
+
   /** Get a single satellite by ID */
   getSatellite: proc({
     ai: {

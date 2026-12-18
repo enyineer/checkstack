@@ -13,7 +13,7 @@
  * deriver.
  */
 import { z } from "zod";
-import { defineEntityTrigger } from "@checkstack/automation-backend";
+import { defineEntityTrigger } from "@checkstack/automation-backend-api";
 import { satelliteChangeToPayload, satelliteConnectionEntity } from "./entity";
 
 // ─── Payload schemas ───────────────────────────────────────────────────
@@ -58,7 +58,7 @@ export const satelliteConnectedTrigger = defineEntityTrigger({
   icon: "SatelliteDish",
   payloadSchema: satelliteConnectedPayloadSchema,
   toPayload: satelliteChangeToPayload,
-  contextKey: (p) => p.satelliteId,
+  contextKey: ({ payload: p }) => p.satelliteId,
   when: (changed) => changed.next?.lastEvent === "connected",
 });
 
@@ -71,7 +71,7 @@ export const satelliteDisconnectedTrigger = defineEntityTrigger({
   icon: "SatelliteDish",
   payloadSchema: satelliteDisconnectedPayloadSchema,
   toPayload: satelliteChangeToPayload,
-  contextKey: (p) => p.satelliteId,
+  contextKey: ({ payload: p }) => p.satelliteId,
   when: (changed) => changed.next?.lastEvent === "disconnected",
 });
 
@@ -85,7 +85,7 @@ export const satelliteHeartbeatLostTrigger = defineEntityTrigger({
   icon: "SatelliteDish",
   payloadSchema: satelliteHeartbeatLostPayloadSchema,
   toPayload: satelliteChangeToPayload,
-  contextKey: (p) => p.satelliteId,
+  contextKey: ({ payload: p }) => p.satelliteId,
   when: (changed) => changed.next?.lastEvent === "heartbeat_lost",
 });
 

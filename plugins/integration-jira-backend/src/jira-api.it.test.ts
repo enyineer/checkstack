@@ -102,7 +102,10 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
   describe("connection test", () => {
     it("GETs /rest/api/3/myself with Basic email:token auth (cloud)", async () => {
       jira.setHandler(() => json({ accountId: "abc" }));
-      expect(await cloudClient().testConnection()).toEqual({ success: true });
+      expect(await cloudClient().testConnection()).toEqual({
+        ok: true,
+        message: "Connected to Jira.",
+      });
       const req = jira.requests[0]!;
       expect(req.method).toBe("GET");
       expect(req.path).toBe("/rest/api/3/myself");
@@ -112,7 +115,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
 
     it("GETs /rest/api/2/myself with a Bearer PAT (data center)", async () => {
       jira.setHandler(() => json({ name: "svc" }));
-      expect((await datacenterClient().testConnection()).success).toBe(true);
+      expect((await datacenterClient().testConnection()).ok).toBe(true);
       expect(jira.requests[0]!.path).toBe("/rest/api/2/myself");
       expect(jira.requests[0]!.headers.authorization).toBe("Bearer pat-token");
     });
@@ -120,7 +123,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
     it("surfaces the status and Jira error body when credentials are rejected", async () => {
       jira.setHandler(() => json({ errorMessages: ["You are not authenticated"] }, 401));
       const result = await cloudClient().testConnection();
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.message).toContain("401");
       expect(result.message).toContain("You are not authenticated");
     });

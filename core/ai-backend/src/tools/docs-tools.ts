@@ -15,7 +15,7 @@ import {
 import { countLabel } from "@checkstack/common";
 import { DOCS_INDEX, type DocsIndexEntry } from "../generated/docs-index";
 import { rankDocs, isStrongTopHit, type RankedDocHit } from "./rank-docs";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { MAX_TOOL_RESULT_CHARS } from "../chat/result-clamp.logic";
 
 /**

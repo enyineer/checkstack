@@ -52,7 +52,7 @@ const addSloAction = ext.metadata(SystemActionsSlot, {
   id: "system-action.add-slo",
   metadata: {
     placement: "menu",
-    priority: 20,
+    order: 20,
     group: "monitor",
     useAction: useAddSloAction,
   },

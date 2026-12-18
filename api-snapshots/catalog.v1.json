@@ -1269,6 +1269,89 @@
             ],
             "type": "object"
           },
+          "sections": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "hiddenCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "items": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "detail": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "href": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "since": {
+                        "anyOf": [
+                          {},
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "status": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "up",
+                              "degraded",
+                              "down",
+                              "maintenance",
+                              "nodata",
+                              "paused"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "sourceId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "sourceId",
+                "title",
+                "items"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "since": {
             "anyOf": [
               {},
@@ -1308,6 +1391,7 @@
           "failing",
           "response",
           "reach",
+          "sections",
           "coverage"
         ],
         "type": "object"

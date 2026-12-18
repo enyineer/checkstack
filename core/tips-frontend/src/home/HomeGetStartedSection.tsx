@@ -33,7 +33,7 @@ const DISMISS_TIP_ID = "home-get-started";
  */
 export const HomeGetStartedSection: React.FC<HomeSectionContext> = ({
   collapsed,
-  expand,
+  setCollapsed,
 }) => {
   const model = useTourModel();
   const verdicts = useVerdicts();
@@ -95,7 +95,7 @@ export const HomeGetStartedSection: React.FC<HomeSectionContext> = ({
     <HomeGetStartedView
       view={view}
       collapsed={collapsed}
-      onExpand={expand}
+      onCollapsedChange={setCollapsed}
       onDismiss={tip.dismiss}
     />
   );

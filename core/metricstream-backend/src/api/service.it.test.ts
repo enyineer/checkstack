@@ -173,7 +173,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
 
     const service = buildService({ rpcClient });
 
-    await service.deleteStream({ id: STREAM });
+    await service.deleteStream({ id: STREAM }, { emitHook: async () => {} });
 
     // Every stream-scoped table is empty.
     for (const table of [
@@ -404,7 +404,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-a", "sys-b"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
     expect((await service.listSystemLinks({ streamId: STREAM })).systemIds).toEqual([
       "sys-a",
       "sys-b",
@@ -415,7 +415,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-b", "sys-c"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
     expect((await service.listSystemLinks({ streamId: STREAM })).systemIds).toEqual([
       "sys-b",
       "sys-c",
@@ -426,7 +426,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-b", "sys-b"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
     expect((await service.listSystemLinks({ streamId: STREAM })).systemIds).toEqual([
       "sys-b",
     ]);
@@ -434,7 +434,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: [],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
     expect((await service.listSystemLinks({ streamId: STREAM })).systemIds).toEqual([]);
   });
 
@@ -445,7 +445,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-existing"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
 
     const seen: string[][] = [];
     const spy: AssertAddedSystemsReadable = async (added) => {
@@ -458,7 +458,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-existing", "sys-new"],
       assertAddedReadable: spy,
-    });
+    }, { emitHook: async () => {} });
     expect(seen).toEqual([["sys-new"]]);
 
     // A pure REMOVE (drop sys-new, keep sys-existing) adds nothing -> gate over [].
@@ -466,7 +466,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-existing"],
       assertAddedReadable: spy,
-    });
+    }, { emitHook: async () => {} });
     expect(seen[1]).toEqual([]);
     expect((await service.listSystemLinks({ streamId: STREAM })).systemIds).toEqual([
       "sys-existing",
@@ -479,7 +479,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-a"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
     const deny: AssertAddedSystemsReadable = async () => {
       throw new Error("forbidden: cannot read sys-secret");
     };
@@ -488,7 +488,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
         streamId: STREAM,
         systemIds: ["sys-a", "sys-secret"],
         assertAddedReadable: deny,
-      }),
+      }, { emitHook: async () => {} }),
     ).rejects.toThrow(/forbidden/i);
     // The prior set is untouched (delete+insert happens AFTER the gate).
     expect((await service.listSystemLinks({ streamId: STREAM })).systemIds).toEqual([
@@ -504,7 +504,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
         streamId: "ghost-stream",
         systemIds: ["sys-a"],
         assertAddedReadable: spy,
-      }),
+      }, { emitHook: async () => {} }),
     ).rejects.toThrow(/not found/i);
     expect(spy).not.toHaveBeenCalled();
   });
@@ -523,12 +523,12 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-a"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
     await service.setSystemLinks({
       streamId: "stream-2",
       systemIds: ["sys-a"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
 
     const result = await service.listStreamsForSystem({ systemId: "sys-a" });
     // Ordered by name: "Second stream" < "Service IT".
@@ -550,7 +550,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-a", "sys-b"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
 
     // Two events: a stale one (>24h old, must be ignored) and a recent newest one.
     await db.insert(schema.metricImportantEvents).values([
@@ -600,7 +600,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-a"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
     await db.insert(schema.metricImportantEvents).values({
       id: "evt-stale-only",
       streamId: STREAM,
@@ -625,7 +625,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       streamId: STREAM,
       systemIds: ["sys-a"],
       assertAddedReadable: allowAll,
-    });
+    }, { emitHook: async () => {} });
     // A scrape_failing, then a NEWER silence_recovered. Without the type filter
     // the recovery (newest of ANY type) would win and the deriver would emit no
     // signal - hiding the active failure. The filter constrains the lookup to

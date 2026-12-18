@@ -95,6 +95,8 @@ export const automationRuns = pgTable(
     triggerId: text("trigger_id").notNull(),
     /** Fully qualified event id (e.g. "incident.incident.created"). */
     triggerEventId: text("trigger_event_id").notNull(),
+    /** Version of the trigger's payload schema `triggerPayload` was written at (1 before versioning). */
+    triggerPayloadVersion: integer("trigger_payload_version").notNull().default(1),
     triggerPayload: jsonb("trigger_payload")
       .notNull()
       .$type<Record<string, unknown>>(),
@@ -198,6 +200,12 @@ export const automationArtifacts = pgTable(
     artifactType: text("artifact_type").notNull(),
     /** Artifact data, validated against the type's zod schema before insert. */
     data: jsonb("data").notNull().$type<Record<string, unknown>>(),
+    /**
+     * Version of the artifact type's schema the `data` was written at. Rows
+     * that predate versioning are version 1. An older row is migrated to the
+     * type's current version when an action consumes it.
+     */
+    schemaVersion: integer("schema_version").notNull().default(1),
     /** Durable lookup key (typically `incidentId`). */
     contextKey: text("context_key"),
     /**
@@ -439,6 +447,8 @@ export const automationDwellTimers = pgTable(
      * (re-confirm then proceeds without a status gate).
      */
     armedStatus: text("armed_status"),
+    /** Version of the trigger's payload schema `payloadSnapshot` was written at (1 before versioning). */
+    payloadVersion: integer("payload_version").notNull().default(1),
     /** Firing event payload, replayed into the run on fire. */
     payloadSnapshot: jsonb("payload_snapshot")
       .notNull()
@@ -585,6 +595,8 @@ export const entityTransitions = pgTable(
     field: text("field").notNull(),
     fromValue: text("from_value"),
     toValue: text("to_value").notNull(),
+    /** The kind's `stateVersion` the transition was written at (1 before versioning). */
+    stateVersion: integer("state_version").notNull().default(1),
     transitionedAt: timestamp("transitioned_at").defaultNow().notNull(),
   },
   (t) => ({

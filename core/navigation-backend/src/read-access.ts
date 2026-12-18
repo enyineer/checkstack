@@ -50,7 +50,7 @@ export function createReadableIds({
     }
     const hasGlobalAccess = decideGlobalRead({
       accessRules: user.accessRules ?? [],
-      readAccessRuleId: resolver.readAccessRuleId,
+      readAccessRuleId: resolver.readAccess?.qualifiedId,
     });
     if (hasGlobalAccess === undefined) return [];
     try {

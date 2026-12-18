@@ -3,9 +3,9 @@ import type { AuthUser, EventBus, RpcClient } from "@checkstack/backend-api";
 import type { AiFieldDiff, AiPreviewDetail } from "@checkstack/ai-common";
 import { previewDetailsFor } from "./preview-details";
 import type { AiToolResolver } from "../resolver";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import type { AiToolRegistry } from "../tool-registry";
-import { aiHooks } from "../hooks";
+import { aiHooks } from "@checkstack/ai-backend-api";
 import { hashToolArgs } from "./args-hash";
 import type { AiToolCallStore, AuditPrincipal } from "./store";
 import { coerceDateValues } from "../chat/model-schema";
@@ -144,13 +144,16 @@ function emitToolCalled({
   if (!eventBus) return;
   // Best-effort, fire-and-forget: an audit/notification failure must never
   // block or fail the tool call itself.
-  void eventBus.emit(aiHooks.toolCalled, {
-    principalKind: principal.kind,
-    principalId: principal.id,
-    transport,
-    toolName: tool.name,
-    effect: tool.effect,
-    status,
+  void eventBus.emit({
+    hook: aiHooks.toolCalled,
+    payload: {
+      principalKind: principal.kind,
+      principalId: principal.id,
+      transport,
+      toolName: tool.name,
+      effect: tool.effect,
+      status,
+    },
   });
 }
 

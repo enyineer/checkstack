@@ -234,6 +234,8 @@ export type DeliveryDecision =
 /**
  * Decide whether a notification for one (user, channel) goes out now or is held.
  *
+ * - A page (`urgency: "page"`) is always sent: it ignores quiet hours, digests
+ *   and the recipient's critical-bypass setting.
  * - Critical bypasses everything when `criticalBypass` is on.
  * - A periodic channel (`hourly` / `daily`) always holds until its next
  *   boundary; if that boundary falls inside the quiet window (and the channel
@@ -243,14 +245,18 @@ export type DeliveryDecision =
 export function decideDelivery({
   now,
   importance,
+  urgency = "normal",
   quiet,
   channel,
 }: {
   now: Date;
   importance: Importance;
+  /** `page` is always sent at once: never held for quiet hours or a digest. */
+  urgency?: "normal" | "page";
   quiet: QuietHoursSettings;
   channel: ChannelDeliveryPrefs;
 }): DeliveryDecision {
+  if (urgency === "page") return { kind: "send" };
   if (importance === "critical" && quiet.criticalBypass) {
     return { kind: "send" };
   }

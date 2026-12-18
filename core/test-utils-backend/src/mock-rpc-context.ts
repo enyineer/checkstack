@@ -4,8 +4,6 @@ import type {
   EmitHookFn,
   Logger,
   SafeDatabase,
-  HealthCheckRegistry,
-  CollectorRegistry,
 } from "@checkstack/backend-api";
 import { QueueManager } from "@checkstack/queue-api";
 import { CacheManager } from "@checkstack/cache-api";
@@ -78,16 +76,6 @@ export function createMockRpcContext(
       setOwner: mock(() => Promise.resolve()),
       deleteObjectRelations: mock(() => Promise.resolve()),
     },
-    healthCheckRegistry: {
-      getStrategies: mock().mockReturnValue([]),
-      getStrategy: mock(),
-      getStrategiesWithMeta: mock().mockReturnValue([]),
-    } as unknown as HealthCheckRegistry,
-    collectorRegistry: {
-      getCollector: mock(),
-      getCollectors: mock().mockReturnValue([]),
-      getCollectorsForPlugin: mock().mockReturnValue([]),
-    } as unknown as CollectorRegistry,
     queueManager: {
       getQueue: mock(),
       getActivePlugin: mock(),

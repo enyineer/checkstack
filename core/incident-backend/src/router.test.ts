@@ -3,7 +3,12 @@ import { call } from "@orpc/server";
 import { type RpcContext } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { createRouter } from "./router";
-import { incidentAlertType, incidentTarget } from "@checkstack/incident-common";
+import {
+  incidentAlertType,
+  incidentHooks,
+  incidentResourceTypes,
+  incidentTarget,
+} from "@checkstack/incident-common";
 import { catalogSystemTarget } from "@checkstack/catalog-common";
 
 /**
@@ -56,26 +61,62 @@ function makeIncident(id: string, status = "investigating"): FakeIncident {
   };
 }
 
+/** The transaction handle the fake service hands its `inTransaction` hook. */
+const TX = { execute: async () => {} };
+
+type WriteOptions = {
+  inTransaction?: (args: { tx: typeof TX; incident: FakeIncident }) => Promise<void>;
+};
+
+/** Like the real service: the hook runs last, on the write's own tx. */
+const recordInTransaction = async (
+  options: WriteOptions | undefined,
+  incident: FakeIncident,
+) => options?.inTransaction?.({ tx: TX, incident });
+
 // Ids that resolve to a real incident. "inc-missing" is absent; "inc-throw"
 // exists but its mutate throws.
 const PRESENT = new Set(["inc-ok", "inc-throw"]);
 
 function buildRouter() {
-  const deleteIncident = mock(async (id: string) => {
+  const deleteIncident = mock(async (id: string, options?: WriteOptions) => {
     if (id === "inc-throw") throw new Error("db exploded");
+    if (PRESENT.has(id)) await recordInTransaction(options, makeIncident(id));
     return PRESENT.has(id);
   });
-  const resolveIncident = mock(async (id: string) => {
-    if (id === "inc-throw") throw new Error("db exploded");
-    return PRESENT.has(id) ? makeIncident(id, "resolved") : undefined;
-  });
-  const getIncident = mock(async (id: string) =>
-    PRESENT.has(id) ? makeIncident(id) : undefined,
+  const resolveIncident = mock(
+    async (id: string, _message?: string, _userId?: string, options?: WriteOptions) => {
+      if (id === "inc-throw") throw new Error("db exploded");
+      if (!PRESENT.has(id)) return undefined;
+      const resolved = makeIncident(id, "resolved");
+      await recordInTransaction(options, resolved);
+      return resolved;
+    },
   );
-  // Echoes the patch back onto the incident so an override-only edit still
-  // resolves the affected systemIds for the lifecycle hook payload.
-  const updateIncident = mock(async (input: { id: string }) =>
-    PRESENT.has(input.id) ? makeIncident(input.id) : undefined,
+  const statusOverride = new Map<string, string>();
+  const getIncident = mock(async (id: string) =>
+    PRESENT.has(id)
+      ? { ...makeIncident(id), status: statusOverride.get(id) ?? "investigating" }
+      : undefined,
+  );
+  // Echoes the patch back onto the incident, so the lifecycle diff sees what
+  // the edit changed.
+  const updateIncident = mock(
+    async (
+      input: { id: string; severity?: string; healthOverride?: string | null },
+      options?: WriteOptions,
+    ) => {
+      if (!PRESENT.has(input.id)) return undefined;
+      const updated = {
+        ...makeIncident(input.id),
+        ...(input.severity === undefined ? {} : { severity: input.severity }),
+        ...(input.healthOverride === undefined
+          ? {}
+          : { healthOverride: input.healthOverride }),
+      };
+      await recordInTransaction(options, updated);
+      return updated;
+    },
   );
 
   // Existence only - the READ scope comes from the platform middleware, which
@@ -89,7 +130,66 @@ function buildRouter() {
     n === 1 ? "inc-ok" : n === 2 ? "inc-throw" : undefined,
   );
 
+  // The timeline and hotlink writes: the stubs answer for a present incident.
+  const addUpdate = mock(
+    async (
+      input: { incidentId: string; statusChange?: string },
+      _userId?: string,
+      options?: WriteOptions,
+    ) => {
+    if (!PRESENT.has(input.incidentId)) throw new Error("FK violation");
+    // The post-write read sees the status the update set.
+    if (input.statusChange) statusOverride.set(input.incidentId, input.statusChange);
+    await recordInTransaction(options, {
+      ...makeIncident(input.incidentId),
+      status: statusOverride.get(input.incidentId) ?? "investigating",
+    });
+    return {
+      id: "upd-1",
+      incidentId: input.incidentId,
+      message: "update",
+      visibility: "public" as const,
+      createdAt: new Date("2026-01-01T00:00:00Z"),
+    };
+    },
+  );
+  const deleteUpdate = mock(
+    async (_id: string, incidentId: string, options?: WriteOptions) => {
+      await recordInTransaction(options, makeIncident(incidentId));
+      return incidentId;
+    },
+  );
+  const addLink = mock(async (input: { incidentId: string }, options?: WriteOptions) => {
+    await recordInTransaction(options, makeIncident(input.incidentId));
+    return {
+      id: "link-1",
+      incidentId: input.incidentId,
+      label: null,
+      url: "https://example.com/runbook",
+      visibility: "public" as const,
+      createdAt: new Date("2026-01-01T00:00:00Z"),
+    };
+  });
+  const removeLink = mock(
+    async (_id: string, incidentId: string, options?: WriteOptions) => {
+      await recordInTransaction(options, makeIncident(incidentId));
+      return incidentId;
+    },
+  );
+  const createIncident = mock(
+    async (_input: unknown, _userId: unknown, id: string, options?: WriteOptions) => {
+      const created = makeIncident(id);
+      await recordInTransaction(options, created);
+      return created;
+    },
+  );
+
   const service = {
+    addUpdate,
+    deleteUpdate,
+    addLink,
+    removeLink,
+    createIncident,
     getIncident,
     findIncidentIdByNumber,
     deleteIncident,
@@ -147,6 +247,8 @@ function buildRouter() {
     resolveIncident,
     updateIncident,
     findExistingIncidentIds,
+    addUpdate,
+    createIncident,
     emit,
     invalidateForMutation,
     notifyFollowers,
@@ -270,30 +372,324 @@ describe("incident router resolveIncident notification", () => {
   });
 });
 
-describe("incident lifecycle hook", () => {
-  it("fires incident.lifecycle.changed on an override-only update (with affected systemIds)", async () => {
+/** The `{ id, payload }` of every hook the router emitted, in order. */
+function emittedHooks(
+  emit: ReturnType<typeof buildRouter>["emit"],
+): Array<{ id: string; payload: Record<string, unknown> }> {
+  return (emit.mock.calls as unknown[][]).map((args) => {
+    const emitted = args[0] as {
+      hook: { id: string };
+      payload: Record<string, unknown>;
+    };
+    return { id: emitted.hook.id, payload: emitted.payload };
+  });
+}
+
+describe("incident lifecycle emission", () => {
+  it("an override-only update emits core.resource.updated and incident.incident.updated (SLO reconciles downtime)", async () => {
     // The reactive `incident` entity state is {status, severity, systemIds}, so
-    // clearing/adding a healthOverride with no other change emits no entity
-    // change. This hook MUST still fire so SLO can open/close incident-forced
-    // downtime — the whole reason it exists alongside INCIDENT_UPDATED.
+    // adding a healthOverride with no other change emits no entity change.
+    // These hooks MUST still fire so SLO can open/close incident-forced
+    // downtime.
     const { router, emit } = buildRouter();
     const ctx = teamScopedContext(["inc-ok"]);
 
     await call(
       router.updateIncident,
-      { id: "inc-ok", healthOverride: null },
+      { id: "inc-ok", healthOverride: "degraded" },
       { context: ctx },
     );
 
-    expect(emit).toHaveBeenCalledTimes(1);
-    const emitArgs = emit.mock.calls[0] as unknown[] | undefined;
-    const hook = emitArgs?.[0] as { id?: string } | undefined;
-    const payload = emitArgs?.[1] as
-      | { systemIds?: string[]; action?: string }
-      | undefined;
-    expect(hook?.id).toBe("incident.lifecycle.changed");
-    expect(payload?.action).toBe("updated");
-    expect(payload?.systemIds).toEqual(["sys-1"]);
+    const hooks = emittedHooks(emit);
+    expect(hooks.map((h) => h.id)).toEqual([
+      "core.resource.updated",
+      "incident.incident.updated",
+    ]);
+    expect(hooks[0]!.payload).toEqual({
+      resourceType: incidentResourceTypes.incident,
+      ids: ["inc-ok"],
+      changedFields: ["healthOverride"],
+    });
+    expect(hooks[1]!.payload).toEqual({
+      incidentId: "inc-ok",
+      systemIds: ["sys-1"],
+      status: "investigating",
+      severity: "major",
+      changedFields: ["healthOverride"],
+    });
+    expect(incidentHooks.updated.payload.safeParse(hooks[1]!.payload).success).toBe(true);
+  });
+
+  it("an update that changes nothing emits nothing", async () => {
+    const { router, emit } = buildRouter();
+    await call(
+      router.updateIncident,
+      { id: "inc-ok", healthOverride: null },
+      { context: teamScopedContext(["inc-ok"]) },
+    );
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("a failing update emits nothing", async () => {
+    const { router, emit, updateIncident } = buildRouter();
+    updateIncident.mockImplementationOnce(async () => {
+      throw new Error("db exploded");
+    });
+    await expect(
+      call(
+        router.updateIncident,
+        { id: "inc-ok", severity: "critical" },
+        { context: teamScopedContext(["inc-ok"]) },
+      ),
+    ).rejects.toThrow();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("resolve emits core.resource.updated (status, updates) and incident.incident.resolved", async () => {
+    const { router, emit } = buildRouter();
+    await call(
+      router.resolveIncident,
+      { id: "inc-ok" },
+      { context: teamScopedContext(["inc-ok"]) },
+    );
+    const hooks = emittedHooks(emit);
+    expect(hooks.map((h) => h.id)).toEqual([
+      "core.resource.updated",
+      "incident.incident.resolved",
+    ]);
+    expect(hooks[0]!.payload.changedFields).toEqual(["status", "updates"]);
+    expect(hooks[1]!.payload).toEqual({
+      incidentId: "inc-ok",
+      systemIds: ["sys-1"],
+      status: "resolved",
+      severity: "major",
+    });
+    expect(incidentHooks.resolved.payload.safeParse(hooks[1]!.payload).success).toBe(true);
+  });
+
+  it("bulk resolve emits resolved only for the ids it resolved", async () => {
+    const { router, emit } = buildRouter();
+    await call(
+      router.bulkResolveIncidents,
+      { ids: ["inc-ok", "inc-missing", "inc-throw", "inc-forbidden"] },
+      { context: teamScopedContext(["inc-ok", "inc-missing", "inc-throw"]) },
+    );
+    const resolved = emittedHooks(emit).filter(
+      (h) => h.id === "incident.incident.resolved",
+    );
+    expect(resolved.map((h) => h.payload.incidentId)).toEqual(["inc-ok"]);
+  });
+
+  it("delete emits core.resource.deleted and incident.incident.deleted, and nothing for a missing id", async () => {
+    const { router, emit } = buildRouter();
+    const ctx = teamScopedContext(["inc-ok", "inc-missing"]);
+    await call(router.deleteIncident, { id: "inc-missing" }, { context: ctx });
+    expect(emit).not.toHaveBeenCalled();
+
+    await call(router.deleteIncident, { id: "inc-ok" }, { context: ctx });
+    const hooks = emittedHooks(emit);
+    expect(hooks.map((h) => h.id)).toEqual([
+      "core.resource.deleted",
+      "incident.incident.deleted",
+    ]);
+    expect(hooks[0]!.payload).toEqual({
+      resourceType: incidentResourceTypes.incident,
+      ids: ["inc-ok"],
+    });
+    expect(incidentHooks.deleted.payload.safeParse(hooks[1]!.payload).success).toBe(true);
+  });
+
+  it("bulk delete emits deleted only for the ids it deleted", async () => {
+    const { router, emit } = buildRouter();
+    await call(
+      router.bulkDeleteIncidents,
+      { ids: ["inc-ok", "inc-missing", "inc-throw", "inc-forbidden"] },
+      { context: teamScopedContext(["inc-ok", "inc-missing", "inc-throw"]) },
+    );
+    const deleted = emittedHooks(emit).filter(
+      (h) => h.id === "incident.incident.deleted",
+    );
+    expect(deleted.map((h) => h.payload.incidentId)).toEqual(["inc-ok"]);
+  });
+});
+
+describe("incident lifecycle emission for timeline, link and create writes", () => {
+  it("create emits core.resource.created and incident.incident.created", async () => {
+    const { router, emit } = buildRouter();
+    await call(
+      router.createIncident,
+      {
+        title: "DB down",
+        severity: "major",
+        systemIds: ["sys-1"],
+        suppressNotifications: false,
+      },
+      { context: teamScopedContext(["inc-ok"]) },
+    );
+    const hooks = emittedHooks(emit);
+    expect(hooks.map((h) => h.id)).toEqual([
+      "core.resource.created",
+      "incident.incident.created",
+    ]);
+    expect(incidentHooks.created.payload.safeParse(hooks[1]!.payload).success).toBe(true);
+  });
+
+  it("a failing create emits nothing", async () => {
+    const { router, emit, createIncident } = buildRouter();
+    createIncident.mockImplementationOnce(async () => {
+      throw new Error("db exploded");
+    });
+    await expect(
+      call(
+        router.createIncident,
+        { title: "DB down", severity: "major", systemIds: ["sys-1"], suppressNotifications: false },
+        { context: teamScopedContext([]) },
+      ),
+    ).rejects.toThrow();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("an update that moves the status to resolved emits incident.incident.resolved", async () => {
+    const { router, emit } = buildRouter();
+    await call(
+      router.addUpdate,
+      { incidentId: "inc-ok", message: "Fixed", statusChange: "resolved" },
+      { context: teamScopedContext(["inc-ok"]) },
+    );
+    const hooks = emittedHooks(emit);
+    expect(hooks.map((h) => h.id)).toEqual([
+      "core.resource.updated",
+      "incident.incident.resolved",
+    ]);
+    expect(hooks[0]!.payload.changedFields).toEqual(["status", "updates"]);
+  });
+
+  it("a message-only update is an update of the timeline", async () => {
+    const { router, emit } = buildRouter();
+    await call(
+      router.addUpdate,
+      { incidentId: "inc-ok", message: "Still looking" },
+      { context: teamScopedContext(["inc-ok"]) },
+    );
+    const hooks = emittedHooks(emit);
+    expect(hooks.map((h) => h.id)).toEqual([
+      "core.resource.updated",
+      "incident.incident.updated",
+    ]);
+    expect(hooks[1]!.payload.changedFields).toEqual(["updates"]);
+  });
+
+  it("a failing timeline write emits nothing", async () => {
+    const { router, emit, addUpdate } = buildRouter();
+    addUpdate.mockImplementationOnce(async () => {
+      throw new Error("db exploded");
+    });
+    await expect(
+      call(
+        router.addUpdate,
+        { incidentId: "inc-ok", message: "x" },
+        { context: teamScopedContext(["inc-ok"]) },
+      ),
+    ).rejects.toThrow();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("deleting an update emits an update of the timeline", async () => {
+    const { router, emit, getIncident } = buildRouter();
+    getIncident.mockImplementationOnce(async (id: string) => ({
+      ...makeIncident(id),
+      updates: [{ id: "upd-1" }],
+    }));
+    await call(
+      router.deleteUpdate,
+      { incidentId: "inc-ok", id: "upd-1" },
+      { context: teamScopedContext(["inc-ok"]) },
+    );
+    expect(emittedHooks(emit).map((h) => h.id)).toEqual([
+      "core.resource.updated",
+      "incident.incident.updated",
+    ]);
+  });
+
+  it("adding and removing a link emits an update of the links", async () => {
+    const { router, emit } = buildRouter();
+    const context = teamScopedContext(["inc-ok"]);
+    await call(
+      router.addLink,
+      { incidentId: "inc-ok", label: "Runbook", url: "https://example.com/runbook" },
+      { context },
+    );
+    await call(router.removeLink, { incidentId: "inc-ok", id: "link-1" }, { context });
+    const updated = emittedHooks(emit).filter(
+      (h) => h.id === "core.resource.updated",
+    );
+    expect(updated.map((h) => h.payload.changedFields)).toEqual([
+      ["links"],
+      ["links"],
+    ]);
+  });
+});
+
+describe("incident lifecycle events are recorded in the write's transaction", () => {
+  /** Every `emit` call of the router, with the `tx` it was handed. */
+  const txsOf = (emit: ReturnType<typeof buildRouter>["emit"]) =>
+    (emit.mock.calls as unknown[][]).map((args) => (args[0] as { tx?: unknown }).tx);
+
+  it("every write path hands the SAME tx the write used to every emit", async () => {
+    const { router, emit } = buildRouter();
+    const context = teamScopedContext(["inc-ok", "inc-del"]);
+    PRESENT.add("inc-del");
+    try {
+      await call(
+        router.createIncident,
+        { title: "t", severity: "major", systemIds: ["sys-1"], suppressNotifications: false },
+        { context },
+      );
+      await call(router.updateIncident, { id: "inc-ok", severity: "critical" }, { context });
+      await call(router.addUpdate, { incidentId: "inc-ok", message: "m" }, { context });
+      await call(router.resolveIncident, { id: "inc-ok" }, { context });
+      await call(
+        router.addLink,
+        { incidentId: "inc-ok", label: "l", url: "https://example.com/x" },
+        { context },
+      );
+      await call(router.removeLink, { incidentId: "inc-ok", id: "link-1" }, { context });
+      await call(router.deleteIncident, { id: "inc-del" }, { context });
+    } finally {
+      PRESENT.delete("inc-del");
+    }
+    const txs = txsOf(emit);
+    // Two hooks (core.resource.* + incident.incident.*) per write.
+    expect(txs).toHaveLength(14);
+    expect(txs.every((tx) => tx === TX)).toBe(true);
+  });
+
+  it("records nothing outside the write: a service that never ran the hook leaves emit untouched", async () => {
+    const { router, emit, resolveIncident } = buildRouter();
+    resolveIncident.mockImplementationOnce(async () => makeIncident("inc-ok", "resolved"));
+    await call(
+      router.resolveIncident,
+      { id: "inc-ok" },
+      { context: teamScopedContext(["inc-ok"]) },
+    );
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("a write that fails after recording rejects the request (the event rolls back with it)", async () => {
+    const { router, resolveIncident } = buildRouter();
+    resolveIncident.mockImplementationOnce(
+      async (_id: string, _message?: string, _userId?: string, options?: WriteOptions) => {
+        await recordInTransaction(options, makeIncident("inc-ok", "resolved"));
+        throw new Error("commit failed");
+      },
+    );
+    await expect(
+      call(
+        router.resolveIncident,
+        { id: "inc-ok" },
+        { context: teamScopedContext(["inc-ok"]) },
+      ),
+    ).rejects.toThrow("commit failed");
   });
 });
 

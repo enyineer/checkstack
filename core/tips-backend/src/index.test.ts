@@ -3,10 +3,11 @@ import {
   createMockDb,
   createTestPlugin,
 } from "@checkstack/test-utils-backend";
-import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { tipsContract } from "@checkstack/tips-common";
-import tipsBackend, { tourChapterExtensionPoint } from "./index";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
+import tipsBackend from "./index";
 
 describe("tips-backend plugin", () => {
   it("offers the tour chapter extension point from register()", () => {

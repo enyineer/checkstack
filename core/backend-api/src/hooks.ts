@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { defineHook, type AccessRule, type Actor } from "@checkstack/common";
+import {
+  defineHook,
+  qualifiedIdSchema,
+  type AccessRule,
+  type Actor,
+} from "@checkstack/common";
 
 export { defineHook, type DefineHookInput, type Hook } from "@checkstack/common";
 
@@ -17,6 +22,34 @@ export interface HookEventMeta {
 }
 
 /**
+ * Wire schema of an {@link AccessRule}. Hooks travel over the durable event bus,
+ * so the payload must be a real, serializable schema rather than an opaque
+ * `z.custom`.
+ */
+const accessRuleWireSchema = z.object({
+  id: z.string(),
+  resource: z.string(),
+  resourceLabel: z.string().optional(),
+  resourceLabelPlural: z.string().optional(),
+  pluginId: z.string(),
+  qualifiedId: z.string(),
+  level: z.enum(["read", "operate", "manage"]),
+  description: z.string(),
+  isPublic: z.boolean().optional(),
+  teamScopable: z.literal(true).optional(),
+}) satisfies z.ZodType<AccessRule>;
+
+/**
+ * Payload shared by the generic resource lifecycle hooks: the plugin-qualified
+ * resource type and the ids of the affected resources (1..1000 per delivery;
+ * `emitResourceLifecycle` splits larger batches).
+ */
+export const resourceLifecyclePayloadSchema = z.object({
+  resourceType: qualifiedIdSchema,
+  ids: z.array(z.string().min(1).max(200)).min(1).max(1000),
+});
+
+/**
  * Core platform hooks
  */
 export const coreHooks = {
@@ -24,10 +57,13 @@ export const coreHooks = {
    * Emitted when a plugin registers access rules
    */
   accessRulesRegistered: defineHook({
-    id: "core.accessRules.registered",
+    id: "core.access-rules.registered",
+    legacyIds: ["core.accessRules.registered"],
+    version: 1,
+    description: "Plugin access rules were registered.",
     payload: z.object({
       pluginId: z.string(),
-      accessRules: z.array(z.custom<AccessRule>()),
+      accessRules: z.array(accessRuleWireSchema),
     }),
   }),
 
@@ -36,6 +72,8 @@ export const coreHooks = {
    */
   configUpdated: defineHook({
     id: "core.config.updated",
+    version: 1,
+    description: "A plugin configuration value was updated.",
     payload: z.object({
       pluginId: z.string(),
       key: z.string(),
@@ -50,8 +88,83 @@ export const coreHooks = {
    * queued deliveries survive an upgrade.
    */
   userDeleted: defineHook({
-    id: "auth.user.deleted",
+    id: "core.user.deleted",
+    legacyIds: ["auth.user.deleted"],
+    version: 1,
+    description: "A user was deleted; remove data that references the user.",
     payload: z.object({ userId: z.string() }),
+  }),
+
+  /**
+   * Emitted once after a resource of a team-scopable type was CREATED, from
+   * every path that creates one (RPC, bulk, GitOps sync, imports, AI and
+   * automation actions). The owner emits it through
+   * `emitResourceLifecycle({ event: "created", ... })` AFTER the write
+   * committed, never for a rolled-back write.
+   *
+   * The payload carries ids only, never record data: a listener re-reads the
+   * record through the owning plugin's API with its own access, so nothing
+   * leaks past authorization and fields can be added later without breaking
+   * anyone. `resourceType` is the plugin-qualified type the team grants are
+   * keyed on (`catalog.system`); filter on the owner's exported constant
+   * (`catalogResourceTypes.system`). Delivery is durable and at least once
+   * (a delivery failure is thrown at the emitter, like `deleted`): subscribe in
+   * `work-queue` mode and handle every id idempotently.
+   */
+  resourceCreated: defineHook({
+    id: "core.resource.created",
+    version: 1,
+    outbox: true,
+    description:
+      "A resource was created; ids only, re-read it through the owning plugin.",
+    payload: resourceLifecyclePayloadSchema,
+  }),
+
+  /**
+   * Emitted once after a resource of a team-scopable type was UPDATED, from
+   * every path that changes one (see {@link coreHooks.resourceCreated}). The
+   * optional `changedFields` names the top-level fields that changed when the
+   * owner knows them; absent means "unknown, treat everything as changed".
+   * Ids only, never record data.
+   */
+  resourceUpdated: defineHook({
+    id: "core.resource.updated",
+    version: 1,
+    outbox: true,
+    description:
+      "A resource was updated; ids (and optionally the changed field names) only.",
+    payload: resourceLifecyclePayloadSchema.extend({
+      changedFields: z.array(z.string().min(1).max(200)).max(200).optional(),
+    }),
+  }),
+
+  /**
+   * Emitted once after a resource that other plugins reference by id was
+   * deleted (a catalog system, group or environment, or any other owned
+   * resource), from every path that deletes one. Durable and cluster-wide:
+   * subscribe in `work-queue` mode
+   * (`onHook({ hook, listener, options: { mode: "work-queue", workerGroup } })`)
+   * so the cleanup runs once per cluster and is retried; the subscription is
+   * unsubscribed automatically when your plugin is uninstalled.
+   *
+   * There is no foreign key between plugin schemas, so every plugin that
+   * stores a bare id of someone else's resource subscribes and removes the rows
+   * that reference it. `resourceType` is the plugin-qualified resource type of
+   * the owner (the key its team grants use, e.g. `catalog.system`). A DOMAIN
+   * consumer filters on the owner's exported type constant
+   * (`catalogResourceTypes.system`). A PLATFORM consumer names no owner: it
+   * removes whatever it stores for the id (ids are generated, so they never
+   * collide across types). Handle every id idempotently (delivery is
+   * at-least-once) and ignore unknown ids. Emitted through
+   * `emitResourceLifecycle({ event: "deleted", ... })`.
+   */
+  resourceDeleted: defineHook({
+    id: "core.resource.deleted",
+    version: 1,
+    outbox: true,
+    description:
+      "A resource was deleted; remove data that references it by id.",
+    payload: resourceLifecyclePayloadSchema,
   }),
 
   /**
@@ -60,6 +173,8 @@ export const coreHooks = {
    */
   pluginInitialized: defineHook({
     id: "core.plugin.initialized",
+    version: 1,
+    description: "A plugin completed initialization.",
     payload: z.object({ pluginId: z.string() }),
   }),
 
@@ -72,8 +187,11 @@ export const coreHooks = {
    * plugin installed at runtime (nothing is settling then).
    */
   pluginsReady: defineHook({
-    id: "core.plugins.ready",
-    payload: z.record(z.string(), z.never()),
+    id: "core.plugins.settled",
+    legacyIds: ["core.plugins.ready"],
+    version: 1,
+    description: "Every plugin finished its post-init setup on this instance (instance-local).",
+    payload: z.object({}),
   }),
 
   /**
@@ -90,6 +208,8 @@ export const coreHooks = {
    */
   pluginDeregistrationRequested: defineHook({
     id: "core.plugin.deregistration-requested",
+    version: 1,
+    description: "A plugin deregistration was requested; every instance cleans up locally.",
     payload: z.object({ packageName: z.string(), deleteSchema: z.boolean() }),
   }),
 
@@ -108,7 +228,10 @@ export const coreHooks = {
    * - `reason`: why the plugin is going away.
    */
   pluginDeregistering: defineHook({
-    id: "core.plugin.deregistering",
+    id: "core.plugin.deregistration-started",
+    legacyIds: ["core.plugin.deregistering"],
+    version: 1,
+    description: "A plugin started shutting down on this instance (instance-local).",
     payload: z.object({
       packageName: z.string(),
       metadataPluginId: z.string().optional(),
@@ -123,6 +246,8 @@ export const coreHooks = {
    */
   pluginDeregistered: defineHook({
     id: "core.plugin.deregistered",
+    version: 1,
+    description: "A plugin was fully removed.",
     payload: z.object({
       /** The deregistered npm PACKAGE name (the `plugins` row key). */
       packageName: z.string(),
@@ -148,7 +273,10 @@ export const coreHooks = {
    * Gives plugins time to gracefully cleanup resources.
    */
   platformShutdown: defineHook({
-    id: "core.platform.shutdown",
+    id: "core.platform.shutdown-started",
+    legacyIds: ["core.platform.shutdown"],
+    version: 1,
+    description: "The platform started shutting down.",
     payload: z.object({ reason: z.enum(["signal", "error", "manual"]) }),
   }),
 
@@ -167,6 +295,8 @@ export const coreHooks = {
    */
   pluginInstallationRequested: defineHook({
     id: "core.plugin.installation-requested",
+    version: 1,
+    description: "A plugin installation was requested; every instance loads it.",
     payload: z.object({ packageName: z.string(), pluginPath: z.string() }),
   }),
 
@@ -176,7 +306,10 @@ export const coreHooks = {
    * `packageName` is the npm PACKAGE name being loaded.
    */
   pluginInstalling: defineHook({
-    id: "core.plugin.installing",
+    id: "core.plugin.installation-started",
+    legacyIds: ["core.plugin.installing"],
+    version: 1,
+    description: "A plugin started loading on this instance (instance-local).",
     payload: z.object({ packageName: z.string() }),
   }),
 
@@ -187,6 +320,7 @@ export const coreHooks = {
    */
   pluginInstalled: defineHook({
     id: "core.plugin.installed",
+    description: "A plugin was fully installed and loaded.",
     payload: z.object({
       /** The installed npm PACKAGE name (the `plugins` row key). */
       packageName: z.string(),

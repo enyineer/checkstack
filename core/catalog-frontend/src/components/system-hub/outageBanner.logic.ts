@@ -218,3 +218,23 @@ export function bannerFactLine({ fact }: { fact: BannerFact }): string {
   const body = `${lead}${link}${fact.text}`.trim();
   return body ? `${fact.label}: ${body}` : fact.label;
 }
+
+/**
+ * The banner's facts with the link of any fact that points where the banner's
+ * ONE filled button already goes dropped to plain text (`INC-1 ...` stays as a
+ * reference, "Open INC-1" is the single link), so no two controls in the
+ * banner share a destination.
+ */
+export function dedupeBannerLinks({
+  facts,
+  primaryHref,
+}: {
+  facts: readonly BannerFact[];
+  primaryHref: string | undefined;
+}): BannerFact[] {
+  return facts.map((fact) => {
+    if (!fact.link || fact.link.href !== primaryHref) return fact;
+    const { link, ...rest } = fact;
+    return { ...rest, text: `${link.text} ${fact.text}`.trim() };
+  });
+}

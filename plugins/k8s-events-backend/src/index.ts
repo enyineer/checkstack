@@ -1,5 +1,5 @@
 import { createBackendPlugin } from "@checkstack/backend-api";
-import { telemetrySourceExtensionPoint } from "@checkstack/telemetry-backend";
+import { telemetrySourceExtensionPoint } from "@checkstack/telemetry-backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import { k8sEventsSourceType } from "./source-type";
 

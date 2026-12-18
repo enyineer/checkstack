@@ -24,10 +24,7 @@ import {
 } from "@checkstack/automation-common";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import { pluginMetadata } from "@checkstack/integration-jira-common";
-import {
-  defineArtifactType,
-  defineAction,
-} from "@checkstack/automation-backend";
+import { defineArtifactType, defineAction } from "@checkstack/automation-backend-api";
 // Engine internals (not part of the package API) - test-only deep imports.
 import { createActionRegistry } from "@checkstack/automation-backend/src/action-registry";
 import { createTriggerRegistry } from "@checkstack/automation-backend/src/trigger-registry";
@@ -35,7 +32,7 @@ import { createArtifactTypeRegistry } from "@checkstack/automation-backend/src/a
 import { setupTriggerSubscriptions } from "@checkstack/automation-backend/src/dispatch/trigger-subscriber";
 import { makeDispatchDeps } from "@checkstack/automation-backend/src/dispatch/test-fixtures";
 import { validateTemplates } from "@checkstack/automation-backend/src/validate-templates";
-import type { AutomationStore } from "@checkstack/automation-backend";
+import type { AutomationStore } from "@checkstack/automation-backend/src/automation-store";
 import { pollWatch, SWEEP_INTERVAL_MS, type IssuePageSource } from "./poller";
 import { createJiraIssueTriggers, issueChangedHook } from "./triggers";
 import { mirrorJiraIssuesAsIncidents } from "./template";
@@ -256,7 +253,7 @@ async function setupWorld() {
     deps,
     automationStore: storeFor(automation),
     logger: createMockLogger(),
-    onHook: (hook, listener) => {
+    onHook: ({ hook, listener }) => {
       const list = listeners.get(hook.id) ?? [];
       list.push(listener as (p: unknown) => Promise<void>);
       listeners.set(hook.id, list);

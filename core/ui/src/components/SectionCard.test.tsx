@@ -1,8 +1,8 @@
 import "@checkstack/test-dom-setup";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import React from "react";
 import { MemoryRouter } from "react-router";
-import { CollapsedSectionRow } from "./CollapsedSectionRow";
 import {
   SECTION_ROW_HEIGHT_CLASS,
   SectionCard,
@@ -220,16 +220,65 @@ describe("SectionCardSkeleton", () => {
   });
 });
 
-describe("collapsed form", () => {
-  it("is marked as a frame and expands on click", () => {
-    const onExpand = mock(() => {});
-    const view = renderInRouter(
-      <CollapsedSectionRow title="Reliability" summary="1 SLO at risk" onExpand={onExpand} />,
+describe("collapsible", () => {
+  const Foldable = ({ revision = 1 }: { revision?: number }) => {
+    const [collapsed, setCollapsed] = React.useState(true);
+    return (
+      <SectionCard
+        title="Reliability"
+        collapsible
+        collapsed={collapsed}
+        onCollapsedChange={setCollapsed}
+        summary="1 SLO at risk"
+        meta="SLOs now"
+        action={<SectionCardAction onClick={() => {}}>Create SLO</SectionCardAction>}
+      >
+        <p>body {revision}</p>
+      </SectionCard>
     );
-    const row = view.getByRole("button", { name: /^Expand Reliability/ });
-    expect(row.getAttribute("data-section-frame")).toBe("collapsed");
-    expect(row.className).toContain("bg-card");
-    fireEvent.click(row);
-    expect(onExpand).toHaveBeenCalledTimes(1);
+  };
+
+  it("folds to its header: summary instead of meta, no body, no action", () => {
+    const view = renderInRouter(<Foldable />);
+    const toggle = view.getByRole("button", { name: "Reliability" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(view.getByText("1 SLO at risk")).toBeTruthy();
+    expect(view.queryByText(/body/)).toBeNull();
+    expect(view.queryByText("Create SLO")).toBeNull();
+    expect(view.container.querySelector("[data-section-frame]")?.className).toContain("bg-card");
+  });
+
+  it("unfolds and folds back with the SAME button, which keeps focus", () => {
+    const view = renderInRouter(<Foldable />);
+    const toggle = view.getByRole("button", { name: "Reliability" });
+    toggle.focus();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(view.getByText("body 1")).toBeTruthy();
+    expect(view.getByText("SLOs now")).toBeTruthy();
+    expect(toggle.getAttribute("aria-controls")).toBe(
+      view.getByText("body 1").parentElement?.id ?? "",
+    );
+    expect(document.activeElement).toBe(toggle);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.isConnected).toBe(true);
+  });
+
+  it("is uncontrolled with defaultCollapsed and reports every toggle", () => {
+    const onCollapsedChange = mock(() => {});
+    const view = renderInRouter(
+      <SectionCard title="A" collapsible defaultCollapsed onCollapsedChange={onCollapsedChange}>
+        x
+      </SectionCard>,
+    );
+    fireEvent.click(view.getByRole("button", { name: "A" }));
+    expect(onCollapsedChange).toHaveBeenLastCalledWith(false);
+    expect(view.getByText("x")).toBeTruthy();
+  });
+
+  it("renders no toggle when not collapsible", () => {
+    const view = renderInRouter(<SectionCard title="A">x</SectionCard>);
+    expect(view.queryByRole("button")).toBeNull();
   });
 });

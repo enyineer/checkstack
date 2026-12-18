@@ -127,7 +127,7 @@ describe("the host's fallback while a lazy contribution loads", () => {
     const view = render(
       <ExtensionComponent
         extension={extension}
-        context={{ collapsed: false, expand: () => {} }}
+        context={{ collapsed: false, setCollapsed: () => {} }}
         fallback={<p>host frame</p>}
       />,
     );

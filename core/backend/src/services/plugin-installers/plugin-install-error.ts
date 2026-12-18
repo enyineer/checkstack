@@ -17,7 +17,7 @@ export type PluginInstallErrorCode =
   | "BAD_GATEWAY" // upstream registry/github responded with a 5xx
   | "VALIDATION_FAILED" // metadata schema rejected the package.json
   | "COMPATIBILITY_FAILED" // dep ranges don't satisfy the platform
-  | "NOT_IMPLEMENTED"; // catalog source (coming soon)
+  | "NOT_IMPLEMENTED"; // an installer that cannot serve the request yet
 
 export class PluginInstallError extends Error {
   constructor(

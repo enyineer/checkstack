@@ -4,6 +4,7 @@
  * the browser in by setting the session cookies on the RPC response, and
  * "This wasn't me" is only for the account the request targets.
  */
+import { fixtureRegistry } from "./test-strategies";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
 import type { AuthUser, SafeDatabase } from "@checkstack/backend-api";
@@ -90,7 +91,7 @@ describe("link by code router", () => {
   const build = () =>
     createAuthRouter(
       {} as unknown as SafeDatabase<typeof schema>,
-      { getStrategies: () => [] },
+      fixtureRegistry({ strategies: [] }),
       async () => {},
       {} as never,
       { getAccessRules: () => [] },

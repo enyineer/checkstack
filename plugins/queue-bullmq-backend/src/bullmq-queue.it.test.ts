@@ -105,19 +105,19 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         marker: "v1",
       };
 
-      await queue.scheduleRecurring(payload, { jobId, intervalSeconds: 30 });
+      await queue.scheduleRecurring({ data: payload, options: { jobId, intervalSeconds: 30 } });
 
       expect(await queue.listRecurringJobs()).toEqual([jobId]);
 
-      const details = await queue.getRecurringJobDetails(jobId);
+      const details = await queue.getRecurringJobDetails({ jobId });
       expect(details?.jobId).toBe(jobId);
       expect(details?.intervalSeconds).toBe(30);
       expect(details?.data).toEqual(payload);
 
-      await queue.cancelRecurring(jobId);
+      await queue.cancelRecurring({ jobId });
 
       expect(await queue.listRecurringJobs()).toEqual([]);
-      expect(await queue.getRecurringJobDetails(jobId)).toBeUndefined();
+      expect(await queue.getRecurringJobDetails({ jobId })).toBeUndefined();
     });
 
     it("re-scheduling the same jobId UPSERTS data + interval in place (no duplicate)", async () => {
@@ -130,15 +130,15 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       };
       const second: Payload = { ...first, marker: "after" };
 
-      await queue.scheduleRecurring(first, { jobId, intervalSeconds: 30 });
+      await queue.scheduleRecurring({ data: first, options: { jobId, intervalSeconds: 30 } });
       // Same jobId, different data AND different interval.
-      await queue.scheduleRecurring(second, { jobId, intervalSeconds: 60 });
+      await queue.scheduleRecurring({ data: second, options: { jobId, intervalSeconds: 60 } });
 
       // Still exactly ONE scheduler - upsert, not append.
       expect(await queue.listRecurringJobs()).toEqual([jobId]);
 
       // The template reflects the SECOND schedule, not the stale first one.
-      const details = await queue.getRecurringJobDetails(jobId);
+      const details = await queue.getRecurringJobDetails({ jobId });
       expect(details?.intervalSeconds).toBe(60);
       expect(details?.data).toEqual(second);
       expect(details?.data.marker).toBe("after");
@@ -167,11 +167,11 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       await worker.waitUntilReady();
 
       // Short interval so jobs are produced within the test window.
-      await queue.scheduleRecurring(first, { jobId, intervalSeconds: 1 });
+      await queue.scheduleRecurring({ data: first, options: { jobId, intervalSeconds: 1 } });
       await waitFor(() => delivered.includes("original") || undefined);
 
       // Upsert the data; subsequent produced jobs must carry the new payload.
-      await queue.scheduleRecurring(updated, { jobId, intervalSeconds: 1 });
+      await queue.scheduleRecurring({ data: updated, options: { jobId, intervalSeconds: 1 } });
       await waitFor(() => delivered.includes("upserted") || undefined, {
         timeoutMs: 8000,
       });
@@ -190,24 +190,23 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       ];
       for (const jobId of ids) {
         await queue.scheduleRecurring(
-          {
+          { data: {
             configId: jobId.split(":")[1]!,
             systemId: jobId.split(":")[2]!,
             environmentId: jobId.split(":")[3]!,
             marker: "v1",
-          },
-          { jobId, intervalSeconds: 30 },
+          }, options: { jobId, intervalSeconds: 30 } },
         );
       }
 
       const listedBefore = await queue.listRecurringJobs();
       expect(listedBefore.toSorted()).toEqual(ids.toSorted());
 
-      await queue.cancelRecurring(ids[1]!);
+      await queue.cancelRecurring({ jobId: ids[1]! });
 
       const listedAfter = await queue.listRecurringJobs();
       expect(listedAfter.toSorted()).toEqual([ids[0]!, ids[2]!].toSorted());
-      expect(await queue.getRecurringJobDetails(ids[1]!)).toBeUndefined();
+      expect(await queue.getRecurringJobDetails({ jobId: ids[1]! })).toBeUndefined();
     });
 
     // ─── Edge cases / subtle behaviours ──────────────────────────────────────
@@ -217,20 +216,19 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       // second cancel of an already-removed scheduler must NOT throw. The
       // reconciler relies on this - orphan cleanup is not serialized per-job.
       await queue.scheduleRecurring(
-        {
+        { data: {
           configId: "c1",
           systemId: "s1",
           environmentId: "prod",
           marker: "v1",
-        },
-        { jobId: "healthcheck:c1:s1:prod", intervalSeconds: 30 },
+        }, options: { jobId: "healthcheck:c1:s1:prod", intervalSeconds: 30 } },
       );
 
       // Never-existed jobId.
-      await queue.cancelRecurring("healthcheck:does:not:exist");
+      await queue.cancelRecurring({ jobId: "healthcheck:does:not:exist" });
       // Cancel twice - the second is a no-op.
-      await queue.cancelRecurring("healthcheck:c1:s1:prod");
-      await queue.cancelRecurring("healthcheck:c1:s1:prod");
+      await queue.cancelRecurring({ jobId: "healthcheck:c1:s1:prod" });
+      await queue.cancelRecurring({ jobId: "healthcheck:c1:s1:prod" });
 
       expect(await queue.listRecurringJobs()).toEqual([]);
     });
@@ -247,39 +245,38 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         marker: "envless",
       };
 
-      await queue.scheduleRecurring(payload, {
+      await queue.scheduleRecurring({ data: payload, options: {
         jobId,
         intervalSeconds: 30,
         priority: 7,
-      });
+      } });
 
-      const details = await queue.getRecurringJobDetails(jobId);
+      const details = await queue.getRecurringJobDetails({ jobId });
       expect(details?.data).toEqual(payload);
       expect(details?.data.environmentId).toBeNull();
       expect(details?.priority).toBe(7);
 
       // Upsert a new priority; it must be reflected, not stuck at the old value.
-      await queue.scheduleRecurring(payload, {
+      await queue.scheduleRecurring({ data: payload, options: {
         jobId,
         intervalSeconds: 30,
         priority: 3,
-      });
-      expect((await queue.getRecurringJobDetails(jobId))?.priority).toBe(3);
+      } });
+      expect((await queue.getRecurringJobDetails({ jobId }))?.priority).toBe(3);
     });
 
     it("supports a cron schedule and reports cronPattern, not intervalSeconds", async () => {
       const jobId = "healthcheck:c1:s1:prod";
       await queue.scheduleRecurring(
-        {
+        { data: {
           configId: "c1",
           systemId: "s1",
           environmentId: "prod",
           marker: "cron",
-        },
-        { jobId, cronPattern: "*/5 * * * *" },
+        }, options: { jobId, cronPattern: "*/5 * * * *" } },
       );
 
-      const details = await queue.getRecurringJobDetails(jobId);
+      const details = await queue.getRecurringJobDetails({ jobId });
       expect(details?.cronPattern).toBe("*/5 * * * *");
       expect(details?.intervalSeconds).toBeUndefined();
       expect(await queue.listRecurringJobs()).toEqual([jobId]);
@@ -294,16 +291,16 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         marker: "v1",
       };
 
-      await queue.scheduleRecurring(payload, { jobId, intervalSeconds: 30 });
-      let details = await queue.getRecurringJobDetails(jobId);
+      await queue.scheduleRecurring({ data: payload, options: { jobId, intervalSeconds: 30 } });
+      let details = await queue.getRecurringJobDetails({ jobId });
       expect(details?.intervalSeconds).toBe(30);
       expect(details?.cronPattern).toBeUndefined();
 
       // Same jobId, now a cron schedule - the interval schedule must be gone.
-      await queue.scheduleRecurring(payload, { jobId, cronPattern: "0 * * * *" });
+      await queue.scheduleRecurring({ data: payload, options: { jobId, cronPattern: "0 * * * *" } });
 
       expect(await queue.listRecurringJobs()).toEqual([jobId]);
-      details = await queue.getRecurringJobDetails(jobId);
+      details = await queue.getRecurringJobDetails({ jobId });
       expect(details?.cronPattern).toBe("0 * * * *");
       expect(details?.intervalSeconds).toBeUndefined();
     });
@@ -317,12 +314,12 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         marker: "same",
       };
 
-      await queue.scheduleRecurring(payload, { jobId, intervalSeconds: 30 });
-      await queue.scheduleRecurring(payload, { jobId, intervalSeconds: 30 });
-      await queue.scheduleRecurring(payload, { jobId, intervalSeconds: 30 });
+      await queue.scheduleRecurring({ data: payload, options: { jobId, intervalSeconds: 30 } });
+      await queue.scheduleRecurring({ data: payload, options: { jobId, intervalSeconds: 30 } });
+      await queue.scheduleRecurring({ data: payload, options: { jobId, intervalSeconds: 30 } });
 
       expect(await queue.listRecurringJobs()).toEqual([jobId]);
-      const details = await queue.getRecurringJobDetails(jobId);
+      const details = await queue.getRecurringJobDetails({ jobId });
       expect(details?.intervalSeconds).toBe(30);
       expect(details?.data).toEqual(payload);
     });

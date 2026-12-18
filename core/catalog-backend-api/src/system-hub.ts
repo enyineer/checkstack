@@ -1,5 +1,5 @@
 import { createExtensionPoint, type Hook } from "@checkstack/backend-api";
-import type { AccessRule } from "@checkstack/common";
+import type { AccessRule, Text } from "@checkstack/common";
 import type {
   CatalogAccessAuth,
   CatalogAccessCaller,
@@ -8,6 +8,7 @@ import type {
   SystemDownstreamItem,
   SystemFailingItem,
   SystemSituationIncident,
+  SystemSituationSectionItem,
   SystemSituationMaintenance,
 } from "@checkstack/catalog-common";
 
@@ -77,8 +78,25 @@ export interface SystemHubStatusPart {
   }>;
 }
 
+/**
+ * An OPEN section a contributor adds to the situation: a titled list of
+ * generic rows. This is how a new domain (a service catalog, a cost source)
+ * shows its own part of a system without a catalog change; the fixed `status`,
+ * `failing`, `incidents`, `maintenances` and `downstream` parts stay for the
+ * built-in vocabulary.
+ */
+export interface SystemSituationSectionPart {
+  /** Local section id; the hub qualifies it with the contributing plugin. */
+  id: string;
+  title: Text;
+  items: SystemSituationSectionItem[];
+  hiddenCount?: number;
+}
+
 /** One contributor's slice of the situation. Every field is optional. */
 export interface SystemSituationPart {
+  /** Open sections (see {@link SystemSituationSectionPart}). */
+  sections?: SystemSituationSectionPart[];
   status?: SystemHubStatusPart;
   failing?: SystemFailingItem[];
   incidents?: SystemSituationIncident[];
@@ -105,7 +123,11 @@ export interface SystemHubChangeHook<T = unknown> {
 }
 
 export interface SystemHubContributor {
-  /** Stable source id, e.g. `"healthcheck"`; surfaces in `coverage`. */
+  /**
+   * Stable source id; surfaces in `coverage` and in activity item ids. It MUST
+   * be the contributing plugin's id or start with `<pluginId>.` (verified at
+   * registration, so a plugin can never squat another's source).
+   */
   sourceId: string;
   /** How the hub gates this source (see {@link SystemHubSourceAccess}). */
   access: SystemHubSourceAccess;
@@ -149,4 +171,8 @@ export interface SystemHubExtensionPoint {
  * slices shown for a system.
  */
 export const systemHubExtensionPoint =
-  createExtensionPoint<SystemHubExtensionPoint>("catalog.systemHub");
+createExtensionPoint<SystemHubExtensionPoint>({
+    id: "catalog.systemHub",
+    description: "Contribute a source to the system hub: the situation and recent-activity slices shown for a system.",
+    since: "1.0.0",
+  });

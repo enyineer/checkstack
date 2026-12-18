@@ -20,7 +20,13 @@ const OTHER_SIGNAL = createSignal({
 function recordingService(options?: { failSituation?: boolean }) {
   const sent: Array<{ id: string; payload: unknown }> = [];
   const service = {
-    broadcast: async (signal: { id: string }, payload: unknown) => {
+    broadcast: async ({
+      signal,
+      payload,
+    }: {
+      signal: { id: string };
+      payload: unknown;
+    }) => {
       if (options?.failSituation && signal.id === SYSTEM_SITUATION_CHANGED.id) {
         throw new Error("signal bus down");
       }
@@ -45,7 +51,10 @@ describe("withSystemSituationRelay", () => {
   it("re-announces the hub situation after a relayed broadcast", async () => {
     const { service, sent } = recordingService();
     const wrapped = withSystemSituationRelay({ signalService: service, relays });
-    await wrapped.broadcast(DOMAIN_SIGNAL, { systemId: "sys-1" });
+    await wrapped.broadcast({
+      signal: DOMAIN_SIGNAL,
+      payload: { systemId: "sys-1" },
+    });
     expect(sent).toEqual([
       { id: DOMAIN_SIGNAL.id, payload: { systemId: "sys-1" } },
       {
@@ -58,7 +67,10 @@ describe("withSystemSituationRelay", () => {
   it("leaves other signals alone", async () => {
     const { service, sent } = recordingService();
     const wrapped = withSystemSituationRelay({ signalService: service, relays });
-    await wrapped.broadcast(OTHER_SIGNAL, { systemId: "sys-1" });
+    await wrapped.broadcast({
+      signal: OTHER_SIGNAL,
+      payload: { systemId: "sys-1" },
+    });
     expect(sent.map((s) => s.id)).toEqual([OTHER_SIGNAL.id]);
   });
 
@@ -74,7 +86,10 @@ describe("withSystemSituationRelay", () => {
         }),
       ],
     });
-    await wrapped.broadcast(DOMAIN_SIGNAL, { systemId: "ignored" });
+    await wrapped.broadcast({
+      signal: DOMAIN_SIGNAL,
+      payload: { systemId: "ignored" },
+    });
     expect(
       sent.filter((s) => s.id === SYSTEM_SITUATION_CHANGED.id),
     ).toHaveLength(2);
@@ -88,14 +103,20 @@ describe("withSystemSituationRelay", () => {
       relays,
       onError: (error) => errors.push(error),
     });
-    await wrapped.broadcast(DOMAIN_SIGNAL, { systemId: "sys-1" });
+    await wrapped.broadcast({
+      signal: DOMAIN_SIGNAL,
+      payload: { systemId: "sys-1" },
+    });
     expect(errors).toHaveLength(1);
   });
 
   it("ignores a payload that does not match the signal schema", async () => {
     const { service, sent } = recordingService();
     const wrapped = withSystemSituationRelay({ signalService: service, relays });
-    await wrapped.broadcast(DOMAIN_SIGNAL, { wrong: true } as never);
+    await wrapped.broadcast({
+      signal: DOMAIN_SIGNAL,
+      payload: { wrong: true } as never,
+    });
     expect(sent.map((s) => s.id)).toEqual([DOMAIN_SIGNAL.id]);
   });
 });

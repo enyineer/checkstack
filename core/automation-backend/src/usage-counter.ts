@@ -1,4 +1,4 @@
-import type { UsageCounter } from "@checkstack/usage-reporting-backend";
+import type { UsageCounter } from "@checkstack/usage-reporting-backend-api";
 
 /**
  * Handle for the opt-in usage reporting counter `runs_started` (automation runs started). Set once in

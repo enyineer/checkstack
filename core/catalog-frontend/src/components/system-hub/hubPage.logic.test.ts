@@ -11,6 +11,7 @@ const formatTime = (date: Date) => date.toISOString().slice(11, 16);
 function situation(overrides: Partial<SystemSituation> = {}): SystemSituation {
   return {
     systemId: "s1",
+    sections: [],
     evaluatedAt: new Date("2026-12-08T14:22:00Z"),
     status: "down",
     since: new Date("2026-12-08T13:48:00Z"),

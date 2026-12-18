@@ -1,6 +1,6 @@
 import type { AuthUser } from "@checkstack/backend-api";
 import type { TriageCreatorIssueReader } from "@checkstack/triage-common";
-import type { TriageWallCreator } from "./extension-points";
+import type { TriageWallCreator } from "@checkstack/triage-backend-api";
 import type { TriageService } from "./service";
 
 /** The wall-link creator as the principal triage's per-source gate understands. */

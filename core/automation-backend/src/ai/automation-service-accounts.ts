@@ -3,7 +3,7 @@ import { AuthApi } from "@checkstack/auth-common";
 import {
   automationAccess } from "@checkstack/automation-common";
 import { z } from "zod";
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 /**
  * The automation read rule gates this discovery tool, identically to the

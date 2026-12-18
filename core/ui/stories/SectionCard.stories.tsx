@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { ArrowDown, ArrowUp, Gauge, Layers, PinOff } from "lucide-react";
 import { Badge } from "../src/components/Badge";
-import { CollapsedSectionRow } from "../src/components/CollapsedSectionRow";
 import {
   SectionCard,
   SectionCardAction,
@@ -167,10 +166,25 @@ export const Loading: Story = {
   ),
 };
 
-export const Collapsed: Story = {
+export const Collapsible: Story = {
   render: () => (
-    <div className="max-w-2xl">
-      <CollapsedSectionRow title="Reliability" summary="1 SLO at risk" onExpand={() => {}} />
+    <div className="max-w-2xl space-y-4">
+      <SectionCard
+        title="Reliability"
+        collapsible
+        defaultCollapsed
+        summary="1 SLO at risk"
+        action={<SectionCardAction onClick={() => {}}>Create SLO</SectionCardAction>}
+      >
+        <SectionCardList>
+          <SectionCardRow title="API" trailing="62% left" />
+        </SectionCardList>
+      </SectionCard>
+      <SectionCard title="Changed" collapsible summary="1 new" meta="since your last visit">
+        <SectionCardList>
+          <SectionCardRow title="Checkout slow" trailing="3h" />
+        </SectionCardList>
+      </SectionCard>
     </div>
   ),
 };
@@ -201,7 +215,11 @@ export const LightAndDark: Story = {
           <SectionCard title="Coverage gaps">
             <SectionCardMessage>Every system has an owner.</SectionCardMessage>
           </SectionCard>
-          <CollapsedSectionRow title="Changed" summary="1 new" onExpand={() => {}} />
+          <SectionCard title="Changed" collapsible defaultCollapsed summary="1 new">
+            <SectionCardList>
+              <SectionCardRow title="Checkout slow" />
+            </SectionCardList>
+          </SectionCard>
         </div>
       ))}
     </div>

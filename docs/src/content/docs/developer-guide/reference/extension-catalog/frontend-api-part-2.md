@@ -1,0 +1,205 @@
+---
+title: "Extension catalog: frontend-api (part 2 of 2)"
+description: "Slots and extension points defined by the frontend-api plugin: ids, contexts, interfaces and usage examples."
+---
+
+Slots and extension points owned by `@checkstack/frontend-api`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
+
+This page is split to stay small. All parts: [part 1](/checkstack/developer-guide/reference/extension-catalog/frontend-api/), part 2.
+
+## Frontend slots
+
+### `core.shell.sidebar.mode`
+
+A sidebar MODE: a section of the app (Settings) that replaces the app sidebar's contents with its own navigation, like the Settings of Linear or GitHub. The owning plugin fills the slot; the shell resolves the mode from the URL and never imports the plugin. The filler renders its own "Back to app" link at the top (using `backTo`) and its list below; the shell keeps the column chrome (width, scroll, drawer).
+
+- Export: `SidebarModeSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+- Context: `SidebarModeContext`
+- Metadata: `SidebarModeMetadata`
+
+Context (`SidebarModeContext`):
+
+```ts
+/** `docked`: the 224px desktop column (a mode filler is never rendered as the 88px rail: its list needs labels, so the shell widens the rail to docked while the mode is active). `drawer`: inside the mobile drawer. */
+mode: "docked" | "drawer";
+/** Called after an entry was clicked (closes the mobile drawer). */
+onNavigate?: () => void;
+/** Where the "Back to app" link goes: the last location outside the mode's path prefix (the shell tracks it), falling back to Home. */
+backTo: string;
+```
+
+Metadata (`SidebarModeMetadata`, extends SlotOrdering):
+
+```ts
+/** The URL prefix the mode owns (e.g. `/settings`): the path itself and everything under it. While the location is inside it, the shell renders this filler INSTEAD of the app sidebar's level-1 list. */
+pathPrefix: string;
+/** Accessible name of the mode's navigation (drawer title). */
+label: Text;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { SidebarModeSlot } from "@checkstack/frontend-api";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(SidebarModeSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: SidebarModeContext
+  metadata: { /* SidebarModeMetadata */ },
+});
+```
+
+### `core.shell.sidebar.top`
+
+The band above the level-1 sidebar entries (Starred and Recent).
+
+- Export: `SidebarTopBandSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+- Context: `SidebarTopBandContext`
+- Metadata: `SidebarTopBandMetadata`
+
+Context (`SidebarTopBandContext`):
+
+```ts
+/** `docked` shows full rows; `rail` shows one compact item with a flyout. */
+mode: "docked" | "rail";
+/** Called after an entry was clicked (closes the mobile drawer). */
+onNavigate?: () => void;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { SidebarTopBandSlot } from "@checkstack/frontend-api";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(SidebarTopBandSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: SidebarTopBandContext
+  metadata: { /* SidebarTopBandMetadata */ },
+});
+```
+
+### `core.shell.topbar.actions`
+
+Right-hand top bar actions: notification bell and account menu.
+
+- Export: `TopBarActionsSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+- Context: `undefined`
+- Metadata: `TopBarActionsMetadata`
+
+Metadata (`TopBarActionsMetadata`, extends SlotOrdering):
+
+```ts
+/** Fixed position group, left to right: notifications, then account. `order` sorts within the group (lower first, default 0). */
+position: "notifications" | "account";
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { TopBarActionsSlot } from "@checkstack/frontend-api";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(TopBarActionsSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // renders without props
+  metadata: { /* TopBarActionsMetadata */ },
+});
+```
+
+### `core.shell.topbar.scope`
+
+Global scope controls the shell cannot own because a domain plugin owns the data (the environment picker is contributed by the catalog plugin). Shown on every app page whose route keeps `scope.environment` on (the default).
+
+- Export: `TopBarScopeSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+- Context: `undefined`
+- Metadata: `TopBarScopeMetadata`
+
+Metadata (`TopBarScopeMetadata`, extends SlotOrdering):
+
+```ts
+/** Which global scope control the extension renders (`"environment"` is the one the shell's `scope.environment` route flag toggles). Open on purpose: a plugin may contribute another control kind (a region picker), and the shell renders every filler in `order`. */
+kind: string;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { TopBarScopeSlot } from "@checkstack/frontend-api";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(TopBarScopeSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // renders without props
+  metadata: { /* TopBarScopeMetadata */ },
+});
+```
+
+### `core.shell.topbar.search`
+
+The top bar's search entry (the command palette trigger).
+
+- Export: `TopBarSearchSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+- Context: `undefined`
+- Metadata: `SlotOrdering`
+
+Metadata (`SlotOrdering`):
+
+```ts
+/** Position among the slot's fillers (lower first, default `0`). */
+order?: number;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { TopBarSearchSlot } from "@checkstack/frontend-api";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(TopBarSearchSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // renders without props
+  metadata: { /* SlotOrdering */ },
+});
+```
+
+### `core.signals.foreign`
+
+Opt-in to another plugin's realtime signals. The shell invalidates a signal's OWNING plugin's react-query cache automatically; a plugin whose queries embed another plugin's data (the dependency map embeds system status) contributes here so those signals also invalidate ITS cache (`[[<contributing plugin id>]]`). Metadata-only; use it ONLY for genuine cross-plugin reactivity, never for the plugin's own signals.
+
+- Export: `ForeignSignalsSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+- Context: `undefined`
+- Metadata: `ForeignSignalsMetadata`
+
+Metadata (`ForeignSignalsMetadata`, extends SlotOrdering):
+
+```ts
+/** Signals owned by ANOTHER plugin that must also invalidate the contributor's queries. */
+signals: readonly Signal<unknown>[];
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { ForeignSignalsSlot } from "@checkstack/frontend-api";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(ForeignSignalsSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // renders without props
+  metadata: { /* ForeignSignalsMetadata */ },
+});
+```

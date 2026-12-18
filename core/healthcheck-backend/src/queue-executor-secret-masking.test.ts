@@ -1,17 +1,16 @@
+import { z } from "zod";
 import { describe, it, expect, mock } from "bun:test";
 import {
   createMockLogger,
   createMockQueueManager,
   createMockDb,
   createMockSignalService, createWorkerRegistrar } from "@checkstack/test-utils-backend";
+import { Versioned, secret } from "@checkstack/backend-api";
 import {
   type HealthCheckRegistry,
-  Versioned,
   VersionedAggregated,
   aggregatedCounter,
-  secret,
-  z,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   createMaskingContext,
   type InternalSecretsService,
@@ -50,7 +49,7 @@ const registry: HealthCheckRegistry = {
     }),
     createClient: mock(async () => ({
       client: { exec: mock(async () => ({})) },
-      close: mock(() => {}),
+      close: async () => mock(() => {})(),
     })),
     mergeResult: mock(() => ({})),
   })),
@@ -168,9 +167,11 @@ describe("executeHealthCheckJob - inflated config secret masking", () => {
       | undefined;
     Object.assign(queue, {
       consume: mock(
-        async (
-          handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
-        ) => {
+        async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
           capturedHandler = handler;
         },
       ),

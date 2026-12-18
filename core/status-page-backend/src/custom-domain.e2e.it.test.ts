@@ -133,6 +133,7 @@ const noopLogger = {
 const noRpc: RpcClient = { forPlugin: () => ({}) as never };
 const emptyRegistry: WidgetTypeRegistry = {
   register: () => {},
+    listSubscriptionCategories: () => [],
   get: () => undefined,
   list: () => [],
 };

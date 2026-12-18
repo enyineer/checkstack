@@ -1,18 +1,44 @@
 import { z } from "zod";
-import { field } from "@checkstack/common";
+import { field, registryMetaDtoSchema } from "@checkstack/common";
 
 /**
- * DTO for queue plugin information
+ * What a queue backend declares about itself (mirrors `QueueCapabilities` in
+ * `@checkstack/queue-api`). The settings page decides what to warn about from
+ * these flags, never from a backend's id.
  */
-export const QueuePluginDtoSchema = z.object({
-  id: z.string(),
-  displayName: z.string(),
-  description: z.string().optional(),
-  configVersion: z.number(),
-  configSchema: z.record(z.string(), z.unknown()),
+export const QueueCapabilitiesSchema = z.object({
+  distributed: z
+    .boolean()
+    .describe("Jobs are shared by every replica. False means one instance only."),
+  persistent: z.boolean().describe("Pending jobs survive a restart."),
+  recurring: z.boolean().describe("Interval and cron schedules are honoured."),
+  delay: z.boolean().describe("A start delay holds a job back."),
+  priority: z.boolean().describe("Job priority orders processing."),
 });
 
+export type QueueCapabilitiesDto = z.infer<typeof QueueCapabilitiesSchema>;
+
+/**
+ * DTO for queue plugin information: the shared registry metadata (label,
+ * description, icon, ...) with the backend's declared capabilities.
+ */
+export const QueuePluginDtoSchema = registryMetaDtoSchema
+  .omit({ capabilities: true })
+  .extend({
+    capabilities: QueueCapabilitiesSchema,
+    /** The backend a fresh install starts on. */
+    isDefault: z.boolean(),
+    configVersion: z.number(),
+    configSchema: z.record(z.string(), z.unknown()),
+  });
+
 export type QueuePluginDto = z.infer<typeof QueuePluginDtoSchema>;
+
+/**
+ * Where the active backend stands: `unavailable` when its plugin is not
+ * installed (uninstalled), with the reason shown to the operator.
+ */
+export const QueueBackendStatusSchema = z.enum(["active", "unavailable"]);
 
 /**
  * DTO for current queue configuration
@@ -20,9 +46,26 @@ export type QueuePluginDto = z.infer<typeof QueuePluginDtoSchema>;
 export const QueueConfigurationDtoSchema = z.object({
   pluginId: z.string(),
   config: z.record(z.string(), z.unknown()),
+  status: QueueBackendStatusSchema,
+  unavailableReason: z.string().optional(),
 });
 
 export type QueueConfigurationDto = z.infer<typeof QueueConfigurationDtoSchema>;
+
+/**
+ * Input of `testConnection`: a candidate backend and config, tested without
+ * saving it.
+ */
+export const TestQueueConnectionInputSchema = z.object({
+  pluginId: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe("ID of the queue plugin to test, from queue.getPlugins."),
+  config: z
+    .record(z.string(), z.unknown())
+    .describe("Candidate configuration, shaped by the plugin's config schema."),
+});
 
 /**
  * Schema for updating queue configuration

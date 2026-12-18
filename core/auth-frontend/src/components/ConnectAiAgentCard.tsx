@@ -6,7 +6,7 @@ import {
   CardHeader,
   CardTitle,
   CopyableValue,
-  Tabs,
+  SegmentedControl,
 } from "@checkstack/ui";
 import { Bot } from "lucide-react";
 import { usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
@@ -29,10 +29,13 @@ export const McpClientSetupGuide: React.FC<{ url: string }> = ({ url }) => {
 
   return (
     <div className="space-y-4">
-      <Tabs
-        items={setups.map(({ id, label }) => ({ id, label }))}
-        activeTab={active?.id ?? ""}
-        onTabChange={setActiveId}
+      {/* A segmented control, not tabs: this guide sits inside a settings
+          section whose page already has the one tab row. */}
+      <SegmentedControl
+        ariaLabel="Client"
+        options={setups.map(({ id, label }) => ({ value: id, label }))}
+        value={active?.id ?? ""}
+        onValueChange={setActiveId}
       />
       {active && (
         <div className="space-y-3">

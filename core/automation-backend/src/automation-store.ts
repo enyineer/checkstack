@@ -6,7 +6,12 @@
  * `@checkstack/automation-common`, with parsed `definition`.
  */
 import { and, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
-import { readScopeSql, type SafeDatabase } from "@checkstack/backend-api";
+import {
+  readScopeSql,
+  type OutboxExecutor,
+  type SafeDatabase,
+  type ScopedQueryRunner,
+} from "@checkstack/backend-api";
 import type { ReadScope } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
@@ -44,18 +49,42 @@ export type AutomationUpdateRecord = Omit<UpdateAutomationInput, "runAs" | "desc
   managedBy?: string | null;
 };
 
+/**
+ * Runs INSIDE the write's transaction, after the write statement and as the
+ * last thing in it. The caller records its `core.resource.*` outbox event
+ * through `tx`, so the event commits or rolls back with the row. The store
+ * decorators (secrets, latch cleanup) pass it through to the base store, which
+ * owns the transaction.
+ */
+export type AutomationWrittenHook = (input: {
+  tx: OutboxExecutor;
+  automation: Automation;
+}) => Promise<void>;
+
+/** Like {@link AutomationWrittenHook} for a delete (no row remains). */
+export type AutomationRemovedHook = (input: { tx: OutboxExecutor }) => Promise<void>;
+
 export interface AutomationStore {
   /**
    * `options.id` lets a caller choose the row id up front (the action-config
    * secret channel keys extracted secrets by it before the row exists).
+   * `options.onWritten` runs in the write's transaction (see
+   * {@link AutomationWrittenHook}).
    */
   create(
     input: AutomationCreateRecord,
-    options?: { id?: string },
+    options?: { id?: string; onWritten?: AutomationWrittenHook },
   ): Promise<Automation>;
-  update(input: AutomationUpdateRecord): Promise<Automation>;
-  delete(id: string): Promise<void>;
-  toggle(id: string, enabled: boolean): Promise<Automation>;
+  update(
+    input: AutomationUpdateRecord,
+    options?: { onWritten?: AutomationWrittenHook },
+  ): Promise<Automation>;
+  delete(id: string, options?: { onRemoved?: AutomationRemovedHook }): Promise<void>;
+  toggle(
+    id: string,
+    enabled: boolean,
+    options?: { onWritten?: AutomationWrittenHook },
+  ): Promise<Automation>;
   getById(id: string): Promise<Automation | undefined>;
   list(filter?: {
     status?: AutomationStatus;
@@ -123,29 +152,48 @@ function mapToLoaded(
 export function createAutomationStore(
   db: SafeDatabase<Schema>,
 ): AutomationStore {
+  /**
+   * Run `write` on `db`, or - when a hook must record an outbox event with
+   * the write - on one transaction that also runs the hook last.
+   */
+  const withHook = async <T>({
+    hooked,
+    write,
+  }: {
+    hooked: boolean;
+    write: (runner: ScopedQueryRunner<Schema>) => Promise<T>;
+  }): Promise<T> => (hooked ? db.transaction((tx) => write(tx)) : write(db));
+
   return {
     async create(input, options) {
       const parsedDefinition = AutomationDefinitionSchema.parse(
         input.definition,
       );
-      const [row] = await db
-        .insert(automations)
-        .values({
-          ...(options?.id === undefined ? {} : { id: options.id }),
-          name: input.name,
-          description: input.description ?? null,
-          group: input.group ?? null,
-          status: input.status,
-          definition: parsedDefinition,
-          runAsApplicationId: input.runAs,
-          managedBy: input.managedBy ?? null,
-        })
-        .returning();
-      if (!row) throw new Error("create: insert returned no rows");
-      return mapToAutomation(row);
+      return withHook({
+        hooked: options?.onWritten !== undefined,
+        write: async (runner) => {
+          const [row] = await runner
+            .insert(automations)
+            .values({
+              ...(options?.id === undefined ? {} : { id: options.id }),
+              name: input.name,
+              description: input.description ?? null,
+              group: input.group ?? null,
+              status: input.status,
+              definition: parsedDefinition,
+              runAsApplicationId: input.runAs,
+              managedBy: input.managedBy ?? null,
+            })
+            .returning();
+          if (!row) throw new Error("create: insert returned no rows");
+          const automation = mapToAutomation(row);
+          await options?.onWritten?.({ tx: runner as OutboxExecutor, automation });
+          return automation;
+        },
+      });
     },
 
-    async update(input) {
+    async update(input, options) {
       const existing = await this.getById(input.id);
       if (!existing) throw new Error(`Automation ${input.id} not found`);
 
@@ -163,28 +211,48 @@ export function createAutomationStore(
         set.definition = parsed;
       }
 
-      const [row] = await db
-        .update(automations)
-        .set(set)
-        .where(eq(automations.id, input.id))
-        .returning();
-      if (!row) throw new Error(`update: row ${input.id} not found after update`);
-      return mapToAutomation(row);
+      return withHook({
+        hooked: options?.onWritten !== undefined,
+        write: async (runner) => {
+          const [row] = await runner
+            .update(automations)
+            .set(set)
+            .where(eq(automations.id, input.id))
+            .returning();
+          if (!row) throw new Error(`update: row ${input.id} not found after update`);
+          const automation = mapToAutomation(row);
+          await options?.onWritten?.({ tx: runner as OutboxExecutor, automation });
+          return automation;
+        },
+      });
     },
 
-    async delete(id) {
-      await db.delete(automations).where(eq(automations.id, id));
+    async delete(id, options) {
+      await withHook({
+        hooked: options?.onRemoved !== undefined,
+        write: async (runner) => {
+          await runner.delete(automations).where(eq(automations.id, id));
+          await options?.onRemoved?.({ tx: runner as OutboxExecutor });
+        },
+      });
     },
 
-    async toggle(id, enabled) {
+    async toggle(id, enabled, options) {
       const status: AutomationStatus = enabled ? "enabled" : "disabled";
-      const [row] = await db
-        .update(automations)
-        .set({ status, updatedAt: new Date() })
-        .where(eq(automations.id, id))
-        .returning();
-      if (!row) throw new Error(`Automation ${id} not found`);
-      return mapToAutomation(row);
+      return withHook({
+        hooked: options?.onWritten !== undefined,
+        write: async (runner) => {
+          const [row] = await runner
+            .update(automations)
+            .set({ status, updatedAt: new Date() })
+            .where(eq(automations.id, id))
+            .returning();
+          if (!row) throw new Error(`Automation ${id} not found`);
+          const automation = mapToAutomation(row);
+          await options?.onWritten?.({ tx: runner as OutboxExecutor, automation });
+          return automation;
+        },
+      });
     },
 
     async getById(id) {

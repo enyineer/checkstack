@@ -182,36 +182,32 @@ describe("homeBands", () => {
 });
 
 describe("isSectionCollapsed", () => {
-  const none = new Set<string>();
+  const none = {};
+  const red = { red: true, loaded: true };
   it("never collapses the top band", () => {
     expect(
-      isSectionCollapsed({
-        band: "top",
-        attention: { red: true, loaded: true },
-        expandedIds: none,
-        id: "x",
-      }),
+      isSectionCollapsed({ band: "top", attention: red, choices: { x: true }, id: "x" }),
     ).toBe(false);
   });
-  it("collapses the lower band while red, until the user expands it", () => {
-    const red = { red: true, loaded: true };
-    expect(isSectionCollapsed({ band: "lower", attention: red, expandedIds: none, id: "x" })).toBe(true);
-    expect(
-      isSectionCollapsed({ band: "lower", attention: red, expandedIds: new Set(["x"]), id: "x" }),
-    ).toBe(false);
-    expect(
-      isSectionCollapsed({ band: "lower", attention: red, expandedIds: new Set(["x"]), id: "y" }),
-    ).toBe(true);
+  it("collapses the lower band by default while red", () => {
+    expect(isSectionCollapsed({ band: "lower", attention: red, choices: none, id: "x" })).toBe(true);
+  });
+  it("lets the user unfold and fold in both directions, whatever the attention state", () => {
+    expect(isSectionCollapsed({ band: "lower", attention: red, choices: { x: false }, id: "x" })).toBe(false);
+    expect(isSectionCollapsed({ band: "lower", attention: red, choices: { x: false }, id: "y" })).toBe(true);
+    const green = { red: false, loaded: true };
+    expect(isSectionCollapsed({ band: "lower", attention: green, choices: { x: true }, id: "x" })).toBe(true);
   });
   it("stays expanded when nothing is red or the answer is unknown", () => {
     expect(
-      isSectionCollapsed({ band: "lower", attention: { red: false, loaded: true }, expandedIds: none, id: "x" }),
+      isSectionCollapsed({ band: "lower", attention: { red: false, loaded: true }, choices: none, id: "x" }),
     ).toBe(false);
     expect(
-      isSectionCollapsed({ band: "lower", attention: { red: true, loaded: false }, expandedIds: none, id: "x" }),
+      isSectionCollapsed({ band: "lower", attention: { red: true, loaded: false }, choices: none, id: "x" }),
     ).toBe(false);
   });
 });
+
 
 describe("toggleHiddenSection", () => {
   const customizable = [{ id: "reliability" }, { id: "announcements" }];

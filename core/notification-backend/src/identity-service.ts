@@ -8,19 +8,9 @@
  * the person typed back, or an admin-vouched mapping). Suggestions and pauses
  * are announced in-app only.
  */
+import { personalAddressKey, type NotificationPersonalChannel, type NotificationStrategyRegistry, type PersonalDirectoryEntry, type PersonalLoginSpec, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
 import { ORPCError } from "@orpc/server";
-import {
-  notFound,
-  personalAddressKey,
-  sanitizeOAuthReturnUrl,
-  type Logger,
-  type NotificationPersonalChannel,
-  type NotificationStrategyRegistry,
-  type PersonalDirectoryEntry,
-  type PersonalLoginSpec,
-  type RegisteredNotificationStrategy,
-  type VerificationService,
-} from "@checkstack/backend-api";
+import { notFound, sanitizeOAuthReturnUrl, type Logger, type VerificationService } from "@checkstack/backend-api";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
 import type {
   ChannelIdentityAdmin,
@@ -278,9 +268,9 @@ export function createIdentityService(deps: IdentityServiceDeps) {
     strategyRegistry.getStrategies().filter((s) => isPersonal(s));
 
   const requirePersonal = (strategyId: string): PersonalStrategy => {
-    const strategy = strategyRegistry.getStrategy(strategyId);
+    const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyId });
     if (!strategy || !isPersonal(strategy)) {
-      throw notFound("Personal channel", { id: strategyId });
+      throw notFound({ what: "Personal channel", id: strategyId });
     }
     return strategy;
   };
@@ -307,7 +297,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
   }: {
     strategyId: string;
   }): Promise<Record<string, unknown> | undefined> => {
-    const strategy = strategyRegistry.getStrategy(strategyId);
+    const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyId });
     if (!strategy || !isPersonal(strategy)) return undefined;
     const spec = rawLoginSpecOf({ strategy, config: await configOf(strategy) });
     if (spec?.client.type !== "metadata-document") return undefined;
@@ -442,7 +432,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
     const rows = await store.listForUser({ userId });
     for (const row of rows) {
       if (!isProvenByPerson(row)) continue;
-      const strategy = strategyRegistry.getStrategy(row.strategyQualifiedId);
+      const strategy = strategyRegistry.getStrategy({ qualifiedId: row.strategyQualifiedId });
       if (!strategy || !isPersonal(strategy)) continue;
       try {
         proven.push({
@@ -620,7 +610,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
         contact: strategy.personal.contact({ address }),
         notification: {
           title: "Your Checkstack verification code",
-          body: issued.message,
+          body: resolveText(issued.message),
           importance: "info",
           type: "verification",
           source: "Checkstack",
@@ -890,7 +880,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
       logger.warn("[identity] Sign-in callback rejected: session user does not match the sign-in");
       return back({ identityError: "This sign-in was started by a different user. Start it again." });
     }
-    const strategy = strategyRegistry.getStrategy(signIn.strategyQualifiedId);
+    const strategy = strategyRegistry.getStrategy({ qualifiedId: signIn.strategyQualifiedId });
     if (!strategy || !isPersonal(strategy)) {
       return back({ identityError: "This channel no longer exists." });
     }
@@ -1068,7 +1058,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
 
   /** Probe the sign-in discovery document after the channel config was saved. */
   const probeAfterSave = async ({ strategyId }: { strategyId: string }): Promise<void> => {
-    const strategy = strategyRegistry.getStrategy(strategyId);
+    const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyId });
     if (!strategy || !isPersonal(strategy)) return;
     const spec = loginSpecOf(strategy, await configOf(strategy));
     if (!spec) return;

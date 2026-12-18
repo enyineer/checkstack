@@ -199,6 +199,23 @@ jobs:
         if: success() || failure()
         run: bun run generate:export-snapshots:check 2>&1 | tee -a "$OUT"
 
+      # Declaration-level API report of the plugin-facing packages
+      # (api-report/*.api.md): the SHAPE of every export, not just its name.
+      # Run `bun run generate:api-report`.
+      - name: Plugin API reports are up to date
+        if: success() || failure()
+        run: bun run generate:api-report:check 2>&1 | tee -a "$OUT"
+
+      # Base compare of the same report against the target branch: a removed or
+      # changed plugin-facing export is printed. ADVISORY until 1.0 is tagged;
+      # to enforce, add `-- --enforce` to the command below (or set
+      # API_REPORT_ENFORCE=1) and the step fails on any removed or changed export.
+      - name: Plugin API base compare (advisory until 1.0)
+        if: success() || failure()
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: bun run check:api-report -- --base "origin/${BASE_REF}" 2>&1 | tee -a "$OUT"
+
       # Every backend's schema.ts is in step with its drizzle migrations: running
       # each package's generator must find nothing to do
       # (.claude/rules/migrations.md). Fix: `bun run migrate:generate`.
@@ -282,6 +299,14 @@ jobs:
       - name: Every @checkstack/ui component has a story
         if: success() || failure()
         run: bun run check:story-coverage 2>&1 | tee -a "$OUT"
+
+      # Disclosures are honest (no literal aria-expanded, no un-closable or
+      # data-keyed Accordion) and nothing is clickable without a keyboard path
+      # (a div/tr/span with onClick needs a control role + key handler, or a
+      # `clickable-ok:` justification).
+      - name: Disclosures are honest and clickable things are operable
+        if: success() || failure()
+        run: bun run check:disclosure 2>&1 | tee -a "$OUT"
 
       # App URL paths named in the docs match a real route.
       - name: Docs name real app locations
@@ -772,7 +797,7 @@ jobs:
     name: Protocol integration
     needs: [security_deps]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       CHECKSTACK_IT: "1"
       CHECKSTACK_IT_PROTOCOLS: "1"
@@ -791,6 +816,21 @@ jobs:
 
       - name: Run protocol integration tests
         run: bun run test:it:protocols 2>&1 | tee -a /tmp/protocol-integration-output.txt
+
+      # Network lane on top of the protocol services: the storage platform on
+      # real Postgres, a local folder and MinIO (with a real npm install), the
+      # speech artifact downloads into S3, and the speech round trip in a Linux
+      # container. Every file gated on CHECKSTACK_E2E_NETWORK must be listed
+      # here (scripts/gated-tests-run-in-ci.test.ts).
+      - name: Run storage and speech network tests
+        env:
+          CHECKSTACK_E2E_NETWORK: "1"
+        run: |
+          bun test --timeout 1200000 \
+            scripts/storage-platform.it.test.ts \
+            scripts/speech-artifacts-smoke.it.test.ts \
+            scripts/speech-roundtrip.it.test.ts \
+            2>&1 | tee -a /tmp/protocol-integration-output.txt
 
       - name: Dump service logs
         if: failure()
@@ -857,8 +897,9 @@ jobs:
       - name: Build frontend, public remotes and docs
         run: |
           bun run --filter @checkstack/frontend build
-          # Public MF remotes (announcement) served to the lean public
-          # status-page bundle under /assets/plugins/<name>/.
+          # Public MF remotes (announcement, healthcheck, incident,
+          # maintenance) served to the lean public status-page bundle under
+          # /assets/plugins/<name>/.
           bun run build:public-remotes
           bun run --filter @checkstack/docs build
 
@@ -869,6 +910,9 @@ jobs:
           path: |
             core/frontend/dist
             core/announcement-frontend/dist
+            core/healthcheck-frontend/dist
+            core/incident-frontend/dist
+            core/maintenance-frontend/dist
             docs/dist
           if-no-files-found: error
           retention-days: 1
@@ -920,10 +964,24 @@ jobs:
           name: e2e-build
           path: .
 
+      # GoAlert (the official image, pinned in docker-compose-it.yml, which
+      # also starts its own Postgres) backs oncall-goalert.spec.ts. Only that
+      # service is started; the spec skips itself when
+      # CHECKSTACK_E2E_GOALERT_URL is unset. The compose file publishes it on
+      # 25083 and sets GOALERT_PUBLIC_URL to match.
+      - name: Start GoAlert for the on-call E2E spec
+        run: docker compose -f docker-compose-it.yml up -d --wait --wait-timeout 300 goalert 2>&1 | tee "$OUT"
+
       # The exact command `bun run test:e2e` runs locally.
       - name: Run E2E suite
         working-directory: core/e2e
-        run: bun --env-file=../../.env scripts/with-e2e-postgres.ts --shard="$SHARD" 2>&1 | tee "$OUT"
+        env:
+          CHECKSTACK_E2E_GOALERT_URL: http://127.0.0.1:25083
+        run: bun --env-file=../../.env scripts/with-e2e-postgres.ts --shard="$SHARD" 2>&1 | tee -a "$OUT"
+
+      - name: Stop GoAlert
+        if: always()
+        run: docker compose -f docker-compose-it.yml down -v
 
       - name: Upload Playwright traces
         if: always()

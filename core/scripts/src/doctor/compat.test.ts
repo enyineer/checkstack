@@ -3,7 +3,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { FEDERATION_SHARED } from "@checkstack/frontend-api/federation-shared";
-import { auditCompatibility, auditSharedDeps, readHostRelease } from "./compat";
+import {
+  auditCompatibility,
+  auditHostSharedDeps,
+  auditRemoteNames,
+  auditSharedDeps,
+  readHostRelease,
+} from "./compat";
 
 const tmp: string[] = [];
 afterEach(() => {
@@ -18,7 +24,7 @@ function tmpDir(): string {
 
 const third = (checkstack: Record<string, unknown>) => ({
   name: "@acme/widget",
-  checkstack: { type: "backend", ...checkstack },
+  checkstack: { type: "backend", apiVersion: 1, ...checkstack },
 });
 
 describe("compatibility", () => {
@@ -213,5 +219,80 @@ describe("shared-deps", () => {
         shared: { "left-pad": { singleton: true, requiredVersion: "^2.0.0" } },
       }),
     ).toHaveLength(1);
+  });
+});
+
+describe("apiVersion and unknown checkstack fields", () => {
+  const audit = (checkstack: Record<string, unknown>) =>
+    auditCompatibility({
+      pkg: { name: "@acme/widget", checkstack: { type: "backend", engines: "^1.0.0", ...checkstack } },
+      hostRelease: "1.4.2",
+    }).map((finding) => finding.message);
+
+  it("flags a third-party package that omits apiVersion, with the fix", () => {
+    expect(audit({})[0]).toContain('"apiVersion": 1');
+  });
+
+  it("passes the host's own API version", () => {
+    expect(audit({ apiVersion: 1 })).toEqual([]);
+  });
+
+  it("flags a newer API generation than the host serves and a malformed value", () => {
+    expect(audit({ apiVersion: 2 })[0]).toContain("newer than the plugin API");
+    expect(audit({ apiVersion: "1" })[0]).toContain("positive integer");
+  });
+
+  it("flags an unknown checkstack field (a typo the host would ignore)", () => {
+    expect(audit({ apiVersion: 1, engine: "^1.0.0" })[0]).toContain("checkstack.engine is not a known field");
+  });
+
+  it("does not ask a first-party package for apiVersion", () => {
+    expect(
+      auditCompatibility({ pkg: { name: "@checkstack/x", checkstack: { type: "backend" } } }),
+    ).toEqual([]);
+  });
+});
+
+describe("host-shared dependencies (zod)", () => {
+  it("flags a zod major the host does not run, in any dependency section", () => {
+    const [finding] = auditHostSharedDeps({
+      pkg: { name: "@acme/widget", dependencies: { zod: "^3.23.0" } },
+    });
+    expect(finding?.check).toBe("shared-deps");
+    expect(finding?.message).toContain('dependencies.zod "^3.23.0" can never match');
+    expect(finding?.message).toContain('Set it to "^4.2.1"');
+    expect(
+      auditHostSharedDeps({ pkg: { name: "x", peerDependencies: { zod: "^3.0.0" } } }),
+    ).toHaveLength(1);
+  });
+
+  it("passes an overlapping range and ignores other dependencies and workspace ranges", () => {
+    expect(
+      auditHostSharedDeps({
+        pkg: { name: "x", dependencies: { zod: "^4.0.0", lodash: "^1.0.0" }, devDependencies: { zod: "workspace:*" } },
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("frontend remote name collisions", () => {
+  it("flags two packages that derive the same remote name, naming both", () => {
+    const findings = auditRemoteNames({
+      frontendPackages: ["@acme/widget-frontend"],
+      knownPackages: ["@acme-widget/frontend", "@acme/other-frontend"],
+    });
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.package).toBe("@acme/widget-frontend");
+    expect(findings[0]?.message).toContain("acme_widget_frontend");
+    expect(findings[0]?.message).toContain("@acme-widget/frontend");
+  });
+
+  it("passes distinct names and a package that only matches itself", () => {
+    expect(
+      auditRemoteNames({
+        frontendPackages: ["@acme/widget-frontend"],
+        knownPackages: ["@acme/widget-frontend", "@acme/other-frontend"],
+      }),
+    ).toEqual([]);
   });
 });

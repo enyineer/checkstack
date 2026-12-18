@@ -16,6 +16,7 @@
     "@checkstack/api-docs-common": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
+    "@checkstack/command-backend-api": "workspace:*",
     "@checkstack/command-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/pluginmanager-common": "workspace:*"

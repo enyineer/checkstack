@@ -1,0 +1,183 @@
+import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import type { APIRequestContext } from "@playwright/test";
+
+/**
+ * A REAL notification, delivered through the `voice` channel, is acknowledged
+ * by a key press: end to end on the real backend and database.
+ *
+ * The voice platform's `fake` provider stands in for the phone network (it is
+ * registered outside production only): it "answers" and presses 1. Everything
+ * else is real: the notification pipeline mints the acknowledge handle, the
+ * voice strategy queues a call, the place-call worker runs it, the platform's
+ * interpreter turns the key press into an `acknowledge` outcome, and that
+ * resolves the handle through the notification platform's direct-acknowledge
+ * path - exactly like the Acknowledge button in a chat message - which runs
+ * `triage.acknowledgeSystem` as the dialed person. The spec asserts the system
+ * ends up acknowledged by the admin.
+ *
+ * The follow-up is read in the `all` scope: the default scope is "My teams"
+ * as soon as the caller belongs to a team that owns systems, and the other
+ * specs of a parallel run create such teams for the same admin, which would
+ * move this namespaced system (it has no team) out of the default scope. The
+ * system carries an open incident, because triage drops an acknowledgement of a
+ * system with no current problem the next time anyone reads Home.
+ *
+ * Data-isolated: namespaced system, no global assertions. It does change the
+ * active voice provider (nothing else in the suite places calls).
+ */
+test.describe.configure({ mode: "serial" });
+
+const NS = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
+const SYSTEM_NAME = `Voice ack ${NS}`;
+const NUMBER = "+4915112345678";
+
+async function orpc<T = Record<string, unknown>>({
+  request,
+  plugin,
+  proc,
+  input,
+}: {
+  request: APIRequestContext;
+  plugin: string;
+  proc: string;
+  input?: unknown;
+}): Promise<T> {
+  const res = await request.post(`/api/${plugin}/${proc}`, {
+    data: { json: input ?? {} },
+  });
+  const text = await res.text();
+  expect(
+    res.ok(),
+    `${plugin}.${proc} failed: HTTP ${res.status()} ${text}`,
+  ).toBeTruthy();
+  const body = text ? (JSON.parse(text) as { json?: unknown }) : {};
+  return (body.json ?? body) as T;
+}
+
+test("a key press on a phone call acknowledges the notification it was placed for", async ({
+  request,
+}) => {
+  test.setTimeout(90_000);
+  // The voice platform: the fake provider presses 1; the voice channel is on and the admin has a number.
+  await orpc({
+    request,
+    plugin: "voice",
+    proc: "setProviderConfig",
+    input: { providerId: "voice.fake", config: { script: "1" } },
+  });
+  await orpc({
+    request,
+    plugin: "voice",
+    proc: "setActiveProvider",
+    input: { providerId: "voice.fake" },
+  });
+  await orpc({
+    request,
+    plugin: "notification",
+    proc: "updateDeliveryStrategy",
+    input: {
+      strategyId: "voice.voice",
+      enabled: true,
+      config: { locale: "en" },
+    },
+  });
+  await orpc({
+    request,
+    plugin: "notification",
+    proc: "setUserDeliveryPreference",
+    input: {
+      strategyId: "voice.voice",
+      enabled: true,
+      userConfig: { phoneNumber: NUMBER },
+    },
+  });
+
+  // A system the admin follows, so a notification about it reaches the admin.
+  const system = await orpc<{ id: string }>({
+    request,
+    plugin: "catalog",
+    proc: "createSystem",
+    input: { name: SYSTEM_NAME },
+  });
+  // The system has a current problem (an open incident). An acknowledgement of a
+  // system with NOTHING wrong is stale by definition, and triage deletes stale
+  // acknowledgements whenever anybody reads Home (`getIssues`): any parallel
+  // spec that opens Home would then erase the very acknowledgement this spec
+  // waits for, depending on timing.
+  await orpc({
+    request,
+    plugin: "incident",
+    proc: "createIncident",
+    input: {
+      title: `Checkout is failing ${NS}`,
+      severity: "major",
+      systemIds: [system.id],
+    },
+  });
+  const alertTypes = await orpc<
+    Array<{ alertTypeId: string; followableOn: string[] }>
+  >({
+    request,
+    plugin: "notification",
+    proc: "listAlertTypes",
+  });
+  const alertType = alertTypes.find((entry) =>
+    entry.followableOn.includes("catalog.system"),
+  );
+  expect(
+    alertType,
+    "an alert type that can be followed on a system",
+  ).toBeTruthy();
+  await orpc({
+    request,
+    plugin: "notification",
+    proc: "setFollow",
+    input: {
+      targetTypeId: "catalog.system",
+      resourceKey: system.id,
+      setting: { mode: "follow", alertTypeIds: null, minImportance: "info" },
+    },
+  });
+
+  // Not acknowledged yet.
+  const before = await orpc<{ tasks: Array<{ kind: string; title: string }> }>({
+    request,
+    plugin: "triage",
+    proc: "getMyTasks",
+    input: { scope: "all" },
+  });
+  expect(JSON.stringify(before.tasks)).not.toContain(SYSTEM_NAME);
+
+  // The real notification, with an Acknowledge action (the same one chat buttons use).
+  await orpc({
+    request,
+    plugin: "notification",
+    proc: "notifyFollowers",
+    input: {
+      alertTypeId: alertType!.alertTypeId,
+      about: [{ targetTypeId: "catalog.system", resourceKey: system.id }],
+      title: `Checkout is failing ${NS}`,
+      subjects: [{ kind: "catalog.system", id: system.id, name: SYSTEM_NAME }],
+      body: "Error rate above 20 percent.",
+      importance: "critical",
+      acknowledge: {
+        actionId: "triage.acknowledge",
+        params: { systemIds: [system.id] },
+      },
+      idempotencyKey: `voice-ack-${NS}`,
+    },
+  });
+
+  // The call is placed asynchronously by the worker; the key press resolves the handle.
+  await expect(async () => {
+    const after = await orpc<{ tasks: Array<{ kind: string; title: string }> }>(
+      {
+        request,
+        plugin: "triage",
+        proc: "getMyTasks",
+        input: { scope: "all" },
+      },
+    );
+    expect(JSON.stringify(after.tasks)).toContain(SYSTEM_NAME);
+  }).toPass({ timeout: 45_000, intervals: [500, 1000, 2000] });
+});

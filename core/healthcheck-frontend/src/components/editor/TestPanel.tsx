@@ -332,6 +332,7 @@ export function DockedTestPanel({ children }: { children: React.ReactNode }): Re
     <aside
       ref={ref}
       aria-label="Test"
+      data-nav-ok="test panel, not navigation"
       style={maxHeight === undefined ? undefined : { maxHeight }}
       // shell-sticky-ok: shown from 2xl only, where <main> scrolls (offset 0)
       className="sticky top-4 hidden w-[28rem] shrink-0 flex-col self-start overflow-hidden rounded-lg border border-border bg-card p-4 2xl:flex"

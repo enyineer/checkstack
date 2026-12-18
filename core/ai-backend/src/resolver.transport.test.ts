@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import type { AuthUser } from "@checkstack/backend-api";
-import { createAiToolRegistry, type RegisteredAiTool } from "./tool-registry";
+import { type RegisteredAiTool } from "@checkstack/ai-backend-api";
+import { createAiToolRegistry } from "./tool-registry";
 import { createAiToolResolver } from "./resolver";
 
 function tool(name: string, extra: Partial<RegisteredAiTool> = {}): RegisteredAiTool {

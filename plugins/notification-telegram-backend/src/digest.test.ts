@@ -1,8 +1,5 @@
+import { type NotificationDigest, type NotificationPayload } from "@checkstack/notification-backend-api";
 import { describe, it, expect } from "bun:test";
-import type {
-  NotificationDigest,
-  NotificationPayload,
-} from "@checkstack/backend-api";
 import { buildTelegramDigest } from "./digest";
 import { TELEGRAM_MAX_MESSAGE_LENGTH } from "./message";
 

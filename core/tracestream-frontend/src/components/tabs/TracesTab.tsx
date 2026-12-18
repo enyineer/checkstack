@@ -48,12 +48,16 @@ const STATUS_OPTIONS: { id: TraceStatusFilter | "any"; label: string }[] = [
 
 export interface TracesTabProps {
   streamId: string;
-  /** Deep-linked trace to open on mount (from the overview / a shared link). */
-  initialTraceId?: string | null;
+  /**
+   * The open trace, DERIVED from the URL (`?trace=`) by the page: the tab
+   * keeps no copy, so browser Back / Forward, a shared link and the in-page
+   * Back button can never disagree about which trace is open.
+   */
+  openTraceId: string | null;
   /** Deep-linked service filter (from the overview top-services / a link). */
   initialServiceName?: string | null;
-  /** Keep the opened trace in the URL so a refresh / share re-opens it. */
-  onOpenTraceChange?: (traceId: string | null) => void;
+  /** Open (`id`) or close (`null`) a trace: the page writes it to the URL. */
+  onOpenTraceChange: (traceId: string | null) => void;
 }
 
 /**
@@ -65,7 +69,7 @@ export interface TracesTabProps {
  */
 export function TracesTab({
   streamId,
-  initialTraceId,
+  openTraceId,
   initialServiceName,
   onOpenTraceChange,
 }: TracesTabProps) {
@@ -75,19 +79,13 @@ export function TracesTab({
     ...EMPTY_TRACE_FILTERS,
     serviceName: initialServiceName ?? null,
   }));
-  const [openTraceId, setOpenTraceId] = useState<string | null>(
-    initialTraceId ?? null,
-  );
   const [olderPages, setOlderPages] = useState<TraceSummary[]>([]);
   const [nextCursorObj, setNextCursorObj] = useState<
     { startTs: Date; traceId: string } | null
   >(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
 
-  const openTrace = (traceId: string | null) => {
-    setOpenTraceId(traceId);
-    onOpenTraceChange?.(traceId);
-  };
+  const openTrace = (traceId: string | null) => onOpenTraceChange(traceId);
 
   // Quantized fallback window (stable identity across unrelated re-renders).
   const fallbackNow = Math.ceil(Date.now() / 60_000) * 60_000;

@@ -68,7 +68,7 @@ export function buildBreadcrumbs({
     const node = [...IA_LEVEL1, IA_SETTINGS].find(
       (candidate) => trimSlash(candidate.landing) === path,
     );
-    return node ? [{ label: node.label }] : [];
+    return node ? [{ label: resolveText(node.label) }] : [];
   }
   if (isExemptPlacement(tree.routes.get(routeId)?.placement)) return [];
   const trail = iaTrail({ tree, routeId }).filter((item) => {

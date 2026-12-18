@@ -62,17 +62,20 @@ describe("InMemoryQueue Cron Scheduling", () => {
       queue = createTestQueue("test-cron-execute");
 
       let executionCount = 0;
-      await queue.consume(
-        async () => {
+      await queue.consume({
+        consumer: async () => {
           executionCount++;
         },
-        { consumerGroup: "test", maxRetries: 0 },
-      );
+        options: { consumerGroup: "test", maxRetries: 0 },
+      });
 
       // Schedule to run every minute at second 0
-      await queue.scheduleRecurring("payload", {
-        jobId: "cron-every-minute",
-        cronPattern: "* * * * *",
+      await queue.scheduleRecurring({
+        data: "payload",
+        options: {
+          jobId: "cron-every-minute",
+          cronPattern: "* * * * *",
+        },
       });
 
       // Advance time by 61 seconds to trigger cron at 10:01:00
@@ -86,16 +89,19 @@ describe("InMemoryQueue Cron Scheduling", () => {
       queue = createTestQueue("test-cron-reschedule");
 
       let executionCount = 0;
-      await queue.consume(
-        async () => {
+      await queue.consume({
+        consumer: async () => {
           executionCount++;
         },
-        { consumerGroup: "test", maxRetries: 0 },
-      );
+        options: { consumerGroup: "test", maxRetries: 0 },
+      });
 
-      await queue.scheduleRecurring("payload", {
-        jobId: "cron-reschedule",
-        cronPattern: "* * * * *",
+      await queue.scheduleRecurring({
+        data: "payload",
+        options: {
+          jobId: "cron-reschedule",
+          cronPattern: "* * * * *",
+        },
       });
 
       // Advance 2 minutes to trigger two executions
@@ -114,16 +120,19 @@ describe("InMemoryQueue Cron Scheduling", () => {
       queue = createTestQueue("test-cron-stop");
 
       let executionCount = 0;
-      await queue.consume(
-        async () => {
+      await queue.consume({
+        consumer: async () => {
           executionCount++;
         },
-        { consumerGroup: "test", maxRetries: 0 },
-      );
+        options: { consumerGroup: "test", maxRetries: 0 },
+      });
 
-      await queue.scheduleRecurring("payload", {
-        jobId: "cron-stop-test",
-        cronPattern: "* * * * *",
+      await queue.scheduleRecurring({
+        data: "payload",
+        options: {
+          jobId: "cron-stop-test",
+          cronPattern: "* * * * *",
+        },
       });
 
       // Stop the queue before cron fires
@@ -142,16 +151,19 @@ describe("InMemoryQueue Cron Scheduling", () => {
       queue = createTestQueue("test-cron-cancel");
 
       let executionCount = 0;
-      await queue.consume(
-        async () => {
+      await queue.consume({
+        consumer: async () => {
           executionCount++;
         },
-        { consumerGroup: "test", maxRetries: 0 },
-      );
+        options: { consumerGroup: "test", maxRetries: 0 },
+      });
 
-      await queue.scheduleRecurring("payload", {
-        jobId: "cron-cancel-test",
-        cronPattern: "* * * * *",
+      await queue.scheduleRecurring({
+        data: "payload",
+        options: {
+          jobId: "cron-cancel-test",
+          cronPattern: "* * * * *",
+        },
       });
 
       // Execute once
@@ -160,7 +172,7 @@ describe("InMemoryQueue Cron Scheduling", () => {
       const countBeforeCancel = executionCount;
 
       // Cancel the job
-      await queue.cancelRecurring("cron-cancel-test");
+      await queue.cancelRecurring({ jobId: "cron-cancel-test" });
 
       // Advance time - should NOT execute
       jest.advanceTimersByTime(60_000);
@@ -174,12 +186,17 @@ describe("InMemoryQueue Cron Scheduling", () => {
     it("should return cronPattern in getRecurringJobDetails", async () => {
       queue = createTestQueue("test-cron-details");
 
-      await queue.scheduleRecurring("payload", {
-        jobId: "cron-details-test",
-        cronPattern: "0 9 * * 1-5",
+      await queue.scheduleRecurring({
+        data: "payload",
+        options: {
+          jobId: "cron-details-test",
+          cronPattern: "0 9 * * 1-5",
+        },
       });
 
-      const details = await queue.getRecurringJobDetails("cron-details-test");
+      const details = await queue.getRecurringJobDetails({
+        jobId: "cron-details-test",
+      });
 
       expect(details).toBeDefined();
       expect(details?.jobId).toBe("cron-details-test");
@@ -192,14 +209,17 @@ describe("InMemoryQueue Cron Scheduling", () => {
     it("should return intervalSeconds for interval-based jobs", async () => {
       queue = createTestQueue("test-interval-details");
 
-      await queue.scheduleRecurring("payload", {
-        jobId: "interval-details-test",
-        intervalSeconds: 60,
+      await queue.scheduleRecurring({
+        data: "payload",
+        options: {
+          jobId: "interval-details-test",
+          intervalSeconds: 60,
+        },
       });
 
-      const details = await queue.getRecurringJobDetails(
-        "interval-details-test",
-      );
+      const details = await queue.getRecurringJobDetails({
+        jobId: "interval-details-test",
+      });
 
       expect(details).toBeDefined();
       expect(details?.jobId).toBe("interval-details-test");
@@ -217,18 +237,21 @@ describe("InMemoryQueue Cron Scheduling", () => {
         queue = createTestQueue("test-max-timeout");
 
         let executionCount = 0;
-        await queue.consume(
-          async () => {
+        await queue.consume({
+          consumer: async () => {
             executionCount++;
           },
-          { consumerGroup: "test", maxRetries: 0 },
-        );
+          options: { consumerGroup: "test", maxRetries: 0 },
+        });
 
         // Schedule monthly cron (1st of each month at midnight)
         // Starting from Jan 18, next run is Feb 1 = ~14 days
-        await queue.scheduleRecurring("payload", {
-          jobId: "monthly-cron",
-          cronPattern: "0 0 1 * *",
+        await queue.scheduleRecurring({
+          data: "payload",
+          options: {
+            jobId: "monthly-cron",
+            cronPattern: "0 0 1 * *",
+          },
         });
 
         // Advance 10 days - should not have executed yet
@@ -258,23 +281,26 @@ describe("InMemoryQueue Cron Scheduling", () => {
       queue = createTestQueue("test-max-timeout-chunk");
 
       let executionCount = 0;
-      await queue.consume(
-        async () => {
+      await queue.consume({
+        consumer: async () => {
           executionCount++;
         },
-        { consumerGroup: "test", maxRetries: 0 },
-      );
+        options: { consumerGroup: "test", maxRetries: 0 },
+      });
 
       // Schedule cron whose next run is >MAX_TIMEOUT (~24.8d) away.
       // From Jan 18 10:00 → Feb 18 00:00 = ~30.58 days
-      await queue.scheduleRecurring("payload", {
-        jobId: "far-cron",
-        cronPattern: "0 0 18 2 *",
+      await queue.scheduleRecurring({
+        data: "payload",
+        options: {
+          jobId: "far-cron",
+          cronPattern: "0 0 18 2 *",
+        },
       });
 
       // The job should be registered and enabled even though the first
       // timer uses the MAX_TIMEOUT chunking path
-      const details = await queue.getRecurringJobDetails("far-cron");
+      const details = await queue.getRecurringJobDetails({ jobId: "far-cron" });
       expect(details).toBeDefined();
       expect(details?.jobId).toBe("far-cron");
       expect("cronPattern" in details!).toBe(true);
@@ -288,7 +314,9 @@ describe("InMemoryQueue Cron Scheduling", () => {
       expect(executionCount).toBe(0);
 
       // Job should still be active after the chunk timer setup
-      const detailsAfter = await queue.getRecurringJobDetails("far-cron");
+      const detailsAfter = await queue.getRecurringJobDetails({
+        jobId: "far-cron",
+      });
       expect(detailsAfter).toBeDefined();
       expect(detailsAfter?.jobId).toBe("far-cron");
     }, 10_000);
@@ -298,9 +326,12 @@ describe("InMemoryQueue Cron Scheduling", () => {
     it("should log error for invalid cron pattern", async () => {
       queue = createTestQueue("test-invalid-cron");
 
-      await queue.scheduleRecurring("payload", {
-        jobId: "invalid-cron",
-        cronPattern: "invalid-pattern",
+      await queue.scheduleRecurring({
+        data: "payload",
+        options: {
+          jobId: "invalid-cron",
+          cronPattern: "invalid-pattern",
+        },
       });
 
       // The error should be logged immediately during scheduleNextCronRun

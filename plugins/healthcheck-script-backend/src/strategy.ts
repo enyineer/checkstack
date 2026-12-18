@@ -1,7 +1,9 @@
+import { defaultShellScriptRunner } from "@checkstack/backend-api/sandbox";
+import { z } from "zod";
+import { Versioned, migrationChain } from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedRate,
@@ -9,14 +11,11 @@ import {
   mergeAverage,
   mergeRate,
   mergeCounter,
-  z,
   type ConnectedClient,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-  defaultShellScriptRunner,
-  migrationChain,
   type StrategyTemplate,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
@@ -363,14 +362,13 @@ export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
     fields: scriptAggregatedFields,
   });
 
-  mergeResult(
-    existing: ScriptAggregatedResult | undefined,
-    // The metadata the executor passes here is the RUN metadata (with the
-    // per-collector results under `metadata.collectors`), NOT the strategy's
-    // own `ScriptResult` shape - see the note in the body. Typed as the generic
-    // run metadata so the code reads what actually arrives at runtime.
-    run: HealthCheckRunForAggregation,
-  ): ScriptAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: {
+    existing: ScriptAggregatedResult | undefined;
+    run: HealthCheckRunForAggregation;
+  }): ScriptAggregatedResult {
     // In the collector-based execution model the strategy no longer produces a
     // top-level per-run result: the executor stores each collector's `success` /
     // `executionTimeMs` / `timedOut` (and the transport-error signal
@@ -388,22 +386,33 @@ export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
     // instead; `avgExecutionTime` stays the run's wall-clock latency.
     const { hasError, hasTimeout } = classifyRunTransport(run.metadata);
 
-    const successRate = mergeRate(existing?.successRate, !hasError);
+    const successRate = mergeRate({
+      existing: existing?.successRate,
+      success: !hasError,
+    });
 
-    const avgExecutionTime = mergeAverage(
-      existing?.avgExecutionTime,
-      run.latencyMs,
-    );
+    const avgExecutionTime = mergeAverage({
+      existing: existing?.avgExecutionTime,
+      value: run.latencyMs,
+    });
 
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
-    const timeoutCount = mergeCounter(existing?.timeoutCount, hasTimeout);
+    const errorCount = mergeCounter({
+      existing: existing?.errorCount,
+      increment: hasError,
+    });
+    const timeoutCount = mergeCounter({
+      existing: existing?.timeoutCount,
+      increment: hasTimeout,
+    });
 
     return { avgExecutionTime, successRate, errorCount, timeoutCount };
   }
 
-  protected async connect(
-    _validatedConfig: ScriptConfig,
-  ): Promise<ConnectedClient<ScriptTransportClient>> {
+  protected async connect({
+    config: _validatedConfig,
+  }: {
+    config: ScriptConfig;
+  }): Promise<ConnectedClient<ScriptTransportClient>> {
     const client: ScriptTransportClient = {
       exec: async (request: ScriptRequest): Promise<ScriptResultType> => {
         try {
@@ -434,7 +443,7 @@ export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
 
     return {
       client,
-      close: () => {
+      close: async () => {
         // Script executor is stateless, nothing to close
       },
     };

@@ -1,4 +1,4 @@
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, resolveText } from "@checkstack/common";
 import type { EditorSavePart } from "@checkstack/healthcheck-common";
 
 /** Outcome of saving one registered editor part. */
@@ -82,11 +82,11 @@ export async function saveDirtyParts({
   return settled.map((outcome, index): EditorPartSaveResult => {
     const part = dirty[index];
     if (outcome.status === "fulfilled") {
-      return { id: part.id, label: part.label, ok: true };
+      return { id: part.id, label: resolveText(part.label), ok: true };
     }
     return {
       id: part.id,
-      label: part.label,
+      label: resolveText(part.label),
       ok: false,
       error: errorMessage({ error: outcome.reason }),
     };

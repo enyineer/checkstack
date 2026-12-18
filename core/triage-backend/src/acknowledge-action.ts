@@ -1,5 +1,6 @@
+import { type NotificationAcknowledgeAction } from "@checkstack/notification-backend-api";
+import { Versioned } from "@checkstack/backend-api";
 import { ORPCError } from "@orpc/server";
-import type { NotificationAcknowledgeAction } from "@checkstack/backend-api";
 import {
   TRIAGE_ACKNOWLEDGE_ACTION_ID,
   TriageAcknowledgeActionParamsSchema,
@@ -16,7 +17,10 @@ import {
 export function createTriageAcknowledgeAction(): NotificationAcknowledgeAction<TriageAcknowledgeActionParams> {
   return {
     id: TRIAGE_ACKNOWLEDGE_ACTION_ID,
-    paramsSchema: TriageAcknowledgeActionParamsSchema,
+    params: new Versioned({
+      version: 1,
+      schema: TriageAcknowledgeActionParamsSchema,
+    }),
     label: "Acknowledge",
     execute: async ({ params, rpcClient }) => {
       const triage = rpcClient.forPlugin(TriageApi);

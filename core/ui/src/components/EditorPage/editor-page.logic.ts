@@ -154,3 +154,20 @@ export function sectionOfAnchor<Id extends string>({
   if (own) return own.id;
   return issues.find((issue) => issue.anchor === anchor)?.section;
 }
+
+/** An editor needs at least this many sections before an index is worth a column. */
+export const MIN_SECTIONS_FOR_INDEX = 3;
+
+/**
+ * Whether the editor shows its section index: only with
+ * {@link MIN_SECTIONS_FOR_INDEX} or more sections. One or two sections are
+ * visible at a glance, and the column would only cost the form 176px (and, on
+ * a settings editor, add a third navigation column). Pure.
+ */
+export function shouldShowSectionIndex({
+  sectionCount,
+}: {
+  sectionCount: number;
+}): boolean {
+  return sectionCount >= MIN_SECTIONS_FOR_INDEX;
+}

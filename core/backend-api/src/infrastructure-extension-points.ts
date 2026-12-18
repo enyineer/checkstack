@@ -11,6 +11,9 @@ import { createExtensionPoint } from "./extension-point";
  * the backends exist, so declare the contribution on `registerInit`
  * (`contributes: [queueBackendExtensionPoint]`): the host then initializes the
  * contributor before every plugin that depends on `coreServices.queueManager`.
+ * The host REFUSES a contribution from a plugin that did not declare it (its
+ * boot fails with a message naming the missing declaration), so the ordering
+ * cannot be forgotten silently.
  */
 export interface QueueBackendExtensionPoint {
   register(plugin: QueuePlugin<unknown>): void;
@@ -21,7 +24,10 @@ export interface QueueBackendExtensionPoint {
  * can select.
  */
 export const queueBackendExtensionPoint =
-  createExtensionPoint<QueueBackendExtensionPoint>("queue.backend", {
+  createExtensionPoint<QueueBackendExtensionPoint>({
+    id: "queue.backend",
+    description: "Register a queue backend (in-memory, BullMQ, ...) that the queue manager can select.",
+    since: "1.0.0",
     initBeforeConsumersOf: [coreServices.queueManager],
   });
 
@@ -40,6 +46,9 @@ export interface CacheBackendExtensionPoint {
  * select.
  */
 export const cacheBackendExtensionPoint =
-  createExtensionPoint<CacheBackendExtensionPoint>("cache.backend", {
+  createExtensionPoint<CacheBackendExtensionPoint>({
+    id: "cache.backend",
+    description: "Register a cache backend (in-memory, Redis, ...) that the cache manager can select.",
+    since: "1.0.0",
     initBeforeConsumersOf: [coreServices.cacheManager],
   });

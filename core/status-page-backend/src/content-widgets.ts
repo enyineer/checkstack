@@ -15,9 +15,10 @@ import {
 } from "@checkstack/status-page-common";
 import {
   defineWidgetType,
+  NO_WIDGET_BINDING,
   type WidgetTypeRegistration,
-  type WidgetTypeRegistry,
-} from "./widget-registry";
+} from "@checkstack/status-page-backend-api";
+import type { WidgetTypeRegistry } from "./widget-registry";
 
 /**
  * The CONTENT widgets — the only built-ins the status-page platform owns,
@@ -48,7 +49,7 @@ function staticWidget<TDto, TConfig extends TDto>({
     label,
     description,
     category: "Content",
-    binding: "none",
+    binding: NO_WIDGET_BINDING,
     previewFromConfig: true,
     example,
     config: new Versioned({ version: 1, schema: configSchema }),
@@ -110,5 +111,5 @@ export function registerContentWidgets(registry: WidgetTypeRegistry): void {
       dtoSchema: DividerDtoSchema,
     }),
   ];
-  for (const w of widgets) registry.register(w, pluginMetadata);
+  for (const w of widgets) registry.register({ definition: w, pluginMetadata });
 }

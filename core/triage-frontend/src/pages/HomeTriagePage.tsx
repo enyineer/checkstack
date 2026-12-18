@@ -12,9 +12,9 @@ import {
   useReportHomeAttentionState,
   useReportHomeTopSettled,
 } from "@checkstack/frontend-api";
-import { AuthApi } from "@checkstack/auth-common";
 import { useAccessRules } from "@checkstack/auth-frontend";
 import {
+  TRIAGE_ALL_SCOPE,
   TriageApi,
   type TriageScope,
   type TriageSummaryContext,
@@ -29,9 +29,9 @@ import {
   useNow,
   usePerformance,
 } from "@checkstack/ui";
+import { useExpandedRows } from "../hooks/useExpandedRows";
 import { useHomeScope } from "../hooks/useHomeScope";
 import {
-  SCOPE_LABEL,
   emptyScopeText,
   scopeOptions,
 } from "../logic/scope.logic";
@@ -135,6 +135,10 @@ const HomeTriageQueue: React.FC = () => {
   // Header controls (scope switch, scope line) follow the last answer; the
   // body below handles every state of the read explicitly.
   const data = readyData(issuesQuery);
+  // Owned HERE, not by the queue: the queue is swapped for the error / loading
+  // frame whenever a refetch fails or the access verdict reloads, and the
+  // user's opened / closed rows must survive that (see `useExpandedRows`).
+  const expansion = useExpandedRows({ groupCount: data?.groups.length ?? 0 });
 
   const shownScope: TriageScope | undefined = data?.scope ?? requested;
   const options = useMemo(
@@ -151,12 +155,6 @@ const HomeTriageQueue: React.FC = () => {
         ? { scope: shownScope, environmentId: globalScope.environmentId }
         : undefined,
     [shownScope, globalScope.environmentId],
-  );
-
-  // The caller's teams, only to name them in the scope line.
-  const authClient = usePluginClient(AuthApi);
-  const teams = readyData(
-    authClient.getMyTeams.useGatedQuery({}, { enabled: shownScope === "teams" }),
   );
 
   // Report whether Home is red (any Down / Degraded system) to the shell.
@@ -182,8 +180,7 @@ const HomeTriageQueue: React.FC = () => {
       <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
         <span>
           {scopeSentence({
-            scope: shownScope,
-            teamNames: teams?.teams.map((team) => team.name),
+            summary: data.scopeInfo.summary,
             systemCount:
               data.healthy.count === null
                 ? null
@@ -230,11 +227,11 @@ const HomeTriageQueue: React.FC = () => {
   const emptyScope =
     data && data.groups.length === 0
       ? emptyScopeText({
-          scope: data.scope,
+          scope: data.scopeInfo,
           // "No systems yet" only when every source answered: a system whose
           // problem sits in a hidden source is not counted as healthy either.
           healthyCount:
-            data.scope === "all" &&
+            data.scope === TRIAGE_ALL_SCOPE &&
             (data.inaccessibleSources.length > 0 || data.failedSources.length > 0)
               ? null
               : data.healthy.count,
@@ -281,8 +278,9 @@ const HomeTriageQueue: React.FC = () => {
             onClearFilter={() => setToneFilter(null)}
             grantedRules={accessRules}
             now={now}
-            scopeLabel={SCOPE_LABEL[issuesQuery.data.scope]}
+            scopeLabel={issuesQuery.data.scopeInfo.label}
             onShowAll={() => setScope("all")}
+            expansion={expansion}
           />
           <MyTasksPanel
             now={now}

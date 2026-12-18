@@ -4,7 +4,7 @@ import type {
   TriageAcknowledgement,
   TriageGroup,
   TriageIssue,
-  TriageScope,
+  TriageScopeInfo,
   TriageSeverity,
   TriageTask,
 } from "@checkstack/triage-common";
@@ -102,27 +102,6 @@ export function downstreamText({ group }: { group: TriageGroup }): string {
   return `Also affects ${countWithUnit({ count, unit: "downstream systems" })}`;
 }
 
-/** A group's primary action: its open incident when it has one, else the system. */
-export interface PrimaryAction {
-  label: string;
-  href: string;
-}
-
-export function primaryAction({
-  group,
-}: {
-  group: TriageGroup;
-}): PrimaryAction | null {
-  const primary = group.issues.find(
-    (issue) => issue.primaryActionLabel !== undefined && issue.href,
-  );
-  if (primary?.href && primary.primaryActionLabel) {
-    return { label: primary.primaryActionLabel, href: primary.href };
-  }
-  if (group.systemHref) return { label: "Open system", href: group.systemHref };
-  return null;
-}
-
 /** "Acknowledged by Nico · 12m ago". */
 export function acknowledgementText({
   acknowledgement,
@@ -165,7 +144,7 @@ export function healthyText({
   scope,
 }: {
   count: number | null;
-  scope: TriageScope;
+  scope: Pick<TriageScopeInfo, "id" | "label">;
 }): string | null {
   if (count === null || count === 0) return null;
   const subject = countWithUnit({ count, unit: "systems" });
@@ -181,31 +160,15 @@ export function systemNameMap({
   return new Map(groups.map((group) => [group.systemId, group.systemName]));
 }
 
-const TASK_KIND_LABEL: Readonly<Record<string, string>> = {
-  follow_up: "Your follow-up",
-  on_call: "Your on-call",
-  maintenance_soon: "Maintenance soon",
-  maintenance_upcoming: "Upcoming maintenance",
-  incident_needs_update: "Incident needs an update",
-  automation_failed: "Automation failed",
-};
-
-/** The visible call to action of a task that links somewhere. */
-const TASK_ACTION_LABEL: Readonly<Record<string, string>> = {
-  follow_up: "Open system",
-  on_call: "Open system",
-  maintenance_soon: "Open maintenance",
-  maintenance_upcoming: "Open maintenance",
-  incident_needs_update: "Post an update",
-  automation_failed: "Open the failed run",
-};
+/** The words of one task kind, as the contributing source declared them. */
+type TaskWords = Pick<TriageTask, "kindLabel" | "actionLabel">;
 
 /**
  * What a linked task card says it opens ("Open the failed run"), so the card
  * reads as a way to fix the thing, not a dead box (UX critic M11). Pure.
  */
-export function taskActionText({ kind }: { kind: string }): string {
-  return TASK_ACTION_LABEL[kind] ?? "Open";
+export function taskActionText({ task }: { task: Pick<TaskWords, "actionLabel"> }): string {
+  return task.actionLabel ?? "Open";
 }
 
 /**
@@ -219,52 +182,40 @@ export function taskGridColumns({ count }: { count: number }): string {
   return "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3";
 }
 
-/** Strip order: follow-ups, then upcoming maintenance, then on-call, then the rest. */
-const TASK_KIND_ORDER: Readonly<Record<string, number>> = {
-  follow_up: 0,
-  maintenance_soon: 1,
-  maintenance_upcoming: 2,
-  on_call: 3,
-};
-
 /**
- * The strip's order (stable within a kind, so the backend's soonest-first
- * order is kept): follow-ups, upcoming maintenance, on-call, then the rest.
+ * The strip's order (stable within a rank, so the backend's soonest-first
+ * order is kept): by the `rank` each task kind declared, lower first.
  */
-export function orderTasks<T extends Pick<TriageTask, "kind">>({
+export function orderTasks<T extends Pick<TriageTask, "rank">>({
   tasks,
 }: {
   tasks: readonly T[];
 }): T[] {
-  const rank = (task: T) => TASK_KIND_ORDER[task.kind] ?? 4;
-  return tasks.toSorted((a, b) => rank(a) - rank(b));
+  return tasks.toSorted((a, b) => a.rank - b.rank);
 }
 
-/** "Maintenance in 2 h" / "Incident needs an update" / a humanized kind. */
+/**
+ * "Maintenance in 2 h" for a task whose kind declares a due noun and that has
+ * a due time; otherwise the kind's own label ("Incident needs an update").
+ */
 export function taskKindText({
   task,
   now,
 }: {
-  task: Pick<TriageTask, "kind" | "dueAt">;
+  task: Pick<TriageTask, "kindLabel" | "dueAt" | "dueNoun">;
   now: Date;
 }): string {
-  if (
-    (task.kind === "maintenance_soon" || task.kind === "maintenance_upcoming") &&
-    task.dueAt
-  ) {
+  if (task.dueNoun && task.dueAt) {
     const due = Date.parse(task.dueAt);
     if (!Number.isNaN(due)) {
       const ms = due - now.getTime();
-      if (ms <= 0) return "Maintenance starting now";
-      if (ms < HOUR_MS) return `Maintenance in ${Math.max(1, Math.round(ms / MINUTE_MS))} min`;
-      if (ms < 48 * HOUR_MS) return `Maintenance in ${Math.round(ms / HOUR_MS)} h`;
-      return `Maintenance in ${Math.round(ms / (24 * HOUR_MS))} d`;
+      if (ms <= 0) return `${task.dueNoun} starting now`;
+      if (ms < HOUR_MS) return `${task.dueNoun} in ${Math.max(1, Math.round(ms / MINUTE_MS))} min`;
+      if (ms < 48 * HOUR_MS) return `${task.dueNoun} in ${Math.round(ms / HOUR_MS)} h`;
+      return `${task.dueNoun} in ${Math.round(ms / (24 * HOUR_MS))} d`;
     }
   }
-  const known = TASK_KIND_LABEL[task.kind];
-  if (known) return known;
-  const words = task.kind.replaceAll("_", " ").trim();
-  return words.length === 0 ? "Task" : words[0].toUpperCase() + words.slice(1);
+  return task.kindLabel;
 }
 
 /** Moved to `@checkstack/triage-common` so other surfaces share it. */

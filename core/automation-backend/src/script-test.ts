@@ -16,12 +16,8 @@
  * The module is deliberately pure (no DB, no oRPC) and takes injectable
  * runners so it can be unit-tested without spawning a real subprocess.
  */
-import {
-  defaultEsmScriptRunner,
-  defaultShellScriptRunner,
-  type EsmScriptRunner,
-  type ShellScriptRunner,
-} from "@checkstack/backend-api";
+
+import { defaultEsmScriptRunner, defaultShellScriptRunner, type EsmScriptRunner, type ShellScriptRunner } from "@checkstack/backend-api/sandbox";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   maskScriptRunOutput,

@@ -1,4 +1,7 @@
-import type { ConfigRegistryValidator } from "@checkstack/backend-api";
+import {
+  versionedConfigOf,
+  type ConfigRegistryValidator,
+} from "@checkstack/backend-api";
 import { telemetrySourceTypeRegistry } from "@checkstack/telemetry-common";
 import type { z } from "zod";
 
@@ -30,6 +33,8 @@ export function createTelemetryConfigValidator({
       const schema: z.ZodType | undefined = sourceRegistry.get(typeId)?.config?.schema;
       return schema;
     },
+    configOf: ({ typeId }) =>
+      versionedConfigOf({ config: sourceRegistry.get(typeId)?.config }),
     typeIds: () => sourceRegistry.list().map((type) => type.qualifiedId),
     typeOfObject: ({ objectId }) => sourceTypeOf(objectId),
   };

@@ -6,10 +6,8 @@ import {
   createMockRpcContext,
   createMockSignalService,
 } from "@checkstack/test-utils-backend";
-import {
-  CHECKSTACK_API_VERSION,
-  type ReconcileContext,
-} from "@checkstack/gitops-common";
+import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
+import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import {
   AutomationDefinitionSchema,
   type AutomationDefinition,
@@ -17,7 +15,7 @@ import {
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 
 import { createActionRegistry } from "./action-registry";
-import { defineAction } from "./action-types";
+import { defineAction } from "@checkstack/automation-backend-api";
 import { createArtifactTypeRegistry } from "./artifact-type-registry";
 import { createTriggerRegistry } from "./trigger-registry";
 import { createAutomationTemplateRegistry } from "./template-registry";

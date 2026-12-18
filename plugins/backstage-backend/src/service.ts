@@ -1,5 +1,8 @@
 import type { EntityLink } from "@checkstack/embed-common";
-import type { EntityLinkResolution } from "@checkstack/embed-backend";
+import type {
+  EntityLinkResolution,
+  EntitySubject,
+} from "@checkstack/embed-backend-api";
 import {
   backstageSourceRef,
   describeLinkSource,
@@ -80,10 +83,9 @@ export function suggestFor({
  * Build the provider's answer for a set of host entity refs:
  * - `links`: the readable annotation links (never an ignored one) plus the
  *   suggestions, with provenance;
- * - `boundSystemIds`: every system the refs link to (annotation or ignored),
- *   before readability filtering, so `decideWidgetDataAccess` can tell
- *   "not-linked" from "no-readable-system";
- * - `readableSystemIds`: the readable subset.
+ * - `subjects`: every system the refs link to (annotation or ignored) flagged
+ *   `bound`, and `readable` for the readable subset, so
+ *   `decideWidgetDataAccess` can tell "not-linked" from "no-readable-system".
  */
 export function buildEntityLinkResolution({
   entityRefs,
@@ -156,9 +158,43 @@ export function buildEntityLinkResolution({
 
   return {
     links,
-    boundSystemIds: [...new Set(boundSystemIds)],
-    readableSystemIds: [...new Set(readableSystemIds)],
+    subjects: toSystemSubjects({
+      boundSystemIds,
+      readableSystemIds,
+      systemNames: Object.fromEntries(readable),
+    }),
   };
+}
+
+/** The qualified catalog resource type of a system. */
+export const SYSTEM_SUBJECT_TYPE = "catalog.system";
+
+/**
+ * Turn the bound / readable id split into the provider's `subjects`: one entry
+ * per id, flagged `bound` and `readable`, named when readable and a name is known.
+ */
+export function toSystemSubjects({
+  boundSystemIds,
+  readableSystemIds,
+  systemNames,
+}: {
+  boundSystemIds: readonly string[];
+  readableSystemIds: readonly string[];
+  systemNames?: Readonly<Record<string, string>>;
+}): EntitySubject[] {
+  const bound = new Set(boundSystemIds);
+  const readable = new Set(readableSystemIds);
+  const ids = [...new Set([...readableSystemIds, ...boundSystemIds])];
+  return ids.map((id) => {
+    const name = systemNames?.[id];
+    return {
+      type: SYSTEM_SUBJECT_TYPE,
+      id,
+      bound: bound.has(id),
+      readable: readable.has(id),
+      ...(readable.has(id) && name !== undefined ? { name } : {}),
+    };
+  });
 }
 
 /** A stored row as the review view shows it. */

@@ -32,8 +32,11 @@ describe("toJsonSchema x-* metadata", () => {
 
   test("propagates x-secret-env onto a record field via withConfigMeta", () => {
     const schema = z.object({
-      secretEnv: withConfigMeta(z.record(z.string(), z.string()), {
-        "x-secret-env": true,
+      secretEnv: withConfigMeta({
+        schema: z.record(z.string(), z.string()),
+        meta: {
+          "x-secret-env": true,
+        },
       }),
     });
     const json = toJsonSchema(schema) as {
@@ -136,10 +139,10 @@ describe("toJsonSchema through .prefault()", () => {
   // survive the wrapper; they were silently dropped before.
   test("keeps the wrapped field's and its nested fields' hints", () => {
     const inner = z.object({
-      timeoutMs: withConfigMeta(z.number(), { "x-duration": { storedAs: "ms" } }).default(1000),
+      timeoutMs: withConfigMeta({ schema: z.number(), meta: { "x-duration": { storedAs: "ms" } } }).default(1000),
     });
     const schema = z.object({
-      policy: withConfigMeta(inner.clone(), { "x-field-kind": "demo.policy" }).prefault({}),
+      policy: withConfigMeta({ schema: inner.clone(), meta: { "x-field-kind": "demo.policy" } }).prefault({}),
     });
     const json = toJsonSchema(schema) as {
       properties: Record<string, { "x-field-kind"?: string; properties: Record<string, Record<string, unknown>> }>;

@@ -404,8 +404,8 @@ describe("RequestCollector", () => {
       ];
 
       // Merge runs incrementally
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({ existing: undefined, run: runs[0] });
+      aggregated = collector.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.avgResponseTimeMs.avg).toBe(75);
       expect(aggregated.successRate.rate).toBe(100);
@@ -447,8 +447,8 @@ describe("RequestCollector", () => {
       ];
 
       // Merge runs incrementally
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({ existing: undefined, run: runs[0] });
+      aggregated = collector.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.successRate.rate).toBe(50);
     });

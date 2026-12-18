@@ -2,14 +2,14 @@ import { describe, it, expect, beforeEach } from "bun:test";
 import { z } from "zod";
 import { defineHook, Versioned } from "@checkstack/backend-api";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
-import type { SpecSchemaDocumentationProvider } from "@checkstack/gitops-common";
+import { type SpecSchemaDocumentationProvider } from "@checkstack/gitops-backend-api";
 import { createTriggerRegistry } from "./trigger-registry";
 import { createActionRegistry } from "./action-registry";
 import {
   buildAutomationSpecSchemaDocumentation,
   registerAutomationGitOpsDocumentation,
 } from "./gitops-docs";
-import { defineAction, defineTrigger } from "./action-types";
+import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
 
 const testPlugin = { pluginId: "test-plugin" } as const;
 

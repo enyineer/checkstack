@@ -1,4 +1,4 @@
-import { EMAIL_COLORS } from "@checkstack/backend-api";
+import { EMAIL_COLORS } from "./email-layout";
 
 /** Default CTA colour for SMTP emails: Porcelain ink (one filled ink button). */
 export const DEFAULT_PRIMARY_COLOR: string = EMAIL_COLORS.ink;

@@ -10,6 +10,10 @@ import type { ServiceRef } from "./service-ref";
  */
 export interface ExtensionPoint<T> {
   id: string;
+  /** One sentence on what contributing to this point does (listings, AI, docs). */
+  description?: string;
+  /** The platform release that introduced the point (`"1.0.0"`). */
+  since?: string;
   /**
    * Set by {@link createSingleOwnerExtensionPoint}: exactly ONE plugin may
    * register (a slot such as "the storage backend"); a second contributor
@@ -34,14 +38,22 @@ export interface ExtensionPoint<T> {
  */
 export type ExtensionPointFactory<T> = (args: { plugin: PluginMetadata }) => T;
 
+/** What `createExtensionPoint` takes beyond the handle type. */
+export interface ExtensionPointOptions {
+  /** The point's id, qualified by the owning plugin (`"gitops.providerType"`). */
+  id: string;
+  description?: string;
+  since?: string;
+  initBeforeConsumersOf?: ServiceRef<unknown>[];
+}
+
 /**
  * Creates a reference to an extension point.
  */
 export function createExtensionPoint<T>(
-  id: string,
-  options?: { initBeforeConsumersOf?: ServiceRef<unknown>[] },
+  options: ExtensionPointOptions,
 ): ExtensionPoint<T> {
-  return { id, ...options } as ExtensionPoint<T>;
+  return { ...options } as ExtensionPoint<T>;
 }
 
 /**
@@ -52,9 +64,9 @@ export function createExtensionPoint<T>(
  * that many plugins add to.
  */
 export function createSingleOwnerExtensionPoint<T>(
-  id: string,
+  options: Omit<ExtensionPointOptions, "initBeforeConsumersOf">,
 ): ExtensionPoint<T> {
-  return { id, singleContributor: true } as ExtensionPoint<T>;
+  return { ...options, singleContributor: true } as ExtensionPoint<T>;
 }
 
 /** What one plugin contributed to an extension point, as listed by the host. */
@@ -68,6 +80,8 @@ export interface ExtensionPointContribution {
 /** One extension point and everything registered on it on this instance. */
 export interface ExtensionPointListing {
   id: string;
+  description?: string;
+  since?: string;
   /** The plugin that offers it (`undefined` while nobody has registered it). */
   owner?: string;
   singleContributor: boolean;

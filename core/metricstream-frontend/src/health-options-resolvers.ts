@@ -1,4 +1,8 @@
-import type { OptionsResolver, ResolverOption } from "@checkstack/ui";
+import {
+  normalizeOptionsResult,
+  type OptionsResolver,
+  type ResolverOption,
+} from "@checkstack/ui";
 import { countLabel } from "@checkstack/common";
 import {
   defineOptionsResolverExtension,
@@ -198,7 +202,9 @@ export function metricstreamOptionsResolverExtensions(): OptionsResolverMetadata
       resolver: ref,
       resolve: async ({ formValues, hostValues, rpcApi }) => {
         const resolve = buildMetricstreamOptionsResolvers({ rpcApi, strategyConfig: hostValues })[ref.id];
-        return resolve ? resolve({ ...formValues }) : [];
+        return resolve
+          ? normalizeOptionsResult({ result: await resolve({ ...formValues }) })
+          : { items: [] };
       },
     }),
   );

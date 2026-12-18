@@ -2,6 +2,7 @@ import React from "react";
 import {
   createFrontendPlugin,
   extensionScope,
+  AppBannerSlot,
   HomeSectionSlot,
   type HomeSectionContext,
 } from "@checkstack/frontend-api";
@@ -17,6 +18,7 @@ import { defineStatusWidgetRenderer } from "@checkstack/status-page-common";
 import { resolveRoute } from "@checkstack/common";
 import { Megaphone } from "lucide-react";
 import { DashboardAnnouncements } from "./components/DashboardAnnouncements";
+import { AnnouncementBanner } from "./components/AnnouncementBanner";
 import { StatusAnnouncementsWidget } from "./components/StatusAnnouncementsWidget";
 
 const ext = extensionScope(pluginMetadata);
@@ -25,8 +27,8 @@ const ext = extensionScope(pluginMetadata);
  * Home's lower-band "Announcements": dashboard-only announcements (the banner
  * above shows the rest). One line while Home is red.
  */
-const HomeAnnouncements: React.FC<HomeSectionContext> = ({ collapsed, expand }) => (
-  <DashboardAnnouncements skipShownAsBanner collapsed={collapsed} onExpand={expand} />
+const HomeAnnouncements: React.FC<HomeSectionContext> = ({ collapsed, setCollapsed }) => (
+  <DashboardAnnouncements skipShownAsBanner collapsed={collapsed} onCollapsedChange={setCollapsed} />
 );
 
 export default createFrontendPlugin({
@@ -55,6 +57,13 @@ export default createFrontendPlugin({
     ],
   },
   extensions: [
+    // The banner above the app chrome ("banner" and "both" announcements); the
+    // shell mounts it through `AppBannerSlot` and imports no plugin.
+    ext.slot(AppBannerSlot, {
+      id: "banner",
+      reads: [announcementContract.getActiveAnnouncements],
+      component: AnnouncementBanner,
+    }),
     // "Dashboard" announcements show as cards in Home's lower band (the
     // "both" ones already show in the banner on every page). They fold to one
     // line while Home is red. The same cards stay available as a widget for
@@ -72,7 +81,7 @@ export default createFrontendPlugin({
     }),
     ext.dashboardWidget({
       id: "dashboard.cards",
-      priority: 5,
+      order: 5,
       title: "Announcements",
       description: "Active announcements for your organization",
       icon: Megaphone,
@@ -83,7 +92,7 @@ export default createFrontendPlugin({
     // Status-page "Announcements" widget renderer. The backend contributes the
     // widget TYPE + resolver; this draws the resolved public DTO.
     defineStatusWidgetRenderer({
-      pluginMetadata,
+      scope: ext,
       id: ANNOUNCEMENTS_WIDGET_ID,
       dtoSchema: AnnouncementsWidgetDtoSchema,
       component: StatusAnnouncementsWidget,
@@ -95,6 +104,3 @@ export default createFrontendPlugin({
     }),
   ],
 });
-
-// Re-export components for direct use in App.tsx
-export { AnnouncementBanner } from "./components/AnnouncementBanner";

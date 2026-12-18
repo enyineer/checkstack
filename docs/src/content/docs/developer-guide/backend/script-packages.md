@@ -8,9 +8,7 @@ Script packages let an admin curate a global, pinned allowlist of npm packages t
 ## Packages
 
 - `@checkstack/script-packages-common` - schemas, oRPC contract, the `script-packages.manage` / `script-packages.read` access rules, the `script-packages.changed` hook id/payload, and the `script-packages.changed` / `script-packages.audit-completed` frontend signals.
-- `@checkstack/script-packages-backend` - data model, install/resolve service, elected installer, blob-store extension point, and the per-host reconciler.
-- `@checkstack/script-packages-store-postgres` - default blob store (zero extra infra).
-- `@checkstack/script-packages-store-s3` - S3-compatible blob store (preferred when configured).
+- `@checkstack/script-packages-backend` - data model, install/resolve service, elected installer, the integrity-to-archive index, and the per-host reconciler. Archives live in the [storage platform](/checkstack/developer-guide/backend/storage/).
 - `@checkstack/script-packages-frontend` - the admin Settings page and the `useScriptPackageTypeAcquisition()` editor hook.
 
 ## Allowlist and resolution
@@ -24,8 +22,8 @@ const result = await performInstall({
   packages: [{ name: "lodash", version: "4.17.21", enabled: true }],
   ignoreScripts: true, // default-ON RCE mitigation
   resolver,
-  blobStore,
-  blobIndex,
+  blobStore, // BlobPublisher: find(integrity) / put(sha256, bytes) over the storage platform
+  blobIndex, // records integrity -> sha256
 });
 // result.lockfileHash is the durable desired state every host reconciles to.
 ```
@@ -35,7 +33,7 @@ const result = await performInstall({
 
 ## Distribution and reconciliation
 
-The unit of distribution is the per-package content-addressed blob (a gzip tar of the Bun cache entry, keyed by integrity). A host reconciles by diffing the desired manifest against its local cache, pulling only the missing blobs, then running `bun install --offline` to materialize `node_modules` into a versioned `trees/<lockfileHash>/` dir and atomically flipping the `current` symlink.
+The unit of distribution is the per-package archive (a gzip tar of the Bun cache entry). It is stored in the storage platform under its SHA-256, and the `script_package_blob` table maps the package `integrity` to that SHA-256. A host reconciles by diffing the desired manifest against its local cache, pulling only the missing blobs, then running `bun install --offline` to materialize `node_modules` into a versioned `trees/<lockfileHash>/` dir and atomically flipping the `current` symlink.
 
 ```ts
 import { reconcileToHash } from "@checkstack/script-packages-backend";
@@ -55,6 +53,8 @@ The SRI `integrity` key hashes the upstream npm tarball, not the distributed blo
 The shared ESM runner gained an optional `resolutionRoot`:
 
 ```ts
+import { defaultEsmScriptRunner } from "@checkstack/backend-api/sandbox";
+
 await defaultEsmScriptRunner.run({
   script,
   context,
@@ -101,110 +101,50 @@ The contract lives in `@checkstack/satellite-common`'s protocol. Script-package 
 
 Graceful degradation: a satellite that can't reconcile (a blob fetch fails) records an `error` sync state and does not materialize a tree, so any package import fails clearly rather than hitting the registry or resolving a stale tree. Bun auto-install stays disabled (`bunfig.toml [install] auto = "disable"`) on every materialized tree.
 
-## Storage backends
+## Storage
 
-Blob persistence is an extension point. Two stores ship as plugins; the active backend is selected in `script_package_storage_config` (admin UI). Because blobs are content-addressed, the integrity hash is the stable identity across backends.
-
-- Postgres (default): blobs stored base64-encoded; no extra infrastructure.
-- S3: configured via env: `CHECKSTACK_SCRIPT_PACKAGES_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_FORCE_PATH_STYLE`. Credentials never touch the database.
-
-### Contributing a blob store (`blobStoreExtensionPoint`)
-
-A third backend (GCS, Azure Blob, a local volume) is a plugin that implements the `BlobStore` interface and registers it with `blobStoreExtensionPoint` from `@checkstack/script-packages-backend`. Reach for it when the shared Postgres or S3 stores do not fit your infrastructure; otherwise pick one of the two built-ins in the admin UI. The platform owns the contract; your plugin only imports `script-packages-backend` and contributes the implementation.
+Package archives are objects of the storage platform's `script-packages` namespace (size class `small`), so the adapter (Postgres by default, S3-compatible storage or a local folder when an administrator chooses) is configured in **Settings > Platform > Storage**, not here. See the [storage platform](/checkstack/developer-guide/backend/storage/) for the contract, moves between adapters and clean-up.
 
 ```ts
-export interface BlobStore {
-  /** Stable backend id recorded in `script_package_blob.backend`. */
-  readonly id: string;
-  put(input: { integrity: string; bytes: Uint8Array }): Promise<void>;
-  get(input: { integrity: string }): Promise<Uint8Array | undefined>;
-  has(input: { integrity: string }): Promise<boolean>;
-  delete(input: { integrity: string }): Promise<void>;
-  list(): Promise<string[]>;
-}
+import { storageServiceRef } from "@checkstack/storage-backend-api";
 
-export interface BlobStoreExtensionPoint {
-  register(store: BlobStore, metadata: PluginMetadata): void;
-}
-```
-
-Register the store in `init()`. Registration is buffered, so load order does not matter, and the registered `id` appears in the admin storage selector (`listStorageBackends`).
-
-```ts
-import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
-import { blobStoreExtensionPoint } from "@checkstack/script-packages-backend";
-import { pluginMetadata } from "./plugin-metadata";
-
-export default createBackendPlugin({
-  metadata: pluginMetadata,
-  register(env) {
-    env.registerInit({
-      deps: { logger: coreServices.logger },
-      init: async ({ logger }) => {
-        env
-          .getExtensionPoint(blobStoreExtensionPoint)
-          .register(createGcsBlobStore());
-        logger.debug("Registered the GCS script-package blob store.");
-      },
-    });
-  },
+storage.registerNamespace({
+  id: "script-packages",
+  sizeClass: "small",
+  description: "Package archives that scripts import (one per package version).",
+  // The archives of the current install and the previous N installs.
+  listReferenced: async () => archives.referencedSha256({ manifests: retainedManifests }),
 });
 ```
 
-Implementations MUST be content-addressed and idempotent: `put` of an integrity that already exists is a no-op (or an overwrite with identical bytes), and `delete` of a missing blob succeeds. `get` returns `undefined` rather than throwing when the blob is absent, because reads fall back across backends during a migration. Keep credentials in env or the secrets backend, never in the database. The reference implementations are `core/script-packages-store-postgres` and `core/script-packages-store-s3`.
+How the pieces fit:
 
-### Migrating between backends
+- **Publish.** The installer builds the archive in memory (packages are small by design; the size cap blocks above 300 MB in total), hashes it and calls `storage.put` with the SHA-256 it computed. The platform verifies the bytes while writing.
+- **Reuse, never overwrite.** The archive is not byte-deterministic (tar embeds mtimes). When the storage already holds an archive for an `integrity`, the installer stamps THAT archive's SHA-256 in the manifest and publishes nothing, so every host's integrity check agrees with the stored bytes.
+- **Fetch.** `fetchBlob({ integrity })` resolves integrity to SHA-256 through the index and reads the archive with `storage.getBytes`. A missing archive throws `BlobUnavailableError`; like a hash mismatch it triggers the reconcile self-heal, which re-installs once to republish what is missing.
+- **Satellites.** They still pull through the authenticated `downloadBlob` RPC (and the WS channel), which reads through the storage platform, so a satellite never needs storage credentials.
 
-`migrateStorage({ target })` copies every blob from the active backend to the target, then atomically flips the active backend. It runs in the background; the admin UI polls `getStorageMigrationState` for progress (`migratedCount`, status, error).
+### Importing archives stored before the storage platform
+
+Earlier releases kept archives in their own stores: Postgres (`script_package_blob_data`, base64 text) or S3 (`CHECKSTACK_SCRIPT_PACKAGES_S3_*`). The schema migration keeps every `script_package_blob` row, drops its NOT NULL on `backend` (now `legacyBackend`) and adds a nullable `sha256`. At startup, one pod (elected with the installer lock) runs `importLegacyBlobs`: for each row without a SHA-256 it reads the bytes from the old store, stores them in the platform namespace, verifies them with `storage.has`, then records the SHA-256 and clears `legacyBackend`. Nothing is deleted from the old stores. A row whose bytes cannot be read is left for the reconcile self-heal (a re-install republishes it).
 
 ```ts
-import { runStorageMigration } from "@checkstack/script-packages-backend";
-
-// Copies each blob, verifies the copy, flips the active backend.
-await runStorageMigration({ blobIndex, storage, getStore, activeBackend, target });
+await importLegacyBlobs({
+  rows: await blobIndex.listLegacy(),
+  readers: { postgres: createLegacyPostgresReader({ db }), s3: createLegacyS3Reader() },
+  storage,
+  markImported: (args) => blobIndex.markImported(args),
+  logger,
+});
 ```
-
-Properties:
-
-- **Verified copies.** Each blob is read back from the target and compared byte-for-byte against the source (a SHA-256 of the copy vs the source). A mismatch aborts the migration cleanly - the active backend is left untouched and the status becomes `error`. (The SRI `integrity` key hashes the npm tarball, not our archive bytes, so verification checks the copy is faithful rather than re-deriving the SRI.)
-- **Resumable.** The per-blob `backend` column is flipped only after a verified copy, so a crash leaves a well-defined partial state. A re-run derives its work set from the index (blobs not yet on the target) and skips ones already migrated. A migration that crashed mid-flight (status stuck at `migrating`) is automatically relaunched on startup under the installer advisory lock, so it can't permanently wedge installs.
-- **No downtime.** During migration the active backend is still the source and reads fall back across both backends (the blob-store registry's `readWithFallback`), so script execution never breaks.
-- **Atomic flip.** The active backend changes in a single update at the end, so a reader never sees "completed but old backend".
-- **Mutually exclusive with installs.** Migration and `installNow` share the installer advisory lock; `installNow` is refused while a migration is in flight and vice-versa.
-- **Optional source GC.** With `gcSource`, each blob is deleted from the source after its verified copy.
 
 ## Garbage collection
 
-Two things accumulate as the allowlist changes over time and are reclaimed by GC: content-addressed blobs in the shared store (Postgres / S3) and per-host materialized `trees/<lockfileHash>/` dirs on every host's local disk.
+Two things accumulate as the allowlist changes over time: archives in the shared storage and per-host materialized `trees/<lockfileHash>/` dirs on each host's disk.
 
-### Blob GC (shared storage)
+### Archive clean-up (shared storage)
 
-`gcBlobs` prunes blobs no longer referenced by any **retained** lockfile manifest. It runs automatically on a daily schedule (`queueManager.scheduleRecurring`) and is also admin-triggerable via the `gcBlobs` RPC (manage-gated); both return a `BlobGcSummary` (`candidates`, `deleted`, `keptWithinGrace`, `bytesReclaimed`). The settings UI surfaces last-run and total-reclaimed figures.
-
-```ts
-import { createBlobGcTrigger } from "@checkstack/script-packages-backend";
-
-const triggerBlobGc = createBlobGcTrigger({
-  installerLock,
-  blobStores,
-  loadCurrent,
-  recentHistory,
-  pruneHistory,
-  listBlobs,
-  removeBlobRow,
-  isBusy,
-  recordRun,
-  // retainPrevious defaults to 1, graceMs to 24h
-});
-const summary = await triggerBlobGc();
-```
-
-Safety guards (every deletion is provably safe; when in doubt, retain):
-
-- **Retained set.** The current desired `lockfileHash`'s manifest PLUS the previous `N` hashes' manifests (`DEFAULT_BLOB_GC_RETAIN_PREVIOUS`, default `1`, for rollback / in-flight reconciles toward a just-superseded hash). The installer records each successful manifest in `script_package_lockfile_history` so this set is computable. A blob whose integrity is not in the union of those manifests is a candidate. The live install-state manifest is also unioned in, in case history hasn't caught up.
-- **Grace window.** A candidate is deleted only when it is older than `DEFAULT_BLOB_GC_GRACE_MS` (default 24h, keyed on `script_package_blob.created_at`), so a pod / satellite mid-reconcile toward a just-superseded hash can still pull a blob that was just dropped from the retained set.
-- **Mutual exclusion.** The trigger holds the installer-election advisory lock for the whole pass, so GC is mutually exclusive with `installNow` and `migrateStorage` (which contend for the same lock). On top of the lock, the pass re-checks an `isBusy()` guard (install or migration in flight) before deleting.
-- **Per-backend routing.** Each blob's bytes are deleted from the backend recorded in its index row, then the index row is removed. A single failed delete is logged and skipped (retained for the next pass), never aborting the whole pass.
+The storage platform cleans the `script-packages` namespace daily (and on demand from the Storage page) using `listReferenced`: the archives referenced by the current manifest plus the previous `N` manifests (`DEFAULT_BLOB_GC_RETAIN_PREVIOUS`, default `1`, for rollback and in-flight reconciles toward a just-superseded hash), read from the install state and `script_package_lockfile_history` (pruned to that window after each install). An unreferenced archive is deleted only past the namespace's 24-hour grace period. If `listReferenced` throws, nothing is deleted.
 
 ### Tree GC (host-local disk)
 
@@ -255,7 +195,7 @@ The kind is gated on `script-packages.manage` with `defaultFollowers: "gate-rule
 
 ### Scheduling + election
 
-The pass mirrors the blob-GC job: a daily recurring queue job (`script-packages-audit`, `intervalSeconds: 24*60*60`) wrapped in `createAuditRunner`, which takes `installerLock.tryInstallerLock()` for single-pod election and mutual exclusion with installs / migrations / blob-GC. If the lock is held it refuses cleanly (`ran: false` + `reason`) and retries on the next tick. An admin-configurable interval is an explicit follow-up.
+The pass is a daily recurring queue job (`script-packages-audit`, `intervalSeconds: 24*60*60`) wrapped in `createAuditRunner`, which takes `installerLock.tryInstallerLock()` for single-pod election and mutual exclusion with installs. If the lock is held it refuses cleanly (`ran: false` + `reason`) and retries on the next tick. An admin-configurable interval is an explicit follow-up.
 
 ```ts
 import { createAuditRunner } from "@checkstack/script-packages-backend";

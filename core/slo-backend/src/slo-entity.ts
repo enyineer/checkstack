@@ -26,15 +26,8 @@
  */
 import { entityKind } from "@checkstack/common";
 import { z } from "zod";
-import type {
-  EntityHandle,
-  EntityMutationOpts,
-  EntityRead,
-} from "@checkstack/automation-backend";
-import {
-  defineEntityType,
-  withEntityWrite,
-} from "@checkstack/automation-backend";
+import type { EntityHandle, EntityMutationOpts, EntityRead } from "@checkstack/automation-backend-api";
+import { defineEntityType, withEntityWrite } from "@checkstack/automation-backend-api";
 
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";

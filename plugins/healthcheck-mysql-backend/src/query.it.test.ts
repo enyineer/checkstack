@@ -27,7 +27,7 @@ async function run({
   query: string;
   config?: Record<string, unknown>;
 }) {
-  const connected = await new MysqlHealthCheckStrategy().createClient({ ...baseConfig, ...config });
+  const connected = await new MysqlHealthCheckStrategy().createClient({ config: { ...baseConfig, ...config } });
   try {
     return await new QueryCollector().execute({
       config: { query },

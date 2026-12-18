@@ -3,10 +3,6 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "HealthCheckDiagramSlot": "const",
-      "HealthCheckDiagramSlotContext": "interface",
-      "TypedAggregatedBucket": "type",
-      "createDiagramExtensionFactory": "function",
       "default": "const",
       "useHealthCheckData": "function"
     }

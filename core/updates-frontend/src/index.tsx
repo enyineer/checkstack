@@ -33,7 +33,7 @@ export const updatesPlugin = createFrontendPlugin({
     // read the status. Renders nothing when there is no newer release.
     ext.slot(AboutSectionsSlot, {
       id: "about.update-available",
-      metadata: { priority: 95 },
+      metadata: { order: 95 },
       component: AboutUpdateAvailable,
       reads: [updatesContract.getStatus],
     }),

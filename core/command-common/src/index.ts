@@ -4,6 +4,7 @@ import { commandContract } from "./rpc-contract";
 
 export { pluginMetadata } from "./plugin-metadata";
 export * from "./rpc-contract";
+export { commandMessages, COMMAND_CATEGORY } from "./messages";
 
 /**
  * Client definition for type-safe forPlugin usage.

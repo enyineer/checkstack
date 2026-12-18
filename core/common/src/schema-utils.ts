@@ -7,6 +7,7 @@ const FIELD_HINT_KEYS = [
   "x-advanced",
   "x-order",
   "x-placeholder",
+  "x-messages",
   "x-width",
   "x-enum-labels",
   "x-enum-style",

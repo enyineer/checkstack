@@ -159,18 +159,59 @@ const JenkinsService = Endpoint.extend({
   offlineNode: z.string(),
 });
 
+const AsteriskUser = z.object({ username: z.string(), password: z.string().optional() });
+
+const AsteriskService = Endpoint.extend({
+  /** ARI (HTTP) port: used to download recordings and list active channels. */
+  ariPort: Port,
+  ariUrl: z.string(),
+  ariUser: z.string(),
+  ariPassword: z.string(),
+  /** RTP range published 1:1 by the compose file. */
+  rtpPortMin: Port,
+  rtpPortMax: Port,
+  /** `alice`: digest auth. `bob`: no auth. `carol`: SIP INFO DTMF. */
+  users: z.object({ alice: AsteriskUser, bob: AsteriskUser, carol: AsteriskUser }),
+});
+
+const GoAlertService = Endpoint.extend({
+  url: z.string(),
+  /** Admin with password sign-in (created by the compose bootstrap). */
+  adminUser: z.string(),
+  adminPassword: z.string(),
+});
+
+/** A forward HTTP proxy (squid) that reaches the host as `it-host.test`. */
+const ProxyService = Endpoint.extend({
+  /** `http://host:port` */
+  url: z.string(),
+});
+
+const MinioService = Endpoint.extend({
+  /** `http://host:port` - the S3 API endpoint. */
+  url: z.string(),
+  region: z.string(),
+  bucket: z.string(),
+  accessKeyId: z.string(),
+  secretAccessKey: z.string(),
+});
+
 export const ItServicesSchema = z.object({
   mysql: MysqlService,
   postgres: PostgresService,
   redis: RedisService,
   ssh: SshService,
   dns: DnsService,
+  proxy: ProxyService,
   snmp: SnmpService,
   mailpit: MailpitService,
   gotify: GotifyService,
   ldap: LdapService,
   keycloak: KeycloakService,
   jenkins: JenkinsService,
+  goalert: GoAlertService,
+  asterisk: AsteriskService,
+  minio: MinioService,
 });
 
 export type ItServices = z.infer<typeof ItServicesSchema>;
@@ -183,12 +224,16 @@ export const IT_SERVICE_NAMES: readonly ItServiceName[] = [
   "redis",
   "ssh",
   "dns",
+  "proxy",
   "snmp",
   "mailpit",
   "gotify",
   "ldap",
   "keycloak",
   "jenkins",
+  "goalert",
+  "asterisk",
+  "minio",
 ];
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -218,11 +263,16 @@ export function loadItServices({ env }: { env: Env }): ItServices {
   const redis = endpoint({ service: "REDIS", port: 25_379 });
   const ssh = endpoint({ service: "SSH", port: 25_022 });
   const dns = endpoint({ service: "DNS", port: 25_053 });
+  const proxy = endpoint({ service: "PROXY", port: 25_128 });
   const snmp = endpoint({ service: "SNMP", port: 25_161 });
   const gotify = endpoint({ service: "GOTIFY", port: 25_080 });
   const ldap = endpoint({ service: "LDAP", port: 25_389 });
   const keycloak = endpoint({ service: "KEYCLOAK", port: 25_081 });
   const jenkins = endpoint({ service: "JENKINS", port: 25_082 });
+  const goalert = endpoint({ service: "GOALERT", port: 25_083 });
+  const asterisk = endpoint({ service: "ASTERISK", port: 25_060 });
+  const minio = endpoint({ service: "MINIO", port: 25_900 });
+  const asteriskAriPort = envNumber({ env, name: "CHECKSTACK_IT_ASTERISK_ARI_PORT", fallback: 25_088 });
   const mailpitBase = endpoint({ service: "MAILPIT", port: 25_025 });
   const mailpitApiPort = envNumber({ env, name: "CHECKSTACK_IT_MAILPIT_API_PORT", fallback: 25_026 });
   const mailpitTlsSmtpPort = envNumber({ env, name: "CHECKSTACK_IT_MAILPIT_TLS_PORT", fallback: 25_027 });
@@ -369,6 +419,10 @@ export function loadItServices({ env }: { env: Env }): ItServices {
         bob: { username: "bob", password: "bob-password", email: "bob@checkstack.test" },
       },
     },
+    proxy: {
+      ...proxy,
+      url: `http://${proxy.host}:${proxy.port}`,
+    },
     jenkins: {
       ...jenkins,
       url: `http://${jenkins.host}:${jenkins.port}`,
@@ -377,6 +431,34 @@ export function loadItServices({ env }: { env: Env }): ItServices {
       password: "it-admin-password",
       freestyleJob: "it-freestyle",
       offlineNode: "it-offline-agent",
+    },
+    goalert: {
+      ...goalert,
+      url: `http://${goalert.host}:${goalert.port}`,
+      adminUser: "admin",
+      adminPassword: "it-goalert-admin-pass",
+    },
+    minio: {
+      ...minio,
+      url: `http://${minio.host}:${minio.port}`,
+      region: "us-east-1",
+      bucket: "checkstack-it",
+      accessKeyId: "it-minio-access",
+      secretAccessKey: "it-minio-secret-key",
+    },
+    asterisk: {
+      ...asterisk,
+      ariPort: asteriskAriPort,
+      ariUrl: `http://${asterisk.host}:${asteriskAriPort}`,
+      ariUser: "ituser",
+      ariPassword: "it-asterisk-pass",
+      rtpPortMin: 25_100,
+      rtpPortMax: 25_119,
+      users: {
+        alice: { username: "alice", password: "alice-pass" },
+        bob: { username: "bob" },
+        carol: { username: "carol" },
+      },
     },
   });
 }

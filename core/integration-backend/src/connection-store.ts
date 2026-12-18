@@ -258,7 +258,7 @@ export function createConnectionStore(
     connectionId: string
   ): Promise<Record<string, unknown> | undefined> {
     const provider = providerRegistry.getProvider(providerId);
-    if (!provider?.config) return undefined;
+    if (!provider) return undefined;
 
     const key = getConnectionConfigKey(providerId, connectionId);
     const config = await configService.get({ id: key, config: provider.config });
@@ -275,7 +275,7 @@ export function createConnectionStore(
     connectionId: string
   ): Promise<Record<string, unknown> | undefined> {
     const provider = providerRegistry.getProvider(providerId);
-    if (!provider?.config) return undefined;
+    if (!provider) return undefined;
 
     const key = getConnectionConfigKey(providerId, connectionId);
     const config = await configService.getRedacted({ id: key, config: provider.config });
@@ -293,8 +293,8 @@ export function createConnectionStore(
     config: Record<string, unknown>
   ): Promise<void> {
     const provider = providerRegistry.getProvider(providerId);
-    if (!provider?.config) {
-      throw new Error(`Provider ${providerId} has no connectionSchema`);
+    if (!provider) {
+      throw new Error(`Provider ${providerId} is not registered`);
     }
 
     const key = getConnectionConfigKey(providerId, connectionId);
@@ -319,7 +319,7 @@ export function createConnectionStore(
     previousConfig?: Record<string, unknown>
   ): Promise<void> {
     const provider = providerRegistry.getProvider(providerId);
-    if (credentials && provider?.config) {
+    if (credentials && provider) {
       const { config: rewritten } = await extractInlineCredentials({
         providerId,
         connectionId,
@@ -392,9 +392,9 @@ export function createConnectionStore(
 
   return {
     async listConnections(providerId) {
-      // Validate provider exists and has connectionSchema
+      // Validate the provider exists
       const provider = providerRegistry.getProvider(providerId);
-      if (!provider?.config) {
+      if (!provider) {
         return [];
       }
 
@@ -476,7 +476,7 @@ export function createConnectionStore(
       // raw config is used as-is.
       const provider = providerRegistry.getProvider(providerId);
       let resolvedConfig = config;
-      if (credentials && provider?.config) {
+      if (credentials && provider) {
         const inflated = await inflateConnectionCredentials({
           providerId,
           connectionId,
@@ -499,9 +499,9 @@ export function createConnectionStore(
 
     async getConnectionForProvider({ provider, connectionId }) {
       const registered = providerRegistry.getProviderByDefinition(provider);
-      if (!registered || !provider.config) {
+      if (!registered) {
         throw new Error(
-          `Integration provider "${provider.id}" is not registered with a connection schema; pass the same definition object you registered.`
+          `Integration provider "${provider.id}" is not registered; pass the same definition object you registered.`
         );
       }
       // Through `this` (not the closure) so a proxy over the store sees it.
@@ -631,8 +631,6 @@ export function createConnectionStore(
 
       // Iterate through providers that have connectionSchema
       for (const provider of providerRegistry.getProviders()) {
-        if (!provider.config) continue;
-
         const connectionIds = await getConnectionIndex(provider.qualifiedId);
         if (connectionIds.includes(connectionId)) {
           connectionProviderCache.set(connectionId, provider.qualifiedId);
@@ -677,7 +675,6 @@ export function createConnectionStore(
         loadConnections: async () => {
           const out: ConnectionForMigration[] = [];
           for (const provider of providerRegistry.getProviders()) {
-            if (!provider.config) continue;
             const ids = await getConnectionIndex(provider.qualifiedId);
             for (const connectionId of ids) {
               const config = await getConnectionConfigRaw(

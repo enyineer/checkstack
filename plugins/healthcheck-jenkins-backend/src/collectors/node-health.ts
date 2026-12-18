@@ -1,7 +1,7 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
+import { Versioned, MAX_IDENTIFIER_CHARS } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -11,9 +11,8 @@ import {
   aggregatedAverage,
   aggregatedMinMax,
   type InferAggregatedResult,
-  MAX_IDENTIFIER_CHARS,
   quoteInstanceValue,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
@@ -371,23 +370,19 @@ export class NodeHealthCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: NodeHealthAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<NodeHealthResult>,
+    { existing, run }: { existing: NodeHealthAggregatedResult | undefined; run: HealthCheckRunForAggregation<NodeHealthResult> },
   ): NodeHealthAggregatedResult {
     const metadata = run.metadata;
 
     return {
       avgOnlineNodes: mergeAverage(
-        existing?.avgOnlineNodes,
-        metadata?.onlineNodes,
+        { existing: existing?.avgOnlineNodes, value: metadata?.onlineNodes },
       ),
       avgUtilization: mergeAverage(
-        existing?.avgUtilization,
-        metadata?.executorUtilization,
+        { existing: existing?.avgUtilization, value: metadata?.executorUtilization },
       ),
       minOnlineNodes: mergeMinMax(
-        existing?.minOnlineNodes,
-        metadata?.onlineNodes,
+        { existing: existing?.minOnlineNodes, value: metadata?.onlineNodes },
       ),
     };
   }

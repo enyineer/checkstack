@@ -1,7 +1,7 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
+import { Versioned } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -11,7 +11,7 @@ import {
   aggregatedAverage,
   aggregatedRate,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -216,17 +216,15 @@ export class CertificateCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: CertificateAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<CertificateResult>,
+    { existing, run }: { existing: CertificateAggregatedResult | undefined; run: HealthCheckRunForAggregation<CertificateResult> },
   ): CertificateAggregatedResult {
     const metadata = run.metadata;
 
     return {
       avgDaysRemaining: mergeAverage(
-        existing?.avgDaysRemaining,
-        metadata?.daysRemaining,
+        { existing: existing?.avgDaysRemaining, value: metadata?.daysRemaining },
       ),
-      validRate: mergeRate(existing?.validRate, metadata?.valid),
+      validRate: mergeRate({ existing: existing?.validRate, success: metadata?.valid }),
     };
   }
 }

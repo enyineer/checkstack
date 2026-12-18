@@ -2,12 +2,14 @@ import type {
   SafeDatabase,
   Logger,
   InstanceRuntime,
-  HealthCheckStrategyExtensionPoint,
-  HealthCheckCollectorExtensionPoint,
   RpcService,
   RpcClient,
   JobDefinition,
 } from "@checkstack/backend-api";
+import type {
+  HealthCheckStrategyExtensionPoint,
+  HealthCheckCollectorExtensionPoint,
+} from "@checkstack/healthcheck-backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { CacheManager } from "@checkstack/cache-api";
 import type { SignalService } from "@checkstack/signal-common";
@@ -185,7 +187,7 @@ export function registerHealthIntegration({
     HEALTH_CHECK_QUEUE,
   );
   const enqueueRun: EnqueueRun = async ({ payload, jobId }) => {
-    await healthQueue.enqueue(payload, { jobId });
+    await healthQueue.enqueue({ data: payload, options: { jobId } });
   };
   const onIngestFlush = createFastPath({
     resolveAssignments,

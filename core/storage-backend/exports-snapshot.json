@@ -1,0 +1,12 @@
+{
+  "package": "@checkstack/storage-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "createHeadlessStorageService": "function",
+      "default": "const",
+      "storageSchema": "namespace"
+    }
+  },
+  "patterns": []
+}

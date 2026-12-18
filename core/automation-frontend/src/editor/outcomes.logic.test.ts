@@ -39,6 +39,7 @@ const stateOutcome: TriggerOutcomeInfo = {
 const eventOutcome: TriggerOutcomeInfo = {
   domain: "incidents",
   entityKind: "incident",
+  noun: "incident",
   shape: "event",
   targetDimensions: ["systems"],
 };
@@ -97,6 +98,8 @@ describe("behaviours", () => {
   it("words descriptions with the entity noun", () => {
     expect(entityNoun(stateOutcome)).toBe("system");
     expect(entityNoun(eventOutcome)).toBe("incident");
+    // The platform never infers a noun from the entity kind's spelling.
+    expect(entityNoun({ ...eventOutcome, noun: undefined })).toBe("system");
     expect(behaviorOptions(stateOutcome)[1]!.description).toContain("first targeted system");
   });
 });

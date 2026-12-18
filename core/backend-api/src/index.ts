@@ -1,8 +1,16 @@
-export * from "./esm-script-runner";
-export * from "./shell-script-runner";
-export * from "./script-sandbox";
-export * from "./service-ref";
+// The plugin-facing contract of the platform. A name is exported here only when
+// a plugin author (or a platform plugin extending a contract) needs it.
+//
+// Other entry points:
+//   `@checkstack/backend-api/host`    privileged wiring for the host and the
+//                                     platform plugins that ship with it
+//   `@checkstack/backend-api/sandbox` running user-authored scripts
+//
+// zod is NOT re-exported: import it from "zod" like any other library.
+
+export { createServiceRef, type ServiceRef } from "./service-ref";
 export * from "./extension-point";
+export * from "./owned-registry";
 export * from "./config-registry-validator";
 export * from "./core-services";
 export * from "./infrastructure-extension-points";
@@ -11,22 +19,19 @@ export * from "./run-once";
 export * from "./jobs";
 export * from "./errors";
 export * from "./clients";
-// `optional` also exists in zod (`export * from "zod"`); the explicit export wins.
-export { optional } from "./clients";
-export * from "./tracked-subprocess";
 export * from "./scoped-transaction";
-export * from "./instrumentation";
-export * from "./health-check";
-export * from "./base-strategy-config";
+export {
+  getPlatformMeter,
+  type MetricCounter,
+  type MetricHistogram,
+} from "./instrumentation";
+export * from "./request-timeout";
 export * from "./config-limits";
 export * from "./config-audit";
-export * from "./auth-strategy";
 export * from "./zod-config";
-export * from "./encryption";
-export { toJsonSchema, toInputJsonSchema } from "@checkstack/common";
 export * from "./render-templatable-config";
 export * from "./config-service";
-export * from "zod";
+export { toJsonSchema, toInputJsonSchema } from "@checkstack/common";
 export * from "./config-versioning";
 // `autoAuthMiddleware` and `correlationMiddleware` are deliberately NOT
 // re-exported: routers get them through `implementContract` / `rpc.implement`.
@@ -36,9 +41,9 @@ export {
   CORRELATION_ID_HEADER,
   readScopeOf,
   resolveCallerReadScope,
+  DEFAULT_MAX_REQUEST_BODY_BYTES,
   baseContractBuilder,
   implementContract,
-  zod,
   type EmitHookFn,
   type BroadcastSignalFn,
   type RpcContext,
@@ -50,56 +55,75 @@ export {
   type RpcService,
   type ContractRouter,
 } from "./rpc";
-export * from "./release-grants";
+export { releaseDeletedGrants } from "./release-grants";
 export * from "./procedure-emits";
-export * from "./declared-effects";
-export * from "./gitops-lock";
+export {
+  runDeclaredProcedureEffects,
+  type WriteCaller,
+} from "./declared-effects";
+export type { GitOpsLockService } from "./gitops-lock";
 export * from "./read-scope-sql";
 export * from "./hooks";
-export * from "./event-bus-types";
+export * from "./resource-lifecycle";
+export type { EventBus, HookListener, OutboxExecutor } from "./event-bus-types";
 export * from "./actor";
-export * from "./plugin-source";
-export * from "./plugin-artifact-store";
-export * from "./notification-strategy";
 export * from "./retry-after";
-export * from "./notification-identity";
-export * from "./define-notification-strategy";
-export * from "./notification-acknowledge";
-export * from "./verification";
-export * from "./rate-limiter";
+export {
+  formatVerificationCode,
+  normalizeVerificationCode,
+  type VerificationChallengeInfo,
+  type VerificationConfirmInput,
+  type VerificationConfirmResult,
+  type VerificationIssueInput,
+  type VerificationIssueResult,
+  type VerificationService,
+} from "./verification";
+export { type RateLimitVerdict, type RateLimiterService } from "./rate-limiter";
 export * from "./readable-object-ids";
 export * from "./oauth-handler";
-export * from "./markdown";
-export * from "./email-layout";
 export * from "./assertions";
 export * from "./transport-stage";
 export * from "./chart-metadata";
 export * from "./transport-client";
-export * from "./collector-strategy";
-export * from "./collector-registry";
 export * from "./tdigest";
-export * from "./incremental-aggregation";
-export * from "./aggregated-result";
-export * from "./ws-registry";
-export * from "./readiness-registry";
-export * from "./contract-registry";
-export * from "./advisory-lock";
+export type { AdvisoryLockHandle, AdvisoryLockService } from "./advisory-lock";
 export * from "./bearer-token";
 export * from "./public-host";
 export * from "./public-path";
-export * from "./ssrf-guard";
+export {
+  DEFAULT_EGRESS_DENY_CIDRS,
+  SsrfBlockedError,
+  findBlockingCidr,
+  resolveAndValidateAddresses,
+  resolveAndValidateHost,
+  type ResolvedAddresses,
+  type ResolvedTarget,
+} from "./ssrf-guard";
 export * from "./guarded-fetch";
-export * from "./user-rpc-client";
-export * from "./instance-runtime";
-export * from "./platform-info";
-export * from "./external-fetch";
-export * from "./egress-proxy-env";
-export * from "./unhandled-error-sink";
-export * from "./secrets-service";
-export * from "./settings-service";
-export * from "./settings-router";
-export * from "./migrations-folder";
+export {
+  forwardableAuthHeadersFrom,
+  createUserScopedRpcClient,
+} from "./user-rpc-client";
+export type { InstanceRuntime } from "./instance-runtime";
+export type { LoadedPluginInfo, PlatformInfo } from "./platform-info";
+export {
+  resolveOutboundCaIf,
+  withTrustCheckstackCertificates,
+} from "./outbound-tls-trust";
+export type {
+  InternalSecretsService,
+  SecretMaskingContext,
+  SecretResolutionResult,
+  SecretResolverService,
+  SecretsService,
+} from "./secrets-service";
+export type { RegisterSettingsOptions } from "./settings-router";
 export * from "./like-pattern";
-export * from "./notification-resource-access";
 export * from "./late-bound-hook";
 export * from "./patch-field";
+// Contribute a plugin install source (shown as a tab in the install UI).
+export {
+  pluginInstallerExtensionPoint,
+  type PluginInstaller,
+  type PluginInstallerExtensionPoint,
+} from "./plugin-source";

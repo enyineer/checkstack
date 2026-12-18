@@ -15,8 +15,11 @@ graph TD
         SMS["notification-sms-backend"]
     end
 
-    subgraph "Notification Backend"
+    subgraph "notification-backend-api (contract)"
         EP["Extension Point"]
+    end
+
+    subgraph "Notification Backend"
         Registry["Strategy Registry"]
         Router["RPC Router"]
     end
@@ -58,6 +61,19 @@ Example: notification-smtp.strategy.smtp.manage
 
 These access rules can be assigned to roles to control which users can receive notifications via specific channels.
 
+A channel can describe its rule or opt out of gating:
+
+```typescript
+access: {
+  description: "Receive alerts by email",   // Text; default: "Use <label> notification channel"
+  unrestricted: true,                       // no rule: every signed-in person may use the channel
+},
+```
+
+### Where the contract lives
+
+Everything a channel plugin needs is in **`@checkstack/notification-backend-api`**: `NotificationStrategy`, `defineNotificationStrategy`, the extension points (`notificationStrategyExtensionPoint`, audience, follow, resource-access, acknowledge), the delivery hooks, the message formats and the rendering helpers (`toRichNotification`, `postJson`, `createWebhookFetch`, the markdown converters). A channel depends on that package and on `@checkstack/backend-api`, never on `@checkstack/notification-backend` (the platform plugin itself, which exports only its default plugin).
+
 ### Contact Resolution
 
 Strategies declare how they obtain user contact information:
@@ -65,11 +81,21 @@ Strategies declare how they obtain user contact information:
 | Type | Description | Example |
 |------|-------------|---------|
 | `auth-email` | Uses `user.email` from auth system | SMTP |
-| `auth-provider` | Uses email from specific OAuth provider | Gmail-only notifications |
-| `user-config` | User provides via settings form | SMS (phone number) |
-| `oauth-link` | Requires OAuth flow | Slack, Discord |
-| `identity` | A proven personal address in another system (see [Personal channels](#personal-channels-the-personal-hook)) | Backstage |
-| `custom` | Strategy handles resolution entirely | Custom integrations |
+| `user-config` | User provides via settings form (`field`, optional `fallbackToEmail`) | SMS (phone number) |
+| `oauth-link` | Requires OAuth flow; the type requires an `oauth` config | Microsoft Teams |
+| `identity` | A proven personal address in another system; the type requires `personal` (see [Personal channels](#personal-channels-the-personal-hook)) | Backstage |
+| `custom` | The channel supplies `resolve({ user, preference })` and returns the contact (or `undefined` to skip the person) | Custom integrations |
+
+The first four are mechanisms the platform runs the setup UI for. `custom` is the open one: a channel with an unusual way of finding people supplies the resolution itself and never needs a platform change.
+
+```typescript
+contactResolution: {
+  type: "custom",
+  resolve: async ({ user, preference }) => lookupHandle({ email: user.email, saved: preference?.userConfig }),
+},
+```
+
+The requirement is part of the type: a strategy with `oauth-link` must provide `oauth`, one with `identity` must provide `personal`, and no other resolution accepts either. A returned placeholder (`"undefined"`, an empty string) is never a contact.
 
 ### Personal channels: the `personal` hook
 
@@ -177,13 +203,14 @@ const smtpLayoutConfigSchemaV1 = z.object({
 ### 3. Implement the Strategy Interface
 
 ```typescript
-import { 
-  NotificationStrategy, 
-  Versioned,
-  markdownToHtml,
-  markdownToPlainText,
-  wrapInEmailLayout,
-} from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/backend-api";
+import {
+  htmlMessageFormat,
+  formatMessageBody,
+  plainTextMessageFormat,
+  type NotificationStrategy,
+} from "@checkstack/notification-backend-api";
+import { wrapInEmailLayout } from "./email-layout"; // the SMTP plugin's own layout
 
 const smtpStrategy: NotificationStrategy<SmtpConfig, undefined, SmtpLayoutConfig> = {
   id: "smtp",
@@ -194,13 +221,20 @@ const smtpStrategy: NotificationStrategy<SmtpConfig, undefined, SmtpLayoutConfig
   config: new Versioned({ version: 1, schema: smtpConfigSchemaV1 }),
   layoutConfig: new Versioned({ version: 1, schema: smtpLayoutConfigSchemaV1 }),
 
+  // The text format this channel renders (see "Message formats").
+  messageFormat: htmlMessageFormat,
+  // What the channel can do, DECLARED (see "Capabilities").
+  capabilities: { images: true },
+
   contactResolution: { type: "auth-email" },
 
   async send({ contact, notification, strategyConfig, layoutConfig }) {
     // Convert markdown body to HTML (see "Semantic Body" section below)
-    const bodyHtml = notification.body ? markdownToHtml(notification.body) : "";
-    const plainText = notification.body 
-      ? markdownToPlainText(notification.body) 
+    const bodyHtml = notification.body
+      ? formatMessageBody({ format: htmlMessageFormat, markdown: notification.body })
+      : "";
+    const plainText = notification.body
+      ? formatMessageBody({ format: plainTextMessageFormat, markdown: notification.body })
       : notification.title;
 
     // Wrap in email layout with admin branding
@@ -232,7 +266,7 @@ const smtpStrategy: NotificationStrategy<SmtpConfig, undefined, SmtpLayoutConfig
 
 ```typescript
 import { createBackendPlugin } from "@checkstack/backend-api";
-import { notificationStrategyExtensionPoint } from "@checkstack/notification-backend";
+import { notificationStrategyExtensionPoint } from "@checkstack/notification-backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 
 export default createBackendPlugin({
@@ -249,7 +283,7 @@ export default createBackendPlugin({
 ```
 
 The extension point erases the strategy at the registry boundary with
-`defineNotificationStrategy` (from `@checkstack/backend-api`). The erased form
+`defineNotificationStrategy` (from `@checkstack/notification-backend-api`). The erased form
 parses the stored strategy, user and layout configs through YOUR schemas before
 it calls your typed `send`, `sendDigest`, `interactions` and `oauth` functions,
 so they never receive a config that does not match its schema. A config that no
@@ -258,6 +292,66 @@ paths only, never values) instead of reaching your code malformed. Type your
 strategy as `NotificationStrategy<TConfig, TUserConfig, TLayoutConfig>` (or let
 `defineNotificationStrategy` infer the types from the schemas) and never cast a
 config inside `send`.
+
+### Capabilities
+
+The platform decides what a channel can do from flags the channel **declares**, never from which optional members it happens to implement:
+
+```typescript
+capabilities: {
+  digest: true,          // implements sendDigest()
+  interactions: true,    // implements interactions (an Acknowledge button)
+  connectionTest: true,  // implements testConnection()
+  team: true,            // declares team destinations
+  personal: true,        // declares a proven personal address
+  oauth: true,           // declares an OAuth link
+  threads: true,         // replies into notification.thread.root
+  images: true,          // renders notification.imageUrl inline
+  urgentPage: true,      // takes a more intrusive route for urgency: "page" (a phone call)
+  requiresPublicBaseUrl: true,
+  maxBodyLength: 4000,   // the channel's documented body limit
+},
+```
+
+`defineNotificationStrategy` checks the flags that name a member against that member in both directions: `digest: true` without `sendDigest`, and a `sendDigest` without `digest: true`, are both rejected at registration. Every flag defaults to `false`. The registered strategy carries the resolved record (`strategy.capabilities`), which is what platform code reads.
+
+### Message formats
+
+The platform writes a message body as markdown. A channel declares the format it renders with `messageFormat`, an open contract (`NotificationMessageFormat`): an id, the inline syntax of the format (`link`, `strong`) and a `fromMarkdown` converter. The platform names no product, so a channel with its own format defines it next to its `send` instead of the platform growing a case for it.
+
+```typescript
+import type { NotificationMessageFormat } from "@checkstack/notification-backend-api";
+
+// Slack's mrkdwn, defined by the Slack plugin (not by the platform).
+export const slackMessageFormat: NotificationMessageFormat = {
+  id: "slack-mrkdwn",
+  syntax: {
+    link: ({ name, url }) => `<${url}|${escapeSlackText({ text: name })}>`,
+    strong: ({ text }) => `*${text}*`,
+  },
+  fromMarkdown: markdownToSlackMrkdwn,
+};
+```
+
+The platform ships the generic formats: `markdownMessageFormat`, `plainTextMessageFormat` and `htmlMessageFormat`. `formatMessageBody({ format, markdown })` and `formatMessageSubjects({ format, subjects })` render through a format. Every built-in channel declares its format and is covered by a contract test (`scripts/notification-channel-contract.test.ts`), so a new channel must be added there.
+
+### Lifecycle and results
+
+- `testConnection({ config, logger, signal })` (with `capabilities.connectionTest`) is a no-send check of the admin config. It returns a `ConnectionTestOutcome` (`{ ok, message, details? }`); the setup page's test button runs it before sending anything, so a channel can be verified without an address on it.
+- `onConfigChanged({ config, logger })` runs on EVERY pod after an admin saves the config (the platform broadcasts `notificationHooks.strategyConfigChanged`). Drop what you cached from the old config (an SMTP transport, a bot client).
+- `dispose()` runs when the plugin is uninstalled. Close pools and sockets there.
+- `send` returns a `NotificationDeliveryResult`. On a failure, name the kind with `failure`: `"retryable"` (the default), `"permanent"` (do not retry: bad credentials, a rejected payload) or `"recipient-gone"` (the person no longer exists on the channel). `retryAfterMs` carries a rate-limit hint.
+
+The vocabularies the platform may grow are open for the channel: `NotificationDigestReason` and `NotificationThreadEvent` can gain a value, so never write an exhaustive `switch` over them without a `default`.
+
+### Instructions
+
+`adminInstructions`, `userInstructions` and a team destination's `instructions` are markdown `Text` (a string or a message reference). Pass a function when the text quotes a URL of this installation:
+
+```typescript
+adminInstructions: ({ publicBaseUrl }) =>
+  `Set the app's Request URL to ${publicBaseUrl}/api/notification/interactions/notification-slack.slack`,
+```
 
 Platform code reads a strategy's admin config with
 `strategyService.getStrategyConfig({ strategy })`, which infers the type from
@@ -403,38 +497,43 @@ The fallback for text-only channels is `Affected:\n• Name (url)\n…` - never 
 
 #### Shared render helpers
 
-The plain-text and markdown bullet lists are single-sourced in
-`@checkstack/notification-common` (re-exported from
-`@checkstack/notification-backend` so strategy plugins import them alongside
-`SUBJECT_STATUS_EMOJI` without taking a direct dependency on
-`notification-common`). Use them instead of hand-rolling the `subjects.map(...)`
-list so the fallback string, the status-emoji prefix, and the "never silent
-omission" contract stay consistent across channels.
+The bullet lists are single-sourced in `@checkstack/notification-common`
+(`renderSubjectsAsPlainText`, `renderSubjectsAsHtml`, `renderSubjectsAsMarkup`);
+channels reach them through their message format with `formatMessageSubjects`
+from `@checkstack/notification-backend-api`. Use them instead of hand-rolling
+the `subjects.map(...)` list so the fallback string, the status-emoji prefix,
+and the "never silent omission" contract stay consistent across channels.
 
 ```typescript
 import {
-  renderSubjectsAsPlainText,
-  renderSubjectsAsMarkdown,
-} from "@checkstack/notification-backend";
+  formatMessageSubjects,
+  markdownMessageFormat,
+  plainTextMessageFormat,
+} from "@checkstack/notification-backend-api";
 
-// Plain-text channels (Gotify): "Affected:\n• Name (url)"
-const text = renderSubjectsAsPlainText({ subjects: notification.subjects ?? [] });
+// Plain-text channels (Gotify): "Affected:\nName (url)"
+const text = formatMessageSubjects({
+  format: plainTextMessageFormat,
+  subjects: notification.subjects ?? [],
+});
 if (text) message += `\n\n${text}`;
 
-// Markdown channels (Webex, Backstage, Telegram): "**Affected:**\n• [Name](url)"
-const md = renderSubjectsAsMarkdown({
+// Markdown channels (Webex): "**Affected:**\n- [Name](url)"
+const md = formatMessageSubjects({
+  format: markdownMessageFormat,
   subjects: notification.subjects ?? [],
-  bullet: "-", // optional: override the default "•"
+  bullet: "-", // optional: override the default bullet
 });
 
-// Slack mrkdwn links (`<url|name>`):
-const slack = renderSubjectsAsMarkdown({
+// Your own format (Slack mrkdwn links `<url|name>`): pass the format the
+// channel declares as its `messageFormat`.
+const slack = formatMessageSubjects({
+  format: slackMessageFormat,
   subjects: notification.subjects ?? [],
-  linkStyle: "slack",
 });
 
 // Embed a bare list with no heading (e.g. a Discord field already named "Affected"):
-const value = renderSubjectsAsMarkdown({ subjects, heading: null });
+const value = formatMessageSubjects({ format, subjects, heading: null });
 ```
 
 Both helpers return an empty string for an empty list (so callers can append
@@ -449,7 +548,7 @@ The notification frontend renders subjects as compact chips (`<NotificationSubje
 
 ```typescript
 import { Server, FolderTree } from "lucide-react";
-import { SubjectKindSlot } from "@checkstack/notification-frontend";
+import { SubjectKindSlot } from "@checkstack/notification-common";
 
 extensions: [
   ext.metadata(SubjectKindSlot, {
@@ -479,12 +578,12 @@ optional structured content. Every field is optional, so existing senders keep w
 
 `notifyFollowers` accepts `fields` and `imageUrl` and fills `source` and `timestamp`
 itself. Strategies do not parse these by hand: call `toRichNotification` from
-`@checkstack/notification-backend`, which validates and bounds everything once
+`@checkstack/notification-backend-api`, which validates and bounds everything once
 (only http(s) links survive, subjects and fields are capped, severity and emoji are
 resolved) and exports per-format escaping helpers.
 
 ```ts
-import { toRichNotification, truncateText } from "@checkstack/notification-backend";
+import { toRichNotification, truncateText } from "@checkstack/notification-backend-api";
 
 const rich = toRichNotification({ notification });
 // rich.severity, rich.emoji, rich.link, rich.subjects, rich.fields, rich.source, rich.timestamp
@@ -554,9 +653,12 @@ The platform provides utilities for converting markdown to target formats:
 
 | Utility | Output | Use Case |
 |---------|--------|----------|
-| `markdownToHtml()` | HTML | Email body content |
-| `markdownToPlainText()` | Plain text | SMS, fallback content |
-| `markdownToSlackMrkdwn()` | Slack mrkdwn | Slack messages |
+| `markdownToHtml({ markdown })` | HTML | Email body content |
+| `markdownToPlainText({ markdown })` | Plain text | SMS, fallback content |
+
+A format of a single product (Slack mrkdwn) is not a platform utility: the
+channel that needs it defines the converter and declares it as its
+`messageFormat` (see "Message formats").
 
 > [!IMPORTANT]
 > `markdownToHtml()` sanitizes its output with an email-safe allow-list before
@@ -567,20 +669,16 @@ The platform provides utilities for converting markdown to target formats:
 > preserved. You do not need to sanitize the result again.
 
 ```typescript
-import { 
-  markdownToHtml, 
-  markdownToPlainText, 
-  markdownToSlackMrkdwn 
-} from "@checkstack/backend-api";
+import {
+  markdownToHtml,
+  markdownToPlainText,
+} from "@checkstack/notification-backend-api";
 
 // Email strategy
-const bodyHtml = markdownToHtml(notification.body);
+const bodyHtml = markdownToHtml({ markdown: notification.body });
 
-// SMS strategy  
-const bodyText = markdownToPlainText(notification.body);
-
-// Slack strategy
-const mrkdwn = markdownToSlackMrkdwn(notification.body);
+// SMS strategy
+const bodyText = markdownToPlainText({ markdown: notification.body });
 ```
 
 ### Embedding a user-authored update message
@@ -647,14 +745,14 @@ const strategy: NotificationStrategy<Config, undefined, LayoutConfig> = {
 
 ### Using wrapInEmailLayout()
 
-The `wrapInEmailLayout()` utility generates a responsive HTML email template:
+The SMTP plugin's `wrapInEmailLayout()` (`plugins/notification-smtp-backend/src/email-layout.ts`) generates a responsive HTML email template. It belongs to the email channel, not to the platform: another email-style channel copies or depends on that plugin.
 
 ```typescript
-import { wrapInEmailLayout } from "@checkstack/backend-api";
+import { wrapInEmailLayout } from "./email-layout";
 
 const html = wrapInEmailLayout({
   title: notification.title,
-  bodyHtml: markdownToHtml(notification.body),
+  bodyHtml: markdownToHtml({ markdown: notification.body }),
   importance: notification.importance,  // Outlined label in the header
   action: notification.action,          // Renders as button
   // Admin-configurable branding:
@@ -676,21 +774,20 @@ const html = wrapInEmailLayout({
 ## Strategy Interface
 
 ```typescript
-interface NotificationStrategy<
+interface NotificationStrategyBase<
   TConfig = unknown,
   TUserConfig = undefined,
   TLayoutConfig = undefined,
   TTeamAddress = undefined,
-  TPersonalAddress = unknown,
-> {
+> extends RegistryDefinition<TConfig, NotificationChannelCapabilities> {
   /** Strategy ID (namespace-qualified at runtime) */
   id: string;
 
-  /** Display name for UI */
-  label: string;
+  /** Display name for UI (Text) */
+  label: Text;
 
-  /** Description */
-  description?: string;
+  /** Description (Text) */
+  description?: Text;
 
   /** Lucide icon name in PascalCase */
   icon?: LucideIconName;
@@ -698,112 +795,110 @@ interface NotificationStrategy<
   /** Admin configuration schema */
   config: Versioned<TConfig>;
 
+  /** The text format the channel renders (markdown, plain, html or your own) */
+  messageFormat: NotificationMessageFormat;
+
+  /** What the channel can do, declared (checked against the members you implement) */
+  capabilities?: NotificationChannelCapabilities;
+
+  /** Who may use the channel (description, or `unrestricted`) */
+  access?: NotificationChannelAccess;
+
   /** Per-user configuration schema (optional) */
   userConfig?: Versioned<TUserConfig>;
 
   /** Admin layout configuration schema (optional, for rich strategies like email) */
   layoutConfig?: Versioned<TLayoutConfig>;
 
-  /** How contact info is resolved */
-  contactResolution: NotificationContactResolution;
-
   /** Send a notification */
   send(
     context: NotificationSendContext<TConfig, TUserConfig, TLayoutConfig>
   ): Promise<NotificationDeliveryResult>;
 
-  /** Declarative OAuth configuration (see "OAuth Integration" section) */
-  oauth?: StrategyOAuthConfig<TConfig>;
+  /** One native digest message (capabilities.digest) */
+  sendDigest?(context: NotificationDigestSendContext<TConfig, TUserConfig, TLayoutConfig>): Promise<NotificationDeliveryResult>;
 
-  /** A proven personal address (required with `contactResolution: { type: "identity" }`) */
-  personal?: NotificationPersonalChannel<TConfig, TPersonalAddress>;
+  /** A no-send configuration check (capabilities.connectionTest) */
+  testConnection?(args: { config: TConfig; logger: Logger; signal?: AbortSignal }): Promise<ConnectionTestOutcome>;
+
+  /** Called on every pod after the admin saved the config */
+  onConfigChanged?(args: { config: TConfig; logger: Logger }): void | Promise<void>;
+
+  /** Called when the plugin is uninstalled */
+  dispose?(): void | Promise<void>;
 
   /** Team destinations (see Team channels) */
   team?: NotificationTeamDestination<TConfig, TUserConfig, TTeamAddress>;
 
-  /** Markdown instructions for admins (displayed in config UI) */
-  adminInstructions?: string;
+  /** Markdown instructions for admins (Text, or a function of the public base URL) */
+  adminInstructions?: NotificationInstructions;
 
-  /** Markdown instructions for users (displayed when linking) */
-  userInstructions?: string;
+  /** Markdown instructions for users (Text, or a function of the public base URL) */
+  userInstructions?: NotificationInstructions;
 }
+
+// How a person's contact is found; the requirement is in the type.
+type NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TTeamAddress, TPersonalAddress> =
+  NotificationStrategyBase<TConfig, TUserConfig, TLayoutConfig, TTeamAddress> &
+    (
+      | { contactResolution: { type: "identity" }; personal: NotificationPersonalChannel<TConfig, TPersonalAddress> }
+      | { contactResolution: { type: "oauth-link" }; oauth: StrategyOAuthConfig<TConfig> }
+      | { contactResolution: { type: "auth-email" } | { type: "user-config"; field: string } | { type: "custom"; resolve(args: ...): MaybePromise<string | undefined> } }
+    );
 ```
 
 ## OAuth Integration
 
-Strategies that require OAuth linking (Slack, Discord, Microsoft Teams, etc.) can use the declarative `oauth` property. When provided, the notification-backend automatically registers all required HTTP endpoints and handles the complete OAuth flow.
+Strategies that require OAuth linking (Microsoft Teams, ...) use the declarative `oauth` property together with `contactResolution: { type: "oauth-link" }` (the type requires it). The notification platform runs the whole flow; the channel only describes its provider.
 
-### Automatic Endpoints
-
-The platform registers these endpoints when a strategy has an `oauth` property:
+### Automatic endpoints
 
 | Endpoint | Method | Purpose |
 |----------|--------|---------|
-| `/api/notification/oauth/{strategyId}/auth` | GET | Initiate OAuth flow (redirect to provider) |
-| `/api/notification/oauth/{strategyId}/callback` | GET | Handle OAuth callback from provider |
-| `/api/notification/oauth/{strategyId}/refresh` | POST | Refresh expired tokens |
-| `/api/notification/oauth/{strategyId}/unlink` | DELETE | Unlink user's account |
+| `/api/notification/oauth/{strategyId}/callback` | GET | Handle the provider's redirect, exchange the code, store the tokens |
 
-### StrategyOAuthConfig Interface
+A person starts linking through the `getDeliveryOAuthUrl` procedure, which builds the provider's authorization URL from your config and a signed state; `unlinkDeliveryChannel` clears the stored tokens.
+
+### StrategyOAuthConfig interface
+
+Every function takes ONE typed object and may be async (read a secret, fetch a tenant document); every result is a typed object.
 
 ```typescript
 interface StrategyOAuthConfig<TConfig = unknown> {
-  /**
-   * OAuth client ID.
-   * Receives the strategy config so credentials can be extracted from admin settings.
-   */
-  clientId: (config: TConfig) => string;
+  /** Credentials, from the admin config. */
+  client(args: { config: TConfig }): MaybePromise<{ clientId: string; clientSecret: string }>;
+
+  /** Provider endpoints, from the admin config (tenant-specific URLs). */
+  endpoints(args: { config: TConfig }): MaybePromise<{ authorizationUrl: string; tokenUrl: string }>;
+
+  /** Scopes to request from the provider. */
+  scopes: readonly string[];
 
   /**
-   * OAuth client secret.
-   * Receives the strategy config so credentials can be extracted from admin settings.
+   * Turn the token response into the linked account. Throw when the response
+   * does not identify a person. Token fields default to the standard response
+   * names (access_token, refresh_token, expires_in) when left out.
    */
-  clientSecret: (config: TConfig) => string;
-
-  /** Scopes to request from the OAuth provider */
-  scopes: string[];
-
-  /**
-   * Authorization URL (where users are redirected to consent).
-   * Receives config for tenant-specific URLs.
-   */
-  authorizationUrl: (config: TConfig) => string;
-
-  /**
-   * Token exchange URL.
-   * Receives config for tenant-specific URLs.
-   */
-  tokenUrl: (config: TConfig) => string;
-
-  /**
-   * Extract the user's external ID from the token response.
-   * This ID identifies the user on the external platform.
-   */
-  extractExternalId: (tokenResponse: Record<string, unknown>) => string;
-
-  // Optional extractors (with sensible defaults)
-  extractAccessToken?: (response: Record<string, unknown>) => string;
-  extractRefreshToken?: (response: Record<string, unknown>) => string | undefined;
-  extractExpiresIn?: (response: Record<string, unknown>) => number | undefined;
-
-  // Optional customization
-  encodeState?: (userId: string, returnUrl: string) => string;
-  decodeState?: (state: string) => { userId: string; returnUrl: string };
-  buildAuthUrl?: (params: { clientId: string; redirectUri: string; scopes: string[]; state: string }) => string;
-  refreshToken?: (refreshToken: string) => Promise<{ accessToken: string; refreshToken?: string; expiresIn?: number }>;
+  parseTokenResponse(args: { response: Record<string, unknown> }): {
+    externalId: string;       // the person on the outside system; the channel's `contact`
+    displayName?: string;     // "Connected as ..."
+    accessToken?: string;
+    refreshToken?: string;
+    expiresInSeconds?: number;
+  };
 }
 ```
 
-### Example: Microsoft Teams Strategy
+### Example: Microsoft Teams strategy
 
 ```typescript
 import { z } from "zod";
+import { configString, Versioned } from "@checkstack/backend-api";
 import {
-  NotificationStrategy,
-  configString,
-  Versioned,
+  markdownMessageFormat,
+  type NotificationStrategy,
   type StrategyOAuthConfig,
-} from "@checkstack/backend-api";
+} from "@checkstack/notification-backend-api";
 
 const teamsConfigSchema = z.object({
   tenantId: configString({}).describe("Azure AD Tenant ID"),
@@ -820,63 +915,47 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
   icon: "MessageSquareMore",
 
   config: new Versioned({ version: 1, schema: teamsConfigSchema }),
+  messageFormat: markdownMessageFormat,
+  capabilities: { oauth: true },
   contactResolution: { type: "oauth-link" },
 
-  // Declarative OAuth configuration
   oauth: {
-    // Credentials extracted from admin-configured strategy config
-    clientId: (config) => config.clientId ?? "",
-    clientSecret: (config) => config.clientSecret ?? "",
+    client: ({ config }) => ({
+      clientId: config.clientId ?? "",
+      clientSecret: config.clientSecret ?? "",
+    }),
     scopes: ["Chat.ReadWrite", "User.Read", "offline_access"],
-
-    // Tenant-specific URLs
-    authorizationUrl: (config) => {
+    endpoints: ({ config }) => {
       const tenantId = config.tenantId ?? "common";
-      return `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/authorize`;
+      return {
+        authorizationUrl: `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/authorize`,
+        tokenUrl: `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`,
+      };
     },
-    tokenUrl: (config) => {
-      const tenantId = config.tenantId ?? "common";
-      return `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
-    },
-
-    // Extract user's Microsoft object ID from the ID token
-    extractExternalId: (response) => {
-      const idToken = response.id_token as string | undefined;
-      if (idToken) {
-        const parts = idToken.split(".");
-        if (parts.length === 3) {
-          const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString());
-          if (payload.oid) return payload.oid;
-        }
-      }
-      return (response.sub as string) ?? "";
+    // The user's Microsoft object ID and name come from the ID token.
+    parseTokenResponse: ({ response }) => {
+      const claims = decodeIdTokenClaims({ idToken: response.id_token });
+      return {
+        externalId: claims.oid ?? String(response.sub ?? ""),
+        displayName: claims.name,
+      };
     },
   } satisfies StrategyOAuthConfig<TeamsConfig>,
 
-  async send(context) {
-    // Access token is automatically provided via context for oauth-link strategies
-    const { accessToken, externalId } = context as unknown as {
-      accessToken?: string;
-      externalId?: string;
-    };
-
-    // Use Microsoft Graph API to send notification...
+  async send({ contact, notification, strategyConfig }) {
+    // `contact` is the linked account's external id; the stored access token
+    // is the channel's to read for its own API calls.
     return { success: true };
   },
 };
 ```
 
-### Key Benefits
+### Key benefits
 
-1. **No manual endpoint registration**: The platform handles `/auth`, `/callback`, `/refresh`, and `/unlink` endpoints automatically.
-
-2. **Config-aware functions**: OAuth properties receive the strategy config, so credentials can be stored in admin settings rather than module-scoped variables.
-
-3. **Tenant-specific URLs**: Functions like `authorizationUrl` and `tokenUrl` can dynamically construct URLs based on configuration (e.g., Azure AD tenant ID).
-
-4. **Token management**: The platform stores tokens securely, handles refresh automatically, and provides them to `send()` via context.
-
-5. **Type safety**: Using `satisfies StrategyOAuthConfig<TConfig>` ensures type-safe access to your config schema within OAuth functions.
+1. **No endpoint registration**: the platform runs `/callback`, the signed state and the token storage.
+2. **Config-aware, async-capable functions**: credentials and tenant URLs come from the admin settings, never from module-scoped variables.
+3. **Typed results**: `parseTokenResponse` returns the account (id, display name, tokens) as one object instead of four extractor functions.
+4. **Type-enforced**: `oauth-link` requires `oauth`, so a strategy cannot declare the link and forget the provider.
 
 ### State signing and return URLs
 
@@ -895,8 +974,7 @@ and it is verified on the callback before any token is stored:
   no backslash, no control characters, same origin after resolution). Anything
   else falls back to `/settings/notifications`.
 
-The same helpers back the generic `createOAuthHandler` in
-`@checkstack/backend-api`, and are exported for reuse:
+The helpers are exported by `@checkstack/backend-api` for reuse by any plugin that runs an OAuth round trip of its own:
 
 ```ts
 import {
@@ -945,7 +1023,7 @@ sequenceDiagram
 
 ## Strategy Instructions
 
-Strategies can provide markdown-formatted setup guides that display in the configuration UI:
+Strategies can provide markdown-formatted setup guides (`Text`, or a function of the installation's public base URL) that display in the configuration UI:
 
 ### Admin Instructions
 
@@ -968,12 +1046,12 @@ const smtpStrategy: NotificationStrategy = {
 
 ### User Instructions
 
-Shown when users configure their personal settings (for `oauth-link` or `custom` contact resolution):
+Shown when users configure their personal settings (for `oauth-link`, `user-config` or `custom` contact resolution):
 
 ```typescript
 const telegramStrategy: NotificationStrategy = {
   // ...
-  contactResolution: { type: "custom" },
+  contactResolution: { type: "user-config", field: "chatId" },
   userInstructions: `
 ## Connect Your Telegram Account
 
@@ -1057,14 +1135,14 @@ If your strategy POSTs to a URL that comes from user or admin config (a webhook
 URL, a self-hosted server URL), that URL is an SSRF vector: a user can point it
 at `http://169.254.169.254/` (cloud metadata) or the loopback interface to
 exfiltrate credentials or reach process-local services. Defend in depth with the
-shared helpers from `@checkstack/notification-backend`:
+shared helpers from `@checkstack/notification-backend-api`:
 
 ```typescript
 import {
   createWebhookFetch,
   postJson,
   validateWebhookUrl,
-} from "@checkstack/notification-backend";
+} from "@checkstack/notification-backend-api";
 
 async send({ userConfig, notification, logger }) {
   const url = userConfig?.webhookUrl;
@@ -1170,25 +1248,28 @@ const config = z.object({
 Always use the platform utilities for converting notification body content:
 
 ```typescript
-import { markdownToHtml, markdownToPlainText } from "@checkstack/backend-api";
+import {
+  markdownToHtml,
+  markdownToPlainText,
+} from "@checkstack/notification-backend-api";
 
 // Rich content (email)
-const html = markdownToHtml(notification.body);
+const html = markdownToHtml({ markdown: notification.body });
 
 // Plain text (SMS, plain text email fallback)
-const text = markdownToPlainText(notification.body);
+const text = markdownToPlainText({ markdown: notification.body });
 ```
 
 ### 5. Use Email Layout Wrapper
 
-For email strategies, use `wrapInEmailLayout()` for consistent, responsive emails:
+For email strategies, use the SMTP plugin's `wrapInEmailLayout()` for consistent, responsive emails:
 
 ```typescript
-import { wrapInEmailLayout } from "@checkstack/backend-api";
+import { wrapInEmailLayout } from "./email-layout";
 
 const html = wrapInEmailLayout({
   title: notification.title,
-  bodyHtml: markdownToHtml(notification.body),
+  bodyHtml: markdownToHtml({ markdown: notification.body }),
   importance: notification.importance,
   action: notification.action,
   ...layoutConfig,  // Admin branding

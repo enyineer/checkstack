@@ -173,7 +173,7 @@ describe("automation.notify_user", () => {
 
 describe("notifyUserArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = notifyUserArtifactType.schema.safeParse({
+    const ok = notifyUserArtifactType.schema.safeValidate({
       userId: "user-1",
       deliveredCount: 2,
       results: [{ strategyId: "email.smtp", success: true }],
@@ -182,7 +182,7 @@ describe("notifyUserArtifactType", () => {
   });
 
   it("rejects when deliveredCount is missing", () => {
-    const bad = notifyUserArtifactType.schema.safeParse({
+    const bad = notifyUserArtifactType.schema.safeValidate({
       userId: "user-1",
       results: [],
     });

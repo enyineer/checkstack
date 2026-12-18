@@ -17,7 +17,11 @@ import type { UsageReportingEnv } from "./env";
 import type { BasicFacts } from "./facts";
 import { buildUsageReport } from "./report-builder";
 import { utcDay, type UsageRecorder } from "./recorder";
-import { LABEL_PATTERN, type UsageMetricsRegistry } from "./extension-point";
+import type { UsageMetricsRegistry } from "./extension-point";
+
+/** A contributed collector that takes longer is abandoned for this report. */
+const COLLECT_TIMEOUT_MS = 10_000;
+const collectSignal = () => AbortSignal.timeout(COLLECT_TIMEOUT_MS);
 import type { UsageStore } from "./store";
 
 export interface UsageReportingService {
@@ -95,6 +99,7 @@ export function createUsageReportingService({
         needsDecision({ state, envOverride: env.override, releaseMajor }),
       schemaVersion: SCHEMA_VERSION,
       categories: USAGE_REPORT_CATEGORIES.map((category) => ({ ...category })),
+      contributedMetrics: registry.metrics(),
       lastReportAt: state.lastReportAt?.toISOString() ?? null,
       lastReportStatus: state.lastReportStatus ?? null,
     };
@@ -105,9 +110,10 @@ export function createUsageReportingService({
     const sizes: Record<string, number> = {};
     const gauges: Record<string, number> = {};
     await Promise.all(
-      registry.sizes().map(async ({ key, collect }) => {
+      registry.sizes().map(async ({ key, level: metricLevel, collect }) => {
+        if (!levelIncludes({ level, atLeast: metricLevel })) return;
         try {
-          sizes[key] = await collect();
+          sizes[key] = await collect({ signal: collectSignal() });
         } catch (error) {
           onCollectError?.({ what: `size metric ${key}`, error });
         }
@@ -115,12 +121,13 @@ export function createUsageReportingService({
     );
     if (levelIncludes({ level, atLeast: "usage" })) {
       await Promise.all(
-        registry.gauges().map(async ({ prefix, collect }) => {
+        registry.gauges().map(async ({ prefix, collect, allows }) => {
           try {
-            const byLabel = await collect();
+            const byLabel = await collect({ signal: collectSignal() });
             for (const [label, count] of Object.entries(byLabel)) {
-              // A label is an id from a closed vocabulary, never free text.
-              if (!LABEL_PATTERN.test(label)) continue;
+              // A label is an id from a closed vocabulary, never free text:
+              // the platform pattern AND the metric's own allow-list.
+              if (!allows(label)) continue;
               gauges[`${prefix}.${label}`] = count;
             }
           } catch (error) {

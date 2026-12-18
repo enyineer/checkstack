@@ -14,7 +14,6 @@ import {
   type DashboardSummary,
 } from "@checkstack/dashboards-common";
 import {
-  CollapsedSectionRow,
   QueryErrorState,
   SectionCard,
   SectionCardAction,
@@ -122,11 +121,11 @@ const PinnedDashboard: React.FC<{
  * Home's "Your dashboards" section (`HomeSectionSlot`, lower band): the
  * dashboards the user pinned, in their order, else the ones pinned for
  * everyone, else a quiet invitation to pin one. Guests see nothing. While Home
- * is red (`collapsed`) it folds to one line ("Your dashboards, 2 pinned").
+ * is red (`collapsed`) it folds to its header ("Your dashboards, 2 pinned").
  */
 export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
   collapsed,
-  expand,
+  setCollapsed,
 }) => {
   const home = useHomePins();
   const accessApi = useApi(accessApiRef);
@@ -176,17 +175,8 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
   if (dashboards.length === 0 && (!editable || (!canBrowse && !home.canSetGlobal))) {
     return null;
   }
-  if (collapsed) {
-    // Nothing pinned: nothing to say while Home is red.
-    if (dashboards.length === 0) return null;
-    return (
-      <CollapsedSectionRow
-        title="Your dashboards"
-        summary={`${dashboards.length} pinned`}
-        onExpand={expand}
-      />
-    );
-  }
+  // Nothing pinned: nothing to say while Home is red.
+  if (collapsed && dashboards.length === 0) return null;
   const ids = home.pinnedIds;
 
   const pin = async (picked: string[]) => {
@@ -232,6 +222,10 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
     <SectionCard
       title="Your dashboards"
       variant={dashboards.length > 0 ? "group" : "card"}
+      collapsible
+      collapsed={collapsed}
+      onCollapsedChange={setCollapsed}
+      summary={`${dashboards.length} pinned`}
       meta={
         source === "global" && dashboards.length > 0
           ? "Pinned for everyone by your admins"

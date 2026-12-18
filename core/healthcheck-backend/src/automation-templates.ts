@@ -8,12 +8,8 @@
  * Templates that open incidents from health changes belong to the incident
  * plugin (their purpose is the incident), not here.
  */
-import {
-  automationPrimitiveIds,
-  defineAutomationTemplate,
-  qualifiedCapabilityId,
-  type AutomationTemplateInput,
-} from "@checkstack/automation-backend";
+import { defineAutomationTemplate, qualifiedCapabilityId, type AutomationTemplateInput } from "@checkstack/automation-backend-api";
+import { automationPrimitiveIds } from "@checkstack/automation-backend-api";
 import { pluginMetadata } from "@checkstack/healthcheck-common";
 import { HEALTH_OUTCOME_IDS } from "./automation-outcomes";
 

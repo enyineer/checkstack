@@ -1,4 +1,5 @@
 import type { Gate } from "@checkstack/common";
+import { defineTourChapters } from "@checkstack/tips-common";
 import {
   createFrontendPlugin,
   extensionScope,
@@ -13,7 +14,7 @@ import {
   pluginMetadata,
 } from "@checkstack/notification-common";
 import { NotificationBell } from "./components/NotificationBell";
-import { TeamDetailSectionsSlot } from "@checkstack/auth-frontend";
+import { TeamDetailSectionsSlot } from "@checkstack/auth-common";
 import {
   FIRST_STEPS_CHAPTER_ID,
 } from "@checkstack/tips-common";
@@ -22,25 +23,13 @@ import { notificationTourContribution } from "@checkstack/notification-common";
 
 const ext = extensionScope(pluginMetadata);
 
-// Plugin-extensible subject kinds: domain frontends contribute an extension of
-// `SubjectKindSlot` to bind their kinds (e.g., "catalog.system") to icon + label.
-export {
-  SubjectKindSlot,
-  useSubjectKindRenderer,
-  type SubjectKindMetadata,
-  type SubjectKindRenderer,
-} from "./components/SubjectKinds";
+// `SubjectKindSlot` / `FollowDetailsSlot` live in `@checkstack/notification-common`.
+export { useSubjectKindRenderer } from "./components/SubjectKinds";
 export { NotificationSubjects } from "./components/NotificationSubjects";
 export { FollowButton, type FollowButtonProps } from "./components/follow/FollowButton";
 export type { FollowEnvironmentOption } from "./components/follow/followEnvironments.logic";
 export { FollowStatesProvider, useFollowState } from "./components/follow/FollowStates";
-export {
-  FollowDetailsSlot,
-  followDetails,
-  useFollowDetails,
-  type FollowDetailsComponent,
-  type FollowDetailsMetadata,
-} from "./components/follow/followDetails";
+export { useFollowDetails } from "./components/follow/followDetails";
 
 
 const loadPreferences = () =>
@@ -110,15 +99,8 @@ export const notificationPlugin = createFrontendPlugin({
       },
     ],
   },
-  tour: {
-    contribution: notificationTourContribution,
-        stepDone: {
-          [`${FIRST_STEPS_CHAPTER_ID}/enable-channel`]:
-            useHasEnabledDeliveryChannel,
-          [`${FIRST_STEPS_CHAPTER_ID}/connect-channel`]: useHasConnectedChannel,
-        },
-  },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: notificationTourContribution, stepDone: { [`${FIRST_STEPS_CHAPTER_ID}/enable-channel`]: useHasEnabledDeliveryChannel, [`${FIRST_STEPS_CHAPTER_ID}/connect-channel`]: useHasConnectedChannel, } }),
     ext.slot(TopBarActionsSlot, {
       id: "topbar.bell",
       metadata: { position: "notifications" },

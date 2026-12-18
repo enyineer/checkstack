@@ -27,6 +27,7 @@ import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
 import { NavigationApi } from "@checkstack/navigation-common";
 import { NotificationApi } from "@checkstack/notification-common";
+import { OncallApi } from "@checkstack/oncall-common";
 import { OutboundProxyApi } from "@checkstack/outbound-proxy-common";
 import { PluginManagerApi } from "@checkstack/pluginmanager-common";
 import { ProblemsApi } from "@checkstack/problems-common";
@@ -36,6 +37,7 @@ import { ScriptPackagesApi } from "@checkstack/script-packages-common";
 import { SecretsApi } from "@checkstack/secrets-common";
 import { SloApi } from "@checkstack/slo-common";
 import { StatusPageApi } from "@checkstack/status-page-common";
+import { StorageApi } from "@checkstack/storage-common";
 import { TelemetryApi } from "@checkstack/telemetry-common";
 import { ThemeApi } from "@checkstack/theme-common";
 import { TipsApi } from "@checkstack/tips-common";
@@ -43,6 +45,7 @@ import { TracestreamApi } from "@checkstack/tracestream-common";
 import { TriageApi } from "@checkstack/triage-common";
 import { UpdatesApi } from "@checkstack/updates-common";
 import { UsageReportingApi } from "@checkstack/usage-reporting-common";
+import { VoiceApi } from "@checkstack/voice-common";
 
 /**
  * The fully-typed Checkstack API client. One entry per plugin id, mirroring
@@ -973,7 +976,7 @@ export interface CheckstackClient {
      */
     restoreEntityLink: InferClient<typeof BackstageApi>["restoreEntityLink"];
   };
-  cache: Omit<InferClient<typeof CacheApi>, "getConfiguration" | "getPlugins" | "getRuntimeStats" | "listEntries" | "updateConfiguration"> & {
+  cache: Omit<InferClient<typeof CacheApi>, "getConfiguration" | "getPlugins" | "getRuntimeStats" | "listEntries" | "testConnection" | "updateConfiguration"> & {
     /**
      * Get the active cache backend and its configuration, with secrets redacted.
      */
@@ -990,6 +993,10 @@ export interface CheckstackClient {
      * List cache entries (keys and metadata, no values) when the backend supports enumeration; reports unsupported otherwise.
      */
     listEntries: InferClient<typeof CacheApi>["listEntries"];
+    /**
+     * Check that a cache backend can be reached with a candidate configuration, without saving it.
+     */
+    testConnection: InferClient<typeof CacheApi>["testConnection"];
     /**
      * Switch the cache backend or change its configuration.
      * Side effects: Writes data.
@@ -1029,7 +1036,7 @@ export interface CheckstackClient {
     createSystem: InferClient<typeof CatalogApi>["createSystem"];
     /**
      * Delete an environment and detach it from systems.
-     * Side effects: Deletes the environment; its system memberships are removed with it. Emits the `catalog.environment.removed` hook so the log, metric and trace streams clear any reference to it. Removes the environment's team grants. Broadcasts a realtime `catalog.changed` signal.
+     * Side effects: Deletes the environment; its system memberships are removed with it. Emits the `catalog.environment.deleted` hook so the log, metric and trace streams clear any reference to it. Removes the environment's team grants. Broadcasts a realtime `catalog.changed` signal.
      */
     deleteEnvironment: InferClient<typeof CatalogApi>["deleteEnvironment"];
     /**
@@ -1576,7 +1583,7 @@ export interface CheckstackClient {
     bulkResolveIncidents: InferClient<typeof IncidentApi>["bulkResolveIncidents"];
     /**
      * Report a new incident on one or more systems.
-     * Side effects: Creates the incident (with its optional initial message) and writes an owning-team grant for the creator's team. Fires the incident created trigger for automations. Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients. Emits the `incident.lifecycle.changed` hook, which SLO downtime tracking consumes. Notifies everyone who follows the incident, an affected system, one of their groups or all incidents, with the title, severity and initial message.
+     * Side effects: Creates the incident (with its optional initial message) and writes an owning-team grant for the creator's team. Fires the incident created trigger for automations. Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients. Emits the `incident.incident.created` hook and the generic `core.resource.created` hook, which SLO downtime tracking consumes. Notifies everyone who follows the incident, an affected system, one of their groups or all incidents, with the title, severity and initial message.
      */
     createIncident: InferClient<typeof IncidentApi>["createIncident"];
     /**
@@ -1648,7 +1655,7 @@ export interface CheckstackClient {
     unlinkProblem: InferClient<typeof IncidentApi>["unlinkProblem"];
     /**
      * Change an incident's title, severity, status, systems or health override.
-     * Side effects: Fires the incident updated trigger when state changed (the resolved trigger when it moves to resolved). Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients. Emits the `incident.lifecycle.changed` hook, which SLO downtime tracking consumes. Notifies followers of the incident and its affected systems that the incident was updated.
+     * Side effects: Fires the incident updated trigger when state changed (the resolved trigger when it moves to resolved). Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients. Emits the `incident.incident.updated` hook (`incident.incident.resolved` when it moves to resolved) and the generic `core.resource.updated` hook, which SLO downtime tracking consumes. Notifies followers of the incident and its affected systems that the incident was updated.
      */
     updateIncident: InferClient<typeof IncidentApi>["updateIncident"];
     /**
@@ -2094,7 +2101,7 @@ export interface CheckstackClient {
      */
     unstar: InferClient<typeof NavigationApi>["unstar"];
   };
-  notification: Omit<InferClient<typeof NotificationApi>, "claimChatLink" | "confirmChannelIdentityCode" | "confirmChatLink" | "confirmTeamChannel" | "createTeamChannel" | "deleteNotification" | "deleteNotificationThread" | "deleteTeamChannel" | "disconnectChannelIdentity" | "getChannelIdentityAdmin" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getFollowStates" | "getMyChannelIdentities" | "getMyDeliverySchedule" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getTeamChannelAccess" | "getTeamFollowStates" | "getUnreadCount" | "getUserDeliveryChannels" | "inviteToChannel" | "listAlertTypes" | "listChannelIdentities" | "listMyChatAccounts" | "listMyFollows" | "listNotificationResources" | "listNotificationTargets" | "listTeamChannelStrategies" | "listTeamChannels" | "listTeamFollows" | "markAsRead" | "notifyFollowers" | "registerAlertType" | "registerNotificationTarget" | "removeNotificationResource" | "respondToChannelIdentitySuggestion" | "searchTeamDestinations" | "sendRawEmail" | "sendTeamChannelCode" | "sendTestNotification" | "sendTransactional" | "setFollow" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setTeamFollow" | "setUserDeliveryPreference" | "startChannelIdentityCode" | "startChannelIdentitySignIn" | "startChannelIdentitySignInTest" | "syncChannelDirectory" | "testDeliveryStrategy" | "unfollow" | "unfollowTeam" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "updateChannelIdentitySettings" | "updateDeliveryStrategy" | "updateTeamChannel" | "upsertNotificationResource" | "upsertNotificationResources" | "vouchChannelIdentity"> & {
+  notification: Omit<InferClient<typeof NotificationApi>, "claimChatLink" | "confirmChannelIdentityCode" | "confirmChatLink" | "confirmTeamChannel" | "createTeamChannel" | "deleteNotification" | "deleteNotificationThread" | "deleteTeamChannel" | "disconnectChannelIdentity" | "getChannelIdentityAdmin" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getFollowStates" | "getMyChannelIdentities" | "getMyDeliverySchedule" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getTeamChannelAccess" | "getTeamFollowStates" | "getUnreadCount" | "getUserDeliveryChannels" | "inviteToChannel" | "listAlertTypes" | "listChannelIdentities" | "listMyChatAccounts" | "listMyFollows" | "listNotificationResources" | "listNotificationTargets" | "listTeamChannelStrategies" | "listTeamChannels" | "listTeamFollows" | "markAsRead" | "notifyFollowers" | "notifyUsers" | "registerAlertType" | "registerNotificationTarget" | "removeNotificationResource" | "respondToChannelIdentitySuggestion" | "searchTeamDestinations" | "sendRawEmail" | "sendTeamChannelCode" | "sendTestNotification" | "sendTransactional" | "setFollow" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setTeamFollow" | "setUserDeliveryPreference" | "startChannelIdentityCode" | "startChannelIdentitySignIn" | "startChannelIdentitySignInTest" | "syncChannelDirectory" | "testDeliveryStrategy" | "unfollow" | "unfollowTeam" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "updateChannelIdentitySettings" | "updateDeliveryStrategy" | "updateTeamChannel" | "upsertNotificationResource" | "upsertNotificationResources" | "vouchChannelIdentity"> & {
     /**
      * Claim the chat account of a team channel click for the signed-in user.
      * Side effects: Records the claim for 15 minutes; a later claim on the same chat account replaces it.
@@ -2253,6 +2260,11 @@ export interface CheckstackClient {
      */
     notifyFollowers: InferClient<typeof NotificationApi>["notifyFollowers"];
     /**
+     * Notify named users, optionally as a page (service only).
+     * Side effects: Stores an in-app notification for each recipient and signals their open clients. Delivers through each enabled external channel (chat, email, phone call).
+     */
+    notifyUsers: InferClient<typeof NotificationApi>["notifyUsers"];
+    /**
      * Register a followable alert type (service only).
      * Side effects: Stores or updates the alert type; the first time, turns subscribers of the old subscription specs it replaces into followers.
      */
@@ -2402,18 +2414,262 @@ export interface CheckstackClient {
      */
     vouchChannelIdentity: InferClient<typeof NotificationApi>["vouchChannelIdentity"];
   };
-  "outbound-proxy": Omit<InferClient<typeof OutboundProxyApi>, "getOutboundProxySettings" | "updateOutboundProxySettings"> & {
+  oncall: Omit<InferClient<typeof OncallApi>, "acknowledgeNotifiedPage" | "acknowledgePage" | "addOverride" | "createPagingSyncTarget" | "createPolicy" | "createSchedule" | "deletePagingSyncTarget" | "deletePolicy" | "deleteSchedule" | "getPage" | "getPolicy" | "getSchedule" | "listAttachmentsForSchedule" | "listExternalPeople" | "listPages" | "listPagingSyncConnections" | "listPagingSyncProviders" | "listPagingSyncServices" | "listPagingSyncTargets" | "listPolicies" | "listProviderConnections" | "listProviderSchedules" | "listScheduleProviders" | "listSchedules" | "listShifts" | "listUsableServiceSecrets" | "myShifts" | "pageSystem" | "previewPolicyWarnings" | "removeGroupAttachment" | "removeOverride" | "removeSystemAttachment" | "removeTeamAttachment" | "resolvePage" | "setExternalUserMapping" | "setGroupAttachment" | "setSystemAttachment" | "setTeamAttachment" | "testPagingSyncConnection" | "testScheduleProvider" | "updatePagingSyncTarget" | "updatePolicy" | "updateSchedule" | "whoIsOnCallForGroup" | "whoIsOnCallForGroups" | "whoIsOnCallForSystem" | "whoIsOnCallForTeam"> & {
     /**
-     * Get the outbound proxy settings for calls to the public internet: the proxy URL (never returned) and the no-proxy list that bypasses it.
+     * Acknowledge a page you were paged on, without the operate permission..
+     * Side effects: Stops the pending escalation, makes the caller the problem's responder and acknowledges the system on Home.
+     */
+    acknowledgeNotifiedPage: InferClient<typeof OncallApi>["acknowledgeNotifiedPage"];
+    /**
+     * Acknowledge a page: stop escalating and take it..
+     * Side effects: Stops the pending escalation, makes the caller the problem's responder and acknowledges the system on Home.
+     */
+    acknowledgePage: InferClient<typeof OncallApi>["acknowledgePage"];
+    /**
+     * Put one person on call for a period, over the rotation..
+     * Side effects: Writes data.
+     */
+    addOverride: InferClient<typeof OncallApi>["addOverride"];
+    /**
+     * Mirror every page to an external incident system..
+     * Side effects: Every page opened from now on (and the lifecycle of pages already open) is sent to the external system.
+     */
+    createPagingSyncTarget: InferClient<typeof OncallApi>["createPagingSyncTarget"];
+    /**
+     * Create an escalation policy..
+     * Side effects: Grants the owning team ownership of the new policy.
+     */
+    createPolicy: InferClient<typeof OncallApi>["createPolicy"];
+    /**
+     * Create an on-call schedule with its layers..
+     * Side effects: Grants the owning team ownership of the new schedule.
+     */
+    createSchedule: InferClient<typeof OncallApi>["createSchedule"];
+    /**
+     * Stop mirroring pages to a target..
+     * Side effects: Deliveries still waiting for this target are dropped.
+     */
+    deletePagingSyncTarget: InferClient<typeof OncallApi>["deletePagingSyncTarget"];
+    /**
+     * Delete an escalation policy..
+     * Side effects: Attachments that used the policy keep their schedule and fall back to one level.
+     */
+    deletePolicy: InferClient<typeof OncallApi>["deletePolicy"];
+    /**
+     * Delete a schedule with its layers, overrides and attachments..
+     * Side effects: Removes the schedule from every attachment and from escalation levels that name it.
+     */
+    deleteSchedule: InferClient<typeof OncallApi>["deleteSchedule"];
+    /**
+     * One page with its timeline: who was notified, how, and who answered..
+     */
+    getPage: InferClient<typeof OncallApi>["getPage"];
+    /**
+     * Get one escalation policy..
+     */
+    getPolicy: InferClient<typeof OncallApi>["getPolicy"];
+    /**
+     * Get one schedule with its layers and upcoming overrides..
+     */
+    getSchedule: InferClient<typeof OncallApi>["getSchedule"];
+    /**
+     * Where a schedule is attached..
+     */
+    listAttachmentsForSchedule: InferClient<typeof OncallApi>["listAttachmentsForSchedule"];
+    /**
+     * The people on an external schedule in the next 30 days, and who they map to..
+     */
+    listExternalPeople: InferClient<typeof OncallApi>["listExternalPeople"];
+    /**
+     * List pages: the open and acknowledged ones, or the resolved and expired history..
+     */
+    listPages: InferClient<typeof OncallApi>["listPages"];
+    /**
+     * The connections (credentials) of a paging-sync provider..
+     */
+    listPagingSyncConnections: InferClient<typeof OncallApi>["listPagingSyncConnections"];
+    /**
+     * The installed providers that can mirror pages to an external incident system..
+     */
+    listPagingSyncProviders: InferClient<typeof OncallApi>["listPagingSyncProviders"];
+    /**
+     * The services of the external system a target can point at..
+     */
+    listPagingSyncServices: InferClient<typeof OncallApi>["listPagingSyncServices"];
+    /**
+     * The targets pages are mirrored to..
+     */
+    listPagingSyncTargets: InferClient<typeof OncallApi>["listPagingSyncTargets"];
+    /**
+     * List the escalation policies the caller can read..
+     */
+    listPolicies: InferClient<typeof OncallApi>["listPolicies"];
+    /**
+     * The connections (credentials) of an external schedule provider..
+     */
+    listProviderConnections: InferClient<typeof OncallApi>["listProviderConnections"];
+    /**
+     * The schedules an external provider connection offers..
+     */
+    listProviderSchedules: InferClient<typeof OncallApi>["listProviderSchedules"];
+    /**
+     * The schedule providers that are installed (native and external)..
+     */
+    listScheduleProviders: InferClient<typeof OncallApi>["listScheduleProviders"];
+    /**
+     * List the on-call schedules the caller can read..
+     */
+    listSchedules: InferClient<typeof OncallApi>["listSchedules"];
+    /**
+     * Who is on call in a period, as final shifts and per layer..
+     */
+    listShifts: InferClient<typeof OncallApi>["listShifts"];
+    /**
+     * List the secrets the caller may name as the alert hand-off service key of an attachment..
+     */
+    listUsableServiceSecrets: InferClient<typeof OncallApi>["listUsableServiceSecrets"];
+    /**
+     * The caller's own on-call shifts in a period..
+     */
+    myShifts: InferClient<typeof OncallApi>["myShifts"];
+    /**
+     * Page the on-call people of a system now..
+     * Side effects: Notifies the people on call at once on every channel they use, including phone calls, and escalates until somebody acknowledges. Returns the existing page when one is already open for the same system and problem.
+     */
+    pageSystem: InferClient<typeof OncallApi>["pageSystem"];
+    /**
+     * Who a policy would reach that cannot acknowledge pages beyond the ones they are paged on..
+     */
+    previewPolicyWarnings: InferClient<typeof OncallApi>["previewPolicyWarnings"];
+    /**
+     * Remove a group's own attachment..
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    removeGroupAttachment: InferClient<typeof OncallApi>["removeGroupAttachment"];
+    /**
+     * Remove an override..
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    removeOverride: InferClient<typeof OncallApi>["removeOverride"];
+    /**
+     * Remove a system's own attachment..
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    removeSystemAttachment: InferClient<typeof OncallApi>["removeSystemAttachment"];
+    /**
+     * Remove a team's attachment of this schedule..
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    removeTeamAttachment: InferClient<typeof OncallApi>["removeTeamAttachment"];
+    /**
+     * Close a page without waiting for the problem to recover..
+     * Side effects: Writes data.
+     */
+    resolvePage: InferClient<typeof OncallApi>["resolvePage"];
+    /**
+     * Map a person of an external schedule to a Checkstack user, or clear the mapping..
+     * Side effects: Writes data.
+     */
+    setExternalUserMapping: InferClient<typeof OncallApi>["setExternalUserMapping"];
+    /**
+     * Attach a schedule (and policy) to a system group, replacing its attachment..
+     * Side effects: Writes data.
+     */
+    setGroupAttachment: InferClient<typeof OncallApi>["setGroupAttachment"];
+    /**
+     * Attach a schedule (and policy) to a system, replacing its attachment..
+     * Side effects: Writes data.
+     */
+    setSystemAttachment: InferClient<typeof OncallApi>["setSystemAttachment"];
+    /**
+     * Attach a schedule (and policy) to a team, replacing its attachment..
+     * Side effects: Writes data.
+     */
+    setTeamAttachment: InferClient<typeof OncallApi>["setTeamAttachment"];
+    /**
+     * Check that a paging-sync connection can be reached and signed in to..
+     */
+    testPagingSyncConnection: InferClient<typeof OncallApi>["testPagingSyncConnection"];
+    /**
+     * Check that a provider connection can be reached and signed in to..
+     */
+    testScheduleProvider: InferClient<typeof OncallApi>["testScheduleProvider"];
+    /**
+     * Rename, re-point, enable or disable a paging-sync target..
+     * Side effects: Writes data.
+     */
+    updatePagingSyncTarget: InferClient<typeof OncallApi>["updatePagingSyncTarget"];
+    /**
+     * Change an escalation policy and optionally replace its levels..
+     * Side effects: Writes data.
+     */
+    updatePolicy: InferClient<typeof OncallApi>["updatePolicy"];
+    /**
+     * Change a schedule and optionally replace its layers..
+     * Side effects: Writes data.
+     */
+    updateSchedule: InferClient<typeof OncallApi>["updateSchedule"];
+    /**
+     * Who is on call for a system group: its attachment, else its owning team's..
+     */
+    whoIsOnCallForGroup: InferClient<typeof OncallApi>["whoIsOnCallForGroup"];
+    /**
+     * Who is on call for many system groups at once (for the groups table)..
+     */
+    whoIsOnCallForGroups: InferClient<typeof OncallApi>["whoIsOnCallForGroups"];
+    /**
+     * Who is on call for a system: its own attachment, else its group's, else its owning team's..
+     */
+    whoIsOnCallForSystem: InferClient<typeof OncallApi>["whoIsOnCallForSystem"];
+    /**
+     * Who is on call for a team..
+     */
+    whoIsOnCallForTeam: InferClient<typeof OncallApi>["whoIsOnCallForTeam"];
+  };
+  "outbound-proxy": Omit<InferClient<typeof OutboundProxyApi>, "describeTrustedCertificates" | "exportOfflineBundle" | "getOutboundProxySettings" | "inspectCertificates" | "listOfflineArtifacts" | "planDownload" | "testDownload" | "testMirrorRule" | "testTlsHost" | "updateOutboundProxySettings"> & {
+    /**
+     * List the trusted certificates with subject, issuer, fingerprint and validity (expired and expiring-soon are flagged).
+     */
+    describeTrustedCertificates: InferClient<typeof OutboundProxyApi>["describeTrustedCertificates"];
+    /**
+     * Export the offline bundle: a JSON manifest of the pinned artifacts and a shell script that downloads and verifies them, to seed a mirror for an air-gapped install.
+     */
+    exportOfflineBundle: InferClient<typeof OutboundProxyApi>["exportOfflineBundle"];
+    /**
+     * Get the outbound network settings: the proxy URL (never returned), the no-proxy list, the extra trusted certificates, the mirror rules and the upstream fallback toggle.
      */
     getOutboundProxySettings: InferClient<typeof OutboundProxyApi>["getOutboundProxySettings"];
     /**
-     * Change the outbound proxy for calls to the public internet (update checks and usage reports): set the proxy URL and the no-proxy list.
+     * Parse pasted PEM text and describe its certificates (subject, issuer, fingerprint, validity).
+     */
+    inspectCertificates: InferClient<typeof OutboundProxyApi>["inspectCertificates"];
+    /**
+     * List the pinned artifacts features download (URL, SHA-256, size, license) and the URL the platform requests for each with the current mirror rules.
+     */
+    listOfflineArtifacts: InferClient<typeof OutboundProxyApi>["listOfflineArtifacts"];
+    /**
+     * Show which URLs a download of the given URL would try (mirror first, then the original when fallback is allowed), without fetching anything.
+     */
+    planDownload: InferClient<typeof OutboundProxyApi>["planDownload"];
+    /**
+     * Probe a download URL with a HEAD request on every URL of its plan (mirror, then original), through the proxy and trusted certificates, and report each outcome.
+     */
+    testDownload: InferClient<typeof OutboundProxyApi>["testDownload"];
+    /**
+     * Test a saved mirror rule: rewrite a sample URL with it and send a HEAD request to the mirror through the proxy and trusted certificates (with the rule's credentials).
+     */
+    testMirrorRule: InferClient<typeof OutboundProxyApi>["testMirrorRule"];
+    /**
+     * Connect to host:port over TLS and report the certificate chain it presents and whether it validates with the current trusted certificates.
+     */
+    testTlsHost: InferClient<typeof OutboundProxyApi>["testTlsHost"];
+    /**
+     * Change the outbound network settings: proxy, no-proxy list, trusted certificates (public PEM only), ordered mirror rules and the upstream fallback toggle.
      * Side effects: Writes data.
      */
     updateOutboundProxySettings: InferClient<typeof OutboundProxyApi>["updateOutboundProxySettings"];
   };
-  pluginmanager: Omit<InferClient<typeof PluginManagerApi>, "install" | "list" | "listEvents" | "listExtensionPoints" | "previewInstall" | "previewUninstall" | "uninstall"> & {
+  pluginmanager: Omit<InferClient<typeof PluginManagerApi>, "install" | "list" | "listEvents" | "listExtensionPoints" | "listInstallSources" | "previewInstall" | "previewUninstall" | "uninstall"> & {
     /**
      * Install a plugin or bundle from a source and load it on all instances.
      * Side effects: Writes data.
@@ -2432,6 +2688,10 @@ export interface CheckstackClient {
      */
     listExtensionPoints: InferClient<typeof PluginManagerApi>["listExtensionPoints"];
     /**
+     * List the sources a plugin can be installed from on this instance (npm, tarball upload, GitHub release, and any contributed by plugins) with the fields each one takes.
+     */
+    listInstallSources: InferClient<typeof PluginManagerApi>["listInstallSources"];
+    /**
      * Resolve a plugin source to its bundle metadata and compatibility issues without installing anything.
      */
     previewInstall: InferClient<typeof PluginManagerApi>["previewInstall"];
@@ -2445,7 +2705,7 @@ export interface CheckstackClient {
      */
     uninstall: InferClient<typeof PluginManagerApi>["uninstall"];
   };
-  problems: Omit<InferClient<typeof ProblemsApi>, "getProblem" | "getProblemCounts" | "getRetentionSettings" | "listLinkedProblems" | "listProblemKinds" | "listProblems" | "listRecurringProblems" | "setRetentionSettings"> & {
+  problems: Omit<InferClient<typeof ProblemsApi>, "getProblem" | "getProblemCounts" | "getRetentionSettings" | "listLinkedProblems" | "listProblemKinds" | "listProblems" | "listRecurringProblems" | "setProblemResponder" | "setRetentionSettings"> & {
     /**
      * Get one problem with its evidence, timeline and links.
      */
@@ -2475,12 +2735,17 @@ export interface CheckstackClient {
      */
     listRecurringProblems: InferClient<typeof ProblemsApi>["listRecurringProblems"];
     /**
+     * Set or clear who is handling a problem.
+     * Side effects: Adds a timeline entry to the problem.
+     */
+    setProblemResponder: InferClient<typeof ProblemsApi>["setProblemResponder"];
+    /**
      * Change how many days closed problems are kept (7 to 3650).
      * Side effects: Writes data.
      */
     setRetentionSettings: InferClient<typeof ProblemsApi>["setRetentionSettings"];
   };
-  queue: Omit<InferClient<typeof QueueApi>, "getConfiguration" | "getLagStatus" | "getPlugins" | "getStats" | "listJobs" | "updateConfiguration" | "updateLagThresholds"> & {
+  queue: Omit<InferClient<typeof QueueApi>, "getConfiguration" | "getLagStatus" | "getPlugins" | "getStats" | "listJobs" | "testConnection" | "updateConfiguration" | "updateLagThresholds"> & {
     /**
      * Get the active queue backend and its configuration, with secrets redacted.
      */
@@ -2502,6 +2767,10 @@ export interface CheckstackClient {
      */
     listJobs: InferClient<typeof QueueApi>["listJobs"];
     /**
+     * Check that a queue backend can be reached with a candidate configuration, without saving it.
+     */
+    testConnection: InferClient<typeof QueueApi>["testConnection"];
+    /**
      * Switch the queue backend or change its configuration.
      * Side effects: Writes data.
      */
@@ -2512,7 +2781,7 @@ export interface CheckstackClient {
      */
     updateLagThresholds: InferClient<typeof QueueApi>["updateLagThresholds"];
   };
-  satellite: Omit<InferClient<typeof SatelliteApi>, "createSatellite" | "deleteSatellite" | "getOnlineSatelliteIds" | "getSatellite" | "listSatellites" | "rotateSatelliteToken" | "updateSatellite"> & {
+  satellite: Omit<InferClient<typeof SatelliteApi>, "createSatellite" | "deleteSatellite" | "getOnlineSatelliteIds" | "getSatellite" | "listCapabilityDescriptions" | "listSatellites" | "rotateSatelliteToken" | "updateSatellite"> & {
     /**
      * Create a satellite, a remote location that runs health checks.
      * Side effects: Writes data.
@@ -2532,6 +2801,10 @@ export interface CheckstackClient {
      */
     getSatellite: InferClient<typeof SatelliteApi>["getSatellite"];
     /**
+     * List the satellite agent capabilities that plugins describe (id, label, explainer).
+     */
+    listCapabilityDescriptions: InferClient<typeof SatelliteApi>["listCapabilityDescriptions"];
+    /**
      * List satellites (remote probe agents) with region, tags and computed online or offline status.
      */
     listSatellites: InferClient<typeof SatelliteApi>["listSatellites"];
@@ -2546,7 +2819,7 @@ export interface CheckstackClient {
      */
     updateSatellite: InferClient<typeof SatelliteApi>["updateSatellite"];
   };
-  "script-packages": Omit<InferClient<typeof ScriptPackagesApi>, "addPackage" | "auditNow" | "downloadBlob" | "gcBlobs" | "getAuditState" | "getBlobGcState" | "getInstallState" | "getManifest" | "getPackageVersions" | "getRegistryConfig" | "getSandboxPolicy" | "getSizeCapConfig" | "getStorageConfig" | "getStorageMigrationState" | "installNow" | "listPackages" | "listSatelliteSyncState" | "listStorageBackends" | "migrateStorage" | "removePackage" | "reportSatelliteSyncState" | "searchPackages" | "setPackageEnabled" | "setRegistryConfig" | "setSandboxPolicy" | "setSizeCapConfig" | "setStorageBackend"> & {
+  "script-packages": Omit<InferClient<typeof ScriptPackagesApi>, "addPackage" | "auditNow" | "downloadBlob" | "getAuditState" | "getInstallState" | "getManifest" | "getPackageVersions" | "getRegistryConfig" | "getSandboxPolicy" | "getSizeCapConfig" | "installNow" | "listPackages" | "listSatelliteSyncState" | "removePackage" | "reportSatelliteSyncState" | "searchPackages" | "setPackageEnabled" | "setRegistryConfig" | "setSandboxPolicy" | "setSizeCapConfig"> & {
     /**
      * Add an npm package at a pinned version to the script allowlist.
      * Side effects: Writes data.
@@ -2562,18 +2835,9 @@ export interface CheckstackClient {
      */
     downloadBlob: InferClient<typeof ScriptPackagesApi>["downloadBlob"];
     /**
-     * Delete package blobs that no retained install references and that are older than the grace window, and report what was reclaimed.
-     * Side effects: Removes or irreversibly changes stored data.
-     */
-    gcBlobs: InferClient<typeof ScriptPackagesApi>["gcBlobs"];
-    /**
      * Get the current vulnerability findings for installed script packages and the last audit summary.
      */
     getAuditState: InferClient<typeof ScriptPackagesApi>["getAuditState"];
-    /**
-     * Get the result of the last package blob garbage collection run.
-     */
-    getBlobGcState: InferClient<typeof ScriptPackagesApi>["getBlobGcState"];
     /**
      * Get the installed script package inventory (names, versions and lockfile hash).
      */
@@ -2599,14 +2863,6 @@ export interface CheckstackClient {
      */
     getSizeCapConfig: InferClient<typeof ScriptPackagesApi>["getSizeCapConfig"];
     /**
-     * Get which blob storage backend holds installed packages and its migration state.
-     */
-    getStorageConfig: InferClient<typeof ScriptPackagesApi>["getStorageConfig"];
-    /**
-     * Get the progress and state of the package storage migration.
-     */
-    getStorageMigrationState: InferClient<typeof ScriptPackagesApi>["getStorageMigrationState"];
-    /**
      * Install the pinned allowlist now and publish the result to all hosts.
      * Side effects: Writes data.
      */
@@ -2619,15 +2875,6 @@ export interface CheckstackClient {
      * List which package lockfile each satellite has synced and whether it is pending, syncing, ready or in error.
      */
     listSatelliteSyncState: InferClient<typeof ScriptPackagesApi>["listSatelliteSyncState"];
-    /**
-     * List the blob storage backends available as migration targets.
-     */
-    listStorageBackends: InferClient<typeof ScriptPackagesApi>["listStorageBackends"];
-    /**
-     * Start migrating stored package blobs to another backend.
-     * Side effects: Writes data.
-     */
-    migrateStorage: InferClient<typeof ScriptPackagesApi>["migrateStorage"];
     /**
      * Remove a package from the script allowlist.
      * Side effects: Removes or irreversibly changes stored data.
@@ -2662,11 +2909,6 @@ export interface CheckstackClient {
      * Side effects: Writes data.
      */
     setSizeCapConfig: InferClient<typeof ScriptPackagesApi>["setSizeCapConfig"];
-    /**
-     * Select the blob storage backend for installed packages without migrating existing blobs.
-     * Side effects: Writes data.
-     */
-    setStorageBackend: InferClient<typeof ScriptPackagesApi>["setStorageBackend"];
   };
   secrets: Omit<InferClient<typeof SecretsApi>, "createSecret" | "deleteSecret" | "getBackendConfig" | "getSecretUsage" | "listSecretNames" | "listSecrets" | "markSecretRotated" | "setBackendConfig" | "setSecret" | "testBackend" | "updateSecretPolicy"> & {
     /**
@@ -2874,6 +3116,37 @@ export interface CheckstackClient {
      * Side effects: Marks the subscriber verified so it starts receiving updates.
      */
     verifyStatusPageSubscription: InferClient<typeof StatusPageApi>["verifyStatusPageSubscription"];
+  };
+  storage: Omit<InferClient<typeof StorageApi>, "getOverview" | "runGc" | "saveAdapterConfig" | "selectAdapter" | "startMove" | "testAdapter"> & {
+    /**
+     * Get where files are stored: the adapter of each size class, every available adapter with its requirements, usage per feature, running moves and whether every instance sees a shared folder.
+     */
+    getOverview: InferClient<typeof StorageApi>["getOverview"];
+    /**
+     * Delete stored files that no feature references any more and that are older than the grace period.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    runGc: InferClient<typeof StorageApi>["runGc"];
+    /**
+     * Save an adapter's settings. A blank secret keeps the stored one. Does not change which adapter stores new files..
+     * Side effects: Writes data.
+     */
+    saveAdapterConfig: InferClient<typeof StorageApi>["saveAdapterConfig"];
+    /**
+     * Choose the adapter that stores NEW files of a size class (small or large).
+     * Side effects: Writes data.
+     */
+    selectAdapter: InferClient<typeof StorageApi>["selectAdapter"];
+    /**
+     * Move every file of a size class that is not on its chosen adapter onto it, verifying each by SHA-256 before the old copy is removed.
+     * Side effects: Writes data.
+     */
+    startMove: InferClient<typeof StorageApi>["startMove"];
+    /**
+     * Test an adapter: write, read back, verify and delete a probe object. With a config in the body the unsaved settings are tested (a blank secret uses the stored one); without it the saved settings are..
+     * Side effects: Writes data.
+     */
+    testAdapter: InferClient<typeof StorageApi>["testAdapter"];
   };
   telemetry: Omit<InferClient<typeof TelemetryApi>, "createSource" | "deleteSource" | "getSource" | "listBindableStreams" | "listSourceTypes" | "listSources" | "rotatePushToken" | "rotateWebhookSecret" | "testExistingSource" | "testSourceConfig" | "updateSource"> & {
     /**
@@ -3214,6 +3487,147 @@ export interface CheckstackClient {
      */
     setLevel: InferClient<typeof UsageReportingApi>["setLevel"];
   };
+  voice: Omit<InferClient<typeof VoiceApi>, "addPronunciation" | "configureSpeechServer" | "createCallFlow" | "deleteCallFlow" | "deletePronunciation" | "getAssistantSettings" | "getCall" | "getCallFlow" | "getProviderConfig" | "getSpeechLibrary" | "getVoiceStatus" | "installSpeechEntry" | "listCallFlows" | "listFlowNodeTypes" | "listPronunciations" | "listProviders" | "previewAssistantText" | "previewFlow" | "previewSpeech" | "setActiveProvider" | "setAssistantSettings" | "setProviderConfig" | "setSpeechDefaults" | "setSpeechVoice" | "testCall" | "testProviderConnection" | "testSpeechServer" | "uninstallSpeechEntry" | "updateCallFlow" | "updatePronunciation" | "validateFlow"> & {
+    /**
+     * Teach calls how to say a word..
+     * Side effects: Re-renders the prerecorded prompts of the call flows in the background.
+     */
+    addPronunciation: InferClient<typeof VoiceApi>["addPronunciation"];
+    /**
+     * Save the connection of a self-hosted or cloud speech server..
+     * Side effects: Writes data.
+     */
+    configureSpeechServer: InferClient<typeof VoiceApi>["configureSpeechServer"];
+    /**
+     * Create a call flow..
+     * Side effects: Stores the flow and writes an owning-team grant when a team is given.
+     */
+    createCallFlow: InferClient<typeof VoiceApi>["createCallFlow"];
+    /**
+     * Delete a call flow..
+     * Side effects: Permanently deletes the object and removes the team grants that point at it.
+     */
+    deleteCallFlow: InferClient<typeof VoiceApi>["deleteCallFlow"];
+    /**
+     * Remove a pronunciation you added..
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    deletePronunciation: InferClient<typeof VoiceApi>["deletePronunciation"];
+    /**
+     * Which AI connection voice calls use for the assistant, and the connections to choose from..
+     */
+    getAssistantSettings: InferClient<typeof VoiceApi>["getAssistantSettings"];
+    /**
+     * Read the status of a call you placed..
+     */
+    getCall: InferClient<typeof VoiceApi>["getCall"];
+    /**
+     * Get one call flow with its graph..
+     */
+    getCallFlow: InferClient<typeof VoiceApi>["getCallFlow"];
+    /**
+     * Get a provider's settings form and stored values (secrets removed)..
+     */
+    getProviderConfig: InferClient<typeof VoiceApi>["getProviderConfig"];
+    /**
+     * The speech provider library: every engine calls can speak and listen with, its requirements, licenses and per-server install state..
+     */
+    getSpeechLibrary: InferClient<typeof VoiceApi>["getSpeechLibrary"];
+    /**
+     * Whether calls can be placed: the speech engine, the provider and your number..
+     */
+    getVoiceStatus: InferClient<typeof VoiceApi>["getVoiceStatus"];
+    /**
+     * Install a local speech engine on every server..
+     * Side effects: Downloads the engine files to the data volume of every server.
+     */
+    installSpeechEntry: InferClient<typeof VoiceApi>["installSpeechEntry"];
+    /**
+     * List the call flows you can read..
+     */
+    listCallFlows: InferClient<typeof VoiceApi>["listCallFlows"];
+    /**
+     * List the node types a call flow can use: the built-in ones and those plugins contribute..
+     */
+    listFlowNodeTypes: InferClient<typeof VoiceApi>["listFlowNodeTypes"];
+    /**
+     * The pronunciations of your own words and the built-in ones..
+     */
+    listPronunciations: InferClient<typeof VoiceApi>["listPronunciations"];
+    /**
+     * List the voice providers..
+     */
+    listProviders: InferClient<typeof VoiceApi>["listProviders"];
+    /**
+     * Preview the text the assistant would speak for an assistant-written step..
+     */
+    previewAssistantText: InferClient<typeof VoiceApi>["previewAssistantText"];
+    /**
+     * Render a (draft) call flow as a readable script with sample values..
+     */
+    previewFlow: InferClient<typeof VoiceApi>["previewFlow"];
+    /**
+     * Speak a sample sentence with an installed voice and return the audio..
+     */
+    previewSpeech: InferClient<typeof VoiceApi>["previewSpeech"];
+    /**
+     * Choose the provider that places calls..
+     * Side effects: Writes data.
+     */
+    setActiveProvider: InferClient<typeof VoiceApi>["setActiveProvider"];
+    /**
+     * Choose the AI connection voice calls use for the assistant..
+     * Side effects: Writes data.
+     */
+    setAssistantSettings: InferClient<typeof VoiceApi>["setAssistantSettings"];
+    /**
+     * Save a provider's settings..
+     * Side effects: Stores the config; a blank secret keeps the stored one.
+     */
+    setProviderConfig: InferClient<typeof VoiceApi>["setProviderConfig"];
+    /**
+     * Choose the default text to speech and speech to text engine, and overrides per locale..
+     * Side effects: Writes data.
+     */
+    setSpeechDefaults: InferClient<typeof VoiceApi>["setSpeechDefaults"];
+    /**
+     * Choose which voice of a text to speech model speaks..
+     * Side effects: Writes data.
+     */
+    setSpeechVoice: InferClient<typeof VoiceApi>["setSpeechVoice"];
+    /**
+     * Place a test call of a (draft) flow to your own number..
+     * Side effects: Places a real phone call to the number in your voice channel settings.
+     */
+    testCall: InferClient<typeof VoiceApi>["testCall"];
+    /**
+     * Check a voice provider's saved settings..
+     */
+    testProviderConnection: InferClient<typeof VoiceApi>["testProviderConnection"];
+    /**
+     * Synthesize and transcribe a short phrase against a speech server..
+     */
+    testSpeechServer: InferClient<typeof VoiceApi>["testSpeechServer"];
+    /**
+     * Uninstall a speech engine or remove a saved connection..
+     * Side effects: Deletes the engine files from the data volume of every server.
+     */
+    uninstallSpeechEntry: InferClient<typeof VoiceApi>["uninstallSpeechEntry"];
+    /**
+     * Change a call flow..
+     * Side effects: Writes data.
+     */
+    updateCallFlow: InferClient<typeof VoiceApi>["updateCallFlow"];
+    /**
+     * Change a pronunciation you added..
+     * Side effects: Writes data.
+     */
+    updatePronunciation: InferClient<typeof VoiceApi>["updatePronunciation"];
+    /**
+     * Check a (draft) call flow without saving it..
+     */
+    validateFlow: InferClient<typeof VoiceApi>["validateFlow"];
+  };
 }
 
 /** Options for {@link createCheckstackClient}. */
@@ -3252,6 +3666,7 @@ const checkstackPlugins = {
   metricstream: MetricstreamApi,
   navigation: NavigationApi,
   notification: NotificationApi,
+  oncall: OncallApi,
   "outbound-proxy": OutboundProxyApi,
   pluginmanager: PluginManagerApi,
   problems: ProblemsApi,
@@ -3261,6 +3676,7 @@ const checkstackPlugins = {
   secrets: SecretsApi,
   slo: SloApi,
   statuspage: StatusPageApi,
+  storage: StorageApi,
   telemetry: TelemetryApi,
   theme: ThemeApi,
   tips: TipsApi,
@@ -3268,6 +3684,7 @@ const checkstackPlugins = {
   triage: TriageApi,
   updates: UpdatesApi,
   "usage-reporting": UsageReportingApi,
+  voice: VoiceApi,
 };
 
 /**

@@ -1,5 +1,6 @@
+import { RATE_LIMIT_MAX_WINDOW_MS } from "@checkstack/backend-api/host";
 import { describe, expect, it } from "bun:test";
-import { RATE_LIMIT_MAX_WINDOW_MS } from "@checkstack/backend-api";
+
 import { createRateLimiterService } from "./rate-limiter";
 import { createMemoryVerificationStore } from "./verification-service";
 

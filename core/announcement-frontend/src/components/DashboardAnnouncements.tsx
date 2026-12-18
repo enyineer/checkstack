@@ -10,7 +10,6 @@ import {
 } from "@checkstack/announcement-common";
 import {
   cn,
-  CollapsedSectionRow,
   MarkdownBlock,
   SectionCard,
   SectionCardAction,
@@ -137,12 +136,13 @@ export const DashboardAnnouncements: React.FC<{
   /** Leave out announcements the banner shows (Home: the banner is above). */
   skipShownAsBanner?: boolean;
   /**
-   * Fold to ONE line ("Announcements, 2 active"), as Home's lower band does
-   * while Home is red. `onExpand` then opens the cards.
+   * Fold to the header ("Announcements, 2 active"), as Home's lower band does
+   * while Home is red. The header toggle reports through `onCollapsedChange`.
+   * Without `onCollapsedChange` the section is not foldable.
    */
   collapsed?: boolean;
-  onExpand?: () => void;
-}> = ({ skipShownAsBanner = false, collapsed = false, onExpand }) => {
+  onCollapsedChange?: (collapsed: boolean) => void;
+}> = ({ skipShownAsBanner = false, collapsed = false, onCollapsedChange }) => {
   const { isLowPower } = usePerformance();
   const announcementClient = usePluginClient(AnnouncementApi);
 
@@ -188,20 +188,14 @@ export const DashboardAnnouncements: React.FC<{
     return <></>;
   }
 
-  if (collapsed && onExpand) {
-    return (
-      <CollapsedSectionRow
-        title="Announcements"
-        summary={`${dashboardAnnouncements.length} active`}
-        onExpand={onExpand}
-      />
-    );
-  }
-
   return (
     <SectionCard
       title="Announcements"
       icon={<Megaphone />}
+      collapsible={onCollapsedChange !== undefined}
+      collapsed={collapsed}
+      onCollapsedChange={onCollapsedChange}
+      summary={`${dashboardAnnouncements.length} active`}
       className={cn(!isLowPower && "animate-in fade-in duration-300")}
     >
       <SectionCardList>

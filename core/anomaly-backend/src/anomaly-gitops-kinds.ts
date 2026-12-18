@@ -1,11 +1,7 @@
 import { resolveText } from "@checkstack/common";
 import { z } from "zod";
-import {
-  CHECKSTACK_API_VERSION,
-  type EntityKindExtensionDefinition,
-  type EntityKindRegistry,
-  type ReconcileContext,
-} from "@checkstack/gitops-common";
+import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
+import { type EntityKindExtensionDefinition, type GitOpsKindExtensionPoint, type ReconcileContext } from "@checkstack/gitops-backend-api";
 import {
   AnomalySettingsSchema,
   AnomalyFieldConfigSchema,
@@ -14,7 +10,7 @@ import {
   healthcheckAnomalyExtensionDocs,
   systemAnomalyExtensionDocs,
 } from "./anomaly-gitops-docs";
-import type { CollectorRegistry } from "@checkstack/backend-api";
+import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
 import type { AnomalyConfigWriter } from "./config-writes";
 
 interface AnomalyGitOpsKindsDeps {
@@ -215,7 +211,7 @@ export function registerAnomalyGitOpsDocumentation({
   kindRegistry,
   collectorRegistry,
 }: {
-  kindRegistry: EntityKindRegistry;
+  kindRegistry: GitOpsKindExtensionPoint;
   collectorRegistry: CollectorRegistry;
 }): void {
   // Per-collector, per-field variants conditioned on the chosen collector.
@@ -261,7 +257,7 @@ export function registerAnomalyGitOpsKinds({
   kindRegistry,
   ...deps
 }: AnomalyGitOpsKindsDeps & {
-  kindRegistry: EntityKindRegistry;
+  kindRegistry: GitOpsKindExtensionPoint;
 }): void {
   kindRegistry.registerKindExtension(
     buildHealthcheckAnomalyExtension(deps),

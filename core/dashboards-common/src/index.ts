@@ -17,3 +17,4 @@ export * from "./wall";
 export * from "./public-access";
 export * from "./tour";
 export * from "./ai-tools";
+export * from "./versioned-document";

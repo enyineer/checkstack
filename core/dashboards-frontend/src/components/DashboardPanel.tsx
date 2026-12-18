@@ -24,7 +24,11 @@ import {
   cn,
   usePerformance,
 } from "@checkstack/ui";
-import type { DataSourceQueryContext, Panel } from "@checkstack/dashboards-common";
+import {
+  currentVisualizationOptions,
+  type DataSourceQueryContext,
+  type Panel,
+} from "@checkstack/dashboards-common";
 import type {
   RegisteredDataSource,
   RegisteredVisualization,
@@ -167,7 +171,10 @@ const PanelBody: React.FC<{
   return (
     <Component
       frames={body.frames}
-      options={panel.options}
+      options={currentVisualizationOptions({
+        metadata: visualization.metadata,
+        options: panel.options,
+      })}
       width={width}
       height={height}
       timeRange={timeRange}

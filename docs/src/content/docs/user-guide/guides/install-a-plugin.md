@@ -14,7 +14,7 @@ Checkstack ships a runtime plugin manager (**Settings > Platform > Plugins**) th
    - **Tarball upload** - drag-and-drop a `.tgz`.
    - **GitHub release** - owner / repo / tag, plus optional GitHub Enterprise fields.
 
-   A fourth tab, **Catalog**, is marked "coming soon" and is not selectable yet.
+   The tabs come from the install sources registered on your instance. A plugin can add its own (for example a company artifact store), and it appears as another tab.
 4. Click **Preview install**. The platform fetches metadata and runs the compatibility check. The confirmation modal shows what will be installed, security warnings, and any blockers.
 5. Type the plugin name to confirm, then click **Install**. When the install completes you return to the **Installed plugins** list.
 

@@ -5,7 +5,8 @@ import {
 } from "@checkstack/backend-api";
 import {
   metricstreamAccess,
-  metricstreamContract } from "@checkstack/metricstream-common";
+  metricstreamContract,
+} from "@checkstack/metricstream-common";
 import { ORPCError } from "@orpc/server";
 import {
   callerHasGlobalRule,
@@ -46,20 +47,28 @@ export function createMetricstreamRouter({
 
   return os.router({
     // ── Stream CRUD ─────────────────────────────────────────────────────
-    createStream: os.createStream.handler(async ({ input }) => {
+    createStream: os.createStream.handler(async ({ input, context }) => {
       // `teamId` is consumed by the create-mode middleware (owning-team grant)
       // and must NOT reach the insert - the `metric_streams` table has no such
       // column.
       const { teamId: _teamId, ...rest } = input;
-      return service.createStream(rest);
+      // The service records the `core.resource.created` event in the SAME
+      // transaction as the insert.
+      return service.createStream(rest, { emitHook: context.emitHook });
     }),
 
-    updateStream: os.updateStream.handler(async ({ input }) =>
-      service.updateStream({ id: input.id, body: input.body }),
-    ),
+    updateStream: os.updateStream.handler(async ({ input, context }) => {
+      return service.updateStream(
+        { id: input.id, body: input.body },
+        { emitHook: context.emitHook },
+      );
+    }),
 
-    deleteStream: os.deleteStream.handler(async ({ input }) => {
-      await service.deleteStream({ id: input.id });
+    deleteStream: os.deleteStream.handler(async ({ input, context }) => {
+      await service.deleteStream(
+        { id: input.id },
+        { emitHook: context.emitHook },
+      );
     }),
 
     listStreams: os.listStreams.handler(async ({ context }) =>
@@ -164,35 +173,40 @@ export function createMetricstreamRouter({
       // middleware enforced only proves the caller may manage the stream, not
       // that they may SEE the systems - so a manager can never EXPOSE a system
       // they cannot read, but is never dead-locked by a link someone else added.
-      await service.setSystemLinks({
-        streamId: input.streamId,
-        systemIds: input.systemIds,
-        assertAddedReadable: async (addedSystemIds) => {
-          await assertLinkedSystemsReadable({
-            addedSystemIds,
-            requestHeaders: context.requestHeaders,
-          });
-          // A stream inherits access through EVERY system it links (changing it
-          // needs the Editor role on all of them), so a caller without the
-          // global stream manage rule may only ADD systems they can manage -
-          // otherwise they would lock themselves out of the stream they edit.
-          const unmanageable = await findUnattachableSystems({
-            user: context.user,
-            auth: context.auth,
-            previousSystemIds: [],
-            nextSystemIds: addedSystemIds,
-            hasGlobalOverride: callerHasGlobalRule({
-              user: context.user,
-              qualifiedRuleId: metricstreamAccess.manage.qualifiedId,
-            }),
-          });
-          if (unmanageable.length > 0) {
-            throw new ORPCError("FORBIDDEN", {
-              message: `You need the Editor role on every system you link. Not manageable: ${unmanageable.join(", ")}.`,
+      // The service records the `updated` event (only for a real change) in the
+      // SAME transaction as the link replacement.
+      await service.setSystemLinks(
+        {
+          streamId: input.streamId,
+          systemIds: input.systemIds,
+          assertAddedReadable: async (addedSystemIds) => {
+            await assertLinkedSystemsReadable({
+              addedSystemIds,
+              requestHeaders: context.requestHeaders,
             });
-          }
+            // A stream inherits access through EVERY system it links (changing it
+            // needs the Editor role on all of them), so a caller without the
+            // global stream manage rule may only ADD systems they can manage -
+            // otherwise they would lock themselves out of the stream they edit.
+            const unmanageable = await findUnattachableSystems({
+              user: context.user,
+              auth: context.auth,
+              previousSystemIds: [],
+              nextSystemIds: addedSystemIds,
+              hasGlobalOverride: callerHasGlobalRule({
+                user: context.user,
+                qualifiedRuleId: metricstreamAccess.manage.qualifiedId,
+              }),
+            });
+            if (unmanageable.length > 0) {
+              throw new ORPCError("FORBIDDEN", {
+                message: `You need the Editor role on every system you link. Not manageable: ${unmanageable.join(", ")}.`,
+              });
+            }
+          },
         },
-      });
+        { emitHook: context.emitHook },
+      );
     }),
 
     listStreamsForSystem: os.listStreamsForSystem.handler(

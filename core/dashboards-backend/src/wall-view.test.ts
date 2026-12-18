@@ -11,7 +11,7 @@ import {
 import type { TriageCreatorIssueReader } from "@checkstack/triage-common";
 import type {
   TriageWallCreator,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 import {
   createDashboardWallView,
   type DashboardWallViewDeps,
@@ -192,19 +192,19 @@ describe("authorizeCreate (per principal)", () => {
 
   it("allows a principal who can view the dashboard", async () => {
     const h = harness();
-    const result = await createDashboardWallView(h.deps).authorizeCreate({ principal, scope });
+    const result = await createDashboardWallView(h.deps).authorizeCreate({ principal, scope, environmentId: null });
     expect(result).toEqual({ ok: true });
   });
 
   it("denies a principal who cannot view the dashboard", async () => {
     const h = harness({ canView: false });
-    const result = await createDashboardWallView(h.deps).authorizeCreate({ principal, scope });
+    const result = await createDashboardWallView(h.deps).authorizeCreate({ principal, scope, environmentId: null });
     expect(result.ok).toBe(false);
   });
 
   it("denies a dashboard that does not exist, same as one that is hidden", async () => {
     const h = harness({ dashboard: undefined });
-    const result = await createDashboardWallView(h.deps).authorizeCreate({ principal, scope });
+    const result = await createDashboardWallView(h.deps).authorizeCreate({ principal, scope, environmentId: null });
     expect(result.ok).toBe(false);
   });
 
@@ -213,6 +213,17 @@ describe("authorizeCreate (per principal)", () => {
     const result = await createDashboardWallView(h.deps).authorizeCreate({
       principal,
       scope: { kind: "systems", systemIds: ["s"] },
+      environmentId: null,
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it("denies a dashboard link that names an environment (its own queries pick theirs)", async () => {
+    const h = harness();
+    const result = await createDashboardWallView(h.deps).authorizeCreate({
+      principal,
+      scope,
+      environmentId: "prod",
     });
     expect(result.ok).toBe(false);
   });

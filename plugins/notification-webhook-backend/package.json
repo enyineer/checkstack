@@ -20,7 +20,7 @@
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/notification-backend": "workspace:*",
+    "@checkstack/notification-backend-api": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {

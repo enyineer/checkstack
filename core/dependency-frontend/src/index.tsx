@@ -1,7 +1,9 @@
 import {
   createFrontendPlugin,
   extensionScope,
+  ForeignSignalsSlot,
 } from "@checkstack/frontend-api";
+import { defineTourChapters } from "@checkstack/tips-common";
 import {
   DependencyApi,
   pluginMetadata,
@@ -23,10 +25,6 @@ const ext = extensionScope(pluginMetadata);
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  // Dependency queries embed system health, so a system status change must
-  // also invalidate this plugin's cache. Same-plugin signals (DEPENDENCY_*)
-  // are auto-invalidated and must NOT be listed here.
-  foreignSignals: [SYSTEM_STATUS_CHANGED],
   routes: [
     {
       route: dependencyRoutes.routes.map,
@@ -37,8 +35,15 @@ export default createFrontendPlugin({
       gate: dependencyMapGate,
     },
   ],
-  tour: { contribution: dependencyTourContribution },
   extensions: [
+    // Dependency queries embed system health, so a system status change must
+    // also invalidate this plugin's cache. Same-plugin signals (DEPENDENCY_*)
+    // are auto-invalidated and must NOT be listed here.
+    ext.metadata(ForeignSignalsSlot, {
+      id: "foreign-signals",
+      metadata: { signals: [SYSTEM_STATUS_CHANGED] },
+    }),
+    defineTourChapters({ scope: ext, contribution: dependencyTourContribution }),
     ext.slot(SystemStateBadgesSlot, {
       id: "system-state-badge",
       component: DependencyBadge,

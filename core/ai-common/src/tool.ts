@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pluginIconSchema, type PluginIcon, type Text } from "@checkstack/common";
 
 /**
  * Effect classification for an AI tool. REQUIRED on every tool and never
@@ -135,6 +136,20 @@ export interface AiTool<
    */
   core?: boolean;
   /**
+   * Opt-in to the phone call assistant. Only a `read` tool that sets this is
+   * ever offered on a call; set from the contract's `ai.callAssistant` for
+   * projected tools, by the author for hand-authored ones.
+   */
+  callAssistant?: boolean;
+  /**
+   * Short human title for the approval / propose UI and tool pickers.
+   */
+  title?: Text;
+  /** Group the tool is listed under in pickers and approval UI. */
+  category?: Text;
+  /** Icon shown next to the title. */
+  icon?: PluginIcon;
+  /**
    * Optional pure, defensive model-facing projection of the tool's output (read
    * tools). The executor still runs the full call as the principal; this only
    * trims the result before it enters a model context window.
@@ -191,5 +206,11 @@ export const AiToolDescriptorSchema = z.object({
   transports: z.array(AiTransportSchema).optional(),
   /** Whether the tool is always offered to chat / headless agents. */
   core: z.boolean().optional(),
+  /** Human title for the approval / propose UI (resolved text). */
+  title: z.string().optional(),
+  /** Group the tool is listed under (resolved text). */
+  category: z.string().optional(),
+  /** Icon name or the plugin's own logo. */
+  icon: pluginIconSchema.optional(),
 });
 export type AiToolDescriptor = z.infer<typeof AiToolDescriptorSchema>;

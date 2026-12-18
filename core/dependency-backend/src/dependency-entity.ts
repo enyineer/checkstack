@@ -13,7 +13,7 @@
  * `dependency.created/.updated/.deleted` so automations keep firing.
  *
  * `dependency_derived_states` (the propagation cursor) and the
- * `dependency.impact_propagated` notification stay NON-reactive (§5):
+ * `dependency.impact.propagated` notification stay NON-reactive (§5):
  * derived per-system state is reachable via the `health` entity, and
  * impact propagation is a fan-out signal, not a single mutable field.
  */
@@ -24,12 +24,12 @@ import type {
   EntityChangeOf,
   EntityHandle,
   EntityRead,
-} from "@checkstack/automation-backend";
+} from "@checkstack/automation-backend-api";
 import {
   defineEntityType,
   withEntityRemove,
   withEntityWrite,
-} from "@checkstack/automation-backend";
+} from "@checkstack/automation-backend-api";
 
 import type { DependencyService } from "./services/dependency-service";
 

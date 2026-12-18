@@ -366,6 +366,86 @@
     "0001_quiet_wolf_cub.sql"
    ],
    "sha": "93f210154629646db513ebef92dddbf68c1f7ed411fef540d2806c4acc05513f"
+  },
+  "core/oncall-backend": {
+   "files": [
+    "0000_wooden_beyonder.sql",
+    "0001_abandoned_union_jack.sql",
+    "0002_moaning_betty_brant.sql",
+    "0003_swift_nekra.sql",
+    "0004_light_slyde.sql",
+    "0005_shocking_rictor.sql"
+   ],
+   "sha": "8d028545a969e6e95c8cf24080ed58eea14784c883b156a3adf1c70deabc0e70"
+  },
+  "core/problems-backend": {
+   "files": [
+    "0000_mysterious_siren.sql",
+    "0001_flippant_beyonder.sql",
+    "0002_previous_phalanx.sql",
+    "0003_rich_hercules.sql",
+    "0004_dazzling_mulholland_black.sql"
+   ],
+   "sha": "9dd3e9d7de3c88f276f18f37b43b5b1d5e05662d19c59104623ca6627751e772"
+  },
+  "core/storage-backend": {
+   "files": [
+    "0000_lowly_mysterio.sql",
+    "0001_qualify_adapter_ids.sql"
+   ],
+   "sha": "1fa04391553953eeb5c223a410237d5445b3e82e72b01ff2578de934877b4b6e"
+  },
+  "core/voice-backend": {
+   "files": [
+    "0000_init.sql",
+    "0001_oval_white_tiger.sql",
+    "0002_breezy_black_bolt.sql",
+    "0003_keen_lake.sql",
+    "0004_tan_jimmy_woo.sql",
+    "0005_dizzy_blacklash.sql",
+    "0006_qualify_ids.sql",
+    "0007_qualify_flow_node_types.sql"
+   ],
+   "sha": "a68e2faab9de33b730a3214b48b39723b6356e3b659d558f2cb5607fe6f9d912"
+  },
+  "plugins/backstage-backend": {
+   "files": [
+    "0000_simple_rumiko_fujikawa.sql",
+    "0001_white_dreadnoughts.sql",
+    "0002_drop_dangling_system_links.sql"
+   ],
+   "sha": "29d9fbe2e7dd42856b3870f8f15170390cadf1f8391648b30d74860171603e2e"
+  },
+  "plugins/integration-webhook-backend": {
+   "files": [
+    "0000_motionless_pride.sql"
+   ],
+   "sha": "118fd584ad10ed91734078dc7096b1ac718ae3334295ea99140572a83dcd5852"
+  },
+  "plugins/secrets-backend-local": {
+   "files": [
+    "0000_dusty_sandman.sql",
+    "0001_promote_gitops_secrets.sql"
+   ],
+   "sha": "f150014672d0fcdb7b8b8a556bad78736d401ad4f65e506045fc70029a599baf"
+  },
+  "plugins/secrets-backend-vault": {
+   "files": [
+    "0000_marvelous_invaders.sql"
+   ],
+   "sha": "8e9f684f44127a856cb1681712a315f833b17df876a9c0ebfb755657c439d3a0"
+  },
+  "plugins/storage-postgres-backend": {
+   "files": [
+    "0000_lovely_princess_powerful.sql"
+   ],
+   "sha": "4edcce1c449b9320fb2fd2e28660aa9217a7272611f7ebf479f7fd3a7a85a929"
+  },
+  "plugins/voice-twilio-backend": {
+   "files": [
+    "0000_normal_pete_wisdom.sql"
+   ],
+   "sha": "d5fb8fc84f94fc0654fe5d436861696174933cb9e7d80e9db845898d882e8269"
   }
  },
  "hooks": {
@@ -422,8 +502,10 @@
    "script-sandbox.policy-changed"
   ],
   "core/signal-backend/src/hooks.ts": [
+   "signal.broadcast.requested",
    "signal.internal.broadcast",
-   "signal.internal.user"
+   "signal.internal.user",
+   "signal.user-signal.requested"
   ],
   "core/secrets-backend/src/hooks.ts": [
    "secrets.changed"
@@ -434,20 +516,121 @@
   ],
   "core/backend-api/src/hooks.ts": [
    "auth.user.deleted",
+   "core.access-rules.registered",
    "core.accessRules.registered",
    "core.config.updated",
    "core.platform.shutdown",
+   "core.platform.shutdown-started",
    "core.plugin.deregistered",
    "core.plugin.deregistering",
    "core.plugin.deregistration-requested",
+   "core.plugin.deregistration-started",
    "core.plugin.initialized",
    "core.plugin.installation-requested",
+   "core.plugin.installation-started",
    "core.plugin.installed",
    "core.plugin.installing",
-   "core.plugins.ready"
+   "core.plugins.ready",
+   "core.plugins.settled",
+   "core.resource.created",
+   "core.resource.deleted",
+   "core.resource.updated",
+   "core.user.deleted"
   ],
   "plugins/integration-jira-backend/src/lifecycle/triggers.ts": [
    "integration-jira.issue.changed"
+  ],
+  "core/status-page-backend-api/src/hooks.ts": [
+   "statuspage.page.published",
+   "statuspage.system-references.announced",
+   "statuspage.systemReferences.announced"
+  ],
+  "core/gitops-backend-api/src/hooks.ts": [
+   "gitops.sync.event-recorded",
+   "gitops.sync.eventRecorded",
+   "gitops.sync.provider-completed",
+   "gitops.sync.providerCompleted"
+  ],
+  "core/notification-backend-api/src/hooks.ts": [
+   "notification.delivered",
+   "notification.delivery.failed",
+   "notification.delivery.succeeded",
+   "notification.failed",
+   "notification.strategy.config-changed"
+  ],
+  "core/ai-backend-api/src/hooks.ts": [
+   "ai.tool.called",
+   "ai.toolCalled"
+  ],
+  "core/automation-backend-api/src/hooks.ts": [
+   "automation.run.changed"
+  ],
+  "core/healthcheck-backend-api/src/hooks.ts": [
+   "healthcheck.assignment.changed",
+   "healthcheck.check.completed",
+   "healthcheck.check.failed"
+  ],
+  "core/script-packages-common/src/hooks.ts": [
+   "script-packages.changed",
+   "script-packages.package.changed",
+   "script-packages.sandbox-policy.changed",
+   "script-sandbox.policy-changed"
+  ],
+  "core/secrets-common/src/hooks.ts": [
+   "secrets.changed",
+   "secrets.secret.changed"
+  ],
+  "core/telemetry-backend-api/src/hooks.ts": [
+   "telemetry.push-token.invalidated"
+  ],
+  "core/auth-common/src/hooks.ts": [
+   "auth.personal-access-token.changed",
+   "auth.team-grants.changed"
+  ],
+  "core/dependency-common/src/hooks.ts": [
+   "dependency.impact.propagated"
+  ],
+  "core/incident-common/src/hooks.ts": [
+   "incident.incident.created",
+   "incident.incident.deleted",
+   "incident.incident.resolved",
+   "incident.incident.updated"
+  ],
+  "core/slo-common/src/hooks.ts": [
+   "slo.achievement.unlocked",
+   "slo.weekly-digest.generated"
+  ],
+  "core/maintenance-common/src/hooks.ts": [
+   "maintenance.window.ended",
+   "maintenance.window.started"
+  ],
+  "core/anomaly-common/src/hooks.ts": [
+   "anomaly.anomaly.cleared",
+   "anomaly.anomaly.detected"
+  ],
+  "core/oncall-common/src/hooks.ts": [
+   "oncall.on-call.changed",
+   "oncall.page.acknowledged",
+   "oncall.page.escalated",
+   "oncall.page.expired",
+   "oncall.page.opened"
+  ],
+  "core/triage-common/src/hooks.ts": [
+   "triage.system.acknowledged"
+  ],
+  "core/problems-common/src/triggers.ts": [
+   "problems.problem.closed",
+   "problems.problem.escalated",
+   "problems.problem.flapped",
+   "problems.problem.opened",
+   "problems.problem.recovered"
+  ],
+  "core/satellite-common/src/hooks.ts": [
+   "satellite.satellite.removed"
+  ],
+  "core/satellite-backend/src/internal-hooks.ts": [
+   "satellite.capability-config.changed",
+   "satellite.test-run.requested"
   ]
  },
  "entityKinds": {
@@ -472,6 +655,9 @@
   ],
   "slo": [
    "slo"
+  ],
+  "anomaly": [
+   "anomaly"
   ]
  },
  "artifactTypes": [
@@ -486,6 +672,7 @@
   "integration-teams.message",
   "integration-webex.message",
   "integration-webhook.delivery",
+  "maintenance.cleared_windows",
   "maintenance.window",
   "notification.send_result"
  ],
@@ -546,7 +733,10 @@
   "maintenance.add_update": "maintenance.window",
   "maintenance.set_system": "maintenance.window",
   "maintenance.clear_system": "maintenance.window",
-  "notification.send": "notification.send_result"
+  "notification.send": "notification.send_result",
+  "oncall.page_system": null,
+  "oncall.assign_problem": null,
+  "oncall.oncall.acknowledge-page": null
  },
  "consumes": {
   "incident.create": [],
@@ -615,9 +805,14 @@
   "maintenance.add_update": [],
   "maintenance.set_system": [],
   "maintenance.clear_system": [],
-  "notification.send": []
+  "notification.send": [],
+  "oncall.page_system": [],
+  "oncall.assign_problem": [],
+  "oncall.oncall.acknowledge-page": []
  },
  "triggers": [
+  "anomaly.cleared",
+  "anomaly.detected",
   "catalog.created",
   "catalog.deleted",
   "catalog.updated",
@@ -626,6 +821,7 @@
   "dependency.impact_propagated",
   "dependency.updated",
   "healthcheck.check_failed",
+  "healthcheck.numeric_state",
   "healthcheck.system_degraded",
   "healthcheck.system_health_changed",
   "healthcheck.system_healthy",
@@ -641,8 +837,15 @@
   "integration-jira.issue_updated",
   "maintenance.created",
   "maintenance.updated",
+  "maintenance.window_ended",
+  "maintenance.window_started",
   "notification.delivered",
   "notification.failed",
+  "oncall.on_call_changed",
+  "oncall.page_acknowledged",
+  "oncall.page_escalated",
+  "oncall.page_expired",
+  "oncall.page_opened",
   "satellite.connected",
   "satellite.disconnected",
   "satellite.heartbeat_lost",
@@ -650,18 +853,31 @@
   "slo.weekly.digest"
  ],
  "gitopsKinds": [
+  "anomaly:checkstack.io/v1:Healthcheck+anomaly",
+  "anomaly:checkstack.io/v1:System+anomaly",
   "anomaly:checkstack.io/v1alpha1:Healthcheck+anomaly",
   "anomaly:checkstack.io/v1alpha1:System+anomaly",
+  "automation:checkstack.io/v1:Automation",
   "automation:checkstack.io/v1alpha1:Automation",
+  "catalog:checkstack.io/v1:Environment",
+  "catalog:checkstack.io/v1:Group",
+  "catalog:checkstack.io/v1:System",
+  "catalog:checkstack.io/v1:System+environments",
+  "catalog:checkstack.io/v1:System+groups",
   "catalog:checkstack.io/v1alpha1:Environment",
   "catalog:checkstack.io/v1alpha1:Group",
   "catalog:checkstack.io/v1alpha1:System",
   "catalog:checkstack.io/v1alpha1:System+environments",
   "catalog:checkstack.io/v1alpha1:System+groups",
+  "dependency:checkstack.io/v1:System+dependencies",
   "dependency:checkstack.io/v1alpha1:System+dependencies",
+  "healthcheck:checkstack.io/v1:Healthcheck",
+  "healthcheck:checkstack.io/v1:System+healthchecks",
   "healthcheck:checkstack.io/v1alpha1:Healthcheck",
   "healthcheck:checkstack.io/v1alpha1:System+healthchecks",
+  "satellite:checkstack.io/v1:Satellite",
   "satellite:checkstack.io/v1alpha1:Satellite",
+  "slo:checkstack.io/v1:SLO",
   "slo:checkstack.io/v1alpha1:SLO"
  ]
 }

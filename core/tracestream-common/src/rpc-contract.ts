@@ -116,6 +116,7 @@ export const tracestreamContract = {
   listStreams: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the trace streams you can read with their configuration. Use this to resolve a stream name to the streamId that the other trace tools require.",
     },
@@ -132,6 +133,7 @@ export const tracestreamContract = {
   listStreamSummaries: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List every trace stream you can read with recent activity and error counts in one call. Use this for a quick overview across streams before searching traces.",
     },
@@ -144,6 +146,7 @@ export const tracestreamContract = {
   getStream: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get one trace stream's configuration by id. Find the stream id with {{tool:tracestream.listStreams}}.",
     },
@@ -164,6 +167,7 @@ export const tracestreamContract = {
   listStreamsForPicker: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the trace streams you can access as compact { id, name } entries. Same streams as {{tool:tracestream.listStreams}} in a smaller shape.",
     },
@@ -184,6 +188,7 @@ export const tracestreamContract = {
   searchTraces: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "tracestream.searchTraces",
       description:
         "Search a trace stream for individual traces in a time window, filterable by serviceName, spanName, error or ok status and duration bounds. Returns lean per-trace summaries (root service and operation, duration, span and error counts). Requires a streamId. For questions about how slow, how often or the error rate over a window, prefer {{tool:tracestream.serviceStats}}, which returns compact aggregates instead of raw rows.",
@@ -200,6 +205,7 @@ export const tracestreamContract = {
   getTrace: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "tracestream.getTraceSummary",
       description:
         "Fetch one trace's summary and its span waterfall, given a streamId and traceId (find candidates with {{tool:tracestream.searchTraces}}). Each span is reduced to its identity and shape (name, service, kind, duration, status, span and parent ids) so you can reason about the call tree and find the slow or failing span; raw attributes, events and links are omitted to keep the trace compact.",
@@ -216,6 +222,7 @@ export const tracestreamContract = {
   getOpBuckets: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "tracestream.serviceStats",
       description:
         "Summarize a trace stream's operation latency and volume over a window: per-bucket span counts, error counts and latency stats (sum, min, max and p95). Filter by serviceName and spanName, and omit grain to pick minute or hour from the window width. Prefer this over {{tool:tracestream.searchTraces}} for questions about how slow, how often, the error rate or the latency trend over the last minutes or hours. Requires a streamId.",
@@ -236,6 +243,7 @@ export const tracestreamContract = {
   listSystemLinks: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the catalog systems a trace stream is explicitly linked to, by streamId. Find systems with {{tool:catalog.listSystems}}.",
     },
@@ -281,6 +289,7 @@ export const tracestreamContract = {
   listStreamsForSystem: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the trace streams linked to one catalog system. Find the system id with {{tool:catalog.listSystems}}.",
     },
@@ -299,6 +308,7 @@ export const tracestreamContract = {
   listLinkedStreamStatuses: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the newest recent important trace event per linked stream for one or more catalog systems in a single call.",
     },
@@ -313,6 +323,7 @@ export const tracestreamContract = {
   listServices: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "tracestream.listServices",
       description:
         "List the services seen in a trace stream (given a streamId), with each service's operation cardinality and last-seen time. Use this to discover which services report traces before querying {{tool:tracestream.serviceStats}} or {{tool:tracestream.searchTraces}}.",
@@ -334,6 +345,7 @@ export const tracestreamContract = {
   searchTracesAcrossStreams: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "tracestream.searchTracesAcrossStreams",
       description:
         "Search traces across several trace streams at once: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call). Filter by serviceName, spanName, error or ok status, minDurationMs or an exact traceId within a required from/to window. Each trace names its streamId, which {{tool:tracestream.getTraceSummary}} needs.",
@@ -349,6 +361,7 @@ export const tracestreamContract = {
   countTracesAcrossStreams: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "tracestream.countTracesAcrossStreams",
       description:
         "Count the traces that started over a from/to window across several trace streams in one call (the number on the Signals Traces tab): the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of one environmentId (streams without an environment always count). Returns the total, how many contain an error (problems) and the per-stream totals. Cheap: read it before searching with {{tool:tracestream.searchTracesAcrossStreams}}.",
@@ -364,6 +377,7 @@ export const tracestreamContract = {
   listServicesAcrossStreams: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "tracestream.listServicesAcrossStreams",
       description:
         "List the services that report traces across several trace streams: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call), with the streams each service appears in. Use this to find which services a system's traces cover.",
@@ -380,6 +394,7 @@ export const tracestreamContract = {
   listOperations: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the operations (span names and kinds) seen for one service in a trace stream. Use this to pick a spanName for {{tool:tracestream.serviceStats}}. Find service names with {{tool:tracestream.listServices}}.",
     },
@@ -393,6 +408,7 @@ export const tracestreamContract = {
   getStreamOverview: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get a trace stream's overview: 24-hour span, trace and error-trace totals, last received time and dropped-span counters. Start here for a quick state of one stream before {{tool:tracestream.serviceStats}} or {{tool:tracestream.searchTraces}}.",
     },
@@ -406,6 +422,7 @@ export const tracestreamContract = {
   listImportantEvents: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the important events of a trace stream (for example latency or error anomalies) newest first, paged with limit and cursor. Start here for what recently went wrong before searching individual traces.",
     },
@@ -424,6 +441,7 @@ export const tracestreamContract = {
   findTraceById: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Look up one trace id across all trace streams you can read and return the matching trace summaries with their stream. Use this when you have a trace id from a log line or alert; then fetch the waterfall with {{tool:tracestream.getTraceSummary}}.",
       projectResult: projectFindTraceByIdForModel,

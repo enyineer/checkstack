@@ -1,5 +1,5 @@
+import { z } from "zod";
 import { createHash } from "node:crypto";
-import { z } from "@checkstack/backend-api";
 
 /**
  * A parsed, normalized SSH host-key fingerprint pin.

@@ -1,5 +1,5 @@
 import type { SatelliteWithStatus } from "@checkstack/satellite-common";
-import { TELEMETRY_PULL_CAPABILITY_KIND } from "@checkstack/telemetry-common";
+import { TELEMETRY_PULL_ADVERTISED_CAPABILITY } from "@checkstack/telemetry-common";
 
 /**
  * "Run from satellite" selector logic for a pull source: the core (this
@@ -11,7 +11,7 @@ import { TELEMETRY_PULL_CAPABILITY_KIND } from "@checkstack/telemetry-common";
  */
 
 /** The capability a satellite must advertise to execute telemetry pulls. */
-export const TELEMETRY_PULL_CAPABILITY = TELEMETRY_PULL_CAPABILITY_KIND;
+export const TELEMETRY_PULL_CAPABILITY = TELEMETRY_PULL_ADVERTISED_CAPABILITY;
 
 /**
  * The Select value that means "run on the core". Radix Select cannot use an

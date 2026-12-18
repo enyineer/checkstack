@@ -1,9 +1,10 @@
+import { type InstalledArtifact } from "@checkstack/backend-api/host";
 import path from "node:path";
 import fs from "node:fs/promises";
 import os from "node:os";
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
-import type { InstalledArtifact } from "@checkstack/backend-api";
+
 import { rootLogger } from "../../logger";
 import { extractPackageJson } from "./tarball-utils";
 import {

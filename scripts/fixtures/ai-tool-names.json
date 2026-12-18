@@ -291,6 +291,9 @@
     "auth_setRegistrationStatus": {
       "effect": "mutate"
     },
+    "auth_testStrategy": {
+      "effect": "read"
+    },
     "auth_updateApplication": {
       "effect": "mutate"
     },
@@ -1257,6 +1260,9 @@
     "notification_syncChannelDirectory": {
       "effect": "mutate"
     },
+    "notification_testDeliveryStrategy": {
+      "effect": "mutate"
+    },
     "notification_unfollow": {
       "effect": "mutate"
     },
@@ -1278,7 +1284,145 @@
     "notification_updateTeamChannel": {
       "effect": "mutate"
     },
+    "oncall_acknowledgeNotifiedPage": {
+      "effect": "mutate"
+    },
+    "oncall_acknowledgePage": {
+      "effect": "mutate"
+    },
+    "oncall_addOverride": {
+      "effect": "mutate"
+    },
+    "oncall_createPolicy": {
+      "effect": "mutate"
+    },
+    "oncall_createSchedule": {
+      "effect": "mutate"
+    },
+    "oncall_deletePolicy": {
+      "effect": "destructive"
+    },
+    "oncall_deleteSchedule": {
+      "effect": "destructive"
+    },
+    "oncall_getPage": {
+      "effect": "read"
+    },
+    "oncall_getPolicy": {
+      "effect": "read"
+    },
+    "oncall_getSchedule": {
+      "effect": "read"
+    },
+    "oncall_listAttachmentsForSchedule": {
+      "effect": "read"
+    },
+    "oncall_listExternalPeople": {
+      "effect": "read"
+    },
+    "oncall_listPages": {
+      "effect": "read"
+    },
+    "oncall_listPolicies": {
+      "effect": "read"
+    },
+    "oncall_listProviderConnections": {
+      "effect": "read"
+    },
+    "oncall_listProviderSchedules": {
+      "effect": "read"
+    },
+    "oncall_listScheduleProviders": {
+      "effect": "read"
+    },
+    "oncall_listSchedules": {
+      "effect": "read"
+    },
+    "oncall_listShifts": {
+      "effect": "read"
+    },
+    "oncall_listUsableServiceSecrets": {
+      "effect": "read"
+    },
+    "oncall_myShifts": {
+      "effect": "read"
+    },
+    "oncall_pageSystem": {
+      "effect": "mutate"
+    },
+    "oncall_previewPolicyWarnings": {
+      "effect": "read"
+    },
+    "oncall_removeGroupAttachment": {
+      "effect": "destructive"
+    },
+    "oncall_removeOverride": {
+      "effect": "destructive"
+    },
+    "oncall_removeSystemAttachment": {
+      "effect": "destructive"
+    },
+    "oncall_removeTeamAttachment": {
+      "effect": "destructive"
+    },
+    "oncall_resolvePage": {
+      "effect": "mutate"
+    },
+    "oncall_setExternalUserMapping": {
+      "effect": "mutate"
+    },
+    "oncall_setGroupAttachment": {
+      "effect": "mutate"
+    },
+    "oncall_setSystemAttachment": {
+      "effect": "mutate"
+    },
+    "oncall_setTeamAttachment": {
+      "effect": "mutate"
+    },
+    "oncall_updatePolicy": {
+      "effect": "mutate"
+    },
+    "oncall_updateSchedule": {
+      "effect": "mutate"
+    },
+    "oncall_whoIsOnCallForGroup": {
+      "effect": "read"
+    },
+    "oncall_whoIsOnCallForGroups": {
+      "effect": "read"
+    },
+    "oncall_whoIsOnCallForSystem": {
+      "effect": "read"
+    },
+    "oncall_whoIsOnCallForTeam": {
+      "effect": "read"
+    },
+    "outbound-proxy_describeTrustedCertificates": {
+      "effect": "read"
+    },
+    "outbound-proxy_exportOfflineBundle": {
+      "effect": "read"
+    },
     "outbound-proxy_getOutboundProxySettings": {
+      "effect": "read"
+    },
+    "outbound-proxy_inspectCertificates": {
+      "effect": "read"
+    },
+    "outbound-proxy_listOfflineArtifacts": {
+      "effect": "read"
+    },
+    "outbound-proxy_planDownload": {
+      "effect": "read"
+    },
+    "outbound-proxy_testDownload": {
+      "effect": "read"
+    },
+    "outbound-proxy_testMirrorRule": {
+      "effect": "read"
+    },
+    "outbound-proxy_testTlsHost": {
       "effect": "read"
     },
     "outbound-proxy_updateOutboundProxySettings": {
@@ -1322,6 +1466,12 @@
     },
     "problems_listProblems": {
       "effect": "read"
+    },
+    "problems_listRecurringProblems": {
+      "effect": "read"
+    },
+    "problems_setProblemResponder": {
+      "effect": "mutate"
     },
     "problems_setRetentionSettings": {
       "effect": "mutate"
@@ -1368,13 +1518,7 @@
     "script-packages_auditNow": {
       "effect": "mutate"
     },
-    "script-packages_gcBlobs": {
-      "effect": "destructive"
-    },
     "script-packages_getAuditState": {
-      "effect": "read"
-    },
-    "script-packages_getBlobGcState": {
       "effect": "read"
     },
     "script-packages_getInstallState": {
@@ -1395,12 +1539,6 @@
     "script-packages_getSizeCapConfig": {
       "effect": "read"
     },
-    "script-packages_getStorageConfig": {
-      "effect": "read"
-    },
-    "script-packages_getStorageMigrationState": {
-      "effect": "read"
-    },
     "script-packages_installNow": {
       "effect": "mutate"
     },
@@ -1409,12 +1547,6 @@
     },
     "script-packages_listSatelliteSyncState": {
       "effect": "read"
-    },
-    "script-packages_listStorageBackends": {
-      "effect": "read"
-    },
-    "script-packages_migrateStorage": {
-      "effect": "mutate"
     },
     "script-packages_removePackage": {
       "effect": "destructive"
@@ -1432,9 +1564,6 @@
       "effect": "mutate"
     },
     "script-packages_setSizeCapConfig": {
-      "effect": "mutate"
-    },
-    "script-packages_setStorageBackend": {
       "effect": "mutate"
     },
     "secrets_createSecret": {
@@ -1555,6 +1684,18 @@
       "effect": "mutate"
     },
     "statuspage_verifyCustomDomain": {
+      "effect": "mutate"
+    },
+    "storage_getOverview": {
+      "effect": "read"
+    },
+    "storage_runGc": {
+      "effect": "destructive"
+    },
+    "storage_selectAdapter": {
+      "effect": "mutate"
+    },
+    "storage_startMove": {
       "effect": "mutate"
     },
     "system_issues": {
@@ -1686,6 +1827,9 @@
     "triage_acknowledgeSystem": {
       "effect": "mutate"
     },
+    "triage_getCoverageGaps": {
+      "effect": "read"
+    },
     "triage_getHomePreferences": {
       "effect": "read"
     },
@@ -1733,6 +1877,51 @@
     },
     "usage-reporting_previewReport": {
       "effect": "read"
+    },
+    "voice_createCallFlow": {
+      "effect": "mutate"
+    },
+    "voice_deleteCallFlow": {
+      "effect": "destructive"
+    },
+    "voice_getAssistantSettings": {
+      "effect": "read"
+    },
+    "voice_getCall": {
+      "effect": "read"
+    },
+    "voice_getCallFlow": {
+      "effect": "read"
+    },
+    "voice_getProviderConfig": {
+      "effect": "read"
+    },
+    "voice_getVoiceStatus": {
+      "effect": "read"
+    },
+    "voice_listCallFlows": {
+      "effect": "read"
+    },
+    "voice_listProviders": {
+      "effect": "read"
+    },
+    "voice_previewAssistantText": {
+      "effect": "read"
+    },
+    "voice_setActiveProvider": {
+      "effect": "mutate"
+    },
+    "voice_setAssistantSettings": {
+      "effect": "mutate"
+    },
+    "voice_setProviderConfig": {
+      "effect": "mutate"
+    },
+    "voice_testCall": {
+      "effect": "mutate"
+    },
+    "voice_updateCallFlow": {
+      "effect": "mutate"
     }
   },
   "aliases": {
@@ -1823,6 +2012,7 @@
     "auth.setMcpOAuthSettings": "auth_setMcpOAuthSettings",
     "auth.setObjectPublic": "auth_setObjectPublic",
     "auth.setRegistrationStatus": "auth_setRegistrationStatus",
+    "auth.testStrategy": "auth_testStrategy",
     "auth.updateApplication": "auth_updateApplication",
     "auth.updateCurrentUser": "auth_updateCurrentUser",
     "auth.updateCustomRole": "auth_updateCustomRole",
@@ -2138,6 +2328,7 @@
     "notification.setTeamFollow": "notification_setTeamFollow",
     "notification.setUserDeliveryPreference": "notification_setUserDeliveryPreference",
     "notification.syncChannelDirectory": "notification_syncChannelDirectory",
+    "notification.testDeliveryStrategy": "notification_testDeliveryStrategy",
     "notification.unfollow": "notification_unfollow",
     "notification.unfollowTeam": "notification_unfollowTeam",
     "notification.unlinkDeliveryChannel": "notification_unlinkDeliveryChannel",
@@ -2145,7 +2336,53 @@
     "notification.updateChannelIdentitySettings": "notification_updateChannelIdentitySettings",
     "notification.updateDeliveryStrategy": "notification_updateDeliveryStrategy",
     "notification.updateTeamChannel": "notification_updateTeamChannel",
+    "oncall.acknowledgeNotifiedPage": "oncall_acknowledgeNotifiedPage",
+    "oncall.acknowledgePage": "oncall_acknowledgePage",
+    "oncall.addOverride": "oncall_addOverride",
+    "oncall.createPolicy": "oncall_createPolicy",
+    "oncall.createSchedule": "oncall_createSchedule",
+    "oncall.deletePolicy": "oncall_deletePolicy",
+    "oncall.deleteSchedule": "oncall_deleteSchedule",
+    "oncall.getPage": "oncall_getPage",
+    "oncall.getPolicy": "oncall_getPolicy",
+    "oncall.getSchedule": "oncall_getSchedule",
+    "oncall.listAttachmentsForSchedule": "oncall_listAttachmentsForSchedule",
+    "oncall.listExternalPeople": "oncall_listExternalPeople",
+    "oncall.listPages": "oncall_listPages",
+    "oncall.listPolicies": "oncall_listPolicies",
+    "oncall.listProviderConnections": "oncall_listProviderConnections",
+    "oncall.listProviderSchedules": "oncall_listProviderSchedules",
+    "oncall.listScheduleProviders": "oncall_listScheduleProviders",
+    "oncall.listSchedules": "oncall_listSchedules",
+    "oncall.listShifts": "oncall_listShifts",
+    "oncall.listUsableServiceSecrets": "oncall_listUsableServiceSecrets",
+    "oncall.myShifts": "oncall_myShifts",
+    "oncall.pageSystem": "oncall_pageSystem",
+    "oncall.previewPolicyWarnings": "oncall_previewPolicyWarnings",
+    "oncall.removeGroupAttachment": "oncall_removeGroupAttachment",
+    "oncall.removeOverride": "oncall_removeOverride",
+    "oncall.removeSystemAttachment": "oncall_removeSystemAttachment",
+    "oncall.removeTeamAttachment": "oncall_removeTeamAttachment",
+    "oncall.resolvePage": "oncall_resolvePage",
+    "oncall.setExternalUserMapping": "oncall_setExternalUserMapping",
+    "oncall.setGroupAttachment": "oncall_setGroupAttachment",
+    "oncall.setSystemAttachment": "oncall_setSystemAttachment",
+    "oncall.setTeamAttachment": "oncall_setTeamAttachment",
+    "oncall.updatePolicy": "oncall_updatePolicy",
+    "oncall.updateSchedule": "oncall_updateSchedule",
+    "oncall.whoIsOnCallForGroup": "oncall_whoIsOnCallForGroup",
+    "oncall.whoIsOnCallForGroups": "oncall_whoIsOnCallForGroups",
+    "oncall.whoIsOnCallForSystem": "oncall_whoIsOnCallForSystem",
+    "oncall.whoIsOnCallForTeam": "oncall_whoIsOnCallForTeam",
+    "outbound-proxy.describeTrustedCertificates": "outbound-proxy_describeTrustedCertificates",
+    "outbound-proxy.exportOfflineBundle": "outbound-proxy_exportOfflineBundle",
     "outbound-proxy.getOutboundProxySettings": "outbound-proxy_getOutboundProxySettings",
+    "outbound-proxy.inspectCertificates": "outbound-proxy_inspectCertificates",
+    "outbound-proxy.listOfflineArtifacts": "outbound-proxy_listOfflineArtifacts",
+    "outbound-proxy.planDownload": "outbound-proxy_planDownload",
+    "outbound-proxy.testDownload": "outbound-proxy_testDownload",
+    "outbound-proxy.testMirrorRule": "outbound-proxy_testMirrorRule",
+    "outbound-proxy.testTlsHost": "outbound-proxy_testTlsHost",
     "outbound-proxy.updateOutboundProxySettings": "outbound-proxy_updateOutboundProxySettings",
     "pluginmanager.install": "pluginmanager_install",
     "pluginmanager.list": "pluginmanager_list",
@@ -2160,6 +2397,8 @@
     "problems.listLinkedProblems": "problems_listLinkedProblems",
     "problems.listProblemKinds": "problems_listProblemKinds",
     "problems.listProblems": "problems_listProblems",
+    "problems.listRecurringProblems": "problems_listRecurringProblems",
+    "problems.setProblemResponder": "problems_setProblemResponder",
     "problems.setRetentionSettings": "problems_setRetentionSettings",
     "queue.getConfiguration": "queue_getConfiguration",
     "queue.getLagStatus": "queue_getLagStatus",
@@ -2175,29 +2414,22 @@
     "satellite.updateSatellite": "satellite_updateSatellite",
     "script-packages.addPackage": "script-packages_addPackage",
     "script-packages.auditNow": "script-packages_auditNow",
-    "script-packages.gcBlobs": "script-packages_gcBlobs",
     "script-packages.getAuditState": "script-packages_getAuditState",
-    "script-packages.getBlobGcState": "script-packages_getBlobGcState",
     "script-packages.getInstallState": "script-packages_getInstallState",
     "script-packages.getManifest": "script-packages_getManifest",
     "script-packages.getPackageVersions": "script-packages_getPackageVersions",
     "script-packages.getRegistryConfig": "script-packages_getRegistryConfig",
     "script-packages.getSandboxPolicy": "script-packages_getSandboxPolicy",
     "script-packages.getSizeCapConfig": "script-packages_getSizeCapConfig",
-    "script-packages.getStorageConfig": "script-packages_getStorageConfig",
-    "script-packages.getStorageMigrationState": "script-packages_getStorageMigrationState",
     "script-packages.installNow": "script-packages_installNow",
     "script-packages.listPackages": "script-packages_listPackages",
     "script-packages.listSatelliteSyncState": "script-packages_listSatelliteSyncState",
-    "script-packages.listStorageBackends": "script-packages_listStorageBackends",
-    "script-packages.migrateStorage": "script-packages_migrateStorage",
     "script-packages.removePackage": "script-packages_removePackage",
     "script-packages.searchPackages": "script-packages_searchPackages",
     "script-packages.setPackageEnabled": "script-packages_setPackageEnabled",
     "script-packages.setRegistryConfig": "script-packages_setRegistryConfig",
     "script-packages.setSandboxPolicy": "script-packages_setSandboxPolicy",
     "script-packages.setSizeCapConfig": "script-packages_setSizeCapConfig",
-    "script-packages.setStorageBackend": "script-packages_setStorageBackend",
     "secrets.createSecret": "secrets_createSecret",
     "secrets.deleteSecret": "secrets_deleteSecret",
     "secrets.getBackendConfig": "secrets_getBackendConfig",
@@ -2239,6 +2471,10 @@
     "statuspage.unpublishStatusPage": "statuspage_unpublishStatusPage",
     "statuspage.updateStatusPage": "statuspage_propose",
     "statuspage.verifyCustomDomain": "statuspage_verifyCustomDomain",
+    "storage.getOverview": "storage_getOverview",
+    "storage.runGc": "storage_runGc",
+    "storage.selectAdapter": "storage_selectAdapter",
+    "storage.startMove": "storage_startMove",
     "telemetry.createSource": "telemetry_createSource",
     "telemetry.deleteSource": "telemetry_deleteSource",
     "telemetry.getSource": "telemetry_getSource",
@@ -2281,6 +2517,7 @@
     "tracestream.setSystemLinks": "tracestream_setSystemLinks",
     "tracestream.updateStream": "tracestream_updateStream",
     "triage.acknowledgeSystem": "triage_acknowledgeSystem",
+    "triage.getCoverageGaps": "triage_getCoverageGaps",
     "triage.getHomePreferences": "triage_getHomePreferences",
     "triage.getIssues": "system_issues",
     "triage.getMyTasks": "triage_getMyTasks",
@@ -2297,6 +2534,21 @@
     "updates.updateUpdatesSettings": "updates_updateUpdatesSettings",
     "usage-reporting.getLastReport": "usage-reporting_getLastReport",
     "usage-reporting.getStatus": "usage-reporting_getStatus",
-    "usage-reporting.previewReport": "usage-reporting_previewReport"
+    "usage-reporting.previewReport": "usage-reporting_previewReport",
+    "voice.createCallFlow": "voice_createCallFlow",
+    "voice.deleteCallFlow": "voice_deleteCallFlow",
+    "voice.getAssistantSettings": "voice_getAssistantSettings",
+    "voice.getCall": "voice_getCall",
+    "voice.getCallFlow": "voice_getCallFlow",
+    "voice.getProviderConfig": "voice_getProviderConfig",
+    "voice.getVoiceStatus": "voice_getVoiceStatus",
+    "voice.listCallFlows": "voice_listCallFlows",
+    "voice.listProviders": "voice_listProviders",
+    "voice.previewAssistantText": "voice_previewAssistantText",
+    "voice.setActiveProvider": "voice_setActiveProvider",
+    "voice.setAssistantSettings": "voice_setAssistantSettings",
+    "voice.setProviderConfig": "voice_setProviderConfig",
+    "voice.testCall": "voice_testCall",
+    "voice.updateCallFlow": "voice_updateCallFlow"
   }
 }

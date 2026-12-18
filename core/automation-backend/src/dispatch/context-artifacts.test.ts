@@ -8,7 +8,7 @@ import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
-import type { ActionDefinition } from "../action-types";
+import type { ActionDefinition } from "@checkstack/automation-backend-api";
 import { createActionRegistry } from "../action-registry";
 import { dispatchTrigger } from "./engine";
 import { seedContextArtifacts } from "./scope";
@@ -19,7 +19,7 @@ import {
   testPlugin,
 } from "./test-fixtures";
 import type { LoadedAutomation } from "./types";
-import { defineAction } from "../action-types";
+import { defineAction } from "@checkstack/automation-backend-api";
 
 /**
  * One automation, two triggers: `opened` produces an artifact (action id

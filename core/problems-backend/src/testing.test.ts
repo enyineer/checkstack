@@ -1,18 +1,19 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { defineAccessRule } from "@checkstack/common";
+import { defineAccessRule, Versioned } from "@checkstack/common";
 import { defineProblemKind } from "@checkstack/problems-common";
 import { createInMemoryProblems } from "./testing";
 
 const MIN = 60_000;
 const meta = { pluginId: "fakesatellite" };
-const fixtureSatelliteKind = defineProblemKind(meta, {
+const fixtureSatelliteKind = defineProblemKind({
+  plugin: meta,
   localId: "disconnected",
   label: "Satellite disconnected",
   description: "A satellite stopped sending heartbeats.",
   icon: "SatelliteDish",
-  key: z.object({ satelliteId: z.string() }),
-  evidence: z.object({ lastSeenAt: z.string() }),
+  key: new Versioned({ version: 1, schema: z.object({ satelliteId: z.string() }) }),
+  evidence: new Versioned({ version: 1, schema: z.object({ lastSeenAt: z.string() }) }),
   gate: {
     by: "rule",
     rule: defineAccessRule(meta, { resource: "satellite", level: "read", description: "Read" }),
@@ -24,11 +25,9 @@ const fixtureSatelliteKind = defineProblemKind(meta, {
 describe("createInMemoryProblems (test harness for kinds)", () => {
   it("opens, recovers after the recovery time and calls notify for each due message", async () => {
     const notified: string[] = [];
-    const sim = createInMemoryProblems(fixtureSatelliteKind, {
-      notify: async ({ message, problem }) => {
+    const sim = createInMemoryProblems({ kind: fixtureSatelliteKind, notify: async ({ message, problem }) => {
         notified.push(`${message}:${problem.key.satelliteId}`);
-      },
-    });
+      } });
     const base = {
       key: { satelliteId: "sat-1" },
       severity: "error" as const,
@@ -46,8 +45,8 @@ describe("createInMemoryProblems (test harness for kinds)", () => {
     expect(notified).toEqual(["opened:sat-1", "recovered:sat-1"]);
   });
 
-  it("findActiveMany answers every key in order: the open problem, or null", async () => {
-    const sim = createInMemoryProblems(fixtureSatelliteKind);
+  it("findActiveMany maps each key that has an open problem, and omits the rest", async () => {
+    const sim = createInMemoryProblems({ kind: fixtureSatelliteKind });
     await sim.handle.report({
       key: { satelliteId: "sat-2" },
       severity: "error",
@@ -60,13 +59,15 @@ describe("createInMemoryProblems (test harness for kinds)", () => {
       { satelliteId: "sat-1" },
       { satelliteId: "sat-2" },
     ]);
-    expect(found[0]).toBeNull();
-    expect(found[1]?.title).toBe("Satellite offline");
-    expect(await sim.handle.findActiveMany([])).toEqual([]);
+    expect(found.get(sim.handle.dedupeKeyOf({ key: { satelliteId: "sat-1" } }))).toBeUndefined();
+    expect(found.get(sim.handle.dedupeKeyOf({ key: { satelliteId: "sat-2" } }))?.title).toBe(
+      "Satellite offline",
+    );
+    expect(await sim.handle.findActiveMany([])).toEqual(new Map());
   });
 
   it("stores a markdown summary as plain text, like the real service", async () => {
-    const sim = createInMemoryProblems(fixtureSatelliteKind);
+    const sim = createInMemoryProblems({ kind: fixtureSatelliteKind });
     await sim.handle.report({
       key: { satelliteId: "sat-1" },
       severity: "error",
@@ -80,7 +81,7 @@ describe("createInMemoryProblems (test harness for kinds)", () => {
   });
 
   it("failing again inside the recovery time continues silently", async () => {
-    const sim = createInMemoryProblems(fixtureSatelliteKind);
+    const sim = createInMemoryProblems({ kind: fixtureSatelliteKind });
     const base = {
       key: { satelliteId: "sat-1" },
       severity: "error" as const,

@@ -10,7 +10,7 @@ import { createActionRegistry } from "../action-registry";
 import { createTriggerRegistry } from "../trigger-registry";
 import { collectDefinitionIssues } from "../validate-definition";
 import { createOutcomeRegistry } from "./outcome-registry";
-import type { EventOutcomeSpec, StateOutcomeSpec } from "./outcome-types";
+import type { EventOutcomeSpec, StateOutcomeSpec } from "@checkstack/automation-backend-api";
 import { lookupOf, sampleCatalog } from "./fake-target-providers";
 import {
   collectOutcomeConditionIssues,

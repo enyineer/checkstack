@@ -17,6 +17,12 @@ const infraTab = (page: Page, name: string): Locator =>
     .first()
     .getByRole("tab", { name, exact: true });
 
+/** A job-state choice of the Queue runtime panel (a segmented control, not tabs). */
+const jobState = (page: Page, name: string) =>
+  page
+    .getByRole("group", { name: "Job state" })
+    .getByRole("button", { name, exact: true });
+
 /**
  * Settings > Platform > Queue and cache E2E.
  *
@@ -121,7 +127,7 @@ test.describe("infrastructure settings", () => {
     // platform self-registers recurring system jobs, so the Pending listing
     // shows a populated job table (column headers + at least one row) rather
     // than an empty-state. Assert the table chrome renders without crashing.
-    await page.getByRole("tab", { name: "Pending" }).click();
+    await jobState(page, "Pending").click();
     await expect(
       page.getByRole("columnheader", { name: "Job ID" }),
     ).toBeVisible();
@@ -138,9 +144,9 @@ test.describe("infrastructure settings", () => {
     // switchable"): each tab SELECTS, and its panel renders WITHOUT the load-
     // error fallback. Whether a listing is empty or populated is not asserted.
     for (const name of ["Active", "Recent failed", "Recent completed"]) {
-      const tab = page.getByRole("tab", { name });
+      const tab = jobState(page, name);
       await tab.click();
-      await expect(tab).toHaveAttribute("aria-selected", "true");
+      await expect(tab).toHaveAttribute("aria-pressed", "true");
       await expect(page.getByText("Failed to load jobs.")).toHaveCount(0);
     }
   });

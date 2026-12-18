@@ -31,6 +31,8 @@ export interface RecordArtifactInput {
   artifactType: string;
   /** Artifact data; the engine validated it against the type's schema. */
   data: Record<string, unknown>;
+  /** The artifact type's schema version the data was written at (default 1). */
+  schemaVersion?: number;
   /** Durable lookup key (typically incidentId). */
   contextKey: string | null;
   /** What the artifact is about (see `resolveArtifactKey`). */
@@ -47,6 +49,8 @@ export interface PersistedArtifact {
   actionId: string | null;
   artifactType: string;
   data: Record<string, unknown>;
+  /** The schema version `data` was written at (1 for rows predating versioning). */
+  schemaVersion: number;
   contextKey: string | null;
   key: string | null;
   lifecycleEntity: string | null;
@@ -201,6 +205,7 @@ function mapRow(
     actionId: row.actionId,
     artifactType: row.artifactType,
     data: row.data,
+    schemaVersion: row.schemaVersion,
     contextKey: row.contextKey,
     key: row.key,
     lifecycleEntity: row.lifecycleEntity,
@@ -238,6 +243,7 @@ export function createArtifactStore(
           actionId: input.actionId,
           artifactType: input.artifactType,
           data: maskedData,
+          schemaVersion: input.schemaVersion ?? 1,
           contextKey: input.contextKey,
           key: input.key,
           lifecycleEntity: input.lifecycleEntity,

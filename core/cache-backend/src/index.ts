@@ -4,7 +4,7 @@ import {
   pluginMetadata,
   cacheContract,
   cacheSettingsSection } from "@checkstack/cache-common";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { createCacheRouter } from "./router";
 
 export default createBackendPlugin({
@@ -22,7 +22,7 @@ export default createBackendPlugin({
         logger.debug("📦 Initializing Cache Settings Backend...");
 
         const cacheRouter = createCacheRouter(config);
-        rpc.registerRouter(cacheRouter, cacheContract);
+        rpc.registerRouter({ router: cacheRouter, contract: cacheContract });
         // Settings > Queue and cache > Cache (palette, findSettings).
         env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { sections: [cacheSettingsSection] },

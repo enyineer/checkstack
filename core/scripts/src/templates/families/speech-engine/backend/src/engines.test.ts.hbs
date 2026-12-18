@@ -1,0 +1,47 @@
+import { describe, expect, it } from "bun:test";
+import {
+  DEFAULT_AUDIO_FORMAT,
+  speechToTextEngineExtensionPoint,
+  ttsEngineExtensionPoint,
+} from "@checkstack/voice-backend-api";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+import plugin from "./index";
+import { createSttEngine, createTtsEngine } from "./engines";
+
+describe("{{pluginBaseName}} speech engines", () => {
+  it("registers a text-to-speech and a speech-to-text engine through the public extension points", async () => {
+    const t = createTestPlugin({ plugin });
+    await t.init();
+    expect(t.contributionsTo(ttsEngineExtensionPoint)).toHaveLength(1);
+    expect(t.contributionsTo(speechToTextEngineExtensionPoint)).toHaveLength(1);
+  });
+
+  it("synthesizes telephony audio whose length follows the text", async () => {
+    const engine = createTtsEngine();
+    const short = await engine.synthesize({ text: "hi", locale: "en" });
+    const long = await engine.synthesize({ text: "hello world", locale: "en" });
+    expect(short.format).toBe(DEFAULT_AUDIO_FORMAT);
+    // 16-bit samples at 8 kHz: two bytes per sample.
+    expect(short.audio.byteLength).toBe(((short.durationMs * 8000) / 1000) * 2);
+    expect(long.durationMs).toBeGreaterThan(short.durationMs);
+  });
+
+  it("refuses to synthesize nothing", async () => {
+    await expect(createTtsEngine().synthesize({ text: "  ", locale: "en" })).rejects.toThrow();
+  });
+
+  it("reports itself unavailable until a recognizer is wired in", async () => {
+    expect((await createSttEngine().checkAvailable()).available).toBe(false);
+    const engine = createSttEngine({
+      recognizer: async () => ({ text: "yes", confidence: 0.9 }),
+    });
+    expect((await engine.checkAvailable()).available).toBe(true);
+    expect(
+      await engine.transcribe({
+        audio: new Uint8Array(),
+        format: DEFAULT_AUDIO_FORMAT,
+        locale: "en",
+      }),
+    ).toEqual({ text: "yes", confidence: 0.9 });
+  });
+});

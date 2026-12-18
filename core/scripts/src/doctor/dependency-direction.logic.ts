@@ -27,6 +27,14 @@
  *
  * Fourth rule: a contract package (`*-backend-api`) is implementation-free, so
  * it must not depend on any `*-backend` (or `*-frontend`).
+ *
+ * Fifth rule (the foundation layer): the packages every plugin compiles against
+ * (`backend-api`, `frontend-api`, `common`, `ui`) sit BELOW every plugin and
+ * must not depend on any DOMAIN package, in any flavour. They carry no domain
+ * vocabulary: a domain contract (health-check strategies, say) lives in the
+ * owning plugin's `*-backend-api` / `*-common`, never in the foundation. Plugin
+ * stems in these packages' names do not need the name pattern: the foundation
+ * is an explicit list ({@link FOUNDATION_PACKAGES}).
  */
 
 /**
@@ -48,9 +56,16 @@ export const PLATFORM_PLUGINS: readonly string[] = [
   "gitops",
   "secrets",
   "script-packages",
+  // Platform blob storage: streamed, content-addressed objects on pluggable
+  // adapters (S3-compatible, local folder, Postgres). Features such as script
+  // packages and speech models keep their files in it, never the reverse.
+  "storage",
   "telemetry",
   "usage-reporting",
   "problems",
+  // The voice platform (call flows, the interpreter, TTS and voice provider
+  // extension points). The on-call domain plugin uses it, never the reverse.
+  "voice",
   // The update check and the outbound proxy for calls to the public internet.
   // Platform mechanisms: usage-reporting and updates depend on the proxy.
   "updates",
@@ -76,6 +91,20 @@ export const PLATFORM_PLUGINS: readonly string[] = [
   "test-utils",
 ];
 
+/**
+ * The foundation layer: packages every plugin (platform and domain alike)
+ * compiles against. They have no `<stem>-<flavour>` name, so the plugin lists
+ * cannot see them; this explicit list is what makes the guard see them. A
+ * foundation package must not depend on a DOMAIN package (see
+ * {@link findFoundationViolations}).
+ */
+export const FOUNDATION_PACKAGES: readonly string[] = [
+  "@checkstack/backend-api",
+  "@checkstack/frontend-api",
+  "@checkstack/common",
+  "@checkstack/ui",
+];
+
 /** Plugin names that form the domain layer (concrete capabilities). */
 export const DOMAIN_PLUGINS: readonly string[] = [
   "catalog",
@@ -98,6 +127,9 @@ export const DOMAIN_PLUGINS: readonly string[] = [
   // incident and maintenance content.
   "dashboard",
   "k8s-events",
+  // On-call is a domain feature: schedules and escalation policies are attached
+  // to catalog systems, groups and teams, and it contributes "My tasks" to triage.
+  "oncall",
 ];
 
 /**
@@ -127,6 +159,18 @@ export interface PackageManifest {
    * Packages under `plugins/` are domain by their location, whatever their name.
    */
   directory?: string;
+  /**
+   * `checkstack.type` of the package. `plugin` is a SINGLE-package plugin: one
+   * package whose parts are the `./common`, `./backend` and `./frontend`
+   * entry points, so its name has no `-backend` / `-frontend` suffix.
+   */
+  type?: string;
+  /**
+   * Module specifiers the package's sources import (`@acme/widget/backend`),
+   * audited beside `dependencies`. A single-package plugin is only visible
+   * through them: its package.json names the package, the import names the part.
+   */
+  imports?: readonly string[];
 }
 
 export interface DependencyViolation {
@@ -183,6 +227,46 @@ export function findDependencyDirectionViolations({
     for (const dependency of pkg.dependencies) {
       const toStem = pluginStem({ name: dependency });
       if (toStem !== undefined && domainSet.has(toStem)) {
+        violations.push({ from: pkg.name, to: dependency });
+      }
+    }
+  }
+  return violations.toSorted(
+    (a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to),
+  );
+}
+
+/**
+ * Every foundation -> domain dependency in `packages`, sorted for stable output.
+ * A dependency is on a domain package when its plugin stem is in the domain
+ * list, or the package lives under `plugins/` (domain by location) and is a
+ * plugin package. `foundation` defaults to {@link FOUNDATION_PACKAGES}.
+ */
+export function findFoundationViolations({
+  packages,
+  foundation = FOUNDATION_PACKAGES,
+  domain = DOMAIN_PLUGINS,
+}: {
+  packages: readonly PackageManifest[];
+  foundation?: readonly string[];
+  domain?: readonly string[];
+}): DependencyViolation[] {
+  const foundationSet = new Set(foundation);
+  const domainSet = new Set(domain);
+  const byName = new Map(packages.map((pkg) => [pkg.name, pkg]));
+  const isDomainDependency = (name: string): boolean => {
+    const stem = pluginStem({ name });
+    if (stem === undefined) return false;
+    return (
+      domainSet.has(stem) ||
+      (byName.get(name)?.directory?.startsWith("plugins/") ?? false)
+    );
+  };
+  const violations: DependencyViolation[] = [];
+  for (const pkg of packages) {
+    if (!foundationSet.has(pkg.name)) continue;
+    for (const dependency of pkg.dependencies) {
+      if (isDomainDependency(dependency)) {
         violations.push({ from: pkg.name, to: dependency });
       }
     }
@@ -316,18 +400,57 @@ export interface ExternalDependencyViolation extends DependencyViolation {
 const ANY_SCOPE_PLUGIN_PACKAGE =
   /^(?:(@[^/]+)\/)?(.+)-(common|backend-api|backend|frontend)$/;
 
+/**
+ * The entry points of a single-package plugin (`checkstack.type: "plugin"`):
+ * `@acme/widget/backend` is the backend part of the package `@acme/widget`.
+ * `common` is a part too, but a leaf any plugin may import, so only the other
+ * two are classified here.
+ */
+const SINGLE_PACKAGE_PART = /^(@[^/]+)\/([^/]+)\/(backend|frontend)(?:\/.*)?$/;
+
+interface ParsedPackage {
+  scope: string | undefined;
+  stem: string;
+  flavour: PluginFlavour;
+}
+
 function parseAnyScopePackage({
   name,
 }: {
   name: string;
-}): { scope: string | undefined; stem: string; flavour: PluginFlavour } | undefined {
-  const match = ANY_SCOPE_PLUGIN_PACKAGE.exec(name);
-  if (!match) return undefined;
-  return {
-    scope: match[1],
-    stem: match[2]!,
-    flavour: match[3] as PluginFlavour,
-  };
+}): ParsedPackage | undefined {
+  // A package name, or a specifier into one (`@acme/widget-backend/plugin-metadata`).
+  const segments = name.split("/");
+  const packageName = (name.startsWith("@") ? segments.slice(0, 2) : segments.slice(0, 1)).join("/");
+  const match = ANY_SCOPE_PLUGIN_PACKAGE.exec(packageName);
+  if (match) {
+    return {
+      scope: match[1],
+      stem: match[2]!,
+      flavour: match[3] as PluginFlavour,
+    };
+  }
+  // A part of a single-package plugin: the specifier names the part.
+  const single = SINGLE_PACKAGE_PART.exec(name);
+  if (single) {
+    return {
+      scope: single[1],
+      stem: single[2]!,
+      flavour: single[3] as PluginFlavour,
+    };
+  }
+  return undefined;
+}
+
+/** The parts of an audited package that can depend on another plugin's parts. */
+function partsOf({
+  pkg,
+}: {
+  pkg: PackageManifest;
+}): readonly PluginFlavour[] {
+  if (pkg.type === "plugin") return ["backend", "frontend"];
+  const parsed = parseAnyScopePackage({ name: pkg.name });
+  return parsed ? [parsed.flavour] : [];
 }
 
 /**
@@ -362,23 +485,32 @@ export function findExternalPluginViolations({
   };
   const violations: ExternalDependencyViolation[] = [];
   for (const pkg of packages) {
-    const from = parseAnyScopePackage({ name: pkg.name });
-    if (from === undefined) continue;
-    for (const dependency of pkg.dependencies) {
-      if (dependency === pkg.name) continue;
+    const parts = partsOf({ pkg });
+    if (parts.length === 0) continue;
+    const dependencies = new Set([
+      ...pkg.dependencies,
+      ...(pkg.imports ?? []),
+    ]);
+    for (const dependency of dependencies) {
+      // The package's own parts (`@acme/widget/backend` from `@acme/widget`).
+      if (dependency === pkg.name || dependency.startsWith(`${pkg.name}/`)) {
+        continue;
+      }
       const to = parseAnyScopePackage({ name: dependency });
       if (to === undefined) continue;
-      if (
-        from.flavour === "backend-api" &&
-        (to.flavour === "backend" || to.flavour === "frontend")
-      ) {
-        violations.push({ from: pkg.name, to: dependency, rule: "contract" });
-      } else if (
-        (from.flavour === "backend" || from.flavour === "frontend") &&
-        to.flavour === from.flavour &&
-        !isPlatform(dependency)
-      ) {
-        violations.push({ from: pkg.name, to: dependency, rule: from.flavour });
+      for (const part of parts) {
+        if (
+          part === "backend-api" &&
+          (to.flavour === "backend" || to.flavour === "frontend")
+        ) {
+          violations.push({ from: pkg.name, to: dependency, rule: "contract" });
+        } else if (
+          (part === "backend" || part === "frontend") &&
+          to.flavour === part &&
+          !isPlatform(dependency)
+        ) {
+          violations.push({ from: pkg.name, to: dependency, rule: part });
+        }
       }
     }
   }
@@ -449,6 +581,23 @@ export function formatDomainBackendViolations({
     "Move what it needs (an extension point, a hook, a contributor interface, an entity",
     "kind id) into the owner's *-backend-api contract package and depend on that. See",
     ".claude/rules/dependencies.md.",
+  ].join("\n");
+}
+
+export function formatFoundationViolations({
+  violations,
+}: {
+  violations: readonly DependencyViolation[];
+}): string {
+  if (violations.length === 0) return "Foundation layer OK.";
+  const lines = violations.map((v) => `  - ${v.from} -> ${v.to}`);
+  return [
+    `Foundation layer: ${violations.length} foundation -> domain dependency(ies):`,
+    ...lines,
+    "",
+    "backend-api, frontend-api, common and ui sit below every plugin and must not depend",
+    "on a domain package. Move the domain contract into the owning plugin's *-backend-api",
+    "or *-common and import it from there. See .claude/rules/dependencies.md.",
   ].join("\n");
 }
 

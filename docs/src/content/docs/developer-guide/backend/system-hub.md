@@ -72,12 +72,12 @@ env.getExtensionPoint(systemHubExtensionPoint).register(
       accessible: true,
       value: await incidentActivityFor({ systemId, before, limit }),
     }),
-    changeHooks: [
+    changeHooks: Object.values(incidentHooks).map((hook) =>
       systemHubChangeHook({
-        hook: incidentHooks.lifecycleChanged,
+        hook,
         systemIds: (payload) => payload.systemIds,
       }),
-    ],
+    ),
   },
   pluginMetadata,
 );
@@ -89,6 +89,8 @@ Rules for a contributor:
 - Pick `access` to mirror the domain's own per-system read endpoint, so the hub never shows more than that endpoint would. A `system` source without the feature's read rule (or a team grant on the system) lands in `inaccessibleSources`.
 - A per-system read is keyed by a SYSTEM id, so there is no mode that checks that id against the feature's own type: no grant is ever keyed that way, so such a gate would 403 team members and skip the system's privacy.
 - Drop team-private objects the caller cannot read (e.g. a private incident on a readable system) inside `readSituation` / `readActivity`, with `keepReadableObjects` / `filterReadableObjectIds` from `@checkstack/backend-api`. The system gate says nothing about a private child.
+- A `sourceId` must be your plugin id or start with `<pluginId>.`; the registry verifies this at registration, so a plugin cannot squat another's source.
+- Beyond the fixed parts (`status`, `failing`, `incidents`, `maintenances`, `downstream`) a source can add OPEN `sections`: titled lists of generic rows the hub renders without any catalog change. Section ids are qualified with your plugin id by the hub.
 - Activity item ids are `${sourceId}:${nativeId}`; every item carries `kind`, `at`, a one-line `title` and an optional `href`, `actor` and `status`.
 - Return `{ accessible: false }` when a finer check denies the caller; throwing lands the source in `failedSources`.
 
@@ -102,12 +104,15 @@ The frontend refetches the hub on the `catalog.system.situation_changed` signal 
 Writers announce their changes so the hub and triage refresh without waiting for the next fetch:
 
 - SLO and anomaly relay their existing domain signals through `withSystemSituationRelay` (`situationRelay` names the source id), so every SLO or anomaly change also emits the situation signal.
-- Platform sources define a hook and know nothing about systems: `statusPageHooks.systemReferencesChanged` (a status page's system references changed, with the before and after sets), `automationHooks.runChanged` (a run started, finished or changed status) and `gitopsHooks.syncEventRecorded` (a sync event was written). catalog adapts them in `createPlatformChangeContributors()` and maps each payload to the systems it names, then emits the signal.
+- Platform sources define a hook and know nothing about systems: `statusPageHooks.systemReferencesChanged` (`statuspage.system-references.announced`; a status page's system references changed, with the before and after sets), `automationHooks.runChanged` (a run started, finished or changed status) and `gitopsHooks.syncEventRecorded` (a sync event was written). catalog adapts them in `createPlatformChangeContributors()` and maps each payload to the systems it names, then emits the signal.
 - Automation actions that write maintenance through the entity handle call `MaintenanceActionDeps.onChanged`, which invalidates the cache and broadcasts `MAINTENANCE_UPDATED` like the UI path does.
 
 ```ts
 // A platform plugin announces; the domain plugin (catalog) subscribes.
-await emitHook(automationHooks.runChanged, { runId, automationId, contextKey, status });
+await emitHook({
+  hook: automationHooks.runChanged,
+  payload: { runId, automationId, contextKey, status },
+});
 ```
 
 ## Contributors in the tree
@@ -173,3 +178,23 @@ The contributors report a downstream system's measured check health (the `depend
 `automation.listAutomations` takes an optional `systemId`: it returns the automations that have a run whose context is that system (a `selectDistinct` over `context_key`, then an `id IN (...)` filter in the store). The Automations list reads it from `?system=<id>` (alias `?systemId=`) and shows a removable "Automations that ran for <system>" chip; the system page's **View in Automations** link points there.
 
 `automation.listRunsForSystem` returns the runs whose context is the system (`context_key`, served by the `automation_runs_context_started_idx` index), newest first and grouped by automation. It is `instanceAccess: { by: "listFilter" }`: the caller's read scope over automations is part of the SQL query, so a team-scoped reader sees only runs of automations they can read and `limit` only ever counts readable runs. The hub's activity feed and the **Automations** tab of the system page both read it.
+
+## Open sections
+
+Return `sections` from `readSituation` to show a part of the system the catalog does not know about (a cost source, a service catalog):
+
+```ts
+readSituation: async ({ systemId }) => ({
+  accessible: true,
+  value: {
+    sections: [
+      {
+        id: "spend", // becomes "cost.spend"
+        title: "Monthly spend",
+        items: [{ id: "compute", label: "Compute", detail: "$120", href: "/cost/compute" }],
+        hiddenCount: 0,
+      },
+    ],
+  },
+}),
+```

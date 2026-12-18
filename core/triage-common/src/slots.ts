@@ -1,7 +1,8 @@
 import type React from "react";
-import { createSlot } from "@checkstack/frontend-api";
+import { createSlot, type SlotOrdering } from "@checkstack/frontend-api";
+import type { Text } from "@checkstack/common";
 import type { TriageGroup, TriageScope } from "./schemas";
-import type { WallLinkView, WallViewPayload } from "./wall";
+import type { WallLinkScope, WallLinkView, WallViewPayload } from "./wall";
 
 // --- Home's "Needs attention" table (filled by any plugin) ------------------
 
@@ -47,7 +48,7 @@ export interface TriageOwnerAssignContext {
  * Mounted for ownerless rows only; keep it lean (see the per-row slot rule).
  */
 export const TriageOwnerAssignSlot = createSlot<TriageOwnerAssignContext>(
-  "triage.home.ownerAssign",
+  "triage.home.owner-assign",
 );
 
 /** Context of a {@link TriageGroupActionsSlot} or {@link TriageGroupDetailSlot} filler. */
@@ -68,7 +69,7 @@ export interface TriageGroupContext {
  * (no per-row queries; see the performance rule on per-row slot fillers).
  */
 export const TriageGroupActionsSlot = createSlot<TriageGroupContext>(
-  "triage.home.groupActions",
+  "triage.home.group-actions",
 );
 
 /**
@@ -78,7 +79,7 @@ export const TriageGroupActionsSlot = createSlot<TriageGroupContext>(
  * rows.
  */
 export const TriageGroupDetailSlot = createSlot<TriageGroupContext>(
-  "triage.home.groupDetail",
+  "triage.home.group-detail",
 );
 
 /**
@@ -104,7 +105,7 @@ export interface WallLinkEnvironmentPickerProps {
  * link covers every environment.
  */
 export const WallLinkEnvironmentPickerSlot =
-  createSlot<WallLinkEnvironmentPickerProps>("triage.wallLink.environmentPicker");
+  createSlot<WallLinkEnvironmentPickerProps>("triage.wall-link.environment-picker");
 
 // --- Non-Home views (filled by the dashboards plugin) -----------------------
 
@@ -123,13 +124,23 @@ export interface WallLinkTargetPickerProps {
 }
 
 /** Metadata of a {@link WallLinkViewSlot} extension. */
-export interface WallLinkViewMetadata {
-  /** The wall-link view this extension handles, e.g. `dashboard`. */
-  view: Exclude<WallLinkView, "home">;
+export interface WallLinkViewMetadata extends SlotOrdering {
+  /** The wall-link view this extension handles: the qualified id, e.g. `dashboards.dashboard`. */
+  view: WallLinkView;
   /** Sentence-case label of the choice in the create dialog ("Dashboard"). */
-  label: string;
-  /** Sort position among the views (lower first). */
-  order?: number;
+  label: Text;
+  /**
+   * The scope a link to the picked target freezes (a dashboard view returns
+   * `{ kind: "dashboard", dashboardId }`). The view owns its scope's shape;
+   * triage only stores it and hands it back to the view's backend provider.
+   */
+  scopeOf: (args: { targetId: string }) => WallLinkScope;
+  /**
+   * The target a stored scope of this view points at (the inverse of
+   * {@link scopeOf}), so the manager list can name it ("Dashboard: Ops").
+   * `undefined` when the scope is not this view's.
+   */
+  targetIdOf: (args: { scope: WallLinkScope }) => string | undefined;
   /** The create dialog's target picker for this view (a dashboard picker). */
   TargetPicker: React.ComponentType<WallLinkTargetPickerProps>;
 }
@@ -150,4 +161,4 @@ export interface WallLinkViewProps {
 export const WallLinkViewSlot = createSlot<
   WallLinkViewProps,
   WallLinkViewMetadata
->("triage.wallLink.view");
+>("triage.wall-link.view");

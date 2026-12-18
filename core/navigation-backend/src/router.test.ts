@@ -2,6 +2,7 @@ import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
 import { type RealUser, type ResourceResolver } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
+import { defineAccessRule } from "@checkstack/common";
 import {
   RECENT_LIMIT,
   STARRED_LIMIT,
@@ -36,15 +37,18 @@ function setup({
     now: () => new Date(Date.UTC(2026, 0, 1) + tick++ * 1000),
   });
   const systemResolver: ResourceResolver = {
-    readAccessRuleId: "catalog.system.read",
-    resolveNames: async (ids) =>
+    readAccess: defineAccessRule(
+      { pluginId: "catalog" },
+      { resource: "system", level: "read", description: "Read systems" },
+    ),
+    resolve: async ({ ids }) =>
       new Map(
         ids.flatMap((id) => {
           const name = names?.get(id);
-          return name === undefined ? [] : [[id, name] as const];
+          return name === undefined ? [] : [[id, { id, name }] as const];
         }),
       ),
-    search: async () => [],
+    search: async () => ({ items: [] }),
   };
   const router = createNavigationRouter({
     store: memory.store,

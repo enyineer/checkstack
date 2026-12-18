@@ -1,8 +1,9 @@
 import { entityKind } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 
-import { createEntityRegistry } from "./registry";
+import { createEntityRegistry, isEntityKindOwnedBy } from "./registry";
 import { createChangeEmitter } from "./change-emitter";
 import { createFakeEntityStore } from "./fake-entity-store";
 import { createRunSecretRegistry } from "../dispatch/run-secret-registry";
@@ -46,7 +47,7 @@ describe("entity registry — validation (§6.3)", () => {
         state: stateSchema,
         read: emptyRead,
       }),
-    ).toThrow(/duplicate kind/);
+    ).toThrow(/Duplicate automation\.entityKind "incident"/);
   });
 
   it("rejects a missing `read` (Model B requires a plugin read accessor)", () => {
@@ -55,6 +56,48 @@ describe("entity registry — validation (§6.3)", () => {
       // @ts-expect-error — `read` is required in Model B
       reg.defineEntity({ kind: entityKind("incident"), state: stateSchema }),
     ).toThrow(/`read` must be a function/);
+  });
+
+  it("names both plugins when two plugins define the same kind", () => {
+    const reg = makeRegistry();
+    reg
+      .forPlugin({ owner: { pluginId: "health" } })
+      .defineEntity({ kind: entityKind("health"), state: stateSchema, read: emptyRead });
+    expect(() =>
+      reg
+        .forPlugin({ owner: { pluginId: "healthcheck" } })
+        .defineEntity({ kind: entityKind("health"), state: stateSchema, read: emptyRead }),
+    ).toThrow(/health.*healthcheck/);
+  });
+
+  it("refuses a kind that does not name its owning plugin", () => {
+    const reg = makeRegistry();
+    expect(() =>
+      reg
+        .forPlugin({ owner: { pluginId: "my-plugin" } })
+        .defineEntity({ kind: entityKind("incident"), state: stateSchema, read: emptyRead }),
+    ).toThrow(/cannot register entity kind "incident"/);
+  });
+
+  it("drops an uninstalled plugin's kinds, resolvers and declarations, leaving others", () => {
+    const reg = makeRegistry();
+    const gone = reg.forPlugin({ owner: { pluginId: "entity-uninstalled" } });
+    const kept = reg.forPlugin({ owner: { pluginId: "entity-kept" } });
+    gone.defineEntity({ kind: entityKind("entity-uninstalled-gone"), state: stateSchema, read: emptyRead });
+    kept.defineEntity({ kind: entityKind("entity-kept-kept"), state: stateSchema, read: emptyRead });
+    gone.declareNonReactiveState({ table: "gone_t", reason: "raw-sample", note: "n" });
+    kept.declareNonReactiveState({ table: "kept_t", reason: "raw-sample", note: "n" });
+
+    unregisterAllRegistriesByOwner({ pluginId: "entity-uninstalled" });
+
+    expect(reg.getKinds()).toEqual(["entity-kept-kept"]);
+    expect(reg.entityResolverFor("entity-uninstalled-gone")).toBeUndefined();
+    expect(reg.entityResolverFor("entity-kept-kept")).toBeDefined();
+    expect(reg.getNonReactiveDeclarations().map((d) => d.table)).toEqual(["kept_t"]);
+    // The kind is free again (a reinstall can define it).
+    expect(() =>
+      gone.defineEntity({ kind: entityKind("entity-uninstalled-gone"), state: stateSchema, read: emptyRead }),
+    ).not.toThrow();
   });
 
   it("tracks registered kinds in order", () => {
@@ -178,5 +221,19 @@ describe("entity registry — Model B read + entityResolverFor", () => {
   it("entityResolverFor returns undefined for an unknown kind", () => {
     const reg = makeRegistry();
     expect(reg.entityResolverFor("nope")).toBeUndefined();
+  });
+});
+
+describe("isEntityKindOwnedBy", () => {
+  it("accepts a kind that names its owner", () => {
+    expect(isEntityKindOwnedBy({ kind: "incident", pluginId: "incident" })).toBe(true);
+    expect(isEntityKindOwnedBy({ kind: "catalog-system", pluginId: "catalog" })).toBe(true);
+    expect(isEntityKindOwnedBy({ kind: "health", pluginId: "healthcheck" })).toBe(true);
+    expect(isEntityKindOwnedBy({ kind: "oncall.schedule", pluginId: "oncall" })).toBe(true);
+  });
+
+  it("refuses a kind that squats another plugin's name", () => {
+    expect(isEntityKindOwnedBy({ kind: "incident", pluginId: "my-plugin" })).toBe(false);
+    expect(isEntityKindOwnedBy({ kind: "catalog.system", pluginId: "other" })).toBe(false);
   });
 });

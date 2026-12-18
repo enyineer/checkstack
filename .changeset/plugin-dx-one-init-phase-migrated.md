@@ -34,8 +34,6 @@
 "@checkstack/notification-webex-backend": patch
 "@checkstack/notification-webhook-backend": patch
 "@checkstack/queue-backend": patch
-"@checkstack/script-packages-store-postgres": patch
-"@checkstack/script-packages-store-s3": patch
 "@checkstack/scripts": patch
 "@checkstack/secrets-backend-local": patch
 "@checkstack/secrets-backend-vault": patch

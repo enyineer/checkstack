@@ -1,3 +1,4 @@
+import { ResourceInheritanceRegistry, type ResourceResolverRegistry } from "@checkstack/backend-api/host";
 import { describe, expect, it } from "bun:test";
 import {
   defineCapabilities,
@@ -6,10 +7,7 @@ import {
   type AccessRule,
   type CapabilityDefinition,
 } from "@checkstack/common";
-import {
-  ResourceInheritanceRegistry,
-  type ResourceResolverRegistry,
-} from "@checkstack/backend-api";
+
 import { createResourceRegistrar } from "./resource-registration";
 
 const metadata = { pluginId: "widgets", title: "Widgets" };
@@ -28,8 +26,17 @@ function setup() {
   const registered: { type: string; readAccessRuleId?: string }[] = [];
   const inheritance = new ResourceInheritanceRegistry();
   const resolverRegistry = {
-    register: (type: string, resolver: { readAccessRuleId?: string }) => {
-      registered.push({ type, readAccessRuleId: resolver.readAccessRuleId });
+    register: ({
+      resourceType,
+      resolver,
+    }: {
+      resourceType: string;
+      resolver: { readAccess?: { qualifiedId: string } };
+    }) => {
+      registered.push({
+        type: resourceType,
+        readAccessRuleId: resolver.readAccess?.qualifiedId,
+      });
     },
     inheritance,
   } as unknown as ResourceResolverRegistry;
@@ -43,8 +50,8 @@ function setup() {
 }
 
 const resolver = {
-  resolveNames: async () => new Map<string, string>(),
-  search: async () => [],
+  resolve: async () => new Map(),
+  search: async () => ({ items: [] }),
 };
 
 describe("createResourceRegistrar", () => {

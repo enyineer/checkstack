@@ -88,9 +88,9 @@ describe("buildHomePreferencesChanges", () => {
   const now = new Date("2026-01-01T00:00:00Z");
 
   it("writes the scope and the touched timestamp", () => {
-    const changes: SetHomePreferencesInput = { scope: "teams" };
+    const changes: SetHomePreferencesInput = { scope: "test.teams" };
     expect(buildHomePreferencesChanges({ changes, now })).toEqual({
-      scope: "teams",
+      scope: "test.teams",
       updatedAt: now,
     });
   });
@@ -119,15 +119,15 @@ describe("triage router: home preferences", () => {
     const { router, contextFor } = setup();
     const written = await call(
       router.setHomePreferences,
-      { scope: "teams" },
+      { scope: "test.teams" },
       { context: contextFor("alice") },
     );
-    expect(written).toEqual({ scope: "teams", hiddenSections: [], lastVisitAt: null, saved: true });
+    expect(written).toEqual({ scope: "test.teams", hiddenSections: [], lastVisitAt: null, saved: true });
     expect(
       await call(router.getHomePreferences, undefined, {
         context: contextFor("alice"),
       }),
-    ).toEqual({ scope: "teams", hiddenSections: [], lastVisitAt: null, saved: true });
+    ).toEqual({ scope: "test.teams", hiddenSections: [], lastVisitAt: null, saved: true });
   });
 
   it("a later update replaces the scope", async () => {
@@ -135,8 +135,8 @@ describe("triage router: home preferences", () => {
     const context = contextFor("alice");
     await call(router.setHomePreferences, { scope: "all" }, { context });
     expect(
-      await call(router.setHomePreferences, { scope: "starred" }, { context }),
-    ).toEqual({ scope: "starred", hiddenSections: [], lastVisitAt: null, saved: true });
+      await call(router.setHomePreferences, { scope: "test.starred" }, { context }),
+    ).toEqual({ scope: "test.starred", hiddenSections: [], lastVisitAt: null, saved: true });
   });
 
   it("never reads or writes another user's row", async () => {
@@ -157,11 +157,11 @@ describe("triage router: home preferences", () => {
     // Bob's write lands on Bob's row only.
     await call(
       router.setHomePreferences,
-      { scope: "starred" },
+      { scope: "test.starred" },
       { context: contextFor("bob") },
     );
     expect(rows.get("alice")?.scope).toBe("all");
-    expect(rows.get("bob")?.scope).toBe("starred");
+    expect(rows.get("bob")?.scope).toBe("test.starred");
   });
 
   it("rejects a caller that is not a signed-in user", async () => {
@@ -186,7 +186,7 @@ describe("triage router: home preferences", () => {
     await expect(
       call(
         router.setHomePreferences,
-        { scope: "everyone" } as never,
+        { scope: "" } as never,
         { context },
       ),
     ).rejects.toThrow();
@@ -200,13 +200,13 @@ describe("triage router: home preferences", () => {
   it("saves hidden sections without touching the scope, and the reverse", async () => {
     const { router, contextFor } = setup();
     const context = contextFor("alice");
-    await call(router.setHomePreferences, { scope: "teams" }, { context });
+    await call(router.setHomePreferences, { scope: "test.teams" }, { context });
     const hidden = await call(
       router.setHomePreferences,
       { hiddenSections: ["reliability"] },
       { context },
     );
-    expect(hidden).toMatchObject({ scope: "teams", hiddenSections: ["reliability"] });
+    expect(hidden).toMatchObject({ scope: "test.teams", hiddenSections: ["reliability"] });
     const rescoped = await call(router.setHomePreferences, { scope: "all" }, { context });
     expect(rescoped).toMatchObject({ scope: "all", hiddenSections: ["reliability"] });
   });

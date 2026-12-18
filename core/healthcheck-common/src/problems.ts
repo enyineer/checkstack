@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { catalogAccess, catalogResourceTypes } from "@checkstack/catalog-common";
 import {
@@ -69,14 +70,15 @@ export type HealthCheckProblemEvidence = z.infer<typeof HealthCheckProblemEviden
  * who may read the system AND its health status, exactly the audience of the
  * system page's failing-checks list.
  */
-export const healthCheckProblem = defineProblemKind(pluginMetadata, {
+export const healthCheckProblem = defineProblemKind({
+  plugin: pluginMetadata,
   localId: "check-failing",
   label: "Health check failing",
   description:
     "A health check is degraded or unhealthy on a system (and environment) after its failure thresholds were reached.",
   icon: "HeartPulse",
-  key: HealthCheckProblemKeySchema,
-  evidence: HealthCheckProblemEvidenceSchema,
+  key: new Versioned({ version: 1, schema: HealthCheckProblemKeySchema }),
+  evidence: new Versioned({ version: 1, schema: HealthCheckProblemEvidenceSchema }),
   gate: {
     all: [
       {

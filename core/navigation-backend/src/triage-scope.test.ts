@@ -65,13 +65,14 @@ describe("starred triage scope", () => {
     await star({ store, userId: "b", target: system("s2") });
 
     const scope = createStarredTriageScope({ store });
-    expect(scope.scope).toBe("starred");
+    expect(scope.scope).toBe("navigation.starred");
+    expect(scope.aliases).toEqual(["starred"]);
     expect(
       await scope.resolveSystemIds({ principal: { type: "user", id: "a" } }),
-    ).toEqual(["s1"]);
+    ).toEqual({ kind: "systems", systemIds: ["s1"] });
     expect(
       await scope.resolveSystemIds({ principal: { type: "user", id: "b" } }),
-    ).toEqual(["s2"]);
+    ).toEqual({ kind: "systems", systemIds: ["s2"] });
   });
 
   it("gives a user without stars an empty (not missing) scope", async () => {
@@ -80,7 +81,7 @@ describe("starred triage scope", () => {
     });
     expect(
       await scope.resolveSystemIds({ principal: { type: "user", id: "a" } }),
-    ).toEqual([]);
+    ).toEqual({ kind: "systems", systemIds: [] });
   });
 
   it("does not apply to services and applications", async () => {
@@ -91,7 +92,9 @@ describe("starred triage scope", () => {
       { type: "service", pluginId: "x" },
       { type: "application", id: "app" },
     ] as AuthUser[]) {
-      expect(await scope.resolveSystemIds({ principal })).toBeNull();
+      expect(await scope.resolveSystemIds({ principal })).toEqual({
+        kind: "unavailable",
+      });
     }
   });
 });

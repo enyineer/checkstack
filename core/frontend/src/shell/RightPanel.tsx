@@ -208,6 +208,7 @@ function OpenPanel({
   return (
     <aside
       aria-label={label}
+      data-nav-ok="right-hand tool panel, not navigation"
       className={DOCKED_PANEL_CLASS}
     >
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">

@@ -33,7 +33,11 @@ import {
   type LucideIconName,
   formatDate,
 } from "@checkstack/ui";
-import { resolveRoute, simpleTestEnvelope } from "@checkstack/common";
+import {
+  resolveRoute,
+  simpleTestEnvelope,
+  type ConnectionTestResult,
+} from "@checkstack/common";
 import {
   accessApiRef,
   mergeReads,
@@ -72,7 +76,7 @@ export const ProviderConnectionsPage = () => {
   // Test state
   const [testingId, setTestingId] = useState<string | undefined>();
   const [testResults, setTestResults] = useState<
-    Record<string, { success: boolean; message?: string }>
+    Record<string, ConnectionTestResult>
   >({});
 
   // Queries using hooks
@@ -118,17 +122,17 @@ export const ProviderConnectionsPage = () => {
         ...prev,
         [variables.id]: result,
       }));
-      if (result.success) {
-        toast.success(result.message ?? "Connection test successful");
+      if (result.ok) {
+        toast.success(result.message);
       } else {
-        toast.error(result.message ?? "Connection test failed");
+        toast.error(result.message);
       }
       setTestingId(undefined);
     },
     onError: (_error, variables) => {
       setTestResults((prev) => ({
         ...prev,
-        [variables.id]: { success: false, message: "Test failed" },
+        [variables.id]: { ok: false, message: "Test failed" },
       }));
       setTestingId(undefined);
     },
@@ -240,7 +244,7 @@ export const ProviderConnectionsPage = () => {
     );
   }
 
-  if (!loading && !provider?.hasConnectionSchema) {
+  if (!loading && !provider?.connectionSchema) {
     return (
       <SettingsPageLayout title={provider?.displayName ?? "Provider"}>
         <EmptyState
@@ -257,7 +261,7 @@ export const ProviderConnectionsPage = () => {
       title={`${provider?.displayName ?? "Provider"} connections`}
       description="Site-wide connections for this integration provider."
       loading={loading}
-      actions={
+      createAction={
         canCreate ? (
           <Button onClick={openCreate}>
             <Plus className="h-4 w-4 mr-2" />
@@ -265,7 +269,6 @@ export const ProviderConnectionsPage = () => {
           </Button>
         ) : undefined
       }
-      emptyStateOwnsActions={canCreate && connections.length === 0}
     >
       <SettingsSection
         id="connections"
@@ -301,6 +304,7 @@ export const ProviderConnectionsPage = () => {
               </Button>
             ) : undefined
           }
+          ownsCreateAction
         />
       ) : (
         <DataTable
@@ -362,7 +366,7 @@ export const ProviderConnectionsPage = () => {
 };
 
 interface ConnectionStatusProps {
-  testResult: { success: boolean; message?: string } | undefined;
+  testResult: ConnectionTestResult | undefined;
 }
 
 /**
@@ -374,7 +378,7 @@ interface ConnectionStatusProps {
  */
 const ConnectionStatus = ({ testResult }: ConnectionStatusProps) => {
   const { label, status } = presentConnectionStatus({ testResult });
-  if (!testResult || testResult.success || !testResult.message) {
+  if (!testResult || testResult.ok || !testResult.message) {
     return <StatusBadge size="sm" status={status} label={label} />;
   }
   // A failed test keeps its reason on the row, not only in a toast.

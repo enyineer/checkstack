@@ -7,6 +7,7 @@
  * denies loopback, also as an IP literal) and connects that host to the real
  * 127.0.0.1 stub over real HTTP.
  */
+import { type NotificationPayload } from "@checkstack/notification-backend-api";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 import {
   createMockLogger,
@@ -14,7 +15,7 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger, NotificationPayload } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
 
 import { lookupCatalogUser, searchCatalogGroups } from "./catalog";
 import { createBackstageStrategy, UPDATE_TOPIC } from "./index";

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { Search } from "lucide-react";
 import {
@@ -38,6 +38,8 @@ export function SettingsSearch({
   pages: readonly ResolvedSettingsPage[];
 }): React.ReactElement {
   const navigate = useNavigate();
+  // Two boxes may be mounted (sidebar + phone body): ids must not collide.
+  const resultsId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const [query, setQuery] = useState("");
@@ -144,7 +146,7 @@ export function SettingsSearch({
           type="search"
           role="combobox"
           aria-expanded={showResults}
-          aria-controls="settings-search-results"
+          aria-controls={resultsId}
           aria-label="Search settings"
           placeholder="Find a settings page"
           value={query}
@@ -166,7 +168,7 @@ export function SettingsSearch({
       {showResults && (
         <ul
           ref={listRef}
-          id="settings-search-results"
+          id={resultsId}
           role="listbox"
           aria-label="Settings search results"
           className="rounded-md border border-border bg-card py-1"

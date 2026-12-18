@@ -5,13 +5,13 @@
   ],
   "references": [
     {
-      "path": "../../core/ai-backend"
+      "path": "../../core/ai-backend-api"
     },
     {
       "path": "../../core/auth-common"
     },
     {
-      "path": "../../core/automation-backend"
+      "path": "../../core/automation-backend-api"
     },
     {
       "path": "../../core/backend-api"
@@ -29,13 +29,13 @@
       "path": "../../core/drizzle-helper"
     },
     {
-      "path": "../../core/embed-backend"
+      "path": "../../core/embed-backend-api"
     },
     {
       "path": "../../core/embed-common"
     },
     {
-      "path": "../../core/gitops-backend"
+      "path": "../../core/gitops-backend-api"
     },
     {
       "path": "../../core/gitops-common"

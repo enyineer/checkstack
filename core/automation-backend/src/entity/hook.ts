@@ -16,5 +16,9 @@ import { EntityChangedSchema } from "@checkstack/automation-common";
  */
 export const ENTITY_CHANGED_HOOK = defineHook({
   id: "automation.entity.changed",
+  description:
+    "Internal: a reactive entity changed; routed by the engine, not for plugin subscribers (use onEntityChanged).",
+  version: 1,
+  internal: true,
   payload: EntityChangedSchema,
 });

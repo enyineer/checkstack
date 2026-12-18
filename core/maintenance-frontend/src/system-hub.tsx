@@ -84,7 +84,7 @@ export const maintenanceSystemHubExtensions = [
     id: "system-action.open-maintenance",
     metadata: {
       placement: "primary",
-      priority: 90,
+      precedence: 90,
       group: "respond",
       useAction: useOpenMaintenanceAction,
     },
@@ -93,7 +93,7 @@ export const maintenanceSystemHubExtensions = [
     id: "system-action.schedule",
     metadata: {
       placement: "menu",
-      priority: 20,
+      order: 20,
       group: "respond",
       useAction: useScheduleMaintenanceAction,
     },

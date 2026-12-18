@@ -29,6 +29,16 @@ import type {
 } from "@checkstack/slo-common";
 
 type Db = SafeDatabase<typeof schema>;
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/**
+ * Runs as the LAST statement of a write's OWN transaction, on that
+ * transaction's handle: the caller records its outbox event (`core.resource.*`)
+ * through `tx`, so the event commits or rolls back WITH the write.
+ */
+export type InWriteTransaction<Args extends object = object> = (
+  args: { tx: Tx } & Args,
+) => Promise<void>;
 
 function generateId(): string {
   return crypto.randomUUID();
@@ -72,8 +82,10 @@ export class SloService {
 
   async createObjective({
     input,
+    inTransaction,
   }: {
     input: CreateSloObjectiveInput;
+    inTransaction?: InWriteTransaction<{ id: string }>;
   }): Promise<SloObjective> {
     const id = generateId();
     const now = new Date();
@@ -108,6 +120,8 @@ export class SloService {
         currentStreak: 0,
         bestStreak: 0,
       });
+
+      await inTransaction?.({ tx, id });
     });
 
     await notifyLinksChanged();
@@ -116,53 +130,67 @@ export class SloService {
 
   async updateObjective({
     input,
+    inTransaction,
   }: {
     input: UpdateSloObjectiveInput;
+    inTransaction?: InWriteTransaction<{ objective: SloObjective }>;
   }): Promise<SloObjective | undefined> {
     // Batched: the existence check, the update, and the reload of the fresh
     // row run under one SET LOCAL search_path. `.returning()` folds the reload
     // into the UPDATE, so this is a single transaction (one SELECT + one
     // UPDATE ... RETURNING) instead of three standalone scoped queries.
-    return withScopedTransaction(this.db, async (tx) => {
-      const [existing] = await tx
-        .select()
-        .from(sloObjectives)
-        .where(eq(sloObjectives.id, input.id));
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const [existing] = await tx
+          .select()
+          .from(sloObjectives)
+          .where(eq(sloObjectives.id, input.id));
 
-      if (!existing) return;
+        if (!existing) return;
 
-      const updateData: Partial<typeof sloObjectives.$inferInsert> = {
-        updatedAt: new Date(),
-      };
-      if (input.target !== undefined) updateData.target = input.target;
-      if (input.windowDays !== undefined)
-        updateData.windowDays = input.windowDays;
-      if (input.dependencyExclusion !== undefined)
-        updateData.dependencyExclusion = input.dependencyExclusion;
-      if (input.excludedDependencyIds !== undefined)
-        updateData.excludedDependencyIds = input.excludedDependencyIds;
-      if (input.excludeMaintenanceWindows !== undefined)
-        updateData.excludeMaintenanceWindows = input.excludeMaintenanceWindows;
-      if (input.burnRateThresholds !== undefined) {
-        updateData.burnRateWarningPercent =
-          input.burnRateThresholds.warningPercent;
-        updateData.burnRateCriticalPercent =
-          input.burnRateThresholds.criticalPercent;
-        updateData.burnRateFastBurnMultiplier =
-          input.burnRateThresholds.fastBurnMultiplier;
-      }
+        const updateData: Partial<typeof sloObjectives.$inferInsert> = {
+          updatedAt: new Date(),
+        };
+        if (input.target !== undefined) updateData.target = input.target;
+        if (input.windowDays !== undefined)
+          updateData.windowDays = input.windowDays;
+        if (input.dependencyExclusion !== undefined)
+          updateData.dependencyExclusion = input.dependencyExclusion;
+        if (input.excludedDependencyIds !== undefined)
+          updateData.excludedDependencyIds = input.excludedDependencyIds;
+        if (input.excludeMaintenanceWindows !== undefined)
+          updateData.excludeMaintenanceWindows =
+            input.excludeMaintenanceWindows;
+        if (input.burnRateThresholds !== undefined) {
+          updateData.burnRateWarningPercent =
+            input.burnRateThresholds.warningPercent;
+          updateData.burnRateCriticalPercent =
+            input.burnRateThresholds.criticalPercent;
+          updateData.burnRateFastBurnMultiplier =
+            input.burnRateThresholds.fastBurnMultiplier;
+        }
 
-      const [updated] = await tx
-        .update(sloObjectives)
-        .set(updateData)
-        .where(eq(sloObjectives.id, input.id))
-        .returning();
+        const [updated] = await tx
+          .update(sloObjectives)
+          .set(updateData)
+          .where(eq(sloObjectives.id, input.id))
+          .returning();
 
-      return mapObjectiveRow(updated);
+        const objective = mapObjectiveRow(updated);
+        await inTransaction?.({ tx, objective });
+        return objective;
+      },
     });
   }
 
-  async deleteObjective({ id }: { id: string }): Promise<boolean> {
+  async deleteObjective({
+    id,
+    inTransaction,
+  }: {
+    id: string;
+    inTransaction?: InWriteTransaction;
+  }): Promise<boolean> {
     const [existing] = await this.db
       .select()
       .from(sloObjectives)
@@ -171,21 +199,34 @@ export class SloService {
     if (!existing) return false;
 
     // Cascade delete handles downtime events, snapshots, streaks
-    await this.db.delete(sloObjectives).where(eq(sloObjectives.id, id));
+    await this.db.transaction(async (tx) => {
+      await tx.delete(sloObjectives).where(eq(sloObjectives.id, id));
+      await inTransaction?.({ tx });
+    });
     await notifyLinksChanged();
     await notifyObjectiveDeleted({ objectiveId: id });
     return true;
   }
 
+  /** Delete every objective of a system; returns the ids that were deleted. */
   async deleteObjectivesForSystem({
     systemId,
+    inTransaction,
   }: {
     systemId: string;
-  }): Promise<void> {
-    await this.db
-      .delete(sloObjectives)
-      .where(eq(sloObjectives.systemId, systemId));
+    inTransaction?: InWriteTransaction<{ ids: string[] }>;
+  }): Promise<string[]> {
+    const ids = await this.db.transaction(async (tx) => {
+      const removed = await tx
+        .delete(sloObjectives)
+        .where(eq(sloObjectives.systemId, systemId))
+        .returning({ id: sloObjectives.id });
+      const deletedIds = removed.map((row) => row.id);
+      await inTransaction?.({ tx, ids: deletedIds });
+      return deletedIds;
+    });
     await notifyLinksChanged();
+    return ids;
   }
 
   /**
@@ -353,33 +394,36 @@ export class SloService {
     // under one SET LOCAL search_path. `.returning()` folds the reload into
     // the UPDATE, so this is one transaction (a SELECT + an UPDATE ...
     // RETURNING) instead of three standalone scoped queries.
-    return withScopedTransaction(this.db, async (tx) => {
-      const [event] = await tx
-        .select()
-        .from(sloDowntimeEvents)
-        .where(eq(sloDowntimeEvents.id, id));
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const [event] = await tx
+          .select()
+          .from(sloDowntimeEvents)
+          .where(eq(sloDowntimeEvents.id, id));
 
-      if (!event || event.endTime) {
-        throw new Error(
-          `Cannot close downtime event ${id}: not found or already closed`,
-        );
-      }
+        if (!event || event.endTime) {
+          throw new Error(
+            `Cannot close downtime event ${id}: not found or already closed`,
+          );
+        }
 
-      const requestedEnd = endTime ?? new Date();
-      const end =
-        requestedEnd.getTime() < event.startTime.getTime()
-          ? event.startTime
-          : requestedEnd;
-      const durationSeconds =
-        (end.getTime() - event.startTime.getTime()) / 1000;
+        const requestedEnd = endTime ?? new Date();
+        const end =
+          requestedEnd.getTime() < event.startTime.getTime()
+            ? event.startTime
+            : requestedEnd;
+        const durationSeconds =
+          (end.getTime() - event.startTime.getTime()) / 1000;
 
-      const [updated] = await tx
-        .update(sloDowntimeEvents)
-        .set({ endTime: end, durationSeconds })
-        .where(eq(sloDowntimeEvents.id, id))
-        .returning();
+        const [updated] = await tx
+          .update(sloDowntimeEvents)
+          .set({ endTime: end, durationSeconds })
+          .where(eq(sloDowntimeEvents.id, id))
+          .returning();
 
-      return mapDowntimeEventRow(updated);
+        return mapDowntimeEventRow(updated);
+      },
     });
   }
 

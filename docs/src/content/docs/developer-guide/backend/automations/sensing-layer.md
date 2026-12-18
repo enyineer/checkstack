@@ -155,14 +155,15 @@ health.system.status == 'unhealthy' && (health.system.in_status_since | older_th
 Plugins can contribute their own pure filters through `automationFilterExtensionPoint`. Filters MUST be pure and synchronous - no I/O, no async, no database access - because the engine evaluates them inline during rendering.
 
 ```ts
-import { automationFilterExtensionPoint } from "@checkstack/automation-backend";
+import { automationFilterExtensionPoint } from "@checkstack/automation-backend-api";
 
 const ext = env.getExtensionPoint(automationFilterExtensionPoint);
 ext.register({
-  name: "percent",
-  signature: "percent(decimals)",
+  id: "percent", // qualified on registration: my-plugin.percent
   description: "Format a 0-1 ratio as a percentage string.",
-  filter: (value, decimals) => {
+  args: [{ name: "decimals", optional: true }],
+  example: "{{ ratio | my-plugin.percent(1) }}",
+  filter: ({ value, args: [decimals] }) => {
     const n = typeof value === "number" ? value : Number(value);
     if (!Number.isFinite(n)) return value;
     const d = typeof decimals === "number" ? decimals : 0;

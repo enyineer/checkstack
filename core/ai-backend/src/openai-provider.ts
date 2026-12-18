@@ -17,7 +17,7 @@ import {
   OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID,
   type OpenAiCompatibleConnection,
 } from "@checkstack/ai-common";
-import type { AiSkillResolver } from "./skill-resolver";
+import type { AiSkillResolver } from "@checkstack/ai-backend-api";
 
 /**
  * Connection schema for an OpenAI-compatible LLM provider (OpenAI, Azure,
@@ -166,9 +166,11 @@ Configure credentials for any OpenAI-compatible chat-completions endpoint.
    allowlist of selectable models.
       `.trim(),
     },
-    async testConnection(
-      config: OpenAiCompatibleConnection,
-    ): Promise<TestConnectionResult> {
+    async testConnection({
+      config,
+    }: {
+      config: OpenAiCompatibleConnection;
+    }): Promise<TestConnectionResult> {
       try {
         // Strip trailing slashes without a backtracking-prone regex
         // (`/\/+$/` is O(n^2) on inputs like "////...x" - CodeQL js/polynomial-redos).
@@ -179,14 +181,14 @@ Configure credentials for any OpenAI-compatible chat-completions endpoint.
         });
         if (!response.ok) {
           return {
-            success: false,
+            ok: false,
             message: `Provider returned ${response.status} ${response.statusText}`,
           };
         }
-        return { success: true, message: "Connection successful" };
+        return { ok: true, message: "Connection successful" };
       } catch (error) {
         return {
-          success: false,
+          ok: false,
           message: `Failed to reach provider: ${extractErrorMessage(error)}`,
         };
       }

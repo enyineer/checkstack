@@ -4,7 +4,6 @@ import {
   incidentAccess,
   incidentResourceTypes,
   incidentRoutes,
-  INCIDENT_SIGNAL_SOURCE_ID,
   type IncidentWithSystems,
 } from "@checkstack/incident-common";
 import {
@@ -20,7 +19,7 @@ import {
   type TriageIssueSource,
   type TriageTaskDraft,
   type TriageTaskSource,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 
 /**
  * The triage issue kind this plugin reports.
@@ -28,12 +27,24 @@ import {
  * and is the group's primary action.
  */
 export const INCIDENT_TRIAGE_KIND = defineTriageIssueKind({
-  id: "incident",
+  id: "incident.incident",
   label: "Incident",
   reason: "Open incident",
   primaryActionLabel: "Open incident",
-  absorbs: ["check"],
+  // healthcheck's kind: ignored when health checks are not installed.
+  absorbs: ["healthcheck.check"],
 });
+
+/** Qualified ids of this plugin's triage issue and task sources. */
+export const INCIDENT_TRIAGE_SOURCE_ID = "incident.issues";
+export const INCIDENT_TASK_SOURCE_ID = "incident.tasks";
+
+/** The "My tasks" kind of an open incident waiting for an update. */
+export const INCIDENT_NEEDS_UPDATE_TASK_KIND = {
+  id: "incident.needs-update",
+  label: "Incident needs an update",
+  actionLabel: "Post an update",
+} as const;
 
 /** The slice of `IncidentService` the triage sources need. */
 export interface OpenIncidentReader {
@@ -109,9 +120,9 @@ export function createIncidentTriageSource({
   notifier?: TriageChangeNotifier;
 }): TriageIssueSource {
   return {
-    sourceId: INCIDENT_SIGNAL_SOURCE_ID,
+    sourceId: INCIDENT_TRIAGE_SOURCE_ID,
     title: "Incidents",
-    kind: INCIDENT_TRIAGE_KIND,
+    kinds: [INCIDENT_TRIAGE_KIND],
     accessRule: incidentAccess.incident.read,
     readAll: async () =>
       deriveIncidentTriageDrafts({
@@ -163,7 +174,7 @@ export function deriveStaleIncidentTasks({
       return {
         incidentId: incident.id,
         localId: incident.id,
-        kind: "incident_needs_update",
+        kind: INCIDENT_NEEDS_UPDATE_TASK_KIND.id,
         title: `Post an update: ${incident.title}`,
         detail:
           hours >= 1 ? `No update for ${hours} h` : `No update for ${minutes} min`,
@@ -190,8 +201,9 @@ export function createIncidentTaskSource({
   now?: () => Date;
 }): TriageTaskSource {
   return {
-    sourceId: INCIDENT_SIGNAL_SOURCE_ID,
+    sourceId: INCIDENT_TASK_SOURCE_ID,
     title: "Incidents",
+    kinds: [INCIDENT_NEEDS_UPDATE_TASK_KIND],
     readForPrincipal: async ({ principal, systemIds }) => {
       const candidates = deriveStaleIncidentTasks({
         incidentsBySystem: await service.listOpenIncidentsBySystem(),

@@ -195,78 +195,83 @@ export async function rollupVariableBuckets({
   batchSize?: number;
 }): Promise<void> {
   for (;;) {
-    const processed = await withScopedTransaction(db, async (tx) => {
-      const buckets = await tx
-        .selectDistinct({ bucketStart: logPatternVariableBuckets.bucketStart })
-        .from(logPatternVariableBuckets)
-        .where(
-          and(
-            eq(logPatternVariableBuckets.streamId, streamId),
-            lt(logPatternVariableBuckets.bucketStart, minuteCutoff),
-          ),
-        )
-        .orderBy(asc(logPatternVariableBuckets.bucketStart))
-        .limit(batchSize);
-      if (buckets.length === 0) return 0;
-      const bucketStarts = buckets.map((b) => b.bucketStart);
+    const processed = await withScopedTransaction({
+      db,
+      run: async (tx) => {
+        const buckets = await tx
+          .selectDistinct({
+            bucketStart: logPatternVariableBuckets.bucketStart,
+          })
+          .from(logPatternVariableBuckets)
+          .where(
+            and(
+              eq(logPatternVariableBuckets.streamId, streamId),
+              lt(logPatternVariableBuckets.bucketStart, minuteCutoff),
+            ),
+          )
+          .orderBy(asc(logPatternVariableBuckets.bucketStart))
+          .limit(batchSize);
+        if (buckets.length === 0) return 0;
+        const bucketStarts = buckets.map((b) => b.bucketStart);
 
-      const rows = await tx
-        .select({
-          patternId: logPatternVariableBuckets.patternId,
-          varIndex: logPatternVariableBuckets.varIndex,
-          bucketStart: logPatternVariableBuckets.bucketStart,
-          count: logPatternVariableBuckets.count,
-          sum: logPatternVariableBuckets.sum,
-          min: logPatternVariableBuckets.min,
-          max: logPatternVariableBuckets.max,
-        })
-        .from(logPatternVariableBuckets)
-        .where(
-          and(
-            eq(logPatternVariableBuckets.streamId, streamId),
-            inArray(logPatternVariableBuckets.bucketStart, bucketStarts),
-          ),
+        const rows = await tx
+          .select({
+            patternId: logPatternVariableBuckets.patternId,
+            varIndex: logPatternVariableBuckets.varIndex,
+            bucketStart: logPatternVariableBuckets.bucketStart,
+            count: logPatternVariableBuckets.count,
+            sum: logPatternVariableBuckets.sum,
+            min: logPatternVariableBuckets.min,
+            max: logPatternVariableBuckets.max,
+          })
+          .from(logPatternVariableBuckets)
+          .where(
+            and(
+              eq(logPatternVariableBuckets.streamId, streamId),
+              inArray(logPatternVariableBuckets.bucketStart, bucketStarts),
+            ),
+          );
+
+        const hourly = rollupVariableToHourly(
+          rows.map((r) => ({
+            patternId: r.patternId,
+            varIndex: r.varIndex,
+            bucketStart: r.bucketStart,
+            count: Number(r.count),
+            sum: Number(r.sum),
+            min: Number(r.min),
+            max: Number(r.max),
+          })),
         );
-
-      const hourly = rollupVariableToHourly(
-        rows.map((r) => ({
-          patternId: r.patternId,
-          varIndex: r.varIndex,
-          bucketStart: r.bucketStart,
-          count: Number(r.count),
-          sum: Number(r.sum),
-          min: Number(r.min),
-          max: Number(r.max),
-        })),
-      );
-      for (const part of chunk({ items: hourly, size: STORAGE_CHUNK_SIZE })) {
+        for (const part of chunk({ items: hourly, size: STORAGE_CHUNK_SIZE })) {
+          await tx
+            .insert(logPatternVariableHourly)
+            .values(part.map((h) => ({ streamId, ...h })))
+            .onConflictDoUpdate({
+              target: [
+                logPatternVariableHourly.streamId,
+                logPatternVariableHourly.patternId,
+                logPatternVariableHourly.varIndex,
+                logPatternVariableHourly.bucketStart,
+              ],
+              set: {
+                count: sql`${logPatternVariableHourly.count} + excluded."count"`,
+                sum: sql`${logPatternVariableHourly.sum} + excluded."sum"`,
+                min: sql`least(${logPatternVariableHourly.min}, excluded."min")`,
+                max: sql`greatest(${logPatternVariableHourly.max}, excluded."max")`,
+              },
+            });
+        }
         await tx
-          .insert(logPatternVariableHourly)
-          .values(part.map((h) => ({ streamId, ...h })))
-          .onConflictDoUpdate({
-            target: [
-              logPatternVariableHourly.streamId,
-              logPatternVariableHourly.patternId,
-              logPatternVariableHourly.varIndex,
-              logPatternVariableHourly.bucketStart,
-            ],
-            set: {
-              count: sql`${logPatternVariableHourly.count} + excluded."count"`,
-              sum: sql`${logPatternVariableHourly.sum} + excluded."sum"`,
-              min: sql`least(${logPatternVariableHourly.min}, excluded."min")`,
-              max: sql`greatest(${logPatternVariableHourly.max}, excluded."max")`,
-            },
-          });
-      }
-      await tx
-        .delete(logPatternVariableBuckets)
-        .where(
-          and(
-            eq(logPatternVariableBuckets.streamId, streamId),
-            inArray(logPatternVariableBuckets.bucketStart, bucketStarts),
-          ),
-        );
-      return buckets.length;
+          .delete(logPatternVariableBuckets)
+          .where(
+            and(
+              eq(logPatternVariableBuckets.streamId, streamId),
+              inArray(logPatternVariableBuckets.bucketStart, bucketStarts),
+            ),
+          );
+        return buckets.length;
+      },
     });
     if (processed < batchSize) break;
   }

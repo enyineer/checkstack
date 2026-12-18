@@ -5,8 +5,10 @@ import {
   Checkbox,
   DataTable,
   type DataTableColumn,
+  CreateActionOwnerContext,
   EmptyState,
   ListEmptyState,
+  useCreateActionScope,
   RowAction,
   RowActions,
 } from "@checkstack/ui";
@@ -144,6 +146,7 @@ export function EnvironmentsTab(
     [allSystems, canManageSystem],
   );
 
+  const createScope = useCreateActionScope();
   const header = (
     <div className="mb-4 flex items-center justify-between gap-2">
       <div>
@@ -162,7 +165,7 @@ export function EnvironmentsTab(
           can edit or delete one.
         </p>
       </div>
-      {canCreate && (
+      {canCreate && createScope.visible && (
         <Button size="sm" onClick={onAddEnvironment}>
           <Plus className="mr-2 h-4 w-4" />
           Add environment
@@ -285,9 +288,10 @@ export function EnvironmentsTab(
 
   if (totalCount === 0) {
     return (
-      <div>
+      <CreateActionOwnerContext.Provider value={createScope.value}>
         {header}
         <EmptyState
+          ownsCreateAction
           icon={<Boxes className="size-10" />}
           title="No environments yet"
           description="Environments (prod, staging, eu-west, …) hold custom fields you can attach to systems and reference in templates."
@@ -295,17 +299,17 @@ export function EnvironmentsTab(
             canCreate ? (
               <Button onClick={onAddEnvironment}>
                 <Plus className="mr-2 h-4 w-4" />
-                Add your first environment
+                Add environment
               </Button>
             ) : undefined
           }
         />
-      </div>
+      </CreateActionOwnerContext.Provider>
     );
   }
 
   return (
-    <div>
+    <CreateActionOwnerContext.Provider value={createScope.value}>
       {header}
       <EnvironmentFieldsDialog
         environment={viewingEnvironment}
@@ -449,7 +453,7 @@ export function EnvironmentsTab(
           );
         }}
       />
-    </div>
+    </CreateActionOwnerContext.Provider>
   );
 }
 

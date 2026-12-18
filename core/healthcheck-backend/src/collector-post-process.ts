@@ -1,4 +1,4 @@
-import type { RegisteredCollector } from "@checkstack/backend-api";
+import type { RegisteredCollector } from "@checkstack/healthcheck-backend-api";
 import {
   stripEphemeralFields,
   type AssertionOutcome,

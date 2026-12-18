@@ -1,8 +1,8 @@
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
-import { redactSecretsInText } from "@checkstack/automation-backend";
-import type { ProblemKindHandle } from "@checkstack/problems-backend";
+import { redactSecretsInText } from "@checkstack/automation-backend-api";
+import type { ProblemKindHandle } from "@checkstack/problems-backend-api";
 import type { ProblemEvidenceOf, ProblemKeyOf } from "@checkstack/problems-common";
 import {
   WEBHOOK_FAILURE_THRESHOLD,

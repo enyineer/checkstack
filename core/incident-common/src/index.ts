@@ -59,11 +59,15 @@ export {
   type BulkIncidentActionResult,
 } from "./schemas";
 export {
-  incidentLifecycleChangedHook,
-  IncidentLifecycleActionEnum,
-  incidentLifecycleChangedPayloadSchema,
-  type IncidentLifecycleAction,
-  type IncidentLifecycleChangedPayload,
+  incidentHooks,
+  incidentCreatedPayloadSchema,
+  incidentUpdatedPayloadSchema,
+  incidentResolvedPayloadSchema,
+  incidentDeletedPayloadSchema,
+  type IncidentCreatedPayload,
+  type IncidentUpdatedPayload,
+  type IncidentResolvedPayload,
+  type IncidentDeletedPayload,
 } from "./hooks";
 export { IncidentDetailsSlot } from "./slots";
 export {

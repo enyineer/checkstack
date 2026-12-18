@@ -7,7 +7,7 @@ Settings collects everything you configure in Checkstack under `/settings`, in t
 
 ## Find a setting
 
-- Open any settings page from the sidebar. The settings navigation lists the groups and pages; type in its search box to filter pages, sections and individual fields.
+- Open **Settings** at the bottom of the sidebar. While you are in Settings, the sidebar shows the settings pages instead of the app: **Back to app** at the top returns you to where you were, then the search box and the groups and pages. Type in the search box to filter pages, sections and individual fields. On a phone, open the menu for the page list; the search box is at the top of the page.
 - Press `Cmd/Ctrl+K` anywhere and type what you want to change (for example `rotate`, `dark mode` or `sync`). Settings results show the breadcrumb and open the right section directly.
 - Every section has its own address, so you can bookmark or share a deep link such as `/settings/access/roles` or `/settings/telemetry/log-streams`.
 
@@ -50,6 +50,7 @@ On **Secrets**, the **Used by** column names the health checks, automations, int
 | Plugins | `/settings/plugins` | Installed plugins, installing new ones and the plugin event log |
 | Satellites | `/settings/satellites` | Remote agents that run health checks from other networks |
 | Script packages | `/settings/script-packages` | npm packages scripts may import, and the script sandbox policy |
+| Storage | `/settings/storage` | Where Checkstack keeps files: the adapter for small and large files (Postgres, a local folder or S3-compatible storage), a connection test, usage per feature, moving files and clean-up. See [Choose where Checkstack stores files](/checkstack/user-guide/guides/configure-storage/) |
 | Findability | `/settings/findability` | Opt-in, aggregate findability telemetry and its report (see [Findability telemetry](/checkstack/user-guide/reference/findability-telemetry/)) |
 | Health checks | `/settings/health-checks` | Defaults every health check uses unless it sets its own: the notification default (**Do not notify when a system gets better but is not yet healthy**, saved as soon as you switch it), and the built-in status thresholds and run history retention, shown read-only |
 | Usage reporting | `/settings/usage-reporting` | What anonymous usage data this instance shares, and a preview of the next report (see [Usage reporting](/checkstack/user-guide/reference/usage-reporting/)) |

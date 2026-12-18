@@ -57,15 +57,15 @@ export function createUserDeletedSubscriber({
   });
   const scopedDb = createScopedDb(db, getPluginSchemaName(pluginId));
   for (const { handler, workerGroup } of handlers.slice(from)) {
-    onHook(
-      coreHooks.userDeleted,
-      async ({ userId }) => {
+    onHook({
+      hook: coreHooks.userDeleted,
+      listener: async ({ userId }) => {
         await scopedDb.transaction(async (tx) => {
           await handler({ userId, tx });
         });
       },
-      { mode: "work-queue", workerGroup },
-    );
+      options: { mode: "work-queue", workerGroup },
+    });
   }
   }
 }

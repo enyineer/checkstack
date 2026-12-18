@@ -43,11 +43,7 @@ function makeHarness(opts: { lockfileHash: string | null; scanResult: AuditAdvis
   const pruneCalls: string[][] = [];
   const sent: Array<ReturnType<typeof buildVulnerabilityProblemDispatch>> = [];
 
-  const sim = createInMemoryProblems(
-    scriptPackageVulnerabilityProblem,
-    { notify: async (context) => void sent.push(buildVulnerabilityProblemDispatch({ context })) },
-    { defaultFollowerUserIds: ["manager-1"] },
-  );
+  const sim = createInMemoryProblems({ kind: scriptPackageVulnerabilityProblem, notify: async (context) => void sent.push(buildVulnerabilityProblemDispatch({ context })), defaultFollowerUserIds: ["manager-1"] });
 
   const deps: AuditRunnerDeps = {
     installerLock: {

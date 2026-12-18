@@ -49,8 +49,10 @@ describe("getConfigMeta / unwrapSchema — multi-level wrapper unwrapping", () =
   // silently dropped from the served JSON Schema.
   test("keeps meta registered on a wrapper, merged over the inner meta", () => {
     const field = withConfigMeta(
-      configNumber({ "x-destination": true }).min(1).default(5),
-      { "x-help": { summary: "How long to wait." } },
+      {
+        schema: configNumber({ "x-destination": true }).min(1).default(5),
+        meta: { "x-help": { summary: "How long to wait." } },
+      },
     );
     expect(getConfigMeta(field)).toEqual({
       "x-destination": true,
@@ -60,10 +62,15 @@ describe("getConfigMeta / unwrapSchema — multi-level wrapper unwrapping", () =
 
   test("the outermost wrapper meta wins over inner meta for the same key", () => {
     const field = withConfigMeta(
-      withConfigMeta(configString({ "x-help": { summary: "inner" } }).optional(), {
-        "x-help": { summary: "middle" },
-      }).default("x"),
-      { "x-help": { summary: "outer" } },
+      {
+        schema: withConfigMeta({
+          schema: configString({ "x-help": { summary: "inner" } }).optional(),
+          meta: {
+            "x-help": { summary: "middle" },
+          },
+        }).default("x"),
+        meta: { "x-help": { summary: "outer" } },
+      },
     );
     expect(getConfigMeta(field)?.["x-help"]?.summary).toBe("outer");
   });

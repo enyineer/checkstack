@@ -18,17 +18,18 @@
   "dependencies": {
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/command-backend": "workspace:*",
+    "@checkstack/command-backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/notification-backend": "workspace:*",
+    "@checkstack/notification-backend-api": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
-    "@checkstack/problems-backend": "workspace:*",
+    "@checkstack/problems-backend-api": "workspace:*",
     "@checkstack/problems-common": "workspace:*",
     "@checkstack/queue-common": "workspace:*",
     "@orpc/server": "1.15.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@checkstack/problems-backend": "workspace:*",
     "@checkstack/scripts": "workspace:*",
     "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",

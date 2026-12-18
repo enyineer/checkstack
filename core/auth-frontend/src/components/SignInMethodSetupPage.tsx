@@ -65,7 +65,7 @@ export const SignInMethodSetupPage: React.FC = () => {
   const accessApi = useApi(accessApiRef);
   const gate = accessApi.useProcedureAccess(authContract.updateStrategy);
 
-  useBreadcrumbLabel({ routeId: "auth.strategyEdit", label: strategy?.displayName });
+  useBreadcrumbLabel({ routeId: "auth.strategyEdit", label: strategy?.label });
 
   const title = "Sign-in method";
   if (strategiesRead.state === "error") {
@@ -163,7 +163,7 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
     dirty: draftDirty,
     prompt: {
       title: "Discard unsaved changes?",
-      description: `You have unsaved changes to ${strategy.displayName}. Leaving now discards them.`,
+      description: `You have unsaved changes to ${strategy.label}. Leaving now discards them.`,
       confirmLabel: "Discard changes",
     },
   });
@@ -251,13 +251,13 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
     disabledReason: testMutation.allowed
       ? "Fix the settings above before testing."
       : "You cannot test sign-in methods.",
-    description: `Try these settings against ${strategy.displayName} without saving them. A secret you left blank uses the stored one.`,
+    description: `Try these settings against ${strategy.label} without saving them. A secret you left blank uses the stored one.`,
     idleHint: "Nothing is saved or changed by a test.",
   };
 
   return (
     <ConnectorSetupLayout
-      title={strategy.displayName}
+      title={strategy.label}
       subtitle={`Sign-in method${strategy.description ? `. ${strategy.description}` : ""}`}
       allowed={allowed}
       setup={setup}
@@ -265,7 +265,7 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
         hasBefore ? (
           <EditorSection
             {...setup.editor.sectionProps(BEFORE_YOU_START_SECTION)}
-            description={`What to prepare in ${strategy.displayName} and what to register there.`}
+            description={`What to prepare in ${strategy.label} and what to register there.`}
             summary={
               strategy.setupUrls.length > 0
                 ? `${strategy.setupUrls.length} ${strategy.setupUrls.length === 1 ? "URL" : "URLs"} to register`
@@ -290,8 +290,8 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
       status={{
         enabled,
         onEnabledChange: setEnabled,
-        label: `Let people sign in with ${strategy.displayName}`,
-        description: strategyStatusDescription({ displayName: strategy.displayName }),
+        label: `Let people sign in with ${strategy.label}`,
+        description: strategyStatusDescription({ displayName: strategy.label }),
         disabled: !allowed,
       }}
       {...(formError ? { formError } : {})}
@@ -300,7 +300,7 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
         saving: updateMutation.isPending,
         summary: [
           strategySaveSummary({
-            displayName: strategy.displayName,
+            displayName: strategy.label,
             enabled,
             wasEnabled: initial.enabled,
           }),
@@ -319,7 +319,7 @@ const BeforeYouStart: React.FC<{ strategy: AuthStrategy }> = ({ strategy }) => (
     {strategy.setupUrls.length > 0 && (
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          Register {strategy.setupUrls.length === 1 ? "this URL" : "these URLs"} in {strategy.displayName}:
+          Register {strategy.setupUrls.length === 1 ? "this URL" : "these URLs"} in {strategy.label}:
         </p>
         <dl className="space-y-3">
           {strategy.setupUrls.map((entry) => (

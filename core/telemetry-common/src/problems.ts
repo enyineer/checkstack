@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, Versioned } from "@checkstack/common";
 import {
   createAlertTypeFactory,
   createCollapseKeyBuilder,
@@ -24,18 +24,19 @@ export const TELEMETRY_SOURCE_DEFAULT_RECOVERY_MS = 5 * 60_000;
  * interval of quiet). Sources belong to no system or environment; readers of
  * the source see it, global source readers hear about it without a follow.
  */
-export const telemetrySourceFailingProblem = defineProblemKind(pluginMetadata, {
+export const telemetrySourceFailingProblem = defineProblemKind({
+  plugin: pluginMetadata,
   localId: "source-failing",
   label: "Telemetry source failing",
   description: "A telemetry source failed several runs in a row, so no data comes in from it.",
   icon: "Radio",
-  key: z.object({ sourceId: z.string() }),
-  evidence: z.object({
+  key: new Versioned({ version: 1, schema: z.object({ sourceId: z.string() }) }),
+  evidence: new Versioned({ version: 1, schema: z.object({
     sourceName: z.string(),
     sourceTypeId: z.string(),
     consecutiveFailures: z.number().int(),
     lastError: z.string().nullable(),
-  }),
+  }) }),
   gate: {
     by: "resource",
     resourceType: telemetrySourceResource.type,

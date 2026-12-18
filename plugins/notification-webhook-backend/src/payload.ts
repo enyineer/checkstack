@@ -1,5 +1,5 @@
+import { type NotificationPayload } from "@checkstack/notification-backend-api";
 import { z } from "zod";
-import type { NotificationPayload } from "@checkstack/backend-api";
 
 /**
  * Version of the outgoing webhook JSON envelope. Bump ONLY on a breaking change

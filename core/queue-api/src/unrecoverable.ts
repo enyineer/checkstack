@@ -15,8 +15,8 @@ const UNRECOVERABLE_MARKER = "__checkstackUnrecoverableJob" as const;
 export class UnrecoverableJobError extends Error {
   readonly [UNRECOVERABLE_MARKER] = true;
 
-  constructor(message: string, options?: { cause?: unknown }) {
-    super(message, options);
+  constructor({ message, cause }: { message: string; cause?: unknown }) {
+    super(message, cause === undefined ? undefined : { cause });
     this.name = "UnrecoverableJobError";
   }
 }

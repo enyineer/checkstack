@@ -133,7 +133,7 @@ export function KindRegistryPage() {
               </SelectContent>
             </Select>
           </div>
-          <nav aria-label="Kinds" className="hidden space-y-4 @[56rem]:block">
+          <nav aria-label="Kinds" data-nav-column="kind-registry-index" className="hidden space-y-4 @[56rem]:block">
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}

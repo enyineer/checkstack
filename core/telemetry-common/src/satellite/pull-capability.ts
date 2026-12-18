@@ -43,8 +43,19 @@ import {
  * error, never a crash.
  */
 
-/** Capability kind for satellite-executed telemetry pull sources. */
-export const TELEMETRY_PULL_CAPABILITY_KIND = "telemetry-pull";
+/**
+ * Capability kind for satellite-executed telemetry pull sources, qualified by
+ * the owning plugin (`telemetry`). Spoken on the satellite wire; never persisted.
+ */
+export const TELEMETRY_PULL_CAPABILITY_KIND = "telemetry.pull";
+
+/**
+ * The capability a satellite ADVERTISES (in `authenticate` / `heartbeat`, stored
+ * on the satellite row) when it can run telemetry pulls. A separate vocabulary
+ * from the wire kind above: this is the agent's feature flag, persisted, and
+ * unchanged by the kind's qualification.
+ */
+export const TELEMETRY_PULL_ADVERTISED_CAPABILITY = "telemetry-pull";
 
 // =============================================================================
 // WIRE RECORDS (JSON-safe variants of the normalized records)

@@ -218,6 +218,7 @@ function MessageRow({
       <div className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded border border-border bg-surface text-link">
         <Sparkles className="h-3.5 w-3.5" />
       </div>
+      {/* clickable-ok: delegated handler for in-app links inside the rendered markdown; the links are the controls */}
       <div
         onClick={followInAppLink}
         className={cn(

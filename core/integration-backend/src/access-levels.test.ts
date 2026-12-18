@@ -20,7 +20,7 @@ const provider = {
   ownerPluginId: "demo",
   label: "Demo",
   config: { schema: {}, version: 1 },
-  testConnection: async () => ({ success: true, message: "ok" }),
+  testConnection: async () => ({ ok: true, message: "ok" }),
 };
 
 const registry = {
@@ -121,7 +121,7 @@ describe("integration operate level", () => {
   it("lets an operator test a saved connection but not change one", async () => {
     const context = contextWith(operator);
     const result = await call(router.testConnection, { id: "conn-1" }, { context });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     await expect(
       call(
         router.createConnection,
@@ -135,6 +135,6 @@ describe("integration operate level", () => {
     const context = contextWith(manager);
     await call(router.listConnections, { providerId: "demo.provider" }, { context });
     const result = await call(router.testConnection, { id: "conn-1" }, { context });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
   });
 });

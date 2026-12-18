@@ -69,7 +69,7 @@ Register kinds from your plugin's `init`, on the extension point handle `env.get
 ```typescript
 // my-plugin-backend/src/index.ts
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
-import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
+import { entityKindExtensionPoint } from "@checkstack/gitops-backend-api";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 import { z } from "zod";
 
@@ -149,17 +149,49 @@ export const sloSpec = toGitOpsSpec({
 
 The SLO, Healthcheck, Automation, Satellite, System, Group and Environment kinds are derived this way. `scripts/gitops-kind-docs.test.ts` freezes the documented YAML of these kinds (`scripts/fixtures/gitops-kind-examples.json`), so a derived spec can never stop accepting YAML that worked before.
 
-## Repository provider types
+## The contract package
 
-The hosts GitOps reads from (GitHub and GitLab are built in) are a registry. A plugin adds a host on `gitopsProviderTypeExtensionPoint` with its config form, its scraper and an optional link builder for synced files:
+Everything a contributing plugin imports lives in `@checkstack/gitops-backend-api`: the `entityKindExtensionPoint` and its handle `GitOpsKindExtensionPoint`, the definition types (`EntityKindDefinition`, `EntityKindExtensionDefinition`, `ReconcileContext`, `KindDocsInput`), the provider-type contract (`gitopsProviderTypeExtensionPoint`, `GitOpsProviderType`, the `Scraper` types) and the `gitopsHooks`. `@checkstack/gitops-backend` exports no contract; the registries behind the extension points are internal. The handle is a narrow interface, so the registry's own methods never become public surface.
+
+## Who owns a kind name
+
+Kind names (`System`) and extension namespaces (`healthchecks`) are the vocabulary authors write in their git repositories, so they are NOT plugin-qualified: renaming them would rewrite users' manifests. Ownership is attributed instead. Every kind and extension records the plugin that registered it (shown on the Kind registry page), a second registration of the same `apiVersion` and `kind` (or the same extension namespace on one kind) throws at boot naming both plugins, and an extension namespace that equals a field of the base kind's own `spec` throws too (it would silently replace that field).
+
+### Reserved first-party namespace
+
+The names above are shared, so first-party names are reserved. The host decides who is first-party from the package it loaded (`PluginMetadata.firstParty`: `true` for a `@checkstack/*` package, `false` for any other; a plugin cannot set it itself). A third-party plugin:
+
+- cannot register a kind with the same name as a first-party kind, nor one that only reads like it (`SYSTEM`, `S-ystem`): the registration throws at boot with a message naming the first-party kind and its plugin;
+- may extend any kind (first-party or its own), but only under its own namespace: the plugin id or the plugin id plus a hyphenated suffix (`acme-pagerduty`, `acme-pagerduty-routing`). A namespace that reads like a first-party namespace, or equals a field of the kind's own `spec`, throws;
+- loses a name a first-party plugin claims later (load order is arbitrary, so a first-party release that adds `Dashboard` wins over a third-party `Dashboard`); the host logs a warning naming both plugins.
 
 ```ts
-import { gitopsProviderTypeExtensionPoint } from "@checkstack/gitops-backend";
+// A third-party plugin extends the first-party System kind under its own namespace.
+env.getExtensionPoint(entityKindExtensionPoint).registerKindExtension({
+  apiVersion: CHECKSTACK_API_VERSION,
+  kind: "System",
+  namespace: "acme-pagerduty",
+  specSchema: z.object({ serviceId: z.string() }).optional(),
+  reconcile: async ({ extensionSpec }) => {
+    // ...
+  },
+});
+```
+
+Kind documentation takes `Text` for every sentence a person reads (`summary`, `description`, example titles, notes), so a plain English string stays valid and a message reference makes it translatable.
+
+## Repository provider types
+
+The hosts GitOps reads from are a registry that the platform ships empty: GitHub and GitLab are the plugins `gitops-github` and `gitops-gitlab`, built on the same contract a third party uses. A plugin adds a host on `gitopsProviderTypeExtensionPoint` with `register`:
+
+```ts
+import { gitopsProviderTypeExtensionPoint } from "@checkstack/gitops-backend-api";
 import { gitProviderConfigForm } from "@checkstack/gitops-common";
 
-env.getExtensionPoint(gitopsProviderTypeExtensionPoint).registerProviderType({
+env.getExtensionPoint(gitopsProviderTypeExtensionPoint).register({
   id: "gitea",
   label: "Gitea",
+  icon: "GitBranch",
   configForm: gitProviderConfigForm({
     targetPlaceholder: "my-org or my-org/my-repo",
     targetDescription: "An organization to scan, or owner/repo for one repository.",
@@ -169,10 +201,19 @@ env.getExtensionPoint(gitopsProviderTypeExtensionPoint).registerProviderType({
     tokenDescription: "A token that can read the repositories.",
   }),
   scraper: giteaScraper,
+  sourceUrl: ({ baseUrl, repository, filePath }) =>
+    `${baseUrl ?? "https://gitea.example.com"}/${repository}/src/branch/HEAD/${filePath}`,
 });
 ```
 
-`gitops.listProviderTypes` serves every type's form as JSON Schema; the provider editor renders it and `createProvider({ type, config })` / `updateProvider({ id, config })` validate the config against it (an update replaces the whole config and keeps the stored token when `authToken` is omitted). The AI dry run of both procedures checks the config against the same form.
+- The stored id is `<pluginId>.<id>` (`gitops-github.github`): the contributing plugin qualifies the local id, so two plugins never collide. A duplicate throws naming both plugins and the type leaves with its plugin on uninstall.
+- `label` and `description` are `Text`. `icon` is any `IconName`, including the brand marks the UI ships (`"Github"`, `"Gitlab"`); the provider list and editor draw it, so the platform never special-cases a host.
+- `sourceUrl` is the type's own link builder for a synced file (return `null` when no stable link exists). The platform has no host-specific URL logic.
+- Secret config fields are read from the form (fields built with `field.secret`), never listed a second time.
+- `storedConfig` is an optional `Versioned` for the type-specific fields kept in the provider row's JSON `config`. Rows record the version they were written at (`config_version`), and a row older than the type's current version runs the migration chain when it is read.
+- `preview` returns a JSON-serializable plan object.
+
+`gitops.listProviderTypes` serves every type (qualified id, label, icon, form as JSON Schema); the provider editor renders it and `createProvider({ type, config })` / `updateProvider({ id, config })` validate the config against it (an update replaces the whole config and keeps the stored token when `authToken` is omitted). The AI dry run of both procedures checks the config against the same form.
 
 ## Locking managed objects
 
@@ -200,7 +241,7 @@ updateSystem: proc({
 | `specSchema` | `z.ZodType<unknown, TSpec>` | Zod schema for the `spec` section; `TSpec` is its INPUT type (`z.input<typeof schema>`) |
 | `reconcile` | `(params) => Promise<{ entityId }>` | Create/update handler |
 | `delete` | `(params) => Promise<void>` | Optional cleanup handler |
-| `docs` | `KindDocs` | Self-documentation shown in the Kind registry, the docs and to AI agents (see [Documenting a kind](#documenting-a-kind)) |
+| `docs` | `KindDocsInput` | Self-documentation shown in the Kind registry, the docs and to AI agents (see [Documenting a kind](#documenting-a-kind)) |
 | `readAccess` | `AccessRule` | The read rule of the object the kind manages (for example `catalogAccess.system.read`). Provenance of the kind is shown only to callers who can read the object; without it only `gitops.provider.read` holders see it. Every shipped kind declares it |
 | `validate` | `(params) => KindSpecIssue[]` | Optional semantic checks that need live data; shared by sync and the validator |
 
@@ -428,13 +469,8 @@ Both kind and extension reconcilers receive a `ReconcileContext`:
 
 ```typescript
 interface ReconcileContext {
-  /** Scoped logger */
-  logger: {
-    debug: (msg: string) => void;
-    info: (msg: string) => void;
-    warn: (msg: string) => void;
-    error: (msg: string) => void;
-  };
+  /** The platform `Logger`, scoped to this reconciliation */
+  logger: Logger;
 
   /**
    * Resolve a GitOps entity name to its plugin-specific ID.
@@ -479,9 +515,9 @@ reconcile: async ({ entity, context }) => {
 A kind explains itself. Put the documentation on the definition, in the same module as the schema, so the Kind registry, the generated JSON Schemas, the docs and the AI tools all read one source. Add `.describe()` to every field of the spec schema: those descriptions become the field reference.
 
 ```typescript
-import type { KindDocs } from "@checkstack/gitops-common";
+import type { KindDocsInput } from "@checkstack/gitops-backend-api";
 
-export const widgetDocs: KindDocs = {
+export const widgetDocs: KindDocsInput = {
   summary: "A widget: one sentence on what the kind represents.",
   description: "What it is and how it relates to other kinds (markdown).",
   whenToUse: "When to declare one, and when not to.",
@@ -742,7 +778,7 @@ ready-to-copy YAML examples, see
 ### Kind Not Appearing in Registry
 
 1. Verify your plugin is loaded (check Admin → Plugins)
-2. Ensure `entityKindExtensionPoint` is imported from `@checkstack/gitops-backend`
+2. Ensure `entityKindExtensionPoint` is imported from `@checkstack/gitops-backend-api`
 3. Check that `register()` is called from `init`, on the handle returned by `env.getExtensionPoint(entityKindExtensionPoint)` (calling `getExtensionPoint` in `register()` throws)
 
 ### Extension Not Merging

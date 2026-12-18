@@ -41,7 +41,7 @@ async function withClient<T>({
   overrides?: Record<string, unknown>;
   fn: (client: Awaited<ReturnType<RconHealthCheckStrategy["createClient"]>>["client"]) => Promise<T>;
 }): Promise<T> {
-  const connected = await new RconHealthCheckStrategy().createClient(config(overrides));
+  const connected = await new RconHealthCheckStrategy().createClient({ config: config(overrides) });
   try {
     return await fn(connected.client);
   } finally {
@@ -172,7 +172,7 @@ describeItInProcess("rcon strategy + collectors", () => {
 
   it("a wrong password rejects createClient (auth response id -1)", async () => {
     await expect(
-      new RconHealthCheckStrategy().createClient(config({ password: "wrong-password" })),
+      new RconHealthCheckStrategy().createClient({ config: config({ password: "wrong-password" }) }),
     ).rejects.toThrow();
   });
 
@@ -180,7 +180,7 @@ describeItInProcess("rcon strategy + collectors", () => {
     const closedPort = await freePort();
     const started = Date.now();
     await expect(
-      new RconHealthCheckStrategy().createClient(config({ port: closedPort, timeout: 2000 })),
+      new RconHealthCheckStrategy().createClient({ config: config({ port: closedPort, timeout: 2000 }) }),
     ).rejects.toThrow();
     expect(Date.now() - started).toBeLessThan(5000);
   });

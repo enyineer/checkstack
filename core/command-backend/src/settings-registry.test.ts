@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { defineResource, defineSettingsPage, defineSettingsSection, type GatePrincipal } from "@checkstack/common";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import {
   clearSettingsRegistry,
   collectGateResourceTypes,
@@ -79,6 +80,24 @@ describe("settings registry", () => {
     expect(() =>
       registerSettings({ pluginId: "gitops", pages: [secretsPage] }),
     ).toThrow(/may not register/);
+  });
+
+  it("throws when a plugin registers the same page twice", () => {
+    registerSettings({ pluginId: "secrets", pages: [secretsPage] });
+    expect(() =>
+      registerSettings({ pluginId: "secrets", pages: [secretsPage] }),
+    ).toThrow(/Duplicate command.settingsPage/);
+  });
+
+  it("drops an uninstalled plugin's pages, sections and keywords", () => {
+    registerSettings({
+      pluginId: "secrets",
+      pages: [secretsPage],
+      keywords: () => [],
+    });
+    expect(getResolvedSettingsPages()).toHaveLength(1);
+    unregisterAllRegistriesByOwner({ pluginId: "secrets" });
+    expect(getResolvedSettingsPages()).toHaveLength(0);
   });
 
   it("merges contributed sections into the target page", () => {

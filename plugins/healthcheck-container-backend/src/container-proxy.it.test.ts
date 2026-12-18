@@ -137,11 +137,11 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
     });
 
     it("reads a real container's status THROUGH the proxy", async () => {
-      const connected = await new ContainerHealthCheckStrategy().createClient({
+      const connected = await new ContainerHealthCheckStrategy().createClient({ config: {
         endpoint,
         container: TARGET,
         timeout: 5000,
-      });
+      } });
       try {
         const { result, error } = await new ContainerStatusCollector().execute({
           config: {},
@@ -158,11 +158,11 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
     });
 
     it("reads real stats THROUGH the proxy", async () => {
-      const connected = await new ContainerHealthCheckStrategy().createClient({
+      const connected = await new ContainerHealthCheckStrategy().createClient({ config: {
         endpoint,
         container: TARGET,
         timeout: 5000,
-      });
+      } });
       try {
         const { result, error } = await new ContainerStatsCollector().execute({
           config: {},
@@ -181,11 +181,11 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
     });
 
     it("reports a missing container as exists:false through the proxy", async () => {
-      const connected = await new ContainerHealthCheckStrategy().createClient({
+      const connected = await new ContainerHealthCheckStrategy().createClient({ config: {
         endpoint,
         container: `no-such-${PID}`,
         timeout: 5000,
-      });
+      } });
       try {
         const { result, error } = await new ContainerStatusCollector().execute({
           config: {},
@@ -208,11 +208,11 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       });
       expect(res.status).toBe(403);
 
-      const connected = await new ContainerHealthCheckStrategy().createClient({
+      const connected = await new ContainerHealthCheckStrategy().createClient({ config: {
         endpoint,
         container: TARGET,
         timeout: 5000,
-      });
+      } });
       try {
         const { result } = await new ContainerStatusCollector().execute({
           config: {},

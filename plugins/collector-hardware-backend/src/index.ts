@@ -1,8 +1,7 @@
+import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import {
-  createBackendPlugin,
-  coreServices,
   healthCheckCollectorExtensionPoint,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { CpuCollector, MemoryCollector, DiskCollector } from "./collectors";
 import { pluginMetadata } from "./plugin-metadata";
 

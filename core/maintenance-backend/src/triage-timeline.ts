@@ -1,13 +1,13 @@
-import type { StatusKind } from "@checkstack/common";
 import {
   maintenanceAccess,
   type MaintenanceWithSystems,
 } from "@checkstack/maintenance-common";
 import type {
   TriageTimeline,
+  TriageTimelineBucket,
   TriageTimelineProvider,
   TriageTimelineWindow,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 
 /** A scheduled window starting within this horizon shows as "Maintenance in 2 h". */
 export const MAINTENANCE_LOOKAHEAD_MS = 24 * 60 * 60 * 1000;
@@ -31,9 +31,9 @@ export function deriveMaintenanceTimelines({
   const bucketMs = (window.to.getTime() - fromMs) / window.buckets;
   const out: Record<string, TriageTimeline> = {};
   for (const [systemId, maintenances] of Object.entries(maintenancesBySystem)) {
-    const buckets: Array<StatusKind | null> = Array.from(
+    const buckets: TriageTimelineBucket[] = Array.from(
       { length: window.buckets },
-      () => null,
+      () => ({ status: null }),
     );
     let nextMaintenanceAt: string | null = null;
     for (const maintenance of maintenances) {
@@ -44,7 +44,12 @@ export function deriveMaintenanceTimelines({
         const bucketStart = fromMs + index * bucketMs;
         const bucketEnd = bucketStart + bucketMs;
         if (startMs < bucketEnd && endMs > bucketStart) {
-          buckets[index] = "maintenance";
+          // The hatch explains a dip other providers (health checks) report.
+          buckets[index] = {
+            status: "maintenance",
+            label: maintenance.title,
+            explains: true,
+          };
         }
       }
       if (
@@ -81,7 +86,7 @@ export function createMaintenanceTimelineProvider({
   service: MaintenanceWindowReader;
 }): TriageTimelineProvider {
   return {
-    sourceId: "maintenance",
+    sourceId: "maintenance.timeline",
     accessRule: maintenanceAccess.maintenance.read,
     resourceType: "catalog.system",
     readTimelines: async ({ systemIds, window, now }) =>

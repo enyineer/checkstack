@@ -5,7 +5,6 @@ import {
   backendIcon,
   backendSaveBar,
   backendSetupDirty,
-  backendTestResult,
   backendTypeOptions,
   sameValues,
   shouldSendConfig,
@@ -146,20 +145,6 @@ describe("switchIssues", () => {
   });
   it("never blocks when not switching", () => {
     expect(switchIssues({ plan: switchPlan({ config, targetId: "local" }), confirmed: false })).toEqual([]);
-  });
-});
-
-describe("backendTestResult", () => {
-  it("maps ok and message, adding the measured time when there is one", () => {
-    expect(backendTestResult({ result: { ok: true, message: "Connected." }, durationMs: 120 })).toEqual({
-      ok: true,
-      message: "Connected.",
-      durationMs: 120,
-    });
-    expect(backendTestResult({ result: { ok: false, message: "Denied." } })).toEqual({
-      ok: false,
-      message: "Denied.",
-    });
   });
 });
 

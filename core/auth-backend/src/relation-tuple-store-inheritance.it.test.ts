@@ -6,6 +6,7 @@
  *
  * Gated on CHECKSTACK_IT, like the other *.it.test.ts here.
  */
+import { ResourceInheritanceRegistry } from "@checkstack/backend-api/host";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
@@ -15,7 +16,7 @@ import {
   type TestDb,
 } from "@checkstack/test-utils-backend";
 import type { Pool } from "pg";
-import { ResourceInheritanceRegistry } from "@checkstack/backend-api";
+
 import { defineResource } from "@checkstack/common";
 import * as schema from "./schema";
 import { RelationTupleStore } from "./relation-tuple-store";
@@ -74,6 +75,8 @@ describe.skipIf(!isIntegrationEnabled())(
       const db = testDb.db;
       const inheritance = new ResourceInheritanceRegistry();
       inheritance.register({
+        owner: { pluginId: "incident" },
+        edge: {
         childType: INCIDENT,
         parentType: SYSTEM,
         kind: "operational",
@@ -89,6 +92,7 @@ describe.skipIf(!isIntegrationEnabled())(
             }
           }
           return out;
+        },
         },
       });
       store = new RelationTupleStore(db, inheritance);

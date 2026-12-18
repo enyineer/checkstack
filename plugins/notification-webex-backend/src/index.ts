@@ -1,17 +1,7 @@
+import { markdownMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
 import { z } from "zod";
-import {
-  createBackendPlugin,
-  Versioned,
-  parseRetryAfter,
-  type NotificationStrategy,
-  type NotificationSendContext,
-  type NotificationDeliveryResult,
-  secret,
-} from "@checkstack/backend-api";
-import {
-  notificationStrategyExtensionPoint,
-} from "@checkstack/notification-backend";
-import { buildWebexMarkdown } from "./message";
+import { createBackendPlugin, Versioned, parseRetryAfter, secret } from "@checkstack/backend-api";
+import { buildWebexMarkdown, WEBEX_MAX_MARKDOWN_BYTES } from "./message";
 import { pluginMetadata } from "./plugin-metadata";
 import { extractErrorMessage, defineForm, field } from "@checkstack/common";
 
@@ -135,6 +125,12 @@ const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
     version: 1,
     schema: webexConfigSchemaV1,
   }),
+
+  // Webex messages are sent as markdown.
+  messageFormat: markdownMessageFormat,
+
+  // Plain direct messages: no digest, buttons, teams, threads or images.
+  capabilities: { maxBodyLength: WEBEX_MAX_MARKDOWN_BYTES },
 
   // User-config resolution - users enter their Person ID
   contactResolution: { type: "user-config", field: "personId" },

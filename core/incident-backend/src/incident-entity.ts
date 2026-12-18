@@ -23,12 +23,12 @@ import type {
   EntityHandle,
   EntityMutationOpts,
   EntityRead,
-} from "@checkstack/automation-backend";
+} from "@checkstack/automation-backend-api";
 import {
   defineEntityType,
   withEntityRemove,
   withEntityWrite,
-} from "@checkstack/automation-backend";
+} from "@checkstack/automation-backend-api";
 
 import type { IncidentService } from "./service";
 

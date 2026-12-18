@@ -2,8 +2,8 @@ import { z } from "zod";
 import { ResourceIdSchema } from "./ids";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PluginSource — discriminated union describing where a plugin came from.
-// One installer per `type`. Persisted on the `plugins` row so fresh-instance
+// PluginSource — describes where a plugin came from (an open `type` plus the
+// installer's own fields). One installer per `type`. Persisted on the `plugins` row so fresh-instance
 // bootstrap and reinstall can recreate the artifact from the same source.
 //
 // Lives in `@checkstack/common` (not `backend-api`) so it can be referenced
@@ -13,9 +13,22 @@ import { ResourceIdSchema } from "./ids";
 
 export const npmPluginSourceSchema = z.object({
   type: z.literal("npm"),
-  packageName: z.string().min(1).max(214),
-  version: z.string().max(100).optional(),
-  registry: z.string().max(2000).url().optional(),
+  packageName: z
+    .string()
+    .min(1)
+    .max(214)
+    .describe("Package name, e.g. @scope/my-plugin-backend"),
+  version: z
+    .string()
+    .max(100)
+    .optional()
+    .describe("Version (optional, defaults to latest)"),
+  registry: z
+    .string()
+    .max(2000)
+    .url()
+    .optional()
+    .describe("Registry URL (optional, defaults to registry.npmjs.org)"),
 });
 export type NpmPluginSource = z.infer<typeof npmPluginSourceSchema>;
 
@@ -34,14 +47,18 @@ export type TarballPluginSource = z.infer<typeof tarballPluginSourceSchema>;
 
 export const githubPluginSourceSchema = z.object({
   type: z.literal("github"),
-  owner: z.string().min(1).max(200),
-  repo: z.string().min(1).max(200),
-  tag: z.string().min(1).max(200),
+  owner: z.string().min(1).max(200).describe("Owner (user or organization)"),
+  repo: z.string().min(1).max(200).describe("Repository"),
+  tag: z.string().min(1).max(200).describe("Release tag, e.g. v1.2.3"),
   /**
    * Optional explicit asset filename. When omitted, the installer picks the
    * single `.tgz` asset on the release (and errors if there are zero or many).
    */
-  assetName: z.string().max(500).optional(),
+  assetName: z
+    .string()
+    .max(500)
+    .optional()
+    .describe("Asset name (optional, defaults to the only .tgz asset)"),
   /**
    * Optional API base URL for GitHub Enterprise installs (e.g.
    * `https://github.example.com/api/v3`). When omitted, the public
@@ -49,26 +66,43 @@ export const githubPluginSourceSchema = z.object({
    * always taken from the release response, so they automatically point
    * at the same host as the API.
    */
-  apiBaseUrl: z.string().max(2000).url().optional(),
+  apiBaseUrl: z
+    .string()
+    .max(2000)
+    .url()
+    .optional()
+    .describe(
+      "API base URL (GitHub Enterprise only, e.g. https://github.example.com/api/v3)",
+    ),
   /**
    * Optional name of an env var holding a Personal Access Token. Defaults
    * to `GITHUB_TOKEN`. Useful when the platform needs to talk to several
    * different GitHub instances with different tokens.
    */
-  tokenEnvVar: z.string().max(200).optional(),
+  tokenEnvVar: z
+    .string()
+    .max(200)
+    .optional()
+    .describe("Token env var name (defaults to GITHUB_TOKEN)"),
 });
 export type GithubPluginSource = z.infer<typeof githubPluginSourceSchema>;
 
-export const catalogPluginSourceSchema = z.object({
-  type: z.literal("catalog"),
-  catalogId: ResourceIdSchema,
-});
-export type CatalogPluginSource = z.infer<typeof catalogPluginSourceSchema>;
+/**
+ * The id of an install source: a built-in (`npm`, `tarball`, `github`) or a
+ * plugin-contributed `<pluginId>.<id>`. OPEN on purpose: the set of install
+ * sources is whatever the host's `pluginInstallerRegistry` has registered, not
+ * a closed union in this package. The built-in ids are persisted unqualified on
+ * every installed plugin row (`plugins.source.type`), so they stay as they are.
+ */
+export const pluginSourceTypeSchema = z.string().min(1).max(200);
 
-export const pluginSourceSchema = z.discriminatedUnion("type", [
-  npmPluginSourceSchema,
-  tarballPluginSourceSchema,
-  githubPluginSourceSchema,
-  catalogPluginSourceSchema,
-]);
+/**
+ * A plugin source as persisted and sent over the API: the installer id plus
+ * the installer's own fields. The envelope only fixes `type`; each installer
+ * validates the rest with its own schema (the built-ins export theirs above),
+ * so a third-party installer needs no change here.
+ */
+export const pluginSourceSchema = z.looseObject({
+  type: pluginSourceTypeSchema,
+});
 export type PluginSource = z.infer<typeof pluginSourceSchema>;

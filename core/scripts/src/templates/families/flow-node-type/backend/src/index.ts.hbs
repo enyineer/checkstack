@@ -1,0 +1,26 @@
+import { createBackendPlugin } from "@checkstack/backend-api";
+import { flowNodeTypeExtensionPoint } from "@checkstack/voice-backend-api";
+import { {{localNameCamel}}NodeType } from "./node-type";
+import { pluginMetadata } from "./plugin-metadata";
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // The registry qualifies the id with this plugin's id on registration.
+        env
+          .getExtensionPoint(flowNodeTypeExtensionPoint)
+          .register({{localNameCamel}}NodeType);
+      },
+    });
+  },
+});
+
+export { pluginMetadata } from "./plugin-metadata";
+export {
+  {{localNameCamel}}NodeType,
+  {{localNameCamel}}ConfigSchema,
+  type {{localNamePascal}}Config,
+} from "./node-type";

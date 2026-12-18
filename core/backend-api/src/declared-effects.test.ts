@@ -47,7 +47,7 @@ describe("runDeclaredProcedureEffects", () => {
       auth: { deleteObjectRelations },
       logger: logger(),
     });
-    expect(broadcast).toHaveBeenCalledWith(signal, { id: "w1" });
+    expect(broadcast).toHaveBeenCalledWith({ signal, payload: { id: "w1" } });
     expect(deleteObjectRelations).toHaveBeenCalledWith({
       objectType: "widget.widget",
       objectId: "w1",

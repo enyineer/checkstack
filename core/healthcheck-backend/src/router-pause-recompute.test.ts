@@ -44,7 +44,7 @@ function createMockDb(systemIdsForConfig: string[]) {
   });
   const updateWhereMock = mock(() => Promise.resolve());
   const updateSetMock = mock(() => ({ where: updateWhereMock }));
-  return {
+  const db = {
     select: mock(() => ({ from: mock(() => fromResult) })),
     update: mock(() => ({ set: updateSetMock })),
     insert: mock(() => ({
@@ -56,7 +56,10 @@ function createMockDb(systemIdsForConfig: string[]) {
     })),
     delete: mock(() => ({ where: mock(() => Promise.resolve()) })),
     execute: mock(() => Promise.resolve()),
+    // The pause/resume write runs in its own transaction (the tx is the db).
+    transaction: async <R,>(fn: (tx: unknown) => Promise<R>) => fn(db),
   };
+  return db;
 }
 
 function buildRouter(

@@ -17,7 +17,7 @@ import {
   type TimeCondition,
 } from "@checkstack/automation-common";
 
-import { matchesThreshold, toNumberOrNull } from "./numeric";
+import { matchesThreshold, toNumberOrNull } from "@checkstack/automation-backend-api";
 
 /**
  * What a `numeric_state` leaf read and decided. The evaluator returns only

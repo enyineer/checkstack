@@ -59,6 +59,7 @@ export const AutomationsEmptyState: React.FC<AutomationsEmptyStateProps> = ({
   return (
     <EmptyState
       icon={<Workflow className="h-8 w-8 text-muted-foreground" />}
+      ownsCreateAction
       title="Automate your first response"
       description={
         <>

@@ -6,6 +6,7 @@
  * a service. The router is wired to an in-memory store with the same
  * owner-scoping contract as the SQL one.
  */
+import { fixtureRegistry } from "./test-strategies";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
 import { type AuthUser, type SafeDatabase } from "@checkstack/backend-api";
@@ -134,7 +135,7 @@ describe("personal access token router", () => {
   const build = () =>
     createAuthRouter(
       {} as unknown as SafeDatabase<typeof schema>,
-      { getStrategies: () => [] },
+      fixtureRegistry({ strategies: [] }),
       async () => {},
       {} as never,
       { getAccessRules: () => [] },
@@ -171,16 +172,16 @@ describe("personal access token router", () => {
       expect(result.personalAccessToken.name).toBe("deploy");
       expect(fake.owners()).toContain(`alice:${result.personalAccessToken.id}`);
       const emit = ctx.context.emitHook as unknown as {
-        mock: { calls: Array<[unknown, Record<string, unknown>]> };
+        mock: { calls: Array<[{ hook: unknown; payload: Record<string, unknown> }]> };
       };
       expect(emit.mock.calls).toHaveLength(1);
-      expect(emit.mock.calls[0][1]).toMatchObject({
+      expect(emit.mock.calls[0][0].payload).toMatchObject({
         action: "created",
         userId: "alice",
         tokenId: result.personalAccessToken.id,
       });
       // The hook payload never carries the secret.
-      expect(JSON.stringify(emit.mock.calls[0][1])).not.toContain("secret-");
+      expect(JSON.stringify(emit.mock.calls[0][0].payload)).not.toContain("secret-");
     });
 
     it("lets a team-scoped user with no global rule mint their own token", async () => {
@@ -330,10 +331,10 @@ describe("personal access token router", () => {
       );
       expect(result).toEqual({ revoked: true });
       const emit = ctx.context.emitHook as unknown as {
-        mock: { calls: Array<[unknown, Record<string, unknown>]> };
+        mock: { calls: Array<[{ hook: unknown; payload: Record<string, unknown> }]> };
       };
       expect(emit.mock.calls).toHaveLength(1);
-      expect(emit.mock.calls[0][1]).toMatchObject({
+      expect(emit.mock.calls[0][0].payload).toMatchObject({
         action: "revoked",
         tokenId: "a-1",
         userId: "alice",

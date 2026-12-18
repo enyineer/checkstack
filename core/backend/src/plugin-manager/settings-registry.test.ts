@@ -36,6 +36,14 @@ describe("settings registry", () => {
     clearPluginSettings({ pluginId: "guard-a" });
   });
 
+  it("throws, naming the plugin, when the same settings id is registered twice", () => {
+    registerPluginSettings({ pluginId: "guard-c", registry, definition: store });
+    expect(() =>
+      registerPluginSettings({ pluginId: "guard-c", registry, definition: store }),
+    ).toThrow(/guard-settings.*guard-c.*twice/);
+    clearPluginSettings({ pluginId: "guard-c" });
+  });
+
   it("throws, naming the plugin, when settings are registered after the router", () => {
     markPluginRouted({ pluginId: "guard-b" });
     expect(() =>

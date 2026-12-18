@@ -1,11 +1,9 @@
+import { hostServices } from "@checkstack/backend-api/host";
+import { type PluginSource } from "@checkstack/common";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { eq, and, sql, inArray } from "drizzle-orm";
-import {
-  coreServices,
-  type SafeDatabase,
-  type PluginSource,
-} from "@checkstack/backend-api";
+import { type SafeDatabase } from "@checkstack/backend-api";
 import {
   extractErrorMessage,
   type PluginPackageType,
@@ -49,7 +47,7 @@ export async function previewInstallOriginator({
   runtimeDir: string;
 }): Promise<InstallPreview> {
   const installerRegistry = await registry.get(
-    coreServices.pluginInstallerRegistry,
+    hostServices.pluginInstallerRegistry,
     { pluginId: "core" },
   );
 
@@ -109,10 +107,10 @@ export async function installOriginator({
   installedPackages: string[];
 }> {
   const installerRegistry = await registry.get(
-    coreServices.pluginInstallerRegistry,
+    hostServices.pluginInstallerRegistry,
     { pluginId: "core" },
   );
-  const artifactStore = await registry.get(coreServices.pluginArtifactStore, {
+  const artifactStore = await registry.get(hostServices.pluginArtifactStore, {
     pluginId: "core",
   });
 
@@ -132,10 +130,12 @@ export async function installOriginator({
     workspaceRoot,
     runtimeDir,
   });
+  const installedRows = await db.select({ name: plugins.name }).from(plugins);
   const issues = checkCompatibility({
     packages: packages.map((p) => p.packageJson),
     loadedVersions,
     hostVersion: RELEASE_VERSION,
+    installedPackageNames: installedRows.map((row) => row.name),
   });
   if (issues.length > 0) {
     const message = issues.map((i) => i.message).join("\n");

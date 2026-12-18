@@ -7,7 +7,7 @@ import {
   ConnectionOptionSchema,
 } from "@checkstack/integration-common";
 import { z } from "zod";
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import {
   buildResolverContext,
   getResolverField,

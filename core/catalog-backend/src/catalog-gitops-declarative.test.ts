@@ -1,9 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { createEntityKindRegistry } from "@checkstack/gitops-backend";
-import {
-  CHECKSTACK_API_VERSION,
-  type ReconcileContext,
-} from "@checkstack/gitops-common";
+import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
+import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import { registerCatalogGitOpsKinds } from "./catalog-gitops-register";
 import type { CatalogWriteService } from "./services/catalog-writes";
 

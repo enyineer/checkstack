@@ -1,4 +1,4 @@
-import { defineAction, defineArtifactType, type DefinedActionOf } from "../action-types";
+import { defineAction, defineArtifactType, type DefinedActionOf } from "@checkstack/automation-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned, createServiceRef } from "@checkstack/backend-api";
@@ -12,7 +12,7 @@ import { connectionStoreRef } from "@checkstack/integration-backend";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
-import type { ArtifactTypeDefinition } from "../action-types";
+import type { ArtifactTypeDefinition } from "@checkstack/automation-backend-api";
 import { dispatchTrigger } from "./engine";
 import { makeDispatchDeps, testPlugin } from "./test-fixtures";
 import { createRunSecretRegistry } from "./run-secret-registry";

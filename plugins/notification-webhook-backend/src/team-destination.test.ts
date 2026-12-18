@@ -1,3 +1,4 @@
+import { resolveNotificationInstructions } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
 import { webhookStrategy } from "./index";
 
@@ -27,6 +28,11 @@ describe("webhook team destination", () => {
   });
 
   it("explains where to find the address", () => {
-    expect(team.instructions?.length ?? 0).toBeGreaterThan(20);
+    expect(
+      resolveNotificationInstructions({
+        instructions: team.instructions,
+        publicBaseUrl: undefined,
+      })?.length ?? 0,
+    ).toBeGreaterThan(20);
   });
 });

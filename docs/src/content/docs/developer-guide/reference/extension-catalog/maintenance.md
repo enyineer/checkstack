@@ -7,7 +7,7 @@ Slots and extension points owned by `@checkstack/maintenance-common`. This page 
 
 ## Frontend slots
 
-### `plugin.maintenance.details`
+### `maintenance.details`
 
 Slot for extending maintenance detail views. Plugins can add additional content or actions to maintenance details.
 

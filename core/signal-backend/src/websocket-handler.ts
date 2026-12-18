@@ -1,5 +1,6 @@
 import type { Server, ServerWebSocket } from "bun";
-import type { EventBus, Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
+import type { HostEventBus } from "@checkstack/backend-api/host";
 import type { ServerToClientMessage } from "@checkstack/signal-common";
 import { SIGNAL_BROADCAST_HOOK, SIGNAL_USER_HOOK } from "./hooks";
 import { shouldRelayToAnonymous } from "./anonymous-relay";
@@ -35,8 +36,14 @@ const CHANNELS = {
 // WEBSOCKET HANDLER
 // =============================================================================
 
+/**
+ * The owner the relay subscribes under: it is part of the platform host, not a
+ * plugin, so it names itself.
+ */
+const SIGNAL_RELAY_PLUGIN_ID = "signal-backend";
+
 export interface WebSocketHandlerConfig {
-  eventBus: EventBus;
+  eventBus: Pick<HostEventBus, "subscribe">;
   logger: Logger;
   /**
    * The Anonymous role's effective rule ids (served from the shared platform
@@ -94,10 +101,10 @@ export function createWebSocketHandler(
     logger.debug("Setting up EventBus listeners for signal relay");
 
     // Subscribe to broadcast signals from EventBus
-    await eventBus.subscribe(
-      "signal-backend",
-      SIGNAL_BROADCAST_HOOK,
-      async (message) => {
+    await eventBus.subscribe({
+      pluginId: SIGNAL_RELAY_PLUGIN_ID,
+      hook: SIGNAL_BROADCAST_HOOK,
+      listener: async (message) => {
         const payload: ServerToClientMessage = {
           type: "signal",
           signalId: message.signalId,
@@ -110,7 +117,11 @@ export function createWebSocketHandler(
         };
         const serialized = JSON.stringify(payload);
         server!.publish(CHANNELS.BROADCAST, serialized);
-        if (anonymousSockets > 0 && message.accessRule && getAnonymousAccessRules) {
+        if (
+          anonymousSockets > 0 &&
+          message.accessRule &&
+          getAnonymousAccessRules
+        ) {
           try {
             const anonymousRules = await getAnonymousAccessRules();
             if (
@@ -131,14 +142,14 @@ export function createWebSocketHandler(
         }
         logger.debug(`Relayed broadcast signal: ${message.signalId}`);
       },
-      { mode: "broadcast" }
-    );
+      options: { mode: "broadcast" },
+    });
 
     // Subscribe to user-specific signals from EventBus
-    await eventBus.subscribe(
-      "signal-backend",
-      SIGNAL_USER_HOOK,
-      async ({ userId, message }) => {
+    await eventBus.subscribe({
+      pluginId: SIGNAL_RELAY_PLUGIN_ID,
+      hook: SIGNAL_USER_HOOK,
+      listener: async ({ userId, message }) => {
         const payload: ServerToClientMessage = {
           type: "signal",
           signalId: message.signalId,
@@ -152,8 +163,8 @@ export function createWebSocketHandler(
         server!.publish(CHANNELS.user(userId), JSON.stringify(payload));
         logger.debug(`Relayed signal ${message.signalId} to user ${userId}`);
       },
-      { mode: "broadcast" }
-    );
+      options: { mode: "broadcast" },
+    });
 
     logger.info("✅ Signal WebSocket relay initialized");
   };

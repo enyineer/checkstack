@@ -4,19 +4,21 @@ import {
   toJsonSchema,
   readScopeOf,
   type RpcContext,
-  type HealthCheckRegistry,
   type SafeDatabase,
-  type CollectorRegistry,
   type SettingsService,
   implementContract,
   notFound,
 } from "@checkstack/backend-api";
+import {
+  type HealthCheckRegistry,
+  type CollectorRegistry,
+} from "@checkstack/healthcheck-backend-api";
 import { healthCheckContract } from "@checkstack/healthcheck-common";
 import {
   describeDraftIssue,
   draftForTest,
   type CollectorConfigEntry,
-  type StrategyCategory,
+  describeStrategyCategory,
 } from "@checkstack/healthcheck-common";
 import { type SignalService } from "@checkstack/signal-common";
 import { describeActor } from "./config-change-log";
@@ -83,7 +85,9 @@ import {
   extractErrorMessage,
   resolveOptionalText,
   resolveText,
+  toRegistryMetaDto,
   type InferClient,
+  type RegistryMetaDto,
 } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
@@ -128,6 +132,19 @@ const apiActor = (user: RpcContext["user"]): MutationActor => ({
   source: "api",
   name: describeActor({ user, source: "api" }),
 });
+
+/** The registry metadata the strategy and collector DTOs carry beyond the label. */
+function pickRegistryExtras({ meta }: { meta: RegistryMetaDto }) {
+  return {
+    docsUrl: meta.docsUrl,
+    order: meta.order,
+    deprecated: meta.deprecated,
+    stability: meta.stability,
+    since: meta.since,
+    keywords: meta.keywords,
+    capabilities: meta.capabilities,
+  };
+}
 
 export const createHealthCheckRouter = (opts: {
   database: SafeDatabase<typeof schema>;
@@ -318,13 +335,25 @@ export const createHealthCheckRouter = (opts: {
   };
 
   return os.router({
-    getStrategies: os.getStrategies.handler(async ({ context }) => {
-      return context.healthCheckRegistry.getStrategiesWithMeta().map((r) => ({
+    getStrategies: os.getStrategies.handler(async () => {
+      return opts.registry.getStrategiesWithMeta().map((r) => {
+        const category = describeStrategyCategory({
+          category: r.strategy.category,
+          categoryLabel: r.strategy.categoryLabel,
+        });
+        const meta = toRegistryMetaDto({
+          definition: r.strategy,
+          id: r.qualifiedId,
+        });
+        return {
+          ...pickRegistryExtras({ meta }),
         id: r.qualifiedId, // Return fully qualified ID
         displayName: resolveText(r.strategy.label),
         description: resolveOptionalText(r.strategy.description),
         icon: r.strategy.icon,
-        category: (r.strategy.category ?? "other") as StrategyCategory,
+        category: category.id,
+        categoryLabel: category.label,
+        categoryOrder: category.sortOrder,
         templates: r.strategy.templates?.map((template) => ({
           id: template.id,
           label: resolveText(template.label),
@@ -337,7 +366,7 @@ export const createHealthCheckRouter = (opts: {
             config: collector.config,
           })),
         })),
-        setupInstructions: r.strategy.setupInstructions,
+        setupInstructions: resolveOptionalText(r.strategy.setupInstructions),
         configSchema: toJsonSchema(r.strategy.config.schema),
         resultSchema: r.strategy.result
           ? toJsonSchemaWithChartMeta(r.strategy.result.schema)
@@ -345,12 +374,13 @@ export const createHealthCheckRouter = (opts: {
         aggregatedResultSchema: toJsonSchemaWithChartMeta(
           r.strategy.aggregatedResult.schema,
         ),
-      }));
+        };
+      });
     }),
 
-    getCollectors: os.getCollectors.handler(async ({ input, context }) => {
+    getCollectors: os.getCollectors.handler(async ({ input }) => {
       // Get strategy to verify it exists
-      const strategy = context.healthCheckRegistry.getStrategy(
+      const strategy = opts.registry.getStrategy(
         input.strategyId,
       );
       if (!strategy) {
@@ -367,11 +397,22 @@ export const createHealthCheckRouter = (opts: {
 
       // Get collectors that support this strategy's plugin
       const registeredCollectors =
-        context.collectorRegistry.getCollectorsForPlugin({
+        opts.collectorRegistry.getCollectorsForPlugin({
           pluginId,
         });
 
-      return registeredCollectors.map(({ qualifiedId, collector }) => ({
+      // A collector may require capability flags of the strategy it runs on
+      // (`requiresCapabilities`); it is offered only where they are all truthy.
+      const offered = registeredCollectors.filter(({ collector }) =>
+        (collector.requiresCapabilities ?? []).every((flag) =>
+          Boolean(strategy.capabilities?.[flag]),
+        ),
+      );
+
+      return offered.map(({ qualifiedId, collector }) => ({
+        ...pickRegistryExtras({
+          meta: toRegistryMetaDto({ definition: collector, id: qualifiedId }),
+        }),
         id: qualifiedId,
         displayName: resolveText(collector.label),
         description: resolveOptionalText(collector.description),
@@ -454,7 +495,7 @@ export const createHealthCheckRouter = (opts: {
     ),
 
     validateConfiguration: os.validateConfiguration.handler(
-      async ({ input, context }) => {
+      async ({ input }) => {
         // Deep validation WITHOUT persisting: resolve the strategy/collectors
         // against the live registries and run the same migrate-then-validate-
         // strict logic the create / gitops-apply path uses, so propose-time
@@ -480,8 +521,8 @@ export const createHealthCheckRouter = (opts: {
         }
         const errors = await collectConfigurationIssues({
           input: toValidate,
-          registry: context.healthCheckRegistry,
-          collectorRegistry: context.collectorRegistry,
+          registry: opts.registry,
+          collectorRegistry: opts.collectorRegistry,
         });
         return { valid: errors.length === 0, errors };
       },
@@ -544,7 +585,7 @@ export const createHealthCheckRouter = (opts: {
           },
         });
         if (!result) {
-          throw notFound("Configuration");
+          throw notFound({ what: "Configuration" });
         }
         // The response goes back to the editor: keep it redacted like reads.
         return service.redactConfiguration(result.configuration);
@@ -919,7 +960,7 @@ export const createHealthCheckRouter = (opts: {
           runs: await withRunExplanations({
             runs: withConfigurationNames({ runs: page.runs, names }),
             collectorsByConfiguration,
-            collectorRegistry: context.collectorRegistry,
+            collectorRegistry: opts.collectorRegistry,
           }),
         };
       },
@@ -941,7 +982,7 @@ export const createHealthCheckRouter = (opts: {
           const [explained] = await withRunExplanations({
             runs: [run],
             collectorsByConfiguration,
-            collectorRegistry: context.collectorRegistry,
+            collectorRegistry: opts.collectorRegistry,
           });
           return explained;
         },
@@ -982,7 +1023,7 @@ export const createHealthCheckRouter = (opts: {
         ? await service.getConfiguration(input.existingConfigurationId)
         : undefined;
       if (input.existingConfigurationId && !stored) {
-        throw notFound("Configuration");
+        throw notFound({ what: "Configuration" });
       }
       // The same secret guards as saving: a NEW `${{ secrets.* }}` reference
       // needs secret access, and a kept stored secret may not travel to a
@@ -1018,7 +1059,7 @@ export const createHealthCheckRouter = (opts: {
       // rule waiting for a picked value) instead of refusing the whole draft
       // (UX re-check N4). Saving still requires them.
       const collectorLabel = (entry: CollectorConfigEntry) => {
-        const label = context.collectorRegistry.getCollector(entry.collectorId)?.collector.label;
+        const label = opts.collectorRegistry.getCollector(entry.collectorId)?.collector.label;
         return label === undefined ? entry.collectorId : resolveText(label);
       };
       const testable = draftForTest({
@@ -1037,8 +1078,8 @@ export const createHealthCheckRouter = (opts: {
           config: merged.config,
           collectors: merged.collectors,
         },
-        registry: context.healthCheckRegistry,
-        collectorRegistry: context.collectorRegistry,
+        registry: opts.registry,
+        collectorRegistry: opts.collectorRegistry,
       });
       if (issues.length > 0) {
         throw new ORPCError("BAD_REQUEST", {
@@ -1065,7 +1106,7 @@ export const createHealthCheckRouter = (opts: {
         const found = await catalogClient.getSystem({
           systemId: input.systemId,
         });
-        if (!found) throw notFound("System");
+        if (!found) throw notFound({ what: "System" });
         system = {
           id: found.id,
           name: found.name,
@@ -1102,8 +1143,8 @@ export const createHealthCheckRouter = (opts: {
           },
           deps: {
             ...opts.testNow.deps,
-            registry: context.healthCheckRegistry,
-            collectorRegistry: context.collectorRegistry,
+            registry: opts.registry,
+            collectorRegistry: opts.collectorRegistry,
             logger,
           },
         });

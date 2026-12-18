@@ -15,10 +15,10 @@
     "pack": "bunx @checkstack/scripts plugin-pack"
   },
   "dependencies": {
+    "@checkstack/automation-backend-api": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/integration-backend": "workspace:*",
-    "@checkstack/automation-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/integration-backend": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {

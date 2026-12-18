@@ -82,7 +82,10 @@ describe("settings service", () => {
     const { service } = memoryConfig();
     const svc = createSettingsService({ config: service });
     expect(await svc.findRedacted(settings)).toBeUndefined();
-    await svc.set(settings, { enabled: true, retentionDays: 5, apiKey: "sk" });
+    await svc.set({
+      def: settings,
+      value: { enabled: true, retentionDays: 5, apiKey: "sk" },
+    });
     const redacted = await svc.findRedacted(settings);
     expect(redacted).toMatchObject({ enabled: true, retentionDays: 5 });
     expect(redacted).not.toHaveProperty("apiKey");
@@ -115,7 +118,10 @@ describe("settings service", () => {
   it("getRedacted never returns a secret", async () => {
     const { service } = memoryConfig();
     const svc = createSettingsService({ config: service });
-    await svc.set(settings, { enabled: true, retentionDays: 5, apiKey: "sk" });
+    await svc.set({
+      def: settings,
+      value: { enabled: true, retentionDays: 5, apiKey: "sk" },
+    });
     const redacted = await svc.getRedacted(settings);
     expect(redacted).not.toHaveProperty("apiKey");
     expect(redacted).toMatchObject({ enabled: true, retentionDays: 5 });
@@ -124,7 +130,10 @@ describe("settings service", () => {
   it("reset returns to the default", async () => {
     const { service } = memoryConfig();
     const svc = createSettingsService({ config: service });
-    await svc.set(settings, { enabled: true, retentionDays: 5 });
+    await svc.set({
+      def: settings,
+      value: { enabled: true, retentionDays: 5 },
+    });
     await svc.reset(settings);
     expect(await svc.get(settings)).toEqual({
       enabled: false,

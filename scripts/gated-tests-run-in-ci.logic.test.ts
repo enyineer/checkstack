@@ -43,6 +43,15 @@ describe("findTestGates", () => {
 });
 
 describe("resolveGate", () => {
+  test("reads the protocol lane helper as its two env vars", () => {
+    expect(
+      resolveGate({ condition: `!isProtocolItEnabled()`, source: "" }),
+    ).toEqual({
+      envVars: ["CHECKSTACK_IT", "CHECKSTACK_IT_PROTOCOLS"],
+      unknown: [],
+    });
+  });
+
   test("reads process.env, Bun.env and the shared helpers", () => {
     expect(
       resolveGate({

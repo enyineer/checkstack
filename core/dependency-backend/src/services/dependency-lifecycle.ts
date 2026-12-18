@@ -1,17 +1,20 @@
 import {
   dependencyContract,
+  dependencyResourceTypes,
   DEPENDENCY_CHANGED,
   DEPENDENCY_WARNINGS_CHANGED,
   type Dependency,
 } from "@checkstack/dependency-common";
 import {
+  emitResourceLifecycle,
   runDeclaredProcedureEffects,
   type AuthService,
+  type EmitHookFn,
   type Logger,
   type WriteCaller,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
-import type { EntityHandle } from "@checkstack/automation-backend";
+import type { EntityHandle } from "@checkstack/automation-backend-api";
 import {
   removeDependencyEdge,
   toDependencyEdgeState,
@@ -27,6 +30,7 @@ export type DependencyLifecycleStore = Pick<
   | "updateDependency"
   | "deleteDependency"
   | "getDependencyById"
+  | "inTransaction"
 >;
 
 export interface DependencyLifecycleDeps {
@@ -37,6 +41,12 @@ export interface DependencyLifecycleDeps {
   logger: Logger;
   /** Resolver for the reactive `dependency-edge` entity (§10.5). */
   getDependencyEntity: () => EntityHandle<DependencyEdgeState> | undefined;
+  /**
+   * The plugin's hook emitter (available from `afterPluginsReady`). A caller
+   * with its own (an RPC context) passes it per call instead. Optional so
+   * tests can omit it; without any emitter nothing is announced.
+   */
+  getEmitHook?: () => EmitHookFn | undefined;
 }
 
 export type CreateDependencyInput = Parameters<
@@ -45,6 +55,12 @@ export type CreateDependencyInput = Parameters<
 export type UpdateDependencyInput = Parameters<
   DependencyService["updateDependency"]
 >[0];
+
+/** The top-level fields of an update the caller actually set. */
+const changedFieldsOf = (input: UpdateDependencyInput): string[] =>
+  (["impactType", "transitive", "label", "healthCheckRules"] as const).filter(
+    (field) => input[field] !== undefined,
+  );
 
 /** Thrown inside an entity `apply` to abort an update of a missing edge. */
 class DependencyGoneError extends Error {}
@@ -66,6 +82,9 @@ class DependencyGoneError extends Error {}
 export function createDependencyLifecycle(deps: DependencyLifecycleDeps) {
   const { service, signalService, auth, logger, getDependencyEntity } = deps;
 
+  const emitter = (emitHook: EmitHookFn | undefined) =>
+    emitHook ?? deps.getEmitHook?.();
+
   const runDeclared = async ({
     caller,
     procedure,
@@ -82,7 +101,8 @@ export function createDependencyLifecycle(deps: DependencyLifecycleDeps) {
       procedure,
       input,
       output,
-      broadcast: (signal, payload) => signalService.broadcast(signal, payload),
+      broadcast: ({ signal, payload }) =>
+        signalService.broadcast({ signal, payload }),
       auth,
       logger,
     });
@@ -96,9 +116,11 @@ export function createDependencyLifecycle(deps: DependencyLifecycleDeps) {
     async createDependency({
       input,
       caller,
+      emitHook,
     }: {
       input: CreateDependencyInput;
       caller: WriteCaller;
+      emitHook?: EmitHookFn;
     }): Promise<Dependency> {
       // Drive the create through the reactive `dependency-edge` entity
       // (§10.5): `apply` performs the REAL `dependencies` write (including
@@ -112,10 +134,24 @@ export function createDependencyLifecycle(deps: DependencyLifecycleDeps) {
       await writeDependencyEdge({
         handle: getDependencyEntity(),
         dependencyId,
-        apply: async () => {
-          result = await service.createDependency(input, dependencyId);
-          return toDependencyEdgeState(result);
-        },
+        // The insert and the outbox event share ONE transaction.
+        apply: () =>
+          service.inTransaction({
+            run: async ({ tx, store }) => {
+              result = await store.createDependency(input, dependencyId);
+              const emit = emitter(emitHook);
+              if (emit) {
+                await emitResourceLifecycle({
+                  emitHook: emit,
+                  tx,
+                  event: "created",
+                  resourceType: dependencyResourceTypes.dependency,
+                  ids: [result.id],
+                });
+              }
+              return toDependencyEdgeState(result);
+            },
+          }),
       });
       await runDeclared({
         caller,
@@ -130,9 +166,11 @@ export function createDependencyLifecycle(deps: DependencyLifecycleDeps) {
     async updateDependency({
       input,
       caller,
+      emitHook,
     }: {
       input: UpdateDependencyInput;
       caller: WriteCaller;
+      emitHook?: EmitHookFn;
     }): Promise<Dependency | undefined> {
       // The REAL update runs INSIDE `apply`, so `prev` is snapshotted before
       // the write and the deriver fires `dependency.updated`.
@@ -141,12 +179,27 @@ export function createDependencyLifecycle(deps: DependencyLifecycleDeps) {
         await writeDependencyEdge({
           handle: getDependencyEntity(),
           dependencyId: input.id,
-          apply: async () => {
-            const updated = await service.updateDependency(input);
-            if (!updated) throw new DependencyGoneError(input.id);
-            result = updated;
-            return toDependencyEdgeState(updated);
-          },
+          apply: () =>
+            service.inTransaction({
+              run: async ({ tx, store }) => {
+                const updated = await store.updateDependency(input);
+                if (!updated) throw new DependencyGoneError(input.id);
+                result = updated;
+                const emit = emitter(emitHook);
+                const changedFields = changedFieldsOf(input);
+                if (emit && changedFields.length > 0) {
+                  await emitResourceLifecycle({
+                    emitHook: emit,
+                    tx,
+                    event: "updated",
+                    resourceType: dependencyResourceTypes.dependency,
+                    ids: [updated.id],
+                    changedFields,
+                  });
+                }
+                return toDependencyEdgeState(updated);
+              },
+            }),
         });
       } catch (error) {
         if (error instanceof DependencyGoneError) return undefined;
@@ -165,9 +218,11 @@ export function createDependencyLifecycle(deps: DependencyLifecycleDeps) {
     async deleteDependency({
       id,
       caller,
+      emitHook,
     }: {
       id: string;
       caller: WriteCaller;
+      emitHook?: EmitHookFn;
     }): Promise<{ success: boolean }> {
       const existing = await service.getDependencyById(id);
 
@@ -178,20 +233,39 @@ export function createDependencyLifecycle(deps: DependencyLifecycleDeps) {
       await removeDependencyEdge({
         handle: getDependencyEntity(),
         dependencyId: id,
-        apply: async () => {
-          success = await service.deleteDependency(id);
-        },
+        apply: () =>
+          service.inTransaction({
+            run: async ({ tx, store }) => {
+              success = await store.deleteDependency(id);
+              const emit = emitter(emitHook);
+              if (emit && success) {
+                await emitResourceLifecycle({
+                  emitHook: emit,
+                  tx,
+                  event: "deleted",
+                  resourceType: dependencyResourceTypes.dependency,
+                  ids: [id],
+                });
+              }
+            },
+          }),
       });
 
       if (success && existing) {
-        await signalService.broadcast(DEPENDENCY_CHANGED, {
-          dependencyId: id,
-          sourceSystemId: existing.sourceSystemId,
-          targetSystemId: existing.targetSystemId,
-          action: "deleted",
+        await signalService.broadcast({
+          signal: DEPENDENCY_CHANGED,
+          payload: {
+            dependencyId: id,
+            sourceSystemId: existing.sourceSystemId,
+            targetSystemId: existing.targetSystemId,
+            action: "deleted",
+          },
         });
-        await signalService.broadcast(DEPENDENCY_WARNINGS_CHANGED, {
-          affectedSystemIds: [existing.sourceSystemId],
+        await signalService.broadcast({
+          signal: DEPENDENCY_WARNINGS_CHANGED,
+          payload: {
+            affectedSystemIds: [existing.sourceSystemId],
+          },
         });
       }
 
@@ -205,6 +279,35 @@ export function createDependencyLifecycle(deps: DependencyLifecycleDeps) {
       return output;
     },
   };
+}
+
+/**
+ * The cascade of a deleted catalog system: drop every edge touching it and
+ * announce the removed edge ids as `core.resource.deleted` (a delete path of
+ * its own, outside the RPC / GitOps lifecycle above).
+ */
+export async function removeSystemEdges({
+  service,
+  emitHook,
+  systemId,
+}: {
+  service: Pick<DependencyService, "removeSystemDependencies" | "inTransaction">;
+  emitHook: EmitHookFn;
+  systemId: string;
+}): Promise<void> {
+  // The cascade and its outbox event share ONE transaction.
+  await service.inTransaction({
+    run: async ({ tx, store }) => {
+      const removedIds = await store.removeSystemDependencies(systemId);
+      await emitResourceLifecycle({
+        emitHook,
+        tx,
+        event: "deleted",
+        resourceType: dependencyResourceTypes.dependency,
+        ids: removedIds,
+      });
+    },
+  });
 }
 
 export type DependencyLifecycle = ReturnType<typeof createDependencyLifecycle>;

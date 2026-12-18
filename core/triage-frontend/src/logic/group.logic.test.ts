@@ -9,7 +9,6 @@ import {
   healthyText,
   isQualifiedRuleGranted,
   issueFoldText,
-  primaryAction,
   summaryText,
   systemNameMap,
   orderTasks,
@@ -152,26 +151,6 @@ describe("issueFoldText", () => {
   });
 });
 
-describe("primaryAction", () => {
-  it("opens the issue whose kind declares a primary action (an incident)", () => {
-    expect(
-      primaryAction({
-        group: group({
-          issues: [issue(), issue({ kind: "incident", primaryActionLabel: "Open incident", href: "/incident/i1" })],
-        }),
-      }),
-    ).toEqual({ label: "Open incident", href: "/incident/i1" });
-  });
-
-  it("falls back to the system page, or nothing", () => {
-    expect(primaryAction({ group: group() })).toEqual({
-      label: "Open system",
-      href: "/catalog/system/s1",
-    });
-    expect(primaryAction({ group: group({ systemHref: null }) })).toBeNull();
-  });
-});
-
 describe("summary and footer", () => {
   it("counts the systems that need attention, and the acknowledged ones", () => {
     expect(
@@ -215,12 +194,12 @@ describe("summary and footer", () => {
   });
 
   it("counts healthy systems in the scope", () => {
-    expect(healthyText({ count: 38, scope: "teams" })).toBe(
+    expect(healthyText({ count: 38, scope: { id: "catalog.teams", label: "My teams" } })).toBe(
       "38 systems in My teams are up",
     );
-    expect(healthyText({ count: 1, scope: "all" })).toBe("1 system is up");
-    expect(healthyText({ count: 0, scope: "all" })).toBeNull();
-    expect(healthyText({ count: null, scope: "all" })).toBeNull();
+    expect(healthyText({ count: 1, scope: { id: "all", label: "All" } })).toBe("1 system is up");
+    expect(healthyText({ count: 0, scope: { id: "all", label: "All" } })).toBeNull();
+    expect(healthyText({ count: null, scope: { id: "all", label: "All" } })).toBeNull();
   });
 
   it("counts downstream systems", () => {
@@ -241,37 +220,42 @@ describe("summary and footer", () => {
 });
 
 describe("taskKindText", () => {
-  it("says when maintenance starts", () => {
-    expect(
-      taskKindText({
-        task: {
-          kind: "maintenance_soon",
-          dueAt: new Date(now.getTime() + 2 * 3_600_000).toISOString(),
-        },
-        now,
-      }),
-    ).toBe("Maintenance in 2 h");
-    expect(
-      taskKindText({
-        task: {
-          kind: "maintenance_soon",
-          dueAt: new Date(now.getTime() + 20 * 60_000).toISOString(),
-        },
-        now,
-      }),
-    ).toBe("Maintenance in 20 min");
+  const soon = { kindLabel: "Maintenance soon", dueNoun: "Maintenance" };
+
+  it("counts down to a due time with the kind's own noun", () => {
+    const at = (ms: number) => new Date(now.getTime() + ms).toISOString();
+    expect(taskKindText({ task: { ...soon, dueAt: at(2 * 3_600_000) }, now })).toBe(
+      "Maintenance in 2 h",
+    );
+    expect(taskKindText({ task: { ...soon, dueAt: at(20 * 60_000) }, now })).toBe(
+      "Maintenance in 20 min",
+    );
+    expect(taskKindText({ task: { ...soon, dueAt: at(3 * 24 * 3_600_000) }, now })).toBe(
+      "Maintenance in 3 d",
+    );
+    expect(taskKindText({ task: { ...soon, dueAt: at(-1000) }, now })).toBe(
+      "Maintenance starting now",
+    );
   });
 
-  it("labels known kinds and humanizes unknown ones", () => {
-    expect(taskKindText({ task: { kind: "incident_needs_update" }, now })).toBe(
+  it("shows the kind's label when the kind declares no countdown or the task has no due time", () => {
+    expect(taskKindText({ task: { kindLabel: "Incident needs an update" }, now })).toBe(
       "Incident needs an update",
     );
-    expect(taskKindText({ task: { kind: "automation_failed" }, now })).toBe(
-      "Automation failed",
-    );
-    expect(taskKindText({ task: { kind: "review_runbook" }, now })).toBe(
-      "Review runbook",
-    );
+    expect(
+      taskKindText({
+        task: { kindLabel: "Automation failed", dueAt: now.toISOString() },
+        now,
+      }),
+    ).toBe("Automation failed");
+    expect(taskKindText({ task: soon, now })).toBe("Maintenance soon");
+  });
+});
+
+describe("taskActionText", () => {
+  it("names the declared call to action, else a plain Open", () => {
+    expect(taskActionText({ task: { actionLabel: "Post an update" } })).toBe("Post an update");
+    expect(taskActionText({ task: {} })).toBe("Open");
   });
 });
 
@@ -298,57 +282,16 @@ describe("isQualifiedRuleGranted", () => {
   });
 });
 
-describe("orderTasks and the strip labels", () => {
-  it("puts follow-ups first, then maintenance, then on-call, then the rest, keeping order within a kind", () => {
+describe("orderTasks", () => {
+  it("orders by the rank each task kind declared, keeping order within a rank", () => {
     const tasks = [
-      { kind: "automation_failed", id: "a" },
-      { kind: "on_call", id: "o" },
-      { kind: "maintenance_soon", id: "m1" },
-      { kind: "follow_up", id: "f" },
-      { kind: "maintenance_soon", id: "m2" },
+      { rank: 100, id: "a" },
+      { rank: 3, id: "o" },
+      { rank: 1, id: "m1" },
+      { rank: 0, id: "f" },
+      { rank: 1, id: "m2" },
     ];
-    expect(orderTasks({ tasks }).map((t) => t.id)).toEqual([
-      "f",
-      "m1",
-      "m2",
-      "o",
-      "a",
-    ]);
-  });
-
-  it("labels follow-ups and on-call like the strip", () => {
-    expect(taskKindText({ task: { kind: "follow_up" }, now })).toBe("Your follow-up");
-    expect(taskKindText({ task: { kind: "on_call" }, now })).toBe("Your on-call");
-  });
-});
-
-describe("upcoming maintenance label", () => {
-  it("counts hours, then days", () => {
-    const at = (ms: number) => new Date(now.getTime() + ms).toISOString();
-    expect(
-      taskKindText({
-        task: { kind: "maintenance_upcoming", dueAt: at(5 * 3_600_000) },
-        now,
-      }),
-    ).toBe("Maintenance in 5 h");
-    expect(
-      taskKindText({
-        task: { kind: "maintenance_upcoming", dueAt: at(3 * 24 * 3_600_000) },
-        now,
-      }),
-    ).toBe("Maintenance in 3 d");
-  });
-
-  it("orders upcoming maintenance after the needs-action maintenance", () => {
-    expect(
-      orderTasks({
-        tasks: [
-          { kind: "on_call", id: "o" },
-          { kind: "maintenance_upcoming", id: "u" },
-          { kind: "maintenance_soon", id: "s" },
-        ],
-      }).map((t) => t.id),
-    ).toEqual(["s", "u", "o"]);
+    expect(orderTasks({ tasks }).map((t) => t.id)).toEqual(["f", "m1", "m2", "o", "a"]);
   });
 });
 
@@ -359,8 +302,4 @@ describe("task strip layout (UX critic M11)", () => {
     expect(taskGridColumns({ count: 5 })).toBe("grid-cols-1 sm:grid-cols-2 lg:grid-cols-3");
   });
 
-  it("names what a linked task opens", () => {
-    expect(taskActionText({ kind: "automation_failed" })).toBe("Open the failed run");
-    expect(taskActionText({ kind: "something_new" })).toBe("Open");
-  });
 });

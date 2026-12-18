@@ -18,8 +18,9 @@ import {
   CopyableValue,
   ResultVerdictLine,
   StatusBadge,
-  type LucideIconName,
+  type PluginIcon,
   formatDate,
+  useDisclosure,
 } from "@checkstack/ui";
 import type { MyChannelIdentity } from "@checkstack/notification-common";
 import { simpleTestEnvelope } from "@checkstack/common";
@@ -36,9 +37,9 @@ export interface UserDeliveryChannel {
   strategyId: string;
   displayName: string;
   description?: string;
-  icon?: LucideIconName;
+  icon?: PluginIcon;
   contactResolution: {
-    type: "auth-email" | "auth-provider" | "user-config" | "oauth-link" | "identity";
+    type: "auth-email" | "user-config" | "oauth-link" | "identity" | "custom";
   };
   enabled: boolean;
   isConfigured: boolean;
@@ -85,7 +86,8 @@ export function UserChannelCard({
   identity,
   emailNotice,
 }: UserChannelCardProps) {
-  const [expanded, setExpanded] = useState(false);
+  const disclosure = useDisclosure();
+  const expanded = disclosure.open;
   const [userConfig, setUserConfig] = useState<Record<string, unknown>>(
     channel.userConfig ?? {}
   );
@@ -97,15 +99,17 @@ export function UserChannelCard({
   const [testError, setTestError] = useState<string | null>(null);
 
   const requiresOAuth = channel.contactResolution.type === "oauth-link";
-  const requiresUserConfig = channel.contactResolution.type === "user-config";
-  const requiresIdentity = channel.contactResolution.type === "identity";
-  const usesAccountEmail =
-    channel.contactResolution.type === "auth-email" ||
-    channel.contactResolution.type === "auth-provider";
-  const isLinked = !!channel.linkedAt;
   const hasUserConfigSchema =
     channel.userConfigSchema &&
     Object.keys(channel.userConfigSchema).length > 0;
+  // A `custom` channel resolves the person itself; it only asks for settings
+  // when it declares a user-config schema.
+  const requiresUserConfig =
+    channel.contactResolution.type === "user-config" ||
+    (channel.contactResolution.type === "custom" && !!hasUserConfigSchema);
+  const requiresIdentity = channel.contactResolution.type === "identity";
+  const usesAccountEmail = channel.contactResolution.type === "auth-email";
+  const isLinked = !!channel.linkedAt;
 
   // Determine if channel can be enabled
   const canEnable = () => {
@@ -297,7 +301,8 @@ export function UserChannelCard({
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setExpanded(!expanded)}
+              {...disclosure.triggerProps}
+              aria-label="Channel settings"
             >
               {expanded ? (
                 <ChevronUp className="h-4 w-4" />
@@ -337,7 +342,7 @@ export function UserChannelCard({
 
       {/* User config form */}
       {expanded && hasUserConfigSchema && channel.userConfigSchema && (
-        <div className="border-t p-4 bg-surface-inset space-y-4">
+        <div id={disclosure.panelProps.id} className="border-t p-4 bg-surface-inset space-y-4">
           {/* User instructions block */}
           {channel.userInstructions && (
             <div className="p-4 bg-surface rounded-lg border border-border/50">

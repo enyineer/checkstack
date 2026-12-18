@@ -1,5 +1,5 @@
+import { type NotificationPayload } from "@checkstack/notification-backend-api";
 import { describe, it, expect, beforeEach, mock, spyOn } from "bun:test";
-import type { NotificationPayload } from "@checkstack/backend-api";
 import { teamsConfigSchemaV1, buildAdaptiveCard, TEAMS_LIMITS } from "./index";
 
 /**

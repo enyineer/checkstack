@@ -36,7 +36,8 @@ let db: ProblemsDb;
 let pool: TestDb<typeof schema>["pool"];
 
 const fakeIncidents = { pluginId: "fakeincident" };
-const fakeIncidentLink = defineProblemLinkType(fakeIncidents, {
+const fakeIncidentLink = defineProblemLinkType({
+  plugin: fakeIncidents,
   localId: "incident",
   label: "Incident",
   gate: { by: "resource", resourceType: fixtureSystemType, rule: fixtureSystemRead },
@@ -93,6 +94,7 @@ function setup({ now }: { now: { value: Date } }) {
     auth: { resolveReadScope: async () => EMPTY_READ_SCOPE },
     now: () => now.value,
     logger: { warn: () => {}, debug: () => {} },
+    userNames: async ({ ids }) => new Map(ids.map((id) => [id, id] as const)),
     scheduleTimer: async () => {},
     scheduleDispatch: async () => {},
   });

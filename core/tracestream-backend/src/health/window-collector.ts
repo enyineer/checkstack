@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
 /**
  * `trace-window` collector: the primary way to assert on a trace stream. It
@@ -12,9 +13,8 @@ import { defineCollectorResult } from "@checkstack/common";
  */
 
 import { field } from "@checkstack/common";
+import { Versioned } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
@@ -25,7 +25,7 @@ import {
   type CollectorStrategy,
   type CollectorRunContext,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultSchema,
@@ -37,7 +37,6 @@ import {
   type TraceStreamHealthClient,
 } from "./strategy";
 import { buildTraceWindowMetrics, type TraceWindowResult } from "./window";
-
 
 export const TRACE_WINDOW_COLLECTOR_ID = "trace-window";
 
@@ -296,28 +295,23 @@ export class TraceWindowCollector
   }
 
   mergeResult(
-    existing: TraceWindowAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<TraceWindowResultShape>,
+    { existing, run: newRun }: { existing: TraceWindowAggregatedResult | undefined; run: HealthCheckRunForAggregation<TraceWindowResultShape> },
   ): TraceWindowAggregatedResult {
     const m = newRun.metadata;
     return {
-      avgSpanCount: mergeAverage(existing?.avgSpanCount, m?.spanCount),
-      avgTraceCount: mergeAverage(existing?.avgTraceCount, m?.traceCount),
+      avgSpanCount: mergeAverage({ existing: existing?.avgSpanCount, value: m?.spanCount }),
+      avgTraceCount: mergeAverage({ existing: existing?.avgTraceCount, value: m?.traceCount }),
       avgErrorSpanCount: mergeAverage(
-        existing?.avgErrorSpanCount,
-        m?.errorSpanCount,
+        { existing: existing?.avgErrorSpanCount, value: m?.errorSpanCount },
       ),
       avgErrorTraceCount: mergeAverage(
-        existing?.avgErrorTraceCount,
-        m?.errorTraceCount,
+        { existing: existing?.avgErrorTraceCount, value: m?.errorTraceCount },
       ),
       avgErrorRatePerMinute: mergeAverage(
-        existing?.avgErrorRatePerMinute,
-        m?.errorRatePerMinute,
+        { existing: existing?.avgErrorRatePerMinute, value: m?.errorRatePerMinute },
       ),
       secondsSinceLastSpan: mergeMinMax(
-        existing?.secondsSinceLastSpan,
-        m?.secondsSinceLastSpan,
+        { existing: existing?.secondsSinceLastSpan, value: m?.secondsSinceLastSpan },
       ),
     };
   }

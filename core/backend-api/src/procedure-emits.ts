@@ -3,7 +3,10 @@ import type { ProcedureEmission } from "@checkstack/common";
 import type { Signal } from "@checkstack/signal-common";
 import type { Logger } from "./types";
 
-type BroadcastFn = <T>(signal: Signal<T>, payload: T) => Promise<void>;
+type BroadcastFn = <T>(args: {
+  signal: Signal<T>;
+  payload: T;
+}) => Promise<void>;
 
 /** A signal reference from `meta.emits` that carries the full definition. */
 function isFullSignal(candidate: {
@@ -111,7 +114,7 @@ export async function emitProcedureSignals({
   }
   for (const { signal, payload } of emissions) {
     try {
-      await broadcast(signal, payload);
+      await broadcast({ signal, payload });
     } catch (error) {
       logger.warn(
         `Procedure emits: broadcasting '${signal.id}' failed; the call itself succeeded.`,

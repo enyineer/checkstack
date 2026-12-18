@@ -148,6 +148,13 @@
       "when": 1797038250788,
       "tag": "0020_flat_wallflower",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797598399501,
+      "tag": "0021_abandoned_scorpion",
+      "breakpoints": true
     }
   ]
 }

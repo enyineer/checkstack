@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { describeItService, itServices } from "@checkstack/test-utils-backend";
-import { mergeStoredSecrets, runStrategyTest } from "@checkstack/auth-backend/src/strategy-test";
+import { mergeStoredSecrets, runStrategyTest } from "@checkstack/auth-backend-api";
 import { ldapStrategy } from "./index";
 
 // Lives in this package (not core/auth-backend) because the platform package
@@ -75,7 +75,7 @@ describeItService("ldap", "runStrategyTest with the real LDAP strategy", () => {
 describeItService("ldap", "mergeStoredSecrets with the LDAP schema", () => {
   it("keeps the stored bindPassword and the stored CA for blank draft values", () => {
     const merged = mergeStoredSecrets({
-      schema: ldapStrategy.configSchema,
+      schema: ldapStrategy.config.schema,
       draft: { ...storedConfig, bindPassword: "" },
       stored: storedConfig,
     });

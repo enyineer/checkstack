@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from "react";
 import {
   fillRoutePath,
   isNodePlacement,
+  isReservedMountPath,
   routeFullPath,
   type Gate,
   type IaNodeId,
@@ -14,7 +15,8 @@ import { resolvePluginRoutes } from "./resolve-plugin-routes";
 import { buildIaTree, type IaTree } from "./ia-tree";
 import { buildRedirectRules, type RedirectRule } from "./legacy-redirects";
 import { normalizePattern } from "./route-match";
-import { registerMentionRoutes } from "./mentions";
+import { registerMentionRoutes, unregisterMentionRoutes } from "./mentions";
+import { assertApisProvidable } from "./api-resolver";
 import {
   setSettingsRegistrySource,
   type RegisteredSettings,
@@ -196,6 +198,63 @@ export function findRouteConflicts({
   return conflicts;
 }
 
+/** Thrown when a plugin's extensions or identity collide with registered ones. */
+export class ExtensionConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ExtensionConflictError";
+  }
+}
+
+/** The plugin that contributed each registered extension. */
+const extensionOwners = new WeakMap<Extension, string>();
+
+/**
+ * Id of the plugin that registered `extension`, or `undefined` for an
+ * extension that is not (or no longer) registered.
+ */
+export function getExtensionOwner({
+  extension,
+}: {
+  extension: Extension;
+}): string | undefined {
+  return extensionOwners.get(extension);
+}
+
+/**
+ * The deterministic order of a slot's fillers: `metadata.order` ascending
+ * (default 0), then plugin id, then extension id. It never depends on which
+ * plugin finished loading first.
+ */
+export function compareSlotExtensions({
+  a,
+  b,
+  ownerOf,
+}: {
+  a: Extension;
+  b: Extension;
+  ownerOf: (extension: Extension) => string | undefined;
+}): number {
+  const orderOf = (extension: Extension): number =>
+    (extension.metadata as { order?: number } | undefined)?.order ?? 0;
+  const byOrder = orderOf(a) - orderOf(b);
+  if (byOrder !== 0) return byOrder;
+  const ownerA = ownerOf(a) ?? "";
+  const ownerB = ownerOf(b) ?? "";
+  if (ownerA !== ownerB) return ownerA < ownerB ? -1 : 1;
+  if (a.id === b.id) return 0;
+  return a.id < b.id ? -1 : 1;
+}
+
+/**
+ * Whether the plugin is bundled with the host. The host marks a plugin it
+ * loads as a runtime remote with `metadata.firstParty === false`; everything
+ * else (bundled plugins, unit tests) is first-party.
+ */
+function isFirstPartyPlugin(plugin: FrontendPlugin): boolean {
+  return plugin.metadata.firstParty !== false;
+}
+
 class PluginRegistry {
   private plugins: FrontendPlugin[] = [];
   // Immutable snapshot of `plugins`, rebuilt on every change. `getPlugins()`
@@ -231,8 +290,11 @@ class PluginRegistry {
    */
   private validateSettings(plugin: FrontendPlugin): void {
     const pluginId = plugin.metadata.pluginId;
-    const taken = new Set(
-      this.getSettings().pages.map((page) => page.descriptor.id),
+    const taken = new Map(
+      this.getSettings().pages.map((page) => [
+        page.descriptor.id,
+        page.descriptor.pluginId,
+      ]),
     );
     for (const { descriptor } of plugin.settings?.pages ?? []) {
       if (descriptor.pluginId !== pluginId) {
@@ -240,12 +302,26 @@ class PluginRegistry {
           `Plugin "${pluginId}" may not register the settings page "${descriptor.id}" owned by "${descriptor.pluginId}".`,
         );
       }
-      if (taken.has(descriptor.id)) {
+      // A settings page id is a GLOBAL url segment (`/settings/<id>`), so a
+      // plugin loaded at runtime namespaces it: `<pluginId>` or `<pluginId>-*`.
+      // Otherwise it would collide the day the platform adds a page with that
+      // name, and the loser (the runtime plugin) would fail to load.
+      if (
+        !isFirstPartyPlugin(plugin) &&
+        descriptor.id !== pluginId &&
+        !descriptor.id.startsWith(`${pluginId}-`)
+      ) {
         throw new Error(
-          `Settings page id "${descriptor.id}" is registered twice (plugin "${pluginId}").`,
+          `Settings page id "${descriptor.id}" of plugin "${pluginId}" must be "${pluginId}" or start with "${pluginId}-": settings page ids are shared url segments.`,
         );
       }
-      taken.add(descriptor.id);
+      const owner = taken.get(descriptor.id);
+      if (owner !== undefined) {
+        throw new Error(
+          `Settings page id "${descriptor.id}" is registered by both plugin "${owner}" and plugin "${pluginId}".`,
+        );
+      }
+      taken.set(descriptor.id, pluginId);
     }
     for (const { contribution } of plugin.settings?.sections ?? []) {
       if (contribution.pluginId !== pluginId) {
@@ -274,6 +350,26 @@ class PluginRegistry {
           `Route pluginId "${route.route.pluginId}" doesn't match plugin "${pluginId}"`,
         );
       }
+      // A reserved noun (`/systems`, `/settings`, ...) belongs to the platform:
+      // only a plugin bundled with the host may mount routes there.
+      // The one exception is the routes SYNTHESIZED from the plugin's own
+      // settings pages (`/settings/<pageId>`), whose ids are namespaced by
+      // `validateSettings`.
+      const fullPath = routeFullPath(route.route);
+      const ownSettingsPage = (plugin.settings?.pages ?? []).some(
+        ({ descriptor }) =>
+          fullPath === `/settings/${descriptor.id}` ||
+          fullPath.startsWith(`/settings/${descriptor.id}/`),
+      );
+      if (
+        !isFirstPartyPlugin(plugin) &&
+        !ownSettingsPage &&
+        isReservedMountPath({ path: fullPath })
+      ) {
+        throw new Error(
+          `Plugin "${pluginId}" cannot register route "${route.route.id}" at "${routeFullPath(route.route)}": that URL belongs to a reserved platform noun. Plugins loaded at runtime live under "/${pluginId}".`,
+        );
+      }
       incoming.push(resolveAppRoute(route));
     }
     const conflicts = findRouteConflicts({
@@ -292,31 +388,113 @@ class PluginRegistry {
     return incoming;
   }
 
+  /**
+   * Validate a plugin's extensions against the registered ones: an id is
+   * unique per slot (two plugins, or one plugin twice, may not claim the same
+   * `slot id + extension id`), and an extension of a plugin loaded at runtime
+   * carries its plugin id as prefix. Throws BEFORE any state is mutated.
+   */
+  private validateExtensions(plugin: FrontendPlugin): void {
+    const pluginId = plugin.metadata.pluginId;
+    const claimed = new Map<string, string>();
+    for (const extension of plugin.extensions ?? []) {
+      const key = `${extension.slot.id}\u0000${extension.id}`;
+      const registeredBy = this.extensions
+        .get(extension.slot.id)
+        ?.find((existing) => existing.id === extension.id);
+      const other =
+        claimed.get(key) ??
+        (registeredBy ? extensionOwners.get(registeredBy) : undefined);
+      if (other !== undefined) {
+        throw new ExtensionConflictError(
+          `Extension "${extension.id}" of slot "${extension.slot.id}" is claimed by both plugin "${other}" and plugin "${pluginId}".`,
+        );
+      }
+      claimed.set(key, pluginId);
+      if (
+        !isFirstPartyPlugin(plugin) &&
+        !extension.id.startsWith(`${pluginId}.`)
+      ) {
+        throw new ExtensionConflictError(
+          `Extension id "${extension.id}" (slot "${extension.slot.id}") of plugin "${pluginId}" must start with "${pluginId}.": ids of a plugin loaded at runtime are namespaced by the plugin id.`,
+        );
+      }
+    }
+  }
+
+  /**
+   * A mention type belongs to ONE plugin (the one that owns the record type),
+   * and a plugin loaded at runtime namespaces its types with its plugin id.
+   */
+  private validateMentions(plugin: FrontendPlugin): void {
+    const pluginId = plugin.metadata.pluginId;
+    const owners = new Map<string, string>();
+    for (const other of this.plugins) {
+      for (const mention of other.mentions ?? []) {
+        owners.set(mention.type, other.metadata.pluginId);
+      }
+    }
+    for (const mention of plugin.mentions ?? []) {
+      const owner = owners.get(mention.type);
+      if (owner !== undefined) {
+        throw new ExtensionConflictError(
+          `Mention type "${mention.type}" is declared by both plugin "${owner}" and plugin "${pluginId}".`,
+        );
+      }
+      owners.set(mention.type, pluginId);
+      if (!isFirstPartyPlugin(plugin) && !mention.type.startsWith(`${pluginId}.`)) {
+        throw new ExtensionConflictError(
+          `Mention type "${mention.type}" of plugin "${pluginId}" must start with "${pluginId}.".`,
+        );
+      }
+    }
+  }
+
   register(plugin: FrontendPlugin) {
     const pluginId = plugin.metadata.pluginId;
 
-    // Avoid duplicate registration
-    if (this.plugins.some((p) => p.metadata.pluginId === pluginId)) {
-      console.warn(`⚠️ Plugin ${pluginId} already registered`);
-      return;
+    const registered = this.plugins.find((p) => p.metadata.pluginId === pluginId);
+    if (registered) {
+      // The very same plugin object again (a hot reload, a double mount) is a
+      // no-op; a DIFFERENT plugin under a taken id is an error, never a warning.
+      if (registered === plugin) return;
+      const describe = (candidate: FrontendPlugin): string =>
+        isFirstPartyPlugin(candidate) ? "a bundled plugin" : "a runtime plugin";
+      throw new ExtensionConflictError(
+        `Plugin id "${pluginId}" is already registered by ${describe(registered)}; ${describe(plugin)} cannot register under the same id.`,
+      );
     }
 
     this.validateSettings(plugin);
     this.validateRoutes(plugin);
+    this.validateExtensions(plugin);
+    this.validateMentions(plugin);
+    assertApisProvidable({
+      plugin,
+      registered: this.plugins,
+      firstParty: isFirstPartyPlugin(plugin),
+    });
 
     console.log(`🔌 Registering frontend plugin: ${pluginId}`);
     this.plugins.push(plugin);
 
-    if (plugin.extensions) {
-      for (const extension of plugin.extensions) {
-        // Replace, never mutate: consumers memoize on the array identity
-        // (`useSlotExtensions` + `useMemo`), so an in-place push would leave
-        // them on a stale list when plugins register in a different order.
-        this.extensions.set(extension.slot.id, [
-          ...(this.extensions.get(extension.slot.id) ?? []),
-          extension,
-        ]);
-      }
+    for (const extension of plugin.extensions ?? []) {
+      extensionOwners.set(extension, pluginId);
+      // Replace, never mutate: consumers memoize on the array identity
+      // (`useSlotExtensions` + `useMemo`), so an in-place push would leave
+      // them on a stale list. The list is kept in the slot's deterministic
+      // order (see `compareSlotExtensions`).
+      this.extensions.set(
+        extension.slot.id,
+        [...(this.extensions.get(extension.slot.id) ?? []), extension].toSorted(
+          (a, b) =>
+            compareSlotExtensions({
+              a,
+              b,
+              ownerOf: (candidate) => extensionOwners.get(candidate),
+            }),
+        ),
+      );
     }
 
     // The routing half of the plugin's mention providers, so already-written
@@ -344,17 +522,23 @@ class PluginRegistry {
     // Remove plugin from list
     this.plugins.splice(pluginIndex, 1);
 
-    // Remove extensions
-    if (plugin.extensions) {
-      for (const extension of plugin.extensions) {
-        const slotExtensions = this.extensions.get(extension.slot.id);
-        if (slotExtensions) {
-          this.extensions.set(
-            extension.slot.id,
-            slotExtensions.filter((e) => e.id !== extension.id),
-          );
-        }
+    // Remove exactly the extensions THIS plugin contributed (by identity, never
+    // by id: another plugin's extension may not be touched).
+    const own = new Set(plugin.extensions);
+    for (const slotId of new Set(
+      (plugin.extensions ?? []).map((extension) => extension.slot.id),
+    )) {
+      const slotExtensions = this.extensions.get(slotId);
+      if (slotExtensions) {
+        this.extensions.set(
+          slotId,
+          slotExtensions.filter((e) => !own.has(e)),
+        );
       }
+    }
+
+    for (const mention of plugin.mentions ?? []) {
+      unregisterMentionRoutes({ type: mention.type });
     }
 
     this.incrementVersion();
@@ -515,6 +699,11 @@ class PluginRegistry {
   }
 
   reset() {
+    for (const plugin of this.plugins) {
+      for (const mention of plugin.mentions ?? []) {
+        unregisterMentionRoutes({ type: mention.type });
+      }
+    }
     this.plugins = [];
     this.extensions.clear();
     this.incrementVersion();

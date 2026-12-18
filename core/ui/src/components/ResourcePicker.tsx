@@ -298,6 +298,7 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
             {items.map((item, index) => {
               const isSelected = selectedSet.has(item.id);
               return (
+                // clickable-ok: listbox option driven by the combobox input (aria-activedescendant); the input owns the keyboard
                 <li
                   key={item.id}
                   id={`${listId}-option-${index}`}

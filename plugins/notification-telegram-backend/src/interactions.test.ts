@@ -1,10 +1,6 @@
+import { type NotificationDeliveryResult, type NotificationInteractionParseResult, type NotificationSendContext } from "@checkstack/notification-backend-api";
 import { describe, it, expect } from "bun:test";
-import type {
-  Logger,
-  NotificationDeliveryResult,
-  NotificationInteractionParseResult,
-  NotificationSendContext,
-} from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
 import { telegramInteractions } from "./interactions";
 import {
   buildAcknowledgeButton,

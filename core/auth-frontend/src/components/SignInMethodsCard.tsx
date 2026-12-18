@@ -22,6 +22,7 @@ import {
 import {
   AuthApi,
   authRoutes,
+  isPasswordAccountProvider,
   LINK_INTENT_PARAM,
 } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
@@ -62,8 +63,8 @@ export const SignInMethodsCard: React.FC = () => {
     (mine?.methods ?? []).map((m) => [m.providerId, m.linkedAt]),
   );
   const nameOf = (providerId: string) =>
-    strategies.find((s) => s.id === providerId)?.displayName ??
-    (providerId === "credential" ? "Email and password" : providerId);
+    strategies.find((s) => s.id === providerId)?.label ??
+    (isPasswordAccountProvider({ providerId }) ? "Email and password" : providerId);
 
   const profileUrl = `${globalThis.location?.origin ?? ""}${resolveRoute(
     authRoutes.routes.profileSection,
@@ -202,7 +203,7 @@ export const SignInMethodsCard: React.FC = () => {
                   {strategy.icon && (
                     <DynamicIcon name={strategy.icon} className="h-4 w-4" />
                   )}
-                  {strategy.displayName}
+                  {strategy.label}
                 </span>
                 <Button
                   size="sm"

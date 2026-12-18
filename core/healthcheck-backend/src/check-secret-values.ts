@@ -1,7 +1,7 @@
 import type {
   CollectorRegistry,
   HealthCheckRegistry,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
 import { secretEnvMappingSchema } from "@checkstack/secrets-common";
 import {

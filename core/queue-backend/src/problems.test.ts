@@ -19,11 +19,7 @@ const thresholds = { warningThreshold: 100, criticalThreshold: 500 };
 function harness() {
   const sent: Array<ReturnType<typeof buildQueueLagProblemDispatch>> = [];
   const broadcasts: Array<{ pending: number; severity: LagSeverity }> = [];
-  const sim = createInMemoryProblems(
-    queueLagProblem,
-    { notify: async (context) => void sent.push(buildQueueLagProblemDispatch({ context })) },
-    { defaultFollowerUserIds: ["admin-1"] },
-  );
+  const sim = createInMemoryProblems({ kind: queueLagProblem, notify: async (context) => void sent.push(buildQueueLagProblemDispatch({ context })), defaultFollowerUserIds: ["admin-1"] });
   let pending = 0;
   const check = createQueueLagChecker({
     handle: sim.handle,

@@ -7,4 +7,4 @@ import type { MaintenanceWithSystems } from "./schemas";
  */
 export const MaintenanceDetailsSlot = createSlot<{
   maintenance: MaintenanceWithSystems;
-}>("plugin.maintenance.details");
+}>("maintenance.details");

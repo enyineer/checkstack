@@ -16,11 +16,7 @@ const MIN = 60_000;
 
 function harness({ intervalSeconds = 120 }: { intervalSeconds?: number | null } = {}) {
   const sent: Array<ReturnType<typeof buildTelemetrySourceProblemDispatch>> = [];
-  const sim = createInMemoryProblems(
-    telemetrySourceFailingProblem,
-    { notify: async (context) => void sent.push(buildTelemetrySourceProblemDispatch({ context })) },
-    { defaultFollowerUserIds: ["admin-1"] },
-  );
+  const sim = createInMemoryProblems({ kind: telemetrySourceFailingProblem, notify: async (context) => void sent.push(buildTelemetrySourceProblemDispatch({ context })), defaultFollowerUserIds: ["admin-1"] });
   const row: TelemetrySourceProblemRow = {
     id: "src-1",
     name: "prod-prometheus",

@@ -69,7 +69,7 @@ import { BaselineChipStack } from "../auto-charts/BaselineChips";
 import { useHealthCheckData } from "../hooks/useHealthCheckData";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
 import { AggregatedDataBanner } from "./AggregatedDataBanner";
-import { HealthCheckDiagramSlot } from "../slots";
+import { HealthCheckDiagramSlot } from "@checkstack/healthcheck-common";
 import {
   runSourceControl,
   runSourceFilterInput,

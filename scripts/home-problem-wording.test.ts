@@ -75,7 +75,7 @@ describe("Home words the things it counts as 'problems', never 'issues'", () => 
     const lines = [
       summaryText({ groups: [makeGroup()] }),
       summaryText({ groups: [] }),
-      healthyText({ count: 3, scope: "all" }) ?? "",
+      healthyText({ count: 3, scope: { id: "all", label: "All" } }) ?? "",
       ALL_UP,
       fleetHealthCaption({
         problemsCount: 2,

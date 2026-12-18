@@ -77,17 +77,18 @@ export function TraceStreamDetailPage() {
     const next = new URLSearchParams(searchParams);
     next.set("tab", "traces");
     next.set("trace", traceId);
-    setSearchParams(next, { replace: true });
+    setSearchParams(next);
   };
 
   const setOpenTraceParam = (traceId: string | null) => {
     const next = new URLSearchParams(searchParams);
     if (traceId) next.set("trace", traceId);
     else next.delete("trace");
-    setSearchParams(next, { replace: true });
+    // A history entry per open/close, so browser Back closes the trace.
+    setSearchParams(next);
   };
 
-  const initialTraceId = searchParams.get("trace");
+  const openTraceId = searchParams.get("trace");
   const initialService = searchParams.get("service");
 
   return (
@@ -126,7 +127,7 @@ export function TraceStreamDetailPage() {
               <TracesTab
                 key={record.id}
                 streamId={record.id}
-                initialTraceId={initialTraceId}
+                openTraceId={openTraceId}
                 initialServiceName={initialService}
                 onOpenTraceChange={setOpenTraceParam}
               />

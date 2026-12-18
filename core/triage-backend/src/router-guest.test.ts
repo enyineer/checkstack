@@ -5,7 +5,7 @@ import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import type { GetIssuesOutput } from "@checkstack/triage-common";
 import { createTriageRouter } from "./router";
 import type { TriageService } from "./service";
-import { isGuestPrincipal } from "./gate";
+import { isGuestPrincipal } from "@checkstack/triage-backend-api";
 
 /**
  * `getIssues` / `getIssueCount` are public: an anonymous visitor is served the
@@ -19,7 +19,8 @@ const emptyIssues: GetIssuesOutput = {
   totals: { issues: 0, systems: 0, folded: 0 },
   snoozed: 0,
   scope: "all",
-  availableScopes: ["all"],
+  availableScopes: [{ id: "all", label: "All", order: 1000 }],
+  scopeInfo: { id: "all", label: "All", summary: "Showing all systems" },
   checkedSources: [],
   earlySignals: null,
   outsideScope: null,

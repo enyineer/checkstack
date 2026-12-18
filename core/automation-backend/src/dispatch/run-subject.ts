@@ -11,6 +11,7 @@
 import { extractErrorMessage } from "@checkstack/common";
 import {
   EMPTY_RUN_SUBJECT,
+  RUN_SUBJECT_KINDS,
   SUBJECT_SCOPE_ROOT,
   extractEntityRefsFromJsonSchema,
   mergeRunSubjects,
@@ -24,7 +25,7 @@ import {
 } from "@checkstack/automation-common";
 import type { FilterRegistry, TemplateContext } from "@checkstack/template-engine";
 
-import type { RegisteredArtifactType, RegisteredTrigger } from "../action-types";
+import type { RegisteredArtifactType, RegisteredTrigger } from "@checkstack/automation-backend-api";
 import { renderExpression, renderString } from "./render";
 import { enrichRunScopeWithOutcomes } from "./state-scope";
 import type { DispatchContext, DispatchDeps } from "./types";
@@ -47,13 +48,13 @@ export function resolveRunSubject({
   const systems = extractEntityRefsFromJsonSchema({
     jsonSchema: trigger.payloadJsonSchema,
     data: payload,
-    kind: "catalog.system",
+    kind: RUN_SUBJECT_KINDS.system,
   });
   if (systems.length === 0) return EMPTY_RUN_SUBJECT;
   const [environment] = extractEntityRefsFromJsonSchema({
     jsonSchema: trigger.payloadJsonSchema,
     data: payload,
-    kind: "catalog.environment",
+    kind: RUN_SUBJECT_KINDS.environment,
   });
   return normaliseRunSubject({ systems, environment });
 }
@@ -70,7 +71,7 @@ export function subjectOfArtifact({
     systems: extractEntityRefsFromJsonSchema({
       jsonSchema: artifactType.jsonSchema,
       data,
-      kind: "catalog.system",
+      kind: RUN_SUBJECT_KINDS.system,
     }),
   });
 }

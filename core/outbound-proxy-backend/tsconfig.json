@@ -8,7 +8,22 @@
       "path": "../backend-api"
     },
     {
+      "path": "../cache-api"
+    },
+    {
+      "path": "../cache-utils"
+    },
+    {
+      "path": "../common"
+    },
+    {
+      "path": "../outbound-proxy-backend-api"
+    },
+    {
       "path": "../outbound-proxy-common"
+    },
+    {
+      "path": "../secrets-common"
     },
     {
       "path": "../test-utils-backend"

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
 import { ScrollText } from "lucide-react";
 import type { LogEntry, VisualizationProps } from "@checkstack/dashboards-common";
 import { StatusGlyph, cn, statusKindStyles, getDisplayIntlZone } from "@checkstack/ui";
@@ -17,6 +17,7 @@ const LogRow: React.FC<{ entry: LogEntry; showTime: boolean; wrap: boolean }> = 
   wrap,
 }) => {
   const [open, setOpen] = useState(false);
+  const detailId = useId();
   const attributes = Object.entries(entry.attributes ?? {});
   const levelStatus = LOG_LEVEL_STATUS[entry.level];
   return (
@@ -24,6 +25,8 @@ const LogRow: React.FC<{ entry: LogEntry; showTime: boolean; wrap: boolean }> = 
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls={detailId}
         className="flex w-full items-start gap-2 px-1.5 py-1 text-left font-mono text-xs hover:bg-accent/30"
       >
         {/* Level glyph (error/fatal = down, warn = degraded; other levels
@@ -44,7 +47,7 @@ const LogRow: React.FC<{ entry: LogEntry; showTime: boolean; wrap: boolean }> = 
         </span>
       </button>
       {open && (
-        <div className="space-y-1 bg-surface-inset px-6 py-2 font-mono text-[11px]">
+        <div id={detailId} className="space-y-1 bg-surface-inset px-6 py-2 font-mono text-[11px]">
           {!wrap && <p className="whitespace-pre-wrap break-words text-foreground">{entry.message}</p>}
           {entry.traceId && (
             <p>

@@ -4,6 +4,7 @@ import {
   createFrontendPlugin,
   extensionScope,
 } from "@checkstack/frontend-api";
+import { defineTourChapters } from "@checkstack/tips-common";
 import {
   sloRoutes,
   pluginMetadata,
@@ -15,6 +16,7 @@ import { SystemSloBadge } from "./components/SystemSloBadge";
 import { CatalogBrowseSloDataFiller } from "./components/CatalogBrowseSloDataFiller";
 import { SloLandingStat } from "./components/SloLandingStat";
 import { sloObjectivesDataSource } from "./dashboards/extensions";
+import { sloOverviewTemplatePanels } from "./dashboards/template-panels";
 import { sloBreachEvidence } from "./problem-evidence";
 import {
   SystemStateBadgesSlot,
@@ -79,8 +81,8 @@ export default createFrontendPlugin({
       gate: { procedure: sloContract.getObjective },
     },
   ],
-  tour: { contribution: sloTourContribution },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: sloTourContribution }),
     sloBreachEvidence,
     // Home's "Reliability" region (lower band): SLOs of the systems in view by
     // error budget left, recurring problems and the next maintenance windows.
@@ -112,6 +114,7 @@ export default createFrontendPlugin({
     }),
     // System dashboard data source (dashboards plugin slot).
     sloObjectivesDataSource,
+    sloOverviewTemplatePanels,
     ext.slot(SystemStateBadgesSlot, {
       id: "system-state-badge",
       component: SystemSloBadge,

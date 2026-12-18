@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 /**
  * "You hear the end of what you heard the start of": incident suppression as a
  * mute source of the problems platform, end to end against REAL Postgres (the
@@ -51,13 +52,14 @@ const noopAdvisoryLock: AdvisoryLockService = {
 };
 
 /** A health-like kind (R = 2 min, so W = 1 h and S = 30 min). */
-const checkKind = defineProblemKind({ pluginId: "fakehealth" }, {
+const checkKind = defineProblemKind({
+  plugin: { pluginId: "fakehealth" },
   localId: "check",
   label: "Check failing",
   description: "A check fails.",
   icon: "HeartPulse",
-  key: z.object({ systemId: z.string().nullable(), checkId: z.string() }),
-  evidence: z.object({ failing: z.boolean() }),
+  key: new Versioned({ version: 1, schema: z.object({ systemId: z.string().nullable(), checkId: z.string() }) }),
+  evidence: new Versioned({ version: 1, schema: z.object({ failing: z.boolean() }) }),
   gate: { by: "resource", resourceType: fixtureSystemType, rule: fixtureSystemRead },
   gateId: (key) => key.systemId ?? key.checkId,
   systemId: (key) => key.systemId,
@@ -73,14 +75,16 @@ function setup() {
   const service = new IncidentService(incidentDb.db, noopAdvisoryLock);
   const timelineChanges: string[] = [];
   const { mute } = wireIncidentProblems({
-    problems: env.extensionPointFor({ pluginId: "incident" }),
+    linkTypes: env.extensionPointsFor({ pluginId: "incident" }).linkTypes,
+    muteSources: env.extensionPointsFor({ pluginId: "incident" }).muteSources,
     service,
+    emitHook: undefined,
     onTimelineChanged: async ({ incidentId }) => {
       timelineChanges.push(incidentId);
     },
   });
   const sent: ProblemMessage[] = [];
-  const checks = env.extensionPointFor({ pluginId: "fakehealth" }).register(checkKind, {
+  const checks = env.extensionPointsFor({ pluginId: "fakehealth" }).kinds.register({ kind: checkKind,
     notify: async ({ message }) => {
       sent.push(message);
     },

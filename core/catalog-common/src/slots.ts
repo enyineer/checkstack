@@ -37,13 +37,43 @@ export const CatalogSystemActionsSlot = createSlot<{
    * rather than an N+1 fan-out. On a single-system surface this is `[systemId]`.
    */
   visibleSystemIds: string[];
-}>("plugin.catalog.system-actions", {
+}>("catalog.system-actions", {
   // Mounted once per table row: re-render the fillers only when the row's
   // identity or the (memoized) visible list changes.
   contextKey: ({ systemId, systemName, visibleSystemIds }) => [
     systemId,
     systemName,
     visibleSystemIds,
+  ],
+});
+
+/**
+ * A per-row cell of the groups table.
+ *
+ * Mounted once per visible group row, so a filler must read for the whole table
+ * at once: every row receives the same `visibleGroupIds`, so an identical-input
+ * query is issued once and shared (the on-call plugin fills it with who is on
+ * call).
+ *
+ * @example
+ * // const ext = extensionScope(pluginMetadata);
+ * ext.slot(CatalogGroupRowSlot, {
+ *   id: "group-oncall",
+ *   component: ({ groupId, visibleGroupIds }) => (
+ *     <GroupOnCall groupId={groupId} visibleGroupIds={visibleGroupIds} />
+ *   ),
+ * });
+ */
+export const CatalogGroupRowSlot = createSlot<{
+  groupId: string;
+  groupName: string;
+  /** Every group id currently visible in the table (stable between renders). */
+  visibleGroupIds: string[];
+}>("catalog.group-row", {
+  contextKey: ({ groupId, groupName, visibleGroupIds }) => [
+    groupId,
+    groupName,
+    visibleGroupIds,
   ],
 });
 
@@ -69,7 +99,7 @@ export const CatalogSystemActionsSlot = createSlot<{
 export const CatalogSystemBulkActionsSlot = createSlot<{
   systems: Array<{ id: string; name: string }>;
   onDone: () => void;
-}>("plugin.catalog.system-bulk-actions");
+}>("catalog.system-bulk-actions");
 
 /**
  * Slot for displaying system state badges.
@@ -100,7 +130,7 @@ export const SystemStateBadgesSlot = createSlot<{
    * rows bail out of re-rendering.
    */
   resolvedStatus?: StatusKind;
-}>("plugin.catalog.system-state-badges", {
+}>("catalog.system-state-badges", {
   // Mounted once per system row, and `system` is a fresh object whenever the
   // list refetches: key on what identifies and versions the record, not on the
   // object, so an unchanged row does not re-render its badges.
@@ -187,7 +217,7 @@ export interface CatalogBrowseHealthSlotContext {
  */
 export const CatalogBrowseHealthSlot =
   createSlot<CatalogBrowseHealthSlotContext>(
-    "plugin.catalog.browse-health"
+    "catalog.browse-health"
   );
 
 // The system-signal shapes are owned by the triage platform (a leaf package the
@@ -255,6 +285,6 @@ export interface CatalogBrowseDataBoundarySlotContext {
  */
 export const CatalogBrowseDataBoundarySlot =
   createSlot<CatalogBrowseDataBoundarySlotContext>(
-    "plugin.catalog.browse-data-boundary"
+    "catalog.browse-data-boundary"
   );
 

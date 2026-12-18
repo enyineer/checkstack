@@ -1,0 +1,48 @@
+{
+  "name": "@checkstack/voice-speech-prefetch",
+  "version": "0.0.1",
+  "description": "Init-container command that installs the speech library's engines and models into a pod's data volume with the platform's own network settings and storage",
+  "author": "Checkstack contributors",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "main": "src/main.ts",
+  "checkstack": {
+    "type": "tooling"
+  },
+  "scripts": {
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/drizzle-helper": "workspace:*",
+    "@checkstack/outbound-proxy-backend": "workspace:*",
+    "@checkstack/outbound-proxy-common": "workspace:*",
+    "@checkstack/secrets-backend-local": "workspace:*",
+    "@checkstack/speech-espeak-backend": "workspace:*",
+    "@checkstack/speech-flite-backend": "workspace:*",
+    "@checkstack/speech-neural-backend": "workspace:*",
+    "@checkstack/speech-whisper-backend": "workspace:*",
+    "@checkstack/storage-backend": "workspace:*",
+    "@checkstack/storage-common": "workspace:*",
+    "@checkstack/storage-local-backend": "workspace:*",
+    "@checkstack/storage-s3-backend": "workspace:*",
+    "@checkstack/voice-backend": "workspace:*",
+    "@checkstack/voice-backend-api": "workspace:*",
+    "@checkstack/voice-common": "workspace:*",
+    "@types/pg": "^8.20.0",
+    "drizzle-orm": "^0.45.0",
+    "pg": "8.23.0",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.4.4",
+    "typescript": "^5.7.2"
+  }
+}

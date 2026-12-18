@@ -11,6 +11,7 @@ import {
   useSlotExtensions,
   type SlotExtensionEntry,
 } from "@checkstack/frontend-api";
+import { resolveText } from "@checkstack/common";
 import {
   Button,
   EmptyState,
@@ -144,7 +145,7 @@ export function SignalsPage(): React.ReactElement {
 
   useBreadcrumbLabel({
     routeId: "telemetry.signalsKind",
-    label: active?.label,
+    label: active === undefined ? undefined : resolveText(active.label),
   });
 
   const filters = useMemo(
@@ -294,7 +295,7 @@ export function SignalsPage(): React.ReactElement {
               .toSorted((a, b) => a.order - b.order)
               .map((tab) => ({
                 id: tab.kind,
-                label: tab.label,
+                label: resolveText(tab.label),
                 count: counts[tab.entry.id],
               }))}
             activeTab={active.kind}

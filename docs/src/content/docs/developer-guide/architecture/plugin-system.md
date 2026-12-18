@@ -102,7 +102,7 @@ Every extension point and slot, with its owner and a usage example, is in the ge
 
 ### Backend
 
-The host loads every plugin and calls `register()` first, so it knows each plugin's dependencies before anything initializes. Migrations then run for all plugins in dependency order, before any `init`. Cross-plugin calls wait until every plugin has initialized.
+The host loads every plugin and calls `register()` first, so it knows each plugin's dependencies before anything initializes. Migrations then run for all plugins in dependency order, before any `init`. Runtime-installed plugins never resolve a [host service](/checkstack/developer-guide/backend/services/#host-services): the privileged `hostServices` are for the platform plugins that ship with the host. Cross-plugin calls wait until every plugin has initialized.
 
 ```mermaid
 graph TD
@@ -122,7 +122,7 @@ graph TD
 | Phase | Runs | Use it for |
 |-------|------|------------|
 | Host range check | Before a runtime plugin is fetched, imported or migrated | Refusing a plugin built for another Checkstack release |
-| `register(env)` | Once per plugin, before any init | Declaring `registerInit`, resources, capabilities, services and extension points. Never call another plugin here. |
+| `register(env)` | Once per plugin, before any init; may be `async` (the loader awaits it) | Declaring `registerInit`, resources, capabilities, services, extension points, cleanups and readiness probes. Never call another plugin here. |
 | Migrations | After every plugin registered, in dependency order | Applying the plugin's append-only Drizzle migrations |
 | `init` | In dependency order | Building services, `rpc.registerRouter`, `registerSettings`, `registerJob`, contributing to extension points |
 | `afterPluginsReady` | After every plugin's `init` | Cross-plugin RPC through `clients`, `onHook`, `emitHook` |
@@ -179,7 +179,7 @@ See [Drizzle schema isolation](/checkstack/developer-guide/backend/drizzle-schem
 
 ## Configuration and versioned data
 
-Stored configuration is versioned so a schema can evolve without breaking saved data. The `Versioned<T>` class from `@checkstack/common` (re-exported by `backend-api`) pairs a Zod schema with a chain of migrations, and a stored value is a `VersionedRecord`:
+Stored configuration is versioned so a schema can evolve without breaking saved data. The `Versioned<T>` class from `@checkstack/common` (re-exported by `@checkstack/backend-api`) pairs a Zod schema with a chain of migrations, and a stored value is a `VersionedRecord`:
 
 ```ts
 interface VersionedRecord<T = unknown> {
@@ -263,7 +263,7 @@ export const incidentResource = defineResource(pluginMetadata, "incident", {
 //   access: [incidentAccess.manage], instanceAccess: { by: "id", param: "id" }
 
 // In incident-backend
-env.registerResource(incidentResource);
+env.registerResource({ resource: incidentResource });
 
 // In incident-frontend: one gate for the route, the sidebar entry and the palette
 gate: { procedure: incidentContract.updateIncident },

@@ -22,17 +22,18 @@ import {
   type FakeVerificationService,
   type TestDb,
 } from "@checkstack/test-utils-backend";
+import { resolveText } from "@checkstack/common";
 import * as schema from "./schema";
 import {
   applyExternalLogin,
   listIdentityAuditEvents,
 } from "./account-linking-store";
 import { createLinkByCodeService, type LinkByCodeService } from "./link-by-code";
-import {
-  createLinkCodeChannelRegistry,
-  type LinkCodeChannelProvider,
-  type LinkCodeMessage,
-} from "./link-code-channels";
+import { createLinkCodeChannelRegistry } from "./link-code-channels";
+import type {
+  LinkCodeChannelProvider,
+  LinkCodeMessage,
+} from "@checkstack/auth-backend-api";
 
 const migrationsFolder = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -62,18 +63,26 @@ function recordingProvider({
   const deliveries: Delivery[] = [];
   const channelsOf = (userId: string, verifiedEmail: string | undefined) => [
     ...(verifiedEmail
-      ? [{ id: "email:smtp", kind: "email" as const, label: "Email" }]
+      ? [
+          {
+            id: "email:smtp",
+            kind: "email",
+            label: "Email",
+            requiresVerifiedEmail: true,
+          },
+        ]
       : []),
     ...(chatUsers.has(userId)
-      ? [{ id: "chat:telegram", kind: "chat" as const, label: "Telegram" }]
+      ? [{ id: "chat:telegram", kind: "chat", label: "Telegram" }]
       : []),
   ];
   return {
+    id: "recording",
     deliveries,
     listChannels: async ({ userId, verifiedEmail }) => channelsOf(userId, verifiedEmail),
     deliver: async ({ userId, verifiedEmail, channelId, message }) => {
       if (!channelsOf(userId, verifiedEmail).some((c) => c.id === channelId)) {
-        return { ok: false, error: "unknown-channel" };
+        return { ok: false, code: "unknown-channel" };
       }
       deliveries.push({
         userId,
@@ -109,7 +118,7 @@ async function insertUser({
 }
 
 const codeIn = (delivery: Delivery | undefined): string =>
-  (delivery?.message.body.match(/\*\*(\d{3}) (\d{3})\*\*/) ?? [])
+  (resolveText(delivery?.message.body ?? "").match(/\*\*(\d{3}) (\d{3})\*\*/) ?? [])
     .slice(1)
     .join("");
 
@@ -142,7 +151,7 @@ describe.skipIf(!isIntegrationEnabled())(
       chatUsers = new Set();
       provider = recordingProvider({ chatUsers });
       const channels = createLinkCodeChannelRegistry();
-      channels.register(provider);
+      channels.register({ provider, owner: { pluginId: "notification" } });
       service = createLinkByCodeService({
         db,
         verification,
@@ -214,7 +223,7 @@ describe.skipIf(!isIntegrationEnabled())(
       // The code reached the victim's own confirmed address, naming the requester.
       expect(provider.deliveries).toHaveLength(1);
       expect(provider.deliveries[0].userId).toBe(victim);
-      expect(provider.deliveries[0].message.body).toContain(
+      expect(resolveText(provider.deliveries[0].message.body)).toContain(
         `Someone signing in with SAML 'Corp IdP' as "attacker-1" (Asserted Name, victim@example.com)`,
       );
       expect(provider.deliveries[0].message.action.url).toBe(

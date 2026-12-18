@@ -1,7 +1,8 @@
+import { z } from "zod";
+import { Versioned, migrationChain } from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
@@ -9,13 +10,11 @@ import {
   mergeAverage,
   mergeCounter,
   mergeMinMax,
-  z,
   type ConnectedClient,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-  migrationChain,
   type StrategyTemplate,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -282,28 +281,26 @@ export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
   });
 
   mergeResult(
-    existing: PingAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<PingResult>,
+    { existing, run }: { existing: PingAggregatedResult | undefined; run: HealthCheckRunForAggregation<PingResult> },
   ): PingAggregatedResult {
     const metadata = run.metadata;
 
     const avgPacketLoss = mergeAverage(
-      existing?.avgPacketLoss,
-      metadata?.packetLoss,
+      { existing: existing?.avgPacketLoss, value: metadata?.packetLoss },
     );
 
-    const avgLatency = mergeAverage(existing?.avgLatency, metadata?.avgLatency);
+    const avgLatency = mergeAverage({ existing: existing?.avgLatency, value: metadata?.avgLatency });
 
-    const maxLatency = mergeMinMax(existing?.maxLatency, metadata?.maxLatency);
+    const maxLatency = mergeMinMax({ existing: existing?.maxLatency, value: metadata?.maxLatency });
 
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({ existing: existing?.errorCount, increment: hasError });
 
     return { avgPacketLoss, avgLatency, maxLatency, errorCount };
   }
 
   protected async connect(
-    validatedConfig: PingConfig,
+    { config: validatedConfig }: { config: PingConfig },
   ): Promise<ConnectedClient<PingTransportClient>> {
     const client: PingTransportClient = {
       exec: async (request: PingRequest): Promise<PingResultType> => {
@@ -317,7 +314,7 @@ export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
 
     return {
       client,
-      close: () => {
+      close: async () => {
         // Ping is stateless, nothing to close
       },
     };

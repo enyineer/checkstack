@@ -29,12 +29,7 @@ const TRIGGER_SUBJECT_TARGET_SKIP =
   "A trigger cannot target this run's system: the trigger decides what the run is about. Pick systems, groups, environments or teams.";
 
 import { stableStringify } from "../entity/stable-stringify";
-import type {
-  OutcomeEntityState,
-  RegisteredOutcome,
-  StateOutcomeSpec,
-  TargetReader,
-} from "../outcomes/outcome-types";
+import type { OutcomeEntityState, RegisteredOutcome, StateOutcomeSpec, TargetReader } from "@checkstack/automation-backend-api";
 import {
   matchTargetMembership,
   resolveTarget,

@@ -1,9 +1,8 @@
+import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import {
-  createBackendPlugin,
-  coreServices,
   healthCheckStrategyExtensionPoint,
   healthCheckCollectorExtensionPoint,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { TlsHealthCheckStrategy } from "./strategy";
 import { pluginMetadata } from "./plugin-metadata";
 import { CertificateCollector } from "./certificate-collector";

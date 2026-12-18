@@ -5,6 +5,7 @@
  * procedure acted on, for every principal kind: the account owner, another
  * user, an admin (`users.manage` / `strategies.manage`), and a service.
  */
+import { fixtureRegistry } from "./test-strategies";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
 import { type AuthUser } from "@checkstack/backend-api";
@@ -134,7 +135,7 @@ describe("sessions & connected apps router", () => {
   const build = () =>
     createAuthRouter(
       {} as unknown as SafeDatabase<typeof schema>,
-      { getStrategies: () => [] },
+      fixtureRegistry({ strategies: [] }),
       async () => {},
       {} as never,
       { getAccessRules: () => [] },

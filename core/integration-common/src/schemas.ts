@@ -3,6 +3,7 @@ import {
   ResourceIdSchema,
   defineConfigRegistry,
   registryConfig,
+  pluginIconSchema,
 } from "@checkstack/common";
 
 // =============================================================================
@@ -39,11 +40,9 @@ export const IntegrationProviderInfoSchema = z.object({
   /** Description */
   description: z.string().optional(),
   /** Lucide icon name */
-  icon: z.string().optional(),
+  icon: pluginIconSchema.optional(),
   /** Owner plugin ID */
   ownerPluginId: z.string(),
-  /** Whether this provider has a connectionSchema (requires connection management) */
-  hasConnectionSchema: z.boolean().default(false),
   /** JSON Schema for connection config (for DynamicForm in connection management) */
   connectionSchema: z.record(z.string(), z.unknown()).optional(),
   /** Optional documentation to help users configure their endpoints */
@@ -182,9 +181,5 @@ export type ConnectionOptionOutput = z.infer<typeof ConnectionOptionSchema>;
 // Test Connection Schema
 // =============================================================================
 
-/** Result of testing a provider connection */
-export const TestConnectionResultSchema = z.object({
-  success: z.boolean(),
-  message: z.string().optional(),
-});
-export type TestConnectionResult = z.infer<typeof TestConnectionResultSchema>;
+// The result of testing a provider connection is the platform-wide
+// `connectionTestResultSchema` from `@checkstack/common`.

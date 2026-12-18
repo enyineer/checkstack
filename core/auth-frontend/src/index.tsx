@@ -1,4 +1,5 @@
 import { resolveUserOptions } from "./automation-options-resolvers";
+import { defineTourChapters } from "@checkstack/tips-common";
 import {
   ApiRef,
   accessApiRef,
@@ -373,8 +374,8 @@ export const authPlugin = createFrontendPlugin({
       },
     ],
   },
-  tour: { contribution: authTourContribution },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: authTourContribution }),
     // Every `field.resource(...)` field in every form renders this picker.
     ext.slot(FieldRendererSlot, {
       id: "field-renderer.resource",
@@ -399,13 +400,13 @@ export const authPlugin = createFrontendPlugin({
     // Account menu order: Settings 10, Help 40, About 50, Sign out 100.
     ext.slot(UserMenuItemsSlot, {
       id: "user-menu.settings",
-      metadata: { priority: 10 },
+      metadata: { order: 10 },
       component: SettingsMenuItem,
     }),
     ext.slot(UserMenuItemsSlot, {
       id: "user-menu.logout",
       // Sign out is the terminal action, so it is pinned last.
-      metadata: { priority: 100 },
+      metadata: { order: 100 },
       component: LogoutMenuItem,
     }),
     ext.headless({
@@ -415,7 +416,3 @@ export const authPlugin = createFrontendPlugin({
     }),
   ],
 });
-
-// Team page sections contributed by other plugins.
-export { TeamDetailSectionsSlot } from "./slots";
-export type { TeamDetailSectionContext } from "./slots";

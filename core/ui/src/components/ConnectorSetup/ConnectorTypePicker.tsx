@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { cn, focusRing } from "../../utils";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
-import { DynamicIcon, type IconName } from "../DynamicIcon";
+import { DynamicIcon, type PluginIcon } from "../DynamicIcon";
 import { nextRadioIndex, tabStopIndex } from "./connector-type-picker.logic";
 
 /** One connector type the picker offers. */
@@ -13,7 +13,7 @@ export interface ConnectorTypeOption {
   label: string;
   /** One line about what the type is. */
   description?: string;
-  icon?: IconName;
+  icon?: PluginIcon;
   /** A short state next to the name, e.g. "Configured" or "Enabled". */
   badge?: string;
   /** Cannot be picked (e.g. already set up and single-instance). */

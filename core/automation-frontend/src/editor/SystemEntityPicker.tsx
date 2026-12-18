@@ -4,6 +4,7 @@ import { AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER } from "@checkstack/automation
 import {
   Button,
   Input,
+  normalizeOptionsResult,
   ResourcePicker,
   useFormOptionsResolvers,
   useLocalResourceSource,
@@ -128,8 +129,14 @@ function useStateEntityItems(): EntityPickerItem[] {
   React.useEffect(() => {
     let cancelled = false;
     resolver({})
-      .then((options) => {
-        if (!cancelled) setItems(toEntityPickerItems({ options }));
+      .then((result) => {
+        if (!cancelled) {
+          setItems(
+            toEntityPickerItems({
+              options: normalizeOptionsResult({ result }).items,
+            }),
+          );
+        }
       })
       .catch(() => {
         if (!cancelled) setItems([]);

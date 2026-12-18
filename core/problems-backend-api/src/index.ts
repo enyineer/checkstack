@@ -1,0 +1,22 @@
+export {
+  problemKindExtensionPoint,
+  problemLinkTypeExtensionPoint,
+  problemMuteSourceExtensionPoint,
+  type ProblemKindExtensionPoint,
+  type ProblemKindHandle,
+  type ProblemKindRegisterInput,
+  type ProblemKindRegistration,
+  type ProblemLinkEvent,
+  type ProblemLinkHandle,
+  type ProblemLinkTypeExtensionPoint,
+  type ProblemLinkTypeRegisterInput,
+  type ProblemLinkTypeRegistration,
+  type ProblemMuteHandle,
+  type ProblemMuteSource,
+  type ProblemMuteSourceExtensionPoint,
+  type ProblemNotifyContext,
+  type ProblemReportInput,
+  type ProblemReportResult,
+  type ProblemSnapshot,
+} from "./extension-points";
+export { deferProblemKind, type DeferredProblemKindLimits } from "./deferred";

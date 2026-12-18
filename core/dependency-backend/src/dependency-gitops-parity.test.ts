@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
-import type { ReconcileContext } from "@checkstack/gitops-common";
+import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import {
   DEPENDENCY_CHANGED,
   DEPENDENCY_WARNINGS_CHANGED,
@@ -10,7 +10,7 @@ import {
   createMockLogger,
   createMockRpcContext,
 } from "@checkstack/test-utils-backend";
-import type { EntityHandle } from "@checkstack/automation-backend";
+import type { EntityHandle } from "@checkstack/automation-backend-api";
 import type { DependencyEdgeState } from "./dependency-entity";
 import { createRouter } from "./router";
 import { buildSystemDependenciesExtension } from "./dependency-gitops-kinds";
@@ -19,6 +19,7 @@ import {
   type DependencyLifecycleStore,
 } from "./services/dependency-lifecycle";
 import type { DependencyService } from "./services/dependency-service";
+import { withInTransactionFake } from "./services/in-transaction-fake";
 
 /**
  * Parity: a `System.dependencies` GitOps reconcile and the RPC router MUST
@@ -42,7 +43,8 @@ type Effect =
 function createFakeStore(): DependencyLifecycleStore &
   Pick<DependencyService, "getDependencies"> & { rows: Map<string, Dependency> } {
   const rows = new Map<string, Dependency>();
-  return {
+  const fake: Omit<DependencyLifecycleStore, "inTransaction"> &
+    Pick<DependencyService, "getDependencies"> & { rows: Map<string, Dependency> } = {
     rows,
     createDependency: async (input, id = crypto.randomUUID()) => {
       for (const row of rows.values()) {
@@ -93,12 +95,20 @@ function createFakeStore(): DependencyLifecycleStore &
     getDependencies: async ({ systemId }) =>
       [...rows.values()].filter((row) => row.sourceSystemId === systemId),
   };
+  return withInTransactionFake(fake) as unknown as typeof fake &
+    DependencyLifecycleStore;
 }
 
 function world() {
   const store = createFakeStore();
   const effects: Effect[] = [];
-  const broadcast = async <T,>(signal: { id: string }, payload: T) => {
+  const broadcast = async <T,>({
+    signal,
+    payload,
+  }: {
+    signal: { id: string };
+    payload: T;
+  }) => {
     effects.push({ kind: "signal", id: signal.id, payload });
   };
   const deleteObjectRelations = async ({

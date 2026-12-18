@@ -1,12 +1,12 @@
-import { describe, expect, it, beforeEach } from "bun:test";
+import { createSettingsService } from "@checkstack/backend-api/host";
 import {
-  type ConfigService,
-  createSettingsService,
   resolveActiveSandboxPolicy,
   resetSandboxPolicyProvider,
   FAIL_CLOSED_SANDBOX_PROFILE,
   resolveDefaultSandboxProfile,
-} from "@checkstack/backend-api";
+} from "@checkstack/backend-api/sandbox";
+import { describe, expect, it, beforeEach } from "bun:test";
+import { type ConfigService } from "@checkstack/backend-api";
 import {
   createSandboxPolicyService,
   registerScriptPackagesSandboxProvider,

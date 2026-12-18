@@ -45,10 +45,10 @@ interface HealthCheckStrategy<TConfig, TResult, TAggregatedResult> {
    * REQUIRED: Incrementally merge a new run into the aggregated result.
    * Called during real-time aggregation and retention processing.
    */
-  mergeResult(
-    existing: TAggregatedResult | undefined,
-    run: { status: string; latencyMs?: number; metadata?: TResult }
-  ): TAggregatedResult;
+  mergeResult(params: {
+    existing: TAggregatedResult | undefined;
+    run: { status: string; latencyMs?: number; metadata?: TResult };
+  }): TAggregatedResult;
 }
 ```
 
@@ -76,7 +76,7 @@ const httpCheckStrategy: HealthCheckStrategy<HttpConfig, HttpResult, HttpAggrega
     }),
   },
 
-  mergeResult(existing, run) {
+  mergeResult({ existing, run }) {
     const metadata = run.metadata;
     const code = String(metadata?.statusCode ?? 0);
     
@@ -85,8 +85,14 @@ const httpCheckStrategy: HealthCheckStrategy<HttpConfig, HttpResult, HttpAggrega
     statusCodes[code] = (statusCodes[code] ?? 0) + 1;
     
     // Merge averages and rates using utilities
-    const responseTime = mergeAverage(existing?._responseTime, run.latencyMs);
-    const errorRate = mergeRate(existing?._errorRate, run.status === "healthy");
+    const responseTime = mergeAverage({
+      existing: existing?._responseTime,
+      value: run.latencyMs,
+    });
+    const errorRate = mergeRate({
+      existing: existing?._errorRate,
+      success: run.status === "healthy",
+    });
 
     return {
       statusCodeDistribution: statusCodes,
@@ -101,6 +107,9 @@ const httpCheckStrategy: HealthCheckStrategy<HttpConfig, HttpResult, HttpAggrega
 };
 ```
 
+> [!NOTE]
+> The `merge*` helpers (`mergeAverage`, `mergeRate`, `mergeCounter`, `mergeMinMax`) and the state schemas come from `@checkstack/healthcheck-backend-api`. Each takes one object: `mergeAverage({ existing, value })`, `mergeRate({ existing, success })`, `mergeCounter({ existing, increment })`, `mergeMinMax({ existing, value })`. The state mergers used when buckets are combined take `{ a, b }` (for example `mergeAverageStates({ a, b })`), as do `field.mergeStates({ a, b })` and `aggregatedResult.mergeAggregatedStates({ a, b })`.
+
 ## Retention Job
 
 A daily background job manages the data lifecycle:
@@ -108,7 +117,7 @@ A daily background job manages the data lifecycle:
 ### Stage 1: Raw → Hourly
 
 1. Identifies raw runs older than `rawRetentionDays`
-2. For each run, calls `strategy.mergeResult(existing, run)` to incrementally aggregate
+2. For each run, calls `strategy.mergeResult({ existing, run })` to incrementally aggregate
 3. Upserts into `health_check_aggregates` with `bucketSize: 'hourly'`
 4. Deletes processed raw runs
 

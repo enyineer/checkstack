@@ -30,6 +30,7 @@
       "dependencyAlertType": "const",
       "dependencyCapabilities": "const",
       "dependencyContract": "const",
+      "dependencyHooks": "const",
       "dependencyResource": "const",
       "dependencyResourceTypes": "const",
       "dependencyRoutes": "const",

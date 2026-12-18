@@ -8,7 +8,8 @@ const checkRunPayloadSchema = z.object({
   status: HealthCheckStatusSchema,
   latencyMs: z.number().optional(),
   result: z.record(z.string(), z.unknown()).optional(),
-  timestamp: z.string(),
+  /** When the run completed: ISO-8601 UTC (`Date#toISOString()`), never a `Date`. */
+  timestamp: z.iso.datetime(),
   /**
    * Environment the run was executed for. null = the env-less slice (no
    * environment membership). Forwarded by the anomaly plugin so its inline
@@ -48,6 +49,8 @@ export const healthCheckHooks = {
    */
   assignmentChanged: defineHook({
     id: "healthcheck.assignment.changed",
+    version: 1,
+    description: "A health check to system assignment changed.",
     payload: z.object({ systemId: z.string(), configurationId: z.string() }),
   }),
 
@@ -57,6 +60,8 @@ export const healthCheckHooks = {
    */
   checkCompleted: defineHook({
     id: "healthcheck.check.completed",
+    version: 1,
+    description: "A health check run completed.",
     payload: checkRunPayloadSchema,
   }),
 
@@ -71,6 +76,8 @@ export const healthCheckHooks = {
    */
   checkFailed: defineHook({
     id: "healthcheck.check.failed",
+    version: 1,
+    description: "A health check run completed with a non-healthy status.",
     payload: checkRunPayloadSchema,
   }),
 } as const;

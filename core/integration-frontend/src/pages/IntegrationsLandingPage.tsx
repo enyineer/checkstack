@@ -19,9 +19,8 @@ import { ProviderCard } from "../components/ProviderCard";
  * point reached from the "Integrations" user-menu item; the per-provider
  * `ProviderConnectionsPage` lives at `/connections/:providerId`.
  *
- * Only providers that declare a `connectionSchema` (i.e. need site-wide
- * credentials) are actionable here; others are shown disabled so operators
- * understand why there's nothing to configure.
+ * Every provider declares a connection `config`, so every tile links to its
+ * connection management.
  */
 export const IntegrationsLandingPage = () => {
   const client = usePluginClient(IntegrationApi);
@@ -78,39 +77,24 @@ export const IntegrationsLandingPage = () => {
       <SettingsSection
         id="providers"
         title="Providers"
-        description="Integration providers installed on this instance. Open a configurable provider to manage its connections."
+        description="Integration providers installed on this instance. Open a provider to manage its connections."
       >
         <div className="grid gap-[var(--d-gap)] sm:grid-cols-2 lg:grid-cols-3">
-          {providers.map((provider) => {
-            const card = (
+          {providers.map((provider) => (
+            <Link
+              key={provider.qualifiedId}
+              className="group block h-full no-underline"
+              to={resolveRoute(integrationRoutes.routes.connections, {
+                providerId: provider.qualifiedId,
+              })}
+            >
               <ProviderCard
                 icon={provider.icon}
                 displayName={provider.displayName}
                 description={provider.description}
-                actionable={provider.hasConnectionSchema}
               />
-            );
-
-            if (!provider.hasConnectionSchema) {
-              return (
-                <div key={provider.qualifiedId} className="h-full">
-                  {card}
-                </div>
-              );
-            }
-
-            return (
-              <Link
-                key={provider.qualifiedId}
-                className="group block h-full no-underline"
-                to={resolveRoute(integrationRoutes.routes.connections, {
-                  providerId: provider.qualifiedId,
-                })}
-              >
-                {card}
-              </Link>
-            );
-          })}
+            </Link>
+          ))}
         </div>
       </SettingsSection>
     </SettingsPageLayout>

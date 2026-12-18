@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { catalogAccess, catalogResourceTypes } from "@checkstack/catalog-common";
 import { defineProblemKind } from "@checkstack/problems-common";
@@ -15,19 +16,20 @@ import { anomalyAccess } from "./access";
  * the anomaly feed itself is enforced. The gate id is the system id, so team
  * grants on the system apply.
  */
-export const metricAnomalyProblem = defineProblemKind(pluginMetadata, {
+export const metricAnomalyProblem = defineProblemKind({
+  plugin: pluginMetadata,
   localId: "metric-anomaly",
   label: "Metric anomaly",
   description: "A health-check metric left its normal range or drifts away from it.",
   icon: "Activity",
-  key: z.object({
+  key: new Versioned({ version: 1, schema: z.object({
     systemId: z.string(),
     environmentId: z.string().nullable(),
     configurationId: z.string(),
     fieldPath: z.string(),
     anomalyKind: z.enum(["spike", "drift"]),
-  }),
-  evidence: z.object({
+  }) }),
+  evidence: new Versioned({ version: 1, schema: z.object({
     systemName: z.string(),
     fieldPath: z.string(),
     anomalyKind: z.enum(["spike", "drift"]),
@@ -39,7 +41,7 @@ export const metricAnomalyProblem = defineProblemKind(pluginMetadata, {
     projectedChange: z.number().nullable(),
     /** When the detector first saw the deviation (ISO). */
     startedAt: z.string(),
-  }),
+  }) }),
   gate: {
     all: [
       { by: "rule", rule: anomalyAccess.feed.read },

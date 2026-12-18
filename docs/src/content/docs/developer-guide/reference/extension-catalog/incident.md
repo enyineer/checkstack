@@ -7,7 +7,7 @@ Slots and extension points owned by `@checkstack/incident-common`. This page is 
 
 ## Frontend slots
 
-### `plugin.incident.details`
+### `incident.details`
 
 Slot for extending incident detail views. Plugins can add additional content or actions to incident details.
 

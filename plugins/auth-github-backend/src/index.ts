@@ -1,11 +1,13 @@
 import {
   createBackendPlugin,
-  type AuthStrategy,
   migrationChain,
   secret,
 } from "@checkstack/backend-api";
-import { authStrategyExtensionPoint } from "@checkstack/auth-backend";
-import { defineForm, field } from "@checkstack/common";
+import {
+  authStrategyExtensionPoint,
+  type AuthStrategy,
+} from "@checkstack/auth-backend-api";
+import { defineForm, field, Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 import { githubSetupUrls, testGithubConfig } from "./test-config";
@@ -50,18 +52,47 @@ const githubConfigV2 = defineForm(
   },
 ).schema;
 
-const githubStrategy: AuthStrategy<z.infer<typeof githubConfigV2>> = {
+const githubMigrations = migrationChain<z.infer<typeof _githubConfigV1>>({
+  examples: [
+    _githubConfigV1.parse({
+      enabled: true,
+      clientId: "id",
+      clientSecret: "secret",
+    }),
+  ],
+}).step({
+  fromVersion: 1,
+  toVersion: 2,
+  description: "Remove 'enabled' field from config (moved to meta config)",
+  migrate: (oldConfig: z.infer<typeof _githubConfigV1>) => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { enabled, ...rest } = oldConfig;
+    return rest;
+  },
+});
+
+export const githubStrategy: AuthStrategy<z.infer<typeof githubConfigV2>> = {
+  // Persisted (config rows, `account.providerId`) and registered at GitHub as
+  // the callback URL `/api/auth/callback/github`: it never changes.
   id: "github",
-  displayName: "GitHub",
+  kind: "oauth",
+  label: "GitHub",
   description: "Sign in with GitHub",
   icon: "Github",
-  configVersion: 2,
-  configSchema: githubConfigV2,
-  requiresManualRegistration: false,
-  clientFlow: { type: "oauth" },
+  category: "social",
+  order: 10,
+  docsUrl: "/checkstack/user-guide/reference/authentication-strategies/",
+  keywords: ["oauth", "git", "social login"],
+  config: new Versioned({
+    version: 2,
+    schema: githubConfigV2,
+    migrations: githubMigrations,
+  }),
+  // better-auth ships a GitHub provider; the strategy config is its options.
+  oauth: { protocol: "social" },
   // Checks the format only: GitHub cannot verify an OAuth App without a sign-in.
   test: ({ config }) => Promise.resolve(testGithubConfig({ config })),
-  setupUrls: ({ baseUrl }) => githubSetupUrls({ baseUrl }),
+  setup: ({ baseUrl }) => ({ urls: githubSetupUrls({ baseUrl }) }),
   adminInstructions: `
 ## GitHub OAuth App Setup
 
@@ -71,24 +102,6 @@ const githubStrategy: AuthStrategy<z.infer<typeof githubConfigV2>> = {
 4. Set **Authorization callback URL** to the callback URL listed on this page
 5. Copy the **Client ID** and generate a **Client Secret**
 `.trim(),
-  migrations: migrationChain<z.infer<typeof _githubConfigV1>>({
-    examples: [
-      _githubConfigV1.parse({
-        enabled: true,
-        clientId: "id",
-        clientSecret: "secret",
-      }),
-    ],
-  }).step({
-    fromVersion: 1,
-    toVersion: 2,
-    description: "Remove 'enabled' field from config (moved to meta config)",
-    migrate: (oldConfig: z.infer<typeof _githubConfigV1>) => {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { enabled, ...rest } = oldConfig;
-      return rest;
-    },
-  }),
 };
 
 export default createBackendPlugin({

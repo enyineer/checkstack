@@ -9,7 +9,7 @@
  * boot-time validation (see `createTelemetrySourceRegistry`).
  */
 
-import type { TelemetrySourceExtensionPoint } from "../extension-points";
+import type { TelemetrySourceExtensionPoint } from "@checkstack/telemetry-backend-api";
 import { createLogToMetricSourceType } from "./log-to-metric";
 import { createLogToTraceSourceType } from "./log-to-trace";
 

@@ -9,7 +9,7 @@
  * Not wired into any production path; imported only by tests.
  */
 
-import type { PushTokenVerifier } from "@checkstack/telemetry-backend";
+import type { PushTokenVerifier } from "@checkstack/telemetry-backend-api";
 import type { SourceBinding } from "@checkstack/telemetry-common";
 
 export interface StubPushSource {

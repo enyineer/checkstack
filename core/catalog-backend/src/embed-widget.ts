@@ -5,7 +5,7 @@ import { CatalogApi } from "@checkstack/catalog-common";
 import {
   defineEmbedWidget,
   type WidgetExtensionPoint,
-} from "@checkstack/embed-backend";
+} from "@checkstack/embed-backend-api";
 
 /**
  * The catalog-owned "My systems" home widget.

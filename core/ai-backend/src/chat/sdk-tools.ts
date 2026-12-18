@@ -5,8 +5,8 @@ import type {
   AiFieldDiff,
   AiPreviewDetail,
 } from "@checkstack/ai-common";
-import type { RegisteredAiTool } from "../tool-registry";
-import type { ToolValidationIssue } from "../propose-apply/validation-error";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
+import type { ToolValidationIssue } from "@checkstack/ai-backend-api";
 import { decideToolDisposition } from "./permission-mode.logic";
 import { toModelSchema } from "./model-schema";
 import { toUntrustedModelOutput } from "../untrusted-data";

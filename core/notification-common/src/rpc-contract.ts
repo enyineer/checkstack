@@ -9,6 +9,7 @@ import {
   proc,
   ResourceIdSchema,
   registryConfig,
+  pluginIconSchema,
 } from "@checkstack/common";
 import {
   NotificationSchema,
@@ -95,6 +96,20 @@ const NotificationResourceSchema = z.object({
 });
 
 // Notification RPC Contract
+/**
+ * How a channel finds a person's contact, as the settings UI needs to know it.
+ * `custom` is the channel's own resolution (it supplies a settings form when it
+ * needs input, so the UI treats it like `user-config` when a user-config schema
+ * is present).
+ */
+const ContactResolutionTypeSchema = z.enum([
+  "auth-email",
+  "user-config",
+  "oauth-link",
+  "identity",
+  "custom",
+]);
+
 export const notificationContract = {
   // ==========================================================================
   // USER NOTIFICATION ENDPOINTS (userType: "user")
@@ -687,6 +702,84 @@ export const notificationContract = {
     )
     .output(z.object({ notifiedCount: z.number() })),
 
+  // Notify an explicit list of users (a page: the on-call people of a system).
+  // SECURITY: `userType: "service"`, the caller chooses the recipients and may
+  // mark the message `urgency: "page"`, which bypasses quiet hours and digests.
+  // Never expose it to end users.
+  notifyUsers: proc({
+    docs: {
+      summary: "Notify named users, optionally as a page (service only)",
+      description: "Sends one notification to each named user: an in-app entry plus every enabled external channel. With `urgency: \"page\"` the message is critical, bypasses quiet hours and digests and is delivered before the call returns, with the per-channel results.",
+      sideEffects: [
+        "Stores an in-app notification for each recipient and signals their open clients.",
+        "Delivers through each enabled external channel (chat, email, phone call).",
+      ],
+      notes: [
+        "Recipients are chosen by the trusted caller; follows, mutes and read access are not consulted. Unknown users are skipped.",
+        "`idempotencyKey` is required: a recipient who already received a notification with this key gets nothing again and is not returned.",
+      ],
+      idempotent: false,
+    },
+    operationType: "mutation",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        userIds: z.array(ResourceIdSchema).min(1).max(200).describe("Recipients."),
+        title: z.string().min(1).max(300),
+        body: z.string().max(20_000).describe("Notification body (supports markdown)"),
+        importance: z
+          .enum(["info", "warning", "critical"])
+          .optional()
+          .describe("Defaults to critical for a page, info otherwise. A page is always critical."),
+        urgency: z
+          .enum(["normal", "page"])
+          .default("normal")
+          .describe("`page` bypasses quiet hours, digests and critical-bypass settings and is delivered before the call returns."),
+        action: NotificationActionInput,
+        subjects: NotificationSubjectsInput,
+        fields: NotificationFieldsInput,
+        collapseKey: NotificationCollapseKeyInput,
+        idempotencyKey: z
+          .string()
+          .min(1)
+          .max(300)
+          .describe("Dedupe key per recipient (e.g. oncall.page:<pageId>:0:1)."),
+        acknowledge: z
+          .object({
+            actionId: z.string().min(1).max(100),
+            params: z.record(z.string(), z.unknown()),
+          })
+          .optional()
+          .describe("Acknowledge button / key press action, as in notifyFollowers."),
+        callFlowId: z
+          .string()
+          .min(1)
+          .max(100)
+          .optional()
+          .describe("Opaque call flow id the voice channel plays for this message."),
+      }),
+    )
+    .output(
+      z.object({
+        notified: z.array(
+          z.object({
+            userId: ResourceIdSchema,
+            notificationId: ResourceIdSchema,
+            deliveries: z.array(
+              z.object({
+                strategyQualifiedId: z.string().max(200),
+                strategyLabel: z.string().max(200),
+                success: z.boolean(),
+                error: z.string().max(2000).optional(),
+              }),
+            ),
+          }),
+        ),
+      }),
+    ),
+
   // Send an email to an ARBITRARY raw address that has NO auth account.
   // Unlike `sendTransactional` (which resolves recipients from auth accounts by
   // userId), this delivers straight to `to` via every enabled EMAIL strategy
@@ -821,18 +914,10 @@ export const notificationContract = {
         qualifiedId: ResourceIdSchema,
         displayName: z.string(),
         description: z.string().optional(),
-        icon: z.string().optional(),
+        icon: pluginIconSchema.optional(),
         ownerPluginId: ResourceIdSchema,
         contactResolution: z.object({
-          type: z.enum([
-            "auth-email",
-            "auth-provider",
-            "user-config",
-            "oauth-link",
-            "identity",
-            "custom",
-          ]),
-          provider: z.string().optional(),
+          type: ContactResolutionTypeSchema,
           field: z.string().optional(),
         }),
         requiresUserConfig: z.boolean(),
@@ -944,16 +1029,8 @@ export const notificationContract = {
         strategyId: ResourceIdSchema,
         displayName: z.string(),
         description: z.string().optional(),
-        icon: z.string().optional(),
-        contactResolution: z.object({
-          type: z.enum([
-            "auth-email",
-            "auth-provider",
-            "user-config",
-            "oauth-link",
-            "identity",
-          ]),
-        }),
+        icon: pluginIconSchema.optional(),
+        contactResolution: z.object({ type: ContactResolutionTypeSchema }),
         enabled: z.boolean(),
         isConfigured: z.boolean(),
         linkedAt: z.coerce.date().optional(),

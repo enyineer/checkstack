@@ -69,13 +69,13 @@ describe("TlsHealthCheckStrategy", () => {
     it("should return a connected client", async () => {
       const strategy = new TlsHealthCheckStrategy(createMockClient());
 
-      const connectedClient = await strategy.createClient({
+      const connectedClient = await strategy.createClient({ config: {
         host: "example.com",
         port: 443,
         timeout: 5000,
         minDaysUntilExpiry: 7,
         rejectUnauthorized: true,
-      });
+      } });
 
       expect(connectedClient.client).toBeDefined();
       expect(connectedClient.client.exec).toBeDefined();
@@ -87,13 +87,13 @@ describe("TlsHealthCheckStrategy", () => {
     it("surfaces measured connect + TLS handshake timings", async () => {
       const strategy = new TlsHealthCheckStrategy(createMockClient());
 
-      const connectedClient = await strategy.createClient({
+      const connectedClient = await strategy.createClient({ config: {
         host: "example.com",
         port: 443,
         timeout: 5000,
         minDaysUntilExpiry: 7,
         rejectUnauthorized: true,
-      });
+      } });
 
       expect(connectedClient.timings).toEqual({ connectMs: 3, tlsMs: 12 });
 
@@ -106,13 +106,13 @@ describe("TlsHealthCheckStrategy", () => {
       const mockClient = createMockClient();
       const strategy = new TlsHealthCheckStrategy(mockClient);
 
-      const connectedClient = await strategy.createClient({
+      const connectedClient = await strategy.createClient({ config: {
         host: "rendered.example.com",
         port: 443,
         timeout: 5000,
         minDaysUntilExpiry: 7,
         rejectUnauthorized: true,
-      });
+      } });
 
       expect(mockClient.connect).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -131,13 +131,13 @@ describe("TlsHealthCheckStrategy", () => {
       const strategy = new TlsHealthCheckStrategy(mockClient);
 
       await expect(
-        strategy.createClient({
+        strategy.createClient({ config: {
           host: "",
           port: 443,
           timeout: 5000,
           minDaysUntilExpiry: 7,
           rejectUnauthorized: true,
-        }),
+        } }),
       ).rejects.toThrow("Rendered host is empty");
 
       expect(mockClient.connect).not.toHaveBeenCalled();
@@ -148,13 +148,13 @@ describe("TlsHealthCheckStrategy", () => {
       const strategy = new TlsHealthCheckStrategy(mockClient);
 
       await expect(
-        strategy.createClient({
+        strategy.createClient({ config: {
           host: "   ",
           port: 443,
           timeout: 5000,
           minDaysUntilExpiry: 7,
           rejectUnauthorized: true,
-        }),
+        } }),
       ).rejects.toThrow("Rendered host is empty");
 
       expect(mockClient.connect).not.toHaveBeenCalled();
@@ -164,14 +164,14 @@ describe("TlsHealthCheckStrategy", () => {
       const mockClient = createMockClient();
       const strategy = new TlsHealthCheckStrategy(mockClient);
 
-      const connectedClient = await strategy.createClient({
+      const connectedClient = await strategy.createClient({ config: {
         host: "rendered.example.com",
         port: 443,
         timeout: 5000,
         minDaysUntilExpiry: 7,
         rejectUnauthorized: true,
         servername: "",
-      });
+      } });
 
       expect(mockClient.connect).toHaveBeenCalledWith(
         expect.objectContaining({ servername: "rendered.example.com" }),
@@ -186,13 +186,13 @@ describe("TlsHealthCheckStrategy", () => {
       );
 
       await expect(
-        strategy.createClient({
+        strategy.createClient({ config: {
           host: "example.com",
           port: 443,
           timeout: 5000,
           minDaysUntilExpiry: 7,
           rejectUnauthorized: true,
-        }),
+        } }),
       ).rejects.toThrow("Connection refused");
     });
   });
@@ -201,13 +201,13 @@ describe("TlsHealthCheckStrategy", () => {
     it("should return valid certificate info", async () => {
       const strategy = new TlsHealthCheckStrategy(createMockClient());
 
-      const connectedClient = await strategy.createClient({
+      const connectedClient = await strategy.createClient({ config: {
         host: "example.com",
         port: 443,
         timeout: 5000,
         minDaysUntilExpiry: 7,
         rejectUnauthorized: true,
-      });
+      } });
 
       const result = await connectedClient.client.exec({ action: "inspect" });
 
@@ -223,13 +223,13 @@ describe("TlsHealthCheckStrategy", () => {
         createMockClient({ authorized: false }),
       );
 
-      const connectedClient = await strategy.createClient({
+      const connectedClient = await strategy.createClient({ config: {
         host: "example.com",
         port: 443,
         timeout: 5000,
         minDaysUntilExpiry: 7,
         rejectUnauthorized: false, // Don't reject to allow connection
-      });
+      } });
 
       const result = await connectedClient.client.exec({ action: "inspect" });
 
@@ -249,13 +249,13 @@ describe("TlsHealthCheckStrategy", () => {
         createMockClient({ cert: selfSignedCert, authorized: false }),
       );
 
-      const connectedClient = await strategy.createClient({
+      const connectedClient = await strategy.createClient({ config: {
         host: "localhost",
         port: 443,
         timeout: 5000,
         minDaysUntilExpiry: 0,
         rejectUnauthorized: false,
-      });
+      } });
 
       const result = await connectedClient.client.exec({ action: "inspect" });
 
@@ -305,8 +305,8 @@ describe("TlsHealthCheckStrategy", () => {
         },
       ];
 
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({ existing: undefined, run: runs[0] });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.avgDaysUntilExpiry.avg).toBe(25);
       expect(aggregated.minDaysUntilExpiry.min).toBe(20);
@@ -354,8 +354,8 @@ describe("TlsHealthCheckStrategy", () => {
         },
       ];
 
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({ existing: undefined, run: runs[0] });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.invalidCount.count).toBe(2);
       expect(aggregated.errorCount.count).toBe(1);

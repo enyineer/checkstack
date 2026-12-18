@@ -19,16 +19,14 @@ const stream = { name: "node-metrics", environmentId: "prod" };
 
 function harness({ systemIds = ["sys-1"] }: { systemIds?: string[] } = {}) {
   const sent: Array<NonNullable<ReturnType<typeof buildScrapeFailingDispatch>>> = [];
-  const sim = createInMemoryProblems(metricScrapeFailingProblem, {
-    notify: async (context) => {
+  const sim = createInMemoryProblems({ kind: metricScrapeFailingProblem, notify: async (context) => {
       const dispatch = buildScrapeFailingDispatch({
         context,
         systemIds,
         streamName: stream.name,
       });
       if (dispatch) sent.push(dispatch);
-    },
-  });
+    } });
   const health = (event: Partial<ScrapeHealthEvent>) =>
     sim.handle.report(
       scrapeProblemReport({

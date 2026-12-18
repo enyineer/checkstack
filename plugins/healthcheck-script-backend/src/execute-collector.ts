@@ -1,9 +1,17 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
-  z,
   configString,
   withConfigMeta,
+  MAX_SCRIPT_CHARS,
+  MAX_PATH_CHARS,
+  MAX_KEY_CHARS,
+  MAX_VALUE_CHARS,
+  maxEntries,
+  migrationChain,
+} from "@checkstack/backend-api";
+import {
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -14,15 +22,9 @@ import {
   aggregatedRate,
   type InferAggregatedResult,
   type CollectorRunContext,
-  MAX_SCRIPT_CHARS,
-  MAX_PATH_CHARS,
-  MAX_KEY_CHARS,
-  MAX_VALUE_CHARS,
-  maxEntries,
-  migrationChain,
   quoteInstanceValue,
   firstScriptLine,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -189,8 +191,11 @@ const executeConfigSchemaV2 = z.object({
       "Extra environment variables for the script. Added on top of the few safe variables every script gets (PATH, HOME, ...); the rest of the server's environment is not passed on.",
     )
     .meta({ title: "Environment variables" }),
-  secretEnv: withConfigMeta(maxEntries({ schema: secretEnvMappingSchema }), {
-    "x-secret-env": true,
+  secretEnv: withConfigMeta({
+    schema: maxEntries({ schema: secretEnvMappingSchema }),
+    meta: {
+      "x-secret-env": true,
+    },
   })
     .optional()
     .describe(
@@ -508,17 +513,15 @@ export class ExecuteCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: ExecuteAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<ExecuteResult>,
+    { existing, run }: { existing: ExecuteAggregatedResult | undefined; run: HealthCheckRunForAggregation<ExecuteResult> },
   ): ExecuteAggregatedResult {
     const metadata = run.metadata;
 
     return {
       avgExecutionTimeMs: mergeAverage(
-        existing?.avgExecutionTimeMs,
-        metadata?.executionTimeMs,
+        { existing: existing?.avgExecutionTimeMs, value: metadata?.executionTimeMs },
       ),
-      successRate: mergeRate(existing?.successRate, metadata?.success),
+      successRate: mergeRate({ existing: existing?.successRate, success: metadata?.success }),
     };
   }
 }

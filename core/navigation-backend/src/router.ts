@@ -1,8 +1,8 @@
+import { type ResourceResolverRegistry } from "@checkstack/backend-api/host";
 import { ORPCError } from "@orpc/server";
 import {
   type Logger,
   type RealUser,
-  type ResourceResolverRegistry,
   type RpcContext,
   implementContract,
 } from "@checkstack/backend-api";

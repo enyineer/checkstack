@@ -8,14 +8,7 @@ import {
   connectionStoreRef,
   integrationProviderExtensionPoint,
 } from "@checkstack/integration-backend";
-import {
-  automationActionExtensionPoint,
-  automationArtifactTypeExtensionPoint,
-  automationTemplateExtensionPoint,
-  automationTriggerConfigsRef,
-  automationTriggerExtensionPoint,
-  entityExtensionPoint,
-} from "@checkstack/automation-backend";
+import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint, automationTemplateExtensionPoint, automationTriggerConfigsRef, automationTriggerExtensionPoint, entityExtensionPoint } from "@checkstack/automation-backend-api";
 import { pluginMetadata, jiraCapabilities, jiraAccess } from "@checkstack/integration-jira-common";
 import { jiraProvider } from "./provider";
 import {

@@ -78,6 +78,7 @@ export const incidentContract = {
   listIncidents: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "incident.list",
       description:
         "List incidents, optionally filtered by status, system or a title search (query), newest first, one page at a time (limit up to 100, default 20; offset to page on; total is the full match count). Use this to see what is currently open or to find an incident id.",
@@ -146,6 +147,7 @@ export const incidentContract = {
   getIncident: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "incident.get",
       description:
         "Get one incident with its full timeline of updates and its links. Pass the incident id or its reference such as INC-208; find either with {{tool:incident.list}}, whose query also matches references.",
@@ -184,6 +186,7 @@ export const incidentContract = {
   getIncidentsForSystem: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the active incidents affecting one system. Get the system id from {{tool:catalog.listSystems}}; use {{tool:incident.get}} for an incident's full timeline.",
     },
@@ -207,6 +210,7 @@ export const incidentContract = {
   getBulkIncidentsForSystems: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the active incidents for several systems in one call, keyed by system id. Get the system ids from {{tool:catalog.listSystems}}.",
     },
@@ -248,6 +252,7 @@ export const incidentContract = {
   getBulkIncidentUpdates: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the update timelines of several incidents in one call, keyed by incident id. Find the incident ids with {{tool:incident.list}}; internal updates appear only to callers allowed to see internal incident updates.",
     },
@@ -278,7 +283,7 @@ export const incidentContract = {
         "Creates the incident (with its optional initial message) and writes an owning-team grant for the creator's team.",
         "Fires the incident created trigger for automations.",
         "Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients.",
-        "Emits the `incident.lifecycle.changed` hook, which SLO downtime tracking consumes.",
+        "Emits the `incident.incident.created` hook and the generic `core.resource.created` hook, which SLO downtime tracking consumes.",
         "Notifies everyone who follows the incident, an affected system, one of their groups or all incidents, with the title, severity and initial message.",
       ],
       notes: [
@@ -318,7 +323,7 @@ export const incidentContract = {
       sideEffects: [
         "Fires the incident updated trigger when state changed (the resolved trigger when it moves to resolved).",
         "Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients.",
-        "Emits the `incident.lifecycle.changed` hook, which SLO downtime tracking consumes.",
+        "Emits the `incident.incident.updated` hook (`incident.incident.resolved` when it moves to resolved) and the generic `core.resource.updated` hook, which SLO downtime tracking consumes.",
         "Notifies followers of the incident and its affected systems that the incident was updated.",
       ],
       notes: [

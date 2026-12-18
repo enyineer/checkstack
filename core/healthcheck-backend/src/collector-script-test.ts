@@ -15,12 +15,8 @@
  * so a faithful replay cannot be reconstructed. Auto-seed is the only
  * context source (see the feature plan, open item g).
  */
-import {
-  defaultEsmScriptRunner,
-  defaultShellScriptRunner,
-  type EsmScriptRunner,
-  type ShellScriptRunner,
-} from "@checkstack/backend-api";
+
+import { defaultEsmScriptRunner, defaultShellScriptRunner, type EsmScriptRunner, type ShellScriptRunner } from "@checkstack/backend-api/sandbox";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   buildTestSecretEnv,

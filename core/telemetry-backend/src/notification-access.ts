@@ -2,7 +2,7 @@ import {
   createResourceGatedAccessResolver,
   type NotificationResourceAccessResolver,
   type ResourceGatedAuthClient,
-} from "@checkstack/backend-api";
+} from "@checkstack/notification-backend-api";
 import {
   telemetrySourceResource,
   telemetrySourceTarget,

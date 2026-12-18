@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Glob } from "bun";
-import { RESERVED_MOUNTS } from "../core/common/src/ia.ts";
+import { RESERVED_MOUNT_NOUNS } from "../core/common/src/ia.ts";
 import {
   findHardCodedPaths,
   isScannedFile,
@@ -10,7 +10,7 @@ import {
 } from "./hard-coded-app-paths.logic.ts";
 
 const ROOT = path.resolve(import.meta.dir, "..");
-const MOUNTS = Object.keys(RESERVED_MOUNTS);
+const MOUNTS = [...RESERVED_MOUNT_NOUNS];
 
 describe("findHardCodedPaths", () => {
   const scan = (source: string) =>

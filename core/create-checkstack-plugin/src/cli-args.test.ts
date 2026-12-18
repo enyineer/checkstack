@@ -23,6 +23,26 @@ describe("parseCliArgs", () => {
     expect(parseCliArgs({ argv: ["w"] }).withBackendApi).toBe(false);
   });
 
+  it("--family starts from a plugin family and excludes the layout flags", () => {
+    expect(parseCliArgs({ argv: ["w"] }).family).toBeUndefined();
+    const args = parseCliArgs({ argv: ["w", "--family", "storage-backend"] });
+    expect(args.family).toBe("storage-backend");
+    expect(args.layout).toBe("single");
+    expect(() =>
+      parseCliArgs({ argv: ["w", "--family", "storage-backend", "--packages"] }),
+    ).toThrow("decides the packages itself");
+    expect(() =>
+      parseCliArgs({ argv: ["w", "--family", "storage-backend", "--with-backend-api"] }),
+    ).toThrow("decides the packages itself");
+  });
+
+  it("--family rejects an unknown or missing family and lists the valid ones", () => {
+    expect(() => parseCliArgs({ argv: ["w", "--family", "lambda"] })).toThrow(
+      "healthcheck-strategy",
+    );
+    expect(() => parseCliArgs({ argv: ["w", "--family"] })).toThrow("--family");
+  });
+
   it("captures the positional target dir", () => {
     expect(parseCliArgs({ argv: ["my-widget"] }).targetDir).toBe("my-widget");
   });

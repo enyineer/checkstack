@@ -1,15 +1,12 @@
 import React, { useEffect } from "react";
-import { Link, Navigate, useLocation } from "react-router";
+import { Navigate, useLocation } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { SettingsPageContext } from "@checkstack/frontend-api";
 import { AUTH_RETURN_TO_PARAM, authRoutes } from "@checkstack/auth-common";
-import { aboutRoutes } from "@checkstack/about-common";
 import {
   AccessDenied,
   EmptyState,
   LoadingSpinner,
-  cn,
-  focusRing,
   usePerformance,
 } from "@checkstack/ui";
 import {
@@ -21,7 +18,6 @@ import {
   resolveSettingsLocation,
 } from "../settings-route.logic";
 import { useSettingsModel } from "../useSettingsModel";
-import { SettingsNav } from "./SettingsNav";
 import { SettingsSearch } from "./SettingsSearch";
 
 /** Outline a deep-linked field for this long. */
@@ -79,11 +75,12 @@ function useScrollToTarget({
 }
 
 /**
- * The settings area: a left column with "Search settings" and the section
- * nav (Personal / Organization / Platform with their audience), and the page
- * on the right. Every registered settings page is gated here by its
- * descriptor's section gates, so a page the caller cannot see renders the
- * standard access-denied state (never a blank page).
+ * The settings area's page host. The settings nav is NOT here: under
+ * `/settings` it replaces the app sidebar (`SettingsSidebar`, a sidebar
+ * mode), so the page gets the whole column. Every registered settings page is
+ * gated here by its descriptor's section gates, so a page the caller cannot
+ * see renders the standard access-denied state (never a blank page). A phone
+ * gets "Search settings" at the top of the body.
  */
 export function SettingsShell({
   children,
@@ -165,25 +162,13 @@ export function SettingsShell({
     }
   }
 
-  const activePageId = parseSettingsPath(pathname).pageId;
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6 md:flex-row">
-      <aside
-        aria-label="Settings"
-        className="flex shrink-0 flex-col gap-4 md:w-56"
-      >
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      {/* The page list lives in the sidebar (settings mode); on a phone the
+          sidebar is the drawer, so the search sits at the top of the body. */}
+      <div className="md:hidden">
         <SettingsSearch pages={model.visiblePages} />
-        <SettingsNav pages={model.visiblePages} activePageId={activePageId} />
-        <Link
-          to={resolveRoute(aboutRoutes.routes.page)}
-          className={cn(
-            "hidden px-2 text-sm text-link hover:underline md:block",
-            focusRing,
-          )}
-        >
-          About Checkstack
-        </Link>
-      </aside>
+      </div>
       <div className="min-w-0 flex-1 [&_[data-settings-highlight]]:rounded [&_[data-settings-highlight]]:outline [&_[data-settings-highlight]]:outline-2 [&_[data-settings-highlight]]:outline-offset-2 [&_[data-settings-highlight]]:outline-link">
         {body}
       </div>

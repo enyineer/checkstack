@@ -1,23 +1,25 @@
+import { z } from "zod";
 import * as dns from "node:dns/promises";
+import {
+  Versioned,
+  configString,
+  MAX_HOSTNAME_CHARS,
+  migrationChain,
+} from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedCounter,
   aggregatedAverage,
   mergeAverage,
   mergeCounter,
-  z,
-  configString,
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-  MAX_HOSTNAME_CHARS,
-  migrationChain,
   type StrategyTemplate,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -283,32 +285,43 @@ export class DnsHealthCheckStrategy extends HealthCheckStrategyBase<
     fields: dnsAggregatedFields,
   });
 
-  mergeResult(
-    existing: DnsAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<DnsResult>,
-  ): DnsAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: {
+    existing: DnsAggregatedResult | undefined;
+    run: HealthCheckRunForAggregation<DnsResult>;
+  }): DnsAggregatedResult {
     const metadata = run.metadata;
 
     // Merge resolution time average
-    const avgResolutionTime = mergeAverage(
-      existing?.avgResolutionTime,
-      metadata?.resolutionTimeMs,
-    );
+    const avgResolutionTime = mergeAverage({
+      existing: existing?.avgResolutionTime,
+      value: metadata?.resolutionTimeMs,
+    });
 
     // Merge failure count
     const isFailure = metadata?.recordCount === 0;
-    const failureCount = mergeCounter(existing?.failureCount, isFailure);
+    const failureCount = mergeCounter({
+      existing: existing?.failureCount,
+      increment: isFailure,
+    });
 
     // Merge error count
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({
+      existing: existing?.errorCount,
+      increment: hasError,
+    });
 
     return { avgResolutionTime, failureCount, errorCount };
   }
 
-  protected async connect(
-    validatedConfig: DnsConfig,
-  ): Promise<ConnectedClient<DnsTransportClient>> {
+  protected async connect({
+    config: validatedConfig,
+  }: {
+    config: DnsConfig;
+  }): Promise<ConnectedClient<DnsTransportClient>> {
     const resolver = this.resolverFactory();
 
     if (validatedConfig.nameserver) {
@@ -362,7 +375,7 @@ export class DnsHealthCheckStrategy extends HealthCheckStrategyBase<
     return {
       client,
       timings,
-      close: () => {
+      close: async () => {
         // DNS resolver is stateless, nothing to close
       },
     };

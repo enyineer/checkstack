@@ -1,3 +1,4 @@
+import { hostServices, type HostEventBus } from "@checkstack/backend-api/host";
 import { afterAll, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -6,7 +7,14 @@ import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
 import { proc } from "@checkstack/common";
-import { coreServices, implementContract, type AuthService, type AuthUser, type EventBus, type RpcContext } from "@checkstack/backend-api";
+import {
+  coreServices,
+  implementContract,
+  type AuthService,
+  type AuthUser,
+  type EventBus,
+  type RpcContext,
+} from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { ServiceRegistry } from "../services/service-registry";
 import { createApiRouteHandler, registerApiRoute } from "./api-router";
@@ -122,7 +130,7 @@ function buildCallerRouter() {
 // A typed no-op event bus: these handlers never emit, so the bus only needs to
 // exist (the dispatcher requires it non-null). No fakes are needed for the path
 // under test.
-const noopEventBus: EventBus = {
+const noopEventBus: HostEventBus = {
   subscribe: async () => async () => {},
   emit: async () => {},
   emitLocal: async () => {},
@@ -181,11 +189,9 @@ function buildRegistry(): ServiceRegistry {
   registry.register(coreServices.logger, stub.logger);
   registry.register(coreServices.database, stub.db);
   registry.register(coreServices.fetch, stub.fetch);
-  registry.register(coreServices.healthCheckRegistry, stub.healthCheckRegistry);
-  registry.register(coreServices.collectorRegistry, stub.collectorRegistry);
   registry.register(coreServices.queueManager, stub.queueManager);
   registry.register(coreServices.cacheManager, stub.cacheManager);
-  registry.register(coreServices.eventBus, noopEventBus);
+  registry.register(hostServices.eventBus, noopEventBus);
   registry.register(coreServices.auth, realAuth);
   return registry;
 }

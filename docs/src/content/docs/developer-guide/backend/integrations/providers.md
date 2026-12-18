@@ -127,7 +127,7 @@ Register it from `init` through `integrationProviderExtensionPoint`, next to the
 // src/index.ts
 import { createBackendPlugin } from "@checkstack/backend-api";
 import { integrationProviderExtensionPoint } from "@checkstack/integration-backend";
-import { automationActionExtensionPoint } from "@checkstack/automation-backend";
+import { automationActionExtensionPoint } from "@checkstack/automation-backend-api";
 import { pluginMetadata } from "@checkstack/integration-myservice-common";
 import { myServiceProvider } from "./provider";
 import { createMyServiceActions } from "./automations";
@@ -253,7 +253,7 @@ async getConnectionOptions(
 An action opts into the connection picker by setting `connectionProviderId` to the provider's qualified id:
 
 ```ts
-import { defineAction } from "@checkstack/automation-backend";
+import { defineAction } from "@checkstack/automation-backend-api";
 import { Versioned } from "@checkstack/backend-api";
 import { pluginMetadata } from "@checkstack/integration-myservice-common";
 

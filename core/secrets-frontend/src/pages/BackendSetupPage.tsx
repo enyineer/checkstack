@@ -39,7 +39,6 @@ import {
   backendEditorSeed,
   backendSaveBar,
   backendSetupDirty,
-  backendTestResult,
   backendTypeOptions,
   shouldSendConfig,
   switchIssues,
@@ -192,7 +191,6 @@ const BackendSetupForm: React.FC<{
 
   const testMutation = client.testBackend.useGatedMutation();
   const onTest = async (): Promise<ConnectionTestResult> => {
-    const startedAt = performance.now();
     let draft: Record<string, unknown> | undefined;
     if (seed.schema) {
       const prepared = prepareConfigSubmit({
@@ -208,13 +206,9 @@ const BackendSetupForm: React.FC<{
     }
     let outcome: ConnectionTestResult;
     try {
-      const result = await testMutation.mutateAsync({
+      outcome = await testMutation.mutateAsync({
         backend: typeId,
         ...(draft ? { config: draft } : {}),
-      });
-      outcome = backendTestResult({
-        result,
-        durationMs: Math.round(performance.now() - startedAt),
       });
     } catch (error) {
       const { fieldErrors: mapped, message } = configSaveErrors({

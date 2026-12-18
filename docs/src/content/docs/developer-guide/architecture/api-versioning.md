@@ -121,8 +121,8 @@ export const FooApiV2 = createClientDefinition(fooContractV2, pluginMetadata, {
 env.registerInit({
   deps: { rpc: coreServices.rpc },
   init: async ({ rpc }) => {
-    rpc.registerRouter(createFooRouter(), fooContract, { version: 1 });
-    rpc.registerRouter(createFooRouterV2(), fooContractV2, { version: 2 });
+    rpc.registerRouter({ router: createFooRouter(), contract: fooContract, version: 1 });
+    rpc.registerRouter({ router: createFooRouterV2(), contract: fooContractV2, version: 2 });
   },
 });
 ```
@@ -162,3 +162,23 @@ bun run check:api-stability -- --base origin/main
 ## Changesets after 1.0
 
 A breaking change to a package that is not a versioned contract is a **major** bump of that package, with a `BREAKING CHANGES:` list in the changeset. See `.claude/rules/changesets.md` in the repository for the exact format.
+
+## The plugin API report and `checkstack.apiVersion`
+
+Contracts that are not RPC (slots, extension points, `define*` helpers, schemas, `*-common` exports) are guarded by a declaration-level API report. `bun run generate:api-report` writes `api-report/<package>.api.md`: one normalized declaration per exported name of `@checkstack/frontend-api`, `@checkstack/backend-api`, `@checkstack/common`, `@checkstack/ui` and every `*-common` and `*-backend-api` package (interfaces and type aliases as written, function signatures with their inferred return type, the type of every const, class members without bodies). The export snapshots record names; the report records the shape, so a changed slot context or a new required option shows up in the diff.
+
+```bash
+bun run generate:api-report        # write the reports
+bun run generate:api-report:check  # fail when a committed report is stale (CI)
+bun run check:api-report           # compare the sources against the reports on origin/main
+```
+
+The base compare reads the reports committed at the base ref and compares them with the reports generated from the current sources, so a pull request cannot hide a break by editing a report. A removed entry point, a removed export or a changed declaration is a finding; a new export is not. A changed declaration can still be additive (a new optional field): a maintainer reviews each one.
+
+> [!NOTE]
+> The base compare is advisory until 1.0 is tagged: it prints the findings and exits 0. To enforce it, pass `--enforce` (or set `API_REPORT_ENFORCE=1`) in the `Plugin API base compare` step of `.github/workflows/pr-checks.yml`. From then on a removed or changed plugin-facing export fails the pull request.
+
+A plugin states which plugin API generation it was built against with `"checkstack": { "apiVersion": 1 }` in its `package.json`. The host serves version 1 for the whole 1.x line (within a major the surface is additive only) and refuses to install a plugin that declares a newer one, with the version in the message. `checkstack.engines` stays the release-range check; `apiVersion` is the explicit statement of the surface generation. `checkstack-scripts doctor` flags a third-party package that omits it, a malformed value and an unknown field in the `checkstack` block.
+
+The extension ids that plugin code carries are also snapshotted: slot ids, field kinds, options resolvers, message keys and the `x-*` hint names of `ConfigMeta` (`scripts/fixtures/frontend-contract-ids.json`). Removing or renaming one fails `bun run test`.
+

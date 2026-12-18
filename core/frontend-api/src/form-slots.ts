@@ -1,5 +1,5 @@
 import type React from "react";
-import type { FieldKind, OptionsResolverRef } from "@checkstack/common";
+import type { FieldKind, OptionsResolverRef, Text } from "@checkstack/common";
 
 import type { RpcApi } from "./core-apis";
 import { createSlot } from "./slots";
@@ -57,10 +57,12 @@ export interface FieldRendererMetadata {
   /** The kind id the renderer draws (a `FieldKind` id). */
   kind: string;
   /**
-   * Higher wins when several renderers claim the same kind (default 0). A
-   * plugin can override a built-in kind this way.
+   * OVERRIDE strength, not a position: the renderer with the HIGHER
+   * `precedence` wins when several claim the same kind (default 0). A plugin
+   * overrides a built-in kind by declaring a higher one. On a tie the slot's
+   * deterministic order decides (`order`, plugin id, extension id).
    */
-  rank?: number;
+  precedence?: number;
 }
 
 /**
@@ -73,7 +75,7 @@ export interface FieldRendererMetadata {
 export const FieldRendererSlot = createSlot<
   FieldRendererProps<unknown>,
   FieldRendererMetadata
->("forms.field-renderer");
+>("core.forms.field-renderer");
 
 /**
  * Declare a renderer for one field kind. The component's `value` is typed from
@@ -90,18 +92,21 @@ export const FieldRendererSlot = createSlot<
  */
 export function defineFieldRenderer<T>({
   kind,
-  rank,
+  precedence,
   component,
 }: {
   kind: FieldKind<T>;
-  rank?: number;
+  precedence?: number;
   component: React.ComponentType<FieldRendererProps<T>>;
 }): {
   metadata: FieldRendererMetadata;
   component: React.ComponentType<FieldRendererProps<unknown>>;
 } {
   return {
-    metadata: { kind: kind.id, ...(rank === undefined ? {} : { rank }) },
+    metadata: {
+      kind: kind.id,
+      ...(precedence === undefined ? {} : { precedence }),
+    },
     // Erased at the registry boundary: the slot holds renderers of every kind,
     // and a form mounts a renderer only for a field of the renderer's own kind.
     component: component as React.ComponentType<FieldRendererProps<unknown>>,
@@ -109,8 +114,8 @@ export function defineFieldRenderer<T>({
 }
 
 /**
- * Pick the renderer for a kind among the contributions: the highest rank, the
- * earliest registered on a tie. `undefined` when none claims the kind.
+ * Pick the renderer for a kind among the contributions: the highest
+ * `precedence`, the first in the slot's deterministic order on a tie. `undefined` when none claims the kind.
  */
 export function selectFieldRenderer<E extends { metadata?: FieldRendererMetadata }>({
   extensions,
@@ -120,13 +125,13 @@ export function selectFieldRenderer<E extends { metadata?: FieldRendererMetadata
   kind: string;
 }): E | undefined {
   let best: E | undefined;
-  let bestRank = Number.NEGATIVE_INFINITY;
+  let bestPrecedence = Number.NEGATIVE_INFINITY;
   for (const extension of extensions) {
     if (extension.metadata?.kind !== kind) continue;
-    const rank = extension.metadata.rank ?? 0;
-    if (rank > bestRank) {
+    const precedence = extension.metadata.precedence ?? 0;
+    if (precedence > bestPrecedence) {
       best = extension;
-      bestRank = rank;
+      bestPrecedence = precedence;
     }
   }
   return best;
@@ -139,8 +144,8 @@ export function selectFieldRenderer<E extends { metadata?: FieldRendererMetadata
 /** One option of a contributed options list. */
 export interface ContributedOption {
   value: string;
-  label: string;
-  description?: string;
+  label: Text;
+  description?: Text;
 }
 
 /** What a contributed options resolver receives. */
@@ -151,13 +156,38 @@ export interface OptionsResolverArgs {
   hostValues: Readonly<Record<string, unknown>>;
   /** The RPC api; scope it with `rpcApi.forPlugin(MyApi)` (calls run as the signed-in user). */
   rpcApi: RpcApi;
+  /**
+   * What the user typed into the picker. A resolver over a large set (secrets,
+   * streams) filters by it server-side; a resolver over a small fixed set may
+   * ignore it and return everything.
+   */
+  query?: string;
+  /** Opaque cursor of the page to return, as given by the previous page's `nextCursor`. */
+  cursor?: string;
+  /** Page size the picker wants; a resolver may return fewer (default: its own). */
+  limit?: number;
+  /** Aborted when the picker no longer needs the result (the user kept typing). */
+  signal?: AbortSignal;
+}
+
+/** One page of options. */
+export interface OptionsPage {
+  items: ContributedOption[];
+  /** Present when more options exist: pass it back as `cursor`. */
+  nextCursor?: string;
+  /**
+   * Set when the list is cut at `limit` but the resolver cannot page (it
+   * filters by `query` only): the picker then searches on the server as the
+   * user types instead of filtering the first page locally.
+   */
+  truncated?: boolean;
 }
 
 /** Metadata of an {@link OptionsResolverSlot} contribution. */
 export interface OptionsResolverMetadata {
   /** Id of the resolver (an `OptionsResolverRef` id). */
   resolver: string;
-  resolve: (args: OptionsResolverArgs) => Promise<ContributedOption[]>;
+  resolve: (args: OptionsResolverArgs) => Promise<OptionsPage>;
 }
 
 /**
@@ -168,7 +198,7 @@ export interface OptionsResolverMetadata {
  * (systems, health checks, streams, ...) use `field.resource` instead.
  */
 export const OptionsResolverSlot = createSlot<undefined, OptionsResolverMetadata>(
-  "forms.options-resolver",
+  "core.forms.options-resolver",
 );
 
 /**
@@ -180,7 +210,7 @@ export const OptionsResolverSlot = createSlot<undefined, OptionsResolverMetadata
  *   id: "options.span-names",
  *   metadata: defineOptionsResolverExtension({
  *     resolver: tracestreamOptionsResolvers.spanNames,
- *     resolve: async ({ formValues, hostValues, rpcApi }) => [],
+ *     resolve: async ({ query, rpcApi }) => ({ items: [] }),
  *   }),
  * });
  * ```

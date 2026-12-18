@@ -1,11 +1,20 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { ResourceResolver } from "@checkstack/backend-api";
+import { defineAccessRule } from "@checkstack/common";
 import { createReadableIds, decideGlobalRead } from "./read-access";
 
+/** A resolver whose read rule is `<pluginId>.<resource>.read`. */
+const readRuleOf = (qualifiedId: string) => {
+  const [pluginId = "x", resource = "y"] = qualifiedId.split(".");
+  return defineAccessRule(
+    { pluginId },
+    { resource, level: "read", description: "Read" },
+  );
+};
 const resolver = (readAccessRuleId?: string): ResourceResolver => ({
-  readAccessRuleId,
-  resolveNames: async () => new Map(),
-  search: async () => [],
+  readAccess: readAccessRuleId === undefined ? undefined : readRuleOf(readAccessRuleId),
+  resolve: async () => new Map(),
+  search: async () => ({ items: [] }),
 });
 
 describe("decideGlobalRead", () => {

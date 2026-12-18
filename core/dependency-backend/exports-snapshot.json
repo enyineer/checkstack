@@ -3,8 +3,7 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "default": "const",
-      "dependencyHooks": "const"
+      "default": "const"
     }
   },
   "patterns": []

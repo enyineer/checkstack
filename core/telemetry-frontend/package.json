@@ -28,6 +28,7 @@
     "@checkstack/problems-common": "workspace:*",
     "@checkstack/satellite-common": "workspace:*",
     "@checkstack/telemetry-common": "workspace:*",
+    "@checkstack/tips-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "lucide-react": "^1.91.0",
     "react": "19.2.7",

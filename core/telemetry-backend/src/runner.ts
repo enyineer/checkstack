@@ -169,13 +169,16 @@ export function createPullRunner({
       const timer = setTimeout(() => controller.abort(), timeoutMs);
 
       try {
-        await pull.execute({
+        const outcome = await pull.execute({
           config,
           sink,
           fetch: fetchImpl,
           logger,
           abortSignal: controller.signal,
         });
+        if (outcome?.summary) {
+          logger.debug(`telemetry: pull run ${sourceId}: ${outcome.summary}`);
+        }
         const { recovered } = await store.markSuccess({ sourceId, at: now() });
         // A success that cleared a non-zero failure count is the FIRST success
         // after failures - fire the recovery hook (best-effort) exactly once.

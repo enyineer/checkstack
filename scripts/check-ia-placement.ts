@@ -3,7 +3,7 @@
  * IA placement guard (CI). Fails when a frontend route breaks the IA contract:
  * no `ia` placement, an unknown parent (a plugin cannot add a level-1 node), a
  * parent cycle, two routes on one path, a legacy path that shadows a live
- * page or is claimed twice, a mount outside `RESERVED_MOUNTS`, a `/config`
+ * page or is claimed twice, a mount outside the default and the reserved nouns, a `/config`
  * page, a label that is not sentence case, a nav icon on an unlisted route, or
  * a hand-written listed route under a settings node (use defineSettingsPage).
  * See `.claude/rules/ia-placement.md`.

@@ -9,16 +9,11 @@
  * Template expansion happens upstream in the dispatch engine — by the
  * time `execute` runs, `config.script` is already the rendered source.
  */
+import { type EsmScriptRunner, type EsmScriptRunOptions, type EsmScriptRunResult, type ShellScriptRunner, type ShellScriptRunOptions, type ShellScriptRunResult } from "@checkstack/backend-api/sandbox";
 import { describe, it, expect, mock } from "bun:test";
 import type {
-  EsmScriptRunner,
-  EsmScriptRunOptions,
-  EsmScriptRunResult,
   Logger,
   RpcClient,
-  ShellScriptRunner,
-  ShellScriptRunOptions,
-  ShellScriptRunResult,
 } from "@checkstack/backend-api";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
@@ -110,7 +105,7 @@ const shellBaseConfig = {
 
 describe("shellResultArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = shellResultArtifactType.schema.safeParse({
+    const ok = shellResultArtifactType.schema.safeValidate({
       exitCode: 0,
       stdout: "hi",
       stderr: "",
@@ -120,7 +115,7 @@ describe("shellResultArtifactType", () => {
   });
 
   it("rejects a negative durationMs", () => {
-    const bad = shellResultArtifactType.schema.safeParse({
+    const bad = shellResultArtifactType.schema.safeValidate({
       exitCode: 0,
       stdout: "",
       stderr: "",
@@ -269,7 +264,7 @@ describe("integration-script.run_shell", () => {
     if (result.success) return;
     expect(result.error).toBeDefined();
     expect(result.error).toMatch(/exited with code 1/);
-    expect(result.error!.length).toBeLessThanOrEqual(
+    expect(String(result.error).length).toBeLessThanOrEqual(
       "Shell script exited with code 1: ".length + 500,
     );
   });
@@ -369,7 +364,7 @@ const scriptBaseConfig = {
 
 describe("scriptResultArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = scriptResultArtifactType.schema.safeParse({
+    const ok = scriptResultArtifactType.schema.safeValidate({
       result: { id: "x" },
       stdout: "",
       stderr: "",
@@ -379,7 +374,7 @@ describe("scriptResultArtifactType", () => {
   });
 
   it("rejects a negative durationMs", () => {
-    const bad = scriptResultArtifactType.schema.safeParse({
+    const bad = scriptResultArtifactType.schema.safeValidate({
       stdout: "",
       stderr: "",
       durationMs: -1,
@@ -900,7 +895,6 @@ describe("script-action config migration-chain contract", () => {
     }
   });
 });
-
 
 /**
  * The fields of an action's served config JSON Schema that carry no `x-help`

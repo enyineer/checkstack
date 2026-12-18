@@ -1,3 +1,4 @@
+import { principalKey, type NotificationResourceAccessResolver, type NotificationUserReadPrincipal } from "@checkstack/notification-backend-api";
 import type { InferClient } from "@checkstack/common";
 import {
   isAccessRuleSatisfied,
@@ -8,11 +9,6 @@ import {
   catalogGroupTarget,
   catalogResourceTypes,
   catalogSystemTarget } from "@checkstack/catalog-common";
-import {
-  principalKey,
-  type NotificationResourceAccessResolver,
-  type NotificationUserReadPrincipal,
-} from "@checkstack/notification-backend";
 
 /** The auth S2S procedures the resolver needs (a trusted service client). */
 export type CatalogNotificationAuthClient = Pick<

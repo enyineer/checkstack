@@ -1,12 +1,10 @@
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
+import { secret, Versioned, type Logger } from "@checkstack/backend-api";
 import {
-  secret,
-  Versioned,
   type CollectorRegistry,
   type HealthCheckRegistry,
-  type Logger,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { createFakeRateLimiter } from "@checkstack/test-utils-backend";
 import { defineCollectorResult } from "@checkstack/common";
 import {
@@ -102,7 +100,7 @@ const logger = {
 
 function buildDeps({
   execute = async () => ({ result: { statusCode: 200, body: "hello" } }),
-  createClient = async () => ({ client: { exec: async () => ({}) }, close: () => {} }),
+  createClient = async () => ({ client: { exec: async () => ({}) }, close: async () => {} }),
   extra = {},
 }: {
   execute?: (args: { config: Record<string, unknown> }) => Promise<unknown>;

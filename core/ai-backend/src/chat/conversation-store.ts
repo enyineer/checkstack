@@ -177,25 +177,28 @@ export function createAiConversationStore({
       // Insert + conversation bump run in ONE scoped transaction: a single
       // SET LOCAL search_path instead of two, and the bump can never be lost
       // relative to the message it accompanies (atomicity bonus).
-      return withScopedTransaction(db, async (tx) => {
-        const [row] = await tx
-          .insert(schema.aiMessages)
-          .values({
-            conversationId,
-            role,
-            content: scrubContent(content),
-            toolCalls: toolCalls ? scrubModelMessages(toolCalls) : toolCalls,
-            modelMessages: modelMessages
-              ? scrubModelMessages(modelMessages)
-              : modelMessages,
-          })
-          .returning();
-        // Bump the owning conversation so list order reflects activity.
-        await tx
-          .update(schema.aiConversations)
-          .set({ updatedAt: new Date() })
-          .where(eq(schema.aiConversations.id, conversationId));
-        return row;
+      return withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const [row] = await tx
+            .insert(schema.aiMessages)
+            .values({
+              conversationId,
+              role,
+              content: scrubContent(content),
+              toolCalls: toolCalls ? scrubModelMessages(toolCalls) : toolCalls,
+              modelMessages: modelMessages
+                ? scrubModelMessages(modelMessages)
+                : modelMessages,
+            })
+            .returning();
+          // Bump the owning conversation so list order reflects activity.
+          await tx
+            .update(schema.aiConversations)
+            .set({ updatedAt: new Date() })
+            .where(eq(schema.aiConversations.id, conversationId));
+          return row;
+        },
       });
     },
 

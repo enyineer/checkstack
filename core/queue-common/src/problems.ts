@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, Versioned } from "@checkstack/common";
 import {
   createAlertTypeFactory,
   createCollapseKeyBuilder,
@@ -21,18 +21,19 @@ export const QUEUE_PLATFORM_SCOPE = "platform";
  * 5 minutes below the warning threshold. Admin-only: queue settings readers see
  * it and hear about it without a follow.
  */
-export const queueLagProblem = defineProblemKind(pluginMetadata, {
+export const queueLagProblem = defineProblemKind({
+  plugin: pluginMetadata,
   localId: "lag",
   label: "Queue lag",
   description: "More jobs are waiting than the queue lag threshold, so work runs late.",
   icon: "Hourglass",
-  key: z.object({ scope: z.literal(QUEUE_PLATFORM_SCOPE) }),
-  evidence: z.object({
+  key: new Versioned({ version: 1, schema: z.object({ scope: z.literal(QUEUE_PLATFORM_SCOPE) }) }),
+  evidence: new Versioned({ version: 1, schema: z.object({
     pending: z.number().int(),
     lagSeverity: LagSeveritySchema,
     warningThreshold: z.number().int(),
     criticalThreshold: z.number().int(),
-  }),
+  }) }),
   gate: { by: "rule", rule: queueAccess.settings.read },
   gateId: (key) => key.scope,
   recovery: { defaultMs: 5 * 60_000 },

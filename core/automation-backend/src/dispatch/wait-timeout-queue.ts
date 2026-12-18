@@ -37,7 +37,7 @@ export function createWaitTimeoutQueueWorker(
     ...waitTimeoutWorker,
     // Parsed before the handler runs; typed against `WaitTimeoutJob`.
     payload: z.object({ runId: z.string(), waitLockId: z.string() }),
-    handler: async (data) => {
+    handler: async ({ data }) => {
       const { runId, waitLockId } = data;
       const lock = await args.deps.runStore.loadWaitLock(waitLockId);
       if (!lock || lock.kind !== "until") {

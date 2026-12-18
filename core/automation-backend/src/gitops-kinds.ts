@@ -24,13 +24,8 @@ import {
   automationContract,
 } from "@checkstack/automation-common";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
-import {
-  CHECKSTACK_API_VERSION,
-  toGitOpsSpec,
-  type EntityKindDefinition,
-  type EntityKindRegistry,
-  type KindSpecIssue,
-} from "@checkstack/gitops-common";
+import { CHECKSTACK_API_VERSION, toGitOpsSpec } from "@checkstack/gitops-common";
+import { type EntityKindDefinition, type GitOpsKindExtensionPoint, type KindSpecIssue } from "@checkstack/gitops-backend-api";
 
 import type { ActionConfigSecrets } from "./action-config-secret-store";
 import type { AutomationWrites } from "./automation-writes";
@@ -304,7 +299,7 @@ export function registerAutomationGitOpsKind({
   kindRegistry,
   ...deps
 }: Parameters<typeof buildAutomationKind>[0] & {
-  kindRegistry: EntityKindRegistry;
+  kindRegistry: GitOpsKindExtensionPoint;
 }): void {
   kindRegistry.register(buildAutomationKind(deps));
 }

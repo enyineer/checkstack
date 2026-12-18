@@ -8,7 +8,7 @@
  */
 
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
-import type { SatelliteCapabilityRegistry } from "@checkstack/satellite-backend";
+import type { SatelliteCapabilityRegistry } from "@checkstack/satellite-backend-api";
 import * as schema from "../schema";
 import type { SourceSecretStore } from "../secrets";
 import type {

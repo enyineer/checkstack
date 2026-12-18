@@ -143,7 +143,8 @@
       },
       "tlsOptions": {
         "default": {
-          "rejectUnauthorized": true
+          "rejectUnauthorized": true,
+          "trustCheckstackCertificates": true
         },
         "type": "object",
         "properties": {
@@ -154,10 +155,15 @@
           "ca": {
             "type": "string",
             "maxLength": 65536
+          },
+          "trustCheckstackCertificates": {
+            "default": true,
+            "type": "boolean"
           }
         },
         "required": [
-          "rejectUnauthorized"
+          "rejectUnauthorized",
+          "trustCheckstackCertificates"
         ],
         "additionalProperties": false
       },
@@ -672,11 +678,16 @@
       "fromName": {
         "type": "string",
         "maxLength": 256
+      },
+      "trustCheckstackCertificates": {
+        "default": true,
+        "type": "boolean"
       }
     },
     "required": [
       "port",
-      "secure"
+      "secure",
+      "trustCheckstackCertificates"
     ],
     "additionalProperties": false
   },

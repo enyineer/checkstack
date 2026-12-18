@@ -8,13 +8,14 @@ Usage reporting sends an anonymous report once a day for instances that opted in
 The pieces are:
 
 - `@checkstack/usage-reporting-common`: the report schema, levels and contract. It depends on `zod` only, so the Worker imports the same schema.
-- `@checkstack/usage-reporting-backend`: counters in Postgres, the consent state, the daily job, and the extension point plugins contribute to.
+- `@checkstack/usage-reporting-backend-api`: the extension point plugins contribute to and its definition types (`SizeMetricDefinition`, `FeatureGaugeDefinition`, `FeatureCounterDefinition`, `UsageCounter`). Depend on this, never on the plugin.
+- `@checkstack/usage-reporting-backend`: counters in Postgres, the consent state and the daily job.
 - `@checkstack/usage-reporting-frontend`: the consent dialog, settings page and the page-view and client-error recorders.
 - `core/usage-ingest`: the Cloudflare Worker and D1 database behind `usage.checkstack.dev`.
 
 ## Contribute a metric from a plugin
 
-A domain plugin imports the extension point from `@checkstack/usage-reporting-backend` and registers metrics in `init`. The usage reporting plugin imports no domain plugin, and registration is buffered, so load order does not matter.
+A domain plugin imports the extension point from `@checkstack/usage-reporting-backend-api` and registers metrics in `init`. The usage reporting plugin imports no domain plugin, and registration is buffered, so load order does not matter.
 
 ```ts
 interface UsageMetricsExtensionPoint {
@@ -24,26 +25,37 @@ interface UsageMetricsExtensionPoint {
   register(definition: { kind: "counter" } & FeatureCounterDefinition): UsageCounter;
 }
 
-interface SizeMetricDefinition {
-  /** The noun, e.g. `systems`; reported as `<pluginId>.<key>` in a bucket. */
-  key: string;
-  /** The exact current count; the platform buckets it. Basic level. */
-  collect: () => Promise<number>;
+/** What every metric declares so the consent preview can describe it. */
+interface MetricDescription {
+  /** The local name; reported as `<pluginId>.<name>`. */
+  name: string;
+  label: Text;
+  /** What is counted and why it is not personal data. */
+  description: Text;
+  unit?: Text;
 }
 
-interface FeatureGaugeDefinition {
-  /** The counter name, e.g. `configurations_by_strategy`. */
-  name: string;
-  /** Current counts by id label, read when a report is built. Usage level. */
-  collect: () => Promise<Record<string, number>>;
+interface SizeMetricDefinition extends MetricDescription {
+  /** `basic` (default) or `usage`. */
+  level?: "basic" | "usage";
+  /** The exact current count; the platform buckets it. */
+  collect(args: { signal: AbortSignal }): Promise<number>;
+}
+
+interface FeatureGaugeDefinition extends MetricDescription {
+  level?: "usage";
+  /** Allowed label keys (a list or a pattern); others are skipped. */
+  labels?: readonly string[] | RegExp;
+  /** Current counts by id label, read when a report is built. */
+  collect(args: { signal: AbortSignal }): Promise<Record<string, number>>;
   /** Set when the labels are ids owned by a plugin (see "First-party only"). */
   pluginScopedLabels?: { foldInto: string };
 }
 
-interface FeatureCounterDefinition {
-  /** The counter name, e.g. `incidents_opened`. */
-  name: string;
-  /** Set when the labels are ids owned by a plugin (see "First-party only"). */
+interface FeatureCounterDefinition extends MetricDescription {
+  level?: "usage";
+  /** Allowed `increment` labels (a list or a pattern); others are dropped. */
+  labels?: readonly string[] | RegExp;
   pluginScopedLabels?: { foldInto: string };
 }
 
@@ -52,22 +64,27 @@ interface UsageCounter {
 }
 ```
 
+Every metric declares a `label` and `description` (`Text`). They are served as `contributedMetrics` by `usageReporting.getStatus` and listed under the report preview, so an administrator sees in words what each plugin metric counts before choosing a level. A report is built with `collect` abandoned after 10 seconds (the `signal` aborts).
+
 The three kinds differ in when they run and at which level they appear:
 
 | Kind | Collected | Level | Use for |
 |------|-----------|-------|---------|
-| Size metric | When a report is built | `basic` | A total, such as how many systems exist. Reported as a size range. |
+| Size metric | When a report is built | `basic` (or `usage`) | A total, such as how many systems exist. Reported as a size range. |
 | Feature gauge | When a report is built | `usage` | A current count per id, such as health checks per strategy. |
 | Feature counter | At runtime, on each `increment` | `usage` | An event, such as an incident opened. |
 
 ```ts
-import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend-api";
 
 // register(env)
 const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 const incidentsOpened = usageMetrics.register({
   kind: "counter",
   name: "incidents_opened",
+  label: "Incidents opened",
+  description: "How many incidents were opened (a count, no content).",
+  unit: "incidents",
 });
 
 // Where the event happens:
@@ -80,9 +97,10 @@ toolCalls.increment({ label: tool.name });
 
 ### Naming rules
 
-- `name` and `key` must match `^[a-zA-Z0-9_-]{1,60}$`. A violation throws at registration.
+- `name` must match `^[a-zA-Z0-9_-]{1,60}$`. A violation throws at registration.
 - The reported key is `<pluginId>.<name>`, with `.<label>` appended for a labelled counter or gauge. It must match `FEATURE_KEY_PATTERN` (`^[a-z0-9-]+\.[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_:.-]+)?$`, at most 160 characters). The plugin id comes from the metadata you pass, so you cannot write into another plugin's namespace.
-- A `label` must match `^[a-zA-Z0-9][a-zA-Z0-9_:.-]{0,63}$`. A label that does not match drops that increment silently, and a gauge label that does not match is skipped.
+- A `label` must match `^[a-zA-Z0-9][a-zA-Z0-9_:.-]{0,63}$` and, when the metric declares `labels` (a list or a pattern), also be in it. A label that does not match drops that increment silently, and a gauge label that does not match is skipped. Declare `labels` for any metric whose vocabulary you know, so a bug can never send an arbitrary string.
+- The level is part of the contract: a size defaults to `basic`, gauges and counters are `usage` (they describe per-feature behaviour, which the basic level promises never to include).
 - A duplicate registration of the same key throws.
 - **Never use text a user typed** as a label or as a key. Labels must come from a closed set (strategy ids, tool names, route ids). Do not use entity names, ids of user data, URLs or free text. A report parse drops any key that fails the pattern, but the pattern cannot tell a closed id from a customer name, so this is on you.
 - A failing `collect` is logged at debug and skipped; it never spoils the report. Keep it cheap, since it also runs when an administrator previews the report.
@@ -97,6 +115,8 @@ A labelled metric whose labels are plugin-owned ids (a health check strategy id 
 usageMetrics.register({
   kind: "counter",
   name: "tool_calls",
+  label: "AI tool calls",
+  description: "How often each AI tool is called, by tool name.",
   pluginScopedLabels: { foldInto: "third_party" },
 });
 ```
@@ -186,6 +206,7 @@ One-time setup (creating the D1 database, putting its id in `wrangler.toml`, the
 ## Testing
 
 - Test a new metric's `collect` and that the key passes `FeatureKeySchema`.
+- Contribution rules (levels, label allow-lists, descriptions, removal on uninstall) are pinned by `extension-point.test.ts` in `core/usage-reporting-backend`.
 - `buildUsageReport` is pure and always parses its result with `UsageReportSchema`, so a test on the builder proves nothing outside the schema can leave the instance.
 - The browser-callable procedures `recordUiEvents` and `recordClientErrors` are capped per day in the store (2000 distinct counter keys, 500 distinct error fingerprints; new keys beyond that are dropped, existing keys keep counting). The Postgres store checks and inserts inside one transaction that holds a per-table, per-day advisory lock (`pg_advisory_xact_lock`), so any number of pods cannot push a day past its cap. `store.it.test.ts` proves it against a real database (`CHECKSTACK_IT=1`).
 - Dropped keys are never silent. The store returns how many it refused, the recorder adds its own buffer overflow, and the total is written to the `x:dropped` counter (exempt from the cap) and reported as the optional `usage.dropped` field. The ingest Worker validates with the same schema and older Workers ignore the field.

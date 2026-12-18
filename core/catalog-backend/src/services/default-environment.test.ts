@@ -11,7 +11,13 @@ import * as schema from "../schema";
  * see two `true` rows inside the transaction. The real-Postgres behaviour is
  * pinned in `entity-service.it.test.ts`.
  */
-function makeDb({ existingIds }: { existingIds: string[] }) {
+function makeDb({
+  existingIds,
+  previousDefaults = [],
+}: {
+  existingIds: string[];
+  previousDefaults?: Array<{ id: string }>;
+}) {
   const writes: Array<{ set: unknown }> = [];
   const db = {
     select: mock(() => ({
@@ -27,7 +33,9 @@ function makeDb({ existingIds }: { existingIds: string[] }) {
         set: mock((set: unknown) => ({
           where: mock(() => {
             writes.push({ set });
-            return Promise.resolve();
+            return Object.assign(Promise.resolve(), {
+              returning: () => Promise.resolve(previousDefaults),
+            });
           }),
         })),
       };
@@ -46,11 +54,18 @@ function makeDb({ existingIds }: { existingIds: string[] }) {
 
 describe("EntityService.setDefaultEnvironment", () => {
   it("clears the old default, then flags the new one", async () => {
-    const { service, writes } = makeDb({ existingIds: ["env-1"] });
+    const { service, writes } = makeDb({
+      existingIds: ["env-1"],
+      previousDefaults: [{ id: "env-0" }],
+    });
     const result = await service.setDefaultEnvironment({
       environmentId: "env-1",
     });
-    expect(result).toEqual({ found: true, defaultEnvironmentId: "env-1" });
+    expect(result).toEqual({
+      found: true,
+      defaultEnvironmentId: "env-1",
+      changedIds: ["env-0", "env-1"],
+    });
     expect(writes).toEqual([
       { set: { isDefault: false } },
       { set: { isDefault: true } },
@@ -60,7 +75,11 @@ describe("EntityService.setDefaultEnvironment", () => {
   it("clearing (null) only unsets the flag and skips the existence check", async () => {
     const { service, writes, db } = makeDb({ existingIds: [] });
     const result = await service.setDefaultEnvironment({ environmentId: null });
-    expect(result).toEqual({ found: true, defaultEnvironmentId: null });
+    expect(result).toEqual({
+      found: true,
+      defaultEnvironmentId: null,
+      changedIds: [],
+    });
     expect(writes).toEqual([{ set: { isDefault: false } }]);
     expect(db.select).not.toHaveBeenCalled();
   });
@@ -70,7 +89,11 @@ describe("EntityService.setDefaultEnvironment", () => {
     const result = await service.setDefaultEnvironment({
       environmentId: "missing",
     });
-    expect(result).toEqual({ found: false, defaultEnvironmentId: null });
+    expect(result).toEqual({
+      found: false,
+      defaultEnvironmentId: null,
+      changedIds: [],
+    });
     expect(writes).toEqual([]);
   });
 });

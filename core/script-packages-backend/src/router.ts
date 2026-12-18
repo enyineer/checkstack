@@ -8,18 +8,15 @@ import type { RegistryTokenStore } from "./registry-token";
 import {
   scriptPackagesContract,
   type AuditRunSummary,
-  type BlobGcSummary,
 } from "@checkstack/script-packages-common";
-import type { BlobStoreRegistry } from "./blob-store-registry";
+import type { ArchiveStorage } from "./blob-storage";
 import type { SandboxPolicyService } from "./sandbox-policy";
 import type { SandboxPolicy } from "@checkstack/common";
 import {
   createPackageStore,
   createRegistryConfigStore,
   createSizeCapStore,
-  createStorageConfigStore,
   createSatelliteStateStore,
-  createBlobGcStateStore,
   createAuditStore,
 } from "./stores";
 import { createInstallStateStore } from "./install-state-store";
@@ -33,24 +30,11 @@ import * as schema from "./schema";
 
 export interface ScriptPackagesRouterDeps {
   db: SafeDatabase<typeof schema>;
-  blobStores: BlobStoreRegistry;
+  /** Reads archives out of the Storage platform (the satellite download path). */
+  archives: Pick<ArchiveStorage, "findBlob">;
   logger: Logger;
   /** Trigger an install (elected). Provided by the plugin (wires the resolver). */
   triggerInstall(): Promise<{ started: boolean; reason?: string }>;
-  /**
-   * Kick a storage migration to `target` in the background. Provided by the
-   * plugin (wires the blob stores). Returns immediately; progress is polled
-   * via `getStorageMigrationState`.
-   */
-  triggerMigration(input: {
-    target: string;
-  }): Promise<{ started: boolean; reason?: string }>;
-  /**
-   * Run a blob-GC pass (elected via the installer advisory lock; refuses
-   * while an install / migration is in flight). Provided by the plugin
-   * (wires the blob stores + retention/grace). Returns a summary.
-   */
-  triggerBlobGc(): Promise<BlobGcSummary>;
   /**
    * Run a vulnerability-audit pass on demand (elected via the installer
    * advisory lock; refuses while an install / migration / GC is in flight).
@@ -77,11 +61,9 @@ export interface ScriptPackagesRouterDeps {
 
 export function createScriptPackagesRouter({
   db,
-  blobStores,
+  archives,
   logger,
   triggerInstall,
-  triggerMigration,
-  triggerBlobGc,
   triggerAudit,
   registryToken,
   sandboxPolicy,
@@ -89,11 +71,9 @@ export function createScriptPackagesRouter({
 }: ScriptPackagesRouterDeps) {
   const packages = createPackageStore(db);
   const registry = createRegistryConfigStore(db);
-  const storage = createStorageConfigStore(db);
   const sizeCap = createSizeCapStore(db);
   const satellites = createSatelliteStateStore(db);
   const installState = createInstallStateStore(db);
-  const blobGcState = createBlobGcStateStore(db);
   const auditStore = createAuditStore(db);
 
   const os = implementContract(scriptPackagesContract);
@@ -195,51 +175,6 @@ export function createScriptPackagesRouter({
       return sizeCap.get();
     }),
 
-    // ─── Storage ──────────────────────────────────────────────────────────
-    getStorageConfig: os.getStorageConfig.handler(async () => storage.get()),
-
-    listStorageBackends: os.listStorageBackends.handler(async () => ({
-      backends: blobStores.ids(),
-    })),
-
-    setStorageBackend: os.setStorageBackend.handler(async ({ input }) => {
-      if (!blobStores.has(input.backend)) {
-        throw new ORPCError("BAD_REQUEST", {
-          message: `Blob store backend "${input.backend}" is not available.`,
-        });
-      }
-      const current = await storage.get();
-      if (current.migrationStatus === "migrating") {
-        throw new ORPCError("CONFLICT", {
-          message:
-            "A storage migration is in progress; cannot change the active backend until it completes.",
-        });
-      }
-      // Directly setting the active backend does NOT move existing blobs. Use
-      // `migrateStorage` to copy blobs to the new backend. This is for an
-      // initial selection / when both backends already hold the blobs.
-      await storage.setActiveBackend(input.backend);
-      return storage.get();
-    }),
-
-    migrateStorage: os.migrateStorage.handler(async ({ input }) => {
-      if (!blobStores.has(input.target)) {
-        throw new ORPCError("BAD_REQUEST", {
-          message: `Target blob store backend "${input.target}" is not available.`,
-        });
-      }
-      return triggerMigration({ target: input.target });
-    }),
-
-    getStorageMigrationState: os.getStorageMigrationState.handler(async () =>
-      storage.get(),
-    ),
-
-    // ─── Garbage collection ───────────────────────────────────────────────
-    gcBlobs: os.gcBlobs.handler(async () => triggerBlobGc()),
-
-    getBlobGcState: os.getBlobGcState.handler(async () => blobGcState.get()),
-
     // ─── Vulnerability audit ──────────────────────────────────────────────
     getAuditState: os.getAuditState.handler(async () => {
       const state = await auditStore.getState();
@@ -291,19 +226,17 @@ export function createScriptPackagesRouter({
     }),
 
     downloadBlob: os.downloadBlob.handler(async ({ input }) => {
-      const storageConfig = await storage.get();
-      const active = storageConfig.activeBackend;
-      const result = await blobStores.readWithFallback({
-        integrity: input.integrity,
-        activeBackendId: active,
-      });
-      if (!result) {
-        throw notFound("Blob", { message: `Blob ${input.integrity} not found in any backend.` });
+      const bytes = await archives.findBlob({ integrity: input.integrity });
+      if (!bytes) {
+        throw notFound({
+          what: "Blob",
+          message: `Blob ${input.integrity} not found in storage.`,
+        });
       }
       return {
         integrity: input.integrity,
-        data: Buffer.from(result.bytes).toString("base64"),
-        sizeBytes: result.bytes.byteLength,
+        data: Buffer.from(bytes).toString("base64"),
+        sizeBytes: bytes.byteLength,
       };
     }),
   });

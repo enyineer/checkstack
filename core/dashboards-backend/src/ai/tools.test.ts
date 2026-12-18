@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { BUILTIN_VISUALIZATION_SPECS, type Dashboard } from "@checkstack/dashboards-common";
-import { MAX_TOOL_RESULT_CHARS, ToolValidationError } from "@checkstack/ai-backend";
+import { ToolValidationError } from "@checkstack/ai-backend-api";
+import { MAX_TOOL_RESULT_CHARS } from "@checkstack/ai-backend";
 import { createBuildingBlocksRegistry } from "../building-blocks";
 import {
   describeBuildingBlockDetails,

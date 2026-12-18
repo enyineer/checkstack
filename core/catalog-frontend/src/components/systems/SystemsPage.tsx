@@ -264,9 +264,7 @@ const SystemsBrowse: React.FC<{
           actions={
             showCreate ? (
               <Button asChild>
-                <Link to={catalogCreateSystemHref()}>
-                  Add your first system
-                </Link>
+                <Link to={catalogCreateSystemHref()}>Add system</Link>
               </Button>
             ) : undefined
           }
@@ -391,25 +389,21 @@ const SystemsPageContent: React.FC = () => {
       return next;
     });
 
-  const actions =
-    showManage || showCreate ? (
-      <div className="flex flex-wrap items-center gap-2">
-        {showManage && (
-          <Button
-            variant="secondary"
-            aria-pressed={configure}
-            onClick={() => setConfigure(!configure)}
-          >
-            {configure ? "Done" : "Configure"}
-          </Button>
-        )}
-        {showCreate && (
-          <Button asChild>
-            <Link to={catalogCreateSystemHref()}>Add system</Link>
-          </Button>
-        )}
-      </div>
-    ) : undefined;
+  const actions = showManage ? (
+    <Button
+      variant="secondary"
+      aria-pressed={configure}
+      onClick={() => setConfigure(!configure)}
+    >
+      {configure ? "Done" : "Configure"}
+    </Button>
+  ) : undefined;
+  // Hidden while the empty catalog's own "Add system" is on screen.
+  const createAction = showCreate ? (
+    <Button asChild>
+      <Link to={catalogCreateSystemHref()}>Add system</Link>
+    </Button>
+  ) : undefined;
 
   return (
     <PageLayout
@@ -420,6 +414,7 @@ const SystemsPageContent: React.FC = () => {
           : "Every system, worst first"
       }
       actions={actions}
+      createAction={createAction}
     >
       {configure ? (
         <CatalogManagement section="systems" />

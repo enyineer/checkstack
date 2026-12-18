@@ -1,36 +1,52 @@
 import { z } from "zod";
+import type { StatusKind, Text } from "@checkstack/common";
 
 /**
- * Issue kinds are CONTRIBUTED: the plugin that owns a source declares its kind
- * (id, words, and how it interacts with other kinds on the same system), and
+ * Issue kinds are CONTRIBUTED: the plugin that owns a source declares its kinds
+ * (id, words, and how they interact with other kinds on the same system), and
  * triage applies the rules generically. Triage (a platform plugin) never names
  * a domain kind, so a new capability adds its own kind without touching triage.
+ *
+ * A kind id is PLUGIN-QUALIFIED (`<pluginId>.<kind>`, for example
+ * `healthcheck.check`): the prefix says who owns it, two plugins can never
+ * squat the same id, and `demotes` / `absorbs` reference other plugins' kinds
+ * by their qualified id without any ambiguity. Triage verifies the prefix
+ * against the plugin that registers the source.
  */
 
-/** A kind id: lowercase, `snake_case`, stable (it is part of what clients see). */
-export const TRIAGE_ISSUE_KIND_ID = /^[a-z][a-z0-9_]{0,63}$/;
+/** A qualified kind id: `<pluginId>.<kind>`, lowercase, stable (clients see it). */
+export const TRIAGE_ISSUE_KIND_ID =
+  /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.[a-z][a-z0-9_]{0,63}$/;
 
 export const TriageIssueKindSchema = z
   .string()
   .regex(TRIAGE_ISSUE_KIND_ID)
-  .describe("Issue kind id, contributed by the plugin that reports it (for example check or incident).");
+  .describe(
+    "Issue kind id, `<pluginId>.<kind>`, contributed by the plugin that reports it (for example healthcheck.check or incident.incident).",
+  );
 export type TriageIssueKind = z.infer<typeof TriageIssueKindSchema>;
 
 export interface TriageIssueKindDefinition {
-  /** Stable id, see {@link TRIAGE_ISSUE_KIND_ID}. */
+  /** Stable qualified id, see {@link TRIAGE_ISSUE_KIND_ID}. */
   id: TriageIssueKind;
   /** Row label on Home, sentence case ("Incident"). */
-  label: string;
+  label: Text;
   /** What this kind is when it drives a system's verdict ("Open incident"). */
-  reason: string;
+  reason: Text;
   /** Label of the issue's link when it is the group's primary action ("Open incident"). */
-  primaryActionLabel?: string;
+  primaryActionLabel?: Text;
   /**
    * While an issue of THIS kind is on a system, issues of these kinds are
-   * expected: demoted to `info` with the `maintenance` status and flagged
-   * `expectedDuringMaintenance` (still shown, never hidden).
+   * expected: demoted to `info` severity with {@link demotedStatus} and flagged
+   * `expectedDuringMaintenance` (still shown, never hidden). Ids that no
+   * installed source declares are ignored (the other plugin may be absent).
    */
   demotes?: readonly TriageIssueKind[];
+  /**
+   * The Porcelain status demoted issues stand for (a maintenance window says
+   * `maintenance`). Omit for a neutral demotion (no status glyph).
+   */
+  demotedStatus?: StatusKind;
   /**
    * Issues of these kinds on the same system fold INTO the worst issue of THIS
    * kind (`foldedCount` adds up, unit "alerts"), unless they are worse than it.
@@ -43,19 +59,49 @@ export function defineTriageIssueKind(
   definition: TriageIssueKindDefinition,
 ): TriageIssueKindDefinition {
   if (!TRIAGE_ISSUE_KIND_ID.test(definition.id)) {
-    throw new Error(`Invalid triage issue kind id "${definition.id}"`);
+    throw new Error(
+      `Invalid triage issue kind id "${definition.id}": use "<pluginId>.<kind>"`,
+    );
   }
-  for (const related of [...(definition.demotes ?? []), ...(definition.absorbs ?? [])]) {
+  for (const related of [
+    ...(definition.demotes ?? []),
+    ...(definition.absorbs ?? []),
+  ]) {
+    if (!TRIAGE_ISSUE_KIND_ID.test(related)) {
+      throw new Error(
+        `Triage issue kind "${definition.id}" references "${related}": use a qualified "<pluginId>.<kind>" id`,
+      );
+    }
     if (related === definition.id) {
-      throw new Error(`Triage issue kind "${definition.id}" cannot demote or absorb itself`);
+      throw new Error(
+        `Triage issue kind "${definition.id}" cannot demote or absorb itself`,
+      );
     }
   }
   return definition;
 }
 
+/**
+ * Kind ids a set of definitions reference (`demotes` / `absorbs`) that no
+ * definition in the set declares. A reference to an uninstalled plugin's kind
+ * is legitimate (it simply never matches), so this is reported, not thrown.
+ */
+export function danglingKindReferences({
+  kinds,
+}: {
+  kinds: readonly TriageIssueKindDefinition[];
+}): Array<{ kind: TriageIssueKind; references: TriageIssueKind }> {
+  const declared = new Set(kinds.map((kind) => kind.id));
+  return kinds.flatMap((kind) =>
+    [...(kind.demotes ?? []), ...(kind.absorbs ?? [])]
+      .filter((related) => !declared.has(related))
+      .map((related) => ({ kind: kind.id, references: related })),
+  );
+}
+
 /** The fallback for an issue whose kind no source declared. */
 export const OTHER_TRIAGE_ISSUE_KIND = defineTriageIssueKind({
-  id: "other",
+  id: "triage.other",
   label: "Other",
   reason: "Issue",
 });

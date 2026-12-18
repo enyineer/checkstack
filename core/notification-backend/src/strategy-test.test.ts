@@ -168,3 +168,82 @@ describe("testStrategyDraft", () => {
     expect(JSON.stringify(result)).not.toContain("hunter2-secret");
   });
 });
+
+describe("testStrategyDraft with a connection check", () => {
+  function withCheck({
+    outcome,
+    send,
+  }: {
+    outcome: () => Promise<{ ok: boolean; message: string; details?: string }>;
+    send?: TestableStrategy["send"];
+  }) {
+    const strategy = makeStrategy({ send });
+    const testConnection = mock(async (_args: unknown) => outcome());
+    return Object.assign(strategy, {
+      capabilities: { connectionTest: true },
+      testConnection,
+    }) as TestableStrategy & { send: ReturnType<typeof mock> };
+  }
+
+  it("runs the check first and sends nothing when it fails", async () => {
+    const strategy = withCheck({
+      outcome: async () => ({ ok: false, message: "Host unreachable" }),
+    });
+    const result = await testStrategyDraft({
+      ...base,
+      strategy,
+      draftConfig: { host: "h" },
+      storedConfig: undefined,
+    });
+    expect(result).toMatchObject({ ok: false, message: "Host unreachable" });
+    expect(strategy.send).not.toHaveBeenCalled();
+  });
+
+  it("tests the connection of a person with no address, without sending", async () => {
+    const strategy = withCheck({
+      outcome: async () => ({ ok: true, message: "Connected." }),
+    });
+    const result = await testStrategyDraft({
+      ...base,
+      contact: undefined,
+      strategy,
+      draftConfig: { host: "h" },
+      storedConfig: undefined,
+    });
+    expect(result.ok).toBe(true);
+    expect(result.message).toContain("Connected.");
+    expect(strategy.send).not.toHaveBeenCalled();
+  });
+
+  it("treats a thrown check as a failed result and masks secrets", async () => {
+    const strategy = withCheck({
+      outcome: async () => {
+        throw new Error("login failed for hunter2-secret");
+      },
+    });
+    const result = await testStrategyDraft({
+      ...base,
+      strategy,
+      draftConfig: { host: "h", password: "hunter2-secret" },
+      storedConfig: undefined,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.message).not.toContain("hunter2-secret");
+    expect(result.message).toContain("***");
+    expect(strategy.send).not.toHaveBeenCalled();
+  });
+
+  it("goes on to send the test message once the check passes", async () => {
+    const strategy = withCheck({
+      outcome: async () => ({ ok: true, message: "Connected." }),
+    });
+    const result = await testStrategyDraft({
+      ...base,
+      strategy,
+      draftConfig: { host: "h" },
+      storedConfig: undefined,
+    });
+    expect(result.ok).toBe(true);
+    expect(strategy.send).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,5 +1,9 @@
-import { QueuePlugin, Queue } from "@checkstack/queue-api";
-import type { Logger } from "@checkstack/backend-api";
+import type {
+  CreateQueueArgs,
+  Queue,
+  QueueCapabilities,
+  QueuePlugin,
+} from "@checkstack/queue-api";
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
 import { field } from "@checkstack/common";
@@ -52,17 +56,28 @@ const configSchema = z.object({
 export type InMemoryQueueConfig = z.infer<typeof configSchema>;
 
 export class InMemoryQueuePlugin implements QueuePlugin<InMemoryQueueConfig> {
+  // The persisted active-backend id: never rename.
   id = "memory";
   label = "In-memory queue";
   description =
     "Simple in-memory queue for development and single-instance deployments";
+  icon = "MemoryStick" as const;
+  /** The backend the platform starts with before anything is configured. */
+  isDefault = true;
+  capabilities: QueueCapabilities = {
+    distributed: false,
+    persistent: false,
+    recurring: true,
+    delay: true,
+    priority: true,
+  };
   config = new Versioned({ version: 1, schema: configSchema });
 
-  createQueue<T>(
-    name: string,
-    config: InMemoryQueueConfig,
-    logger: Logger,
-  ): Queue<T> {
+  createQueue<T>({
+    name,
+    config,
+    logger,
+  }: CreateQueueArgs<InMemoryQueueConfig>): Queue<T> {
     return new InMemoryQueue<T>(name, config, logger);
   }
 }

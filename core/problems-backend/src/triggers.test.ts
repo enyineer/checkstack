@@ -26,6 +26,8 @@ const problem = {
   occurrence: 2,
   evidenceAtOpen: {},
   evidenceLatest: {},
+  evidenceVersion: 1,
+  keyVersion: 1,
   evidenceAtClose: {},
   href: "/problems/p-1",
 };
@@ -43,11 +45,12 @@ describe("problem automation triggers", () => {
       reopened: "flapping",
       escalated: "escalated",
       deescalated: null,
-      closed: "closed",
+      closed: "resolved",
       muted: null,
       unmuted: null,
       linked: null,
       unlinked: null,
+      responder: null,
     });
     // Every trigger event is reachable from some timeline event.
     expect(new Set(Object.values(mapped).filter(Boolean))).toEqual(new Set(PROBLEM_TRIGGER_EVENTS));
@@ -55,9 +58,18 @@ describe("problem automation triggers", () => {
 
   it("has one hook per event, namespaced under problems", () => {
     expect(Object.keys(problemHooks).toSorted()).toEqual([...PROBLEM_TRIGGER_EVENTS].toSorted());
+    // Hook ids are past tense; the persisted trigger event `flapping` is announced as `flapped`.
+    const segment = (event: string) => (event === "flapping" ? "flapped" : event);
     for (const event of PROBLEM_TRIGGER_EVENTS) {
-      expect(problemHooks[event].id).toBe(`problems.problem.${event}`);
+      expect(problemHooks[event].id).toBe(`problems.problem.${segment(event)}`);
     }
+    // The renamed hook keeps its original id as an alias, so queued deliveries drain.
+    expect(problemHooks.flapping.legacyIds).toEqual(["problems.problem.flapping"]);
+    expect(problemHooks.flapping.queueId).toBe("problems.problem.flapping");
+    // `resolved` was `closed` (matching incident wording): same pattern.
+    expect(problemHooks.resolved.id).toBe("problems.problem.resolved");
+    expect(problemHooks.resolved.legacyIds).toEqual(["problems.problem.closed"]);
+    expect(problemHooks.resolved.queueId).toBe("problems.problem.closed");
   });
 
   it("carries a recovering event to the outbox only when the problem is plainly recovering", () => {
@@ -71,14 +83,14 @@ describe("problem automation triggers", () => {
 
   it("builds a payload that satisfies the trigger's schema", () => {
     const payload = buildProblemTriggerPayload({
-      event: "closed",
+      event: "resolved",
       problem,
       kindLabel: "Health check failing",
       note: "Recovered",
     });
     expect(ProblemTriggerPayloadSchema.parse(payload)).toEqual(payload);
     expect(payload).toMatchObject({
-      event: "closed",
+      event: "resolved",
       problemId: "p-1",
       kindLabel: "Health check failing",
       openedAt: "2026-06-01T09:00:00.000Z",

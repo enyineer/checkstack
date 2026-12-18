@@ -1,8 +1,8 @@
+import type { Logger } from "@checkstack/backend-api";
 import type {
   CollectorRegistry,
   HealthCheckRegistry,
-  Logger,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import type {
   ResultMessage,

@@ -1,6 +1,15 @@
-import type { ConfigRegistryValidator } from "@checkstack/backend-api";
+import {
+  versionedConfigOf,
+  type ConfigRegistryValidator,
+} from "@checkstack/backend-api";
 import { authStrategyRegistry } from "@checkstack/auth-common";
 import type { z } from "zod";
+
+/** The part of a strategy the validator reads. */
+interface ConfiguredStrategy {
+  id: string;
+  config: { readonly schema: z.ZodType };
+}
 
 /**
  * The AI dry run's validator of sign-in strategy configs: the config of
@@ -9,16 +18,18 @@ import type { z } from "zod";
 export function createAuthConfigValidator({
   getStrategies,
 }: {
-  getStrategies: () => readonly { id: string; configSchema: z.ZodType }[];
+  getStrategies: () => readonly ConfiguredStrategy[];
 }): ConfigRegistryValidator {
+  const find = (typeId: string) =>
+    getStrategies().find((entry) => entry.id === typeId);
   return {
     registry: authStrategyRegistry,
     schemaOf: ({ typeId }) => {
-      const schema: z.ZodType | undefined = getStrategies().find(
-        (entry) => entry.id === typeId,
-      )?.configSchema;
+      const schema: z.ZodType | undefined = find(typeId)?.config.schema;
       return schema;
     },
+    configOf: ({ typeId }) =>
+      versionedConfigOf({ config: find(typeId)?.config }),
     typeIds: () => getStrategies().map((strategy) => strategy.id),
   };
 }

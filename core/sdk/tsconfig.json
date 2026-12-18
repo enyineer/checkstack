@@ -75,6 +75,9 @@
       "path": "../notification-common"
     },
     {
+      "path": "../oncall-common"
+    },
+    {
       "path": "../outbound-proxy-common"
     },
     {
@@ -102,6 +105,9 @@
       "path": "../status-page-common"
     },
     {
+      "path": "../storage-common"
+    },
+    {
       "path": "../telemetry-common"
     },
     {
@@ -121,6 +127,9 @@
     },
     {
       "path": "../usage-reporting-common"
+    },
+    {
+      "path": "../voice-common"
     }
   ]
 }

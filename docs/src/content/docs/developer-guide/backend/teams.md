@@ -659,7 +659,7 @@ from an older release) can leave grants on objects that no longer exist. The
 auth plugin sweeps them at boot and every six hours, under an advisory lock so
 one pod runs it. The sweep is deliberately cautious: it only checks object types
 that have a registered resource resolver, asks the owning plugin (in pages, one
-`resolveNames` call per page) which ids it still knows, deletes only the ids it
+`resolve` call per page) which ids it still knows, deletes only the ids it
 did not return, never touches type-level `*` grants, skips tuples younger than
 ten minutes, and skips a type whose resolver throws. A second run finds nothing.
 The team page shows a grant it cannot resolve as "Deleted <type>" with a remove
@@ -1237,54 +1237,66 @@ Add `@checkstack/auth-frontend` to your frontend package:
 }
 ```
 
-#### Step 4: Register a resource resolver (for the Teams page)
+#### Step 4: Provide a resource resolver (for the Teams page)
 
 Team grants are stored as opaque `(resourceType, resourceId)` rows. So the Teams
 admin page can show a team's grants **by name** and offer a search picker to add
-one, register a `ResourceResolver` for each of your team-scopable types at init.
-The auth backend reads it via the shared `ResourceResolverRegistry` (a core
-service) - no reverse dependency on your plugin.
+one, give the `registerResource` registration a `ResourceResolver` from `init`.
+The auth backend reads it through a host service - no reverse dependency on your
+plugin.
 
 ```ts
-import { coreServices } from "@checkstack/backend-api";
 import { inArray, ilike } from "drizzle-orm";
 
-env.registerInit({
-  schema,
-  deps: {
-    // ...your existing deps...
-    resourceResolverRegistry: coreServices.resourceResolverRegistry,
-  },
-  init: async ({ database, resourceResolverRegistry /* ... */ }) => {
-    const db = database as SafeDatabase<typeof schema>;
-    resourceResolverRegistry.register("myplugin.item", {
-      // Resolve grant ids -> display names (unknown ids may be omitted).
-      resolveNames: async (ids) => {
-        if (ids.length === 0) return new Map();
-        const rows = await db
-          .select({ id: schema.items.id, name: schema.items.name })
-          .from(schema.items)
-          .where(inArray(schema.items.id, ids));
-        return new Map(rows.map((r) => [r.id, r.name]));
-      },
-      // Power the "grant a team access to a resource" picker.
-      search: async (query, limit) =>
-        db
-          .select({ id: schema.items.id, name: schema.items.name })
-          .from(schema.items)
-          .where(ilike(schema.items.name, `%${query}%`))
-          .limit(limit),
-    });
-  },
-});
+register(env) {
+  const registration = env.registerResource({ resource: itemResource });
+
+  env.registerInit({
+    schema,
+    deps: {},
+    init: async ({ database }) => {
+      const db = database as SafeDatabase<typeof schema>;
+      registration.provide({
+        resolver: {
+          // Resolve grant ids -> what to show (unknown ids may be omitted).
+          resolve: async ({ ids }) => {
+            if (ids.length === 0) return new Map();
+            const rows = await db
+              .select({ id: schema.items.id, name: schema.items.name })
+              .from(schema.items)
+              .where(inArray(schema.items.id, ids));
+            return new Map(rows.map((r) => [r.id, { id: r.id, name: r.name }]));
+          },
+          // Power the "grant a team access to a resource" picker.
+          search: async ({ query, limit }) => ({
+            items: await db
+              .select({ id: schema.items.id, name: schema.items.name })
+              .from(schema.items)
+              .where(ilike(schema.items.name, `%${query}%`))
+              .limit(limit),
+            // Optional: how many match in total, when it is cheap to know.
+            // total: ...,
+          }),
+        },
+      });
+    },
+  });
+}
 ```
+
+A resolved resource is `{ id, name, subtitle?, icon?, url?, archived? }`; only
+`id` and `name` are required. `search` resolves `{ items, total? }`: `total` is the
+number of matches when the resolver knows it cheaply (the picker can then say
+"20 of 134"); leave it out otherwise. A resolver that only knows names can wrap
+its map with `namesToResources({ names })`. The platform sets the resolver's
+`readAccess` (the resource's own read `AccessRule`) from the resource definition.
 
 > [!NOTE]
 > The registry is an in-process singleton; checkstack is a modular monolith, so
 > every pod loads all plugins and builds an identical registry - a lookup is
-> deterministic on every pod. Use the **exact** `resourceType` string that the
-> frontend `TeamAccessEditor` writes (and that create-mode owner grants use), or
-> grants won't resolve. Resolver errors degrade to "show the raw id", never a 5xx.
+> deterministic on every pod. The registration derives the `resourceType` from
+> the resource definition, so the key always matches the one the frontend
+> `TeamAccessEditor` writes. Resolver errors degrade to "show the raw id", never a 5xx.
 
 ## Access Rules
 

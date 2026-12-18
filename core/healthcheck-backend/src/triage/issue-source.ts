@@ -3,7 +3,6 @@ import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   healthCheckAccess,
   healthcheckRoutes,
-  HEALTHCHECK_SIGNAL_SOURCE_ID,
   type HealthcheckSignalStatuses,
   type SystemHealthStatusResponse } from "@checkstack/healthcheck-common";
 import {
@@ -14,8 +13,8 @@ import {
 import type {
   TriageChangeNotifier,
   TriageIssueSource,
-} from "@checkstack/triage-backend";
-import type { ProblemKindHandle } from "@checkstack/problems-backend";
+} from "@checkstack/triage-backend-api";
+import type { ProblemKindHandle } from "@checkstack/problems-backend-api";
 import type {
   HealthCheckProblemEvidence,
   HealthCheckProblemKey,
@@ -26,11 +25,14 @@ import {
   type FailingSinceReader,
 } from "./failing-since";
 
+/** The qualified id of this plugin's triage issue source. */
+export const HEALTHCHECK_TRIAGE_SOURCE_ID = "healthcheck.issues";
+
 /**
  * The triage issue kind this plugin reports.
  */
 export const CHECK_TRIAGE_KIND = defineTriageIssueKind({
-  id: "check",
+  id: "healthcheck.check",
   label: "Check",
   reason: "Failing check",
 });
@@ -59,7 +61,7 @@ export interface HealthcheckStatusCacheReader {
  */
 export type HealthcheckProblemFinder = Pick<
   ProblemKindHandle<HealthCheckProblemKey, HealthCheckProblemEvidence>,
-  "findActiveMany"
+  "findActiveMany" | "dedupeKeyOf"
 >;
 
 type CheckStatus = SystemHealthStatusResponse["checkStatuses"][number];
@@ -178,13 +180,16 @@ export function deriveHealthcheckTriageDrafts({
 export function applyOpenProblems({
   drafts,
   problems,
+  dedupeKeyOf,
 }: {
   drafts: readonly TriageIssueDraft[];
-  /** The open problem of each draft, in draft order (`null` = none). */
-  problems: ReadonlyArray<{ href: string; openedAt: Date } | null>;
+  /** The open problems, keyed by dedupe key (a draft without one has none). */
+  problems: ReadonlyMap<string, { href: string; openedAt: Date }>;
+  /** The dedupe key of a draft's problem (the handle's `dedupeKeyOf`). */
+  dedupeKeyOf: (args: { draft: TriageIssueDraft }) => string;
 }): TriageIssueDraft[] {
-  return drafts.map((draft, index) => {
-    const problem = problems[index];
+  return drafts.map((draft) => {
+    const problem = problems.get(dedupeKeyOf({ draft }));
     if (!problem) return draft;
     return {
       ...draft,
@@ -241,9 +246,9 @@ export function createHealthcheckTriageSource({
   now?: () => Date;
 }): TriageIssueSource {
   return {
-    sourceId: HEALTHCHECK_SIGNAL_SOURCE_ID,
+    sourceId: HEALTHCHECK_TRIAGE_SOURCE_ID,
     title: "Health checks",
-    kind: CHECK_TRIAGE_KIND,
+    kinds: [CHECK_TRIAGE_KIND],
     accessRule: healthCheckAccess.status,
     // Status is system-attached data with no grants of its own: a caller
     // without the global status rule is gated on READ access to the system
@@ -279,7 +284,11 @@ export function createHealthcheckTriageSource({
         const found = await finder.findActiveMany(
           drafts.map((draft) => problemKeyOf({ draft })),
         );
-        return applyOpenProblems({ drafts, problems: found });
+        return applyOpenProblems({
+          drafts,
+          problems: found,
+          dedupeKeyOf: ({ draft }) => finder.dedupeKeyOf({ key: problemKeyOf({ draft }) }),
+        });
       } catch {
         // A link is a nicety: never fail the issue read over it.
         return drafts;

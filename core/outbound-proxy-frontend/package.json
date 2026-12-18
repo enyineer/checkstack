@@ -19,6 +19,7 @@
   "dependencies": {
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/outbound-proxy-common": "workspace:*",
+    "@checkstack/secrets-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "@orpc/client": "1.15.0",
     "lucide-react": "^1.91.0",

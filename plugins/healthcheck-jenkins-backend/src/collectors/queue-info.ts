@@ -1,7 +1,7 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
+import { Versioned } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -11,7 +11,7 @@ import {
   aggregatedAverage,
   aggregatedMinMax,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
 import {
   jenkinsTransportPlugin,
@@ -255,21 +255,18 @@ export class QueueInfoCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: QueueInfoAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<QueueInfoResult>,
+    { existing, run }: { existing: QueueInfoAggregatedResult | undefined; run: HealthCheckRunForAggregation<QueueInfoResult> },
   ): QueueInfoAggregatedResult {
     const metadata = run.metadata;
 
     return {
       avgQueueLength: mergeAverage(
-        existing?.avgQueueLength,
-        metadata?.queueLength,
+        { existing: existing?.avgQueueLength, value: metadata?.queueLength },
       ),
       maxQueueLength: mergeMinMax(
-        existing?.maxQueueLength,
-        metadata?.queueLength,
+        { existing: existing?.maxQueueLength, value: metadata?.queueLength },
       ),
-      avgWaitTime: mergeAverage(existing?.avgWaitTime, metadata?.avgWaitingMs),
+      avgWaitTime: mergeAverage({ existing: existing?.avgWaitTime, value: metadata?.avgWaitingMs }),
     };
   }
 }

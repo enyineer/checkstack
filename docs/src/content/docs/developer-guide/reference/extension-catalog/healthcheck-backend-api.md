@@ -1,0 +1,58 @@
+---
+title: "Extension catalog: healthcheck-backend-api"
+description: "Slots and extension points defined by the healthcheck-backend-api plugin: ids, contexts, interfaces and usage examples."
+---
+
+Slots and extension points owned by `@checkstack/healthcheck-backend-api`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
+
+## Backend extension points
+
+### `healthcheck.collector`
+
+Register a health-check collector, an extra metric probe that runs inside a check's transport.
+
+- Export: `healthCheckCollectorExtensionPoint` from `@checkstack/healthcheck-backend-api`
+- Defined in: `core/healthcheck-backend-api/src/collector-registry.ts`
+- Interface: `HealthCheckCollectorExtensionPoint`
+
+Interface (`HealthCheckCollectorExtensionPoint`):
+
+```ts
+/** Contribute a collector. Returns a handle whose `dispose()` withdraws it again. */
+register(collector: CollectorStrategy<TransportClient<unknown, unknown>>): { dispose(): void; };
+```
+
+Usage:
+
+```ts
+import { healthCheckCollectorExtensionPoint } from "@checkstack/healthcheck-backend-api";
+
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
+env.getExtensionPoint(healthCheckCollectorExtensionPoint).register(/* collector: CollectorStrategy<TransportClient<unknown, unknown>> */);
+```
+
+### `healthcheck.strategy`
+
+Register a health-check strategy, a kind of check (HTTP, TCP, SQL, ...) with its config schema and transport.
+
+- Export: `healthCheckStrategyExtensionPoint` from `@checkstack/healthcheck-backend-api`
+- Defined in: `core/healthcheck-backend-api/src/health-check.ts`
+- Interface: `HealthCheckStrategyExtensionPoint`
+
+Interface (`HealthCheckStrategyExtensionPoint`):
+
+```ts
+/** Contribute a strategy. Returns a handle whose `dispose()` withdraws it again (stored checks of that kind then report a missing strategy until it is registered anew). */
+register<S extends HealthCheckStrategy>(strategy: S): { dispose(): void };
+```
+
+Usage:
+
+```ts
+import { healthCheckStrategyExtensionPoint } from "@checkstack/healthcheck-backend-api";
+
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
+env.getExtensionPoint(healthCheckStrategyExtensionPoint).register(/* strategy: S */);
+```

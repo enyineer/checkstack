@@ -14,24 +14,20 @@
  * per-user strategy preferences + contact resolution as code-driven
  * ones.
  */
-import { defineArtifactType } from "@checkstack/automation-backend";
+import { notificationHooks } from "@checkstack/notification-backend-api";
+import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { z } from "zod";
-import { configString, Versioned, withConfigMeta } from "@checkstack/backend-api";
-import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
-import type {
-  DefinedAction,
-  DefinedTrigger,
-} from "@checkstack/automation-backend";
 import {
-  defineAction,
-  defineTrigger,
-  dryRunPlan,
-  dryRunProblems,
-} from "@checkstack/automation-backend";
+  configString,
+  Versioned,
+  withConfigMeta,
+} from "@checkstack/backend-api";
+import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
+import type { DefinedAction, DefinedTrigger } from "@checkstack/automation-backend-api";
+import { defineAction, defineTrigger, dryRunPlan, dryRunProblems } from "@checkstack/automation-backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import { NotificationApi } from "@checkstack/notification-common";
 
-import { notificationHooks } from "./hooks";
 
 // ─── Payload schemas — match the hook payloads exactly ─────────────────
 
@@ -46,6 +42,7 @@ const failedPayloadSchema = z.object({
   notificationId: z.string(),
   strategyQualifiedId: z.string(),
   errorMessage: z.string(),
+  failure: z.enum(["retryable", "permanent", "recipient-gone"]).optional(),
   durationMs: z.number(),
   timestamp: z.string(),
 });
@@ -60,7 +57,7 @@ export const notificationDeliveredTrigger = defineTrigger({
   icon: "BellRing",
   payloadSchema: deliveredPayloadSchema,
   hook: notificationHooks.delivered,
-  contextKey: (p) => p.notificationId,
+  contextKey: ({ payload: p }) => p.notificationId,
 });
 
 export const notificationFailedTrigger = defineTrigger({
@@ -71,7 +68,7 @@ export const notificationFailedTrigger = defineTrigger({
   icon: "BellOff",
   payloadSchema: failedPayloadSchema,
   hook: notificationHooks.failed,
-  contextKey: (p) => p.notificationId,
+  contextKey: ({ payload: p }) => p.notificationId,
 });
 
 export const notificationTriggers: DefinedTrigger[] = [
@@ -108,17 +105,20 @@ const notificationSendConfigSchema = z.object({
     .min(1)
     .max(10_000)
     .describe("Notification body (supports markdown)"),
-  importance: withConfigMeta(z.enum(["info", "warning", "critical"]), {
-    "x-enum-labels": {
-      info: { label: "Info" },
-      warning: { label: "Warning" },
-      critical: { label: "Critical", description: "May bypass quiet hours when the user allows it." },
-    },
-    "x-help": {
-      summary: "How urgent the notification is. Leave empty for info.",
-      details:
-        "Only critical is sent straight away during a user's quiet hours or digest schedule, and only when that user allows critical notifications to bypass them.",
-      example: "warning",
+  importance: withConfigMeta({
+    schema: z.enum(["info", "warning", "critical"]),
+    meta: {
+      "x-enum-labels": {
+        info: { label: "Info" },
+        warning: { label: "Warning" },
+        critical: { label: "Critical", description: "May bypass quiet hours when the user allows it." },
+      },
+      "x-help": {
+        summary: "How urgent the notification is. Leave empty for info.",
+        details:
+          "Only critical is sent straight away during a user's quiet hours or digest schedule, and only when that user allows critical notifications to bypass them.",
+        example: "warning",
+      },
     },
   })
     .optional()

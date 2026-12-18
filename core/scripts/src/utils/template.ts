@@ -7,6 +7,9 @@ import {
   statSync,
 } from "node:fs";
 import path from "node:path";
+import { PLUGIN_API_VERSION } from "@checkstack/common";
+import type { PluginFamily } from "../scaffold/families";
+import { familyLocalName } from "../scaffold/families";
 
 export interface TemplateData {
   pluginName: string;
@@ -58,6 +61,28 @@ export interface TemplateData {
    * standalone root files, which carry no plugin manifest.
    */
   hostEngines: string;
+  /**
+   * The plugin API generation the generated packages are built against
+   * (`checkstack.apiVersion`), taken from `PLUGIN_API_VERSION` of the host
+   * contract so a template never carries a literal that could drift.
+   */
+  apiVersion: number;
+  /** The `--family` the plugin starts from (`healthcheck-strategy`), absent for the plain layouts. */
+  familyId?: string;
+  /** Human label of the family (`Health-check strategy`). */
+  familyLabel?: string;
+  /**
+   * The name after the family prefix (`acme` for `healthcheck-acme`): the id
+   * the plugin contributes under its own plugin id. Equals the base name
+   * outside a family.
+   */
+  localName: string;
+  localNamePascal: string;
+  localNameCamel: string;
+  /** Sentence-case display name of the local name (`Acme`, `My service`). */
+  localTitle: string;
+  /** The family emits ONE backend package (no common, no frontend). */
+  backendOnly: boolean;
 }
 
 export type PluginLayout = "packages" | "single";
@@ -226,9 +251,12 @@ export function prepareTemplateData({
   bundledTypes = [],
   layout = "packages",
   hostEngines = "",
+  family,
 }: {
   /** The `checkstack.engines` range to emit (see {@link TemplateData.hostEngines}). */
   hostEngines?: string;
+  /** The plugin family the packages start from (see `scaffold/families.ts`). */
+  family?: PluginFamily;
   baseName: string;
   pluginType: string;
   description: string;
@@ -262,7 +290,28 @@ export function prepareTemplateData({
     .map((word, index) => (index === 0 ? word.charAt(0).toUpperCase() + word.slice(1) : word))
     .join(" ");
 
+  const local = family ? familyLocalName({ family, baseName }) : baseName;
+  const localPascal = local
+    .split("-")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join("");
+  const localTitle = local
+    .split("-")
+    .map((word, index) =>
+      index === 0 ? word.charAt(0).toUpperCase() + word.slice(1) : word,
+    )
+    .join(" ");
+
   return {
+    apiVersion: PLUGIN_API_VERSION,
+    ...(family ? { familyId: family.id, familyLabel: family.label } : {}),
+    localName: local,
+    localNamePascal: localPascal,
+    localNameCamel: localPascal.charAt(0).toLowerCase() + localPascal.slice(1),
+    localTitle,
+    backendOnly: family
+      ? family.packageTypes.length === 1 && family.packageTypes[0] === "backend"
+      : false,
     pluginName,
     pluginBaseName: baseName,
     pluginNamePascal,

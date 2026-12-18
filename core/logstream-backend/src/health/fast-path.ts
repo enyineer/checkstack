@@ -257,9 +257,9 @@ export function createHealthcheckAssignmentResolver({
   cacheTtlMs?: number;
 }): ResolveStreamAssignments {
   return (streamId: string) =>
-    cache.wrap(
-      `fast-assignments:${streamId}`,
-      async () => {
+    cache.wrap({
+      key: `fast-assignments:${streamId}`,
+      loader: async () => {
         const client = rpcClient.forPlugin(HealthCheckApi);
         const { configurations } = await client.getConfigurations();
         const matching = configurations.filter(
@@ -293,8 +293,8 @@ export function createHealthcheckAssignmentResolver({
         }
         return assignments;
       },
-      { ttlMs: cacheTtlMs },
-    );
+      ttlMs: cacheTtlMs,
+    });
 }
 
 /** Read `streamId` from a stored strategy config record (no cast to any). */

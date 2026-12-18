@@ -35,7 +35,7 @@ export function createDwellQueueWorker(
     ...dwellFireWorker,
     // Parsed before the handler runs; typed against `DwellFireJob`.
     payload: z.object({ dwellId: z.string() }),
-    handler: async (data) => {
+    handler: async ({ data }) => {
       const { dwellId } = data;
       const dwell = await args.deps.dwellStore.load(dwellId);
       if (!dwell) {

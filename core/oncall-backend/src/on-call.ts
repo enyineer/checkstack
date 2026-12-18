@@ -1,0 +1,452 @@
+import { extractErrorMessage } from "@checkstack/common";
+import type { ProviderShift } from "@checkstack/oncall-backend-api";
+import {
+  buildEscalationChain,
+  nextShifts,
+  precedenceForGroup,
+  precedenceForSystem,
+  resolveAttachment,
+  shiftsAt,
+  type OnCallResult,
+  type OnCallUser,
+  type PolicyDefinition,
+  type Schedule,
+  type Shift,
+  type TargetRef,
+  type UserShift,
+} from "@checkstack/oncall-common";
+import type { ScheduleProviderRegistry } from "./providers";
+import type { OncallService } from "./service";
+
+/** How far ahead "next" looks for a change of who is on call. */
+export const NEXT_HORIZON_MS = 30 * 86_400_000;
+
+/** What resolution needs from outside the plugin (catalog and auth). */
+export interface OnCallDirectory {
+  /** Display names; an unknown user maps to null. */
+  userNames(args: { ids: string[] }): Promise<Map<string, string | null>>;
+  /** Ids of the groups a system belongs to. */
+  groupIdsOfSystem(args: { systemId: string }): Promise<string[]>;
+  /**
+   * The team that owns each object, else an editor team (at most one per id).
+   * Objects with no team are missing from the map.
+   */
+  ownerTeamIds(args: {
+    kind: "system" | "group";
+    ids: string[];
+  }): Promise<Map<string, string>>;
+  /** Member user ids per team. */
+  teamMembers(args: { teamIds: string[] }): Promise<Map<string, string[]>>;
+  /** Names of systems (missing ids are omitted). */
+  systemNames(args: { ids: string[] }): Promise<Map<string, string>>;
+  /** Member system ids of every group. */
+  groupMembership(): Promise<Map<string, string[]>>;
+  /** Ids of the systems any of these teams owns or edits. */
+  systemIdsOfTeams(args: { teamIds: string[] }): Promise<string[]>;
+  /** Display name of a system, group or team. */
+  targetName(args: {
+    kind: "system" | "group" | "team";
+    id: string;
+  }): Promise<string | null>;
+}
+
+/** Fetches shifts of an EXTERNAL schedule, through the shared platform cache. */
+export type ExternalShiftsReader = (args: {
+  schedule: Schedule;
+  from: Date;
+  to: Date;
+  /** Reads the provider for the (possibly widened) window it is asked for. */
+  load: (window: { from: Date; to: Date }) => Promise<ProviderShift[]>;
+}) => Promise<ProviderShift[]>;
+
+const EXTERNAL_PREFIX = "external:";
+
+/** Stable key of a person inside one resolution: the user id, or the provider's. */
+function personKey(shift: ProviderShift): string {
+  return (
+    shift.userRef.checkstackUserId ??
+    `${EXTERNAL_PREFIX}${shift.userRef.externalId}`
+  );
+}
+
+export interface ScheduleShifts {
+  shifts: UserShift[];
+  people: Map<string, OnCallUser>;
+}
+
+/** The schedule's provider plugin is not installed. */
+export class ProviderMissingError extends Error {
+  constructor(public readonly providerId: string) {
+    super(`The schedule provider "${providerId}" is not installed`);
+  }
+}
+
+/** Why one schedule could not be read, for an "unknown" answer. */
+function unknownReasonOf({
+  schedule,
+  error,
+}: {
+  schedule: Schedule;
+  error: unknown;
+}): string {
+  if (error instanceof ProviderMissingError) {
+    return `Schedule "${schedule.name}": ${error.message}.`;
+  }
+  const detail = extractErrorMessage(error);
+  return `Schedule "${schedule.name}" could not be read: ${detail}`.slice(
+    0,
+    300,
+  );
+}
+
+const emptyResult = ({ at }: { at: Date }): OnCallResult => ({
+  attached: false,
+  source: null,
+  schedule: null,
+  policy: null,
+  at,
+  current: [],
+  next: [],
+  escalation: [],
+  repeatCount: 0,
+  unknownReason: null,
+});
+
+/**
+ * Orchestrates who-is-on-call reads over durable state. Pure resolution lives
+ * in `@checkstack/oncall-common`; this class only gathers inputs (schedules
+ * through their provider, attachments, owners, names) and assembles the answer.
+ * It keeps no state of its own, so every pod answers the same.
+ */
+export class OnCallResolver {
+  constructor(
+    private readonly deps: {
+      service: OncallService;
+      providers: ScheduleProviderRegistry;
+      directory: OnCallDirectory;
+      readExternal: ExternalShiftsReader;
+    },
+  ) {}
+
+  /** Shifts of one schedule in `[from, to)`, whatever provider it lives in. */
+  async shiftsOf({
+    schedule,
+    from,
+    to,
+  }: {
+    schedule: Schedule;
+    from: Date;
+    to: Date;
+  }): Promise<ScheduleShifts> {
+    const provider = this.deps.providers.get(schedule.providerId);
+    if (!provider) throw new ProviderMissingError(schedule.providerId);
+    const builtin = provider.kind === "builtin";
+    const load = (window: { from: Date; to: Date }) =>
+      provider.listShifts({
+        connectionId: builtin ? null : schedule.providerConfigRef,
+        externalScheduleId: builtin
+          ? schedule.id
+          : (schedule.externalScheduleId ?? ""),
+        from: window.from,
+        to: window.to,
+      });
+    const provided = builtin
+      ? await load({ from, to })
+      : await this.deps.readExternal({ schedule, from, to, load });
+    const people = new Map<string, OnCallUser>();
+    const shifts: UserShift[] = [];
+    for (const shift of provided) {
+      const key = personKey(shift);
+      if (!people.has(key)) {
+        people.set(key, {
+          userId: shift.userRef.checkstackUserId,
+          name: shift.userRef.name,
+        });
+      }
+      if (shift.end <= from || shift.start >= to) continue;
+      shifts.push({ userId: key, start: shift.start, end: shift.end });
+    }
+    return { shifts, people };
+  }
+
+  /** Fill in the names of people the provider did not name. */
+  async withNames({
+    people,
+  }: {
+    people: Map<string, OnCallUser>;
+  }): Promise<Map<string, OnCallUser>> {
+    const missing = [...people.values()]
+      .filter((p) => p.userId !== null && p.name === null)
+      .map((p) => p.userId as string);
+    if (missing.length === 0) return people;
+    const names = await this.deps.directory.userNames({
+      ids: [...new Set(missing)],
+    });
+    const out = new Map<string, OnCallUser>();
+    for (const [key, person] of people) {
+      out.set(key, {
+        userId: person.userId,
+        name:
+          person.name ??
+          (person.userId ? (names.get(person.userId) ?? null) : null),
+      });
+    }
+    return out;
+  }
+
+  toShifts({
+    shifts,
+    people,
+  }: {
+    shifts: UserShift[];
+    people: Map<string, OnCallUser>;
+  }): Shift[] {
+    return shifts.map((s) => ({
+      user: people.get(s.userId) ?? { userId: null, name: null },
+      start: s.start,
+      end: s.end,
+    }));
+  }
+
+  // ===========================================================================
+  // Targets
+  // ===========================================================================
+
+  async resolveForSystem({
+    systemId,
+    at,
+  }: {
+    systemId: string;
+    at: Date;
+  }): Promise<OnCallResult> {
+    const [groupIds, owners] = await Promise.all([
+      this.deps.directory.groupIdsOfSystem({ systemId }),
+      this.deps.directory.ownerTeamIds({ kind: "system", ids: [systemId] }),
+    ]);
+    const ownerTeam = owners.get(systemId);
+    return this.resolve({
+      at,
+      precedence: precedenceForSystem({
+        systemId,
+        groupIds,
+        teamIds: ownerTeam ? [ownerTeam] : [],
+      }),
+    });
+  }
+
+  /** The attachment that answers for a system, with its schedule, if any. */
+  async effectiveAttachmentForSystem({
+    systemId,
+  }: {
+    systemId: string;
+  }): Promise<{ attachmentId: string; schedule: Schedule } | null> {
+    const [groupIds, owners] = await Promise.all([
+      this.deps.directory.groupIdsOfSystem({ systemId }),
+      this.deps.directory.ownerTeamIds({ kind: "system", ids: [systemId] }),
+    ]);
+    const ownerTeam = owners.get(systemId);
+    const precedence = precedenceForSystem({
+      systemId,
+      groupIds,
+      teamIds: ownerTeam ? [ownerTeam] : [],
+    });
+    const attachments = await this.deps.service.listAttachmentsForTargets({
+      targets: precedence,
+    });
+    const found = resolveAttachment({ precedence, attachments });
+    if (!found) return null;
+    const schedule = await this.deps.service.getScheduleRow({
+      id: found.attachment.scheduleId,
+    });
+    return schedule ? { attachmentId: found.attachment.id, schedule } : null;
+  }
+
+  async resolveForGroup({
+    groupId,
+    at,
+  }: {
+    groupId: string;
+    at: Date;
+  }): Promise<OnCallResult> {
+    const owners = await this.deps.directory.ownerTeamIds({
+      kind: "group",
+      ids: [groupId],
+    });
+    const ownerTeam = owners.get(groupId);
+    return this.resolve({
+      at,
+      precedence: precedenceForGroup({
+        groupId,
+        teamIds: ownerTeam ? [ownerTeam] : [],
+      }),
+    });
+  }
+
+  async resolveForTeam({
+    teamId,
+    at,
+  }: {
+    teamId: string;
+    at: Date;
+  }): Promise<OnCallResult> {
+    return this.resolve({ at, precedence: [{ kind: "team", id: teamId }] });
+  }
+
+  /** The answer for the first attachment along `precedence`. */
+  async resolve({
+    precedence,
+    at,
+  }: {
+    precedence: TargetRef[];
+    at: Date;
+  }): Promise<OnCallResult> {
+    const { service, directory } = this.deps;
+    const attachments = await service.listAttachmentsForTargets({
+      targets: precedence,
+    });
+    const found = resolveAttachment({ precedence, attachments });
+    if (!found) return emptyResult({ at });
+    const schedule = await service.getScheduleRow({
+      id: found.attachment.scheduleId,
+    });
+    if (!schedule) return emptyResult({ at });
+    const policy = found.attachment.policyId
+      ? await service.getPolicyDefinition({ id: found.attachment.policyId })
+      : undefined;
+
+    // A schedule that cannot be read answers "unknown" with the reason: the
+    // rest of the chain (users, teams, other schedules) still resolves, and
+    // nothing here may fail the whole system view.
+    const unknownReasons: string[] = [];
+    let own: ScheduleShifts = { shifts: [], people: new Map() };
+    try {
+      own = await this.shiftsOf({
+        schedule,
+        from: at,
+        to: new Date(at.getTime() + NEXT_HORIZON_MS),
+      });
+    } catch (error) {
+      unknownReasons.push(unknownReasonOf({ schedule, error }));
+    }
+    const people = new Map(own.people);
+
+    const { onCallBySchedule, membersByTeam } = await this.gatherChainInputs({
+      at,
+      policy,
+      primary: { schedule, shifts: own.shifts },
+      people,
+      unknownReasons,
+    });
+    const chain = buildEscalationChain({
+      policy: policy ?? null,
+      fallbackScheduleId: schedule.id,
+      onCallBySchedule,
+      membersByTeam,
+    });
+    // Names of everyone the chain reaches (user and team targets are plain
+    // Checkstack users the provider never described).
+    for (const level of chain.levels) {
+      for (const id of level.userIds) {
+        if (!people.has(id)) {
+          people.set(id, {
+            userId: id.startsWith(EXTERNAL_PREFIX) ? null : id,
+            name: null,
+          });
+        }
+      }
+    }
+    const named = await this.withNames({ people });
+    const sourceName = await directory.targetName(found.via);
+
+    return {
+      attached: true,
+      source: { kind: found.via.kind, id: found.via.id, name: sourceName },
+      schedule: { id: schedule.id, name: schedule.name },
+      policy: policy ? { id: policy.id, name: policy.name } : null,
+      at,
+      current: this.toShifts({
+        shifts: shiftsAt({ shifts: own.shifts, at }),
+        people: named,
+      }),
+      next: this.toShifts({
+        shifts: nextShifts({ shifts: own.shifts, at }),
+        people: named,
+      }),
+      escalation: chain.levels.map((level) => ({
+        position: level.position,
+        timeoutMinutes: level.timeoutMinutes,
+        callFlowId: level.callFlowId,
+        users: level.userIds.map(
+          (id) => named.get(id) ?? { userId: null, name: null },
+        ),
+      })),
+      repeatCount: chain.repeatCount,
+      unknownReason:
+        unknownReasons.length > 0
+          ? unknownReasons.join(" ").slice(0, 300)
+          : null,
+    };
+  }
+
+  private async gatherChainInputs({
+    at,
+    policy,
+    primary,
+    people,
+    unknownReasons,
+  }: {
+    at: Date;
+    policy: PolicyDefinition | undefined;
+    primary: { schedule: Schedule; shifts: UserShift[] };
+    people: Map<string, OnCallUser>;
+    /** Collects why a schedule of the chain could not be read. */
+    unknownReasons: string[];
+  }): Promise<{
+    onCallBySchedule: Map<string, string[]>;
+    membersByTeam: Map<string, string[]>;
+  }> {
+    const onCallBySchedule = new Map<string, string[]>([
+      [
+        primary.schedule.id,
+        shiftsAt({ shifts: primary.shifts, at }).map((s) => s.userId),
+      ],
+    ]);
+    const targets = policy?.levels.flatMap((l) => l.targets) ?? [];
+    const otherScheduleIds = [
+      ...new Set(
+        targets
+          .filter((t) => t.kind === "schedule" && t.id !== primary.schedule.id)
+          .map((t) => t.id),
+      ),
+    ];
+    const teamIds = [
+      ...new Set(targets.filter((t) => t.kind === "team").map((t) => t.id)),
+    ];
+    const [others, membersByTeam] = await Promise.all([
+      this.deps.service.listSchedulesByIds({ ids: otherScheduleIds }),
+      teamIds.length > 0
+        ? this.deps.directory.teamMembers({ teamIds })
+        : Promise.resolve(new Map<string, string[]>()),
+    ]);
+    await Promise.all(
+      others.map(async (schedule) => {
+        try {
+          const resolved = await this.shiftsOf({
+            schedule,
+            from: at,
+            to: new Date(at.getTime() + 60_000),
+          });
+          onCallBySchedule.set(
+            schedule.id,
+            shiftsAt({ shifts: resolved.shifts, at }).map((s) => s.userId),
+          );
+          for (const [key, person] of resolved.people) people.set(key, person);
+        } catch (error) {
+          unknownReasons.push(unknownReasonOf({ schedule, error }));
+          onCallBySchedule.set(schedule.id, []);
+        }
+      }),
+    );
+    return { onCallBySchedule, membersByTeam };
+  }
+}

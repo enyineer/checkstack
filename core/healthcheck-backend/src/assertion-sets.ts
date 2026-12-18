@@ -1,4 +1,4 @@
-import type { CollectorRegistry } from "@checkstack/backend-api";
+import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
 import { normalizeAssertionSet } from "@checkstack/common";
 import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
 import { ORPCError } from "@orpc/server";

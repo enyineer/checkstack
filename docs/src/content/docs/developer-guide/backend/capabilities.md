@@ -71,7 +71,7 @@ defineResource(pluginMetadata, "healthcheck", {
 
 ### Default capabilities for a resource
 
-`env.registerResource(resource)` derives capabilities for a resource when the plugin declares none for its rules: `<noun>View` (level `view`), `<noun>Operate` (only when the resource has an operate level) and `<noun>Manage` (level `edit`), each requiring the one before. Titles read "View/Operate/Manage <plural label>", and `publicSafe` follows the read level's `isPublic`. Declare your own capabilities when you need other grouping or titles. Claiming every rule of a resource keeps your capabilities and derives nothing. Claiming only SOME of a resource's rules is a boot error: claim all levels, or none.
+`env.registerResource({ resource })` derives capabilities for a resource when the plugin declares none for its rules: `<noun>View` (level `view`), `<noun>Operate` (only when the resource has an operate level) and `<noun>Manage` (level `edit`), each requiring the one before. Titles read "View/Operate/Manage <plural label>", and `publicSafe` follows the read level's `isPublic`. Declare your own capabilities when you need other grouping or titles. Claiming every rule of a resource keeps your capabilities and derives nothing. Claiming only SOME of a resource's rules is a boot error: claim all levels, or none.
 
 A capability id is `<pluginId>.<key>` (for example `incident.respond`). The key may use letters, digits and hyphens and never contains a dot. Capability ids live in their own namespace and are never compared with rule ids (`<pluginId>.<resource>.<level>`).
 
@@ -102,7 +102,7 @@ Register them from the backend plugin:
 env.registerCapabilities(Object.values(incidentCapabilities));
 ```
 
-A plugin can only register capabilities it owns. All loaded capabilities end up in one registry, which the auth plugin reads with `env.pluginManager.getAllCapabilities()`.
+A plugin can only register capabilities it owns. All loaded capabilities end up in one registry, which any plugin reads through `coreServices.capabilities` (`getAll()`).
 
 ## The level ladder
 

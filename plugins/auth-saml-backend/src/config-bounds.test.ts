@@ -54,7 +54,7 @@ describe("saml config bounds", () => {
 
 describe("saml config migration to v4", () => {
   it("drops linkExistingAccountsByEmail from stored v3 configs (no email linking)", () => {
-    const steps = samlStrategy.migrations?.steps ?? [];
+    const steps = samlStrategy.config.migrations ?? [];
     const v3ToV4 = steps.find((s) => s.fromVersion === 3 && s.toVersion === 4);
     expect(v3ToV4).toBeDefined();
     const migrated = z.record(z.string(), z.unknown()).parse(
@@ -65,7 +65,7 @@ describe("saml config migration to v4", () => {
     );
     expect("linkExistingAccountsByEmail" in migrated).toBe(false);
     expect(samlConfigV4.safeParse(migrated).success).toBe(true);
-    expect(samlStrategy.configVersion).toBe(4);
+    expect(samlStrategy.config.version).toBe(4);
     expect(samlStrategy.supportsLinkIntent).toBe(true);
   });
 });

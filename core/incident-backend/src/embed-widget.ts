@@ -8,7 +8,7 @@ import {
   chunkIds,
   defineEmbedWidget,
   type WidgetExtensionPoint,
-} from "@checkstack/embed-backend";
+} from "@checkstack/embed-backend-api";
 
 /**
  * The incident-owned embed widget: open incidents on the systems an entity

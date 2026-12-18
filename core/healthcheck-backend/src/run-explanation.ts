@@ -9,7 +9,10 @@
  * Read-time, from the CURRENT check config: old runs gain the names too, and
  * nothing extra is stored on a run.
  */
-import type { CollectorRegistry, RegisteredCollector } from "@checkstack/backend-api";
+import type {
+  CollectorRegistry,
+  RegisteredCollector,
+} from "@checkstack/healthcheck-backend-api";
 import { resolveText } from "@checkstack/common";
 import {
   explainRun,

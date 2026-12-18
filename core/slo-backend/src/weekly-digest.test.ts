@@ -2,13 +2,13 @@ import { describe, test, expect } from "bun:test";
 import type { Logger, EmitHookFn, Hook } from "@checkstack/backend-api";
 import type { SloObjective, SloStatus, SloStreak } from "@checkstack/slo-common";
 import { runWeeklyDigest } from "./weekly-digest";
-import { sloHooks } from "./hooks";
+import { sloHooks } from "@checkstack/slo-common";
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
 
 /** The hook's payload shape, derived from the `Hook<T>` it carries. */
 type DigestPayload =
-  typeof sloHooks.sloWeeklyDigest extends Hook<infer T> ? T : never;
+  typeof sloHooks.weeklyDigestGenerated extends Hook<infer T> ? T : never;
 
 const noopLogger: Logger = {
   debug: () => {},
@@ -88,8 +88,8 @@ function makeDeps(args: {
   emitted: DigestPayload[];
 } {
   const emitted: DigestPayload[] = [];
-  const emitHook: EmitHookFn = async (hook, payload) => {
-    if (hook === (sloHooks.sloWeeklyDigest as Hook<unknown>)) {
+  const emitHook: EmitHookFn = async ({ hook, payload }) => {
+    if (hook === (sloHooks.weeklyDigestGenerated as Hook<unknown>)) {
       emitted.push(payload as DigestPayload);
     }
   };

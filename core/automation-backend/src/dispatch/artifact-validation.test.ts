@@ -10,7 +10,7 @@ import { Versioned } from "@checkstack/backend-api";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
-import { defineAction, defineArtifactType, type DefinedAction } from "../action-types";
+import { defineAction, defineArtifactType, type DefinedAction } from "@checkstack/automation-backend-api";
 import { dispatchTrigger } from "./engine";
 import { checkProducedArtifact } from "./artifact-validation";
 import { makeDispatchDeps, testPlugin } from "./test-fixtures";

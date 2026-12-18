@@ -22,7 +22,7 @@ import {
   lookupOf,
   sampleCatalog,
 } from "../outcomes/fake-target-providers";
-import type { StateOutcomeSpec } from "../outcomes/outcome-types";
+import type { StateOutcomeSpec } from "@checkstack/automation-backend-api";
 import type { AutomationStore } from "../automation-store";
 import { createInMemoryLatchStore } from "./latch-store";
 import { makeDispatchDeps, makeRecordingAction, testPlugin } from "./test-fixtures";

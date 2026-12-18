@@ -1,4 +1,5 @@
 import React from "react";
+import { extensionScope } from "@checkstack/frontend-api";
 import {
   Activity,
   BarChart3,
@@ -49,6 +50,8 @@ function vizMeta({
   minSize,
   chrome,
   optionsSchema,
+  optionsVersion,
+  optionsMigrations,
   defaultOptions,
 }: DashboardVisualizationSpec) {
   return {
@@ -61,6 +64,8 @@ function vizMeta({
     minSize,
     chrome,
     optionsSchema,
+    optionsVersion,
+    optionsMigrations,
     defaultOptions,
   };
 }
@@ -78,9 +83,11 @@ export const BUILTIN_VISUALIZATION_IDS = {
   divider: "dashboards.divider",
 } as const;
 
+const scope = extensionScope(pluginMetadata);
+
 export const builtinVisualizations = [
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.timeseries),
     icon: LineChart,
     order: 0,
@@ -89,7 +96,7 @@ export const builtinVisualizations = [
       import("./TimeSeriesViz").then((m) => ({ default: m.TimeSeriesViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.stat),
     icon: Hash,
     order: 1,
@@ -97,7 +104,7 @@ export const builtinVisualizations = [
     load: () => import("./StatViz").then((m) => ({ default: m.StatViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.gauge),
     icon: Gauge,
     order: 2,
@@ -105,7 +112,7 @@ export const builtinVisualizations = [
     load: () => import("./GaugeViz").then((m) => ({ default: m.GaugeViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.bargauge),
     icon: BarChart3,
     order: 3,
@@ -114,7 +121,7 @@ export const builtinVisualizations = [
       import("./BarGaugeViz").then((m) => ({ default: m.BarGaugeViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.status),
     icon: Activity,
     order: 4,
@@ -122,7 +129,7 @@ export const builtinVisualizations = [
     load: () => import("./StatusViz").then((m) => ({ default: m.StatusViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.table),
     icon: Table2,
     order: 5,
@@ -130,7 +137,7 @@ export const builtinVisualizations = [
     load: () => import("./TableViz").then((m) => ({ default: m.TableViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.logs),
     icon: ScrollText,
     order: 6,
@@ -138,7 +145,7 @@ export const builtinVisualizations = [
     load: () => import("./LogsViz").then((m) => ({ default: m.LogsViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.text),
     icon: Type,
     order: 7,
@@ -146,7 +153,7 @@ export const builtinVisualizations = [
     load: () => import("./TextViz").then((m) => ({ default: m.TextViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.section),
     newPanelTitle: "New section",
     icon: LetterH,
@@ -155,7 +162,7 @@ export const builtinVisualizations = [
     load: () => import("./LayoutViz").then((m) => ({ default: m.SectionViz })),
   }),
   defineDashboardVisualization({
-    pluginMetadata,
+    scope,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.divider),
     icon: Minus,
     order: 9,

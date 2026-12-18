@@ -5,6 +5,8 @@
  * `*-frontend` / `*-backend`, or a `*-backend-api` contract package depends on
  * an implementation (see `.claude/rules/dependencies.md` and
  * `core/scripts/src/doctor/dependency-direction.logic.ts` for the two lists).
+ * The foundation packages (backend-api, frontend-api, common, ui) must not
+ * depend on any domain package either.
  *
  * Run: `bun run check:dependency-direction`.
  */
@@ -17,11 +19,13 @@ import {
   findDependencyDirectionViolations,
   findDomainBackendViolations,
   findDomainFrontendViolations,
+  findFoundationViolations,
   findUnclassifiedPlugins,
   formatContractViolations,
   formatDependencyViolations,
   formatDomainBackendViolations,
   formatDomainFrontendViolations,
+  formatFoundationViolations,
   pluginStem,
   type PackageManifest,
 } from "../core/scripts/src/doctor/dependency-direction.logic.ts";
@@ -86,8 +90,11 @@ const backendViolations = findDomainBackendViolations({ packages: allPackages })
 console.log(formatDomainBackendViolations({ violations: backendViolations }));
 const contractViolations = findContractViolations({ packages: allPackages });
 console.log(formatContractViolations({ violations: contractViolations }));
+const foundationViolations = findFoundationViolations({ packages: allPackages });
+console.log(formatFoundationViolations({ violations: foundationViolations }));
 if (
   violations.length > 0 ||
+  foundationViolations.length > 0 ||
   frontendViolations.length > 0 ||
   backendViolations.length > 0 ||
   contractViolations.length > 0

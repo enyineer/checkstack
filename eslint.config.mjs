@@ -20,6 +20,9 @@ export default tseslint.config(
       // the preview instance's own script-packages cache). Git-ignored runtime
       // output, same rationale as `.data`.
       ".dev/**",
+      // The scaffold guard's throwaway workspace (generated third-party-style
+      // plugins, removed after every run; a leftover is never project source).
+      "core/scripts/.scaffold-fixtures/**",
       // Local git worktrees (e.g. Agent `isolation: worktree`, manual
       // `git worktree add` under `.claude/worktrees/`). Each is a SEPARATE
       // branch's full checkout that happens to live under the repo root; linting
@@ -160,7 +163,9 @@ export default tseslint.config(
             "automation.entity.changed",
             // §9 "keep" hooks: lifecycle / config-change signals that match the
             // naming shape but are not entity-change events.
-            "auth.user.deleted",
+            "core.user.deleted",
+            // Plumbing: a capability's config changed, pods push it to satellites.
+            "satellite.capability-config.changed",
             "healthcheck.assignment.changed",
             // Audit signal for personal access tokens (ids and display prefix
             // only). Tokens are credentials, deliberately not a reactive

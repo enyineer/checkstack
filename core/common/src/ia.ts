@@ -34,7 +34,7 @@ export type IaNodeId = (typeof IaNodes)[keyof typeof IaNodes];
 /** A level-1 entry of the sidebar: its label and the page it opens. */
 export interface IaLevel1Node {
   id: IaNodeId;
-  label: string;
+  label: Text;
   /** Path of the node's landing page. */
   landing: string;
 }
@@ -64,7 +64,7 @@ export const IA_SETTINGS: IaLevel1Node = {
 /** A settings section: a group of settings pages with the audience it serves. */
 export interface IaSettingsSection {
   id: IaNodeId;
-  label: string;
+  label: Text;
   /** Who the section is for, shown next to its heading. */
   audience: "you" | "managers" | "admins";
 }
@@ -192,7 +192,7 @@ export function isExemptPlacement(
 }
 
 /** Label of a node (level-1, Settings, or a settings section). */
-export function iaNodeLabel(id: IaNodeId): string {
+export function iaNodeLabel(id: IaNodeId): Text {
   if (id === IA_SETTINGS.id) return IA_SETTINGS.label;
   const level1 = IA_LEVEL1.find((n) => n.id === id);
   if (level1) return level1.label;
@@ -214,86 +214,52 @@ export function iaNodeLanding(id: IaNodeId): string | undefined {
 }
 
 /**
- * Flat URL nouns reserved for core plugins (binding decision D1a).
+ * The flat URL nouns the shell reserves, as DATA (the foundation never names a
+ * plugin).
  *
- * A plugin mounts its routes at `/${pluginId}` by default; plugin ids are
- * unique, so default mounts never collide. Only the plugins listed here may
- * mount at (or under) a flat noun; any other `mount` is rejected by
- * `createRoutes` and by `check:ia`. The FIRST id of each list owns the noun;
- * the others are core plugins that place pages under the owner's URL (e.g.
- * health check pages under `/systems/:systemId/...`). Collisions between
- * co-mounted plugins are caught by the frontend registry (duplicate path) and
- * by `check:ia`.
+ * A plugin mounts its routes at `/${pluginId}` by default. A plugin bundled with
+ * the host (first-party) may ALSO mount at, or under, one of these nouns
+ * (`createRoutes(..., { mount: "/systems" })`): several bundled plugins can
+ * place pages under one noun (health check pages under `/systems/:systemId/...`)
+ * and the frontend registry rejects two routes on one path. A plugin loaded at
+ * runtime never claims a reserved noun, not even through a plugin id equal to
+ * one (`/systems`, `/settings`): the registry rejects its routes
+ * ({@link isReservedMountPath}), so a reserved noun can never be taken from the
+ * platform by an installed plugin. Which bundled plugin sits under which noun is
+ * pinned by `scripts/fixtures/route-baseline.json` and `check:ia`.
  */
-export const RESERVED_MOUNTS = {
-  "/systems": ["catalog", "dependency", "incident", "maintenance"],
-  "/monitors": [],
-  "/health-checks": ["healthcheck"],
-  "/slos": ["slo"],
-  "/anomalies": ["anomaly"],
-  "/incidents": ["incident"],
-  "/maintenance": ["maintenance"],
-  "/status-pages": ["statuspage"],
-  "/explore": [],
-  "/dashboards": ["dashboards"],
-  "/signals": ["telemetry", "logstream", "metricstream", "tracestream"],
-  "/automations": ["automation", "ai"],
-  "/assistant": ["ai"],
-  "/notifications": ["notification"],
-  "/settings": [
-    "about",
-    "announcement",
-    "api-docs",
-    "auth",
-    "automation",
-    // Settings > Organization > Backstage links (the link review).
-    "backstage",
-    // Settings > Organization > Embeds (the embed widget surface toggles).
-    "embed",
-    "gitops",
-    // Settings > Platform > Health checks (platform notification defaults).
-    "healthcheck",
-    "integration",
-    "logstream",
-    "metricstream",
-    "navigation",
-    "notification",
-    // Settings > Platform > Outbound proxy (the public-internet egress proxy).
-    "outbound-proxy",
-    "pluginmanager",
-    "problems",
-    "queue",
-    "satellite",
-    "script-packages",
-    "secrets",
-    "telemetry",
-    "theme",
-    "tracestream",
-    "triage",
-    // Settings > Platform > Updates (the update check and outbound proxy).
-    "updates",
-    "usage-reporting",
-  ],
-} as const satisfies Readonly<Record<string, readonly string[]>>;
+export const RESERVED_MOUNT_NOUNS = [
+  "/systems",
+  "/monitors",
+  "/health-checks",
+  "/slos",
+  "/anomalies",
+  "/incidents",
+  "/maintenance",
+  "/status-pages",
+  "/explore",
+  "/dashboards",
+  "/signals",
+  "/automations",
+  "/assistant",
+  "/notifications",
+  "/settings",
+] as const;
 
-/** The flat nouns of {@link RESERVED_MOUNTS} that list plugin `P`. */
-type ReservedMountOf<P extends string> = {
-  [M in keyof typeof RESERVED_MOUNTS]: P extends (typeof RESERVED_MOUNTS)[M][number]
-    ? M
-    : never;
-}[keyof typeof RESERVED_MOUNTS];
+/** One of the {@link RESERVED_MOUNT_NOUNS}. */
+export type ReservedMountNoun = (typeof RESERVED_MOUNT_NOUNS)[number];
 
 /**
- * Where plugin `P` may mount its routes: its default `/<P>` (or a path under
- * it) or a flat noun reserved for it in {@link RESERVED_MOUNTS} (or a path
- * under that). Anything else is a type error in `createRoutes`; the runtime
- * check ({@link mountViolation}) stays for callers that build mounts as data.
+ * Where a plugin may mount its routes: its default `/<P>` (or a path under it)
+ * or a reserved noun (or a path under one). A mount at a reserved noun is
+ * accepted by `createRoutes` for any plugin and enforced at registration: only
+ * bundled plugins may keep it (see {@link RESERVED_MOUNT_NOUNS}).
  */
 export type MountOf<P extends string> =
   | `/${P}`
   | `/${P}/${string}`
-  | ReservedMountOf<P>
-  | `${ReservedMountOf<P>}/${string}`;
+  | ReservedMountNoun
+  | `${ReservedMountNoun}/${string}`;
 
 /** First path segment of an absolute path, with its leading slash (`/a/b` -> `/a`). */
 function firstSegment(path: string): string {
@@ -301,10 +267,16 @@ function firstSegment(path: string): string {
   return `/${segment}`;
 }
 
+/** Whether `path` is a reserved noun or lies under one. */
+export function isReservedMountPath({ path }: { path: string }): boolean {
+  return (RESERVED_MOUNT_NOUNS as readonly string[]).includes(firstSegment(path));
+}
+
 /**
- * Why `mount` is not allowed for `pluginId`, or undefined when it is.
- * Allowed: the default `/${pluginId}` (or a path under it), or a path under a
- * {@link RESERVED_MOUNTS} noun that lists `pluginId`.
+ * Why `mount` is malformed or unreachable for `pluginId`, or undefined when it
+ * is fine: it must be absolute without a trailing slash, and start with the
+ * plugin's default `/${pluginId}` or a reserved noun (whether the plugin MAY
+ * keep a reserved noun is decided at registration).
  */
 export function mountViolation({
   pluginId,
@@ -320,17 +292,10 @@ export function mountViolation({
     return `mount "${mount}" must not end with "/"`;
   }
   const head = firstSegment(mount);
-  const owners = (
-    RESERVED_MOUNTS as Readonly<Record<string, readonly string[]>>
-  )[head];
-  if (owners !== undefined) {
-    // A reserved noun wins even over a plugin whose id happens to equal it.
-    return owners.includes(pluginId)
-      ? undefined
-      : `plugin "${pluginId}" may not mount under the reserved noun "${head}" (reserved for: ${owners.join(", ") || "the shell"})`;
+  if (head === `/${pluginId}` || isReservedMountPath({ path: mount })) {
+    return undefined;
   }
-  if (head === `/${pluginId}`) return undefined;
-  return `plugin "${pluginId}" may not mount at "${mount}": only its default "/${pluginId}" or a reserved noun listed for it in RESERVED_MOUNTS (core/common/src/ia.ts)`;
+  return `plugin "${pluginId}" may not mount at "${mount}": only its default "/${pluginId}" or a reserved noun (${RESERVED_MOUNT_NOUNS.join(", ")})`;
 }
 
 /** What {@link navAnchor} accepts besides an IA node id: a route or a settings page. */

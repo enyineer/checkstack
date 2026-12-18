@@ -6,8 +6,6 @@ import {
   type ImplementerInternal,
 } from "@orpc/server";
 import type { AnyContractProcedure, AnyContractRouter } from "@orpc/contract";
-import { HealthCheckRegistry } from "./health-check";
-import { CollectorRegistry } from "./collector-registry";
 import { QueueManager } from "@checkstack/queue-api";
 import { CacheManager } from "@checkstack/cache-api";
 import {
@@ -42,6 +40,7 @@ import type { Hook } from "./hooks";
 import { runDeclaredEffects } from "./declared-effects";
 import { assertNotGitOpsLocked, type GitOpsLockService } from "./gitops-lock";
 import type { Signal } from "@checkstack/signal-common";
+import type { OutboxExecutor } from "./event-bus-types";
 
 // =============================================================================
 // CONTEXT TYPES
@@ -50,16 +49,21 @@ import type { Signal } from "@checkstack/signal-common";
 /**
  * Function type for emitting hooks from request handlers.
  */
-export type EmitHookFn = <T>(hook: Hook<T>, payload: T) => Promise<void>;
+export type EmitHookFn = <T>(args: {
+  hook: Hook<T>;
+  payload: T;
+  /** See `EventBus.emit`: write an outbox hook inside this transaction. */
+  tx?: OutboxExecutor;
+}) => Promise<void>;
 
 /**
  * Function type for broadcasting a realtime signal from the request pipeline
  * (what `meta.emits` uses). Best-effort: it never throws into a committed call.
  */
-export type BroadcastSignalFn = <T>(
-  signal: Signal<T>,
-  payload: T,
-) => Promise<void>;
+export type BroadcastSignalFn = <T>(args: {
+  signal: Signal<T>;
+  payload: T;
+}) => Promise<void>;
 
 export interface RpcContext {
   /**
@@ -73,8 +77,6 @@ export interface RpcContext {
   fetch: Fetch;
   auth: AuthService;
   user?: AuthUser;
-  healthCheckRegistry: HealthCheckRegistry;
-  collectorRegistry: CollectorRegistry;
   queueManager: QueueManager;
   cacheManager: CacheManager;
   /** Emit a hook event for cross-plugin communication */
@@ -1835,26 +1837,36 @@ export interface RpcService {
    * Registers an oRPC router and its contract for this plugin.
    * Routes are automatically prefixed with /api/{pluginName}/
    * The contract is used for OpenAPI generation.
-   * @param router - The oRPC router instance
-   * @param contract - The oRPC contract definition (from *-common package)
+   * - `router`: the oRPC router instance
+   * - `contract`: the oRPC contract definition (from the `*-common` package)
+   * - `version`: see {@link RegisterRouterOptions}
    */
   registerRouter<C extends AnyContractRouter>(
-    router: ContractRouter<C>,
-    contract: C,
-    options?: RegisterRouterOptions,
+    args: {
+      router: ContractRouter<C>;
+      contract: C;
+    } & RegisterRouterOptions,
   ): void;
 
   /**
    * Registers a raw HTTP handler for this plugin.
    * Routes are automatically prefixed with /api/{pluginName}/
    * This is useful for third-party libraries that provide their own handlers (e.g. Better Auth).
-   * @param handler - The HTTP request handler
-   * @param path - Optional path within plugin namespace (defaults to "/")
+   * - `handler`: the HTTP request handler
+   * - `path`: optional path within the plugin namespace (defaults to "/")
+   * - `maxBodyBytes`: accept a request body up to this size on
+   *   this path. Every other route keeps the platform default ({@link DEFAULT_MAX_REQUEST_BODY_BYTES},
+   *   128 MiB), so a large streaming upload (a multi-hundred-MB file) is opted
+   *   into per route and never raises the ceiling of a JSON endpoint. The
+   *   handler MUST stream `req.body` (never `arrayBuffer()` / `formData()`) and
+   *   verify what it receives. The host's absolute ceiling is
+   *   `CHECKSTACK_MAX_UPLOAD_BYTES` (default 2 GiB).
    */
-  registerHttpHandler(
-    handler: (req: Request) => Promise<Response>,
-    path?: string,
-  ): void;
+  registerHttpHandler(args: {
+    handler: (req: Request) => Promise<Response>;
+    path?: string;
+    maxBodyBytes?: number;
+  }): void;
 
   /**
    * Registers a raw HTTP handler at the instance ROOT, under `/.well-known/`.
@@ -1865,13 +1877,15 @@ export interface RpcService {
    * resource metadata, OIDC discovery). The handler receives the original
    * request (unmodified URL). Never served on custom public-domain hosts.
    * Use ONLY for such discovery documents.
-   * @param handler - The HTTP request handler
-   * @param path - Path relative to `/.well-known/`, e.g. `"oauth-protected-resource"`
+   * - `handler`: the HTTP request handler
+   * - `path`: path relative to `/.well-known/`, e.g. `"oauth-protected-resource"`
    */
-  registerWellKnownHandler(
-    handler: (req: Request) => Promise<Response>,
-    path: string,
-  ): void;
+  registerWellKnownHandler(args: {
+    handler: (req: Request) => Promise<Response>;
+    path: string;
+  }): void;
 }
 
-export { z as zod } from "zod";
+/** The request body size every route accepts unless it opts into more (`registerHttpHandler` option `maxBodyBytes`). */
+export const DEFAULT_MAX_REQUEST_BODY_BYTES = 128 * 1024 * 1024;
+

@@ -39,7 +39,7 @@ import {
 import type { ChartField } from "./schema-parser";
 import { extractChartFields } from "./schema-parser";
 import { useStrategySchemas } from "@checkstack/healthcheck-common";
-import type { HealthCheckDiagramSlotContext } from "../slots";
+import type { HealthCheckDiagramSlotContext } from "@checkstack/healthcheck-common";
 import {
   buildAssertionTileModels,
   buildTileModels,

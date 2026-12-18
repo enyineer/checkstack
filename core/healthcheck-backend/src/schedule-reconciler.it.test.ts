@@ -101,16 +101,19 @@ function makeQueueEnv(queueName: string) {
   const calls = { scheduleRecurring: 0, cancelRecurring: 0 };
 
   const shim = {
-    async scheduleRecurring(
-      data: HealthCheckJobPayload,
-      opts: {
+    async scheduleRecurring({
+      data,
+      options: opts,
+    }: {
+      data: HealthCheckJobPayload;
+      options: {
         jobId: string;
         priority?: number;
         startDelay?: number;
         intervalSeconds?: number;
         cronPattern?: string;
-      },
-    ): Promise<string> {
+      };
+    }): Promise<string> {
       calls.scheduleRecurring += 1;
       const isCron = Boolean(opts.cronPattern);
       await raw.upsertJobScheduler(
@@ -127,7 +130,7 @@ function makeQueueEnv(queueName: string) {
       );
       return opts.jobId;
     },
-    async cancelRecurring(jobId: string): Promise<void> {
+    async cancelRecurring({ jobId }: { jobId: string }): Promise<void> {
       calls.cancelRecurring += 1;
       await raw.removeJobScheduler(jobId);
     },
@@ -135,9 +138,11 @@ function makeQueueEnv(queueName: string) {
       const schedulers = await raw.getJobSchedulers();
       return schedulers.map((s) => s.key);
     },
-    async getRecurringJobDetails(
-      jobId: string,
-    ): Promise<RecurringJobDetails<HealthCheckJobPayload> | undefined> {
+    async getRecurringJobDetails({
+      jobId,
+    }: {
+      jobId: string;
+    }): Promise<RecurringJobDetails<HealthCheckJobPayload> | undefined> {
       const schedulers = await raw.getJobSchedulers();
       const s = schedulers.find((x) => x.key === jobId);
       if (!s) return undefined;
@@ -201,7 +206,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         "healthcheck:c1:s1:prod",
         "healthcheck:c1:s1:staging",
       ]);
-      const prod = await shim.getRecurringJobDetails("healthcheck:c1:s1:prod");
+      const prod = await shim.getRecurringJobDetails({ jobId: "healthcheck:c1:s1:prod" });
       expect(prod?.intervalSeconds).toBe(30);
       expect(prod?.data).toEqual({
         configId: "c1",
@@ -225,7 +230,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       });
 
       expect(await shim.listRecurringJobs()).toEqual(["healthcheck:c1:s1"]);
-      const details = await shim.getRecurringJobDetails("healthcheck:c1:s1");
+      const details = await shim.getRecurringJobDetails({ jobId: "healthcheck:c1:s1" });
       expect(details?.data.environmentId).toBeNull();
     });
 
@@ -297,7 +302,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
 
       // Exactly one slice, interval updated in place, no orphan cancels.
       expect(await shim.listRecurringJobs()).toEqual(["healthcheck:c1:s1:prod"]);
-      const details = await shim.getRecurringJobDetails("healthcheck:c1:s1:prod");
+      const details = await shim.getRecurringJobDetails({ jobId: "healthcheck:c1:s1:prod" });
       expect(details?.intervalSeconds).toBe(60);
       expect(calls.scheduleRecurring).toBe(scheduledAfterFirst + 1);
       expect(calls.cancelRecurring).toBe(0);

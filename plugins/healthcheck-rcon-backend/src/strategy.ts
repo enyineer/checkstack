@@ -1,8 +1,16 @@
+import { z } from "zod";
 import RCON from "rcon-srcds";
+import {
+  Versioned,
+  configString,
+  secret,
+  configNumber,
+  MAX_HOSTNAME_CHARS,
+  MAX_CREDENTIAL_CHARS,
+} from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
@@ -12,18 +20,12 @@ import {
   mergeRate,
   mergeCounter,
   mergeMinMax,
-  z,
-  configString,
-  secret,
-  configNumber,
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-  MAX_HOSTNAME_CHARS,
-  MAX_CREDENTIAL_CHARS,
   type StrategyTemplate,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
@@ -286,27 +288,36 @@ export class RconHealthCheckStrategy extends HealthCheckStrategyBase<
     fields: rconAggregatedFields,
   });
 
-  mergeResult(
-    existing: RconAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<RconResult>,
-  ): RconAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: {
+    existing: RconAggregatedResult | undefined;
+    run: HealthCheckRunForAggregation<RconResult>;
+  }): RconAggregatedResult {
     const metadata = run.metadata;
 
-    const avgConnectionTime = mergeAverage(
-      existing?.avgConnectionTime,
-      metadata?.connectionTimeMs,
-    );
+    const avgConnectionTime = mergeAverage({
+      existing: existing?.avgConnectionTime,
+      value: metadata?.connectionTimeMs,
+    });
 
-    const maxConnectionTime = mergeMinMax(
-      existing?.maxConnectionTime,
-      metadata?.connectionTimeMs,
-    );
+    const maxConnectionTime = mergeMinMax({
+      existing: existing?.maxConnectionTime,
+      value: metadata?.connectionTimeMs,
+    });
 
     const isSuccess = metadata?.connected ?? false;
-    const successRate = mergeRate(existing?.successRate, isSuccess);
+    const successRate = mergeRate({
+      existing: existing?.successRate,
+      success: isSuccess,
+    });
 
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({
+      existing: existing?.errorCount,
+      increment: hasError,
+    });
 
     return { avgConnectionTime, maxConnectionTime, successRate, errorCount };
   }
@@ -314,9 +325,11 @@ export class RconHealthCheckStrategy extends HealthCheckStrategyBase<
   /**
    * Create a connected RCON transport client.
    */
-  protected async connect(
-    validatedConfig: RconConfig,
-  ): Promise<ConnectedClient<RconTransportClient>> {
+  protected async connect({
+    config: validatedConfig,
+  }: {
+    config: RconConfig;
+  }): Promise<ConnectedClient<RconTransportClient>> {
     // Post-render guard: `host` is a templatable string, so its presence cannot
     // be checked at store time. The executor has already rendered
     // `{{ environment.* }}`; reject a render that collapsed to empty so the run
@@ -359,7 +372,7 @@ export class RconHealthCheckStrategy extends HealthCheckStrategyBase<
         },
       },
       timings,
-      close: () => connection.disconnect(),
+      close: async () => connection.disconnect(),
     };
   }
 }

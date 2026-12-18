@@ -1,17 +1,5 @@
-import {
-  Versioned,
-  createBackendPlugin,
-  type NotificationPayload,
-  type NotificationStrategy,
-} from "@checkstack/backend-api";
-import {
-  notificationStrategyExtensionPoint,
-  buildPlainTextMessage,
-  toRichNotification,
-  createWebhookFetch,
-  validateWebhookUrl,
-  type WebhookEgressOptions,
-} from "@checkstack/notification-backend";
+import { buildPlainTextMessage, createWebhookFetch, notificationStrategyExtensionPoint, plainTextMessageFormat, toRichNotification, type NotificationPayload, type NotificationStrategy, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
+import { Versioned, createBackendPlugin } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -125,6 +113,13 @@ function createBackstageStrategy({
 
     // Each person's Backstage user is a proven identity (sign-in, a code sent
     // to their inbox, or an admin-vouched mapping), never a guess.
+    // Backstage notifications are plain text.
+    messageFormat: plainTextMessageFormat,
+
+    // Team groups, a proven personal address, and one entry per thread key
+    // updated in place (`scope`).
+    capabilities: { team: true, personal: true, threads: true },
+
     contactResolution: { type: "identity" },
 
     personal: {

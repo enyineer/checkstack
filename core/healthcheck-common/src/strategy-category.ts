@@ -1,12 +1,15 @@
-import { z } from "zod";
+import { resolveText, type Text } from "@checkstack/common";
 
 // =============================================================================
 // STRATEGY CATEGORIES
 // =============================================================================
 
 /**
- * Predefined categories for health check strategies.
- * Strategy plugins select from this enum at registration time.
+ * The WELL-KNOWN category ids for health check strategies. A strategy's
+ * `category` is an OPEN string: pick one of these for the shared grouping and
+ * label, or declare your own id with a `categoryLabel` (an unknown id is never
+ * rejected; it is grouped under its own label, see
+ * {@link describeStrategyCategory}).
  */
 export const StrategyCategory = {
   /** HTTP, DNS, TCP, Ping, UDP, SNMP, TLS */
@@ -43,30 +46,9 @@ export const StrategyCategory = {
   OTHER: "other",
 } as const;
 
+/** A well-known category id. The `category` of a strategy may be any string. */
 export type StrategyCategory =
   (typeof StrategyCategory)[keyof typeof StrategyCategory];
-
-/**
- * Zod schema for validating strategy categories.
- */
-export const StrategyCategorySchema = z.enum([
-  StrategyCategory.NETWORKING,
-  StrategyCategory.DATABASE,
-  StrategyCategory.INFRASTRUCTURE,
-  StrategyCategory.CONTAINERIZATION,
-  StrategyCategory.STORAGE,
-  StrategyCategory.APPLICATION,
-  StrategyCategory.MESSAGING,
-  StrategyCategory.EMAIL,
-  StrategyCategory.CLOUD,
-  StrategyCategory.INTEGRATION,
-  StrategyCategory.AI,
-  StrategyCategory.SECURITY,
-  StrategyCategory.IOT,
-  StrategyCategory.GAMING,
-  StrategyCategory.OBSERVABILITY,
-  StrategyCategory.OTHER,
-]);
 
 // =============================================================================
 // CATEGORY DISPLAY METADATA
@@ -83,7 +65,7 @@ interface CategoryMeta {
  * Display metadata for each strategy category.
  * Used by the Strategy Picker page for grouping and ordering.
  */
-export const STRATEGY_CATEGORY_META: Record<StrategyCategory, CategoryMeta> = {
+export const STRATEGY_CATEGORY_META: Readonly<Record<string, CategoryMeta>> = {
   [StrategyCategory.NETWORKING]: { label: "Networking", sortOrder: 0 },
   [StrategyCategory.DATABASE]: { label: "Databases", sortOrder: 1 },
   [StrategyCategory.INFRASTRUCTURE]: { label: "Infrastructure", sortOrder: 2 },
@@ -104,3 +86,52 @@ export const STRATEGY_CATEGORY_META: Record<StrategyCategory, CategoryMeta> = {
   [StrategyCategory.OBSERVABILITY]: { label: "Observability", sortOrder: 14 },
   [StrategyCategory.OTHER]: { label: "Other", sortOrder: 99 },
 };
+
+/** Where a category the platform does not know sorts: after the known ones, before "Other". */
+export const UNKNOWN_CATEGORY_SORT_ORDER = 50;
+
+/** A category as the picker shows it. */
+export interface StrategyCategoryDescription {
+  id: string;
+  /** Resolved, sentence-case label. */
+  label: string;
+  /** Ascending sort position of the group. */
+  sortOrder: number;
+}
+
+/** `"my-category"` becomes `"My category"`. */
+function labelFromCategoryId({ category }: { category: string }): string {
+  const words = category.replaceAll(/[-_.]+/g, " ").trim();
+  return words.length === 0
+    ? "Other"
+    : words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/**
+ * The group a strategy's `category` belongs to in the picker. A well-known id
+ * carries the platform's label and order; any other id (a plugin's own
+ * category) uses the strategy's `categoryLabel` when it declares one, else a
+ * label derived from the id, and sorts after the known ones. An absent
+ * category is "other". Never throws: an unknown category must not break the
+ * picker for everyone.
+ */
+export function describeStrategyCategory({
+  category,
+  categoryLabel,
+}: {
+  category?: string;
+  categoryLabel?: Text;
+}): StrategyCategoryDescription {
+  const id =
+    category && category.length > 0 ? category : StrategyCategory.OTHER;
+  const known = STRATEGY_CATEGORY_META[id];
+  if (known) return { id, label: known.label, sortOrder: known.sortOrder };
+  return {
+    id,
+    label:
+      categoryLabel === undefined
+        ? labelFromCategoryId({ category: id })
+        : resolveText(categoryLabel),
+    sortOrder: UNKNOWN_CATEGORY_SORT_ORDER,
+  };
+}

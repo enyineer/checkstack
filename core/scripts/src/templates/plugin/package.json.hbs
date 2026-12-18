@@ -13,7 +13,8 @@
   "files": ["src", "dist", "drizzle"],
   "checkstack": {
     "type": "plugin",
-    "engines": "{{hostEngines}}"
+    "engines": "{{hostEngines}}",
+    "apiVersion": {{apiVersion}}
   },
   "scripts": {
     "dev": "checkstack-dev",
@@ -39,7 +40,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router": "^8.5.1",
-    "zod": "^3.23.0"
+    "zod": "^4.2.1"
   },
   "devDependencies": {
     "@checkstack/backend": "workspace:*",

@@ -11,16 +11,10 @@ import { z } from "zod";
 import { defineHook, Versioned } from "@checkstack/backend-api";
 import { entityKind } from "@checkstack/common";
 
-import {
-  defineAction,
-  defineArtifactType,
-  defineTrigger,
-  type DefinedAction,
-  type DefinedTrigger,
-} from "./action-types";
-import { defineEntityTrigger } from "./entity/entity-triggers";
-import { defineEntityType } from "./entity/entity-type";
-import { defineOutcome, type DefinedOutcome } from "./outcomes/define-outcome";
+import { defineAction, defineArtifactType, defineTrigger, type DefinedAction, type DefinedTrigger } from "@checkstack/automation-backend-api";
+import { defineEntityTrigger } from "@checkstack/automation-backend-api";
+import { defineEntityType } from "@checkstack/automation-backend-api";
+import { defineOutcome, type DefinedOutcome } from "@checkstack/automation-backend-api";
 import { createActionRegistry } from "./action-registry";
 import { createTriggerRegistry } from "./trigger-registry";
 import { createOutcomeRegistry } from "./outcomes/outcome-registry";
@@ -120,7 +114,7 @@ describe("defineTrigger typing", () => {
       label: "Opened",
       payloadSchema,
       hook: defineHook({ id: "typing.opened", payload: payloadSchema }),
-      contextKey: (p) => p.incidentId,
+      contextKey: ({ payload: p }) => p.incidentId,
     });
     const erased: DefinedTrigger = trigger;
     const registry = createTriggerRegistry();
@@ -135,7 +129,7 @@ describe("defineTrigger typing", () => {
       payloadSchema,
       hook: defineHook({ id: "typing.opened2", payload: payloadSchema }),
       // @ts-expect-error -- `systemId` is not in the payload schema
-      contextKey: (p) => p.systemId,
+      contextKey: ({ payload: p }) => p.systemId,
     });
     expect(true).toBe(true);
   });

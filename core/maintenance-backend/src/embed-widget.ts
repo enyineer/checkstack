@@ -8,7 +8,7 @@ import {
   chunkIds,
   defineEmbedWidget,
   type WidgetExtensionPoint,
-} from "@checkstack/embed-backend";
+} from "@checkstack/embed-backend-api";
 
 /**
  * The maintenance-owned embed widgets: the maintenance windows an entity's

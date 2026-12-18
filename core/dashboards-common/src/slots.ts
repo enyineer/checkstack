@@ -1,18 +1,26 @@
 import React from "react";
 import type { z } from "zod";
 import type {
-  PluginMetadata,
+  MigrationChain,
   ResolvedTimeRange,
   TimeRange,
   Text,
 } from "@checkstack/common";
 import {
   createSlot,
-  createSlotExtension,
   type ExtensionReads,
+  type ExtensionScope,
   type GatedRead,
+  type SlotOrdering,
 } from "@checkstack/frontend-api";
+import type { Panel } from "./schemas";
 import type { DataFrame, DataFrameKind } from "./data-frames";
+import {
+  assertDocumentVersioning,
+  migrateStoredDocument,
+  stampDocumentVersion,
+  type StoredDocument,
+} from "./versioned-document";
 import type {
   DashboardDataSourceSpec,
   VisualizationOptionsSchema,
@@ -64,7 +72,7 @@ export interface DataSourceUseQueryDataArgs<Q extends QueryDocument = QueryDocum
  * {@link defineDashboardDataSource}; consumers only see the erased
  * (`QueryDocument`) shape.
  */
-export interface DashboardDataSourceMetadata {
+export interface DashboardDataSourceMetadata extends SlotOrdering {
   /** Qualified id, `${pluginId}.${id}` - stored in each panel query. */
   dataSourceId: string;
   label: Text;
@@ -94,7 +102,7 @@ export interface DashboardDataSourceMetadata {
 export const DashboardDataSourceSlot = createSlot<
   DataSourceQueryEditorProps,
   DashboardDataSourceMetadata
->("dashboards.dataSource");
+>("dashboards.data-source");
 
 /** Typed props of a data source's own query editor. */
 export interface TypedQueryEditorProps<Q extends QueryDocument> {
@@ -137,6 +145,8 @@ type EditorImpl<Q extends QueryDocument> =
  */
 export function defineDashboardDataSource<Q extends QueryDocument>(
   props: {
+    /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+    scope: ExtensionScope;
     spec: DashboardDataSourceSpec<Q>;
     icon?: DashboardIcon;
     defaultQuery: (args: { systemId: string }) => Q;
@@ -151,9 +161,16 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
     optionalReads?: ExtensionReads["optionalReads"];
   } & EditorImpl<Q>,
 ) {
-  const { spec } = props;
+  const { spec, scope } = props;
   const input = { ...props, ...spec };
   const dataSourceId = spec.dataSourceId;
+  if (!dataSourceId.startsWith(`${scope.idPrefix}.`)) {
+    throw new Error(
+      `Dashboard data source "${dataSourceId}" must be qualified by the contributing plugin "${scope.idPrefix}".`,
+    );
+  }
+  // The extension id is minted by the scope: `<pluginId>.<local>.dataSource`.
+  const id = `${dataSourceId.slice(scope.idPrefix.length + 1)}.dataSource`;
   // Stored query documents are referentially stable (they live in panel
   // state), so caching the parse per document gives hooks + editors a stable
   // typed query across renders (safe to use in memo/query keys).
@@ -161,7 +178,15 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
   const parse = (raw: QueryDocument): Q => {
     const cached = parsed.get(raw);
     if (cached) return cached;
-    const result = input.querySchema.safeParse(raw);
+    const result = input.querySchema.safeParse(
+      migrateStoredDocument({
+        document: raw,
+        versioning: {
+          version: spec.queryVersion,
+          migrations: spec.queryMigrations,
+        },
+      }),
+    );
     const value = result.success ? result.data : input.defaultQuery({ systemId: "" });
     parsed.set(raw, value);
     return value;
@@ -173,7 +198,11 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
       React.createElement(Editor, {
         systemId: props.systemId,
         query: parse(props.query),
-        onChange: (q: Q) => props.onChange(q),
+        // Every write carries the version it was written at (`$v`).
+        onChange: (q: Q) =>
+          props.onChange(
+            stampDocumentVersion({ document: q, version: spec.queryVersion }),
+          ),
       });
     Wrapped.displayName = `DataSourceEditor(${dataSourceId})`;
     return Wrapped;
@@ -185,15 +214,18 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
     description: input.description,
     icon: input.icon,
     produces: input.produces,
-    defaultQuery: (args) => input.defaultQuery(args),
+    defaultQuery: (args) =>
+      stampDocumentVersion({
+        document: input.defaultQuery(args),
+        version: spec.queryVersion,
+      }),
     normalizeQuery: (query) => parse(query),
     describeQuery: (query) => input.describeQuery(parse(query)),
     useQueryData: (args) =>
       useQueryData({ ...args, query: parse(args.query) }),
   };
-  const id = `${dataSourceId}.dataSource`;
   if (input.editor) {
-    return createSlotExtension(DashboardDataSourceSlot, {
+    return scope.slot(DashboardDataSourceSlot, {
       id,
       metadata,
       optionalReads: input.optionalReads,
@@ -201,7 +233,7 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
     });
   }
   const load = input.loadEditor;
-  return createSlotExtension(DashboardDataSourceSlot, {
+  return scope.slot(DashboardDataSourceSlot, {
     id,
     metadata,
     optionalReads: input.optionalReads,
@@ -236,7 +268,7 @@ export interface VisualizationOptionsEditorProps {
   onChange: (options: Record<string, unknown>) => void;
 }
 
-export interface DashboardVisualizationMetadata {
+export interface DashboardVisualizationMetadata extends SlotOrdering {
   /** Qualified id, `${pluginId}.${id}` - stored as the panel `type`. */
   visualizationId: string;
   label: Text;
@@ -246,8 +278,12 @@ export interface DashboardVisualizationMetadata {
   acceptsQueries: boolean;
   /** Frame kinds this visualization renders well (used for suggestions). */
   accepts: DataFrameKind[];
-  /** Validates `panel.options`; every field is defaulted. */
+  /** Validates the CURRENT shape of `panel.options`; every field is defaulted. */
   optionsSchema: VisualizationOptionsSchema;
+  /** Current schema version of `panel.options` (stored as `$v`); default 1. */
+  optionsVersion: number;
+  /** Typed v1 -> `optionsVersion` chain (synchronous steps); required above 1. */
+  optionsMigrations?: MigrationChain<StoredDocument>;
   /** Options a new panel starts with (typed from `optionsSchema`). */
   defaultOptions: Record<string, unknown>;
   /** Default grid size for a new panel. */
@@ -265,10 +301,8 @@ export interface DashboardVisualizationMetadata {
    * the title a new panel starts with. Adding one opens its editor so it can
    * be named; without it a new layout panel just drops in untitled.
    */
-  newPanelTitle?: string;
+  newPanelTitle?: Text;
   OptionsEditor?: React.ComponentType<VisualizationOptionsEditorProps>;
-  /** Sort position in the picker (lower first). */
-  order?: number;
 }
 
 /**
@@ -291,14 +325,17 @@ export function defineDashboardVisualization<
   S extends VisualizationOptionsSchema,
 >(
   input: {
-    pluginMetadata: PluginMetadata;
+    /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+    scope: ExtensionScope;
+    /** Local id; qualified to `<pluginId>.<id>` by the scope. */
     id: string;
     /** Validates `panel.options`; `defaultOptions` is typed from it. */
     optionsSchema: S;
+    optionsVersion?: number;
     defaultOptions: z.input<NoInfer<S>>;
   } & Omit<
     DashboardVisualizationMetadata,
-    "visualizationId" | "optionsSchema" | "defaultOptions"
+    "visualizationId" | "optionsSchema" | "defaultOptions" | "optionsVersion"
   > &
     (
       | { component: React.ComponentType<VisualizationProps>; load?: never }
@@ -310,21 +347,87 @@ export function defineDashboardVisualization<
         }
     ),
 ) {
-  const { pluginMetadata, id, component, load, ...rest } = input;
-  const visualizationId = `${pluginMetadata.pluginId}.${id}`;
-  const metadata: DashboardVisualizationMetadata = { ...rest, visualizationId };
-  const extId = `${visualizationId}.visualization`;
+  const { scope, id, component, load, ...rest } = input;
+  const visualizationId = scope.fullId(id);
+  const optionsVersion = rest.optionsVersion ?? 1;
+  assertDocumentVersioning({
+    versioning: { version: optionsVersion, migrations: rest.optionsMigrations },
+    what: `Dashboard visualization ${visualizationId} options`,
+  });
+  const metadata: DashboardVisualizationMetadata = {
+    ...rest,
+    optionsVersion,
+    visualizationId,
+  };
+  const extId = `${id}.visualization`;
   if (component) {
-    return createSlotExtension(DashboardVisualizationSlot, {
+    return scope.slot(DashboardVisualizationSlot, {
       id: extId,
       metadata,
       component,
     });
   }
   if (!load) throw new Error(`Visualization ${visualizationId} needs a component or load`);
-  return createSlotExtension(DashboardVisualizationSlot, {
+  return scope.slot(DashboardVisualizationSlot, {
     id: extId,
     metadata,
     load,
   });
 }
+
+/**
+ * A panel's stored visualization options brought to the visualization's
+ * current version (its `$v` migrated forward, key removed). Feed the result to
+ * the visualization component.
+ */
+export function currentVisualizationOptions({
+  metadata,
+  options,
+}: {
+  metadata: Pick<
+    DashboardVisualizationMetadata,
+    "optionsVersion" | "optionsMigrations"
+  >;
+  options: Record<string, unknown>;
+}): Record<string, unknown> {
+  return migrateStoredDocument({
+    document: options,
+    versioning: {
+      version: metadata.optionsVersion,
+      migrations: metadata.optionsMigrations,
+    },
+  });
+}
+
+// =============================================================================
+// STARTER TEMPLATES
+// =============================================================================
+
+/**
+ * Starter panels a plugin adds to one of the dashboards-owned templates (the
+ * "overview" template). Metadata only: nothing is rendered. A panel whose data
+ * source is not installed is dropped when a dashboard is created from the
+ * template, so the template degrades gracefully when a plugin is missing. The
+ * dashboards plugin names no contributor's data source id.
+ *
+ * @example
+ * ext.metadata(DashboardTemplatePanelsSlot, {
+ *   id: "dashboard.template.overview",
+ *   metadata: { templateId: "overview", panels: [statusPanel] },
+ * });
+ */
+export interface DashboardTemplatePanelsMetadata extends SlotOrdering {
+  /** The template the panels join (`overview`). */
+  templateId: string;
+  /** Panels with a valid grid position; the layout compacts on first render. */
+  panels: Panel[];
+}
+
+/**
+ * Contribute metadata-only panels to a dashboard template (such as the
+ * "overview" template), so each plugin adds the panels for its own data sources.
+ */
+export const DashboardTemplatePanelsSlot = createSlot<
+  undefined,
+  DashboardTemplatePanelsMetadata
+>("dashboards.template-panels");

@@ -3,8 +3,7 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "default": "const",
-      "sloHooks": "const"
+      "default": "const"
     }
   },
   "patterns": []

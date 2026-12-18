@@ -48,7 +48,7 @@ export function createAnnouncementCache({
     cacheManager,
     pluginId: "announcement",
     defaultTtlMs: ANNOUNCEMENT_TTL_MS,
-    onError: (op: string, error: unknown) => {
+    onError: ({ op, error }) => {
       logger.warn(`announcement cache ${op} failed: ${String(error)}`);
     },
   });
@@ -59,14 +59,14 @@ export function createAnnouncementCache({
         userId === undefined
           ? activeKeyForAnon(includeDismissed)
           : activeKeyForUser(userId, includeDismissed);
-      return scope.wrap(key, loader);
+      return scope.wrap({ key, loader });
     },
-    wrapListAll: (loader) => scope.wrap(LIST_ALL_KEY, loader),
+    wrapListAll: (loader) => scope.wrap({ key: LIST_ALL_KEY, loader }),
 
-    invalidateAllActive: () => scope.invalidatePrefix(ACTIVE_PREFIX),
+    invalidateAllActive: () => scope.invalidatePrefix({ prefix: ACTIVE_PREFIX }),
     invalidateUserActive: (userId) =>
-      scope.invalidatePrefix(userActivePrefix(userId)),
-    invalidateListAll: () => scope.invalidate(LIST_ALL_KEY),
+      scope.invalidatePrefix({ prefix: userActivePrefix(userId) }),
+    invalidateListAll: () => scope.invalidate({ key: LIST_ALL_KEY }),
 
     scope,
   };

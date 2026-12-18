@@ -1,10 +1,11 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
-import type { ReconcileContext } from "@checkstack/gitops-common";
+import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import type { Dependency } from "@checkstack/dependency-common";
 import type { DependencyService } from "./services/dependency-service";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import { createDependencyLifecycle } from "./services/dependency-lifecycle";
 import { buildSystemDependenciesExtension } from "./dependency-gitops-kinds";
+import { withInTransactionFake } from "./services/in-transaction-fake";
 
 const noopLogger = {
   debug: () => {},
@@ -125,13 +126,13 @@ const stubService = (existing: Dependency[] = []) => {
     createDependency,
     updateDependency,
     deleteDependency,
-    service: {
+    service: withInTransactionFake({
       getDependencies,
       createDependency,
       updateDependency,
       deleteDependency,
       getDependencyById,
-    } as unknown as DependencyService,
+    }) as unknown as DependencyService,
     get current() {
       return store;
     },

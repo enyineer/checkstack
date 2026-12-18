@@ -201,10 +201,13 @@ export interface AuthService {
 }
 
 /**
- * Authentication strategy for validating user credentials.
- * Returns RealUser for human users or ApplicationUser for API keys.
+ * Turns an incoming request into the caller it authenticates: a session cookie
+ * or token into a `RealUser`, an API key into an `ApplicationUser`, nothing
+ * when the request carries no valid credentials. Published by the auth plugin
+ * for the host (`hostServices.requestAuthenticator`). Not a sign-in method (see
+ * `AuthStrategy` in `@checkstack/auth-backend-api`).
  */
-export interface AuthenticationStrategy {
+export interface RequestAuthenticator {
   validate(request: Request): Promise<RealUser | ApplicationUser | undefined>;
 }
 

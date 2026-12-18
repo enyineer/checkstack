@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { buildShellRunContextEnv } from "../collector-script-test";
-import { HEALTHCHECK_SHELL_ENV } from "@checkstack/ai-backend";
+import { HEALTHCHECK_SHELL_ENV } from "./healthcheck-script-tools";
 
 /**
  * Drift guard (OQ-2): the static `HEALTHCHECK_SHELL_ENV` descriptor table is
- * hand-maintained in ai-backend (cross-plugin import is deliberately avoided in
+ * hand-maintained in the health-check plugin (cross-plugin import is deliberately avoided in
  * the runtime code). This test asserts every reserved `CHECKSTACK_*` var the
  * real producer (`buildShellRunContextEnv`) emits for a representative sample
  * context is described in the static table. If the producer gains a new

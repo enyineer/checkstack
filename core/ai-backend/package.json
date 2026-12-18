@@ -16,21 +16,22 @@
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^2.0.48",
+    "@checkstack/ai-backend-api": "workspace:*",
     "@checkstack/ai-common": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/drizzle-helper": "workspace:*",
     "@checkstack/integration-backend": "workspace:*",
-    "@checkstack/sdk": "workspace:*",
+    "@checkstack/usage-reporting-backend-api": "workspace:*",
+    "@checkstack/voice-backend-api": "workspace:*",
     "@orpc/client": "1.15.0",
     "@orpc/contract": "^1.15.7",
     "@orpc/server": "1.15.0",
     "ai": "^6.0.194",
     "drizzle-orm": "^0.45.0",
     "yaml": "^2.6.1",
-    "zod": "^4.2.1",
-    "@checkstack/usage-reporting-backend": "workspace:*"
+    "zod": "^4.2.1"
   },
   "devDependencies": {
     "@checkstack/integration-common": "workspace:*",

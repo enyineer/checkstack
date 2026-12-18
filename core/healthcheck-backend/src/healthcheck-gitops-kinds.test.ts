@@ -1,6 +1,6 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
-import type { ReconcileContext } from "@checkstack/gitops-common";
+import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import {
   buildHealthcheckKind,
   buildSystemHealthcheckExtension,
@@ -84,6 +84,14 @@ interface MockAssociation {
   recoverySeconds?: number | null;
 }
 
+/** Like the real service: the write transaction's last statement is the hook. */
+type MockWriteOptions = { inTransaction?: (args: Record<string, unknown>) => Promise<void> };
+const mockTx = { execute: async () => {} };
+const runInTransaction = (
+  options: MockWriteOptions | undefined,
+  args: Record<string, unknown> = {},
+) => options?.inTransaction?.({ tx: mockTx, ...args });
+
 function createMockService() {
   const configs: MockConfig[] = [];
   const associations: MockAssociation[] = [];
@@ -91,7 +99,8 @@ function createMockService() {
   const service = {
     configs,
     associations,
-    createConfiguration: mock(async (data: CreateHealthCheckConfiguration) => {
+    createConfiguration: mock(
+      async (data: CreateHealthCheckConfiguration, options?: MockWriteOptions) => {
       const config: MockConfig = {
         id: `hc-${configs.length + 1}`,
         name: data.name,
@@ -104,6 +113,7 @@ function createMockService() {
         updatedAt: new Date(),
       };
       configs.push(config);
+      await runInTransaction(options, { id: config.id });
       return config as unknown as HealthCheckConfiguration;
     }),
     redactConfiguration: (config: HealthCheckConfiguration) => ({
@@ -124,25 +134,31 @@ function createMockService() {
     updateConfigurationDetailed: async (
       id: string,
       data: UpdateHealthCheckConfiguration,
+      options?: MockWriteOptions,
     ) => {
       const configuration = await service.updateConfiguration(id, data);
+      if (configuration) await runInTransaction(options, { configuration });
       return configuration
         ? { configuration, propagation: { rewrites: [] } }
         : undefined;
     },
-    deleteConfiguration: mock(async (id: string) => {
+    deleteConfiguration: mock(async (id: string, options?: MockWriteOptions) => {
       const idx = configs.findIndex((c) => c.id === id);
       if (idx >= 0) configs.splice(idx, 1);
+      await runInTransaction(options);
     }),
     associateSystem: mock(
-      async (props: {
-        systemId: string;
-        configurationId: string;
-        enabled?: boolean;
-        notificationPolicy?: MockAssociation["notificationPolicy"];
-        inherit?: InheritableAssignmentField[];
-        recoverySeconds?: number | null;
-      }) => {
+      async (
+        props: {
+          systemId: string;
+          configurationId: string;
+          enabled?: boolean;
+          notificationPolicy?: MockAssociation["notificationPolicy"];
+          inherit?: InheritableAssignmentField[];
+          recoverySeconds?: number | null;
+        },
+        options?: MockWriteOptions,
+      ) => {
         const existing = associations.find(
           (a) =>
             a.systemId === props.systemId &&
@@ -163,6 +179,7 @@ function createMockService() {
             recoverySeconds: props.recoverySeconds,
           });
         }
+        await runInTransaction(options);
       },
     ),
     getInheritedFields: mock(
@@ -172,12 +189,17 @@ function createMockService() {
         )?.inherit,
     ),
     disassociateSystem: mock(
-      async (systemId: string, configurationId: string) => {
+      async (
+        systemId: string,
+        configurationId: string,
+        options?: MockWriteOptions,
+      ) => {
         const idx = associations.findIndex(
           (a) =>
             a.systemId === systemId && a.configurationId === configurationId,
         );
         if (idx >= 0) associations.splice(idx, 1);
+        await runInTransaction(options);
       },
     ),
     getSystemConfigurations: mock(async (systemId: string) => {
@@ -256,9 +278,9 @@ function createMockHealthCheckRegistry() {
   });
 
   return {
-    getStrategy: (id: string) => strategies.get(id)?.strategy as ReturnType<import("@checkstack/backend-api").HealthCheckRegistry["getStrategy"]>,
+    getStrategy: (id: string) => strategies.get(id)?.strategy as ReturnType<import("@checkstack/healthcheck-backend-api").HealthCheckRegistry["getStrategy"]>,
     getStrategies: () =>
-      [...strategies.values()].map(s => s.strategy) as ReturnType<import("@checkstack/backend-api").HealthCheckRegistry["getStrategies"]>,
+      [...strategies.values()].map(s => s.strategy) as ReturnType<import("@checkstack/healthcheck-backend-api").HealthCheckRegistry["getStrategies"]>,
     getStrategiesWithMeta: () => [...strategies.values()] as any,
     register: () => {},
   };
@@ -298,9 +320,9 @@ function createMockCollectorRegistry() {
   });
 
   return {
-    getCollector: (id: string) => collectors.get(id) as ReturnType<import("@checkstack/backend-api").CollectorRegistry["getCollector"]>,
+    getCollector: (id: string) => collectors.get(id) as ReturnType<import("@checkstack/healthcheck-backend-api").CollectorRegistry["getCollector"]>,
     getCollectors: () =>
-      [...collectors.values()] as ReturnType<import("@checkstack/backend-api").CollectorRegistry["getCollectors"]>,
+      [...collectors.values()] as ReturnType<import("@checkstack/healthcheck-backend-api").CollectorRegistry["getCollectors"]>,
     getCollectorsForPlugin: () => [],
     register: () => {},
   };
@@ -479,7 +501,10 @@ describe("Healthcheck GitOps Kind: Healthcheck", () => {
       context: mockContext,
     });
 
-    expect(mockService.deleteConfiguration).toHaveBeenCalledWith("hc-del");
+    expect(mockService.deleteConfiguration).toHaveBeenCalledWith(
+      "hc-del",
+      expect.anything(),
+    );
     expect(mockService.configs).toHaveLength(0);
   });
 
@@ -1058,6 +1083,7 @@ describe("Healthcheck GitOps Kind: System Extension", () => {
     expect(mockService.disassociateSystem).toHaveBeenCalledWith(
       "sys-123",
       "hc-remove",
+      expect.anything(),
     );
   });
 

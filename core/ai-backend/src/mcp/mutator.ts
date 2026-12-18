@@ -1,7 +1,7 @@
 import type { AuthUser } from "@checkstack/backend-api";
 import type { createProposeApplyService } from "../propose-apply/service";
 import type { PrincipalRpcClients } from "../tool-executor";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 export interface McpMutationResult {
   /** One-line description of what was changed. */

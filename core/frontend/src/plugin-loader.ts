@@ -1,6 +1,6 @@
+import { mfRemoteName } from "@checkstack/common";
 import {
   FrontendPlugin,
-  mfRemoteName,
   pluginRegistry,
   remoteEntryFor,
 } from "@checkstack/frontend-api";
@@ -9,6 +9,7 @@ import {
   registerRemotes,
   registerShared,
 } from "@module-federation/runtime";
+import { pickPluginExport } from "./plugin-export";
 import { createDevEditorShare } from "./dev-editor-share";
 import { warnOnSharedVersionMismatch } from "./shared-version-check";
 
@@ -54,19 +55,32 @@ async function loadRemotePluginModule({
  */
 const remotePluginIds = new Map<string, string>();
 
-/** Registers the module's plugin; returns its id, or `undefined` when it exports none. */
-function registerFromModule(mod: unknown, label: string): string | undefined {
-  if (typeof mod !== "object" || mod === null) return undefined;
-  const pluginExport = Object.values(mod as Record<string, unknown>).find(
-    (exp): exp is FrontendPlugin => isFrontendPlugin(exp),
-  );
-  if (!pluginExport) {
-    console.warn(`⚠️  No valid FrontendPlugin export found in ${label}`);
-    return undefined;
-  }
-  console.log(`🔌 Registering plugin: ${pluginExport.metadata.pluginId}`);
-  pluginRegistry.register(pluginExport);
-  return pluginExport.metadata.pluginId;
+/**
+ * Registers the module's plugin and returns its id. A bundled plugin is marked
+ * first-party; a runtime remote is marked as not first-party (the host sets
+ * `metadata.firstParty`, never the plugin), which makes the registry namespace
+ * its extension and api ids.
+ *
+ * @throws when the module exposes no (or an ambiguous) plugin, or the registry
+ *   rejects it (duplicate plugin id, duplicate extension id, ...)
+ */
+function registerFromModule({
+  mod,
+  label,
+  firstParty,
+}: {
+  mod: unknown;
+  label: string;
+  firstParty: boolean;
+}): string {
+  const picked = pickPluginExport({ mod, label });
+  const plugin: FrontendPlugin = {
+    ...picked,
+    metadata: { ...picked.metadata, firstParty },
+  };
+  console.log(`🔌 Registering plugin: ${plugin.metadata.pluginId}`);
+  pluginRegistry.register(plugin);
+  return plugin.metadata.pluginId;
 }
 
 /**
@@ -91,7 +105,11 @@ export function registerLocalPlugins(
 ): void {
   for (const [path, mod] of Object.entries(modules)) {
     try {
-      registerFromModule(mod, `local plugin ${path}`);
+      registerFromModule({
+        mod,
+        label: `local plugin ${path}`,
+        firstParty: true,
+      });
     } catch (error) {
       console.error(`❌ Failed to load local plugin from ${path}`, error);
     }
@@ -123,7 +141,11 @@ export async function loadLocalPlugins(): Promise<void> {
   await Promise.all(
     Object.entries(loaders).map(async ([path, load]) => {
       try {
-        registerFromModule(await load(), `local plugin ${path}`);
+        registerFromModule({
+          mod: await load(),
+          label: `local plugin ${path}`,
+          firstParty: true,
+        });
       } catch (error) {
         console.error(`❌ Failed to load local plugin from ${path}`, error);
       }
@@ -166,24 +188,45 @@ export async function loadRemotePlugins({
     }
   }
 
-  const loaded = new Set<string>();
-  for (const plugin of list) {
-    if (loaded.has(plugin.name)) continue;
-    console.log(`🔌 Loading remote plugin: ${plugin.name}`);
-    try {
-      const mod = await loadRemotePluginModule({
-        packageName: plugin.name,
-        version: plugin.version,
-      });
-      const pluginId = registerFromModule(mod, `remote plugin ${plugin.name}`);
-      if (pluginId) {
-        loaded.add(plugin.name);
-        remotePluginIds.set(plugin.name, pluginId);
-        // Fire and forget: diagnostics must not delay the next plugin.
-        void warnOnSharedVersionMismatch({ packageName: plugin.name, pluginId });
+  // Fetch every remote's module in PARALLEL (boot latency must not grow with
+  // the number of installed plugins), then register them in the list's order so
+  // the result never depends on which download finished first.
+  const unique = [
+    ...new Map(list.map((plugin) => [plugin.name, plugin])).values(),
+  ];
+  const modules = await Promise.all(
+    unique.map(async (plugin) => {
+      console.log(`🔌 Loading remote plugin: ${plugin.name}`);
+      try {
+        return {
+          plugin,
+          mod: await loadRemotePluginModule({
+            packageName: plugin.name,
+            version: plugin.version,
+          }),
+        };
+      } catch (error) {
+        console.error(`❌ Failed to load remote plugin ${plugin.name}:`, error);
+        return;
       }
+    }),
+  );
+  for (const loaded of modules) {
+    if (!loaded) continue;
+    const { plugin, mod } = loaded;
+    try {
+      const pluginId = registerFromModule({
+        mod,
+        label: `remote plugin ${plugin.name}`,
+        firstParty: false,
+      });
+      remotePluginIds.set(plugin.name, pluginId);
+      // Fire and forget: diagnostics must not delay the next plugin.
+      void warnOnSharedVersionMismatch({ packageName: plugin.name, pluginId });
     } catch (error) {
-      console.error(`❌ Failed to load remote plugin ${plugin.name}:`, error);
+      // Loud, and per plugin: a plugin the registry rejects (a duplicate plugin
+      // id, a clashing extension id, ...) never loads, the others do.
+      console.error(`❌ Rejected remote plugin ${plugin.name}:`, error);
     }
   }
 }
@@ -207,28 +250,6 @@ export async function loadPlugins(
   await loadRemotePlugins();
 }
 
-function isFrontendPlugin(candidate: unknown): candidate is FrontendPlugin {
-  if (typeof candidate !== "object" || candidate === null) return false;
-
-  const p = candidate as Record<string, unknown>;
-
-  // Check for metadata with pluginId
-  if (typeof p.metadata !== "object" || p.metadata === null) return false;
-  const metadata = p.metadata as Record<string, unknown>;
-  if (typeof metadata.pluginId !== "string") return false;
-
-  // Must have at least one frontend-specific property. A plugin may contribute
-  // ONLY settings (e.g. the cache plugin's section on Queue and cache) or only
-  // legacy redirects, so those count too.
-  return (
-    "extensions" in p ||
-    "routes" in p ||
-    "apis" in p ||
-    "settings" in p ||
-    "redirects" in p
-  );
-}
-
 /**
  * Load a single runtime plugin (for dynamic installation without a reload).
  *
@@ -248,11 +269,13 @@ export async function loadSinglePlugin({
   console.log(`🔌 Loading single plugin: ${packageName}`);
   try {
     const mod = await loadRemotePluginModule({ packageName, version });
-    const pluginId = registerFromModule(mod, packageName);
-    if (pluginId) {
-      remotePluginIds.set(packageName, pluginId);
-      void warnOnSharedVersionMismatch({ packageName, pluginId });
-    }
+    const pluginId = registerFromModule({
+      mod,
+      label: packageName,
+      firstParty: false,
+    });
+    remotePluginIds.set(packageName, pluginId);
+    void warnOnSharedVersionMismatch({ packageName, pluginId });
   } catch (error) {
     console.error(`❌ Failed to load plugin ${packageName}:`, error);
     throw error;

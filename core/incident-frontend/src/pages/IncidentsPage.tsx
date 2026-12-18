@@ -557,34 +557,32 @@ const IncidentsPageContent: React.FC = () => {
     <PageLayout
       title="Incidents"
       subtitle="Open and recent incidents affecting your systems"
-      actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <FollowButton everything alertType={incidentAlertType} />
-          {canCreate && (
-            <Tip
-              plugin={incidentPluginMetadata}
-              id="report"
-              gate={{ procedure: incidentContract.createIncident }}
-              title="Incidents are deliberate, not automatic"
-              description={
-                <>
-                  Incidents in Checkstack are events you open by hand for real,
-                  user-visible problems. They are not created from failing health
-                  checks. Report one for an outage you detected so it shows on the
-                  status page and its followers get notified.{" "}
-                  <IncidentLearnMore />
-                </>
-              }
-              side="bottom"
-              align="end"
-            >
-              <Button onClick={handleCreate}>
-                <Plus className="mr-2 h-4 w-4" />
-                Report incident
-              </Button>
-            </Tip>
-          )}
-        </div>
+      actions={<FollowButton everything alertType={incidentAlertType} />}
+      createAction={
+        canCreate ? (
+          <Tip
+            plugin={incidentPluginMetadata}
+            id="report"
+            gate={{ procedure: incidentContract.createIncident }}
+            title="Incidents are deliberate, not automatic"
+            description={
+              <>
+                Incidents in Checkstack are events you open by hand for real,
+                user-visible problems. They are not created from failing health
+                checks. Report one for an outage you detected so it shows on the
+                status page and its followers get notified.{" "}
+                <IncidentLearnMore />
+              </>
+            }
+            side="bottom"
+            align="end"
+          >
+            <Button onClick={handleCreate}>
+              <Plus className="mr-2 h-4 w-4" />
+              Report incident
+            </Button>
+          </Tip>
+        ) : undefined
       }
     >
       {canCreate && (
@@ -729,11 +727,12 @@ const IncidentsPageContent: React.FC = () => {
                           ? "Nothing you can see is being reported right now."
                           : "Nothing is being reported right now."
                     }
+                    ownsCreateAction
                     actions={
                       canCreate ? (
-                        <Button variant="secondary" onClick={handleCreate}>
+                        <Button onClick={handleCreate}>
                           <Plus className="mr-2 h-4 w-4" />
-                          Report incident manually
+                          Report incident
                         </Button>
                       ) : undefined
                     }

@@ -35,6 +35,8 @@ export const problems = pgTable(
     kindId: text("kind_id").notNull(),
     dedupeKey: text("dedupe_key").notNull(),
     key: jsonb("key").$type<Record<string, unknown>>().notNull(),
+    /** Version of the kind's key schema `key` was stored at (migrated on read). */
+    keyVersion: integer("key_version").notNull().default(1),
     /** The object id the kind's gate checks (system id, satellite id, ...). */
     gateId: text("gate_id").notNull(),
     systemId: text("system_id"),
@@ -65,6 +67,11 @@ export const problems = pgTable(
     evidenceAtOpen: jsonb("evidence_at_open").$type<Record<string, unknown>>().notNull(),
     evidenceAtClose: jsonb("evidence_at_close").$type<Record<string, unknown>>(),
     evidenceLatest: jsonb("evidence_latest").$type<Record<string, unknown>>().notNull(),
+    /**
+     * Version of the kind's evidence schema ALL three evidence columns are at.
+     * A report at a newer version migrates the stored evidence forward first.
+     */
+    evidenceVersion: integer("evidence_version").notNull().default(1),
     /** observedAt of the newest applied report (last writer wins). */
     observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
     /** Set when the opening was silenced: nothing is sent for this problem until the mute ends. */
@@ -72,6 +79,12 @@ export const problems = pgTable(
     mutedById: text("muted_by_id"),
     /** Whether people were told it started (opened or still-open sent). */
     openNotified: boolean("open_notified").notNull().default(false),
+    /**
+     * The user handling the problem (set by a person or a plugin such as
+     * on-call). Generic: problems knows nothing about who sets it. Cleared when
+     * the user is deleted.
+     */
+    responderUserId: text("responder_user_id"),
     /** Last timeline / outbox sequence number used. */
     seq: integer("seq").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -93,6 +106,7 @@ export const problems = pgTable(
     closedAt: index("problems_closed_at_idx").on(t.closedAt),
     /** "Opened since" reads: the changed-since filter and recurring-problem windows. */
     openedAt: index("problems_opened_at_idx").on(t.openedAt),
+    responder: index("problems_responder_idx").on(t.responderUserId).where(sql`responder_user_id IS NOT NULL`),
     muted: index("problems_muted_idx").on(t.mutedByKind, t.mutedById).where(sql`muted_by_kind IS NOT NULL`),
   }),
 );

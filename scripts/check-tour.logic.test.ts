@@ -14,8 +14,10 @@ import {
 } from "../core/tips-common/src/tour.ts";
 import {
   createFrontendPlugin,
+  extensionScope,
   type FrontendPlugin,
 } from "../core/frontend-api/src/plugin.ts";
+import { defineTourChapters } from "../core/tips-common/src/tour-slot.ts";
 import { auditTour, extractSourceAnchors } from "./check-tour.logic.ts";
 import { z } from "zod";
 import { proc } from "../core/common/src/index.ts";
@@ -99,9 +101,15 @@ function pluginWith({
       { route: routes.routes.hidden, element: null, gate: { signedIn: true } },
       { route: routes.routes.prefs, element: null, gate: { signedIn: true } },
     ],
-    tour: {
-      contribution: defineTourContribution({ chapters: [chapterFor({ anchor })], exempt }),
-    },
+    extensions: [
+      defineTourChapters({
+        scope: extensionScope(metadata),
+        contribution: defineTourContribution({
+          chapters: [chapterFor({ anchor })],
+          exempt,
+        }),
+      }),
+    ],
   });
 }
 
@@ -195,13 +203,16 @@ describe("auditTour: contributed steps", () => {
         { route: routes.routes.extra, element: null, gate: { signedIn: true } },
         { route: routes.routes.hidden, element: null, gate: { signedIn: true } },
       ],
-      tour: {
-        contribution: defineTourContribution({
-          chapters: [chapterFor({}), ...chapters],
-          steps,
-          exempt: EXTRA_EXEMPT,
+      extensions: [
+        defineTourChapters({
+          scope: extensionScope(metadata),
+          contribution: defineTourContribution({
+            chapters: [chapterFor({}), ...chapters],
+            steps,
+            exempt: EXTRA_EXEMPT,
+          }),
         }),
-      },
+      ],
     });
   const kinds = (plugin: FrontendPlugin) =>
     auditTour({ plugins: [plugin], sourceAnchors: [] }).map((g) => g.kind);

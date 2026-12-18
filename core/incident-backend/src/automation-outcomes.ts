@@ -13,14 +13,7 @@
  */
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
-import {
-  defineOutcome,
-  type AutomationOutcomeExtensionPoint,
-  type DefinedOutcome,
-  type EntityChangeOf,
-  type OutcomeAnchor,
-  type TargetDimension,
-} from "@checkstack/automation-backend";
+import { defineOutcome, type AutomationOutcomeExtensionPoint, type DefinedOutcome, type EntityChangeOf, type OutcomeAnchor, type TargetDimension } from "@checkstack/automation-backend-api";
 import {
   IncidentSeverityEnum,
   type IncidentSeverity,
@@ -125,6 +118,7 @@ export function isIncidentOpened({
 const base = {
   entity: incidentEntity,
   domain: "incidents",
+  noun: "incident",
   targetDimensions: INCIDENT_TARGET_DIMENSIONS,
   anchor: ({ state }: { state: IncidentEntityState }) =>
     anchorIncident({ state }),

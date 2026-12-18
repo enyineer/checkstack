@@ -28,10 +28,10 @@ async function run({
   query: string;
   config?: Record<string, unknown>;
 }) {
-  const connected = await new PostgresHealthCheckStrategy().createClient({
+  const connected = await new PostgresHealthCheckStrategy().createClient({ config: {
     ...baseConfig,
     ...config,
-  });
+  } });
   try {
     return await new QueryCollector().execute({
       config: { query },

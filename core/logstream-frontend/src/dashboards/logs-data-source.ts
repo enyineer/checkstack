@@ -1,4 +1,6 @@
 import { ScrollText } from "lucide-react";
+import { extensionScope } from "@checkstack/frontend-api";
+import { pluginMetadata } from "@checkstack/logstream-common";
 import { LogstreamApi, logsDataSourceSpec } from "@checkstack/logstream-common";
 import { defineDashboardDataSource } from "@checkstack/dashboards-common";
 import {
@@ -8,11 +10,14 @@ import {
 } from "./logs-data-source.logic";
 import { useLogsQueryData } from "./useLogsQueryData";
 
+const scope = extensionScope(pluginMetadata);
+
 /**
  * `logstream.logs` - log lines, severity volume and top-pattern volume of a
  * log stream linked to the dashboard's system.
  */
 export const logsDashboardDataSource = defineDashboardDataSource<LogsQuery>({
+  scope,
   spec: logsDataSourceSpec,
   icon: ScrollText,
   defaultQuery: () => defaultLogsQuery(),

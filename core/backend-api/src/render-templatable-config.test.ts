@@ -157,8 +157,11 @@ describe("assertNoSecretTemplatableConflict", () => {
     const schema = z.object({
       token: secret(),
       url: configString({ "x-templatable": true }),
-      env: withConfigMeta(z.record(z.string(), z.string()), {
-        "x-secret-env": true,
+      env: withConfigMeta({
+        schema: z.record(z.string(), z.string()),
+        meta: {
+          "x-secret-env": true,
+        },
       }),
     });
     expect(() =>

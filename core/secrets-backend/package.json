@@ -27,8 +27,9 @@
   "dependencies": {
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/command-backend": "workspace:*",
+    "@checkstack/command-backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/secrets-backend-api": "workspace:*",
     "@checkstack/secrets-common": "workspace:*",
     "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.0",

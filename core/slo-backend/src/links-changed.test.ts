@@ -11,7 +11,14 @@ afterEach(() => setLinksChangedHook(undefined));
 
 function serviceWith({ rows = [] as unknown[] }) {
   const db = {
-    delete: () => ({ where: () => Promise.resolve() }),
+    // The write runs in its own transaction (the tx is the fake itself).
+    transaction: async <R,>(fn: (tx: unknown) => Promise<R>) => fn(db),
+    delete: () => ({
+      where: () =>
+        Object.assign(Promise.resolve(), {
+          returning: async () => [{ id: "o1" }, { id: "o2" }],
+        }),
+    }),
     select: () => ({
       from: () => ({
         where: () => Object.assign(Promise.resolve(rows), {}),
@@ -25,8 +32,10 @@ describe("link-change announcements", () => {
   it("fires after an objective is deleted with its system", async () => {
     const hook = mock(async () => {});
     setLinksChangedHook(hook);
-    await serviceWith({}).deleteObjectivesForSystem({ systemId: "S1" });
+    const deleted = await serviceWith({}).deleteObjectivesForSystem({ systemId: "S1" });
     expect(hook).toHaveBeenCalledTimes(1);
+    // The ids it deleted are returned, so the caller announces them.
+    expect(deleted).toEqual(["o1", "o2"]);
   });
 
   it("fires after a single delete, and a failing hook never fails the write", async () => {

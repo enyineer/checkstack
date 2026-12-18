@@ -227,16 +227,25 @@ export function createMaintenanceHubContributor({
 export function relaySystemSituationChanges(
   signalService: SignalService,
 ): SignalService {
-  const broadcast = async <T>(signal: Signal<T>, payload: T): Promise<void> => {
-    await signalService.broadcast(signal, payload);
+  const broadcast = async <T>({
+    signal,
+    payload,
+  }: {
+    signal: Signal<T>;
+    payload: T;
+  }): Promise<void> => {
+    await signalService.broadcast({ signal, payload });
     if (signal.id !== MAINTENANCE_UPDATED.id) return;
     const parsed = MAINTENANCE_UPDATED.payloadSchema.safeParse(payload);
     if (!parsed.success) return;
     await Promise.all(
       [...new Set(parsed.data.systemIds)].map((systemId) =>
-        signalService.broadcast(SYSTEM_SITUATION_CHANGED, {
-          systemId,
-          sourceId: MAINTENANCE_HUB_SOURCE_ID,
+        signalService.broadcast({
+          signal: SYSTEM_SITUATION_CHANGED,
+          payload: {
+            systemId,
+            sourceId: MAINTENANCE_HUB_SOURCE_ID,
+          },
         }),
       ),
     );

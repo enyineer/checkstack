@@ -1,4 +1,9 @@
-import type { PluginMetadata } from "@checkstack/common";
+import { createOwnedRegistry } from "@checkstack/backend-api";
+import {
+  qualifyId,
+  resolveText,
+  type PluginMetadata,
+} from "@checkstack/common";
 import {
   AiSkillSchema,
   type AiSkill,
@@ -12,34 +17,45 @@ import {
  * `ai_skill` table, not here; the resolver merges the two.
  */
 export interface AiSkillRegistry {
-  register(skill: AiSkillDefinitionInput, pluginMetadata: PluginMetadata): void;
+  register(args: {
+    skill: AiSkillDefinitionInput;
+    plugin: Pick<PluginMetadata, "pluginId">;
+  }): void;
   list(): AiSkill[];
 }
 
 export function createAiSkillRegistry(): AiSkillRegistry {
-  const skills = new Map<string, AiSkill>();
+  // Ids are `<pluginId>.<localId>` ("verify" mode): a local id is qualified
+  // here, and a dotted id must already be in the contributing plugin's own
+  // namespace, so a plugin cannot squat another plugin's skill ids (automation
+  // configs reference them). A duplicate throws naming both plugins and a
+  // plugin's skills leave with it on uninstall.
+  const store = createOwnedRegistry<AiSkill>({
+    name: "ai.skill",
+    idMode: "verify",
+  });
 
   return {
-    register(skill, pluginMetadata) {
-      const qualifiedId = `${pluginMetadata.pluginId}.${skill.id}`;
-      if (skills.has(qualifiedId)) {
-        throw new Error(
-          `AI skill ${qualifiedId} already registered — likely a duplicate registration in ${pluginMetadata.pluginId}.`,
-        );
-      }
-      // Parse to normalize + stamp source/pluginId, and to reject a malformed
-      // builtin at registration time.
+    register({ skill, plugin }) {
+      const qualifiedId = skill.id.includes(".")
+        ? skill.id
+        : qualifyId({ pluginId: plugin.pluginId, localId: skill.id });
+      // Parse to normalize + stamp source/pluginId, resolve the translatable
+      // name/description to the plain strings the picker shows, and reject a
+      // malformed builtin at registration time.
       const normalized = AiSkillSchema.parse({
         ...skill,
+        name: resolveText(skill.name),
+        description: resolveText(skill.description),
         id: qualifiedId,
         source: "builtin",
-        pluginId: pluginMetadata.pluginId,
+        pluginId: plugin.pluginId,
       });
-      skills.set(qualifiedId, normalized);
+      store.register({ owner: plugin, definition: normalized });
     },
 
     list() {
-      return [...skills.values()];
+      return store.list();
     },
   };
 }

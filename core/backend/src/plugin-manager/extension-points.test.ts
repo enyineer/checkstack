@@ -17,7 +17,7 @@ interface Handle {
 describe("extension point manager", () => {
   it("buffers contributions made before the owner registered and replays them", () => {
     const manager = createExtensionPointManager();
-    const ref = createExtensionPoint<Handle>("test.things");
+    const ref = createExtensionPoint<Handle>({ id: "test.things" });
     const seen: string[] = [];
     manager.getExtensionPoint({ ref, plugin: alpha }).register({ id: "a" });
     manager.registerExtensionPoint({
@@ -34,7 +34,7 @@ describe("extension point manager", () => {
 
   it("lists the owner and what every plugin contributed", () => {
     const manager = createExtensionPointManager();
-    const ref = createExtensionPoint<Handle>("test.things");
+    const ref = createExtensionPoint<Handle>({ id: "test.things" });
     manager.registerExtensionPoint({
       ref,
       owner: "owner",
@@ -67,7 +67,7 @@ describe("extension point manager", () => {
 
   it("attributes a failing contribution to the contributing plugin", () => {
     const manager = createExtensionPointManager();
-    const ref = createExtensionPoint<Handle>("test.things");
+    const ref = createExtensionPoint<Handle>({ id: "test.things" });
     manager.registerExtensionPoint({
       ref,
       owner: "owner",
@@ -86,7 +86,7 @@ describe("extension point manager", () => {
 
   it("attributes a rejected async contribution and a failing replay", async () => {
     const manager = createExtensionPointManager();
-    const ref = createExtensionPoint<{ add(): Promise<void> }>("test.async");
+    const ref = createExtensionPoint<{ add(): Promise<void> }>({ id: "test.async" });
     manager.registerExtensionPoint({
       ref,
       owner: "owner",
@@ -101,7 +101,7 @@ describe("extension point manager", () => {
     ).rejects.toThrow("Plugin 'alpha' failed contributing to extension point 'test.async'");
 
     const late = createExtensionPointManager();
-    const lateRef = createExtensionPoint<Handle>("test.late");
+    const lateRef = createExtensionPoint<Handle>({ id: "test.late" });
     late.getExtensionPoint({ ref: lateRef, plugin: beta }).register({ id: "z" });
     expect(() =>
       late.registerExtensionPoint({
@@ -118,7 +118,7 @@ describe("extension point manager", () => {
 
   it("a single-owner point throws on a second contributor and names both plugins", () => {
     const manager = createExtensionPointManager();
-    const ref = createSingleOwnerExtensionPoint<Handle>("test.slot");
+    const ref = createSingleOwnerExtensionPoint<Handle>({ id: "test.slot" });
     manager.registerExtensionPoint({
       ref,
       owner: "owner",
@@ -135,7 +135,7 @@ describe("extension point manager", () => {
 
   it("refuses a second plugin offering the same extension point", () => {
     const manager = createExtensionPointManager();
-    const ref = createExtensionPoint<Handle>("test.things");
+    const ref = createExtensionPoint<Handle>({ id: "test.things" });
     manager.registerExtensionPoint({
       ref,
       owner: owner.pluginId,
@@ -152,7 +152,7 @@ describe("extension point manager", () => {
 
   it("forgets an uninstalled owner so the point can be offered again", () => {
     const manager = createExtensionPointManager();
-    const ref = createExtensionPoint<Handle>("test.things");
+    const ref = createExtensionPoint<Handle>({ id: "test.things" });
     const seen: string[] = [];
     manager.registerExtensionPoint({
       ref,
@@ -180,7 +180,7 @@ describe("extension point manager", () => {
 
   it("drops the contributions handle of an uninstalled contributor", () => {
     const manager = createExtensionPointManager();
-    const ref = createExtensionPoint<Handle>("test.things");
+    const ref = createExtensionPoint<Handle>({ id: "test.things" });
     manager.registerExtensionPoint({
       ref,
       owner: "owner",

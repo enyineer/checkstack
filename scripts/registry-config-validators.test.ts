@@ -16,7 +16,7 @@ import {
   collectRegistryConfigFields,
   type RegistryConfigField,
 } from "../core/ai-backend/src/registry-config-validation.ts";
-import { ToolValidationError } from "../core/ai-backend/src/propose-apply/validation-error.ts";
+import { ToolValidationError } from "../core/ai-backend-api/src/validation-error.ts";
 
 /**
  * Guard 6 (critic-3 section 5): every contract field marked `registryConfig`

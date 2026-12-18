@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
   SchemaViewer,
-  Tabs,
+  SegmentedControl,
 } from "@checkstack/ui";
 import {
   DEFAULT_APPLY_DOCS,
@@ -356,10 +356,13 @@ export function KindDetail({ kind, tab, onTabChange, hrefForKind }: KindDetailPr
       </header>
       <div className="overflow-x-auto">
         <div className="min-w-max">
-          <Tabs
-            items={tabs.map((id) => ({ id, label: TAB_LABEL[id] }))}
-            activeTab={active}
-            onTabChange={(id) => onTabChange(id as KindTab)}
+          {/* A segmented control, not tabs: Developer tools already has its
+              section tabs above this page. */}
+          <SegmentedControl
+            ariaLabel="Kind details"
+            options={tabs.map((id) => ({ value: id, label: TAB_LABEL[id] }))}
+            value={active}
+            onValueChange={onTabChange}
           />
         </div>
       </div>

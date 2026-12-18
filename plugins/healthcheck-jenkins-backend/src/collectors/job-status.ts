@@ -1,8 +1,11 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
-  z,
   configString,
+  MAX_PATH_CHARS,
+} from "@checkstack/backend-api";
+import {
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -12,9 +15,8 @@ import {
   aggregatedAverage,
   aggregatedRate,
   type InferAggregatedResult,
-  MAX_PATH_CHARS,
   quoteInstanceValue,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -318,21 +320,18 @@ export class JobStatusCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: JobStatusAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<JobStatusResult>,
+    { existing, run }: { existing: JobStatusAggregatedResult | undefined; run: HealthCheckRunForAggregation<JobStatusResult> },
   ): JobStatusAggregatedResult {
     const metadata = run.metadata;
 
     return {
       avgBuildDurationMs: mergeAverage(
-        existing?.avgBuildDurationMs,
-        metadata?.lastBuildDurationMs,
+        { existing: existing?.avgBuildDurationMs, value: metadata?.lastBuildDurationMs },
       ),
       successRate: mergeRate(
-        existing?.successRate,
-        metadata?.lastBuildResult === "SUCCESS",
+        { existing: existing?.successRate, success: metadata?.lastBuildResult === "SUCCESS" },
       ),
-      buildableRate: mergeRate(existing?.buildableRate, metadata?.buildable),
+      buildableRate: mergeRate({ existing: existing?.buildableRate, success: metadata?.buildable }),
     };
   }
 }

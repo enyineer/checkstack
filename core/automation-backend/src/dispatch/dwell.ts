@@ -15,6 +15,7 @@
  * cancels the pending fire even if no explicit inverse event arrived —
  * this is the HA semantic and why Phase 13 is a hard prerequisite.
  */
+import { migrateTriggerPayload } from "./trigger-payload-version";
 import {
   extractErrorMessage,
   type Actor,
@@ -91,6 +92,8 @@ export async function armDwell(args: ArmDwellArgs): Promise<void> {
     contextKey,
     armedStatus,
     payloadSnapshot: args.triggerPayload,
+    payloadVersion:
+      deps.registries.triggers.getTrigger(eventId)?.payloadVersion ?? 1,
     actorSnapshot: toRecord(args.actor),
     fireAt,
   });
@@ -109,13 +112,12 @@ export async function armDwell(args: ArmDwellArgs): Promise<void> {
 
   const queue = deps.queueManager.getQueue<DwellFireJob>(DWELL_QUEUE_NAME);
   await queue.enqueue(
-    { dwellId },
-    {
+    { data: { dwellId }, options: {
       startDelay: Math.ceil(forMs / 1000),
       // Stable per (automation, trigger, contextKey) — the sweeper is the
       // backstop if the job is ever lost.
       jobId: `${automation.id}:${triggerId}:${contextKey ?? "_"}`,
-    },
+    } },
   );
 
   deps.logger.debug(
@@ -234,7 +236,12 @@ export async function fireDwell(args: FireDwellArgs): Promise<void> {
     triggerId: dwell.triggerId,
     eventId: dwell.eventId,
     contextKey: dwell.contextKey,
-    triggerPayload: dwell.payloadSnapshot,
+    triggerPayload: await migrateTriggerPayload({
+      triggers: deps.registries.triggers,
+      eventId: dwell.eventId,
+      payload: dwell.payloadSnapshot,
+      storedVersion: dwell.payloadVersion,
+    }),
     // Parse the stored actor on load — a drifted/hand-edited snapshot
     // degrades to the system actor (logged) instead of flowing through as
     // an untyped value.

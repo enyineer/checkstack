@@ -1,10 +1,14 @@
 import { ORPCError } from "@orpc/server";
 import {
   type RpcContext,
+  emitResourceLifecycle,
   implementContract,
   notFound,
 } from "@checkstack/backend-api";
-import { dashboardsContract } from "@checkstack/dashboards-common";
+import {
+  dashboardsContract,
+  dashboardsResourceTypes,
+} from "@checkstack/dashboards-common";
 import type { DashboardService } from "./service";
 import { GLOBAL_HOME_SCOPE, toSummary, userHomeScope } from "./service";
 import {
@@ -14,7 +18,8 @@ import {
 } from "./read-access";
 import { computePublicAccessGaps } from "./public-access-gaps";
 import type { CapabilityDefinition } from "@checkstack/common";
-import type { DashboardDataSourceSpec } from "@checkstack/dashboards-common";
+import type { DashboardDataSourceSpec, Panel } from "@checkstack/dashboards-common";
+import { stampPanelDocuments } from "./building-blocks";
 
 function callerUserId(user: RpcContext["user"]): string | null {
   return user && user.type === "user" ? user.id : null;
@@ -34,6 +39,8 @@ export function createRouter({
   getCapabilities?: () => CapabilityDefinition[];
 }) {
   const os = implementContract(dashboardsContract);
+  const stampPanels = ({ panels }: { panels: Panel[] }) =>
+    stampPanelDocuments({ panels, getDataSource });
 
   /**
    * Replace a scope's pins after checking the caller can view every dashboard
@@ -58,13 +65,15 @@ export function createRouter({
     });
     const rejected = unpinnableDashboardIds({ requestedIds: ids, readable });
     if (rejected.length > 0) {
-      throw notFound("Dashboard", {
+      throw notFound({
+        what: "Dashboard",
         message: `These dashboards do not exist or you cannot open them: ${rejected.join(", ")}. Find dashboard ids with dashboards.listDashboards.`,
       });
     }
     const { missingIds } = await service.setHomePins({ scope, dashboardIds: ids });
     if (missingIds.length > 0) {
-      throw notFound("Dashboard", {
+      throw notFound({
+        what: "Dashboard",
         message: `These dashboards no longer exist: ${missingIds.join(", ")}.`,
       });
     }
@@ -134,23 +143,70 @@ export function createRouter({
     createDashboard: os.createDashboard.handler(async ({ input, context }) => {
       const createdBy =
         context.user && "id" in context.user ? context.user.id : null;
-      return service.create({ input, createdBy });
+      // The insert and the outbox event commit (or roll back) together.
+      return service.inTransaction({
+        run: async ({ tx, store }) => {
+          const created = await store.create({
+            input: { ...input, panels: stampPanels({ panels: input.panels }) },
+            createdBy,
+          });
+          await emitResourceLifecycle({
+            emitHook: context.emitHook,
+            tx,
+            event: "created",
+            resourceType: dashboardsResourceTypes.dashboard,
+            ids: [created.id],
+          });
+          return created;
+        },
+      });
     }),
 
-    updateDashboard: os.updateDashboard.handler(async ({ input }) => {
-      const updated = await service.update({ input });
-      if (!updated) {
-        throw notFound("Dashboard");
-      }
-      return updated;
+    updateDashboard: os.updateDashboard.handler(async ({ input, context }) => {
+      const { id: updatedId, ...patch } = input;
+      return service.inTransaction({
+        run: async ({ tx, store }) => {
+          const updated = await store.update({
+            input:
+              input.panels === undefined
+                ? input
+                : { ...input, panels: stampPanels({ panels: input.panels }) },
+          });
+          if (!updated) {
+            throw notFound({ what: "Dashboard" });
+          }
+          await emitResourceLifecycle({
+            emitHook: context.emitHook,
+            tx,
+            event: "updated",
+            resourceType: dashboardsResourceTypes.dashboard,
+            ids: [updatedId],
+            changedFields: Object.entries(patch)
+              .filter(([, value]) => value !== undefined)
+              .map(([field]) => field),
+          });
+          return updated;
+        },
+      });
     }),
 
-    deleteDashboard: os.deleteDashboard.handler(async ({ input }) => {
-      const success = await service.delete({ id: input.id });
-      if (!success) {
-        throw notFound("Dashboard");
-      }
-      return { success };
+    deleteDashboard: os.deleteDashboard.handler(async ({ input, context }) => {
+      return service.inTransaction({
+        run: async ({ tx, store }) => {
+          const success = await store.delete({ id: input.id });
+          if (!success) {
+            throw notFound({ what: "Dashboard" });
+          }
+          await emitResourceLifecycle({
+            emitHook: context.emitHook,
+            tx,
+            event: "deleted",
+            resourceType: dashboardsResourceTypes.dashboard,
+            ids: [input.id],
+          });
+          return { success };
+        },
+      });
     }),
 
     getHomePins: os.getHomePins.handler(async ({ context }) => {

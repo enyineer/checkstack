@@ -32,7 +32,7 @@ async function run({
   args?: string;
   config?: Record<string, unknown>;
 }) {
-  const connected = await new RedisHealthCheckStrategy().createClient({ ...baseConfig, ...config });
+  const connected = await new RedisHealthCheckStrategy().createClient({ config: { ...baseConfig, ...config } });
   try {
     return await new CommandCollector().execute({
       config: { command, ...(args === undefined ? {} : { args }) },

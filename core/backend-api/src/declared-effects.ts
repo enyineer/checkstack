@@ -7,7 +7,10 @@ import { emitProcedureSignals } from "./procedure-emits";
 import { releaseDeletedGrants } from "./release-grants";
 import type { AuthService, Logger } from "./types";
 
-type BroadcastFn = <T>(signal: Signal<T>, payload: T) => Promise<void>;
+type BroadcastFn = <T>(args: {
+  signal: Signal<T>;
+  payload: T;
+}) => Promise<void>;
 
 /**
  * Who is driving a shared write: an RPC handler (`"rpc"`) or any other caller

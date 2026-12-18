@@ -13,7 +13,7 @@ import {
   type LinkedStreamStatusLike,
   type TriageChangeNotifier,
   type TriageIssueSource,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 import * as schema from "./schema";
 import { metricStreamSystemLinks } from "./schema";
 import { createSystemLinkOperations } from "./api/system-links";
@@ -22,13 +22,13 @@ import { createSystemLinkOperations } from "./api/system-links";
  * The triage issue kind this plugin reports.
  */
 export const METRIC_TRIAGE_KIND = defineTriageIssueKind({
-  id: "metric",
+  id: "metricstream.metric",
   label: "Metric",
   reason: "Metric alert",
 });
 
 /** Stable triage source id (same as the dashboard signal source). */
-export const METRICSTREAM_TRIAGE_SOURCE_ID = "metricstream";
+export const METRICSTREAM_TRIAGE_SOURCE_ID = "metricstream.issues";
 
 /**
  * Signal-worthy event types, mirroring the dashboard filler: a failing scrape

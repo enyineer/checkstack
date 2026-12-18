@@ -24,7 +24,7 @@ describe("createPluginOnHook", () => {
   it("returns an unsubscribe function, not a Promise", async () => {
     const { eventBus, calls } = fakeBus();
     const onHook = createPluginOnHook({ eventBus, pluginId: "p", onSubscribeError: () => {} });
-    const unsub = onHook(hook, async () => {});
+    const unsub = onHook({ hook, listener: async () => {} });
     expect(typeof unsub).toBe("function");
     await unsub();
     expect(calls).toEqual({ subscribed: 1, unsubscribed: 1 });
@@ -33,7 +33,7 @@ describe("createPluginOnHook", () => {
   it("still works for callers that await onHook", async () => {
     const { eventBus, calls } = fakeBus();
     const onHook = createPluginOnHook({ eventBus, pluginId: "p", onSubscribeError: () => {} });
-    const unsub = await onHook(hook, async () => {});
+    const unsub = await onHook({ hook, listener: async () => {} });
     await unsub();
     expect(calls.unsubscribed).toBe(1);
   });
@@ -42,7 +42,7 @@ describe("createPluginOnHook", () => {
     const { eventBus } = fakeBus({ fail: true });
     const errors: unknown[] = [];
     const onHook = createPluginOnHook({ eventBus, pluginId: "p", onSubscribeError: (e) => errors.push(e) });
-    const unsub = onHook(hook, async () => {});
+    const unsub = onHook({ hook, listener: async () => {} });
     await unsub();
     expect(errors).toHaveLength(1);
   });
@@ -56,8 +56,8 @@ describe("createPluginOnHook", () => {
       onSubscribeError: () => {},
       track: (unsubscribe) => tracked.push(unsubscribe),
     });
-    onHook(hook, async () => {});
-    onHook(hook, async () => {});
+    onHook({ hook, listener: async () => {} });
+    onHook({ hook, listener: async () => {} });
     expect(tracked).toHaveLength(2);
     for (const unsubscribe of tracked) await unsubscribe();
     expect(calls).toEqual({ subscribed: 2, unsubscribed: 2 });
@@ -76,7 +76,7 @@ describe("buildAfterPluginsReadyContext", () => {
           calls.unsubscribed++;
         };
       },
-      emit: async (_hook, payload) => {
+      emit: async ({ hook: _hook, payload }) => {
         emitted.push(payload);
       },
     };
@@ -91,18 +91,18 @@ describe("buildAfterPluginsReadyContext", () => {
       logger: string;
       initResult: unknown;
       onHook: ReturnType<typeof createPluginOnHook>;
-      emitHook: (h: typeof hook, payload: unknown) => Promise<void>;
+      emitHook: (args: { hook: typeof hook; payload: unknown }) => Promise<void>;
     };
 
     expect(ctx.logger).toBe("the-logger");
     expect(ctx.initResult).toEqual({ startedWith: "alone" });
-    ctx.onHook(hook, async () => {});
+    ctx.onHook({ hook, listener: async () => {} });
     expect(calls.subscribed).toBe(1);
     // The subscription is tracked so a runtime uninstall can remove it.
     expect(tracked).toHaveLength(1);
     await (tracked[0] as () => Promise<void>)();
     expect(calls.unsubscribed).toBe(1);
-    await ctx.emitHook(hook, { hello: "world" });
+    await ctx.emitHook({ hook, payload: { hello: "world" } });
     expect(emitted).toEqual([{ hello: "world" }]);
   });
 });

@@ -2,7 +2,9 @@ import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { act } from "@testing-library/react";
 import {
+  adminPersona,
   cleanup,
+  expectNoDuplicateActions,
   mockApi,
   provideApi,
   renderPlugin,
@@ -27,6 +29,28 @@ const announcement: Announcement = {
 };
 
 describe("Settings > Announcements", () => {
+  it("offers the create button once while the list is empty", async () => {
+    const view = await renderPlugin({
+      ui: <AnnouncementManagePage />,
+      as: adminPersona(),
+      overrides: [
+        provideApi(authApiRef, {
+          ...defaultAuthApi,
+          useSession: () => ({ isPending: false }),
+        }),
+      ],
+      apis: [
+        mockApi(AnnouncementApi, {
+          listAllAnnouncements: async () => ({ announcements: [] }),
+          reorderAnnouncements: async () => ({ success: true }),
+        }),
+      ],
+    });
+    await view.findByText("No announcements yet");
+    expect(view.getAllByRole("button", { name: /New announcement/ })).toHaveLength(1);
+    expectNoDuplicateActions(view.container);
+  });
+
   it("keeps one hook order from loading through empty to a filled list", async () => {
     // Regression (UX critic M20): "React has detected a change in the order
     // of Hooks" when the page went from loading to data.

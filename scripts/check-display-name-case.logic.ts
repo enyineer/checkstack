@@ -42,6 +42,8 @@ export const PROPER_NOUNS: ReadonlySet<string> = new Set([
   "Grafana",
   "Enterprise",
   "Markdown",
+  // A language name ("Whisper base, English only").
+  "English",
   "I",
 ]);
 

@@ -9,6 +9,14 @@
       "import": "./src/index.ts",
       "types": "./src/index.ts"
     },
+    "./host": {
+      "import": "./src/host.ts",
+      "types": "./src/host.ts"
+    },
+    "./sandbox": {
+      "import": "./src/sandbox.ts",
+      "types": "./src/sandbox.ts"
+    },
     "./recording-proxy": {
       "import": "./src/recording-proxy.ts",
       "types": "./src/recording-proxy.ts"
@@ -27,7 +35,6 @@
   "dependencies": {
     "@checkstack/cache-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/queue-api": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/template-engine": "workspace:*",
@@ -37,12 +44,9 @@
     "@orpc/openapi": "^1.14.4",
     "@orpc/server": "1.15.0",
     "@orpc/zod": "^1.14.4",
-    "@types/sanitize-html": "^2.16.1",
     "@types/tdigest": "^0.1.5",
     "drizzle-orm": "^0.45.0",
     "hono": "^4.13.16",
-    "marked": "^17.0.1",
-    "sanitize-html": "^2.18.1",
     "tdigest": "^0.1.2",
     "zod": "^4.2.1"
   },

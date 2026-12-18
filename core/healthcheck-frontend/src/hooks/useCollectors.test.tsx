@@ -56,6 +56,8 @@ const strategy: HealthCheckStrategyDto = {
   id: "http",
   displayName: "HTTP",
   category: StrategyCategory.NETWORKING,
+  categoryLabel: "Networking",
+  categoryOrder: 0,
   configSchema: {},
   resultSchema: {},
   aggregatedResultSchema: {},

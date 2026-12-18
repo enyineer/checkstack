@@ -1,5 +1,5 @@
 import React from "react";
-import { lucideIconSchema } from "@checkstack/common";
+import { pluginIconSchema, type PluginIcon } from "@checkstack/common";
 import {
   Button,
   Dialog,
@@ -14,8 +14,8 @@ import {
 import { Activity, LayoutGrid, Search } from "lucide-react";
 import { featuredChoices, groupedChoices, rovingChipIndex, type TypeChoice } from "./type-choices.logic";
 
-function ChoiceIcon({ icon }: { icon: string | undefined }): React.ReactElement {
-  const parsed = lucideIconSchema.safeParse(icon);
+function ChoiceIcon({ icon }: { icon: PluginIcon | undefined }): React.ReactElement {
+  const parsed = pluginIconSchema.safeParse(icon);
   return (
     <DynamicIcon
       name={parsed.success ? parsed.data : undefined}

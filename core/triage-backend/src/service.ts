@@ -1,6 +1,9 @@
 import { FOLLOW_UP_SOURCE_ID, deriveFollowUpTasks } from "./follow-ups";
+
+/** Strip order of a task kind that sets no `rank`. */
+const DEFAULT_TASK_RANK = 100;
 import type { AuthUser } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, resolveText } from "@checkstack/common";
 import {
   MAX_SNOOZE_MS,
   type GetCoverageGapsOutput,
@@ -12,7 +15,10 @@ import {
   type TriageGroup,
   type TriageIssue,
   type TriageIssueDraft,
+  TRIAGE_ALL_SCOPE,
   type TriageScope,
+  type TriageScopeInfo,
+  type TriageScopeOption,
   type TriageTask,
   type GetWallInput,
   type SearchWallLinkSystemsOutput,
@@ -37,8 +43,11 @@ import {
   gateSources,
   isGuestPrincipal,
   type SystemAccessResolver,
-} from "./gate";
-import type { TriageTimeline, TriageTimelineWindow } from "./extension-points";
+  type TriageResponder,
+  type TriageScopeResolution,
+  type TriageTimeline,
+  type TriageTimelineWindow,
+} from "@checkstack/triage-backend-api";
 import {
   buildWallSnapshot,
   planWallWindow,
@@ -171,12 +180,12 @@ export interface TriageService {
   }): Promise<{ systemIds: string[] } | null>;
 }
 
-/** Header label of a signed-in wall per scope. */
-const WALL_SCOPE_TITLES: Readonly<Record<TriageScope, string>> = {
-  starred: "Starred",
-  teams: "My teams",
-  all: "All systems",
-};
+/** Position of a contributed scope that sets no `order`, and of the built-in `all` (last). */
+const DEFAULT_SCOPE_ORDER = 100;
+const ALL_SCOPE_ORDER = 1000;
+
+/** Header label of the built-in `all` scope's wall; other scopes title it with their label. */
+const ALL_SYSTEMS_TITLE = "All systems";
 
 /** The trusted principal of the wall-link reader (holds every rule, like any service call). */
 const TRUSTED_WALL_PRINCIPAL: AuthUser = { type: "service", pluginId: "triage" };
@@ -246,18 +255,27 @@ export function createTriageService({
   logger: { warn(message: string): void };
   now?: () => Date;
 }): TriageService {
-  const readGlobal = async (): Promise<{
+  /**
+   * Every source's drafts for ALL systems (cached per source). With `systemIds`
+   * a source that can read just those systems does so and skips the global
+   * read; the others still answer from the cache (the caller filters).
+   */
+  const readGlobal = async ({
+    systemIds,
+  }: { systemIds?: readonly string[] } = {}): Promise<{
     ok: Array<SourceDrafts & { source: (typeof registry.sources)[number] }>;
     failed: string[];
   }> => {
     const sources = registry.sources;
     const settled = await Promise.allSettled(
       sources.map((source) =>
-        cache.read({
-          sourceId: source.sourceId,
-          ttlMs: source.cacheTtlMs ?? SOURCE_CACHE_TTL_MS,
-          load: () => source.readAll(),
-        }),
+        systemIds && source.readForSystems
+          ? source.readForSystems({ systemIds })
+          : cache.read({
+              sourceId: source.sourceId,
+              ttlMs: source.cacheTtlMs ?? SOURCE_CACHE_TTL_MS,
+              load: () => source.readAll(),
+            }),
       ),
     );
     const ok: Array<SourceDrafts & { source: (typeof sources)[number] }> = [];
@@ -267,7 +285,7 @@ export function createTriageService({
       if (result.status === "fulfilled") {
         ok.push({
           sourceId: source.sourceId,
-          kind: source.kind,
+          kinds: source.kinds,
           drafts: result.value,
           source,
         });
@@ -285,7 +303,7 @@ export function createTriageService({
   const labelSources = (sourceIds: readonly string[]): Record<string, string> => {
     const titles = new Map<string, string>([[FOLLOW_UP_SOURCE_ID, "Follow-ups"]]);
     for (const source of [...registry.tasks, ...registry.sources]) {
-      if (source.title) titles.set(source.sourceId, source.title);
+      if (source.title) titles.set(source.sourceId, resolveText(source.title));
     }
     return Object.fromEntries(
       [...new Set(sourceIds)].map((id) => [
@@ -322,7 +340,7 @@ export function createTriageService({
         checkedSources.push(result.sourceId);
         gatedSources.push({
           sourceId: result.sourceId,
-          kind: ok[index].kind,
+          kinds: ok[index].kinds,
           drafts: result.drafts,
         });
       } else {
@@ -331,9 +349,9 @@ export function createTriageService({
     }
 
     return {
-      globalSources: ok.map(({ sourceId, kind, drafts }) => ({
+      globalSources: ok.map(({ sourceId, kinds, drafts }) => ({
         sourceId,
-        kind,
+        kinds,
         drafts,
       })),
       gatedSources,
@@ -345,7 +363,9 @@ export function createTriageService({
   };
 
   const globalDescriptorFor = async (systemId: string): Promise<string> => {
-    const { ok } = await readGlobal();
+    // Only this system's own issues feed its descriptor, so a source that can
+    // read one system does not read them all.
+    const { ok } = await readGlobal({ systemIds: [systemId] });
     const issues = computeSystemIssues({ sources: ok }).get(systemId) ?? [];
     return fingerprintOf({ issues });
   };
@@ -390,30 +410,77 @@ export function createTriageService({
     return stale.length;
   };
 
+  /** The switch's options (contributed scopes by `order`, then `all`) and the words of one scope. */
+  const scopeOptionsOf = (): TriageScopeOption[] =>
+    [
+      ...[...registry.scopes.values()].map((provider) => ({
+        id: provider.scope,
+        label: resolveText(provider.label),
+        order: provider.order ?? DEFAULT_SCOPE_ORDER,
+      })),
+      { id: TRIAGE_ALL_SCOPE, label: "All", order: ALL_SCOPE_ORDER },
+    ].toSorted((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+
+  const scopeInfoOf = async ({
+    scope,
+    principal,
+  }: {
+    scope: string;
+    principal: AuthUser;
+  }): Promise<TriageScopeInfo> => {
+    const provider = registry.scopes.get(scope);
+    if (!provider) {
+      return {
+        id: TRIAGE_ALL_SCOPE,
+        label: "All",
+        summary: "Showing all systems",
+        emptyText: "No systems yet. Add a system to start monitoring it.",
+      };
+    }
+    let summary = resolveText(provider.summary);
+    if (provider.describe) {
+      try {
+        const described = await provider.describe({ principal });
+        summary = described.summary;
+      } catch (error) {
+        logger.warn(
+          `[triage] scope ${scope} describe failed: ${extractErrorMessage(error)}`,
+        );
+      }
+    }
+    return {
+      id: scope,
+      label: resolveText(provider.label),
+      summary,
+      ...(provider.emptyText === undefined
+        ? {}
+        : { emptyText: resolveText(provider.emptyText) }),
+    };
+  };
+
   /** Resolve the scope to apply and the systems in it (`null` = all). */
   const resolveScope = async ({
     principal,
-    requested,
+    requested: requestedRaw,
   }: {
     principal: AuthUser;
     requested?: TriageScope;
   }): Promise<{
     scope: TriageScope;
     systemIds: Set<string> | null;
-    availableScopes: TriageScope[];
+    availableScopes: TriageScopeOption[];
+    info: TriageScopeInfo;
   }> => {
-    const availableScopes: TriageScope[] = [
-      ...registry.scopes.keys(),
-      "all",
-    ];
+    const availableScopes = scopeOptionsOf();
+    const requested =
+      requestedRaw === undefined ? undefined : registry.resolveScopeId(requestedRaw);
     /**
-     * The scope's system ids; `null` when the scope does not apply to the
-     * principal (no teams); `undefined` when this instance cannot resolve it
-     * (no provider, or the provider failed).
+     * What the scope resolves to for the principal; `undefined` when this
+     * instance cannot resolve it (no provider, or the provider failed).
      */
     const tryScope = async (
-      scope: Exclude<TriageScope, "all">,
-    ): Promise<string[] | null | undefined> => {
+      scope: string,
+    ): Promise<TriageScopeResolution | undefined> => {
       const provider = registry.scopes.get(scope);
       if (!provider) return undefined;
       try {
@@ -425,32 +492,95 @@ export function createTriageService({
         return undefined;
       }
     };
+    const all = async () => ({
+      scope: TRIAGE_ALL_SCOPE,
+      systemIds: null,
+      availableScopes,
+      info: await scopeInfoOf({ scope: TRIAGE_ALL_SCOPE, principal }),
+    });
 
-    if (requested && requested !== "all") {
-      const ids = await tryScope(requested);
+    if (requested && requested !== TRIAGE_ALL_SCOPE) {
+      const resolution = await tryScope(requested);
       // A scope the user asked for that does not apply to them (My teams
       // without a team) is an EMPTY scope, not a silent switch to All: the
       // page keeps their choice and says why nothing shows.
-      if (ids !== undefined) {
+      if (resolution !== undefined) {
         return {
           scope: requested,
-          systemIds: ids === null ? new Set<string>() : new Set(ids),
+          systemIds:
+            resolution.kind === "all"
+              ? null
+              : new Set(resolution.kind === "systems" ? resolution.systemIds : []),
           availableScopes,
+          info: await scopeInfoOf({ scope: requested, principal }),
         };
       }
       // A scope this instance cannot resolve at all: all.
-      return { scope: "all", systemIds: null, availableScopes };
+      return all();
     }
-    if (requested === "all") {
-      return { scope: "all", systemIds: null, availableScopes };
+    if (requested === TRIAGE_ALL_SCOPE) return all();
+    // Default (PLAN.md M8 / 04 2.1): the first scope that offers itself as a
+    // default (`defaultCandidate`, by order) and resolves to at least one
+    // system for the caller (My teams), otherwise All.
+    for (const provider of [...registry.scopes.values()]
+      .filter((candidate) => candidate.defaultCandidate)
+      .toSorted(
+        (a, b) =>
+          (a.order ?? DEFAULT_SCOPE_ORDER) - (b.order ?? DEFAULT_SCOPE_ORDER) ||
+          a.scope.localeCompare(b.scope),
+      )) {
+      const resolution = await tryScope(provider.scope);
+      if (resolution?.kind === "systems" && resolution.systemIds.length > 0) {
+        return {
+          scope: provider.scope,
+          systemIds: new Set(resolution.systemIds),
+          availableScopes,
+          info: await scopeInfoOf({ scope: provider.scope, principal }),
+        };
+      }
     }
-    // Default (PLAN.md M8 / 04 2.1): My teams when the caller has a team with
-    // systems, otherwise All.
-    const teamIds = await tryScope("teams");
-    if (teamIds && teamIds.length > 0) {
-      return { scope: "teams", systemIds: new Set(teamIds), availableScopes };
+    return all();
+  };
+
+  /**
+   * Responders per system, merged across providers: providers in priority
+   * order, each provider's own order inside, a user already named dropped. The
+   * first is THE responder; every further distinct user (and any `others` the
+   * first provider counted itself) is one of "others". A provider that fails
+   * names nobody (never an error).
+   */
+  const readResponders = async (
+    systemIds: string[],
+  ): Promise<Map<string, { userId: string; name: string; others?: number }>> => {
+    const named = new Map<string, TriageResponder[]>();
+    for (const provider of registry.responders) {
+      try {
+        for (const [systemId, responders] of await provider.respondersOf({ systemIds })) {
+          const list = named.get(systemId) ?? [];
+          for (const responder of responders) {
+            if (!list.some((other) => other.userId === responder.userId)) {
+              list.push(responder);
+            }
+          }
+          named.set(systemId, list);
+        }
+      } catch (error) {
+        logger.warn(
+          `[triage] responder provider failed: ${extractErrorMessage(error)}`,
+        );
+      }
     }
-    return { scope: "all", systemIds: null, availableScopes };
+    const out = new Map<string, { userId: string; name: string; others?: number }>();
+    for (const [systemId, [primary, ...rest]] of named) {
+      if (!primary) continue;
+      const others = (primary.others ?? 0) + rest.length;
+      out.set(systemId, {
+        userId: primary.userId,
+        name: primary.name,
+        ...(others > 0 ? { others } : {}),
+      });
+    }
+    return out;
   };
 
   const describe = async (
@@ -460,6 +590,7 @@ export function createTriageService({
     if (!directory || systemIds.length === 0) return new Map();
     try {
       const described = await directory.describeSystems({ systemIds });
+      const responders = await readResponders(systemIds);
       return new Map(
         described.map((d) => [
           d.id,
@@ -468,6 +599,7 @@ export function createTriageService({
             href: d.href,
             ownerTeam: d.ownerTeam,
             ownerSource: d.ownerSource ?? (d.ownerTeam ? "owner" : null),
+            responder: responders.get(d.id) ?? null,
           },
         ]),
       );
@@ -564,19 +696,20 @@ export function createTriageService({
 
     const filterIds =
       input.systemIds ?? (input.systemId ? [input.systemId] : undefined);
+    const allOnly = scopeOptionsOf().filter((option) => option.id === TRIAGE_ALL_SCOPE);
     const scoped = filterIds
       ? {
-          scope: "all" as const,
+          scope: TRIAGE_ALL_SCOPE,
           systemIds: new Set(filterIds),
-          availableScopes: guest
-            ? ["all" as const]
-            : [...registry.scopes.keys(), "all" as const],
+          availableScopes: guest ? allOnly : scopeOptionsOf(),
+          info: await scopeInfoOf({ scope: TRIAGE_ALL_SCOPE, principal }),
         }
       : guest
         ? {
-            scope: "all" as const,
+            scope: TRIAGE_ALL_SCOPE,
             systemIds: null,
-            availableScopes: ["all" as const],
+            availableScopes: allOnly,
+            info: await scopeInfoOf({ scope: TRIAGE_ALL_SCOPE, principal }),
           }
         : await resolveScope({ principal, requested: input.scope });
 
@@ -684,7 +817,7 @@ export function createTriageService({
     // narrowing has an "outside": the "all" scope, a system filter and a guest
     // have none.
     let outsideScope: GetIssuesOutput["outsideScope"] = null;
-    if (!guest && !filterIds && scoped.scope !== "all" && scoped.systemIds) {
+    if (!guest && !filterIds && scoped.scope !== TRIAGE_ALL_SCOPE && scoped.systemIds) {
       const outside = new Map<string, TriageIssue[]>();
       for (const [systemId, issues] of gatedIssues) {
         if (scoped.systemIds.has(systemId)) continue;
@@ -732,6 +865,7 @@ export function createTriageService({
       snoozed: built.snoozedCount,
       scope: scoped.scope,
       availableScopes: scoped.availableScopes,
+      scopeInfo: scoped.info,
       checkedSources: collected.checkedSources,
       inaccessibleSources: collected.inaccessibleSources,
       failedSources: collected.failedSources,
@@ -826,7 +960,7 @@ export function createTriageService({
     environmentId?: string | null;
   }): Promise<{ systemIds: string[]; scope: TriageScope }> => {
     // An anonymous visitor has no Home scope (and no personal state).
-    if (isGuestPrincipal(principal)) return { systemIds: [], scope: scope ?? "all" };
+    if (isGuestPrincipal(principal)) return { systemIds: [], scope: scope ?? TRIAGE_ALL_SCOPE };
     const resolved = await resolveScope({ principal, requested: scope });
     const systemIds = await narrowScopeToVisible({ principal, resolved, environmentId });
     return { systemIds, scope: resolved.scope };
@@ -1017,7 +1151,7 @@ export function createTriageService({
         principal,
         trusted: false,
         systemIds,
-        title: WALL_SCOPE_TITLES[scoped.scope],
+        title: scoped.scope === TRIAGE_ALL_SCOPE ? ALL_SYSTEMS_TITLE : scoped.info.label,
         environmentId: input.environmentId ?? null,
       });
       // A signed-in wall's tile keys are system ids (`revealIds`).
@@ -1239,12 +1373,27 @@ export function createTriageService({
         }
         checkedSources.push(sourceId);
         for (const draft of result.value.tasks) {
+          const kind = registry.taskKind({ sourceId, kind: draft.kind });
+          if (!kind) {
+            // A draft naming a kind its source never declared is a contract bug
+            // of that plugin: drop it loudly instead of guessing how it reads.
+            logger.warn(
+              `[triage] task source ${sourceId} reported undeclared kind ${draft.kind}`,
+            );
+            continue;
+          }
           const task: TriageTask = {
             id: `${sourceId}:${draft.localId}`,
             sourceId,
-            kind: draft.kind,
+            kind: kind.id,
+            kindLabel: resolveText(kind.label),
+            rank: kind.rank ?? DEFAULT_TASK_RANK,
             title: draft.title,
           };
+          if (kind.actionLabel !== undefined) {
+            task.actionLabel = resolveText(kind.actionLabel);
+          }
+          if (kind.dueNoun !== undefined) task.dueNoun = resolveText(kind.dueNoun);
           if (draft.detail !== undefined) task.detail = draft.detail;
           if (draft.dueAt !== undefined) task.dueAt = draft.dueAt;
           if (draft.href !== undefined) task.href = draft.href;

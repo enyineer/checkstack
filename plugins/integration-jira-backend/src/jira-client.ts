@@ -11,7 +11,11 @@ import {
   buildSearchRequest,
   buildTransitionRequest,
 } from "./jira-requests";
-import { countLabel, extractErrorMessage } from "@checkstack/common";
+import {
+  countLabel,
+  extractErrorMessage,
+  type ConnectionTestOutcome,
+} from "@checkstack/common";
 
 /**
  * Per-request timeout for every call to the Jira REST API. Without it an
@@ -277,14 +281,14 @@ export function createJiraClient(options: JiraClientOptions) {
     /**
      * Test connection by fetching the current user.
      */
-    async testConnection(): Promise<{ success: boolean; message?: string }> {
+    async testConnection(): Promise<ConnectionTestOutcome> {
       try {
         // Cloud returns accountId, Data Center returns name/key — we only check for success
         await request<Record<string, unknown>>("/myself");
-        return { success: true };
+        return { ok: true, message: "Connected to Jira." };
       } catch (error) {
         return {
-          success: false,
+          ok: false,
           message: extractErrorMessage(error, "Unknown error"),
         };
       }

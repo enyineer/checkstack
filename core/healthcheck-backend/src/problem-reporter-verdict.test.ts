@@ -46,7 +46,8 @@ function fakeHandle() {
       return { problemId: "p1", href: "/problems/p1", state: "open" as const };
     }),
     findActive: mock(async () => null),
-    findActiveMany: mock(async () => []),
+    findActiveMany: mock(async () => new Map()),
+    dedupeKeyOf: () => "k",
     deleteForSubject: mock(async () => 0),
   };
   return { handle, reports };

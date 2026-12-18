@@ -1,14 +1,9 @@
+import { Versioned } from "@checkstack/backend-api";
+import { type NotificationInteractionHandler, type NotificationInteractionOutcome, type NotificationStrategy, type NotificationStrategyRegistry } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { ORPCError } from "@orpc/server";
-import type {
-  Logger,
-  NotificationInteractionHandler,
-  NotificationInteractionOutcome,
-  NotificationStrategy,
-  NotificationStrategyRegistry,
-  RpcClient,
-} from "@checkstack/backend-api";
+import type { Logger, RpcClient } from "@checkstack/backend-api";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
 import {
   buildLinkUrl,
@@ -89,7 +84,7 @@ function setup({
     plugin: { pluginId: "triage" } as never,
   }).register({
       id: "triage.acknowledge",
-      paramsSchema: z.object({ systemIds: z.array(z.string()).min(1) }),
+      params: new Versioned({ version: 1, schema: z.object({ systemIds: z.array(z.string()).min(1) }) }),
       execute: async ({ params, userId, rpcClient }) => {
         executed.push({
           userId,
@@ -102,7 +97,7 @@ function setup({
     });
   const strategy = fakeStrategy();
   const registry = {
-    getStrategy: (id: string) => (id === QID ? strategy : undefined),
+    getStrategy: ({ qualifiedId: id }: { qualifiedId: string }) => (id === QID ? strategy : undefined),
     getStrategies: () => [strategy],
   } as unknown as NotificationStrategyRegistry;
   const strategyService = {
@@ -115,7 +110,7 @@ function setup({
     strategyService,
     interactions,
     acknowledgeActions,
-    rpcClientAsUser: async (userId) => stubRpcClient({ forPlugin: () => ({}), actingAs: userId }),
+    rpcClientAsUser: async ({ userId }) => stubRpcClient({ forPlugin: () => ({}), actingAs: userId }),
     verification,
     getUser: async ({ userId }) => knownUsers[userId],
     logger,
@@ -140,6 +135,7 @@ async function seedHandle({
   const handles = await interactions.createActions({
     actionId: "triage.acknowledge",
     params: { systemIds: ["s1"] },
+    paramsVersion: 1,
     strategyQualifiedId: QID,
     recipients: [{ userId: recipient, notificationId: null }],
     expiresAt,
@@ -307,6 +303,7 @@ describe("interactions handler", () => {
     const handles = await interactions.createActions({
       actionId: "triage.acknowledge",
       params: { systemIds: ["s1"] },
+      paramsVersion: 1,
       strategyQualifiedId: "notification-other.other",
       recipients: [{ userId: "r", notificationId: null }],
       expiresAt: new Date(NOW.getTime() + 1000),

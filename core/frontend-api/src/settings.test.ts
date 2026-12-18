@@ -92,7 +92,7 @@ describe("plugin registry settings", () => {
           pages: [{ descriptor: { ...page, pluginId: "alpha-two" }, load }],
         },
       }),
-    ).toThrow(/registered twice/);
+    ).toThrow(/registered by both plugin "alpha" and plugin "alpha-two"/);
   });
 
   it("rejects a contribution declared for another plugin", () => {

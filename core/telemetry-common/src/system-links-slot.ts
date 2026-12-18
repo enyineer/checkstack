@@ -1,4 +1,5 @@
 import { createSlot } from "@checkstack/frontend-api";
+import type { Text } from "@checkstack/common";
 
 /** Observed `service.name` values from a stream, used only to SUGGEST systems to link. */
 export interface StreamSystemLinksSuggestions {
@@ -39,9 +40,9 @@ export interface StreamSystemLinksSlotContext {
   /** The stream's qualified resource type (e.g. `logstream.stream`), for the access notes. */
   accessResourceType?: string;
   /** Section title. Defaults to "Linked systems". */
-  title?: string;
+  title?: Text;
   /** Plugin-specific wording for what the links mean. */
-  description: string;
+  description: Text;
 }
 
 /**
@@ -54,5 +55,5 @@ export interface StreamSystemLinksSlotContext {
  * <ExtensionSlot slot={StreamSystemLinksSlot} context={context} />
  */
 export const StreamSystemLinksSlot = createSlot<StreamSystemLinksSlotContext>(
-  "plugin.telemetry.stream-system-links",
+  "telemetry.stream-system-links",
 );

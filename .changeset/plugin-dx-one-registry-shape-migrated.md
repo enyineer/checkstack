@@ -55,8 +55,6 @@
 "@checkstack/queue-backend": patch
 "@checkstack/queue-bullmq-backend": patch
 "@checkstack/queue-memory-backend": patch
-"@checkstack/script-packages-store-postgres": patch
-"@checkstack/script-packages-store-s3": patch
 "@checkstack/secrets-backend-local": patch
 "@checkstack/secrets-backend-vault": patch
 "@checkstack/slo-backend": patch

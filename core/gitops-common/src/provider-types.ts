@@ -4,6 +4,7 @@ import {
   defineForm,
   field,
   isSecretClearSentinel,
+  pluginIconSchema,
   type FormDefinition,
 } from "@checkstack/common";
 import { DELETION_POLICIES } from "./provenance-types";
@@ -123,28 +124,6 @@ export function gitProviderConfigForm(wording: ProviderFormWording) {
   );
 }
 
-export const githubProviderForm = gitProviderConfigForm({
-  targetPlaceholder: "my-org or my-org/my-repo",
-  targetDescription:
-    "An organization or user to scan every repository of, or owner/repo for one repository.",
-  baseUrlPlaceholder: "https://github.example.com/api/v3",
-  baseUrlDescription: "GitHub Enterprise Server",
-  tokenPlaceholder: "ghp_...",
-  tokenDescription:
-    "A token that can read the repositories' contents. Needed for private repositories. Stored encrypted, never shown again.",
-});
-
-export const gitlabProviderForm = gitProviderConfigForm({
-  targetPlaceholder: "my-group or my-group/my-project",
-  targetDescription:
-    "A group to scan every project of, or the path of one project (group/sub-group/project).",
-  baseUrlPlaceholder: "https://gitlab.example.com/api/v4",
-  baseUrlDescription: "self-managed GitLab",
-  tokenPlaceholder: "glpat-...",
-  tokenDescription:
-    "A token with the read_api and read_repository scopes. Needed for private projects. Stored encrypted, never shown again.",
-});
-
 /** The fields a stored provider row keeps, parsed from a type's config. */
 export const storedProviderConfigSchema = z.object({
   target: z.string(),
@@ -158,9 +137,15 @@ export type StoredProviderConfig = z.infer<typeof storedProviderConfigSchema>;
 
 /** One provider type as `listProviderTypes` serves it. */
 export const providerTypeInfoSchema = z.object({
-  id: z.string().max(100).describe("Provider type id, passed as `type` to createProvider."),
+  id: z
+    .string()
+    .max(200)
+    .describe("Qualified provider type id (`<pluginId>.<id>`), passed as `type` to createProvider."),
   label: z.string().max(200).describe("Name people read, e.g. GitHub."),
   description: z.string().max(2000).optional(),
+  icon: pluginIconSchema
+    .optional()
+    .describe("Icon of the host: an icon name or the plugin's own { svg } / { url } logo."),
   configSchema: z
     .record(z.string(), z.unknown())
     .describe("JSON Schema of the provider's config (createProvider / updateProvider `config`)."),

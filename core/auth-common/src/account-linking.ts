@@ -213,7 +213,12 @@ export const LINK_CODE_TTL_MS = 10 * 60 * 1000;
  */
 export const LinkCodeChannelSchema = z.object({
   id: z.string().min(1).max(300),
-  kind: z.enum(["email", "chat"]),
+  /**
+   * What the channel is (`"email"`, `"chat"`, `"push"`, ...). Open: a delivery
+   * plugin may offer a kind this package never heard of; the browser shows the
+   * label and, at most, picks an icon by kind.
+   */
+  kind: z.string().min(1).max(50),
   label: z.string(),
 });
 export type LinkCodeChannel = z.infer<typeof LinkCodeChannelSchema>;

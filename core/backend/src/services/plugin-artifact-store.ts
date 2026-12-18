@@ -1,7 +1,7 @@
+import { type PluginArtifactStore } from "@checkstack/backend-api/host";
 import { createHash } from "node:crypto";
 import { eq, and } from "drizzle-orm";
 import type {
-  PluginArtifactStore,
   SafeDatabase,
 } from "@checkstack/backend-api";
 import { pluginArtifacts } from "../schema";

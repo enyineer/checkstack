@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
-import type { ProblemKindHandle } from "@checkstack/problems-backend";
+import type { ProblemKindHandle } from "@checkstack/problems-backend-api";
 import {
   collectorErrorOf,
   CollectorVerdictRecordSchema,

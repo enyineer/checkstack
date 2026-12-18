@@ -200,7 +200,7 @@ const SettingsContent: React.FC = () => {
         {showList && (
           <SettingsSection
             id="list"
-            title="Secrets"
+            title="All secrets"
             description="Every secret with where it is used, its owner team and its rotation state. Values are never shown."
           >
             {!writable && (

@@ -16,8 +16,6 @@
       "ProviderConnectionRedacted": "type",
       "ProviderConnectionRedactedSchema": "const",
       "ProviderConnectionSchema": "const",
-      "TestConnectionResult": "type",
-      "TestConnectionResultSchema": "const",
       "UpdateConnectionInputSchema": "const",
       "integrationAccess": "const",
       "integrationCapabilities": "const",

@@ -4,6 +4,8 @@ import {
   implementContract,
   notFound,
 } from "@checkstack/backend-api";
+import { resolveText } from "@checkstack/common";
+import type { SatelliteCapabilityRouter } from "./capability-registry";
 import type { SatelliteService } from "./service";
 import type { SatelliteLivenessCache } from "./liveness-cache";
 import type { SatelliteLifecycle } from "./satellite-lifecycle";
@@ -27,8 +29,10 @@ export function createSatelliteRouter(props: {
    * would scale with the number of such checks.
    */
   livenessCache: SatelliteLivenessCache;
+  /** Describes the capability ids agents advertise (the capability registry). */
+  capabilities?: Pick<SatelliteCapabilityRouter, "listAdvertisedCapabilities">;
 }) {
-  const { service, lifecycle, logger, livenessCache } = props;
+  const { service, lifecycle, logger, livenessCache, capabilities } = props;
 
   const os = implementContract(satelliteContract);
 
@@ -37,6 +41,16 @@ export function createSatelliteRouter(props: {
       const satellites = await service.listSatellites();
       return { satellites };
     }),
+
+    listCapabilityDescriptions: os.listCapabilityDescriptions.handler(() => ({
+      capabilities: (capabilities?.listAdvertisedCapabilities() ?? []).map(
+        ({ id, label, description }) => ({
+          id,
+          label: resolveText(label),
+          description: resolveText(description),
+        }),
+      ),
+    })),
 
     getSatellite: os.getSatellite.handler(async ({ input }) => {
       const satellite = await service.getSatellite(input.id);
@@ -58,7 +72,7 @@ export function createSatelliteRouter(props: {
     updateSatellite: os.updateSatellite.handler(async ({ input }) => {
       const updated = await lifecycle.updateSatellite({ input, caller: "rpc" });
       if (!updated) {
-        throw notFound("Satellite", { id: input.id });
+        throw notFound({ what: "Satellite", id: input.id });
       }
       return updated;
     }),
@@ -66,7 +80,7 @@ export function createSatelliteRouter(props: {
     rotateSatelliteToken: os.rotateSatelliteToken.handler(async ({ input }) => {
       const result = await service.rotateSatelliteToken(input.id);
       if (!result) {
-        throw notFound("Satellite", { id: input.id });
+        throw notFound({ what: "Satellite", id: input.id });
       }
       logger.info(`Satellite token rotated: ${result.satellite.name}`);
       return { satellite: result.satellite, token: result.plaintextToken };

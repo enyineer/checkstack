@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import type { RpcClient } from "@checkstack/backend-api";
-import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend";
+import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend-api";
 
 import { burnLabel, burnTone, burnTrend, registerSloEmbedWidgets } from "./embed-widget";
 
@@ -33,7 +33,7 @@ describe("slo embed widgets", () => {
       systems: { sys1: [{ status: { errorBudgetRemainingPercent: 0, isBreaching: true } }] },
     });
     const dto = (await widget("slo.budget").resolve({
-      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { remainingPercent: number; items: Array<{ title: string; tone: string }> };
 
     expect(dto.remainingPercent).toBe(0);
@@ -48,7 +48,7 @@ describe("slo embed widgets", () => {
       systems: { sys1: [{ status: { errorBudgetRemainingPercent: 82, isBreaching: false } }] },
     });
     const dto = (await widget("slo.budgetHome").resolve({
-      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { items: Array<{ title: string; tone: string }> };
     expect(dto.items[0]?.title).toBe("Within budget");
     expect(dto.items[0]?.tone).toBe("success");
@@ -58,7 +58,7 @@ describe("slo embed widgets", () => {
     const rpc = rpcWith({ systems: {} });
     for (const id of ["slo.budget", "slo.budgetHome"]) {
       const dto = (await widget(id).resolve({
-        context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+        context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
       })) as { remainingPercent: number | null; items: unknown[] };
       expect(dto.remainingPercent).toBeNull();
       expect(dto.items).toEqual([]);
@@ -68,7 +68,7 @@ describe("slo embed widgets", () => {
   it("returns an empty payload when no system is linked", async () => {
     const rpc = rpcWith({ systems: {} });
     const dto = (await widget("slo.budget").resolve({
-      context: { systemIds: [], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+      context: { systemIds: [], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { remainingPercent: number | null; items: unknown[] };
     expect(dto.remainingPercent).toBeNull();
     expect(dto.items).toEqual([]);
@@ -121,7 +121,7 @@ describe("slo.budgetOverview (instance scope)", () => {
     return { rpc, calls };
   }
   const ctx = (systemIds: string[], rpcClient: RpcClient) => ({
-    context: { systemIds, rpcClient, userClient: rpcClient, systemNames: new Map(), environment: "production" },
+    context: { systemIds, rpcClient, userClient: rpcClient, systemNames: new Map(), locale: "en", environment: "production" },
   });
 
   it("is instance scope on the home surface", () => {
@@ -212,7 +212,7 @@ describe("slo widgets read as the viewer, never with the service client", () => 
           rpcClient: service.client,
           userClient: viewer.client,
           systemNames: new Map(),
-          environment: "production",
+          locale: "en", environment: "production",
         },
       });
       // The private objective is the tightest (5%): it would show if the service client were used.
@@ -279,7 +279,7 @@ describe("slo.burn", () => {
     } as unknown as RpcClient;
     const w = widget("slo.burn");
     const dto = (await w.resolve({
-      context: { systemIds: ["sys1"], rpcClient: client, userClient: client, systemNames: new Map(), environment: "production" },
+      context: { systemIds: ["sys1"], rpcClient: client, userClient: client, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { objectives: Array<{ remainingPercent: number; burnRate: number; label: string; trend: string; tone: string }> };
     expect(dto.objectives).toHaveLength(10);
     expect(reads).toHaveLength(10);

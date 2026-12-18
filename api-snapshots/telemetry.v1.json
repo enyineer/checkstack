@@ -509,7 +509,38 @@
                   "type": "string"
                 },
                 "icon": {
-                  "type": "string"
+                  "anyOf": [
+                    {
+                      "maxLength": 100,
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "svg": {
+                          "maxLength": 16384,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "svg"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "url": {
+                          "maxLength": 2048,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "url"
+                      ],
+                      "type": "object"
+                    }
+                  ]
                 },
                 "id": {
                   "type": "string"
@@ -915,7 +946,16 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "details": {
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "durationMs": {
+            "minimum": 0,
+            "type": "number"
+          },
           "message": {
+            "maxLength": 2000,
             "type": "string"
           },
           "ok": {
@@ -945,8 +985,9 @@
           }
         },
         "required": [
-          "supported",
-          "ok"
+          "ok",
+          "message",
+          "supported"
         ],
         "type": "object"
       }
@@ -977,7 +1018,16 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "details": {
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "durationMs": {
+            "minimum": 0,
+            "type": "number"
+          },
           "message": {
+            "maxLength": 2000,
             "type": "string"
           },
           "ok": {
@@ -1007,8 +1057,9 @@
           }
         },
         "required": [
-          "supported",
-          "ok"
+          "ok",
+          "message",
+          "supported"
         ],
         "type": "object"
       }

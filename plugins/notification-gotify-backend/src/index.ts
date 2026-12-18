@@ -1,24 +1,7 @@
+import { buildPlainTextMessage, createWebhookFetch, notificationStrategyExtensionPoint, plainTextMessageFormat, postJson, toRichNotification, truncateText, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { defineForm, field } from "@checkstack/common";
 import { z } from "zod";
-import {
-  createBackendPlugin,
-  configString,
-  Versioned,
-  type NotificationStrategy,
-  type NotificationSendContext,
-  type NotificationDeliveryResult,
-  secret,
-} from "@checkstack/backend-api";
-import {
-  notificationStrategyExtensionPoint,
-  postJson,
-  createWebhookFetch,
-  validateWebhookUrl,
-  type WebhookEgressOptions,
-  buildPlainTextMessage,
-  toRichNotification,
-  truncateText,
-} from "@checkstack/notification-backend";
+import { createBackendPlugin, configString, Versioned, secret } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -153,6 +136,12 @@ function createGotifyStrategy({
     }),
 
     // User-config resolution - users enter their app token
+    // Gotify messages are plain text.
+    messageFormat: plainTextMessageFormat,
+
+    // A bounded message with an optional big image.
+    capabilities: { images: true, maxBodyLength: GOTIFY_MAX_MESSAGE_LENGTH },
+
     contactResolution: { type: "user-config", field: "appToken" },
 
     userConfig: new Versioned({

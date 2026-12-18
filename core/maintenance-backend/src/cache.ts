@@ -65,21 +65,21 @@ export function createMaintenanceCache({
     cacheManager,
     pluginId: "maintenance",
     defaultTtlMs: MAINTENANCE_TTL_MS,
-    onError: (op, error) => {
+    onError: ({ op, error }) => {
       logger.warn(`maintenance cache ${op} failed: ${String(error)}`);
     },
   });
 
   return {
     wrapMaintenance: (id, loader) =>
-      scope.wrap(maintenanceKey(id), loader),
-    wrapSystem: (systemId, loader) => scope.wrap(systemKey(systemId), loader),
+      scope.wrap({ key: maintenanceKey(id), loader }),
+    wrapSystem: (systemId, loader) => scope.wrap({ key: systemKey(systemId), loader }),
 
     invalidateForMutation: async ({ maintenanceId, systemIds }) => {
       await Promise.all([
-        scope.invalidate(maintenanceKey(maintenanceId)),
+        scope.invalidate({ key: maintenanceKey(maintenanceId) }),
         ...systemIds.map((systemId) =>
-          scope.invalidate(systemKey(systemId)),
+          scope.invalidate({ key: systemKey(systemId) }),
         ),
         onLinksChanged?.().catch((error: unknown) => {
           logger.warn(`maintenance link-change hook failed: ${String(error)}`);
@@ -88,7 +88,7 @@ export function createMaintenanceCache({
     },
 
     invalidateSystem: async (systemId) => {
-      await scope.invalidate(systemKey(systemId));
+      await scope.invalidate({ key: systemKey(systemId) });
     },
 
     scope,

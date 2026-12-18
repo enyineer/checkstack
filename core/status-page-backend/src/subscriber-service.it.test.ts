@@ -60,8 +60,15 @@ let pool: Pool;
 let db: SafeDatabase<typeof schema>;
 let service: SubscriberService;
 
+const ALL_CATEGORIES = [
+    { id: "incident.incident", label: "Incidents", defaultEnabled: true, ownerPluginId: "incident" },
+    { id: "maintenance.maintenance", label: "Maintenance", defaultEnabled: true, ownerPluginId: "maintenance" },
+    { id: "healthcheck.health", label: "Health", defaultEnabled: false, ownerPluginId: "healthcheck" },
+  ];
+
 const inertRegistry: WidgetTypeRegistry = {
   register: () => {},
+  listSubscriptionCategories: () => ALL_CATEGORIES,
   get: () => undefined,
   list: () => [],
 };
@@ -71,15 +78,16 @@ function scopeRegistry(scope: string[]): WidgetTypeRegistry {
   const widget: RegisteredWidgetType = {
     id: "feed",
     qualifiedId: "test.feed",
-    ownerPluginId: "test",
+    ownerPluginId: "incident",
     label: "Feed",
     description: "",
     category: "Events",
     // Stands in for an incident event feed: the fan-out per-category gate only
     // surfaces a widget whose subscriptionCategory matches the notification's
     // source category, and the sole notifyForSystems test fans out an incident.
-    subscriptionCategory: "incident",
+    subscriptionCategory: { id: "incident", label: "Incidents" },
     binding: "systems",
+    dtoVersion: 1,
     config: new Versioned({ version: 1, schema: z.unknown() }),
     dtoSchema: z.object({}),
     boundResources: () => [],
@@ -91,6 +99,7 @@ function scopeRegistry(scope: string[]): WidgetTypeRegistry {
     register: () => {},
     get: (id) => map.get(id),
     list: () => [...map.values()],
+    listSubscriptionCategories: () => ALL_CATEGORIES,
   };
 }
 
@@ -434,7 +443,7 @@ describe.skipIf(!isIntegrationEnabled())(
 
       const sub = await getSubscriber("p1", "a@x.com");
       expect(sub?.verified).toBe(true);
-      expect(sub?.categories).toEqual(["incident", "maintenance"]);
+      expect(sub?.categories).toEqual(["incident.incident", "maintenance.maintenance"]);
       expect(sub?.systemIds).toBeNull(); // null = all systems
     });
 
@@ -448,12 +457,12 @@ describe.skipIf(!isIntegrationEnabled())(
       await svc.subscribe({
         slug: "slug-p1",
         email: "a@x.com",
-        categories: ["incident"],
+        categories: ["incident.incident"],
         systemIds: ["sys-A", "sys-HIDDEN"],
       });
 
       const sub = await getSubscriber("p1", "a@x.com");
-      expect(sub?.categories).toEqual(["incident"]);
+      expect(sub?.categories).toEqual(["incident.incident"]);
       expect(sub?.systemIds).toEqual(["sys-A"]); // sys-HIDDEN dropped, no leak
     });
 
@@ -484,19 +493,19 @@ describe.skipIf(!isIntegrationEnabled())(
       await svc.subscribe({
         slug: "slug-p1",
         email: "a@x.com",
-        categories: ["incident"],
+        categories: ["incident.incident"],
         systemIds: ["sys-A"],
       });
       await svc.subscribe({
         slug: "slug-p1",
         email: "a@x.com",
-        categories: ["maintenance", "health"],
+        categories: ["maintenance.maintenance", "healthcheck.health"],
         systemIds: ["sys-B"],
       });
 
       expect(await subscriberCount("p1")).toBe(1);
       const sub = await getSubscriber("p1", "a@x.com");
-      expect(sub?.categories).toEqual(["maintenance", "health"]);
+      expect(sub?.categories).toEqual(["maintenance.maintenance", "healthcheck.health"]);
       expect(sub?.systemIds).toEqual(["sys-B"]);
     });
 
@@ -541,7 +550,7 @@ describe.skipIf(!isIntegrationEnabled())(
       await svc.subscribe({
         slug: "slug-p1",
         email: "a@x.com",
-        categories: ["incident"],
+        categories: ["incident.incident"],
         systemIds: ["sys-A"],
       });
       // Only systemIds provided this time -> categories preserved as [incident].
@@ -552,7 +561,7 @@ describe.skipIf(!isIntegrationEnabled())(
       });
 
       const sub = await getSubscriber("p1", "a@x.com");
-      expect(sub?.categories).toEqual(["incident"]);
+      expect(sub?.categories).toEqual(["incident.incident"]);
       expect(sub?.systemIds).toEqual(["sys-B"]);
     });
 

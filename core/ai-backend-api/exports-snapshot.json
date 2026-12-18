@@ -1,0 +1,42 @@
+{
+  "package": "@checkstack/ai-backend-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "AgentTaskInput": "interface",
+      "AgentTaskResult": "interface",
+      "AgentTaskToolCall": "interface",
+      "AiAgentRunner": "type",
+      "AiGuidanceExtensionPoint": "interface",
+      "AiGuidanceSection": "interface",
+      "AiScopeRules": "interface",
+      "AiScriptContextCatalog": "interface",
+      "AiScriptContextExtensionPoint": "interface",
+      "AiSkillExtensionPoint": "interface",
+      "AiSkillResolver": "interface",
+      "AiSystemScopeExtensionPoint": "interface",
+      "AiToolCalledPayloadSchema": "const",
+      "AiToolCalledStatusSchema": "const",
+      "AiToolExtensionPoint": "interface",
+      "RegisteredAiTool": "type",
+      "ResolvedScriptContext": "interface",
+      "ScriptContextDefinition": "interface",
+      "ScriptContextExtractionError": "class",
+      "ToolValidationError": "class",
+      "ToolValidationIssue": "interface",
+      "aiAgentRunnerRef": "const",
+      "aiGuidanceExtensionPoint": "const",
+      "aiHooks": "const",
+      "aiScriptContextCatalogRef": "const",
+      "aiScriptContextExtensionPoint": "const",
+      "aiSkillExtensionPoint": "const",
+      "aiSkillResolverRef": "const",
+      "aiSystemScopeExtensionPoint": "const",
+      "aiToolExtensionPoint": "const",
+      "extractDeclareModuleBlock": "function",
+      "renderShellEnvDeclarations": "function",
+      "resolveScriptContext": "function"
+    }
+  },
+  "patterns": []
+}

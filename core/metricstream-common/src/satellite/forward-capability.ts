@@ -25,7 +25,7 @@ import {
  */
 
 /** Capability kind for forwarded push telemetry (token-authorized). */
-export const METRICSTREAM_TELEMETRY_KIND = "metricstream";
+export const METRICSTREAM_TELEMETRY_KIND = "metricstream.forward";
 
 /**
  * An exemplar as it travels over the WS channel: identical to

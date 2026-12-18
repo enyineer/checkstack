@@ -8,7 +8,10 @@ import {
   ProblemDetailSchema,
   ProblemKindInfoSchema,
   ProblemPageSchema,
+  SetProblemResponderInputSchema,
+  SetProblemResponderOutputSchema,
 } from "./schemas";
+import { problemsAccess } from "./access";
 import { problemRetentionSettings } from "./retention-settings";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -32,6 +35,7 @@ export const problemsContract = {
     },
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List problems (things going wrong right now or recently): failing health checks, anomalies, breached SLOs, disconnected satellites and more. Default: open, recovering and flapping problems. Filter by state, kind (ids from {{tool:problems.listProblemKinds}}), systems (ids from {{tool:catalog.listSystems}}), environment, a since time for closed ones, withoutSystem for problems not tied to a system, and changedSince for problems that opened, recovered, escalated or started flapping since a time. Each row has the permalink href. A row with backfilled true already existed when Checkstack first saw it: call its openedAt \"first seen\", not when it started.",
     },
@@ -50,6 +54,7 @@ export const problemsContract = {
     },
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the problems that keep coming back: keys (a failing check, an anomaly, a satellite) that opened a problem at least minOpens times in the last days (1 to 30), most often first, at most 10. Optionally narrow to systems (ids from {{tool:catalog.listSystems}}). Each row has the permalink of its most recent problem.",
     },
@@ -72,6 +77,7 @@ export const problemsContract = {
     },
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get one problem by id: evidence at open and close, the timeline, how often it flapped, earlier occurrences and linked incidents. When backfilled is true, openedAt is when it was first seen (it started earlier). Find ids with {{tool:problems.listProblems}}.",
     },
@@ -86,6 +92,7 @@ export const problemsContract = {
     docs: { summary: "Count open, recovering and flapping problems" },
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Count the problems that are not over (open, recovering, flapping), optionally for some systems and an environment. Use it to answer how many open problems there are without listing them.",
     },
@@ -101,12 +108,36 @@ export const problemsContract = {
     )
     .output(ProblemCountsSchema),
 
+  setProblemResponder: proc({
+    userType: "authenticated",
+    access: [problemsAccess.responder],
+    instanceAccess: { by: "global" },
+    accessNote: {
+      summary:
+        "Besides the assign-responders rule, the caller must pass the problem's kind read gate (the same decision as getProblem); otherwise the problem is reported as not found. Trusted services pass the gate.",
+    },
+    docs: {
+      summary: "Set or clear who is handling a problem",
+      description:
+        "Records the person who is handling a problem (its responder), shown on the problem page and on Home. The new responder must be an existing user. A timeline entry records the change.",
+      sideEffects: ["Adds a timeline entry to the problem."],
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Set (or clear with userId null) the responder of a problem: the person handling it. Only when the operator asks. Find problems with {{tool:problems.listProblems}} and users with {{tool:auth.searchUsers}}. onlyIfUnset keeps an existing responder.",
+    },
+  })
+    .input(SetProblemResponderInputSchema)
+    .output(SetProblemResponderOutputSchema),
+
   listProblemKinds: proc({
     userType: "authenticated",
     access: [],
     docs: { summary: "List the kinds of problems this instance can raise" },
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the kinds of problems the installed plugins can raise on this instance (health check failing, anomaly, SLO breach, ...), with each kind's id, description and default recovery time.",
     },
@@ -122,6 +153,7 @@ export const problemsContract = {
     docs: { summary: "List problems linked to an object, such as an incident" },
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the problems linked to an object, for example the problems behind an incident (linkTypeId incident.incident and the incident id).",
     },

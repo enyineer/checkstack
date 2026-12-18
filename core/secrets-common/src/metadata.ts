@@ -12,7 +12,7 @@ export const secretMetadataSchema = z.object({
   description: z.string().nullable(),
   /** Whether a value is currently stored for this secret. */
   hasValue: z.boolean(),
-  /** Backend id that owns this secret (e.g. "local"). */
+  /** Qualified id of the backend that owns this secret (`<pluginId>.<id>`). */
   backend: z.string(),
   createdBy: z.string().nullable(),
   createdAt: z.date(),

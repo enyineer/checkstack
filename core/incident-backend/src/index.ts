@@ -1,5 +1,5 @@
-import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
-import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend-api";
 import { incidentsOpenedCounter } from "./usage-counter";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
@@ -10,7 +10,7 @@ import {
   triageIssuesExtensionPoint,
   triageTasksExtensionPoint,
   withTriageNotify,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 import {
   incidentCapabilities,
   incidentAccess,
@@ -22,27 +22,24 @@ import {
   incidentTarget,
   incidentAlertType,
   INCIDENT_UPDATED,
-  incidentLifecycleChangedHook,
+  incidentHooks,
 } from "@checkstack/incident-common";
-import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { announceInTransaction, emitHookOf } from "./hooks";
+import {
+  problemLinkTypeExtensionPoint,
+  problemMuteSourceExtensionPoint,
+} from "@checkstack/problems-backend-api";
 import { wireIncidentProblems } from "./problems";
 import {
   createBackendPlugin,
   coreServices,
   containsPattern,
 } from "@checkstack/backend-api";
-import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
+import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend-api";
 import { registerIncidentStatusWidgets } from "./status-page-widget";
-import { widgetExtensionPoint } from "@checkstack/embed-backend";
+import { widgetExtensionPoint } from "@checkstack/embed-backend-api";
 import { registerIncidentEmbedWidgets } from "./embed-widget";
-import {
-  automationActionExtensionPoint,
-  automationArtifactTypeExtensionPoint,
-  automationOutcomeExtensionPoint,
-  automationTemplateExtensionPoint,
-  entityExtensionPoint,
-  type EntityHandle,
-} from "@checkstack/automation-backend";
+import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint, automationOutcomeExtensionPoint, automationTemplateExtensionPoint, entityExtensionPoint, type EntityHandle } from "@checkstack/automation-backend-api";
 import { incidentAutomationTemplates } from "./automation-templates";
 import { registerIncidentOutcomes } from "./automation-outcomes";
 import {
@@ -63,7 +60,7 @@ import {
   incidentChangeToPayload,
   type IncidentEntityState,
 } from "./incident-entity";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { resolveRoute } from "@checkstack/common";
 import { createIncidentCache } from "./cache";
 import {
@@ -75,7 +72,7 @@ import {
   createIncidentTaskSource,
   createIncidentTriageSource,
 } from "./triage-source";
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 import { incidentTourContribution } from "@checkstack/incident-common";
 
 // =============================================================================
@@ -91,7 +88,8 @@ export default createBackendPlugin({
     // system may read, acknowledge and resolve it; changing it needs the
     // Editor role on any attached system; a system a team cannot see
     // hides the incidents attached only to private systems.
-    const incidentRegistration = env.registerResource(incidentResource, {
+    const incidentRegistration = env.registerResource({
+      resource: incidentResource,
       inherits: { parent: catalogSystemResource, kind: "operational" },
     });
     env.registerCapabilities(Object.values(incidentCapabilities));
@@ -127,7 +125,13 @@ export default createBackendPlugin({
         // Opt-in anonymous usage reporting (see usage-reporting-backend).
         incidentsOpenedCounter.current = env
           .getExtensionPoint(usageMetricsExtensionPoint)
-          .register({ kind: "counter", name: "incidents_opened" });
+          .register({
+            kind: "counter",
+            name: "incidents_opened",
+            label: "Incidents opened",
+            description: "How many incidents were opened (a count, no content).",
+            unit: "incidents",
+          });
 
         // Status-page "Incidents" widget, owned by incident-backend (it owns
         // incidents + their public-safe projection). Buffered behind the
@@ -195,7 +199,7 @@ export default createBackendPlugin({
             listOpenIncidentIdsForSystems: (systemIds) =>
               service.listOpenIncidentIdsForSystems(systemIds),
             openAtSeveritySince: async ({ incidentId }) =>
-              (await incidentEntity.inStateSince(incidentId, "severity")) ??
+              (await incidentEntity.inStateSince({ id: incidentId, field: "severity" })) ??
               (await service.getIncidentCreatedAt(incidentId)),
           },
         });
@@ -205,21 +209,21 @@ export default createBackendPlugin({
         // incident -> system links for team access inheritance.
         incidentRegistration.provide({
           resolver: {
-            resolveNames: async (ids) => {
+            resolve: async ({ ids }) => {
               if (ids.length === 0) return new Map();
               const rows = await typedDb
                 .select({ id: schema.incidents.id, title: schema.incidents.title })
                 .from(schema.incidents)
                 .where(inArray(schema.incidents.id, ids));
-              return new Map(rows.map((r) => [r.id, r.title]));
+              return new Map(rows.map((r) => [r.id, { id: r.id, name: r.title }]));
             },
-            search: async (query, limit) => {
+            search: async ({ query, limit }) => {
               const rows = await typedDb
                 .select({ id: schema.incidents.id, title: schema.incidents.title })
                 .from(schema.incidents)
                 .where(ilike(schema.incidents.title, containsPattern(query)))
                 .limit(limit);
-              return rows.map((r) => ({ id: r.id, name: r.title }));
+              return { items: rows.map((r) => ({ id: r.id, name: r.title })) };
             },
           },
           links: {
@@ -247,15 +251,22 @@ export default createBackendPlugin({
           systemIds: string[];
         }) => {
           await cache.invalidateForMutation({ incidentId, systemIds });
-          await signalService.broadcast(INCIDENT_UPDATED, {
-            incidentId,
-            systemIds,
-            action: "updated",
+          await signalService.broadcast({
+            signal: INCIDENT_UPDATED,
+            payload: {
+              incidentId,
+              systemIds,
+              action: "updated",
+            },
           });
+          // The timeline entry's `updated` event was already recorded in the
+          // write's own transaction (see `announceInTransaction` callers).
         };
         const { links: problemLinks, mute: incidentMute } = wireIncidentProblems({
-          problems: env.getExtensionPoint(problemsExtensionPoint),
+          linkTypes: env.getExtensionPoint(problemLinkTypeExtensionPoint),
+          muteSources: env.getExtensionPoint(problemMuteSourceExtensionPoint),
           service,
+          emitHook: emitHookOf({ eventBus }),
           onTimelineChanged,
         });
 
@@ -271,7 +282,7 @@ export default createBackendPlugin({
           getIncidentEntity: () => incidentEntity,
           problemLinks,
         });
-        rpc.registerRouter(router, incidentContract);
+        rpc.registerRouter({ router, contract: incidentContract });
 
         // Register incident actions with the Automation platform. We
         // capture the service in closure here (rather than via a
@@ -402,7 +413,15 @@ export default createBackendPlugin({
             logger.debug(
               `Cleaning up incident associations for deleted system: ${systemId}`,
             );
-            await service.removeSystemAssociations(systemId);
+            // The incidents that lost the system changed (their systemIds): each
+            // `updated` event is recorded in the removal's own transaction.
+            await service.removeSystemAssociations(systemId, {
+              inTransaction: announceInTransaction({
+                emitHook: emitHookOf({ eventBus }),
+                event: "updated",
+                extra: ["systemIds"],
+              }),
+            });
             await incidentCache?.invalidateSystem(systemId);
           },
           delivery: {
@@ -414,23 +433,25 @@ export default createBackendPlugin({
         // Ask the incident mute again whenever an incident changes (resolved,
         // suppression switched off, systems removed, deleted): problems it
         // silenced and no longer covers send one "still open". The lifecycle
-        // hook fires on EVERY incident mutation, from the API and from
+        // hooks fire on EVERY incident write, from the API and from
         // automations; `work-queue` = once per cluster. The problems sweep
-        // catches anything this misses.
-        await eventBus.subscribe(
-          pluginMetadata.pluginId,
-          incidentLifecycleChangedHook,
-          async ({ incidentId }) => {
-            await initResult.incidentMute.ended({ muteId: incidentId });
-          },
-          { mode: "work-queue", workerGroup: "incident-problem-mutes" },
-        );
+        // catches anything this misses. One subscription per hook (a worker
+        // group is unique within a plugin).
+        for (const [event, hook] of Object.entries(incidentHooks)) {
+          await eventBus.subscribe({
+            hook,
+            listener: async ({ incidentId }) => {
+              await initResult.incidentMute.ended({ muteId: incidentId });
+            },
+            options: {
+              mode: "work-queue",
+              workerGroup: `incident-problem-mutes-${event}`,
+            },
+          });
+        }
 
         logger.debug("✅ Incident Backend afterPluginsReady complete.");
       },
     });
   },
 });
-
-// Re-export hooks for other plugins to use
-export { incidentHooks } from "./hooks";

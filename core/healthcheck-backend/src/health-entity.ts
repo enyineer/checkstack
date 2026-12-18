@@ -29,7 +29,7 @@ import {
   type EntityChangeOf,
   type EntityHandle,
   type EntityRead,
-} from "@checkstack/automation-backend";
+} from "@checkstack/automation-backend-api";
 import type { HealthCheckService } from "./service";
 import {
   HEALTH_ENTITY_KIND,

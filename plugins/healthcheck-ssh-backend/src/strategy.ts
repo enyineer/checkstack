@@ -1,7 +1,17 @@
+import { z } from "zod";
+import {
+  Versioned,
+  configString,
+  secret,
+  configNumber,
+  MAX_HOSTNAME_CHARS,
+  MAX_IDENTIFIER_CHARS,
+  MAX_CREDENTIAL_CHARS,
+  MAX_PEM_CHARS,
+} from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
@@ -11,21 +21,12 @@ import {
   mergeRate,
   mergeCounter,
   mergeMinMax,
-  z,
-  configString,
-  secret,
-  configNumber,
   type ConnectedClient,
   type TransportTimings,
-  type HealthCheckClientOptions,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-  MAX_HOSTNAME_CHARS,
-  MAX_IDENTIFIER_CHARS,
-  MAX_CREDENTIAL_CHARS,
-  MAX_PEM_CHARS,
   type StrategyTemplate,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
@@ -239,26 +240,23 @@ export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
   });
 
   mergeResult(
-    existing: SshAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<SshResult>,
+    { existing, run }: { existing: SshAggregatedResult | undefined; run: HealthCheckRunForAggregation<SshResult> },
   ): SshAggregatedResult {
     const metadata = run.metadata;
 
     const avgConnectionTime = mergeAverage(
-      existing?.avgConnectionTime,
-      metadata?.connectionTimeMs,
+      { existing: existing?.avgConnectionTime, value: metadata?.connectionTimeMs },
     );
 
     const maxConnectionTime = mergeMinMax(
-      existing?.maxConnectionTime,
-      metadata?.connectionTimeMs,
+      { existing: existing?.maxConnectionTime, value: metadata?.connectionTimeMs },
     );
 
     const isSuccess = metadata?.connected ?? false;
-    const successRate = mergeRate(existing?.successRate, isSuccess);
+    const successRate = mergeRate({ existing: existing?.successRate, success: isSuccess });
 
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({ existing: existing?.errorCount, increment: hasError });
 
     return { avgConnectionTime, maxConnectionTime, successRate, errorCount };
   }
@@ -267,8 +265,7 @@ export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
    * Create a connected SSH transport client.
    */
   protected async connect(
-    validatedConfig: SshConfig,
-    options?: HealthCheckClientOptions,
+    { config: validatedConfig, signal }: { config: SshConfig; signal?: AbortSignal },
   ): Promise<ConnectedClient<SshTransportClient>> {
     // Parsed up front: a malformed pin is a config error (transport failure)
     // and must never silently disable verification.
@@ -306,7 +303,7 @@ export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
       passphrase: validatedConfig.passphrase,
       readyTimeout: validatedConfig.timeout,
       ...(hostKeyFingerprint ? { hostKeyFingerprint } : {}),
-      ...(options?.signal ? { signal: options.signal } : {}),
+      ...(signal ? { signal: signal } : {}),
     });
     const timings: TransportTimings = {
       connectMs: Math.max(0, Math.round(performance.now() - connectStart)),
@@ -325,7 +322,7 @@ export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
         },
       },
       timings,
-      close: () => connection.end(),
+      close: async () => connection.end(),
     };
   }
 }

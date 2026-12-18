@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
 /**
  * `metric-window` collector: the way to assert on a metric stream. It resolves
@@ -24,21 +25,22 @@ import { defineCollectorResult } from "@checkstack/common";
 import { field } from "@checkstack/common";
 import {
   Versioned,
-  z,
+  configString,
+  configNumber,
+  withConfigMeta,
+} from "@checkstack/backend-api";
+import {
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
   mergeAverage,
   mergeMinMax,
-  configString,
-  configNumber,
-  withConfigMeta,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
   type CollectorRunContext,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultBoolean,
@@ -66,7 +68,7 @@ import {
   type MetricWindowCollectorConfig,
   type MetricWindowResult,
 } from "@checkstack/metricstream-common";
-import type { CollectorConfigIssue } from "@checkstack/backend-api";
+import type { CollectorConfigIssue } from "@checkstack/healthcheck-backend-api";
 import {
   metricstreamTransportPlugin,
   type MetricStreamHealthClient,
@@ -183,8 +185,10 @@ const metricWindowConfigSchema = z.object({
         "filters. Leave empty for a plain value check.",
     ),
   denominatorLabelFilters: withConfigMeta(
-    z.array(denominatorLabelFilterConfigSchema).max(MAX_LABEL_FILTERS),
-    { "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR },
+    {
+      schema: z.array(denominatorLabelFilterConfigSchema).max(MAX_LABEL_FILTERS),
+      meta: { "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR },
+    },
   )
     .default([])
     .describe(
@@ -872,27 +876,23 @@ export class MetricWindowCollector
   }
 
   mergeResult(
-    existing: MetricWindowAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<MetricWindowResultShape>,
+    { existing, run: newRun }: { existing: MetricWindowAggregatedResult | undefined; run: HealthCheckRunForAggregation<MetricWindowResultShape> },
   ): MetricWindowAggregatedResult {
     const m = newRun.metadata;
     return {
-      avgLastValue: mergeAverage(existing?.avgLastValue, m?.lastValue),
-      avgValue: mergeAverage(existing?.avgValue, m?.avgValue),
-      minValue: mergeMinMax(existing?.minValue, m?.minValue),
-      maxValue: mergeMinMax(existing?.maxValue, m?.maxValue),
+      avgLastValue: mergeAverage({ existing: existing?.avgLastValue, value: m?.lastValue }),
+      avgValue: mergeAverage({ existing: existing?.avgValue, value: m?.avgValue }),
+      minValue: mergeMinMax({ existing: existing?.minValue, value: m?.minValue }),
+      maxValue: mergeMinMax({ existing: existing?.maxValue, value: m?.maxValue }),
       avgRatePerSecond: mergeAverage(
-        existing?.avgRatePerSecond,
-        m?.ratePerSecond,
+        { existing: existing?.avgRatePerSecond, value: m?.ratePerSecond },
       ),
-      avgSampleCount: mergeAverage(existing?.avgSampleCount, m?.sampleCount),
+      avgSampleCount: mergeAverage({ existing: existing?.avgSampleCount, value: m?.sampleCount }),
       secondsSinceLastSample: mergeMinMax(
-        existing?.secondsSinceLastSample,
-        m?.secondsSinceLastSample,
+        { existing: existing?.secondsSinceLastSample, value: m?.secondsSinceLastSample },
       ),
       avgRatio: mergeAverage(
-        existing?.avgRatio,
-        m?.ratioEvaluated ? m.ratio : undefined,
+        { existing: existing?.avgRatio, value: m?.ratioEvaluated ? m.ratio : undefined },
       ),
     };
   }

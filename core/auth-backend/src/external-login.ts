@@ -80,13 +80,17 @@ export function decideExternalLogin({
 export type SocialAccountDecision = "allow" | "request-link";
 
 export function decideSocialAccountCreate({
-  providerId,
+  isPasswordAccount,
   userCreatedInThisRequest,
   linkIntentUserId,
   accountUserId,
   targetInvitedPending,
 }: {
-  providerId: string;
+  /**
+   * The account is a better-auth email and password account
+   * (`isPasswordAccountProvider`), not an external identity.
+   */
+  isPasswordAccount: boolean;
   /** better-auth created the target user in this same request (a sign-up). */
   userCreatedInThisRequest: boolean;
   /** `link.userId` of the signed, server-side OAuth state of an explicit Connect. */
@@ -96,7 +100,7 @@ export function decideSocialAccountCreate({
 }): SocialAccountDecision {
   // The password account of a sign-up or of the signed-in user's own
   // "set password": never an external identity.
-  if (providerId === "credential") return "allow";
+  if (isPasswordAccount) return "allow";
   // A brand-new user gets its first account: nothing to hijack.
   if (userCreatedInThisRequest) return "allow";
   // (a) The signed-in user connected this provider (better-auth `linkSocial`).

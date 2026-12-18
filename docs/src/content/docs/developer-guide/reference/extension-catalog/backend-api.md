@@ -66,7 +66,10 @@ Register a resolver that maps a custom-domain Host header to a public surface (f
 Interface (`PublicHostResolverExtensionPoint`):
 
 ```ts
+/** Throws, naming both plugins, when the id is already registered. */
 register(resolver: PublicHostResolver): void;
+/** Drop one of this plugin's resolvers; a no-op for an unknown id. */
+unregister(args: { id: string }): void;
 ```
 
 Usage:
@@ -92,6 +95,8 @@ Interface (`PublicPathExtensionPoint`):
 ```ts
 /** Declare a path prefix (e.g. `/statuspage/view`) whose pages are public and must render via the lean public bundle. A request whose pathname equals the prefix or starts with `${prefix}/` is treated as public. */
 register(def: { pathPrefix: string }): void;
+/** Drop one of this plugin's prefixes; a no-op for an unknown prefix. */
+unregister(args: { pathPrefix: string }): void;
 ```
 
 Usage:
@@ -104,100 +109,28 @@ import { publicPathExtensionPoint } from "@checkstack/backend-api";
 env.getExtensionPoint(publicPathExtensionPoint).register(/* def: { pathPrefix: string } */);
 ```
 
-### `healthcheck.collector`
+### `pluginmanager.installer`
 
-Register a health-check collector, an extra metric probe that runs inside a check's transport.
+Register a plugin install source (a registry, an artifact store, ...) that the install UI offers next to npm, tarball upload and GitHub releases.
 
-- Export: `healthCheckCollectorExtensionPoint` from `@checkstack/backend-api`
-- Defined in: `core/backend-api/src/collector-registry.ts`
-- Interface: `HealthCheckCollectorExtensionPoint`
+- Export: `pluginInstallerExtensionPoint` from `@checkstack/backend-api`
+- Defined in: `core/backend-api/src/plugin-source.ts`
+- Interface: `PluginInstallerExtensionPoint`
 
-Interface (`HealthCheckCollectorExtensionPoint`):
+Interface (`PluginInstallerExtensionPoint`):
 
 ```ts
-register(collector: CollectorStrategy<TransportClient<unknown, unknown>>): void;
+register(installer: PluginInstaller): void;
 ```
 
 Usage:
 
 ```ts
-import { healthCheckCollectorExtensionPoint } from "@checkstack/backend-api";
+import { pluginInstallerExtensionPoint } from "@checkstack/backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(healthCheckCollectorExtensionPoint).register(/* collector: CollectorStrategy<TransportClient<unknown, unknown>> */);
-```
-
-### `healthcheck.strategy`
-
-Register a health-check strategy, a kind of check (HTTP, TCP, SQL, ...) with its config schema and transport.
-
-- Export: `healthCheckStrategyExtensionPoint` from `@checkstack/backend-api`
-- Defined in: `core/backend-api/src/health-check.ts`
-- Interface: `HealthCheckStrategyExtensionPoint`
-
-Interface (`HealthCheckStrategyExtensionPoint`):
-
-```ts
-register<S extends HealthCheckStrategy>(strategy: S): void;
-```
-
-Usage:
-
-```ts
-import { healthCheckStrategyExtensionPoint } from "@checkstack/backend-api";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(healthCheckStrategyExtensionPoint).register(/* strategy: S */);
-```
-
-### `notification.acknowledgeAction`
-
-Register an acknowledge action a notification can offer as a button, executed as the clicking user.
-
-- Export: `notificationAcknowledgeActionExtensionPoint` from `@checkstack/backend-api`
-- Defined in: `core/backend-api/src/notification-acknowledge.ts`
-- Interface: `NotificationAcknowledgeActionExtensionPoint`
-
-Interface (`NotificationAcknowledgeActionExtensionPoint`):
-
-```ts
-register<TParams>(action: NotificationAcknowledgeAction<TParams>): void;
-```
-
-Usage:
-
-```ts
-import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/backend-api";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(notificationAcknowledgeActionExtensionPoint).register(/* action: NotificationAcknowledgeAction<TParams> */);
-```
-
-### `notification.resourceAccess`
-
-Register a resolver that decides who may receive or follow notifications about a plugin's resource type. Owned by notification-backend.
-
-- Export: `notificationResourceAccessExtensionPoint` from `@checkstack/backend-api`
-- Defined in: `core/backend-api/src/notification-resource-access.ts`
-- Interface: `NotificationResourceAccessExtensionPoint`
-
-Interface (`NotificationResourceAccessExtensionPoint`):
-
-```ts
-register(resolver: NotificationResourceAccessResolver): void;
-```
-
-Usage:
-
-```ts
-import { notificationResourceAccessExtensionPoint } from "@checkstack/backend-api";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(/* resolver: NotificationResourceAccessResolver */);
+env.getExtensionPoint(pluginInstallerExtensionPoint).register(/* installer: PluginInstaller */);
 ```
 
 ### `queue.backend`

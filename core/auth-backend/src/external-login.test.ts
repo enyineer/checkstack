@@ -94,7 +94,7 @@ describe("decideExternalLogin", () => {
 
 describe("decideSocialAccountCreate", () => {
   const base = {
-    providerId: "github",
+    isPasswordAccount: false,
     userCreatedInThisRequest: false,
     linkIntentUserId: undefined,
     accountUserId: "victim",
@@ -130,7 +130,7 @@ describe("decideSocialAccountCreate", () => {
   });
 
   it("always allows the credential (password) account", () => {
-    expect(decideSocialAccountCreate({ ...base, providerId: "credential" })).toBe(
+    expect(decideSocialAccountCreate({ ...base, isPasswordAccount: true })).toBe(
       "allow",
     );
   });

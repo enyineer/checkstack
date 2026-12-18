@@ -1,15 +1,27 @@
+import { markdownMessageFormat } from "@checkstack/notification-backend-api";
+import { type NotificationStrategyRegistry, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 import {
   createStrategyService,
   type StrategyService,
 } from "./strategy-service";
-import type {
-  ConfigService,
-  NotificationStrategyRegistry,
-  RegisteredNotificationStrategy,
-} from "@checkstack/backend-api";
+import type { ConfigService } from "@checkstack/backend-api";
 import { Versioned } from "@checkstack/backend-api";
 import { z } from "zod";
+
+const NO_CAPABILITIES = {
+  digest: false,
+  interactions: false,
+  connectionTest: false,
+  team: false,
+  personal: false,
+  oauth: false,
+  threads: false,
+  images: false,
+  urgentPage: false,
+  requiresPublicBaseUrl: false,
+} as const;
+
 
 /**
  * Unit tests for StrategyService.
@@ -89,8 +101,9 @@ function createMockRegistry(): NotificationStrategyRegistry & {
     label: "SMTP Email",
     description: "Send emails via SMTP",
     contactResolution: { type: "auth-email" },
+    messageFormat: markdownMessageFormat,
+    capabilities: NO_CAPABILITIES,
     config: testStrategyConfig,
-    definition: {},
     send: async () => ({ success: true }),
   } satisfies RegisteredNotificationStrategy);
 
@@ -102,18 +115,19 @@ function createMockRegistry(): NotificationStrategyRegistry & {
     label: "SMS",
     description: "Send SMS messages",
     contactResolution: { type: "user-config", field: "phoneNumber" },
+    messageFormat: markdownMessageFormat,
+    capabilities: NO_CAPABILITIES,
     config: testStrategyConfig,
     userConfig: testUserConfig,
-    definition: {},
     send: async () => ({ success: true }),
   } satisfies RegisteredNotificationStrategy);
 
   return {
     strategies,
-    register: mock(() => {}),
-    getStrategy: (id) => strategies.get(id),
+    forPlugin: () => ({ register: mock(() => {}) }),
+    getStrategy: ({ qualifiedId: id }: { qualifiedId: string }) => strategies.get(id),
     getStrategies: () => [...strategies.values()],
-    getStrategiesForUser: () => [...strategies.values()],
+    getStrategiesForUser: ({ accessRules: _rules }: { accessRules: ReadonlySet<string> }) => [...strategies.values()],
   };
 }
 
@@ -412,12 +426,13 @@ describe("StrategyService", () => {
         label: "Discord",
         description: "Discord webhooks",
         contactResolution: { type: "user-config", field: "webhookUrl" },
+        messageFormat: markdownMessageFormat,
+        capabilities: NO_CAPABILITIES,
         config: new Versioned({
           version: 1,
           schema: z.object({ username: z.string().default("Checkstack") }),
         }),
-        definition: {},
-        send: async () => ({ success: true }),
+            send: async () => ({ success: true }),
       } satisfies RegisteredNotificationStrategy);
 
       const config = await strategyService.getStrategyConfig({ strategy: strategyRef("test-plugin.discord") });

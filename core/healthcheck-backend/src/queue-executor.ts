@@ -1,18 +1,22 @@
 import {
-  HealthCheckRegistry,
   Logger,
   type WorkerRegistrar,
   type EmitHookFn,
-  type CollectorRegistry,
   type SafeDatabase,
-  type BaseStrategyConfig,
-  type CollectorRunContext,
   type AdvisoryLockService,
   withScopedTransaction,
+} from "@checkstack/backend-api";
+import {
+  HealthCheckRegistry,
+  type CollectorRegistry,
+  type BaseStrategyConfig,
+  type CollectorRunContext,
+} from "@checkstack/healthcheck-backend-api";
+import {
   healthcheckExecutionHistogram,
   healthcheckPhaseHistogram,
   healthcheckDeferredCounter,
-} from "@checkstack/backend-api";
+} from "./metrics";
 import { healthCheckExecutorWorker } from "./jobs";
 import { liftRunCaptures, storeRunCaptures } from "./run-capture-store";
 import {
@@ -88,7 +92,7 @@ import {
   buildUnobservableRun,
   resolveSatelliteOnlyOutcome,
 } from "./satellite-liveness";
-import type { EntityHandle } from "@checkstack/automation-backend";
+import type { EntityHandle } from "@checkstack/automation-backend-api";
 
 type Db = SafeDatabase<typeof schema>;
 type CatalogClient = InferClient<typeof CatalogApi>;
@@ -186,19 +190,9 @@ async function emitCheckCompletedHook({
   const emitHook = getEmitHook();
   if (!emitHook) return;
   const timestamp = new Date().toISOString();
-  await emitHook(healthCheckHooks.checkCompleted, {
-    systemId,
-    configurationId,
-    status,
-    latencyMs,
-    result,
-    timestamp,
-    environmentId,
-  });
-  // Narrow follow-up — informational for automation triggers; the
-  // auto-incident pipeline still runs on its own thresholds.
-  if (status !== "healthy") {
-    await emitHook(healthCheckHooks.checkFailed, {
+  await emitHook({
+    hook: healthCheckHooks.checkCompleted,
+    payload: {
       systemId,
       configurationId,
       status,
@@ -206,6 +200,22 @@ async function emitCheckCompletedHook({
       result,
       timestamp,
       environmentId,
+    },
+  });
+  // Narrow follow-up — informational for automation triggers; the
+  // auto-incident pipeline still runs on its own thresholds.
+  if (status !== "healthy") {
+    await emitHook({
+      hook: healthCheckHooks.checkFailed,
+      payload: {
+        systemId,
+        configurationId,
+        status,
+        latencyMs,
+        result,
+        timestamp,
+        environmentId,
+      },
     });
   }
 }
@@ -294,12 +304,12 @@ export async function scheduleHealthCheck(props: {
     `Scheduling recurring health check ${jobId} with interval ${intervalSeconds}s, startDelay ${startDelay}s`,
   );
 
-  return queue.scheduleRecurring(payload, {
+  return queue.scheduleRecurring({ data: payload, options: {
     jobId,
     intervalSeconds,
     startDelay,
     priority: 0,
-  });
+  } });
 }
 
 /**
@@ -396,18 +406,24 @@ export async function recomputeSystemRollupHealth(args: {
       // Frontend signal: only a rollup-enum transition moves the badge, so a
       // per-check-only change needs no SYSTEM_STATUS_CHANGED refetch signal.
       if (newState.status !== previousState.status) {
-        await signalService?.broadcast(SYSTEM_STATUS_CHANGED, {
-          systemId,
-          previousStatus: previousState.status,
-          newStatus: newState.status,
+        await signalService?.broadcast({
+          signal: SYSTEM_STATUS_CHANGED,
+          payload: {
+            systemId,
+            previousStatus: previousState.status,
+            newStatus: newState.status,
+          },
         });
       }
       // System hub: the failing-check list moves with the per-check vector,
       // not just the rollup enum (see catalog SYSTEM_SITUATION_CHANGED).
       if (statusVectorChanged(previousState, newState)) {
-        await signalService?.broadcast(SYSTEM_SITUATION_CHANGED, {
-          systemId,
-          sourceId: HEALTHCHECK_HUB_SOURCE_ID,
+        await signalService?.broadcast({
+          signal: SYSTEM_SITUATION_CHANGED,
+          payload: {
+            systemId,
+            sourceId: HEALTHCHECK_HUB_SOURCE_ID,
+          },
         });
       }
     }
@@ -546,44 +562,47 @@ export async function persistRunAndReact(params: {
       previousStatus = previousState.status;
       // Batch the run INSERT + aggregate SELECT/UPSERT under ONE scoped
       // transaction so they commit atomically.
-      await withScopedTransaction(db, async (tx) => {
-        const [inserted] = await tx
-          .insert(healthCheckRuns)
-          .values({
-            configurationId: configId,
+      await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const [inserted] = await tx
+            .insert(healthCheckRuns)
+            .values({
+              configurationId: configId,
+              systemId,
+              environmentId,
+              status,
+              latencyMs,
+              result,
+              sourceId,
+              sourceLabel,
+            })
+            .returning({ id: healthCheckRuns.id });
+          if (captures && inserted) {
+            await storeRunCaptures({
+              db: tx,
+              runId: inserted.id,
+              configurationId: configId,
+              systemId,
+              environmentId,
+              sourceId,
+              status,
+              captures,
+            });
+          }
+          await incrementHourlyAggregate({
+            db: tx,
             systemId,
+            configurationId: configId,
             environmentId,
             status,
             latencyMs,
+            runTimestamp,
             result,
-            sourceId,
+            collectorRegistry,
             sourceLabel,
-          })
-          .returning({ id: healthCheckRuns.id });
-        if (captures && inserted) {
-          await storeRunCaptures({
-            db: tx,
-            runId: inserted.id,
-            configurationId: configId,
-            systemId,
-            environmentId,
-            sourceId,
-            status,
-            captures,
           });
-        }
-        await incrementHourlyAggregate({
-          db: tx,
-          systemId,
-          configurationId: configId,
-          environmentId,
-          status,
-          latencyMs,
-          runTimestamp,
-          result,
-          collectorRegistry,
-          sourceLabel,
-        });
+        },
       });
       newState = await service.getSystemHealthStatus(systemId, environmentId);
       return toHealthEntityView(newState);
@@ -604,17 +623,20 @@ export async function persistRunAndReact(params: {
     next: newState,
   });
 
-  await signalService.broadcast(HEALTH_CHECK_RUN_COMPLETED, {
-    systemId,
-    systemName,
-    configurationId: configId,
-    // The realtime signal names the check; fall back to its id when the name
-    // could not be resolved (best-effort, as elsewhere).
-    configurationName: configName ?? configId,
-    status,
-    latencyMs,
-    environmentId: environmentId ?? undefined,
-    environmentName,
+  await signalService.broadcast({
+    signal: HEALTH_CHECK_RUN_COMPLETED,
+    payload: {
+      systemId,
+      systemName,
+      configurationId: configId,
+      // The realtime signal names the check; fall back to its id when the name
+      // could not be resolved (best-effort, as elsewhere).
+      configurationName: configName ?? configId,
+      status,
+      latencyMs,
+      environmentId: environmentId ?? undefined,
+      environmentName,
+    },
   });
 
   await emitCheckCompletedHook({
@@ -641,14 +663,20 @@ export async function persistRunAndReact(params: {
     });
 
     if (!isFannedOut) {
-      await signalService.broadcast(SYSTEM_STATUS_CHANGED, {
-        systemId,
-        previousStatus,
-        newStatus: newState.status,
+      await signalService.broadcast({
+        signal: SYSTEM_STATUS_CHANGED,
+        payload: {
+          systemId,
+          previousStatus,
+          newStatus: newState.status,
+        },
       });
-      await signalService.broadcast(SYSTEM_SITUATION_CHANGED, {
-        systemId,
-        sourceId: HEALTHCHECK_HUB_SOURCE_ID,
+      await signalService.broadcast({
+        signal: SYSTEM_SITUATION_CHANGED,
+        payload: {
+          systemId,
+          sourceId: HEALTHCHECK_HUB_SOURCE_ID,
+        },
       });
     }
   }
@@ -1041,10 +1069,13 @@ async function executeHealthCheckJob(props: {
       // Broadcast a counter-style signal so the degradation is observable.
       // Best-effort — never let the signal break the (still-running) check.
       try {
-        await signalService.broadcast(ENVIRONMENT_RESOLUTION_FAILED, {
-          systemId,
-          configurationId: configId,
-          error: extractErrorMessage(error),
+        await signalService.broadcast({
+          signal: ENVIRONMENT_RESOLUTION_FAILED,
+          payload: {
+            systemId,
+            configurationId: configId,
+            error: extractErrorMessage(error),
+          },
         });
       } catch (signalError) {
         logger.warn(
@@ -1269,30 +1300,33 @@ async function executeHealthCheckJob(props: {
               // §perf: batch the run INSERT + aggregate SELECT/UPSERT under ONE
               // `SET LOCAL search_path` transaction (3 scoped-db transactions → 1),
               // which also makes the run and its aggregate commit atomically.
-              await withScopedTransaction(db, async (tx) => {
-                await tx.insert(healthCheckRuns).values({
-                  configurationId: configId,
-                  systemId,
-                  environmentId,
-                  status: result.status,
-                  latencyMs: result.latencyMs,
-                  result: { ...result } as Record<string, unknown>,
-                  sourceId: undefined,
-                  sourceLabel: "Local",
-                });
+              await withScopedTransaction({
+                db,
+                run: async (tx) => {
+                  await tx.insert(healthCheckRuns).values({
+                    configurationId: configId,
+                    systemId,
+                    environmentId,
+                    status: result.status,
+                    latencyMs: result.latencyMs,
+                    result: { ...result } as Record<string, unknown>,
+                    sourceId: undefined,
+                    sourceLabel: "Local",
+                  });
 
-                await incrementHourlyAggregate({
-                  db: tx,
-                  systemId,
-                  configurationId: configId,
-                  environmentId,
-                  status: result.status,
-                  latencyMs: result.latencyMs,
-                  runTimestamp: new Date(),
-                  result: { ...result } as Record<string, unknown>,
-                  collectorRegistry,
-                  sourceLabel: "Local",
-                });
+                  await incrementHourlyAggregate({
+                    db: tx,
+                    systemId,
+                    configurationId: configId,
+                    environmentId,
+                    status: result.status,
+                    latencyMs: result.latencyMs,
+                    runTimestamp: new Date(),
+                    result: { ...result } as Record<string, unknown>,
+                    collectorRegistry,
+                    sourceLabel: "Local",
+                  });
+                },
               });
 
               // Env-scoped view: the per-env entity reflects only this env's runs.
@@ -1329,17 +1363,20 @@ async function executeHealthCheckJob(props: {
             next: newState,
           });
 
-          await signalService.broadcast(HEALTH_CHECK_RUN_COMPLETED, {
-            systemId,
-            systemName,
-            configurationId: configId,
-            configurationName: configRow.configName,
-            status: result.status,
-            latencyMs: result.latencyMs,
-            // Env-scoped fan-out: `environment` is null for the env-less run, so
-            // `?.` yields undefined and those runs broadcast exactly as before.
-            environmentId: environment?.id,
-            environmentName: environment?.name,
+          await signalService.broadcast({
+            signal: HEALTH_CHECK_RUN_COMPLETED,
+            payload: {
+              systemId,
+              systemName,
+              configurationId: configId,
+              configurationName: configRow.configName,
+              status: result.status,
+              latencyMs: result.latencyMs,
+              // Env-scoped fan-out: `environment` is null for the env-less run, so
+              // `?.` yields undefined and those runs broadcast exactly as before.
+              environmentId: environment?.id,
+              environmentName: environment?.name,
+            },
           });
 
           // `newState.status` cannot be `unknown` here - a run just completed, so
@@ -1497,32 +1534,35 @@ async function executeHealthCheckJob(props: {
         // §perf: batch the failure run INSERT + aggregate SELECT/UPSERT under
         // ONE `SET LOCAL search_path` transaction (3 scoped-db transactions →
         // 1), which also makes them commit atomically.
-        await withScopedTransaction(db, async (tx) => {
-          // Store failure (no latencyMs for failures)
-          await tx.insert(healthCheckRuns).values({
-            configurationId: configId,
-            systemId,
-            status: "unhealthy",
-            result: { error: maskRunText(String(error)) } as Record<
-              string,
-              unknown
-            >,
-            sourceId: undefined,
-            sourceLabel: "Local",
-          });
+        await withScopedTransaction({
+          db,
+          run: async (tx) => {
+            // Store failure (no latencyMs for failures)
+            await tx.insert(healthCheckRuns).values({
+              configurationId: configId,
+              systemId,
+              status: "unhealthy",
+              result: { error: maskRunText(String(error)) } as Record<
+                string,
+                unknown
+              >,
+              sourceId: undefined,
+              sourceLabel: "Local",
+            });
 
-          // Trigger incremental hourly aggregation
-          await incrementHourlyAggregate({
-            db: tx,
-            systemId,
-            configurationId: configId,
-            status: "unhealthy",
-            latencyMs: undefined,
-            runTimestamp: new Date(),
-            // No collector data for error cases
-            collectorRegistry,
-            sourceLabel: "Local",
-          });
+            // Trigger incremental hourly aggregation
+            await incrementHourlyAggregate({
+              db: tx,
+              systemId,
+              configurationId: configId,
+              status: "unhealthy",
+              latencyMs: undefined,
+              runTimestamp: new Date(),
+              // No collector data for error cases
+              collectorRegistry,
+              sourceLabel: "Local",
+            });
+          },
         });
 
         newState = await service.getSystemHealthStatus(systemId);
@@ -1566,12 +1606,15 @@ async function executeHealthCheckJob(props: {
     });
 
     // Broadcast enriched failure signal for realtime frontend updates
-    await signalService.broadcast(HEALTH_CHECK_RUN_COMPLETED, {
-      systemId,
-      systemName,
-      configurationId: configId,
-      configurationName: configName,
-      status: "unhealthy",
+    await signalService.broadcast({
+      signal: HEALTH_CHECK_RUN_COMPLETED,
+      payload: {
+        systemId,
+        systemName,
+        configurationId: configId,
+        configurationName: configName,
+        status: "unhealthy",
+      },
     });
 
     await emitCheckCompletedHook({
@@ -1598,14 +1641,20 @@ async function executeHealthCheckJob(props: {
       });
 
       // Broadcast system-level status change signal for frontend reactivity
-      await signalService.broadcast(SYSTEM_STATUS_CHANGED, {
-        systemId,
-        previousStatus: previousStatus as HealthCheckStatus,
-        newStatus: newState.status,
+      await signalService.broadcast({
+        signal: SYSTEM_STATUS_CHANGED,
+        payload: {
+          systemId,
+          previousStatus: previousStatus as HealthCheckStatus,
+          newStatus: newState.status,
+        },
       });
-      await signalService.broadcast(SYSTEM_SITUATION_CHANGED, {
-        systemId,
-        sourceId: HEALTHCHECK_HUB_SOURCE_ID,
+      await signalService.broadcast({
+        signal: SYSTEM_SITUATION_CHANGED,
+        payload: {
+          systemId,
+          sourceId: HEALTHCHECK_HUB_SOURCE_ID,
+        },
       });
     }
 
@@ -1707,7 +1756,7 @@ export async function setupHealthCheckWorker(props: {
   registerWorker({
     ...healthCheckExecutorWorker,
     payload: HealthCheckJobPayloadSchema,
-    handler: async (data) => {
+    handler: async ({ data }) => {
       await executeHealthCheckJob({
         payload: data,
         db,

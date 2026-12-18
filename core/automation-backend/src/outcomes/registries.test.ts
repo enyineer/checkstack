@@ -1,11 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import {
+  Versioned,
+  unregisterAllRegistriesByOwner,
+} from "@checkstack/backend-api";
 import { definePluginMetadata } from "@checkstack/common";
 import { createOutcomeRegistry } from "./outcome-registry";
 import { createTargetProviderRegistry } from "./target-registry";
 import { createFakeProvider } from "./fake-target-providers";
-import type { StateOutcomeSpec } from "./outcome-types";
+import type { StateOutcomeSpec } from "@checkstack/automation-backend-api";
 import { entityKind } from "@checkstack/common";
 
 const healthPlugin = definePluginMetadata({ pluginId: "healthcheck" });
@@ -67,11 +70,30 @@ describe("outcome registry", () => {
     expect(registry.getOutcome("other.system_becomes_unhealthy")).toBeDefined();
   });
 
+  it("names both plugins when two plugins register the same id", () => {
+    const registry = createOutcomeRegistry();
+    registry.register(unhealthy(), healthPlugin);
+    // Same local id, other plugin: a different qualified id, so no conflict.
+    expect(() => registry.register(unhealthy(), otherPlugin)).not.toThrow();
+  });
+
+  it("drops an uninstalled plugin's outcomes, leaving others", () => {
+    const registry = createOutcomeRegistry();
+    registry.register(
+      unhealthy(),
+      definePluginMetadata({ pluginId: "outcome-uninstalled" }),
+    );
+    registry.register(unhealthy(), healthPlugin);
+    unregisterAllRegistriesByOwner({ pluginId: "outcome-uninstalled" });
+    expect(registry.getOutcome("outcome-uninstalled.system_becomes_unhealthy")).toBeUndefined();
+    expect(registry.getOutcome("healthcheck.system_becomes_unhealthy")).toBeDefined();
+  });
+
   it("throws on a duplicate, a bad id or bad dimensions", () => {
     const registry = createOutcomeRegistry();
     registry.register(unhealthy(), healthPlugin);
     expect(() => registry.register(unhealthy(), healthPlugin)).toThrow(
-      /already registered/,
+      /Duplicate automation\.outcome "healthcheck\.system_becomes_unhealthy"/,
     );
     expect(() =>
       registry.register(unhealthy({ id: "Bad-Id" }), healthPlugin),
@@ -159,6 +181,43 @@ describe("target provider registry", () => {
     registry.register(make(), definePluginMetadata({ pluginId: "catalog" }));
     expect(() =>
       registry.register(make(), definePluginMetadata({ pluginId: "other" })),
-    ).toThrow(/already has a provider from catalog/);
+    ).toThrow(/catalog.*other/);
+  });
+
+  it("drops an uninstalled plugin's provider and frees the dimension", () => {
+    const registry = createTargetProviderRegistry();
+    const make = (dimension: "systems" | "groups") =>
+      createFakeProvider({ dimension, data: { entries: {} } });
+    registry.register(make("systems"), definePluginMetadata({ pluginId: "target-uninstalled" }));
+    registry.register(make("groups"), definePluginMetadata({ pluginId: "target-kept" }));
+
+    unregisterAllRegistriesByOwner({ pluginId: "target-uninstalled" });
+
+    expect(registry.getProvider("systems")).toBeUndefined();
+    expect(registry.getProvider("groups")).toBeDefined();
+    expect(registry.getProviders().map((p) => p.dimension)).toEqual(["groups"]);
+  });
+
+  it("lets a plugin contribute a dimension qualified by its own id", () => {
+    const registry = createTargetProviderRegistry();
+    const schedules = createFakeProvider({
+      // `dimension` is an open id: a plugin-contributed one is qualified.
+      dimension: "oncall.schedules",
+      data: { entries: {} },
+    });
+    registry.register(schedules, definePluginMetadata({ pluginId: "oncall" }));
+    expect(registry.getProvider("oncall.schedules")).toBe(schedules);
+  });
+
+  it("refuses an unqualified or foreign-qualified custom dimension", () => {
+    const registry = createTargetProviderRegistry();
+    const unqualified = createFakeProvider({ dimension: "schedules", data: { entries: {} } });
+    expect(() =>
+      registry.register(unqualified, definePluginMetadata({ pluginId: "oncall" })),
+    ).toThrow(/oncall/);
+    const foreign = createFakeProvider({ dimension: "catalog.regions", data: { entries: {} } });
+    expect(() =>
+      registry.register(foreign, definePluginMetadata({ pluginId: "oncall" })),
+    ).toThrow(/oncall/);
   });
 });

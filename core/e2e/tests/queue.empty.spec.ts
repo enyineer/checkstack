@@ -17,6 +17,12 @@ const infraTab = (page: Page, name: string): Locator =>
     .first()
     .getByRole("tab", { name, exact: true });
 
+/** A job-state choice of the Queue runtime panel (a segmented control, not tabs). */
+const jobState = (page: Page, name: string) =>
+  page
+    .getByRole("group", { name: "Job state" })
+    .getByRole("button", { name, exact: true });
+
 /**
  * Queue admin area E2E.
  *
@@ -127,7 +133,7 @@ test.describe("Queue admin area", () => {
     // the ResponsiveTable also emits a display:none MobileCardList that would
     // duplicate row text and trip strict mode for an unscoped getByText. "Queue"
     // is also the tab label, so { exact: true } disambiguates the columnheader.
-    await page.getByRole("tab", { name: "Pending" }).click();
+    await jobState(page, "Pending").click();
     await expect(
       page.getByRole("columnheader", { name: "Job ID" }),
     ).toBeVisible();
@@ -137,15 +143,15 @@ test.describe("Queue admin area", () => {
 
     // Active and Recent failed have no jobs on a fresh boot, so they surface the
     // "No <state> jobs." informational empty-state.
-    await page.getByRole("tab", { name: "Active" }).click();
+    await jobState(page, "Active").click();
     await expect(page.getByText("No active jobs.")).toBeVisible();
 
-    await page.getByRole("tab", { name: "Recent failed" }).click();
+    await jobState(page, "Recent failed").click();
     await expect(page.getByText("No failed jobs.")).toBeVisible();
 
     // Recent completed may or may not have rows depending on boot timing; only
     // assert it is selectable and does not show the error fallback.
-    await page.getByRole("tab", { name: "Recent completed" }).click();
+    await jobState(page, "Recent completed").click();
     await expect(page.getByText("Failed to load jobs.")).toHaveCount(0);
   });
 

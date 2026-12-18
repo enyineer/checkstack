@@ -80,3 +80,18 @@ export class BlobIntegrityError extends Error {
     this.integrity = entry.integrity;
   }
 }
+
+/**
+ * Thrown when the storage does not hold the archive a manifest entry points at
+ * (never published, removed by clean-up, or left behind in a store that was
+ * replaced). Typed so reconcile can self-heal by re-installing, which
+ * re-publishes the archive from the registry.
+ */
+export class BlobUnavailableError extends Error {
+  readonly integrity: string;
+  constructor({ integrity }: Pick<ManifestEntry, "integrity">) {
+    super(`The package archive ${integrity} is not in storage.`);
+    this.name = "BlobUnavailableError";
+    this.integrity = integrity;
+  }
+}

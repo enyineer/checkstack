@@ -445,9 +445,18 @@ describe("InlineScriptCollector", () => {
         metadata: { success: false, executionTimeMs: 150, timedOut: false },
       };
 
-      let aggregated = collector.mergeResult(undefined, run1 as never);
-      aggregated = collector.mergeResult(aggregated, run2 as never);
-      aggregated = collector.mergeResult(aggregated, run3 as never);
+      let aggregated = collector.mergeResult({
+        existing: undefined,
+        run: run1 as never,
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: run2 as never,
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: run3 as never,
+      });
 
       expect(aggregated.avgExecutionTimeMs.avg).toBe(150);
       expect(aggregated.successRate.rate).toBeCloseTo(67, 0);

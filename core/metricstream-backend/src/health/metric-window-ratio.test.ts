@@ -567,9 +567,9 @@ describe("metric-window ratio aggregation", () => {
         ratioEvaluated,
       },
     });
-    const first = collector.mergeResult(undefined, run(0.1, true));
-    const second = collector.mergeResult(first, run(0, false));
-    const third = collector.mergeResult(second, run(0.3, true));
+    const first = collector.mergeResult({ existing: undefined, run: run(0.1, true) });
+    const second = collector.mergeResult({ existing: first, run: run(0, false) });
+    const third = collector.mergeResult({ existing: second, run: run(0.3, true) });
     expect(third.avgRatio.avg).toBeCloseTo(0.2, 6);
   });
 });

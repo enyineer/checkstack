@@ -14,9 +14,12 @@ describe("withScopedTransaction", () => {
     const db = { transaction };
 
     const received: unknown[] = [];
-    const result = await withScopedTransaction(db as never, async (t) => {
-      received.push(t);
-      return 42;
+    const result = await withScopedTransaction({
+      db: db as never,
+      run: async (t) => {
+        received.push(t);
+        return 42;
+      },
     });
 
     expect(result).toBe(42);
@@ -31,8 +34,11 @@ describe("withScopedTransaction", () => {
     const db = { transaction };
 
     await expect(
-      withScopedTransaction(db as never, async () => {
-        throw new Error("boom");
+      withScopedTransaction({
+        db: db as never,
+        run: async () => {
+          throw new Error("boom");
+        },
       }),
     ).rejects.toThrow("boom");
     expect(transaction).toHaveBeenCalledTimes(1);

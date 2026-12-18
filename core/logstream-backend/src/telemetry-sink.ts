@@ -32,7 +32,7 @@ import {
   createStreamBindAuthorizer,
   type TelemetrySinkContribution,
   type TelemetrySinkWriteResult,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import type { IngestPipeline } from "./ingest/pipeline";
 import type { StreamConfigResolver } from "./ingest/stream-config";
 

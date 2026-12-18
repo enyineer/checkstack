@@ -7,10 +7,8 @@ import {
   type StatusPageLayout,
   type StatusPageSystemReferences,
 } from "@checkstack/status-page-common";
-import type {
-  WidgetResolveContext,
-  WidgetTypeRegistry,
-} from "./widget-registry";
+import type { WidgetResolveContext } from "@checkstack/status-page-backend-api";
+import type { WidgetTypeRegistry } from "./widget-registry";
 
 /**
  * Reverse lookup "which status pages show system X" (the system hub's
@@ -230,12 +228,13 @@ export function createSystemReferenceCache({
     cacheManager,
     pluginId: pluginMetadata.pluginId,
     defaultTtlMs: SYSTEM_REFERENCE_INDEX_TTL_MS,
-    onError: (op, error) => {
+    onError: ({ op, error }) => {
       logger.warn(`status-page system-refs cache ${op} failed: ${String(error)}`);
     },
   });
   return {
-    wrapIndex: (loader) => scope.wrap(SYSTEM_REFERENCE_INDEX_KEY, loader),
-    invalidate: () => scope.invalidate(SYSTEM_REFERENCE_INDEX_KEY),
+    wrapIndex: (loader) =>
+      scope.wrap({ key: SYSTEM_REFERENCE_INDEX_KEY, loader }),
+    invalidate: () => scope.invalidate({ key: SYSTEM_REFERENCE_INDEX_KEY }),
   };
 }

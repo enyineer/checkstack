@@ -12,7 +12,7 @@ import {
 import type { TriageIssueDraft } from "@checkstack/triage-common";
 import { createTriageRouter } from "./router";
 import type { TriageService } from "./service";
-import { gateSources, type SystemAccessResolver } from "./gate";
+import { gateSources, type SystemAccessResolver } from "@checkstack/triage-backend-api";
 
 /**
  * Team access for triage, driven by the SAME pure `evaluateAccess` the auth
@@ -279,12 +279,12 @@ describe("the per-source gate resolves children through their systems", () => {
       resolver: resolverFor(world),
       inputs: [
         {
-          sourceId: "maintenance",
+          sourceId: "test.maintenance",
           accessRule: maintenanceRule,
           drafts: [draft("S1", "m-s1"), draft("S2", "m-s2")],
         },
         {
-          sourceId: "slo",
+          sourceId: "test.slo",
           accessRule: sloRule,
           drafts: [draft("S1", "o-s1"), draft("S2", "o-s2")],
         },
@@ -293,8 +293,8 @@ describe("the per-source gate resolves children through their systems", () => {
     expect(
       results.map((r) => [r.sourceId, r.drafts.map((d) => d.gateResourceId)]),
     ).toEqual([
-      ["maintenance", ["m-s1"]],
-      ["slo", ["o-s1"]],
+      ["test.maintenance", ["m-s1"]],
+      ["test.slo", ["o-s1"]],
     ]);
   });
 
@@ -305,7 +305,7 @@ describe("the per-source gate resolves children through their systems", () => {
       resolver: resolverFor(world),
       inputs: [
         {
-          sourceId: "anomaly",
+          sourceId: "test.anomaly",
           accessRule: defineAccessRule({ pluginId: "anomaly" }, { resource: "anomaly_feed", level: "read", description: "a" }),
           resourceType: SYSTEM,
           drafts: [

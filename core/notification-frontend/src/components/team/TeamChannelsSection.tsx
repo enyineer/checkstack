@@ -16,7 +16,7 @@ import {
   QueryErrorState,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import type { TeamDetailSectionContext } from "@checkstack/auth-frontend";
+import type { TeamDetailSectionContext } from "@checkstack/auth-common";
 import {
   NotificationApi,
   notificationRoutes,

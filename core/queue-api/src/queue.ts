@@ -1,3 +1,5 @@
+import type { ConnectionTestOutcome } from "@checkstack/common";
+
 export interface QueueJob<T = unknown> {
   id: string;
   data: T;
@@ -50,33 +52,54 @@ export interface ConsumeOptions {
   maxRetries?: number;
 }
 
+/**
+ * Options of {@link Queue.enqueue}.
+ */
+export interface EnqueueOptions {
+  priority?: number;
+  /**
+   * Delay in seconds before the job becomes available for processing
+   * Queue backends should not make this job available until the delay expires
+   */
+  startDelay?: number;
+  /**
+   * Optional unique job ID for deduplication
+   * If provided and a job with this ID already exists, behavior depends on queue implementation
+   */
+  jobId?: string;
+}
+
+/**
+ * Options of {@link Queue.scheduleRecurring}: the schedule (interval OR cron)
+ * plus the job identity.
+ */
+export type ScheduleRecurringOptions = {
+  /**
+   * Unique job ID for deduplication and updates.
+   * Calling scheduleRecurring with the same jobId updates the existing job.
+   */
+  jobId: string;
+  /** Optional delay before first execution (for delta-based scheduling) */
+  startDelay?: number;
+  /** Optional priority */
+  priority?: number;
+} & RecurringSchedule;
+
 export interface Queue<T = unknown> {
   /**
-   * Enqueue a job for processing
+   * Enqueue a job for processing. Resolves to the job id.
    */
-  enqueue(
-    data: T,
-    options?: {
-      priority?: number;
-      /**
-       * Delay in seconds before the job becomes available for processing
-       * Queue backends should not make this job available until the delay expires
-       */
-      startDelay?: number;
-      /**
-       * Optional unique job ID for deduplication
-       * If provided and a job with this ID already exists, behavior depends on queue implementation
-       */
-      jobId?: string;
-    },
-  ): Promise<string>;
+  enqueue(args: { data: T; options?: EnqueueOptions }): Promise<string>;
 
   /**
-   * Register a consumer to process jobs
-   *
-   * BREAKING CHANGE: Now requires ConsumeOptions with consumerGroup
+   * Register a consumer to process jobs.
+   * `options.consumerGroup` is required: it decides whether consumers compete
+   * (same group) or each receive a copy (distinct groups).
    */
-  consume(consumer: QueueConsumer<T>, options: ConsumeOptions): Promise<void>;
+  consume(args: {
+    consumer: QueueConsumer<T>;
+    options: ConsumeOptions;
+  }): Promise<void>;
 
   /**
    * Schedule a recurring job that executes at regular intervals or on a cron schedule.
@@ -90,30 +113,17 @@ export interface Queue<T = unknown> {
    * 2. Apply the new configuration
    * 3. Schedule the next execution with the new startDelay (or immediately if not provided)
    *
-   * @param data - Job payload
-   * @param options - Recurring job options
-   * @returns Job ID
+   * Resolves to the job id.
    */
-  scheduleRecurring(
-    data: T,
-    options: {
-      /**
-       * Unique job ID for deduplication and updates.
-       * Calling scheduleRecurring with the same jobId updates the existing job.
-       */
-      jobId: string;
-      /** Optional delay before first execution (for delta-based scheduling) */
-      startDelay?: number;
-      /** Optional priority */
-      priority?: number;
-    } & RecurringSchedule,
-  ): Promise<string>;
+  scheduleRecurring(args: {
+    data: T;
+    options: ScheduleRecurringOptions;
+  }): Promise<string>;
 
   /**
-   * Cancel a recurring job
-   * @param jobId - Job ID to cancel
+   * Cancel a recurring job.
    */
-  cancelRecurring(jobId: string): Promise<void>;
+  cancelRecurring(args: { jobId: string }): Promise<void>;
 
   /**
    * List all recurring job IDs
@@ -123,13 +133,12 @@ export interface Queue<T = unknown> {
   listRecurringJobs(): Promise<string[]>;
 
   /**
-   * Get details of a recurring job for migration purposes
-   * @param jobId - Job ID
-   * @returns Job details or undefined if not found
+   * Get details of a recurring job for migration purposes.
+   * Resolves to `undefined` when the job does not exist.
    */
-  getRecurringJobDetails(
-    jobId: string,
-  ): Promise<RecurringJobDetails<T> | undefined>;
+  getRecurringJobDetails(args: {
+    jobId: string;
+  }): Promise<RecurringJobDetails<T> | undefined>;
 
   /**
    * Get the number of jobs currently being processed
@@ -138,10 +147,12 @@ export interface Queue<T = unknown> {
   getInFlightCount(): Promise<number>;
 
   /**
-   * Test connection to the queue backend
-   * @throws Error if connection fails
+   * Test the connection to the queue backend. Answers with an outcome:
+   * `ok: false` means the check completed and the backend is not usable
+   * (unreachable, credentials rejected); a thrown error is also reported as a
+   * failed outcome by `runConnectionTest`.
    */
-  testConnection(): Promise<void>;
+  testConnection(): Promise<ConnectionTestOutcome>;
 
   /**
    * Stop consuming jobs and cleanup

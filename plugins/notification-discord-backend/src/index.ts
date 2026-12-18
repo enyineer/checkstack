@@ -1,31 +1,8 @@
+import { SUBJECT_STATUS_EMOJI, createWebhookFetch, notificationStrategyExtensionPoint, omittedSubjectCount, postJson, toRichNotification, truncateText, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy, type NotificationThreadRef, type RichNotification, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { defineForm, field } from "@checkstack/common";
 import { z } from "zod";
-import {
-  createBackendPlugin,
-  configString,
-  secret,
-  Versioned,
-  type NotificationStrategy,
-  type NotificationSendContext,
-  type NotificationDeliveryResult,
-  type NotificationPayload,
-  type NotificationDigestSendContext,
-  type NotificationThreadRef,
-} from "@checkstack/backend-api";
-import {
-  notificationStrategyExtensionPoint,
-  postJson,
-  createWebhookFetch,
-  validateWebhookUrl,
-  type WebhookEgressOptions,
-  SUBJECT_STATUS_EMOJI,
-  DISCORD_NO_MENTIONS,
-  escapeDiscordText,
-  omittedSubjectCount,
-  toRichNotification,
-  truncateText,
-  type RichNotification,
-} from "@checkstack/notification-backend";
+import { createBackendPlugin, configString, secret, Versioned } from "@checkstack/backend-api";
+import { DISCORD_NO_MENTIONS, discordMessageFormat, escapeDiscordText } from "./format";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   discordInteractionHandler,
@@ -745,6 +722,20 @@ function createDiscordStrategy({
       version: 1,
       schema: discordConfigSchemaV1,
     }),
+
+    // Discord renders markdown natively; escaping is the channel's own.
+    messageFormat: discordMessageFormat,
+
+    // Embed digests, the Acknowledge button (with the public key), team
+    // channels, editing the thread root on resolve, and an embed image.
+    capabilities: {
+      digest: true,
+      interactions: true,
+      team: true,
+      threads: true,
+      images: true,
+      maxBodyLength: DISCORD_LIMITS.description,
+    },
 
     // User-config resolution - users enter their webhook URL
     contactResolution: { type: "user-config", field: "webhookUrl" },

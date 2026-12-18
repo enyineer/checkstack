@@ -11,6 +11,7 @@ import type {
   ScopedQueryRunner,
 } from "@checkstack/backend-api";
 import * as schema from "./schema";
+import type { ComparableIncident, InIncidentTransaction } from "./hooks";
 import {
   incidents,
   incidentSystems,
@@ -43,6 +44,16 @@ type Db = SafeDatabase<typeof schema>;
 
 /** The transaction handle drizzle hands to `db.transaction(async (tx) => ...)`. */
 type IncidentTx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/** Options of an incident write that records its lifecycle event atomically. */
+export interface IncidentWriteOptions {
+  /**
+   * Runs as the LAST statement of the write's own transaction, with the
+   * incident state the write left (read on that same `tx`). The caller records
+   * the lifecycle event through `tx`, so it commits or rolls back with the write.
+   */
+  inTransaction?: InIncidentTransaction;
+}
 
 function generateId(): string {
   return crypto.randomUUID();
@@ -118,6 +129,53 @@ export class IncidentService {
   ) {}
 
   /**
+   * An incident's state as the transaction `tx` sees it (the write's own
+   * uncommitted state), or `undefined` when it does not exist there.
+   */
+  private async readSnapshot({
+    tx,
+    incidentId,
+  }: {
+    tx: IncidentTx;
+    incidentId: string;
+  }): Promise<ComparableIncident | undefined> {
+    const [row] = await tx
+      .select()
+      .from(incidents)
+      .where(eq(incidents.id, incidentId));
+    if (!row) return undefined;
+    const systems = await tx
+      .select({ systemId: incidentSystems.systemId })
+      .from(incidentSystems)
+      .where(eq(incidentSystems.incidentId, incidentId));
+    return {
+      id: row.id,
+      title: row.title,
+      description: row.description,
+      status: row.status,
+      severity: row.severity,
+      suppressNotifications: row.suppressNotifications,
+      healthOverride: row.healthOverride,
+      systemIds: systems.map((system) => system.systemId),
+    };
+  }
+
+  /** Run the write's `inTransaction` hook (last) with the snapshot `tx` sees. */
+  private async runInTransaction({
+    tx,
+    incidentId,
+    options,
+  }: {
+    tx: IncidentTx;
+    incidentId: string;
+    options: IncidentWriteOptions | undefined;
+  }): Promise<void> {
+    if (!options?.inTransaction) return;
+    const incident = await this.readSnapshot({ tx, incidentId });
+    if (incident) await options.inTransaction({ tx, incident });
+  }
+
+  /**
    * List incidents with optional filters
    */
   async listIncidents(filters?: IncidentListFilters & {
@@ -137,62 +195,65 @@ export class IncidentService {
     // One SET LOCAL for the whole read fan-out. System associations are fetched
     // in a SINGLE set-based `inArray` query and grouped in JS, instead of the
     // former per-row N+1 loop (mirrors `getManyEntityStates`).
-    return withScopedTransaction(this.db, async (tx) => {
-      let incidentRows;
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        let incidentRows;
 
-      if (filters?.systemId) {
-        // Filter by system - need to join
-        const systemIncidentIds = await tx
-          .select({ incidentId: incidentSystems.incidentId })
-          .from(incidentSystems)
-          .where(eq(incidentSystems.systemId, filters.systemId));
+        if (filters?.systemId) {
+          // Filter by system - need to join
+          const systemIncidentIds = await tx
+            .select({ incidentId: incidentSystems.incidentId })
+            .from(incidentSystems)
+            .where(eq(incidentSystems.systemId, filters.systemId));
 
-        const ids = systemIncidentIds.map((r) => r.incidentId);
-        if (ids.length === 0) return [];
+          const ids = systemIncidentIds.map((r) => r.incidentId);
+          if (ids.length === 0) return [];
 
-        const where = and(
-          inArray(incidents.id, ids),
-          idsFilter,
-          statusFilter,
-          titleFilter,
+          const where = and(
+            inArray(incidents.id, ids),
+            idsFilter,
+            statusFilter,
+            titleFilter,
+          );
+          incidentRows =
+            limit === undefined
+              ? await tx.select().from(incidents).where(where)
+              : await tx
+                  .select()
+                  .from(incidents)
+                  .where(where)
+                  .orderBy(desc(incidents.createdAt), desc(incidents.id))
+                  .limit(limit)
+                  .offset(offset ?? 0);
+        } else {
+          const where = and(idsFilter, statusFilter, titleFilter);
+          incidentRows =
+            limit === undefined
+              ? await tx.select().from(incidents).where(where)
+              : await tx
+                  .select()
+                  .from(incidents)
+                  .where(where)
+                  .orderBy(desc(incidents.createdAt), desc(incidents.id))
+                  .limit(limit)
+                  .offset(offset ?? 0);
+        }
+
+        if (incidentRows.length === 0) return [];
+
+        const systemsByIncident = await this.getSystemsByIncident(
+          tx,
+          incidentRows.map((i) => i.id),
         );
-        incidentRows =
-          limit === undefined
-            ? await tx.select().from(incidents).where(where)
-            : await tx
-                .select()
-                .from(incidents)
-                .where(where)
-                .orderBy(desc(incidents.createdAt), desc(incidents.id))
-                .limit(limit)
-                .offset(offset ?? 0);
-      } else {
-        const where = and(idsFilter, statusFilter, titleFilter);
-        incidentRows =
-          limit === undefined
-            ? await tx.select().from(incidents).where(where)
-            : await tx
-                .select()
-                .from(incidents)
-                .where(where)
-                .orderBy(desc(incidents.createdAt), desc(incidents.id))
-                .limit(limit)
-                .offset(offset ?? 0);
-      }
 
-      if (incidentRows.length === 0) return [];
-
-      const systemsByIncident = await this.getSystemsByIncident(
-        tx,
-        incidentRows.map((i) => i.id),
-      );
-
-      return incidentRows.map((i) => ({
-        ...i,
-        reference: formatIncidentReference({ number: i.number }),
-        description: i.description ?? undefined,
-        systemIds: systemsByIncident.get(i.id) ?? [],
-      }));
+        return incidentRows.map((i) => ({
+          ...i,
+          reference: formatIncidentReference({ number: i.number }),
+          description: i.description ?? undefined,
+          systemIds: systemsByIncident.get(i.id) ?? [],
+        }));
+      },
     });
   }
 
@@ -213,46 +274,49 @@ export class IncidentService {
     offset: number;
   }): Promise<{ items: IncidentWithSystems[]; total: number }> {
     const { statusFilter, titleFilter } = buildIncidentListFilter({ filters });
-    return withScopedTransaction(this.db, async (tx) => {
-      const where = and(
-        readScopeSql({ scope, column: incidents.id }),
-        filters?.systemId
-          ? inArray(
-              incidents.id,
-              tx
-                .select({ id: incidentSystems.incidentId })
-                .from(incidentSystems)
-                .where(eq(incidentSystems.systemId, filters.systemId)),
-            )
-          : undefined,
-        statusFilter,
-        titleFilter,
-      );
-      const [{ total } = { total: 0 }] = await tx
-        .select({ total: count() })
-        .from(incidents)
-        .where(where);
-      if (total === 0) return { items: [], total: 0 };
-      const rows = await tx
-        .select()
-        .from(incidents)
-        .where(where)
-        .orderBy(desc(incidents.createdAt), desc(incidents.id))
-        .limit(limit)
-        .offset(offset);
-      const systemsByIncident = await this.getSystemsByIncident(
-        tx,
-        rows.map((i) => i.id),
-      );
-      return {
-        total,
-        items: rows.map((i) => ({
-          ...i,
-          reference: formatIncidentReference({ number: i.number }),
-          description: i.description ?? undefined,
-          systemIds: systemsByIncident.get(i.id) ?? [],
-        })),
-      };
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const where = and(
+          readScopeSql({ scope, column: incidents.id }),
+          filters?.systemId
+            ? inArray(
+                incidents.id,
+                tx
+                  .select({ id: incidentSystems.incidentId })
+                  .from(incidentSystems)
+                  .where(eq(incidentSystems.systemId, filters.systemId)),
+              )
+            : undefined,
+          statusFilter,
+          titleFilter,
+        );
+        const [{ total } = { total: 0 }] = await tx
+          .select({ total: count() })
+          .from(incidents)
+          .where(where);
+        if (total === 0) return { items: [], total: 0 };
+        const rows = await tx
+          .select()
+          .from(incidents)
+          .where(where)
+          .orderBy(desc(incidents.createdAt), desc(incidents.id))
+          .limit(limit)
+          .offset(offset);
+        const systemsByIncident = await this.getSystemsByIncident(
+          tx,
+          rows.map((i) => i.id),
+        );
+        return {
+          total,
+          items: rows.map((i) => ({
+            ...i,
+            reference: formatIncidentReference({ number: i.number }),
+            description: i.description ?? undefined,
+            systemIds: systemsByIncident.get(i.id) ?? [],
+          })),
+        };
+      },
     });
   }
 
@@ -307,15 +371,17 @@ export class IncidentService {
   ): Promise<Map<string, string[]>> {
     const bySystem = new Map<string, string[]>();
     if (systemIds.length === 0) return bySystem;
-    const rows = await withScopedTransaction(this.db, (tx) =>
-      tx
-        .select({
-          systemId: incidentSystems.systemId,
-          incidentId: incidentSystems.incidentId,
-        })
-        .from(incidentSystems)
-        .where(inArray(incidentSystems.systemId, [...new Set(systemIds)])),
-    );
+    const rows = await withScopedTransaction({
+      db: this.db,
+      run: (tx) =>
+        tx
+          .select({
+            systemId: incidentSystems.systemId,
+            incidentId: incidentSystems.incidentId,
+          })
+          .from(incidentSystems)
+          .where(inArray(incidentSystems.systemId, [...new Set(systemIds)])),
+    });
     for (const r of rows) {
       const list = bySystem.get(r.systemId);
       if (list) list.push(r.incidentId);
@@ -344,42 +410,51 @@ export class IncidentService {
     systemIds: ReadonlyArray<string>,
   ): Promise<string[]> {
     if (systemIds.length === 0) return [];
-    const rows = await withScopedTransaction(this.db, (tx) =>
-      tx
-        .selectDistinct({ id: incidents.id })
-        .from(incidents)
-        .innerJoin(incidentSystems, eq(incidentSystems.incidentId, incidents.id))
-        .where(
-          and(
-            inArray(incidentSystems.systemId, [...new Set(systemIds)]),
-            ne(incidents.status, "resolved"),
+    const rows = await withScopedTransaction({
+      db: this.db,
+      run: (tx) =>
+        tx
+          .selectDistinct({ id: incidents.id })
+          .from(incidents)
+          .innerJoin(
+            incidentSystems,
+            eq(incidentSystems.incidentId, incidents.id),
+          )
+          .where(
+            and(
+              inArray(incidentSystems.systemId, [...new Set(systemIds)]),
+              ne(incidents.status, "resolved"),
+            ),
           ),
-        ),
-    );
+    });
     return rows.map((row) => row.id);
   }
 
   /** When the incident was created (undefined when it does not exist). */
   async getIncidentCreatedAt(id: string): Promise<Date | undefined> {
-    const [row] = await withScopedTransaction(this.db, (tx) =>
-      tx
-        .select({ createdAt: incidents.createdAt })
-        .from(incidents)
-        .where(eq(incidents.id, id))
-        .limit(1),
-    );
+    const [row] = await withScopedTransaction({
+      db: this.db,
+      run: (tx) =>
+        tx
+          .select({ createdAt: incidents.createdAt })
+          .from(incidents)
+          .where(eq(incidents.id, id))
+          .limit(1),
+    });
     return row?.createdAt;
   }
 
   async findExistingIncidentIds(ids: string[]): Promise<string[]> {
     if (ids.length === 0) return [];
 
-    const rows = await withScopedTransaction(this.db, (tx) =>
-      tx
-        .select({ id: incidents.id })
-        .from(incidents)
-        .where(inArray(incidents.id, [...new Set(ids)])),
-    );
+    const rows = await withScopedTransaction({
+      db: this.db,
+      run: (tx) =>
+        tx
+          .select({ id: incidents.id })
+          .from(incidents)
+          .where(inArray(incidents.id, [...new Set(ids)])),
+    });
 
     return rows.map((row) => row.id);
   }
@@ -389,13 +464,15 @@ export class IncidentService {
    * `incident.get` accept a reference in place of the uuid.
    */
   async findIncidentIdByNumber(number: number): Promise<string | undefined> {
-    const [row] = await withScopedTransaction(this.db, (tx) =>
-      tx
-        .select({ id: incidents.id })
-        .from(incidents)
-        .where(eq(incidents.number, number))
-        .limit(1),
-    );
+    const [row] = await withScopedTransaction({
+      db: this.db,
+      run: (tx) =>
+        tx
+          .select({ id: incidents.id })
+          .from(incidents)
+          .where(eq(incidents.number, number))
+          .limit(1),
+    });
     return row?.id;
   }
 
@@ -405,43 +482,46 @@ export class IncidentService {
   async getIncident(id: string): Promise<IncidentDetail | undefined> {
     // Batch the 4 sequential reads (incident -> systems -> updates -> links)
     // behind a single `SET LOCAL search_path`.
-    return withScopedTransaction(this.db, async (tx) => {
-      const [incident] = await tx
-        .select()
-        .from(incidents)
-        .where(eq(incidents.id, id));
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const [incident] = await tx
+          .select()
+          .from(incidents)
+          .where(eq(incidents.id, id));
 
-      if (!incident) return;
+        if (!incident) return;
 
-      const systems = await tx
-        .select({ systemId: incidentSystems.systemId })
-        .from(incidentSystems)
-        .where(eq(incidentSystems.incidentId, id));
+        const systems = await tx
+          .select({ systemId: incidentSystems.systemId })
+          .from(incidentSystems)
+          .where(eq(incidentSystems.incidentId, id));
 
-      const updates = await tx
-        .select()
-        .from(incidentUpdates)
-        .where(eq(incidentUpdates.incidentId, id));
+        const updates = await tx
+          .select()
+          .from(incidentUpdates)
+          .where(eq(incidentUpdates.incidentId, id));
 
-      const links = await tx
-        .select()
-        .from(incidentLinks)
-        .where(eq(incidentLinks.incidentId, id));
+        const links = await tx
+          .select()
+          .from(incidentLinks)
+          .where(eq(incidentLinks.incidentId, id));
 
-      return {
-        ...incident,
-        reference: formatIncidentReference({ number: incident.number }),
-        description: incident.description ?? undefined,
-        systemIds: systems.map((s) => s.systemId),
-        updates: updates.map((u) => ({
-          ...u,
-          statusChange: u.statusChange ?? undefined,
-          editedAt: u.editedAt ?? undefined,
-          editHistory: u.editHistory ?? [],
-          createdBy: u.createdBy ?? undefined,
-        })),
-        links,
-      };
+        return {
+          ...incident,
+          reference: formatIncidentReference({ number: incident.number }),
+          description: incident.description ?? undefined,
+          systemIds: systems.map((s) => s.systemId),
+          updates: updates.map((u) => ({
+            ...u,
+            statusChange: u.statusChange ?? undefined,
+            editedAt: u.editedAt ?? undefined,
+            editHistory: u.editHistory ?? [],
+            createdBy: u.createdBy ?? undefined,
+          })),
+          links,
+        };
+      },
     });
   }
 
@@ -462,38 +542,41 @@ export class IncidentService {
     if (ids.length === 0) return {};
 
     // Batch the incidents read + junction read behind a single `SET LOCAL`.
-    return withScopedTransaction(this.db, async (tx) => {
-      const rows = await tx
-        .select({
-          id: incidents.id,
-          status: incidents.status,
-          severity: incidents.severity,
-        })
-        .from(incidents)
-        .where(inArray(incidents.id, [...ids]));
-      if (rows.length === 0) return {};
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const rows = await tx
+          .select({
+            id: incidents.id,
+            status: incidents.status,
+            severity: incidents.severity,
+          })
+          .from(incidents)
+          .where(inArray(incidents.id, [...ids]));
+        if (rows.length === 0) return {};
 
-      const systemsByIncident = await this.getSystemsByIncident(
-        tx,
-        rows.map((r) => r.id),
-      );
+        const systemsByIncident = await this.getSystemsByIncident(
+          tx,
+          rows.map((r) => r.id),
+        );
 
-      const out: Record<
-        string,
-        {
-          status: IncidentStatus;
-          severity: IncidentSeverity;
-          systemIds: string[];
+        const out: Record<
+          string,
+          {
+            status: IncidentStatus;
+            severity: IncidentSeverity;
+            systemIds: string[];
+          }
+        > = {};
+        for (const row of rows) {
+          out[row.id] = {
+            status: row.status,
+            severity: row.severity,
+            systemIds: systemsByIncident.get(row.id) ?? [],
+          };
         }
-      > = {};
-      for (const row of rows) {
-        out[row.id] = {
-          status: row.status,
-          severity: row.severity,
-          systemIds: systemsByIncident.get(row.id) ?? [],
-        };
-      }
-      return out;
+        return out;
+      },
     });
   }
 
@@ -510,12 +593,14 @@ export class IncidentService {
   ): Promise<Record<string, IncidentUpdate[]>> {
     if (incidentIds.length === 0) return {};
 
-    const rows = await withScopedTransaction(this.db, (tx) =>
-      tx
-        .select()
-        .from(incidentUpdates)
-        .where(inArray(incidentUpdates.incidentId, incidentIds)),
-    );
+    const rows = await withScopedTransaction({
+      db: this.db,
+      run: (tx) =>
+        tx
+          .select()
+          .from(incidentUpdates)
+          .where(inArray(incidentUpdates.incidentId, incidentIds)),
+    });
 
     const out: Record<string, IncidentUpdate[]> = {};
     for (const u of rows) {
@@ -539,38 +624,41 @@ export class IncidentService {
   async getIncidentsForSystem(
     systemId: string,
   ): Promise<IncidentWithSystems[]> {
-    return withScopedTransaction(this.db, async (tx) => {
-      // Get incident IDs for this system
-      const systemIncidents = await tx
-        .select({ incidentId: incidentSystems.incidentId })
-        .from(incidentSystems)
-        .where(eq(incidentSystems.systemId, systemId));
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        // Get incident IDs for this system
+        const systemIncidents = await tx
+          .select({ incidentId: incidentSystems.incidentId })
+          .from(incidentSystems)
+          .where(eq(incidentSystems.systemId, systemId));
 
-      const ids = systemIncidents.map((r) => r.incidentId);
-      if (ids.length === 0) return [];
+        const ids = systemIncidents.map((r) => r.incidentId);
+        if (ids.length === 0) return [];
 
-      // Get only non-resolved incidents
-      const rows = await tx
-        .select()
-        .from(incidents)
-        .where(
-          and(inArray(incidents.id, ids), ne(incidents.status, "resolved")),
+        // Get only non-resolved incidents
+        const rows = await tx
+          .select()
+          .from(incidents)
+          .where(
+            and(inArray(incidents.id, ids), ne(incidents.status, "resolved")),
+          );
+        if (rows.length === 0) return [];
+
+        // Fetch the full system membership for all matched incidents in ONE
+        // set-based query (was a per-row N+1 loop).
+        const systemsByIncident = await this.getSystemsByIncident(
+          tx,
+          rows.map((i) => i.id),
         );
-      if (rows.length === 0) return [];
 
-      // Fetch the full system membership for all matched incidents in ONE
-      // set-based query (was a per-row N+1 loop).
-      const systemsByIncident = await this.getSystemsByIncident(
-        tx,
-        rows.map((i) => i.id),
-      );
-
-      return rows.map((i) => ({
-        ...i,
-        reference: formatIncidentReference({ number: i.number }),
-        description: i.description ?? undefined,
-        systemIds: systemsByIncident.get(i.id) ?? [],
-      }));
+        return rows.map((i) => ({
+          ...i,
+          reference: formatIncidentReference({ number: i.number }),
+          description: i.description ?? undefined,
+          systemIds: systemsByIncident.get(i.id) ?? [],
+        }));
+      },
     });
   }
 
@@ -590,33 +678,36 @@ export class IncidentService {
     Record<string, IncidentWithSystems[]>
   > {
     // Batch the open-incidents read + junction read behind one `SET LOCAL`.
-    return withScopedTransaction(this.db, async (tx) => {
-      const openRows = await tx
-        .select()
-        .from(incidents)
-        .where(ne(incidents.status, "resolved"));
-      if (openRows.length === 0) return {};
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const openRows = await tx
+          .select()
+          .from(incidents)
+          .where(ne(incidents.status, "resolved"));
+        if (openRows.length === 0) return {};
 
-      const systemsByIncident = await this.getSystemsByIncident(
-        tx,
-        openRows.map((i) => i.id),
-      );
+        const systemsByIncident = await this.getSystemsByIncident(
+          tx,
+          openRows.map((i) => i.id),
+        );
 
-      const result: Record<string, IncidentWithSystems[]> = {};
-      for (const i of openRows) {
-        const systemIds = systemsByIncident.get(i.id) ?? [];
-        const incident: IncidentWithSystems = {
-          ...i,
-          reference: formatIncidentReference({ number: i.number }),
-          description: i.description ?? undefined,
-          systemIds,
-        };
-        for (const systemId of systemIds) {
-          (result[systemId] ??= []).push(incident);
+        const result: Record<string, IncidentWithSystems[]> = {};
+        for (const i of openRows) {
+          const systemIds = systemsByIncident.get(i.id) ?? [];
+          const incident: IncidentWithSystems = {
+            ...i,
+            reference: formatIncidentReference({ number: i.number }),
+            description: i.description ?? undefined,
+            systemIds,
+          };
+          for (const systemId of systemIds) {
+            (result[systemId] ??= []).push(incident);
+          }
         }
-      }
 
-      return result;
+        return result;
+      },
     });
   }
 
@@ -676,6 +767,7 @@ export class IncidentService {
     input: CreateIncidentInput,
     userId?: string,
     id: string = generateId(),
+    options?: IncidentWriteOptions,
   ): Promise<IncidentWithSystems> {
 
     // Atomic: the incident row, its system associations, and any initial update
@@ -710,6 +802,8 @@ export class IncidentService {
           createdBy: userId,
         });
       }
+
+      await this.runInTransaction({ tx, incidentId: id, options });
     });
 
     incidentsOpenedCounter.current?.increment();
@@ -721,6 +815,7 @@ export class IncidentService {
    */
   async updateIncident(
     input: UpdateIncidentInput,
+    options?: IncidentWriteOptions,
   ): Promise<IncidentWithSystems | undefined> {
     const [existing] = await this.db
       .select()
@@ -766,6 +861,8 @@ export class IncidentService {
           });
         }
       }
+
+      await this.runInTransaction({ tx, incidentId: input.id, options });
     });
 
     return (await this.getIncident(input.id))!;
@@ -777,6 +874,7 @@ export class IncidentService {
   async addUpdate(
     input: AddIncidentUpdateInput,
     userId?: string,
+    options?: IncidentWriteOptions,
   ): Promise<IncidentUpdate> {
     const id = generateId();
 
@@ -805,6 +903,7 @@ export class IncidentService {
           createdBy: userId,
         })
         .returning();
+      await this.runInTransaction({ tx, incidentId: input.incidentId, options });
       return inserted;
     });
 
@@ -835,6 +934,7 @@ export class IncidentService {
    */
   async editUpdate(
     input: EditIncidentUpdateInput,
+    options?: IncidentWriteOptions,
   ): Promise<IncidentUpdate | undefined> {
     const [existing] = await this.db
       .select()
@@ -924,6 +1024,7 @@ export class IncidentService {
             .where(eq(incidents.id, input.incidentId));
         }
       }
+      await this.runInTransaction({ tx, incidentId: input.incidentId, options });
       return updated;
     });
 
@@ -952,6 +1053,7 @@ export class IncidentService {
   async deleteUpdate(
     id: string,
     incidentId: string,
+    options?: IncidentWriteOptions,
   ): Promise<string | undefined> {
     return this.db.transaction(async (tx) => {
       const [existing] = await tx
@@ -984,6 +1086,7 @@ export class IncidentService {
         }
       }
 
+      await this.runInTransaction({ tx, incidentId, options });
       return existing.incidentId;
     });
   }
@@ -995,6 +1098,7 @@ export class IncidentService {
     id: string,
     message?: string,
     userId?: string,
+    options?: IncidentWriteOptions,
   ): Promise<IncidentWithSystems | undefined> {
     const [existing] = await this.db
       .select()
@@ -1018,6 +1122,8 @@ export class IncidentService {
         statusChange: "resolved",
         createdBy: userId,
       });
+
+      await this.runInTransaction({ tx, incidentId: id, options });
     });
 
     return (await this.getIncident(id))!;
@@ -1026,47 +1132,69 @@ export class IncidentService {
   /**
    * Delete an incident
    */
-  async deleteIncident(id: string): Promise<boolean> {
-    const [existing] = await this.db
-      .select()
-      .from(incidents)
-      .where(eq(incidents.id, id));
-
-    if (!existing) return false;
-
-    // Cascade delete handles junctions and updates
-    await this.db.delete(incidents).where(eq(incidents.id, id));
-    return true;
+  async deleteIncident(
+    id: string,
+    options?: IncidentWriteOptions,
+  ): Promise<boolean> {
+    // Cascade delete handles junctions and updates. The hook receives the
+    // incident as it was just BEFORE the delete (nothing is left afterwards).
+    return this.db.transaction(async (tx) => {
+      const snapshot = await this.readSnapshot({ tx, incidentId: id });
+      if (!snapshot) return false;
+      await tx.delete(incidents).where(eq(incidents.id, id));
+      await options?.inTransaction?.({ tx, incident: snapshot });
+      return true;
+    });
   }
 
   /**
    * Remove all incident associations for a system.
-   * Called when a system is deleted from the catalog.
+   * Called when a system is deleted from the catalog. Returns the ids of the
+   * incidents that lost the system, so the caller announces their change.
    */
-  async removeSystemAssociations(systemId: string): Promise<void> {
-    await this.db
-      .delete(incidentSystems)
-      .where(eq(incidentSystems.systemId, systemId));
+  async removeSystemAssociations(
+    systemId: string,
+    options?: IncidentWriteOptions,
+  ): Promise<string[]> {
+    // ONE transaction: the removal and the hook (run once per affected
+    // incident, with its state after losing the system) commit together.
+    return this.db.transaction(async (tx) => {
+      const removed = await tx
+        .delete(incidentSystems)
+        .where(eq(incidentSystems.systemId, systemId))
+        .returning({ incidentId: incidentSystems.incidentId });
+      const incidentIds = removed.map((row) => row.incidentId);
+      for (const incidentId of incidentIds) {
+        await this.runInTransaction({ tx, incidentId, options });
+      }
+      return incidentIds;
+    });
   }
 
   /**
    * Add a hotlink to an incident.
    */
-  async addLink(input: AddIncidentLinkInput): Promise<IncidentLink> {
+  async addLink(
+    input: AddIncidentLinkInput,
+    options?: IncidentWriteOptions,
+  ): Promise<IncidentLink> {
     const id = generateId();
     // `.returning()` yields the inserted row directly, removing the former
     // standalone re-select (one query instead of two).
-    const [row] = await this.db
-      .insert(incidentLinks)
-      .values({
-        id,
-        incidentId: input.incidentId,
-        label: input.label,
-        url: input.url,
-        visibility: input.visibility ?? "public",
-      })
-      .returning();
-    return row;
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(incidentLinks)
+        .values({
+          id,
+          incidentId: input.incidentId,
+          label: input.label,
+          url: input.url,
+          visibility: input.visibility ?? "public",
+        })
+        .returning();
+      await this.runInTransaction({ tx, incidentId: input.incidentId, options });
+      return row;
+    });
   }
 
   /**
@@ -1077,6 +1205,7 @@ export class IncidentService {
    */
   async updateLink(
     input: UpdateIncidentLinkInput,
+    options?: IncidentWriteOptions,
   ): Promise<IncidentLink | undefined> {
     const [existing] = await this.db
       .select()
@@ -1096,17 +1225,20 @@ export class IncidentService {
       updateData.visibility = input.visibility;
     if (Object.keys(updateData).length === 0) return existing;
 
-    const [row] = await this.db
-      .update(incidentLinks)
-      .set(updateData)
-      .where(
-        and(
-          eq(incidentLinks.id, input.id),
-          eq(incidentLinks.incidentId, input.incidentId),
-        ),
-      )
-      .returning();
-    return row;
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(incidentLinks)
+        .set(updateData)
+        .where(
+          and(
+            eq(incidentLinks.id, input.id),
+            eq(incidentLinks.incidentId, input.incidentId),
+          ),
+        )
+        .returning();
+      await this.runInTransaction({ tx, incidentId: input.incidentId, options });
+      return row;
+    });
   }
 
   /**
@@ -1114,7 +1246,11 @@ export class IncidentService {
    * invalidate the right cache entry, or undefined if the link did not
    * exist.
    */
-  async removeLink(id: string, incidentId: string): Promise<string | undefined> {
+  async removeLink(
+    id: string,
+    incidentId: string,
+    options?: IncidentWriteOptions,
+  ): Promise<string | undefined> {
     // Scope by incidentId: the caller is authorized (idParam) against THIS
     // incident, so a link belonging to a different incident must not be
     // removable by pairing its link id with an incident the caller manages.
@@ -1125,11 +1261,17 @@ export class IncidentService {
         and(eq(incidentLinks.id, id), eq(incidentLinks.incidentId, incidentId)),
       );
     if (!existing) return undefined;
-    await this.db
-      .delete(incidentLinks)
-      .where(
-        and(eq(incidentLinks.id, id), eq(incidentLinks.incidentId, incidentId)),
-      );
+    await this.db.transaction(async (tx) => {
+      await tx
+        .delete(incidentLinks)
+        .where(
+          and(
+            eq(incidentLinks.id, id),
+            eq(incidentLinks.incidentId, incidentId),
+          ),
+        );
+      await this.runInTransaction({ tx, incidentId, options });
+    });
     return existing.incidentId;
   }
 
@@ -1188,10 +1330,12 @@ export class IncidentService {
     incidentId,
     message,
     sourceKey,
+    options,
   }: {
     incidentId: string;
     message: string;
     sourceKey: string;
+    options?: IncidentWriteOptions;
   }): Promise<{ systemIds: string[] } | null> {
     return this.db.transaction(async (tx) => {
       const [incident] = await tx
@@ -1215,6 +1359,7 @@ export class IncidentService {
         .select({ systemId: incidentSystems.systemId })
         .from(incidentSystems)
         .where(eq(incidentSystems.incidentId, incidentId));
+      await this.runInTransaction({ tx, incidentId, options });
       return { systemIds: systems.map((row) => row.systemId) };
     });
   }
@@ -1276,6 +1421,11 @@ export class IncidentService {
     onCreate: (
       create: () => Promise<IncidentWithSystems>,
     ) => Promise<IncidentWithSystems> = (create) => create(),
+    /**
+     * Records the lifecycle event through the CREATE's own transaction. Never
+     * runs for a reused incident (nothing is written).
+     */
+    options?: IncidentWriteOptions,
   ): Promise<{ incident: IncidentWithSystems; reused: boolean }> {
     return this.advisoryLock.withXactLock({
       key: `incident.dedupe-open-for-system:${dedupeSystemId}`,
@@ -1295,7 +1445,7 @@ export class IncidentService {
         // Create through the caller's wrapper (reactive entity write) so the
         // `incident.created` emit is serialized inside the dedup lock.
         const incident = await onCreate(() =>
-          this.createIncident(input, userId, newId),
+          this.createIncident(input, userId, newId, options),
         );
         return { incident, reused: false };
       },

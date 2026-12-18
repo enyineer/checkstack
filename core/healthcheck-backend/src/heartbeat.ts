@@ -220,19 +220,15 @@ export function createHeartbeatReader({
         buckets: input.buckets,
       });
       const environmentId = input.environmentId ?? null;
-      const strips = await scope.wrapManyBatched(systemIds, {
-        keyFor: (systemId) =>
-          heartbeatCacheKey({ systemId, plan, environmentId }),
-        ttlMs: HEARTBEAT_CACHE_TTL_MS,
-        load: async (missIds) => {
+      const strips = await scope.wrapManyBatched({ ids: systemIds, keyFor: (systemId) =>
+          heartbeatCacheKey({ systemId, plan, environmentId }), ttlMs: HEARTBEAT_CACHE_TTL_MS, load: async (missIds) => {
           const rows =
             plan.tier === "raw"
               ? await loadRaw({ systemIds: missIds, plan, environmentId })
               : await loadHourly({ systemIds: missIds, plan, environmentId });
           const folded = foldHeartbeatRows({ systemIds: missIds, plan, rows });
           return missIds.map((id) => folded[id] ?? []);
-        },
-      });
+        } });
       const out: Record<string, HeartbeatBucket[]> = {};
       for (const [index, systemId] of systemIds.entries()) {
         out[systemId] = strips[index] ?? [];
@@ -240,10 +236,10 @@ export function createHeartbeatReader({
       return out;
     },
     invalidateSystem: async (systemId) => {
-      await scope.invalidatePrefix(heartbeatSystemPrefix({ systemId }));
+      await scope.invalidatePrefix({ prefix: heartbeatSystemPrefix({ systemId }) });
     },
     invalidateAll: async () => {
-      await scope.invalidatePrefix(HEARTBEAT_KEY_PREFIX);
+      await scope.invalidatePrefix({ prefix: HEARTBEAT_KEY_PREFIX });
     },
   };
 }

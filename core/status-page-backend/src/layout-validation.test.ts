@@ -12,7 +12,8 @@ import {
   describeLayoutIssues,
   validateLayoutConfigs,
 } from "./layout-validation";
-import { createWidgetTypeRegistry, defineWidgetType } from "./widget-registry";
+import { defineWidgetType } from "@checkstack/status-page-backend-api";
+import { createWidgetTypeRegistry } from "./widget-registry";
 
 const UptimeConfig = z.object({
   systemId: z.string().min(1, "Pick a system"),
@@ -22,8 +23,8 @@ const UptimeConfig = z.object({
 function registry() {
   const r = createWidgetTypeRegistry();
   const meta: PluginMetadata = { pluginId: "statuspage" };
-  r.register(
-    defineWidgetType({
+  r.register({
+    definition: defineWidgetType({
       id: "uptime",
       label: "Uptime",
       description: "Uptime bars",
@@ -34,10 +35,10 @@ function registry() {
       boundResources: () => [],
       resolvePublic: async () => ({}),
     }),
-    meta,
-  );
-  r.register(
-    defineWidgetType({
+    pluginMetadata: meta,
+  });
+  r.register({
+    definition: defineWidgetType({
       id: "incidents",
       label: "Incidents",
       description: "Incidents",
@@ -48,8 +49,8 @@ function registry() {
       boundResources: () => [],
       resolvePublic: async () => ({}),
     }),
-    meta,
-  );
+    pluginMetadata: meta,
+  });
   return r;
 }
 

@@ -443,11 +443,14 @@ export class SloEngine {
       );
 
       const status = await this.computeStatus({ objective });
-      await this.signalService.broadcast(SLO_STATUS_CHANGED, {
-        systemId,
-        objectiveId: objective.id,
-        budgetRemainingPercent: status.errorBudgetRemainingPercent,
-        isBreaching: status.isBreaching,
+      await this.signalService.broadcast({
+        signal: SLO_STATUS_CHANGED,
+        payload: {
+          systemId,
+          objectiveId: objective.id,
+          budgetRemainingPercent: status.errorBudgetRemainingPercent,
+          isBreaching: status.isBreaching,
+        },
       });
     }
   }
@@ -507,11 +510,14 @@ export class SloEngine {
       if (!objective) continue;
 
       const status = await this.computeStatus({ objective });
-      await this.signalService.broadcast(SLO_STATUS_CHANGED, {
-        systemId,
-        objectiveId,
-        budgetRemainingPercent: status.errorBudgetRemainingPercent,
-        isBreaching: status.isBreaching,
+      await this.signalService.broadcast({
+        signal: SLO_STATUS_CHANGED,
+        payload: {
+          systemId,
+          objectiveId,
+          budgetRemainingPercent: status.errorBudgetRemainingPercent,
+          isBreaching: status.isBreaching,
+        },
       });
     }
   }

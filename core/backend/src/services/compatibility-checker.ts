@@ -2,7 +2,10 @@ import path from "node:path";
 import fs from "node:fs";
 import semver from "semver";
 import {
+  findRemoteNameCollisions,
+  hasFrontendPart,
   isFirstPartyPackage,
+  PLUGIN_API_VERSION,
   type InstallPackageMetadata,
 } from "@checkstack/common";
 import type { CompatibilityIssue } from "@checkstack/pluginmanager-common";
@@ -86,11 +89,27 @@ export function checkHostEngines({
   hostVersion,
   requireEngines,
 }: {
-  pkg: { name: string; checkstack?: { engines?: string } };
+  pkg: {
+    name: string;
+    checkstack?: { engines?: string; apiVersion?: number };
+  };
   hostVersion: string;
   requireEngines: boolean;
 }): CompatibilityIssue | undefined {
   if (isFirstPartyPackage({ name: pkg.name })) return undefined;
+  // A plugin built against a NEWER plugin-API generation than this host serves
+  // cannot be expected to work, whatever its `engines` range says.
+  const apiVersion = pkg.checkstack?.apiVersion;
+  if (apiVersion !== undefined && apiVersion > PLUGIN_API_VERSION) {
+    return {
+      pluginName: pkg.name,
+      kind: "platform-version-mismatch",
+      dependency: "checkstack",
+      declared: `apiVersion ${apiVersion}`,
+      actual: `apiVersion ${PLUGIN_API_VERSION}`,
+      message: `Plugin '${pkg.name}' was built for plugin API version ${apiVersion} but this platform (${hostVersion}) serves version ${PLUGIN_API_VERSION}. Upgrade Checkstack or install a version of the plugin built for API version ${PLUGIN_API_VERSION}.`,
+    };
+  }
   const declared = pkg.checkstack?.engines;
   if (declared === undefined) {
     return requireEngines
@@ -130,6 +149,50 @@ export function checkHostEngines({
 }
 
 /**
+ * The derived Module Federation remote name (`@acme/widget-frontend` ->
+ * `acme_widget_frontend`) is not injective, and the host registers remotes with
+ * `force: true`: a second package with the same derived name would silently
+ * replace the first one's frontend. Refuse an incoming frontend whose remote
+ * name equals another incoming or already present package's, naming both.
+ */
+export function checkRemoteNameCollisions({
+  incoming,
+  existing,
+}: {
+  incoming: readonly InstallPackageMetadata[];
+  existing: readonly string[];
+}): CompatibilityIssue[] {
+  const incomingFrontends = incoming
+    .filter((pkg) => hasFrontendPart({ type: pkg.checkstack.type }))
+    .map((pkg) => pkg.name);
+  if (incomingFrontends.length === 0) return [];
+  const incomingAll = new Set(incoming.map((pkg) => pkg.name));
+  const known = [
+    ...new Set([...incomingAll, ...existing.filter((name) => !incomingAll.has(name))]),
+  ];
+  const collisions = findRemoteNameCollisions({ packageNames: known });
+  return collisions
+    .filter((collision) =>
+      collision.packageNames.some((name) => incomingFrontends.includes(name)),
+    )
+    .flatMap((collision) =>
+      collision.packageNames
+        .filter((name) => incomingFrontends.includes(name))
+        .map((name): CompatibilityIssue => {
+          const others = collision.packageNames.filter((other) => other !== name);
+          return {
+            pluginName: name,
+            kind: "remote-name-collision",
+            dependency: collision.remoteName,
+            declared: name,
+            actual: others.join(", "),
+            message: `Plugin '${name}' and '${others.join("', '")}' derive the same frontend remote name '${collision.remoteName}', so one would silently replace the other's frontend. Rename one of the packages.`,
+          };
+        }),
+    );
+}
+
+/**
  * Check that every `@checkstack/*` dep declared by a plugin (and its bundle
  * siblings) is satisfiable from the loaded package set OR from another
  * package in the same install bundle.
@@ -140,9 +203,16 @@ export function checkCompatibility({
   packages,
   loadedVersions,
   hostVersion,
+  installedPackageNames = [],
 }: {
   packages: InstallPackageMetadata[];
   loadedVersions: Map<string, string>;
+  /**
+   * Names of the packages already installed (their remotes are registered with
+   * the host). With the loaded `@checkstack/*` packages they are what an
+   * incoming frontend's Module Federation remote name must not collide with.
+   */
+  installedPackageNames?: readonly string[];
   /**
    * The platform release version. Each package's `checkstack.engines` is
    * checked against it (and is required, unless first-party).
@@ -158,6 +228,13 @@ export function checkCompatibility({
     });
     if (issue) issues.push(issue);
   }
+
+  issues.push(
+    ...checkRemoteNameCollisions({
+      incoming: packages,
+      existing: [...loadedVersions.keys(), ...installedPackageNames],
+    }),
+  );
 
   // Bundle-internal deps: plugins in the same install set satisfy each other.
   const bundleVersions = new Map<string, string>();

@@ -24,7 +24,7 @@ import { NotificationApi } from "@checkstack/notification-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { filterIdsByReadScope, type InferClient } from "@checkstack/common";
 import type { CatalogCache } from "./cache";
-import type { EntityHandle } from "@checkstack/automation-backend";
+import type { EntityHandle } from "@checkstack/automation-backend-api";
 import type {
   CatalogGroupState,
   CatalogSystemState,
@@ -87,7 +87,7 @@ const rethrowAsRpcError = (error: unknown): never => {
     throw new ORPCError("CONFLICT", { message: error.message });
   }
   if (error instanceof CatalogNotFoundError) {
-    throw notFound(error.entity);
+    throw notFound({ what: error.entity });
   }
   throw error;
 };
@@ -149,7 +149,6 @@ export const createCatalogRouter = ({
       getSystemEntity,
       getGroupEntity,
     });
-  const { broadcastChanged } = writes;
 
 
   // Implement each contract method
@@ -231,7 +230,7 @@ export const createCatalogRouter = ({
       entityService.getSystem(systemId),
     );
     if (!system) {
-      throw notFound("System", { id: systemId });
+      throw notFound({ what: "System", id: systemId });
     }
   };
 
@@ -298,18 +297,18 @@ export const createCatalogRouter = ({
     },
   );
 
-  const createSystem = os.createSystem.handler(async ({ input }) => {
+  const createSystem = os.createSystem.handler(async ({ input, context }) => {
     // Destructure out `teamId` - it is consumed exclusively by the
     // autoAuthMiddleware's create-mode pre/post hooks (ownership grant) and
     // must NOT reach the service layer or the DB insert (the `systems` table
     // has no `teamId` column).
     const { teamId: _teamId, ...systemInput } = input;
     return writes
-      .createSystem({ data: systemInput })
+      .createSystem({ data: systemInput, emitHook: context.emitHook })
       .catch(rethrowAsRpcError);
   });
 
-  const updateSystem = os.updateSystem.handler(async ({ input }) => {
+  const updateSystem = os.updateSystem.handler(async ({ input, context }) => {
     // Partial update: `undefined` leaves a field unchanged, `null` clears it
     // (description -> NULL, metadata -> the empty `{}` the column defaults to).
     const cleanData: Partial<{
@@ -331,25 +330,31 @@ export const createCatalogRouter = ({
     });
     if (metadata !== undefined) cleanData.metadata = metadata;
     return writes
-      .updateSystem({ id: input.id, data: cleanData })
+      .updateSystem({
+        id: input.id,
+        data: cleanData,
+        emitHook: context.emitHook,
+      })
       .catch(rethrowAsRpcError);
   });
 
-  const deleteSystem = os.deleteSystem.handler(async ({ input }) => {
-    await writes.deleteSystem({ id: input.id });
+  const deleteSystem = os.deleteSystem.handler(async ({ input, context }) => {
+    await writes.deleteSystem({ id: input.id, emitHook: context.emitHook });
     return { success: true };
   });
 
-  const createGroup = os.createGroup.handler(async ({ input }) =>
+  const createGroup = os.createGroup.handler(async ({ input, context }) =>
     writes.createGroup({
       data: { name: input.name, metadata: input.metadata },
+      emitHook: context.emitHook,
     }),
   );
 
-  const updateGroup = os.updateGroup.handler(async ({ input }) =>
+  const updateGroup = os.updateGroup.handler(async ({ input, context }) =>
     writes
       .updateGroup({
         id: input.id,
+        emitHook: context.emitHook,
         // `null` clears the metadata, `undefined` leaves it unchanged.
         data: {
           ...input.data,
@@ -362,18 +367,15 @@ export const createCatalogRouter = ({
       .catch(rethrowAsRpcError),
   );
 
-  const deleteGroup = os.deleteGroup.handler(async ({ input }) => {
-    await writes.deleteGroup({ id: input.id });
+  const deleteGroup = os.deleteGroup.handler(async ({ input, context }) => {
+    await writes.deleteGroup({ id: input.id, emitHook: context.emitHook });
     return { success: true };
   });
 
-  const reorderGroups = os.reorderGroups.handler(async ({ input }) => {
-    await entityService.reorderGroups(input.orderedIds);
-    await cache.invalidateTopology();
-    await broadcastChanged({
-      entity: "group",
-      action: "updated",
-      id: input.orderedIds[0] ?? "",
+  const reorderGroups = os.reorderGroups.handler(async ({ input, context }) => {
+    await writes.reorderGroups({
+      orderedIds: input.orderedIds,
+      emitHook: context.emitHook,
     });
     return { success: true };
   });
@@ -389,16 +391,19 @@ export const createCatalogRouter = ({
           groupId: input.groupId,
         }))
       ) {
-        throw notFound("Group");
+        throw notFound({ what: "Group" });
       }
-      await writes.addSystemToGroup(input);
+      await writes.addSystemToGroup({ ...input, emitHook: context.emitHook });
       return { success: true };
     },
   );
 
   const removeSystemFromGroup = os.removeSystemFromGroup.handler(
-    async ({ input }) => {
-      await writes.removeSystemFromGroup(input);
+    async ({ input, context }) => {
+      await writes.removeSystemFromGroup({
+        ...input,
+        emitHook: context.emitHook,
+      });
       return { success: true };
     },
   );
@@ -534,7 +539,7 @@ export const createCatalogRouter = ({
       url: input.url,
     });
     if (!updated) {
-      throw notFound("Link");
+      throw notFound({ what: "Link" });
     }
     await cache.invalidateLinks(input.systemId);
     return updated;
@@ -597,14 +602,17 @@ export const createCatalogRouter = ({
     },
   );
 
-  const createEnvironment = os.createEnvironment.handler(async ({ input }) => {
+  const createEnvironment = os.createEnvironment.handler(async ({ input, context }) => {
     // Strip `teamId` - consumed by the create-mode middleware (ownership grant),
     // never reaches the service layer (the `environments` table has no teamId).
     const { teamId: _teamId, ...environmentInput } = input;
-    return writes.createEnvironment({ data: environmentInput });
+    return writes.createEnvironment({
+      data: environmentInput,
+      emitHook: context.emitHook,
+    });
   });
 
-  const updateEnvironment = os.updateEnvironment.handler(async ({ input }) => {
+  const updateEnvironment = os.updateEnvironment.handler(async ({ input, context }) => {
     // Partial update: `undefined` leaves a field unchanged, `null` clears it
     // (description -> NULL, metadata -> the empty `{}` the column defaults to).
     const cleanData: Partial<{
@@ -624,7 +632,11 @@ export const createCatalogRouter = ({
     });
     if (metadata !== undefined) cleanData.metadata = metadata;
     return writes
-      .updateEnvironment({ id: input.environmentId, data: cleanData })
+      .updateEnvironment({
+        id: input.environmentId,
+        data: cleanData,
+        emitHook: context.emitHook,
+      })
       .catch(rethrowAsRpcError);
   });
 
@@ -643,29 +655,24 @@ export const createCatalogRouter = ({
   // the default flag is an org preference, not part of an environment's
   // declarative definition, so it can be set on a GitOps-managed environment.
   const setDefaultEnvironment = os.setDefaultEnvironment.handler(
-    async ({ input }) => {
-      const result = await entityService.setDefaultEnvironment({
+    async ({ input, context }) => {
+      const result = await writes.setDefaultEnvironment({
         environmentId: input.environmentId,
+        emitHook: context.emitHook,
       });
       if (!result.found) {
-        throw notFound("Environment");
+        throw notFound({ what: "Environment" });
       }
-      await broadcastChanged({
-        entity: "environment",
-        action: "updated",
-        ...(result.defaultEnvironmentId
-          ? { id: result.defaultEnvironmentId }
-          : {}),
-      });
       return { defaultEnvironmentId: result.defaultEnvironmentId };
     },
   );
 
   const setSystemEnvironments = os.setSystemEnvironments.handler(
-    async ({ input }) => {
+    async ({ input, context }) => {
       await writes.setSystemEnvironments({
         systemId: input.systemId,
         environmentIds: input.environmentIds,
+        emitHook: context.emitHook,
       });
       return { success: true };
     },

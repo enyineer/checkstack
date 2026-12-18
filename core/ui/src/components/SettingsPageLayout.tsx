@@ -20,12 +20,12 @@ export interface SettingsPageLayoutProps {
   /** The page's ONE filled primary action (plus secondary outline buttons). */
   actions?: React.ReactNode;
   /**
-   * Set while the page shows an `EmptyState` whose call to action is the same
-   * as the header's primary action (an empty list). The header actions are then
-   * not rendered, so "Create x" appears ONCE; they return as soon as the list
-   * has a row. Pass `list.length === 0` (and not loading / not errored).
+   * The page's "Create x" call to action (structural, see `PageLayout`). It
+   * renders in the header after `actions`, and is hidden while an `EmptyState`
+   * with `ownsCreateAction` is mounted anywhere below, so the create control
+   * is offered ONCE. It returns as soon as the list has a row.
    */
-  emptyStateOwnsActions?: boolean;
+  createAction?: React.ReactNode;
   loading?: boolean;
   allowed?: boolean;
   children: React.ReactNode;
@@ -42,7 +42,7 @@ export function SettingsPageLayout({
   title,
   description,
   actions,
-  emptyStateOwnsActions = false,
+  createAction,
   loading,
   allowed,
   children,
@@ -51,11 +51,16 @@ export function SettingsPageLayout({
   const navigate = useNavigate();
   const activeSectionId =
     view?.activeSectionId ?? view?.sections[0]?.id ?? "";
-  const showTabs =
-    view !== undefined && view.layout === "tabs" && view.sections.length > 1;
-  // A sub-route (e.g. the install wizard under Plugins) is its own page: its
-  // title and description win, so it does not read as its parent.
+  // A sub-route (e.g. the install wizard under Plugins, the role editor under
+  // Teams and access) is its own page: its title and description win, so it
+  // does not read as its parent, and the parent's section tabs do not render
+  // (they would keep highlighting a section the page is not in).
   const subRoute = view?.subRoute === true;
+  const showTabs =
+    view !== undefined &&
+    view.layout === "tabs" &&
+    view.sections.length > 1 &&
+    !subRoute;
   const pageTitle = subRoute
     ? (title ?? view.title)
     : (view?.title ?? title ?? "Settings");
@@ -64,7 +69,8 @@ export function SettingsPageLayout({
     <PageLayout
       title={pageTitle}
       subtitle={subtitle}
-      actions={emptyStateOwnsActions ? undefined : actions}
+      actions={actions}
+      createAction={createAction}
       loading={loading}
       allowed={allowed}
       maxWidth="full"

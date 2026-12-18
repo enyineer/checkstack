@@ -1,5 +1,6 @@
+import { createExternalFetch } from "@checkstack/backend-api/host";
 import { describe, expect, it } from "bun:test";
-import { createExternalFetch } from "@checkstack/backend-api";
+
 import { runDailyReport, type SendFetch } from "./report-job";
 import { createHarness, TEST_NOW } from "./testing/harness";
 

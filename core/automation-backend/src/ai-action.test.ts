@@ -6,7 +6,7 @@ import {
   type Logger,
   type RpcClient,
 } from "@checkstack/backend-api";
-import { aiAgentRunnerRef, type AgentTaskInput } from "@checkstack/ai-backend";
+import { aiAgentRunnerRef, type AgentTaskInput } from "@checkstack/ai-backend-api";
 import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 import {
   aiAnalyzeAction,

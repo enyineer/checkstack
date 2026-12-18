@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { lucideIconSchema, ResourceIdSchema } from "@checkstack/common";
+import { pluginIconSchema, ResourceIdSchema } from "@checkstack/common";
 import { JsonObjectSchema } from "./kind";
 
 /**
@@ -74,6 +74,7 @@ export const ProblemEventTypeSchema = z.enum([
   "unmuted",
   "linked",
   "unlinked",
+  "responder",
 ]);
 export type ProblemEventType = z.infer<typeof ProblemEventTypeSchema>;
 
@@ -89,7 +90,7 @@ export const ProblemSummarySchema = z.object({
   id: z.string(),
   kindId: z.string(),
   kindLabel: z.string(),
-  icon: lucideIconSchema,
+  icon: pluginIconSchema,
   title: z.string(),
   summary: z.string().nullable(),
   severity: ProblemSeveritySchema,
@@ -120,6 +121,10 @@ export const ProblemSummarySchema = z.object({
   flapStartedAt: z.date().nullable(),
   /** 1 for the first problem of this key, 2 for the next one, ... */
   occurrence: z.number().int(),
+  /** The person who is handling it (set by a person or a plugin such as on-call), or null. */
+  responderUserId: z.string().nullable().optional(),
+  /** Display name of the responder, resolved at read time. */
+  responderName: z.string().nullable().optional(),
   /** The permalink page path. */
   href: z.string(),
 });
@@ -159,7 +164,7 @@ export const ProblemKindInfoSchema = z.object({
   ownerPluginId: z.string(),
   label: z.string(),
   description: z.string(),
-  icon: lucideIconSchema,
+  icon: pluginIconSchema,
   recoveryDefaultMs: z.number().int(),
   clear: z.enum(["edge", "quiet"]),
 });
@@ -264,3 +269,21 @@ export const ProblemCountsSchema = z.object({
   total: z.number().int(),
 });
 export type ProblemCounts = z.infer<typeof ProblemCountsSchema>;
+
+/** Input of `setProblemResponder`. */
+export const SetProblemResponderInputSchema = z.object({
+  id: ResourceIdSchema.describe("The problem id."),
+  userId: ResourceIdSchema.nullable().describe("The user who handles the problem, or null to clear it."),
+  onlyIfUnset: z
+    .boolean()
+    .optional()
+    .describe("Only set the responder when the problem has none (never overwrites a person's choice)."),
+});
+export type SetProblemResponderInput = z.infer<typeof SetProblemResponderInputSchema>;
+
+export const SetProblemResponderOutputSchema = z.object({
+  /** `unchanged`: the responder was already that user, or `onlyIfUnset` found one. */
+  status: z.enum(["set", "cleared", "unchanged"]),
+  responderUserId: z.string().nullable(),
+});
+export type SetProblemResponderOutput = z.infer<typeof SetProblemResponderOutputSchema>;

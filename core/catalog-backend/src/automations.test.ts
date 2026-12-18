@@ -9,7 +9,8 @@
  * failure path.
  */
 import { describe, expect, it, mock } from "bun:test";
-import { toJsonSchema } from "@checkstack/backend-api";
+import { coreHooks, toJsonSchema } from "@checkstack/backend-api";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
@@ -57,7 +58,7 @@ describe("catalog triggers", () => {
     const payload = { systemId: "sys-1", systemName: "API" };
     const parsed = systemCreatedTrigger.payloadSchema.safeParse(payload);
     expect(parsed.success).toBe(true);
-    expect(systemCreatedTrigger.contextKey?.(payload)).toBe("sys-1");
+    expect(systemCreatedTrigger.contextKey?.({ payload: payload })).toBe("sys-1");
     // Entity-driven: fired by the `catalog-system` entity's changes (its
     // `when`), so a trigger spec carries no hook or setup of its own.
     expect(systemCreatedTrigger.id).toBe("created");
@@ -102,7 +103,7 @@ describe("catalog triggers", () => {
 
 describe("systemRecordArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = systemRecordArtifactType.schema.safeParse({
+    const ok = systemRecordArtifactType.schema.safeValidate({
       systemId: "sys-1",
       systemName: "API",
       metadata: { tier: "gold" },
@@ -111,7 +112,7 @@ describe("systemRecordArtifactType", () => {
   });
 
   it("rejects when metadata is missing", () => {
-    const bad = systemRecordArtifactType.schema.safeParse({
+    const bad = systemRecordArtifactType.schema.safeValidate({
       systemId: "sys-1",
       systemName: "API",
     });
@@ -138,6 +139,10 @@ interface ActionFixture {
   updateSystemMock: ReturnType<typeof mock>;
   getSystemMock: ReturnType<typeof mock>;
   invalidateTopologyMock: ReturnType<typeof mock>;
+  /** The transaction handle `inTransaction` hands to the action. */
+  tx: { name: string };
+  /** The tx each `updateSystem` ran in (undefined outside a transaction). */
+  updateTx: unknown[];
 }
 
 function makeFixture(args: {
@@ -151,8 +156,12 @@ function makeFixture(args: {
 }): ActionFixture {
   let row = args.initialRow ? { ...args.initialRow } : undefined;
   const getSystemMock = mock(async (_id: string) => row);
+  const tx = { name: "tx" };
+  let activeTx: { name: string } | undefined;
+  const updateTx: unknown[] = [];
   const updateSystemMock = mock(
     async (id: string, data: { metadata?: Record<string, unknown> }) => {
+      updateTx.push(activeTx);
       if (args.updateResult) return args.updateResult.value;
       if (row) {
         row = { ...row, metadata: data.metadata ?? row.metadata };
@@ -164,6 +173,18 @@ function makeFixture(args: {
   const service = {
     getSystem: getSystemMock,
     updateSystem: updateSystemMock,
+    inTransaction: async ({
+      run,
+    }: {
+      run: (a: { tx: unknown; store: unknown }) => Promise<unknown>;
+    }) => {
+      activeTx = tx;
+      try {
+        return await run({ tx, store: service });
+      } finally {
+        activeTx = undefined;
+      }
+    },
   } as unknown as EntityService;
 
   const invalidateTopologyMock = mock(async () => {});
@@ -201,6 +222,8 @@ function makeFixture(args: {
     updateSystemMock,
     getSystemMock,
     invalidateTopologyMock,
+    tx,
+    updateTx,
   };
 }
 
@@ -268,6 +291,52 @@ describe("catalog.system.update_metadata", () => {
         owner: "platform",
       },
     });
+  });
+
+  it("announces core.resource.updated (metadata) after the write, and nothing when it fails", async () => {
+    const emitHook = mock(() => Promise.resolve());
+    const fx = makeFixture({
+      initialRow: { id: "sys-1", name: "API", metadata: {} },
+    });
+    const [action] = createCatalogActions({
+      entityService: fx.service,
+      cache: fx.cache,
+      getSystemEntity: fx.getSystemEntity,
+      emitHook: emitHook as never,
+    });
+    await action!.execute({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { systemId: "sys-1", strategy: "merge", metadata: { a: 1 } } as never,
+    });
+    expect(emitHook).toHaveBeenCalledTimes(1);
+    // Recorded through the SAME transaction the write ran in.
+    expect(emitHook).toHaveBeenCalledWith({
+      hook: coreHooks.resourceUpdated,
+      payload: {
+        resourceType: catalogResourceTypes.system,
+        ids: ["sys-1"],
+        changedFields: ["metadata"],
+      },
+      tx: fx.tx,
+    });
+    expect(fx.updateTx).toEqual([fx.tx]);
+
+    const missing = makeFixture({ initialRow: undefined });
+    const emitMissing = mock(() => Promise.resolve());
+    const [failing] = createCatalogActions({
+      entityService: missing.service,
+      cache: missing.cache,
+      getSystemEntity: missing.getSystemEntity,
+      emitHook: emitMissing as never,
+    });
+    const failed = await failing!.execute({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { systemId: "nope", strategy: "merge", metadata: { a: 1 } } as never,
+    });
+    expect(failed.success).toBe(false);
+    expect(emitMissing).not.toHaveBeenCalled();
   });
 
   // Fix 3 (security): the action resolves config (including `metadata` values)

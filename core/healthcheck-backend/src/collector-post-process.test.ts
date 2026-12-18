@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { RegisteredCollector } from "@checkstack/backend-api";
+import type { RegisteredCollector } from "@checkstack/healthcheck-backend-api";
 import { defineCollectorResult } from "@checkstack/common";
 import { healthResultJSONPath, healthResultNumber } from "@checkstack/healthcheck-common";
 import { z } from "zod";

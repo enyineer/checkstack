@@ -1,8 +1,6 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
-import {
-  CHECKSTACK_API_VERSION,
-  type ReconcileContext,
-} from "@checkstack/gitops-common";
+import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
+import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import { CreateSatelliteSchema, type SatelliteWithStatus } from "@checkstack/satellite-common";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import {

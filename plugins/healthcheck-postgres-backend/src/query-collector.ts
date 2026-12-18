@@ -1,8 +1,11 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
-  z,
   configString,
+  MAX_COMMAND_CHARS,
+} from "@checkstack/backend-api";
+import {
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -12,10 +15,9 @@ import {
   aggregatedAverage,
   aggregatedRate,
   type InferAggregatedResult,
-  MAX_COMMAND_CHARS,
   quoteInstanceValue,
   firstScriptLine,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultBoolean,
@@ -238,17 +240,15 @@ export class QueryCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: QueryAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<QueryResult>,
+    { existing, run }: { existing: QueryAggregatedResult | undefined; run: HealthCheckRunForAggregation<QueryResult> },
   ): QueryAggregatedResult {
     const metadata = run.metadata;
 
     return {
       avgExecutionTimeMs: mergeAverage(
-        existing?.avgExecutionTimeMs,
-        metadata?.executionTimeMs,
+        { existing: existing?.avgExecutionTimeMs, value: metadata?.executionTimeMs },
       ),
-      successRate: mergeRate(existing?.successRate, metadata?.success),
+      successRate: mergeRate({ existing: existing?.successRate, success: metadata?.success }),
     };
   }
 }

@@ -154,8 +154,8 @@ describe("SnmpCollector", () => {
         },
       ];
 
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({ existing: undefined, run: runs[0] });
+      aggregated = collector.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.avgValue.avg).toBe(20);
       expect(aggregated.avgResponseTime.avg).toBe(30);

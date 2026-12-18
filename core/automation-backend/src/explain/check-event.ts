@@ -9,7 +9,7 @@ import type {
 import { buildInitialScope } from "../dispatch/scope";
 import { resolveRunSubject } from "../dispatch/run-subject";
 import { deriveTriggerId } from "../dispatch/trigger-subscriber";
-import type { RegisteredTrigger } from "../action-types";
+import type { RegisteredTrigger } from "@checkstack/automation-backend-api";
 import { explainFilter } from "./explain-filter";
 import {
   describeHealthSource,
@@ -49,12 +49,16 @@ export interface CheckEventArgs {
  * (`for`) and window gates depend on history, so they are named but not
  * evaluated.
  */
-export function checkEvent(args: CheckEventArgs): EventCheckResult {
+export async function checkEvent(
+  args: CheckEventArgs,
+): Promise<EventCheckResult> {
   const triggers = args.definition.triggers.filter(
     (t) => args.triggerId === undefined || (t.id ?? deriveTriggerId(t)) === args.triggerId,
   );
 
-  const results = triggers.map((trigger) => checkTrigger({ trigger, args }));
+  const results = await Promise.all(
+    triggers.map((trigger) => checkTrigger({ trigger, args })),
+  );
   const conditions = checkConditions({ args, triggers });
   const anyMatched = results.some((r) => r.matched);
   const conditionsHold = conditions.every((c) => c.tone !== "error");
@@ -108,13 +112,13 @@ function scopeFor({
   };
 }
 
-function checkTrigger({
+async function checkTrigger({
   trigger,
   args,
 }: {
   trigger: Trigger;
   args: CheckEventArgs;
-}): EventCheckResult["triggers"][number] {
+}): Promise<EventCheckResult["triggers"][number]> {
   const triggerId = trigger.id ?? deriveTriggerId(trigger);
   const items: ExplanationItem[] = [];
   const registered = args.getTrigger(trigger.event);
@@ -129,7 +133,10 @@ function checkTrigger({
     let pass = false;
     let error: string | undefined;
     try {
-      pass = registered.evaluateConfig(args.payload, trigger.config);
+      pass = await registered.evaluateConfig({
+        payload: args.payload,
+        config: trigger.config,
+      });
     } catch (error_) {
       error = extractErrorMessage(error_);
     }

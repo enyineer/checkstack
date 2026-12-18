@@ -1,9 +1,12 @@
-import type {
-  PluginInstallerRegistry,
-  PluginSource,
-  FetchedTarball,
-  NpmPluginSource,
-} from "@checkstack/backend-api";
+import {
+  npmPluginSourceSchema,
+  type PluginSource,
+  type NpmPluginSource,
+} from "@checkstack/common";
+import {
+  type PluginInstallerRegistry,
+  type FetchedTarball,
+} from "@checkstack/backend-api/host";
 
 /**
  * Given a `PluginSource`, fetch the primary tarball and recursively resolve
@@ -53,6 +56,7 @@ export async function resolveBundle({
           `source with a --bundle-mode tarball, or remove 'checkstack.bundle'.`,
       );
     }
+    const npmSource = npmPluginSourceSchema.parse(source);
     for (const siblingName of declared) {
       const siblingSource: NpmPluginSource = {
         type: "npm",
@@ -60,7 +64,7 @@ export async function resolveBundle({
         // Pin sibling version to primary's exact version — bundles are
         // released atomically and identical-versioned by convention.
         version: primary.packageJson.version,
-        registry: source.registry,
+        registry: npmSource.registry,
       };
       const fetched = await installerRegistry.fetchTarball(siblingSource);
       if (fetched.bundle) {

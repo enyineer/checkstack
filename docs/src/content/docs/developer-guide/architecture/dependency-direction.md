@@ -13,6 +13,9 @@ Dependencies in the monorepo flow one way only: from the specific to the general
 | Platform | `auth`, `automation`, `ai`, `integration`, `command`, `status-page`, `triage`, `satellite`, `notification`, `gitops`, `secrets`, `script-packages`, `telemetry`, `usage-reporting`, `problems`, `embed`, and the shell and infrastructure plugins `about`, `api-docs`, `cache`, `navigation`, `pluginmanager`, `queue`, `settings`, `signal`, `theme`, `tips`, `test-utils` | Platform, foundation |
 | Domain | `catalog`, `healthcheck`, `incident`, `maintenance`, `slo`, `anomaly`, `dependency`, `logstream`, `metricstream`, `tracestream`, `announcement`, `dashboards`, `dashboard`, `k8s-events`, and every package under `plugins/` | Domain, platform, foundation |
 
+> [!NOTE]
+> There is no exception list. When a platform package must react to a domain resource being deleted, it subscribes to the generic `core.resource.deleted` hook from `@checkstack/backend-api` (see [Resource deletion](#resource-deletion)); it never imports a catalog package.
+
 `dashboards` is a domain feature: per-system dashboards, system pickers and the system hub tab bind it to catalog. The widget extension points it owns are filled by peer domain plugins, which is a same-layer dependency.
 
 Every `core/<name>-(common|backend|frontend)` plugin is in exactly one list; the check fails on an unclassified one, so a new core plugin must pick its layer. Tests count too: a platform package's tests use a local fixture plugin (for example `core/tips-frontend/src/testing/`), never a real domain package.
@@ -35,9 +38,28 @@ For backends it is the owning plugin's `*-backend-api` package (`checkstack.type
 
 | Package | Exports | Imported by |
 | --- | --- | --- |
-| `@checkstack/catalog-backend-api` | `systemHubExtensionPoint`, `systemHubChangeHook`, `SystemHubContributor` and the other system hub types, `situationRelay`, `withSystemSituationRelay`, `catalogHooks`, `CATALOG_SYSTEM_ENTITY_KIND`, `CATALOG_GROUP_ENTITY_KIND` | `healthcheck`, `slo`, `anomaly`, `dependency`, `incident`, `maintenance`, `logstream`, `metricstream`, `tracestream`, `dashboards` |
-| `@checkstack/healthcheck-backend-api` | `healthCheckHooks`, `HEALTH_ENTITY_KIND`, `classifyHealthChange`, `HealthChangeClassification`, the health entity id helpers | `slo`, `anomaly`, `dependency` |
+| `@checkstack/catalog-backend-api` | `systemHubExtensionPoint`, `systemHubChangeHook`, `SystemHubContributor` and the other system hub types, `situationRelay`, `withSystemSituationRelay`, `CATALOG_SYSTEM_ENTITY_KIND`, `CATALOG_GROUP_ENTITY_KIND` | `healthcheck`, `slo`, `anomaly`, `dependency`, `incident`, `maintenance`, `logstream`, `metricstream`, `tracestream`, `dashboards` |
+| `@checkstack/healthcheck-backend-api` | `healthCheckStrategyExtensionPoint`, `healthCheckCollectorExtensionPoint`, `HealthCheckStrategy`, `HealthCheckStrategyBase`, the collector contract, `healthcheckServices`, `healthCheckHooks`, `HEALTH_ENTITY_KIND`, `classifyHealthChange`, the health entity id helpers | `slo`, `anomaly`, `dependency`, `satellite`, `logstream`, `metricstream`, `tracestream`, `collector-hardware` and every health-check strategy plugin |
 | `@checkstack/dashboards-backend-api` | `dashboardBlockExtensionPoint`, the block types, `DashboardSnapshotReader`, `DashboardWidgetSnapshotReader` and their read args and results | `healthcheck`, `slo`, `metricstream`, `logstream`, `tracestream`, `maintenance`, `announcement` |
+| `@checkstack/ai-backend-api` | `aiToolExtensionPoint`, the skill, guidance, script-context and system-scope extension points, `ToolValidationError`, `RegisteredAiTool`, `aiHooks` | most plugins that project read procedures as AI tools |
+| `@checkstack/satellite-backend-api` | `satelliteCapabilityExtensionPoint`, `satelliteCheckBridgeExtensionPoint`, `SatelliteCapabilityHandler`, `SatelliteCapabilityRegistry`, `AdvertisedCapability`, `SatelliteCheckBridge`, `SatelliteCheckBridgeRegistry` | `healthcheck`, `logstream`, `metricstream`, `tracestream`, `telemetry` |
+| `@checkstack/auth-backend-api` | the sign-in strategy and link-code channel extension points and the helpers a strategy plugin needs | `notification`, `triage` and the auth strategy plugins |
+| `@checkstack/automation-backend-api` | the trigger, action, artifact-type, filter, template, outcome and target-dimension extension points, the `define*` helpers, `automationPrimitiveIds`, `automationHooks` | every domain plugin that contributes automation primitives |
+| `@checkstack/command-backend-api` | `searchProviderExtensionPoint`, the command and settings contribution types | nearly every plugin with a settings page or searchable entities |
+| `@checkstack/embed-backend-api` | the widget and entity-link extension points and their definition types | `catalog`, `healthcheck`, `incident`, `maintenance`, `slo`, `problems`, `anomaly`, `dashboards`, `backstage` |
+| `@checkstack/gitops-backend-api` | `entityKindExtensionPoint`, `gitopsProviderTypeExtensionPoint`, the kind and provider-type definition types, `gitopsHooks` | every plugin that contributes GitOps kinds, and the provider-type plugins |
+| `@checkstack/notification-backend-api` | the strategy (channel) extension point, the audience, follow, resource-access and acknowledge extension points, the delivery hooks, markdown and render helpers | every plugin that notifies, and the channel plugins |
+| `@checkstack/oncall-backend-api` | `scheduleProviderExtensionPoint` and `pagingSyncProviderExtensionPoint` | the on-call provider plugins |
+| `@checkstack/outbound-proxy-backend-api` | `outboundNetworkRef`, `pinnedArtifactExtensionPoint` | `voice`, `updates`, `usage-reporting`, `speech-openai-compatible` |
+| `@checkstack/problems-backend-api` | `problemKindExtensionPoint`, `problemLinkTypeExtensionPoint`, `problemMuteSourceExtensionPoint`, `defineProblemKind`, `deferProblemKind` | every plugin that reports problems |
+| `@checkstack/secrets-backend-api` | the secret backend and secret reference extension points | `automation`, `gitops`, `healthcheck`, `integration`, `telemetry` and the secret backend plugins |
+| `@checkstack/status-page-backend-api` | `statusWidgetTypeExtensionPoint` and its definition types, the status page hooks | `healthcheck`, `incident`, `maintenance`, `announcement`, `catalog` |
+| `@checkstack/storage-backend-api` | `storageServiceRef`, the storage adapter extension point, the namespace and object types | `script-packages`, `voice` and the storage adapter plugins |
+| `@checkstack/telemetry-backend-api` | the source-type, sink and deriveTap extension points, the telemetry hooks | `logstream`, `metricstream`, `tracestream`, `k8s-events` |
+| `@checkstack/tips-backend-api` | `tourChapterExtensionPoint` | every plugin that contributes a tour chapter |
+| `@checkstack/triage-backend-api` | the issue-source, scope, system-directory, responder, task, timeline, wall-view and coverage-gap extension points, the change notifier and gate helpers | every plugin that contributes to triage |
+| `@checkstack/usage-reporting-backend-api` | `usageMetricsExtensionPoint` | `ai`, `auth`, `automation`, `catalog`, `dashboards`, `healthcheck`, `incident`, `status-page` |
+| `@checkstack/voice-backend-api` | the voice provider, speech library, TTS and speech-to-text engine, flow-node and call-conversation extension points, the audio helpers | `ai` and the `speech-*` engine plugins |
 
 ```ts
 // anomaly-backend: contributes to two other domain plugins, imports neither backend
@@ -56,7 +78,7 @@ The platform defines the contract (an extension point, a registry or a slot, plu
 ```ts
 // platform-backend: define the point and a buffered registry
 export const fooExtensionPoint =
-  createExtensionPoint<FooRegistry>("platform.foo");
+  createExtensionPoint<FooRegistry>({ id: "platform.foo" });
 
 // domain-backend: import the PLATFORM and contribute
 env.getExtensionPoint(fooExtensionPoint).registerFoo(impl);
@@ -77,6 +99,8 @@ Contracts introduced by removing platform to domain imports:
 ## The guard
 
 `bun run check:dependency-direction` reads every `package.json` under `core/` and `plugins/` and fails when a platform package lists a domain package in `dependencies`, `devDependencies` or `peerDependencies`, when a domain `*-frontend` lists another domain `*-frontend`, when a domain `*-backend` lists another domain `*-backend`, or when a `*-backend-api` contract package lists any `*-backend` or `*-frontend`. The two lists live in `core/scripts/src/doctor/dependency-direction.logic.ts`, the one implementation shared by the guard, the ESLint rules and `doctor`. The check runs in the PR workflow next to the other architecture guards.
+
+The package graph is not the whole story: the foundation package `@checkstack/backend-api` has a privileged entry point, `@checkstack/backend-api/host` (host wiring and the `hostServices`). Only platform packages and the host import it; `scripts/backend-api-surface.test.ts` scans the sources and fails when a domain package or a `plugins/*` package does. The same test pins that `@checkstack/backend-api` re-exports no zod symbol.
 
 The same lists drive the ESLint rules `checkstack/no-cross-domain-frontend-imports` and `checkstack/no-cross-domain-backend-imports` (one shared implementation), which flag an import (static, type-only, re-export or dynamic) of another domain frontend or backend while you edit. The rule is the editor feedback; the guard is the CI backstop for `package.json`.
 
@@ -116,3 +140,45 @@ kind id) into the owner's *-backend-api contract package and depend on that. See
 > There is no allowlist. A violation is a design error to fix by inversion, not to suppress. Add a plugin to the platform or domain list when you create one, and run `bun run typecheck:references:generate` after changing any workspace dependency.
 
 The app shell (`core/frontend`) is the composition root: it wires every frontend plugin together and may import both layers. Importing the triage platform package for Home preferences is within the rules.
+
+## Resource deletion
+
+Plugins reference each other's resources by bare id (there is no foreign key across plugin schemas), so a deletion must reach every plugin that stored the id. The owner emits one generic, typed hook, `coreHooks.resourceDeleted` (`core.resource.deleted`), with the payload `{ resourceType, ids }`: `resourceType` is the owner's qualified resource type (`catalog.system`, `catalog.group`, `catalog.environment`) and `ids` the deleted ids. Delivery is durable and cluster-wide, so subscribe in `work-queue` mode; `onHook` unsubscribes it when your plugin is uninstalled.
+
+```ts
+// A platform plugin: removes rows for the deleted ids, names no owner.
+onHook({
+  hook: coreHooks.resourceDeleted,
+  listener: async ({ ids }) => {
+    for (const id of ids) await removeRowsOf({ id });
+  },
+  options: { mode: "work-queue", workerGroup: "my-plugin-resource-deleted" },
+});
+
+// A domain plugin: filters on the owner's exported type constant.
+onHook({
+  hook: coreHooks.resourceDeleted,
+  listener: async ({ resourceType, ids }) => {
+    if (resourceType !== catalogResourceTypes.environment) return;
+    for (const id of ids) await clearEnvironment({ environmentId: id });
+  },
+  options: { mode: "work-queue", workerGroup: "my-plugin-environment-deleted" },
+});
+```
+
+An owner that wants other plugins to clean up calls `emitResourceLifecycle({ emitHook, event: "deleted", resourceType, ids })` from `@checkstack/backend-api` from EVERY deletion path, after the delete committed (it also announces `created` and `updated`; see [Catalog, dependency, dashboard and embed hooks](/checkstack/developer-guide/backend/catalog-resource-hooks/)).
+
+## Guards that keep the direction
+
+Beyond `check:dependency-direction` (manifests), these tests run in `bun run test`:
+
+| Test | What it fails on |
+|------|------------------|
+| `scripts/platform-source-imports.test.ts` | A platform, shell or foundation source that imports a domain package in any form (static, dynamic, `require`, `import.meta.glob`) or a relative path that leaves its package |
+| `scripts/platform-no-plugin-id-literals.test.ts` | A platform or foundation source (including `core/frontend`, `core/backend` and `core/ui`) that writes a qualified id of a domain plugin as a string literal; the ids are derived from the plugin metadata, never listed |
+| `scripts/extension-point-contract.test.ts` | An extension point without the object form, a description and `since`, whose id is not qualified by its owning plugin, or whose id is not unique |
+| `scripts/closed-union-registry-ids.test.ts` | A `z.enum` or string union that lists registered ids or plugin ids, closing what a registry must keep open |
+| `scripts/registries-unregister-on-uninstall.test.ts` | An owned registry without a test in its package proving that uninstalling the plugin removes its contributions |
+
+Each allow-list entry in these tests carries the reason the occurrence is not coupling, and a stale entry fails the test.
+

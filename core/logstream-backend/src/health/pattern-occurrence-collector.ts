@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   MAX_RESOURCE_ID_CHARS,
   field,
@@ -17,15 +18,13 @@ import {
  * unseen pattern are metrics assertions decide on.
  */
 
+import { Versioned, configString } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
   mergeAverage,
   mergeMinMax,
-  configString,
   quoteInstanceValue,
   type HealthCheckRunForAggregation,
   type CollectorResult,
@@ -33,7 +32,7 @@ import {
   type CollectorRunContext,
   type CollectorConfigIssue,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -52,7 +51,6 @@ import {
 import type { PatternAlertCounter } from "./pattern-alerts";
 import type { ResolvePatternTemplates } from "./pattern-templates";
 import { buildPatternOccurrence, patternEvidence } from "./window";
-
 
 export { PATTERN_OCCURRENCE_COLLECTOR_ID } from "@checkstack/logstream-common";
 
@@ -364,18 +362,15 @@ export class PatternOccurrenceCollector
   }
 
   mergeResult(
-    existing: PatternOccurrenceAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<PatternOccurrenceResultShape>,
+    { existing, run: newRun }: { existing: PatternOccurrenceAggregatedResult | undefined; run: HealthCheckRunForAggregation<PatternOccurrenceResultShape> },
   ): PatternOccurrenceAggregatedResult {
     const m = newRun.metadata;
     return {
       avgOccurrenceCount: mergeAverage(
-        existing?.avgOccurrenceCount,
-        m?.occurrenceCount,
+        { existing: existing?.avgOccurrenceCount, value: m?.occurrenceCount },
       ),
       minutesSinceLastSeen: mergeMinMax(
-        existing?.minutesSinceLastSeen,
-        m?.minutesSinceLastSeen,
+        { existing: existing?.minutesSinceLastSeen, value: m?.minutesSinceLastSeen },
       ),
     };
   }

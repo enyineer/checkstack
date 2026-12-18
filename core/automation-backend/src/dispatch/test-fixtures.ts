@@ -4,7 +4,7 @@
  * Provides minimal implementations of `RunStore`, `ArtifactStore`, and
  * registries so engine tests can run without a real database or queue.
  */
-import { defineAction, defineArtifactType, type DefinedActionOf } from "../action-types";
+import { defineAction, defineArtifactType, type DefinedActionOf } from "@checkstack/automation-backend-api";
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
 import type { RpcClient } from "@checkstack/backend-api";
@@ -305,6 +305,7 @@ export function createInMemoryArtifactStore(): {
         actionId: input.actionId,
         artifactType: input.artifactType,
         data: input.data,
+        schemaVersion: input.schemaVersion ?? 1,
         contextKey: input.contextKey,
         key: input.key,
         lifecycleEntity: input.lifecycleEntity,
@@ -543,6 +544,7 @@ export function createInMemoryDwellStore(): {
         contextKey: input.contextKey,
         armedStatus: input.armedStatus,
         payloadSnapshot: input.payloadSnapshot,
+        payloadVersion: input.payloadVersion ?? 1,
         actorSnapshot: input.actorSnapshot,
         fireAt: input.fireAt,
         createdAt: new Date(),
@@ -673,10 +675,13 @@ function createFakeQueueManager(opts?: {
   >();
 
   const queueFor = <T>(name: string) => ({
-    async enqueue(
-      data: T,
-      options?: { startDelay?: number; jobId?: string; priority?: number },
-    ) {
+    async enqueue({
+      data,
+      options,
+    }: {
+      data: T;
+      options?: { startDelay?: number; jobId?: string; priority?: number };
+    }) {
       jobs.push({
         queue: name,
         data,
@@ -686,14 +691,16 @@ function createFakeQueueManager(opts?: {
       await opts?.onJob?.(name, data);
       return options?.jobId ?? `job-${jobs.length}`;
     },
-    async consume(
+    async consume({
+      consumer,
+    }: {
       consumer: (job: {
         id: string;
         data: unknown;
         timestamp: Date;
         attempts?: number;
-      }) => Promise<void>,
-    ) {
+      }) => Promise<void>;
+    }) {
       consumers.set(name, consumer);
     },
     async scheduleRecurring() {
@@ -709,7 +716,9 @@ function createFakeQueueManager(opts?: {
     async getInFlightCount() {
       return 0;
     },
-    async testConnection() {},
+    async testConnection() {
+      return { ok: true, message: "ready" };
+    },
     async stop() {},
     async getStats() {
       return {

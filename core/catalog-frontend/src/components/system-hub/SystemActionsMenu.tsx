@@ -1,3 +1,4 @@
+import { resolveText } from "@checkstack/common";
 import React, { useState } from "react";
 import { useNavigate } from "react-router";
 import { MoreHorizontal } from "lucide-react";
@@ -56,7 +57,7 @@ export const SystemActionsMenu: React.FC<{
           else onSelectAction(action.id);
         }}
       >
-        {state.label}
+        {resolveText(state.label)}
       </button>
     );
   };

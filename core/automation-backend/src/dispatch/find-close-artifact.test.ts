@@ -15,7 +15,7 @@ import {
 } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
-import { defineAction } from "../action-types";
+import { defineAction } from "@checkstack/automation-backend-api";
 import { dispatchTrigger } from "./engine";
 import {
   makeDispatchDeps,

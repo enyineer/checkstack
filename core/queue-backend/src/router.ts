@@ -1,4 +1,5 @@
 import {
+  notFound,
   toJsonSchema,
   ConfigService,
   SettingsService,
@@ -9,11 +10,7 @@ import {
   queueLagThresholds,
 } from "@checkstack/queue-common";
 import { ORPCError } from "@orpc/server";
-import {
-  extractErrorMessage,
-  resolveOptionalText,
-  resolveText,
-} from "@checkstack/common";
+import { extractErrorMessage, toRegistryMetaDto } from "@checkstack/common";
 
 import { calculateLagSeverity } from "./problems";
 
@@ -29,9 +26,9 @@ export const createQueueRouter = ({
   return os.router({
     getPlugins: os.getPlugins.handler(async ({ context }) => {
       const plugins = context.queueManager.getPlugins().map((p) => ({
-        id: p.id,
-        displayName: resolveText(p.label),
-        description: resolveOptionalText(p.description),
+        ...toRegistryMetaDto({ definition: p }),
+        capabilities: p.capabilities,
+        isDefault: p.isDefault === true,
         configVersion: p.config.version,
         configSchema: toJsonSchema(p.config.schema),
       }));
@@ -39,11 +36,22 @@ export const createQueueRouter = ({
     }),
 
     getConfiguration: os.getConfiguration.handler(async ({ context }) => {
+      const state = context.queueManager.getActiveState();
       const activePluginId = context.queueManager.getActivePlugin();
       const plugin = context.queueManager.getPlugin(activePluginId);
 
       if (!plugin) {
-        throw new Error("Active queue plugin not found");
+        // The active backend's plugin is not installed: say so (the page shows
+        // it as an error) instead of failing the whole page.
+        return {
+          pluginId: activePluginId,
+          config: {},
+          status: "unavailable" as const,
+          unavailableReason:
+            state.status === "unavailable"
+              ? state.reason
+              : "The active queue backend is not installed.",
+        };
       }
 
       // Get redacted config from ConfigService using plugin's schema
@@ -55,6 +63,10 @@ export const createQueueRouter = ({
       return {
         pluginId: activePluginId,
         config: config || {},
+        status: state.status,
+        ...(state.status === "unavailable"
+          ? { unavailableReason: state.reason }
+          : {}),
       };
     }),
 
@@ -62,7 +74,7 @@ export const createQueueRouter = ({
       async ({ input, context }) => {
         const { pluginId, config } = input;
         try {
-          await context.queueManager.setActiveBackend(pluginId, config);
+          await context.queueManager.setActiveBackend({ pluginId, config });
         } catch (error) {
           throw new ORPCError("INTERNAL_SERVER_ERROR", {
             message: extractErrorMessage(error),
@@ -74,9 +86,27 @@ export const createQueueRouter = ({
         return {
           pluginId,
           config,
+          status: "active" as const,
         };
       }
     ),
+
+    testConnection: os.testConnection.handler(async ({ input, context }) => {
+      if (!context.queueManager.getPlugin(input.pluginId)) {
+        throw notFound({ what: "queue plugin", id: input.pluginId });
+      }
+      try {
+        return await context.queueManager.testBackend({
+          pluginId: input.pluginId,
+          config: input.config,
+        });
+      } catch (error) {
+        // A config that fails the backend's schema cannot be tested at all.
+        throw new ORPCError("BAD_REQUEST", {
+          message: extractErrorMessage(error),
+        });
+      }
+    }),
 
     getStats: os.getStats.handler(async ({ context }) => {
       const stats = await context.queueManager.getAggregatedStats();
@@ -128,7 +158,7 @@ export const createQueueRouter = ({
           });
         }
 
-        await settings.set(queueLagThresholds, input);
+        await settings.set({ def: queueLagThresholds, value: input });
 
         context.logger.info(
           `Queue lag thresholds updated: warning=${input.warningThreshold}, critical=${input.criticalThreshold}`

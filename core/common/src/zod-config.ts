@@ -122,6 +122,18 @@ export interface ConfigMeta {
   "x-order"?: number;
   /** Example text shown inside an empty input. Not a default and not help. */
   "x-placeholder"?: string;
+  /**
+   * Message keys (`defineMessages`) of the field's translatable texts, set when
+   * `FieldUi` was given a message ref instead of a plain string. The served
+   * `title` / `description` / `x-placeholder` / `x-help.summary` stay resolved
+   * English strings; a translation provider looks the key up by slot.
+   */
+  "x-messages"?: {
+    title?: string;
+    description?: string;
+    placeholder?: string;
+    help?: string;
+  };
   /** Preferred input width. */
   "x-width"?: "sm" | "md" | "full";
   /** Labels (and optional descriptions) of an enum's values, keyed by value. */
@@ -553,10 +565,13 @@ export function configBoolean(meta: PlainConfigMeta) {
  * (such as `secretEnvMappingSchema` from `@checkstack/secrets-common`) but
  * still needs editor metadata like `x-secret-env`.
  */
-export function withConfigMeta<T extends z.ZodTypeAny>(
-  schema: T,
-  meta: PlainConfigMeta,
-): T {
+export function withConfigMeta<T extends z.ZodTypeAny>({
+  schema,
+  meta,
+}: {
+  schema: T;
+  meta: PlainConfigMeta;
+}): T {
   // The registry is typed `z.registry<ConfigMeta>()`, so registering the
   // meta is sound; the generic `T` confuses zod's conditional `.register`
   // overload, so register through the base schema type.

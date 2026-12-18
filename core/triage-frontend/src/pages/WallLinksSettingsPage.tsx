@@ -5,12 +5,13 @@ import {
   usePluginClient,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, resolveText } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   TriageApi,
   WallLinkEnvironmentPickerSlot,
   WallLinkViewSlot,
+  type WallLinkViewMetadata,
   triageRoutes,
   type HomeWallLinkScope,
   type WallLink,
@@ -118,7 +119,7 @@ function CreateWallLinkDialog({
   const teamSource = useLocalResourceSource({ items: teams });
   const viewExtension = viewChoices.find((entry) => entry.metadata.view === view);
   const TargetPicker = viewExtension?.metadata.TargetPicker;
-  const scopeKind = viewExtension ? "dashboard" : kind;
+  const scopeKind = viewExtension ? resolveText(viewExtension.metadata.label).toLowerCase() : kind;
   const selectedIds = viewExtension
     ? targetId
       ? [targetId]
@@ -224,7 +225,7 @@ function CreateWallLinkDialog({
                 createMutation.mutate({
                   name: name.trim(),
                   view: viewExtension.metadata.view,
-                  scope: { kind: "dashboard", dashboardId: targetId },
+                  scope: viewExtension.metadata.scopeOf({ targetId }),
                   ...expiry,
                 });
                 return;
@@ -278,7 +279,7 @@ function CreateWallLinkDialog({
                     { value: "home", label: "Home" },
                     ...viewChoices.map((entry) => ({
                       value: entry.metadata.view,
-                      label: entry.metadata.label,
+                      label: resolveText(entry.metadata.label),
                     })),
                   ]}
                 />
@@ -286,7 +287,7 @@ function CreateWallLinkDialog({
             )}
             <div className="space-y-2" id="field-scope">
               <Label id="wall-link-scope-label" className="block">
-                {viewExtension ? viewExtension.metadata.label : "Show"}
+                {viewExtension ? resolveText(viewExtension.metadata.label) : "Show"}
               </Label>
               {TargetPicker ? (
                 <TargetPicker
@@ -397,6 +398,22 @@ function CreateWallLinkDialog({
   );
 }
 
+/** The contributed view a link shows, as the summary needs it (undefined for Home). */
+function viewTargetOf({
+  link,
+  viewChoices,
+}: {
+  link: WallLink;
+  viewChoices: ReadonlyArray<{ metadata: WallLinkViewMetadata }>;
+}): { label: string; targetId: string | undefined } | undefined {
+  const entry = viewChoices.find((choice) => choice.metadata.view === link.view);
+  if (!entry) return undefined;
+  return {
+    label: resolveText(entry.metadata.label),
+    targetId: entry.metadata.targetIdOf({ scope: link.scope }),
+  };
+}
+
 function WallLinkTable({
   links,
   names,
@@ -406,6 +423,7 @@ function WallLinkTable({
   names: ReadonlyMap<string, string>;
   onRevoke: (link: WallLink) => void;
 }): React.ReactElement {
+  const viewChoices = useSlotExtensions(WallLinkViewSlot);
   return (
     <Table>
       <TableHeader>
@@ -432,7 +450,11 @@ function WallLinkTable({
                 </div>
               </TableCell>
               <TableCell className="text-muted-foreground">
-                {wallLinkScopeSummary({ scope: link.scope, names })}
+                {wallLinkScopeSummary({
+                  scope: link.scope,
+                  names,
+                  viewTarget: viewTargetOf({ link, viewChoices }),
+                })}
               </TableCell>
               <TableCell>
                 <StatusPill status={status.status}>{status.label}</StatusPill>
@@ -502,7 +524,7 @@ export function WallLinksSettingsPage(): React.ReactElement {
     >
       <SettingsSection
         id="links"
-        title="Wall links"
+        title="Issued links"
         description="Anyone with a link sees its wall screen without signing in: Home's system names and status, or a dashboard. Revoke a link as soon as the screen is retired."
       >
         <QueryBoundary

@@ -3,6 +3,7 @@
  * Messages API. `webexapis.com` is hard-coded and called with the global
  * `fetch`, so the fetch seam redirects it to the stub (`it-vendor-redirect.ts`).
  */
+import { type NotificationPayload } from "@checkstack/notification-backend-api";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 import {
   createMockLogger,
@@ -11,7 +12,7 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger, NotificationPayload } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
 
 import { webexStrategy } from "./index";
 

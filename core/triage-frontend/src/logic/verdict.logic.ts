@@ -3,7 +3,6 @@ import {
   TRIAGE_TONE_BUCKETS,
   countGroupsByTone,
   type GetIssuesOutput,
-  type TriageScope,
 } from "@checkstack/triage-common";
 import { sourceTitles } from "./source-labels.logic";
 
@@ -182,49 +181,28 @@ export function updatedAgoText({
   return `Updated ${Math.floor(minutes / 60)}h ago`;
 }
 
-/** Display names the scope sentence needs; each may be unknown. */
+/** What the scope sentence needs; each part may be unknown. */
 export interface ScopeSentenceInput {
-  scope: TriageScope;
-  /** The caller's own teams (names), for the My teams scope. */
-  teamNames: readonly string[] | undefined;
+  /** The scope's own words (`getIssues.scopeInfo`): "Showing your starred systems". */
+  summary: string;
   /** Systems in scope (listed + up); null when unknown. */
   systemCount: number | null;
   /** The top bar's environment name; undefined = every environment. */
   environmentName: string | undefined;
 }
 
-const MAX_TEAM_NAMES = 3;
-
-function teamList({ names }: { names: readonly string[] }): string {
-  if (names.length <= MAX_TEAM_NAMES) return names.join(", ");
-  const more = names.length - MAX_TEAM_NAMES;
-  return `${names.slice(0, MAX_TEAM_NAMES).join(", ")} and ${more} more`;
-}
-
 /**
- * "Showing systems owned by Payments, Checkout (14) · Production". The
- * starred and all scopes read "Showing your starred systems (14)" and
- * "Showing all systems (14)". The count and the environment are left out when
- * unknown / not narrowed.
+ * "Showing systems owned by your teams (14) · Production": the scope
+ * provider's own summary, then the count and the environment (both left out
+ * when unknown / not narrowed).
  */
 export function scopeSentence({
-  scope,
-  teamNames,
+  summary,
   systemCount,
   environmentName,
 }: ScopeSentenceInput): string {
   const count = systemCount === null ? "" : ` (${systemCount.toLocaleString("en-US")})`;
-  let subject: string;
-  if (scope === "starred") {
-    subject = `Showing your starred systems${count}`;
-  } else if (scope === "teams") {
-    subject =
-      teamNames && teamNames.length > 0
-        ? `Showing systems owned by ${teamList({ names: teamNames })}${count}`
-        : `Showing systems owned by your teams${count}`;
-  } else {
-    subject = `Showing all systems${count}`;
-  }
+  const subject = `${summary}${count}`;
   return environmentName ? `${subject} · ${environmentName}` : subject;
 }
 

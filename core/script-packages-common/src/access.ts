@@ -9,7 +9,7 @@ import { pluginMetadata } from "./plugin-metadata";
  * (postinstall scripts, transitive deps), so management gets its own
  * dedicated, grantable permission (`script-packages.manage`) rather than
  * riding a general role. Everything that only reads state (the allowlist,
- * install state, registry and storage settings without any token, audit
+ * install state and registry settings without any token, audit
  * findings, `getManifest`, `downloadBlob`, and the cacheable
  * package-type-closure HTTP route) is `script-packages.read`, so a viewer sees
  * the settings page read-only and editors and reconcilers can use the
@@ -24,12 +24,12 @@ export const scriptPackagesAccess = {
   read: defineAccessRule(pluginMetadata, { resource: "script-packages", level: "read", description: "Read installed script packages, manifest, and types" }),
 
   /**
-   * Management access: edit the allowlist, registry config, storage
-   * backend, trigger installs / migrations. Dedicated grantable
+   * Management access: edit the allowlist, registry config,
+   * trigger installs. Dedicated grantable
    * permission because installing packages can execute code at install
    * time.
    */
-  manage: defineAccessRule(pluginMetadata, { resource: "script-packages", level: "manage", description: "Manage script packages (allowlist, registry, storage, installs)" }),
+  manage: defineAccessRule(pluginMetadata, { resource: "script-packages", level: "manage", description: "Manage script packages (allowlist, registry, installs)" }),
 };
 
 /**

@@ -54,8 +54,11 @@ export const resourceLimitsSchema = z
     // the contract keeps its exact bounds: a positive whole number up to 1h.
     cpuSeconds: field
       .ui(
-        withConfigMeta(z.number().int().positive().max(3600), {
-          "x-duration": { storedAs: "s", presets: ["10s", "1m", "5m"], max: "1h" },
+        withConfigMeta({
+          schema: z.number().int().positive().max(3600),
+          meta: {
+            "x-duration": { storedAs: "s", presets: ["10s", "1m", "5m"], max: "1h" },
+          },
         }),
         {
           label: "CPU time",

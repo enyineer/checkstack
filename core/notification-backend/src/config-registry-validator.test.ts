@@ -7,7 +7,7 @@ const schema: z.ZodType = z.object({ url: z.string() });
 describe("createNotificationConfigValidator", () => {
   const validator = createNotificationConfigValidator({
     strategyRegistry: {
-      getStrategy: (id) => (id === "smtp.smtp" ? { qualifiedId: "smtp.smtp", config: { schema } } : undefined),
+      getStrategy: ({ qualifiedId: id }: { qualifiedId: string }) => (id === "smtp.smtp" ? { qualifiedId: "smtp.smtp", config: { schema } } : undefined),
       getStrategies: () => [{ qualifiedId: "smtp.smtp", config: { schema } }],
     },
   });

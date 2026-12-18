@@ -1,5 +1,5 @@
+import { type ContractRegistry } from "@checkstack/backend-api/host";
 import type { AnyContractRouter } from "@orpc/contract";
-import type { ContractRegistry } from "@checkstack/backend-api";
 
 export interface VersionedContract {
   pluginId: string;

@@ -419,9 +419,11 @@ If a property is missing, the placeholder will be preserved in the output for de
     /**
      * Test the connection configuration.
      */
-    async testConnection(
-      config: JiraConnectionConfig,
-    ): Promise<TestConnectionResult> {
+    async testConnection({
+      config,
+    }: {
+      config: JiraConnectionConfig;
+    }): Promise<TestConnectionResult> {
       const minimalLogger = {
         debug: () => {},
         info: () => {},

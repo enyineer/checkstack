@@ -135,49 +135,6 @@
         "type": "object"
       }
     },
-    "gcBlobs": {
-      "input": null,
-      "operationType": "mutation",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "bytesReclaimed": {
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "candidates": {
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "deleted": {
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "keptWithinGrace": {
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "ran": {
-            "type": "boolean"
-          },
-          "reason": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "ran",
-          "candidates",
-          "deleted",
-          "keptWithinGrace",
-          "bytesReclaimed"
-        ],
-        "type": "object"
-      }
-    },
     "getAuditState": {
       "input": null,
       "operationType": "query",
@@ -308,45 +265,6 @@
         "required": [
           "state",
           "advisories"
-        ],
-        "type": "object"
-      }
-    },
-    "getBlobGcState": {
-      "input": null,
-      "operationType": "query",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "lastBytesReclaimed": {
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "lastDeleted": {
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "lastRunAt": {
-            "anyOf": [
-              {},
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "totalBytesReclaimed": {
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "lastRunAt",
-          "lastDeleted",
-          "lastBytesReclaimed",
-          "totalBytesReclaimed"
         ],
         "type": "object"
       }
@@ -755,102 +673,6 @@
         "type": "object"
       }
     },
-    "getStorageConfig": {
-      "input": null,
-      "operationType": "query",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "activeBackend": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "migratedCount": {
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "migrationError": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "migrationStatus": {
-            "enum": [
-              "idle",
-              "migrating",
-              "completed",
-              "error"
-            ],
-            "type": "string"
-          },
-          "migrationTarget": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "updatedAt": {}
-        },
-        "required": [
-          "activeBackend",
-          "migrationStatus",
-          "migrationTarget",
-          "migratedCount",
-          "migrationError"
-        ],
-        "type": "object"
-      }
-    },
-    "getStorageMigrationState": {
-      "input": null,
-      "operationType": "query",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "activeBackend": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "migratedCount": {
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "migrationError": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "migrationStatus": {
-            "enum": [
-              "idle",
-              "migrating",
-              "completed",
-              "error"
-            ],
-            "type": "string"
-          },
-          "migrationTarget": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "updatedAt": {}
-        },
-        "required": [
-          "activeBackend",
-          "migrationStatus",
-          "migrationTarget",
-          "migratedCount",
-          "migrationError"
-        ],
-        "type": "object"
-      }
-    },
     "installNow": {
       "input": null,
       "operationType": "mutation",
@@ -977,56 +799,6 @@
         },
         "required": [
           "items"
-        ],
-        "type": "object"
-      }
-    },
-    "listStorageBackends": {
-      "input": null,
-      "operationType": "query",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "backends": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "backends"
-        ],
-        "type": "object"
-      }
-    },
-    "migrateStorage": {
-      "input": {
-        "properties": {
-          "target": {
-            "maxLength": 100,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "target"
-        ],
-        "type": "object"
-      },
-      "operationType": "mutation",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "reason": {
-            "type": "string"
-          },
-          "started": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "started"
         ],
         "type": "object"
       }
@@ -1601,66 +1373,6 @@
         "required": [
           "warnBytes",
           "blockBytes"
-        ],
-        "type": "object"
-      }
-    },
-    "setStorageBackend": {
-      "input": {
-        "properties": {
-          "backend": {
-            "maxLength": 100,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "backend"
-        ],
-        "type": "object"
-      },
-      "operationType": "mutation",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "activeBackend": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "migratedCount": {
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "migrationError": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "migrationStatus": {
-            "enum": [
-              "idle",
-              "migrating",
-              "completed",
-              "error"
-            ],
-            "type": "string"
-          },
-          "migrationTarget": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "updatedAt": {}
-        },
-        "required": [
-          "activeBackend",
-          "migrationStatus",
-          "migrationTarget",
-          "migratedCount",
-          "migrationError"
         ],
         "type": "object"
       }

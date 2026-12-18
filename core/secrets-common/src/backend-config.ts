@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { defineConfigRegistry, registryConfig } from "@checkstack/common";
+import {
+  defineConfigRegistry,
+  pluginIconSchema,
+  registryConfig,
+} from "@checkstack/common";
 
 /**
  * The registry of secrets backends (the local encrypted store, external
@@ -18,6 +22,8 @@ export const secretsBackendInfoSchema = z.object({
   id: z.string().max(100).describe("Backend id, passed as `activeBackend`."),
   label: z.string().max(200).describe("Name people read."),
   description: z.string().max(2000).optional(),
+  /** The backend's logo: an icon name, an inline SVG or a URL (see `PluginIcon`). */
+  icon: pluginIconSchema.optional(),
   /** Whether secret values can be created, rotated and deleted from Checkstack. */
   writable: z.boolean(),
   /**
@@ -131,9 +137,3 @@ export const testBackendInputSchema = z
     path: ["backend"],
   });
 
-/** Result of `testBackend`: status only, never a secret value. */
-export const testBackendResultSchema = z.object({
-  ok: z.boolean(),
-  /** Human-readable detail (auth failure reason, etc.). Never a value. */
-  message: z.string(),
-});

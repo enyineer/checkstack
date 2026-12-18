@@ -16,13 +16,9 @@
 import type { Logger } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 
-import {
-  lifecycleEntityMarker,
-  type ArtifactLifecycle,
-  type RegisteredArtifactType,
-} from "./action-types";
+import { lifecycleEntityMarker, type ArtifactLifecycle, type RegisteredArtifactType } from "@checkstack/automation-backend-api";
 import type { ArtifactStore } from "./artifact-store";
-import type { OnEntityChanged } from "./entity/on-entity-changed";
+import type { OnEntityChanged } from "@checkstack/automation-backend-api";
 
 /** A registered type that declares a lifecycle, with that lifecycle narrowed. */
 export interface LifecycleArtifactType {

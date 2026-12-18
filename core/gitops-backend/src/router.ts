@@ -1,9 +1,8 @@
+import { decrypt, encrypt } from "@checkstack/backend-api/host";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import {
   configValidationError,
-  decrypt,
-  encrypt,
   implementContract,
   notFound,
 } from "@checkstack/backend-api";
@@ -13,8 +12,14 @@ import type { Logger } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
 import type { InternalEntityKindRegistry } from "./kind-registry";
-import { describeProviderTypes, type GitOpsProviderTypeRegistry } from "./provider-types";
 import {
+  describeProviderTypes,
+  secretFieldsOf,
+  type GitOpsProviderTypeRegistry,
+} from "./provider-types";
+import {
+  currentConfigVersion,
+  migrateStoredConfig,
   publicProviderConfig,
   resolveProviderConfig,
   serializeProviderConfig,
@@ -26,7 +31,7 @@ import { listProvenanceEvents } from "./sync/provenance-events";
 import { validateManifest } from "./manifest/validate-manifest";
 import { eq, and, asc, count, inArray, sql } from "drizzle-orm";
 import type { AccessRule } from "@checkstack/common";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, resolveText } from "@checkstack/common";
 import {
   filterVisibleEntityIds,
   isProvenanceRowVisible,
@@ -96,7 +101,16 @@ export const createGitOpsRouter = ({
         target: p.target,
         // The type-specific config with secret fields dropped: safe to pass to
         // a deep-link builder. An uninstalled type contributes no config.
-        config: type ? publicProviderConfig({ type, config: p.config }) : {},
+        config: type
+          ? publicProviderConfig({
+              type,
+              config: await migrateStoredConfig({
+                type,
+                config: p.config,
+                version: p.configVersion,
+              }),
+            })
+          : {},
       });
     }
     return map;
@@ -226,11 +240,12 @@ export const createGitOpsRouter = ({
 
   const listProviders = os.listProviders.handler(async () => {
     const rows = await db.select().from(schema.providers);
-    return rows.map((r) => {
+    return Promise.all(rows.map(async (r) => {
       const type = providerTypes.get(r.type);
       return {
         id: r.id,
         type: r.type,
+        ...(type?.icon === undefined ? {} : { typeIcon: type.icon }),
         target: r.target,
         pathPattern: r.pathPattern,
         baseUrl: r.baseUrl,
@@ -238,13 +253,20 @@ export const createGitOpsRouter = ({
         syncInterval: r.syncInterval,
         deletionPolicy: r.deletionPolicy,
         config: type
-          ? publicProviderConfig({ type, config: r.config })
+          ? publicProviderConfig({
+              type,
+              config: await migrateStoredConfig({
+                type,
+                config: r.config,
+                version: r.configVersion,
+              }),
+            })
           : {},
         lastSyncAt: r.lastSyncAt,
         lastSyncError: r.lastSyncError,
         createdAt: r.createdAt,
       };
-    });
+    }));
   });
 
   /** Validate a config against its provider type's form (every issue at once). */
@@ -261,12 +283,10 @@ export const createGitOpsRouter = ({
     const parsed = parseProviderConfig({
       form: providerType.configForm,
       config,
-      ...(providerType.secretFields === undefined
-        ? {}
-        : { secretFields: providerType.secretFields }),
+      secretFields: secretFieldsOf({ type: providerType }),
     });
     if (!parsed.ok) {
-      throw configValidationError({ what: `${providerType.label} provider config`, issues: parsed.issues });
+      throw configValidationError({ what: `${resolveText(providerType.label)} provider config`, issues: parsed.issues });
     }
     return { providerType, ...parsed };
   };
@@ -292,6 +312,7 @@ export const createGitOpsRouter = ({
         secrets,
         existing: undefined,
       }),
+      configVersion: currentConfigVersion({ type: providerType }),
     });
 
     // Schedule recurring sync for the new provider
@@ -312,7 +333,7 @@ export const createGitOpsRouter = ({
 
     const current = existing[0];
     if (!current) {
-      throw notFound("Provider", { id: input.id });
+      throw notFound({ what: "Provider", id: input.id });
     }
 
     // The whole config is replaced; only the token is kept when omitted.
@@ -333,8 +354,15 @@ export const createGitOpsRouter = ({
           type: providerType,
           extra,
           secrets,
-          existing: current.config,
+          // An older stored shape is carried forward first, so the update
+          // writes the whole config at the type's current version.
+          existing: await migrateStoredConfig({
+            type: providerType,
+            config: current.config,
+            version: current.configVersion,
+          }),
         }),
+        configVersion: currentConfigVersion({ type: providerType }),
         ...(token.action === "keep"
           ? {}
           : { authToken: token.action === "replace" ? encrypt(token.token) : null }),
@@ -359,7 +387,7 @@ export const createGitOpsRouter = ({
       .where(eq(schema.providers.id, input.id));
 
     if (!existing[0]) {
-      throw notFound("Provider", { id: input.id });
+      throw notFound({ what: "Provider", id: input.id });
     }
 
     // Provenance entries are cascade-deleted via FK constraint
@@ -383,7 +411,7 @@ export const createGitOpsRouter = ({
       .where(eq(schema.providers.id, input.providerId));
 
     if (!provider[0]) {
-      throw notFound("Provider", { id: input.providerId });
+      throw notFound({ what: "Provider", id: input.providerId });
     }
 
     // Dispatch one-off sync job via the queue
@@ -404,7 +432,7 @@ export const createGitOpsRouter = ({
 
       const prov = rows[0];
       if (!prov) {
-        throw notFound("Provenance entry", { id: input.provenanceId });
+        throw notFound({ what: "Provenance entry", id: input.provenanceId });
       }
 
       if (prov.status !== "orphaned") {
@@ -489,7 +517,7 @@ export const createGitOpsRouter = ({
       .where(eq(schema.provenance.id, input.provenanceId));
 
     if (!rows[0]) {
-      throw notFound("Provenance entry", { id: input.provenanceId });
+      throw notFound({ what: "Provenance entry", id: input.provenanceId });
     }
 
     await db
@@ -504,7 +532,7 @@ export const createGitOpsRouter = ({
       const value = await secretResolver.resolveSecret({ name: input.name });
       return { value };
     } catch {
-      throw notFound("Secret", { id: input.name });
+      throw notFound({ what: "Secret", id: input.name });
     }
   });
 
@@ -524,7 +552,10 @@ export const createGitOpsRouter = ({
         .getKinds()
         .map((definition) => definition.kind)
         .toSorted();
-      throw notFound("Kind", { message: `Unknown kind "${input.kind}". Registered kinds: ${known.join(", ")}.` });
+      throw notFound({
+        what: "Kind",
+        message: `Unknown kind "${input.kind}". Registered kinds: ${known.join(", ")}.`,
+      });
     }
     return described;
   });
@@ -537,7 +568,10 @@ export const createGitOpsRouter = ({
         candidate.variantId === input.variantId,
     );
     if (!variant) {
-      throw notFound("Kind", { message: `Kind "${input.kind}" has no variant "${input.variantId}" for field "${input.fieldPath}". List them with getKind.` });
+      throw notFound({
+        what: "Kind",
+        message: `Kind "${input.kind}" has no variant "${input.variantId}" for field "${input.fieldPath}". List them with getKind.`,
+      });
     }
     return variant;
   });
@@ -607,7 +641,7 @@ export const createGitOpsRouter = ({
       .from(schema.providers)
       .where(eq(schema.providers.id, input.providerId));
     if (!provider) {
-      throw notFound("Provider", { id: input.providerId });
+      throw notFound({ what: "Provider", id: input.providerId });
     }
     const providerType = providerTypes.get(provider.type);
     if (!providerType) {
@@ -623,7 +657,7 @@ export const createGitOpsRouter = ({
         supported: false,
         ok: false,
         plan: null,
-        error: `${providerType.label} has no preview.`,
+        error: `${resolveText(providerType.label)} has no preview.`,
       };
     }
 
@@ -640,7 +674,14 @@ export const createGitOpsRouter = ({
         };
       }
     }
-    const config = resolveProviderConfig({ type: providerType, config: provider.config });
+    const config = resolveProviderConfig({
+      type: providerType,
+      config: await migrateStoredConfig({
+        type: providerType,
+        config: provider.config,
+        version: provider.configVersion,
+      }),
+    });
     const managed = await db
       .select({ entityName: schema.provenance.entityName })
       .from(schema.provenance)
@@ -656,7 +697,8 @@ export const createGitOpsRouter = ({
         managedEntityNames: managed.map((row) => row.entityName),
         logger,
       });
-      return { supported: true, ok: true, plan, error: null };
+      const planObject = z.record(z.string(), z.unknown()).parse(structuredClone(plan));
+      return { supported: true, ok: true, plan: planObject, error: null };
     } catch (error) {
       return {
         supported: true,
@@ -678,7 +720,7 @@ export const createGitOpsRouter = ({
       .from(schema.providers)
       .where(eq(schema.providers.id, input.providerId));
     if (!provider) {
-      throw notFound("Provider", { id: input.providerId });
+      throw notFound({ what: "Provider", id: input.providerId });
     }
     const providerType = providerTypes.get(provider.type);
     let authToken: string | null = null;
@@ -695,7 +737,14 @@ export const createGitOpsRouter = ({
       pathPattern: provider.pathPattern,
       baseUrl: provider.baseUrl,
       config: providerType
-        ? resolveProviderConfig({ type: providerType, config: provider.config })
+        ? resolveProviderConfig({
+            type: providerType,
+            config: await migrateStoredConfig({
+              type: providerType,
+              config: provider.config,
+              version: provider.configVersion,
+            }),
+          })
         : {},
       authToken,
     };

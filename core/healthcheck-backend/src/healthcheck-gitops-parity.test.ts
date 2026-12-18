@@ -3,12 +3,13 @@ import { z } from "zod";
 import { call } from "@orpc/server";
 import { Versioned } from "@checkstack/backend-api";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
-import type { ReconcileContext } from "@checkstack/gitops-common";
+import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
-import type {
-  CreateHealthCheckConfiguration,
-  HealthCheckConfiguration,
-  UpdateHealthCheckConfiguration,
+import {
+  healthCheckResourceTypes,
+  type CreateHealthCheckConfiguration,
+  type HealthCheckConfiguration,
+  type UpdateHealthCheckConfiguration,
 } from "@checkstack/healthcheck-common";
 import { createHealthCheckRouter } from "./router";
 import {
@@ -67,8 +68,20 @@ function createWorld({
   let nextId = 0;
   const newIds = [CFG_1, CFG_2];
 
+  // The real service runs each write in its own transaction and calls the
+  // `inTransaction` hook last; the fake does the same on a stand-in tx.
+  type Hook = (args: { tx: never } & Record<string, unknown>) => Promise<void>;
+  const fakeTx = { execute: async () => {} } as never;
+  const runHook = async (
+    options: { inTransaction?: unknown } | undefined,
+    args: Record<string, unknown>,
+  ) => (options?.inTransaction as Hook | undefined)?.({ tx: fakeTx, ...args });
+
   const service = {
-    createConfiguration: async (input: CreateHealthCheckConfiguration) => {
+    createConfiguration: async (
+      input: CreateHealthCheckConfiguration,
+      options?: { inTransaction?: unknown },
+    ) => {
       const id = newIds[nextId++] ?? CFG_2;
       const created: HealthCheckConfiguration = {
         id,
@@ -82,6 +95,7 @@ function createWorld({
         updatedAt: now,
       };
       store.set(id, created);
+      await runHook(options, { id });
       return created;
     },
     getConfiguration: async (id: string) => {
@@ -100,6 +114,7 @@ function createWorld({
     updateConfigurationDetailed: async (
       id: string,
       body: UpdateHealthCheckConfiguration,
+      options?: { inTransaction?: unknown },
     ) => {
       const stored = store.get(id);
       if (!stored) return undefined;
@@ -112,6 +127,7 @@ function createWorld({
           : { intervalSeconds: body.intervalSeconds }),
       };
       store.set(id, updated);
+      await runHook(options, { configuration: updated });
       return {
         configuration: updated,
         propagation: {
@@ -124,21 +140,48 @@ function createWorld({
         },
       };
     },
-    deleteConfiguration: async (id: string) => {
+    pauseConfiguration: async (
+      id: string,
+      options?: { inTransaction?: unknown },
+    ) => {
+      const stored = store.get(id);
+      if (stored) store.set(id, { ...stored, paused: true });
+      await runHook(options, {});
+    },
+    resumeConfiguration: async (
+      id: string,
+      options?: { inTransaction?: unknown },
+    ) => {
+      const stored = store.get(id);
+      if (stored) store.set(id, { ...stored, paused: false });
+      await runHook(options, {});
+    },
+    getSystemIdsForConfiguration: async (configurationId: string) =>
+      links
+        .filter((link) => link.configurationId === configurationId && link.enabled)
+        .map((link) => link.systemId),
+    deleteConfiguration: async (
+      id: string,
+      options?: { inTransaction?: unknown },
+    ) => {
       store.delete(id);
       for (let i = links.length - 1; i >= 0; i--) {
         if (links[i].configurationId === id) links.splice(i, 1);
       }
+      await runHook(options, {});
     },
     getAssignedSystemIds: async (configurationId: string) =>
       links
         .filter((link) => link.configurationId === configurationId)
         .map((link) => link.systemId),
-    associateSystem: async (props: {
-      systemId: string;
-      configurationId: string;
-      enabled?: boolean;
-    }) => {
+    associateSystem: async (
+      props: {
+        systemId: string;
+        configurationId: string;
+        enabled?: boolean;
+      },
+      options?: { inTransaction?: unknown },
+    ) => {
       const existing = links.find(
         (link) =>
           link.systemId === props.systemId &&
@@ -151,15 +194,21 @@ function createWorld({
           configurationId: props.configurationId,
           enabled: props.enabled ?? true,
         });
+      await runHook(options, {});
     },
-    disassociateSystem: async (systemId: string, configurationId: string) => {
+    disassociateSystem: async (
+      systemId: string,
+      configurationId: string,
+      options?: { inTransaction?: unknown },
+    ) => {
       const index = links.findIndex(
         (link) =>
           link.systemId === systemId && link.configurationId === configurationId,
       );
       if (index >= 0) links.splice(index, 1);
+      await runHook(options, {});
     },
-    getSystemAssociations: async (systemId: string) =>
+    getSystemAssociations: async (systemId: string, _executor?: unknown) =>
       links
         .filter((link) => link.systemId === systemId)
         .map((link) => ({
@@ -230,11 +279,23 @@ function createWorld({
       return 0;
     },
   });
-  const emitHook = async (hook: { id: string }, payload: unknown) => {
+  const emitHook = async ({
+    hook,
+    payload,
+  }: {
+    hook: { id: string };
+    payload: unknown;
+  }) => {
     events.push(`hook:${hook.id}:${JSON.stringify(payload)}`);
   };
   const signalService = {
-    broadcast: async (signal: { id: string }, payload: unknown) => {
+    broadcast: async ({
+      signal,
+      payload,
+    }: {
+      signal: { id: string };
+      payload: unknown;
+    }) => {
       events.push(`broadcast:${signal.id}:${JSON.stringify(payload)}`);
     },
   };
@@ -343,6 +404,10 @@ describe("GitOps <-> router parity (config-mutations.ts)", () => {
     });
 
     expect(api.events).toContain("cache:invalidateAll");
+    // Both paths announce the creation on the generic lifecycle hook.
+    expect(api.events).toContain(
+      `hook:core.resource.created:${JSON.stringify({ resourceType: healthCheckResourceTypes.configuration, ids: [CFG_1] })}`,
+    );
     expect(gitops.events).toEqual(api.events);
   });
 
@@ -381,7 +446,53 @@ describe("GitOps <-> router parity (config-mutations.ts)", () => {
       `hook:healthcheck.assignment.changed:${JSON.stringify({ systemId: SYS_1, configurationId: CFG_1 })}`,
     );
     expect(api.events).toContain("jobs:reconcile");
+    // The update names what it changed (the interval), not the whole record.
+    expect(api.events).toContain(
+      `hook:core.resource.updated:${JSON.stringify({ resourceType: healthCheckResourceTypes.configuration, ids: [CFG_1], changedFields: ["intervalSeconds"] })}`,
+    );
     expect(gitops.events).toEqual(api.events);
+  });
+
+  it("an update that changes nothing announces nothing on the lifecycle hook", async () => {
+    const api = createWorld({ configs: [{ id: CFG_1, name: "Check 1" }] });
+    await call(
+      api.router.updateConfiguration,
+      {
+        id: CFG_1,
+        body: {
+          name: "Check 1",
+          strategyId: STRATEGY,
+          config: { url: "https://a.example" },
+          intervalSeconds: 60,
+        },
+      },
+      { context: api.rpcContext },
+    );
+    expect(api.events.filter((event) => event.startsWith("hook:core.resource."))).toEqual([]);
+  });
+
+  it("pause and resume announce an update of the paused flag, once each", async () => {
+    const api = createWorld({ configs: [{ id: CFG_1, name: "Check 1" }] });
+    const lifecycle = () =>
+      api.events.filter((event) => event.startsWith("hook:core.resource."));
+    const updated = `hook:core.resource.updated:${JSON.stringify({ resourceType: healthCheckResourceTypes.configuration, ids: [CFG_1], changedFields: ["paused"] })}`;
+
+    await call(api.router.pauseConfiguration, { id: CFG_1 }, { context: api.rpcContext });
+    expect(lifecycle()).toEqual([updated]);
+    // Already paused: nothing changed.
+    await call(api.router.pauseConfiguration, { id: CFG_1 }, { context: api.rpcContext });
+    expect(lifecycle()).toEqual([updated]);
+
+    await call(api.router.resumeConfiguration, { id: CFG_1 }, { context: api.rpcContext });
+    expect(lifecycle()).toEqual([updated, updated]);
+    await call(api.router.resumeConfiguration, { id: CFG_1 }, { context: api.rpcContext });
+    expect(lifecycle()).toEqual([updated, updated]);
+  });
+
+  it("a delete of a missing configuration announces nothing", async () => {
+    const api = createWorld();
+    await call(api.router.deleteConfiguration, { id: CFG_1 }, { context: api.rpcContext });
+    expect(api.events.filter((event) => event.startsWith("hook:core.resource."))).toEqual([]);
   });
 
   it("delete: same invalidation, broadcast, rollup recompute and hook for every assigned system", async () => {
@@ -407,6 +518,9 @@ describe("GitOps <-> router parity (config-mutations.ts)", () => {
     expect(api.events).toContain(
       `hook:healthcheck.assignment.changed:${JSON.stringify({ systemId: SYS_1, configurationId: CFG_1 })}`,
     );
+    expect(api.events).toContain(
+      `hook:core.resource.deleted:${JSON.stringify({ resourceType: healthCheckResourceTypes.configuration, ids: [CFG_1] })}`,
+    );
     expect(gitops.events).toEqual(api.events);
   });
 
@@ -428,6 +542,9 @@ describe("GitOps <-> router parity (config-mutations.ts)", () => {
     });
 
     expect(api.events).toEqual([
+      // The assignment is part of its configuration: an update of it,
+      // recorded inside the write transaction (before the side effects).
+      `hook:core.resource.updated:${JSON.stringify({ resourceType: healthCheckResourceTypes.configuration, ids: [CFG_1], changedFields: ["assignments"] })}`,
       `changelog:assigned@${SYS_1}`,
       `cache:invalidate@${SYS_1}`,
       "jobs:reconcile",

@@ -52,6 +52,16 @@ export interface PluginMetadata {
   title?: string;
 
   /**
+   * Set by the HOST while it loads the plugin, never by the plugin: `true` for a
+   * first-party package (`@checkstack/*`, shipped with this release), `false`
+   * for any other package. The host overwrites whatever a plugin declares here.
+   * Registries that keep a namespace for first-party plugins read it (GitOps
+   * kind names and extension namespaces). `undefined` outside the plugin loader
+   * (unit tests): treated as first-party, nothing is reserved against it.
+   */
+  readonly firstParty?: boolean;
+
+  /**
    * Previous plugin IDs that this plugin was known by.
    * Used during schema migrations to rename old schemas to the new name.
    * Only needed when renaming a plugin that has already been deployed.
@@ -89,14 +99,59 @@ export function definePluginMetadata<T extends PluginMetadata>(metadata: T): T {
  * instead of this plugin's `backend`) or `plugin` (one package that carries all
  * three parts as `./common`, `./backend` and `./frontend` entry points).
  */
-export const pluginPackageTypeSchema = z.enum([
-  "backend",
-  "frontend",
-  "common",
-  "backend-api",
-  "plugin",
-]);
+export const pluginPackageTypeSchema = z.enum(
+  ["backend", "frontend", "common", "backend-api", "plugin"],
+  {
+    error: (issue) =>
+      issue.input === "tooling"
+        ? "`checkstack.type: \"tooling\"` marks a build tool or helper library of the monorepo; it is not an installable plugin and cannot be installed or listed in `checkstack.bundle`."
+        : undefined,
+  },
+);
 export type PluginPackageType = z.infer<typeof pluginPackageTypeSchema>;
+
+/**
+ * Every value `package.json#checkstack.type` may hold: the installable
+ * {@link pluginPackageTypeSchema} types plus `tooling` (a build tool, dev
+ * server or helper library of a repo: never installed, never loaded, listed so
+ * the metadata lint, the plugin discovery and `doctor` agree on ONE vocabulary).
+ * Anything that classifies a package by this field (the ESLint package-metadata
+ * rule, the backend's plugin discovery, the dev server) uses this list, and
+ * `scripts/checkstack-package-types.test.ts` keeps the copies in step.
+ */
+export const CHECKSTACK_PACKAGE_TYPES = [
+  ...pluginPackageTypeSchema.options,
+  "tooling",
+] as const;
+export type CheckstackPackageType = (typeof CHECKSTACK_PACKAGE_TYPES)[number];
+
+/** Package types that are never loaded as a plugin, even when discovered. */
+export const NON_LOADABLE_PACKAGE_TYPES = ["tooling", "backend-api"] as const;
+
+/**
+ * The version of the plugin-facing API surface this host serves (the shapes in
+ * `api-report/`). A plugin declares the version it was built against as
+ * `checkstack.apiVersion`; the host refuses a plugin that needs a NEWER surface
+ * than it serves. It stays `1` for the whole 1.x line: within a major the
+ * surface is additive only, so `checkstack.engines` (the host release range)
+ * carries the compatibility decision and `apiVersion` is the explicit,
+ * machine-readable statement of which surface generation the code targets.
+ */
+export const PLUGIN_API_VERSION = 1;
+
+/**
+ * Dependencies a plugin shares with the host at runtime (one copy, loaded by
+ * the host) and the range the host provides. A plugin whose own range can
+ * never overlap it is built and type-checked against a version the host does
+ * not run: `zod` schemas of a different major are a different type and runtime
+ * (`@checkstack/common`'s `Versioned`, `configRegistry` and `toJsonSchema` are
+ * zod 4). The Module Federation singletons (react, react-router, ...) are
+ * declared separately by `@checkstack/frontend-api`. A test keeps this table in
+ * step with the host's own package ranges.
+ */
+export const HOST_SHARED_DEPENDENCIES: Readonly<Record<string, string>> = {
+  zod: "^4.2.1",
+};
 
 /**
  * Author shape — matches standard package.json `author` / `contributors`
@@ -142,6 +197,14 @@ export const enginesRangeSchema = z
  *   on its own); a single-package plugin declares it once. Range VALIDITY
  *   (`semver.validRange`) is checked by the installer and `doctor`; this schema
  *   only bounds the shape so `@checkstack/common` stays dependency-free.
+ * - `apiVersion`: the plugin-facing API surface generation the plugin was built
+ *   against ({@link PLUGIN_API_VERSION}). The host refuses a plugin that
+ *   declares a version NEWER than it serves; `doctor` flags a third-party
+ *   package that omits it. `engines` stays the release-range compatibility check.
+ * - `satellite`: `true` marks a health-check strategy or collector backend that
+ *   satellite agents load next to the core. The agent discovers its plugins by
+ *   scanning package metadata for this flag (never by directory name), and the
+ *   satellite image keeps exactly those packages and their dependencies.
  * - `usageInstructions`: markdown shown in the install UI.
  * - `allowInstallScripts`: opt in to running `postinstall` etc. for this plugin's
  *   `bun install`. Default false (we pass `--ignore-scripts`).
@@ -151,6 +214,8 @@ export const pluginCheckstackBlockSchema = z.object({
   pluginId: pluginIdSchema.optional(),
   bundle: z.array(z.string().min(1)).optional(),
   engines: enginesRangeSchema.optional(),
+  apiVersion: z.number().int().min(1).max(1000).optional(),
+  satellite: z.boolean().optional(),
   usageInstructions: z.string().optional(),
   allowInstallScripts: z.boolean().optional(),
 });

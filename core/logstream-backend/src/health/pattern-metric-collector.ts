@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   MAX_RESOURCE_ID_CHARS,
   field,
@@ -17,23 +18,20 @@ import {
  * apart from a genuine zero reading.
  */
 
+import { Versioned, configString, configNumber } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
   mergeAverage,
   mergeMinMax,
-  configString,
-  configNumber,
   quoteInstanceValue,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
   type CollectorRunContext,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -55,7 +53,6 @@ import {
   patternEvidence,
   type PatternMetricResult,
 } from "./window";
-
 
 export const PATTERN_METRIC_COLLECTOR_ID = "pattern-metric";
 
@@ -336,15 +333,14 @@ export class PatternMetricCollector
   }
 
   mergeResult(
-    existing: PatternMetricAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<PatternMetricResultShape>,
+    { existing, run: newRun }: { existing: PatternMetricAggregatedResult | undefined; run: HealthCheckRunForAggregation<PatternMetricResultShape> },
   ): PatternMetricAggregatedResult {
     const m = newRun.metadata;
     return {
-      avgValue: mergeAverage(existing?.avgValue, m?.avgValue),
-      minValue: mergeMinMax(existing?.minValue, m?.minValue),
-      maxValue: mergeMinMax(existing?.maxValue, m?.maxValue),
-      avgSampleCount: mergeAverage(existing?.avgSampleCount, m?.sampleCount),
+      avgValue: mergeAverage({ existing: existing?.avgValue, value: m?.avgValue }),
+      minValue: mergeMinMax({ existing: existing?.minValue, value: m?.minValue }),
+      maxValue: mergeMinMax({ existing: existing?.maxValue, value: m?.maxValue }),
+      avgSampleCount: mergeAverage({ existing: existing?.avgSampleCount, value: m?.sampleCount }),
     };
   }
 }

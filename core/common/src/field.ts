@@ -12,6 +12,7 @@ import {
   type DurationStorageUnit,
 } from "./duration";
 import { toJsonSchema } from "./schema-utils";
+import { isMessageRef, resolveText, type Text } from "./text";
 import { MAX_RESOURCE_ID_CHARS } from "./ids";
 import type { EditorType } from "./types";
 import {
@@ -37,15 +38,20 @@ import {
 
 /** Rich help behind the "i" button next to a field's label (`x-help`). */
 export interface FieldHelp {
-  summary: string;
-  details?: string;
-  example?: string;
+  summary: Text;
+  details?: Text;
+  example?: Text;
   docsPath?: string;
 }
 
 /**
  * UI hints every field kind accepts.
  *
+ * - `label`, `description`, `placeholder` and `help` are {@link Text}: a plain
+ *   English string or a `defineMessages` ref. The served JSON Schema always
+ *   carries the resolved (English) string; when a ref was given its key is
+ *   recorded in the `x-messages` hint so a translation provider can translate
+ *   later without a definition change.
  * - `label` is sentence case; without it the form humanizes the key.
  * - `description` is the short helper line under the label (and the field's
  *   JSON Schema `description`, which agents read).
@@ -55,16 +61,47 @@ export interface FieldHelp {
  *   puts the field under that section's "More options".
  */
 export interface FieldUi {
-  label?: string;
-  description?: string;
+  label?: Text;
+  description?: Text;
   help?: FieldHelp;
-  placeholder?: string;
+  placeholder?: Text;
   example?: unknown;
   section?: string;
   advanced?: boolean;
   order?: number;
   hiddenWhen?: Record<string, string[]>;
   width?: "sm" | "md" | "full";
+}
+
+function resolveHelp(help: FieldHelp): NonNullable<ConfigMeta["x-help"]> {
+  return {
+    summary: resolveText(help.summary),
+    ...(help.details === undefined ? {} : { details: resolveText(help.details) }),
+    ...(help.example === undefined ? {} : { example: resolveText(help.example) }),
+    ...(help.docsPath === undefined ? {} : { docsPath: help.docsPath }),
+  };
+}
+
+/**
+ * The `x-messages` hint of a field: the keys of every {@link Text} that was a
+ * message ref (plain strings carry no key). Empty when none was.
+ */
+function messageKeys(ui: FieldUi | undefined): Pick<ConfigMeta, "x-messages"> {
+  const keys: NonNullable<ConfigMeta["x-messages"]> = {};
+  const note = ({
+    slot,
+    text,
+  }: {
+    slot: keyof NonNullable<ConfigMeta["x-messages"]>;
+    text: Text | undefined;
+  }) => {
+    if (text !== undefined && isMessageRef(text)) keys[slot] = text.key;
+  };
+  note({ slot: "title", text: ui?.label });
+  note({ slot: "description", text: ui?.description });
+  note({ slot: "placeholder", text: ui?.placeholder });
+  note({ slot: "help", text: ui?.help?.summary });
+  return Object.keys(keys).length > 0 ? { "x-messages": keys } : {};
 }
 
 /** Apply the standard hints to a schema and register its `x-*` hints. */
@@ -81,16 +118,19 @@ function withUi<T extends z.ZodTypeAny>({
   // so read the existing hints (e.g. `secret()`'s) before cloning.
   const existing = getConfigMeta(schema);
   let out: z.ZodTypeAny = schema;
-  if (ui?.description !== undefined) out = out.describe(ui.description);
+  if (ui?.description !== undefined) out = out.describe(resolveText(ui.description));
   const standard: Record<string, unknown> = {};
-  if (ui?.label !== undefined) standard.title = ui.label;
+  if (ui?.label !== undefined) standard.title = resolveText(ui.label);
   if (ui?.example !== undefined) standard.examples = [ui.example];
   if (Object.keys(standard).length > 0) out = out.meta(standard);
   const meta: ConfigMeta = {
     ...existing,
     ...hints,
-    ...(ui?.help === undefined ? {} : { "x-help": ui.help }),
-    ...(ui?.placeholder === undefined ? {} : { "x-placeholder": ui.placeholder }),
+    ...(ui?.help === undefined ? {} : { "x-help": resolveHelp(ui.help) }),
+    ...(ui?.placeholder === undefined
+      ? {}
+      : { "x-placeholder": resolveText(ui.placeholder) }),
+    ...messageKeys(ui),
     ...(ui?.section === undefined ? {} : { "x-section": ui.section }),
     ...(ui?.advanced ? { "x-advanced": true } : {}),
     ...(ui?.order === undefined ? {} : { "x-order": ui.order }),

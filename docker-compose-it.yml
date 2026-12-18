@@ -96,6 +96,29 @@ services:
       timeout: 5s
       retries: 10
 
+  # Forward proxy (squid) for the outbound-network tests: HTTP and CONNECT
+  # tunnels to the host (`it-host.test`), where the tests run their
+  # in-process target servers. Config: test-fixtures/it/squid/squid.conf.
+  proxy:
+    image: ubuntu/squid:latest@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029
+    command: ["squid", "-N", "-f", "/etc/squid/squid.conf", "-d", "1"]
+    volumes:
+      - ./test-fixtures/it/squid/squid.conf:/etc/squid/squid.conf:ro
+    extra_hosts:
+      - "it-host.test:host-gateway"
+    # Docker Desktop maps the host gateway to an unreachable IPv6 address too,
+    # which squid prefers: run it IPv4-only.
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: "1"
+    ports:
+      - "25128:3128"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/3128'"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
   snmp:
     build:
       context: ./test-fixtures/it/snmpd
@@ -218,3 +241,90 @@ services:
       timeout: 5s
       retries: 60
       start_period: 30s
+
+  asterisk:
+    # SIP trunk for the voice-sip-backend protocol tests: digest auth (alice),
+    # no auth (bob), SIP INFO DTMF (carol), scenarios chosen by dialed prefix
+    # (see test-fixtures/it/asterisk/extensions.conf). The RTP range is
+    # published 1:1 and advertised as 127.0.0.1 so a host-side UAC can reach it.
+    image: andrius/asterisk:latest@sha256:422f99ec22b512e423280f107cc7859179cf353856885c347d52bbb611b99d9e
+    volumes:
+      - ./test-fixtures/it/asterisk/pjsip.conf:/etc/asterisk/pjsip.conf:ro
+      - ./test-fixtures/it/asterisk/extensions.conf:/etc/asterisk/extensions.conf:ro
+      - ./test-fixtures/it/asterisk/http.conf:/etc/asterisk/http.conf:ro
+      - ./test-fixtures/it/asterisk/ari.conf:/etc/asterisk/ari.conf:ro
+      - ./test-fixtures/it/asterisk/rtp.conf:/etc/asterisk/rtp.conf:ro
+      # Recorded phrases the dialplan "speaks" into a call (8 kHz mono WAV).
+      - ./test-fixtures/it/asterisk/sounds:/var/lib/asterisk/sounds/it:ro
+    ports:
+      - "25060:5060/udp"
+      - "25060:5060/tcp"
+      - "25088:8088/tcp"
+      - "25100-25119:25100-25119/udp"
+    healthcheck:
+      test: ["CMD-SHELL", "asterisk -rx 'pjsip show endpoints' | grep -q alice && curl -sf -u ituser:it-asterisk-pass http://localhost:8088/ari/asterisk/info >/dev/null"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+
+  goalert-db:
+    image: postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585
+    environment:
+      POSTGRES_USER: goalert
+      POSTGRES_PASSWORD: it-goalert-db-pass
+      POSTGRES_DB: goalert
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U goalert -d goalert"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  goalert:
+    # On-call schedule provider (oncall-goalert-backend). Bootstrapped
+    # non-interactively: migrate, then one admin with password sign-in. The
+    # suite creates its own users, rotation, schedule, service and API keys
+    # through GoAlert's GraphQL API (see oncall-goalert-backend goalert.it.test.ts).
+    image: goalert/goalert:v0.35.0@sha256:f090a90538d7e61446aad245c21a7a1694d36d7b4f6c56fc55e9cc7405d9c03f
+    depends_on:
+      goalert-db:
+        condition: service_healthy
+    environment:
+      GOALERT_DB_URL: postgres://goalert:it-goalert-db-pass@goalert-db:5432/goalert?sslmode=disable
+      GOALERT_LISTEN: ":8081"
+      GOALERT_PUBLIC_URL: http://127.0.0.1:25083
+    command:
+      - sh
+      - -c
+      - goalert migrate && goalert add-user --user admin --pass it-goalert-admin-pass --email admin@it.test --admin && exec goalert
+    ports:
+      - "25083:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8081/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 5s
+
+  # S3-compatible object storage for the storage-s3-backend adapter tests
+  # (multipart upload, ranges, integrity). The MinIO server image is a TEST
+  # fixture only; it is never bundled with or shipped by Checkstack (MinIO is
+  # AGPL). Bucket `checkstack-it` is created by the entrypoint.
+  minio:
+    image: ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9
+    environment:
+      MINIO_ROOT_USER: it-minio-access
+      MINIO_ROOT_PASSWORD: it-minio-secret-key
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - mkdir -p /data/checkstack-it && exec minio server /data --address ":9000" --console-address ":9001"
+    ports:
+      - "25900:9000"
+      - "25901:9001"
+    healthcheck:
+      # No curl or grep in the image: speak HTTP over bash's /dev/tcp.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /minio/health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && read -r status <&3 && [[ $${status} == *' 200 '* ]]"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 3s

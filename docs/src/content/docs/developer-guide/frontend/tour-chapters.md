@@ -9,7 +9,7 @@ This page shows how to add a chapter. The user-facing description is in [The wel
 
 ## Why chapters live in the tips packages
 
-The tour needs a place that every feature plugin may depend on and that depends on none of them. `@checkstack/tips-common`, `@checkstack/tips-backend` and `@checkstack/tips-frontend` already sit at that spot (they own per-user dismissals), so the tour extends them instead of adding a fourth package family. The tips packages never import a feature plugin: chapters arrive through a frontend slot and a backend extension point, so the dependency runs from the feature to the tour (see the dependency rules in `.claude/rules/dependencies.md`).
+The tour needs a place that every feature plugin may depend on and that depends on none of them. `@checkstack/tips-common`, `@checkstack/tips-backend-api` (the extension point), `@checkstack/tips-backend` and `@checkstack/tips-frontend` already sit at that spot (they own per-user dismissals), so the tour extends them instead of adding a fourth package family. The tips packages never import a feature plugin: chapters arrive through a frontend slot and a backend extension point, so the dependency runs from the feature to the tour (see the dependency rules in `.claude/rules/dependencies.md`).
 
 ## The shape of a chapter
 
@@ -137,15 +137,20 @@ A step stays readable when its element is not on the page, so an anchor never bl
 
 ## Register the chapter
 
-Frontend: declare the contribution in the `tour` field of your plugin. `createFrontendPlugin` turns it into the extension (`<pluginId>.tour`) the tips plugin reads, so there is no wrapper and no id to write.
+Frontend: list `defineTourChapters` (from `@checkstack/tips-common`) in the `extensions` of your plugin. It builds the extension (`<pluginId>.tour`) the tips plugin reads from the `TourChaptersSlot`, so there is no id to write. The plugin shape has no tour field: a tour chapter is a contribution to the tips plugin's slot like any other.
 
 ```tsx
 // core/incident-frontend/src/index.tsx
+import { defineTourChapters } from "@checkstack/tips-common";
 import { incidentTourContribution } from "@checkstack/incident-common";
+
+const ext = extensionScope(pluginMetadata);
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  tour: { contribution: incidentTourContribution },
+  extensions: [
+    defineTourChapters({ scope: ext, contribution: incidentTourContribution }),
+  ],
   // routes...
 });
 ```
@@ -154,7 +159,7 @@ Backend: register the same contribution so the assistant can list and explain it
 
 ```ts
 // core/incident-backend/src/index.ts
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 import { incidentTourContribution } from "@checkstack/incident-common";
 
 register(env) {
@@ -163,7 +168,7 @@ register(env) {
 }
 ```
 
-After adding `@checkstack/tips-common` and `@checkstack/tips-backend` to the package.json files, run `bun run typecheck:references:generate`. If your plugin is part of the platform layer and `tips-backend` already depends on it (as `auth-backend` does), register the chapter from `tips-backend` instead to avoid a package cycle; the auth chapter is registered that way.
+After adding `@checkstack/tips-common` and `@checkstack/tips-backend-api` to the package.json files, run `bun run typecheck:references:generate`. If your plugin is part of the platform layer and `tips-backend` already depends on it (as `auth-backend` does), register the chapter from `tips-backend` instead to avoid a package cycle; the auth chapter is registered that way.
 
 ## Contributing a step to another chapter
 
@@ -200,13 +205,14 @@ export const catalogTourContribution = defineTourContribution({
 });
 ```
 
-Register the contribution on the frontend and the backend exactly like a chapter (the `tour` field and the `register` call). Done detection works the same way, keyed `<chapterId>/<stepId>`:
+Register the contribution on the frontend and the backend exactly like a chapter (`defineTourChapters` and the `register` call). Done detection works the same way, keyed `<chapterId>/<stepId>`:
 
 ```tsx
-tour: {
+defineTourChapters({
+  scope: ext,
   contribution: catalogTourContribution,
   stepDone: { [`${FIRST_STEPS_CHAPTER_ID}/add-system`]: useHasSystem },
-},
+}),
 ```
 
 How the chapter is assembled, in the browser, in the assistant's backend and in `check:tour` alike:
@@ -269,3 +275,7 @@ A chapter is data the assistant can read: `tour.listMyChapters` returns the chap
 - Your plugin's chapter is validated when the module loads, so importing it in a test covers the shape.
 - Test an action's gate with the gate harness: `harness.holdTeam({ canCreate: true })` proves a team creator sees it, `harness.hold([...])` a global-rule holder, and an empty harness hides it.
 - `bun run test scripts/check-tour.logic.test.ts` covers the guard itself.
+
+## Ordering and construction
+
+A contribution is built with `defineTourContribution` only: the type is branded, so a raw `{ chapters, steps, exempt }` literal does not compile and the shape can grow without breaking contributors. Chapters sort by `order`; to sit next to another plugin's chapter without guessing a number between two orders, pass `after: "<pluginId>.<key>"` or `before: ...` to `defineTourChapter`. An anchor that is not registered (the plugin is absent) is ignored and a cycle of anchors falls back to `order`. The backend registry and the browser use the same `orderChapters` function, so every pod agrees. A plugin's chapters and steps are removed when it is uninstalled.

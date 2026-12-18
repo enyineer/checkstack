@@ -153,7 +153,7 @@ describe("access rule definitions", () => {
         if (match[2] !== "defineResource") continue;
         const name = match[1];
         const registered = consumers.some((source) =>
-          new RegExp(`registerResource\\(\\s*${name}\\b`).test(source),
+          new RegExp(`registerResource\\(\\s*(?:\\{\\s*resource:\\s*)?${name}\\b`).test(source),
         );
         if (!registered) unregistered.push(`${path.relative(REPO_ROOT, defFile)}: ${name}`);
       }

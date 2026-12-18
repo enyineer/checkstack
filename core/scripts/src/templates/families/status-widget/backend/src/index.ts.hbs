@@ -1,0 +1,22 @@
+import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
+import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend-api";
+import { pluginMetadata } from "{{commonImport}}";
+import { {{localNameCamel}}Widget } from "./widget";
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerInit({
+      deps: { logger: coreServices.logger },
+      init: async ({ logger }) => {
+        // Buffered behind the status-page extension point: load order does not matter.
+        env
+          .getExtensionPoint(statusWidgetTypeExtensionPoint)
+          .register({{localNameCamel}}Widget);
+        logger.debug("{{pluginTitle}} status-page widget registered.");
+      },
+    });
+  },
+});
+
+export { {{localNameCamel}}Widget } from "./widget";

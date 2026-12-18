@@ -10,18 +10,21 @@ import { ORPCError } from "@orpc/server";
  * (it replaces the generated one).
  *
  * @example
- * throw notFound("Incident");
- * throw notFound("Role", { id });          // "Role 42 not found"
+ * throw notFound({ what: "Incident" });
+ * throw notFound({ what: "Role", id });    // "Role 42 not found"
  */
-export function notFound(
-  what: string,
-  options: { id?: string; message?: string } = {},
-): ORPCError<"NOT_FOUND", undefined> {
+export function notFound({
+  what,
+  id,
+  message: customMessage,
+}: {
+  what: string;
+  id?: string;
+  message?: string;
+}): ORPCError<"NOT_FOUND", undefined> {
   const message =
-    options.message ??
-    (options.id === undefined
-      ? `${what} not found`
-      : `${what} ${options.id} not found`);
+    customMessage ??
+    (id === undefined ? `${what} not found` : `${what} ${id} not found`);
   return new ORPCError("NOT_FOUND", { message });
 }
 
@@ -31,15 +34,21 @@ export function notFound(
  * existence check are one expression.
  *
  * @example
- * const incident = orThrow(await service.get(input.id), "Incident");
+ * const incident = orThrow({ value: await service.get(input.id), what: "Incident" });
  */
-export function orThrow<T>(
-  value: T | undefined | null,
-  what: string,
-  options: { id?: string; message?: string } = {},
-): T {
+export function orThrow<T>({
+  value,
+  what,
+  id,
+  message,
+}: {
+  value: T | undefined | null;
+  what: string;
+  id?: string;
+  message?: string;
+}): T {
   if (value === undefined || value === null) {
-    throw notFound(what, options);
+    throw notFound({ what, id, message });
   }
   return value;
 }

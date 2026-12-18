@@ -10,65 +10,27 @@
  * The single canonical secret value used throughout; if it appears in any
  * surface output below, the test fails.
  */
+import { z } from "zod";
 import { describe, it, expect } from "bun:test";
-import { z, secret } from "@checkstack/backend-api";
+import { secret } from "@checkstack/backend-api";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
 import { createActiveBackendStore } from "./active-backend";
 import { createSecretResolverService } from "./resolver-service";
 import { createSecretAdminService } from "./admin-service";
 import { createInternalSecretsService } from "./internal-secrets-service";
 import { createMaskingContext } from "./masking-context";
-import type { SecretBackend } from "./secret-backend";
-import type { SecretMetadata } from "@checkstack/secrets-common";
+import { createFakeSecretBackend, TEST_PLUGIN_ID, testBackendId } from "./testing/fake-backend";
 
 const SECRET = "gh_TOPSECRET_value_9999";
 
 /** In-memory local-style backend (writable). */
-function localBackend(seed: Record<string, string> = {}): SecretBackend {
-  const store = new Map<string, string>(Object.entries(seed));
-  return {
-    id: "local",
-    label: "Local",
-    get: async ({ name }) => store.get(name),
-    set: async ({ name, value }) => {
-      store.set(name, value);
-    },
-    delete: async ({ name }) => {
-      store.delete(name);
-    },
-    list: async (): Promise<SecretMetadata[]> =>
-      [...store.entries()].map(([name]) => ({
-        id: name,
-        name,
-        description: null,
-        hasValue: true,
-        backend: "local",
-        createdBy: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })),
-  };
+function localBackend(seed: Record<string, string> = {}) {
+  return createFakeSecretBackend({ localId: "local", seed, isDefault: true });
 }
 
 /** Fake read-through Vault-style backend (no set/delete). */
-function vaultBackend(seed: Record<string, string>): SecretBackend {
-  const store = new Map<string, string>(Object.entries(seed));
-  return {
-    id: "vault",
-    label: "External store",
-    get: async ({ name }) => store.get(name),
-    list: async (): Promise<SecretMetadata[]> =>
-      [...store.keys()].map((name) => ({
-        id: name,
-        name,
-        description: null,
-        hasValue: true,
-        backend: "vault",
-        createdBy: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })),
-  };
+function vaultBackend(seed: Record<string, string>) {
+  return createFakeSecretBackend({ localId: "vault", seed, write: false, label: "External store" });
 }
 
 describe("leak guard: list / get DTO surfaces", () => {
@@ -77,6 +39,7 @@ describe("leak guard: list / get DTO surfaces", () => {
     const admin = createSecretAdminService({
       getActiveBackend: async () => local,
       onChanged: async () => {},
+      recordLifecycle: async () => {},
     });
     const list = await admin.list();
     expect(JSON.stringify(list)).not.toContain(SECRET);
@@ -87,6 +50,7 @@ describe("leak guard: list / get DTO surfaces", () => {
     const admin = createSecretAdminService({
       getActiveBackend: async () => vaultBackend({ db_pass: SECRET }),
       onChanged: async () => {},
+      recordLifecycle: async () => {},
     });
     expect(JSON.stringify(await admin.list())).not.toContain(SECRET);
   });
@@ -96,9 +60,10 @@ describe("leak guard: list / get DTO surfaces", () => {
     const admin = createSecretAdminService({
       getActiveBackend: async () => local,
       onChanged: async () => {},
+      recordLifecycle: async () => {},
     });
     const internal = createInternalSecretsService({
-      getLocalBackend: () => local,
+      getDefaultBackend: () => local,
     });
     await admin.setSecret({ name: "jira_token", value: "user-secret-aaa" });
     await internal.set({ parts: ["connection", "c1", "apiToken"], value: SECRET });
@@ -117,7 +82,7 @@ describe("leak guard: run output masking (central + satellite)", () => {
     const resolver = createSecretResolverService({
       secretStore: createActiveBackendStore({
         backends: registryWith(local),
-        getActiveBackendId: async () => "local",
+        getActiveBackendId: async () => testBackendId("local"),
       }),
     });
     const { env, masking } = await resolver.resolveForRun({
@@ -147,12 +112,12 @@ describe("leak guard: run output masking (central + satellite)", () => {
 describe("leak guard: Vault-backed resolution routes + masks", () => {
   it("resolving through the active Vault backend yields a masking context that redacts the value", async () => {
     const backends = createSecretBackendRegistry();
-    backends.register(localBackend());
-    backends.register(vaultBackend({ vault_secret: SECRET }));
+    backends.register({ backend: localBackend(), owner: { pluginId: TEST_PLUGIN_ID } });
+    backends.register({ backend: vaultBackend({ vault_secret: SECRET }), owner: { pluginId: TEST_PLUGIN_ID } });
     const resolver = createSecretResolverService({
       secretStore: createActiveBackendStore({
         backends,
-        getActiveBackendId: async () => "vault", // active = vault
+        getActiveBackendId: async () => testBackendId("vault"), // active = vault
       }),
     });
     const { env, masking } = await resolver.resolveForRun({
@@ -168,12 +133,12 @@ describe("leak guard: Vault-backed resolution routes + masks", () => {
     // through whichever backend is active. With Vault active, a referenced
     // secret originating from Vault resolves through the ONE channel.
     const backends = createSecretBackendRegistry();
-    backends.register(localBackend());
-    backends.register(vaultBackend({ db_pass: SECRET }));
+    backends.register({ backend: localBackend(), owner: { pluginId: TEST_PLUGIN_ID } });
+    backends.register({ backend: vaultBackend({ db_pass: SECRET }), owner: { pluginId: TEST_PLUGIN_ID } });
     const resolver = createSecretResolverService({
       secretStore: createActiveBackendStore({
         backends,
-        getActiveBackendId: async () => "vault",
+        getActiveBackendId: async () => testBackendId("vault"),
       }),
     });
     const schema = z.object({
@@ -189,8 +154,8 @@ describe("leak guard: Vault-backed resolution routes + masks", () => {
   });
 });
 
-function registryWith(backend: SecretBackend) {
+function registryWith(backend: ReturnType<typeof localBackend>) {
   const r = createSecretBackendRegistry();
-  r.register(backend);
+  r.register({ backend, owner: { pluginId: TEST_PLUGIN_ID } });
   return r;
 }

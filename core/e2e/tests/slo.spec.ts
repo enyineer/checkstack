@@ -36,9 +36,8 @@ test.describe("SLOs", () => {
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    // The "Add your first system" CTA only renders on an empty catalog; on a
-    // shared, non-empty DB other specs may have already seeded systems, so use
-    // the always-present "Add system" header link instead.
+    // "Add system" is always offered once (the empty state's CTA on an empty
+    // catalog, the header link otherwise).
     await createSystemViaEditor({ page, name: SYSTEM_NAME });
 
     // --- Open the SLO editor from the SLOs index ---------------------------

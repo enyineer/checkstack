@@ -170,7 +170,7 @@ export function createRouter({
           targetSystemId: input.targetSystemId,
         });
         if (targetVerdict === "not-found") {
-          throw notFound("Target system");
+          throw notFound({ what: "Target system" });
         }
         if (targetVerdict === "forbidden") {
           throw new ORPCError("FORBIDDEN", {
@@ -181,7 +181,11 @@ export function createRouter({
         try {
           // The shared write path (also used by GitOps): entity write,
           // validation, declared effects.
-          return await lifecycle.createDependency({ input, caller: "rpc" });
+          return await lifecycle.createDependency({
+            input,
+            caller: "rpc",
+            emitHook: context.emitHook,
+          });
         } catch (error) {
           const message = extractErrorMessage(error);
           if (
@@ -196,7 +200,7 @@ export function createRouter({
     ),
 
     updateDependency: os.updateDependency.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         // Probe existence first so a missing dependency still surfaces as
         // NOT_FOUND without driving an entity write.
         const exists = await service.getDependencyById(input.id);
@@ -204,22 +208,23 @@ export function createRouter({
         // `systemId` must still name the edge's source, so a stale or forged
         // pairing is rejected as not found.
         if (!exists || !edgeBelongsToSystem({ edge: exists, systemId: input.systemId })) {
-          throw notFound("Dependency");
+          throw notFound({ what: "Dependency" });
         }
 
         const result = await lifecycle.updateDependency({
           input,
           caller: "rpc",
+          emitHook: context.emitHook,
         });
         if (!result) {
-          throw notFound("Dependency");
+          throw notFound({ what: "Dependency" });
         }
         return result;
       },
     ),
 
     deleteDependency: os.deleteDependency.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         const existing = await service.getDependencyById(input.id);
         // The contract authorized the edge by its id; `systemId` must still
         // name its source system (integrity check on the pairing).
@@ -227,10 +232,14 @@ export function createRouter({
           existing &&
           !edgeBelongsToSystem({ edge: existing, systemId: input.systemId })
         ) {
-          throw notFound("Dependency");
+          throw notFound({ what: "Dependency" });
         }
 
-        return lifecycle.deleteDependency({ id: input.id, caller: "rpc" });
+        return lifecycle.deleteDependency({
+          id: input.id,
+          caller: "rpc",
+          emitHook: context.emitHook,
+        });
       },
     ),
 

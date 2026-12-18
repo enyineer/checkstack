@@ -1,16 +1,11 @@
-import { extractErrorMessage, formatDuration } from "@checkstack/common";
-import { z } from "zod";
+import {
+  extractErrorMessage,
+  formatDuration,
+  type ConnectionTestResult,
+} from "@checkstack/common";
 
-/** The outcome of one connection test, as `ConnectionTestPanel` shows it. */
-export const connectionTestResultSchema = z.object({
-  ok: z.boolean(),
-  message: z.string(),
-  /** Technical detail for a failure (shown in a collapsible mono block). */
-  details: z.string().optional(),
-  durationMs: z.number().nonnegative().optional(),
-});
-
-export type ConnectionTestResult = z.infer<typeof connectionTestResultSchema>;
+/** The outcome of one connection test, as `ConnectionTestPanel` shows it (the platform-wide shape). */
+export { connectionTestResultSchema, type ConnectionTestResult } from "@checkstack/common";
 
 /** What the panel shows. */
 export type ConnectionTestState =

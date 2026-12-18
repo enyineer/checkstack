@@ -37,10 +37,10 @@ async function withClient<T>({
     client: Awaited<ReturnType<JenkinsHealthCheckStrategy["createClient"]>>["client"],
   ) => Promise<T>;
 }): Promise<T> {
-  const connected = await new JenkinsHealthCheckStrategy().createClient({
+  const connected = await new JenkinsHealthCheckStrategy().createClient({ config: {
     ...baseConfig,
     ...config,
-  });
+  } });
   try {
     return await fn(connected.client);
   } finally {
@@ -276,7 +276,7 @@ describeItService("jenkins", "jenkins strategy + collectors", () => {
 
   it("an invalid base URL rejects createClient (config error)", async () => {
     await expect(
-      new JenkinsHealthCheckStrategy().createClient({ ...baseConfig, baseUrl: "not a url" }),
+      new JenkinsHealthCheckStrategy().createClient({ config: { ...baseConfig, baseUrl: "not a url" } }),
     ).rejects.toThrow(/baseUrl is invalid/);
   });
 });

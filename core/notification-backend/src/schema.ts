@@ -459,6 +459,8 @@ export const notificationInteractionActions = pgTable(
     /** Registered action id, e.g. `triage.acknowledge`. */
     actionId: text("action_id").notNull(),
     params: jsonb("params").$type<Record<string, unknown>>().notNull(),
+    /** Version of the action's `params` schema the row was written with (migrated on read). */
+    paramsVersion: integer("params_version").notNull().default(1),
     strategyQualifiedId: text("strategy_qualified_id").notNull(),
     recipientUserId: text("recipient_user_id").notNull(),
     notificationId: uuid("notification_id"),

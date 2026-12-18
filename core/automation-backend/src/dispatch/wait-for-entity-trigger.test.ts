@@ -19,13 +19,8 @@ import { SYSTEM_ACTOR, entityKind } from "@checkstack/common";
 import { createActionRegistry } from "../action-registry";
 import type { AutomationStore } from "../automation-store";
 import { createChangeDeriverRegistry } from "../entity/change-derivers";
-import {
-  defineEntityTrigger,
-  deriveEntityTriggerEvents,
-  entityTriggerPayload,
-  toTriggerDefinition,
-} from "../entity/entity-triggers";
-import { defineEntityType } from "../entity/entity-type";
+import { defineEntityTrigger, deriveEntityTriggerEvents, entityTriggerPayload, toTriggerDefinition } from "@checkstack/automation-backend-api";
+import { defineEntityType } from "@checkstack/automation-backend-api";
 import { createTriggerRegistry } from "../trigger-registry";
 import { collectDefinitionIssues } from "../validate-definition";
 import { createOutcomeRegistry } from "../outcomes/outcome-registry";
@@ -57,7 +52,7 @@ const windowUpdated = defineEntityTrigger({
     windowId: changed.id,
     status: changed.next?.status ?? changed.prev?.status ?? "",
   }),
-  contextKey: (payload) => payload.windowId,
+  contextKey: ({ payload }) => payload.windowId,
   when: (changed) => changed.prev !== null && changed.next !== null,
 });
 
@@ -92,6 +87,7 @@ function setup() {
   triggers.register(toTriggerDefinition(windowUpdated), { pluginId: "win" });
   const changeDerivers = createChangeDeriverRegistry();
   changeDerivers.register({
+    owner: { pluginId: "fake" },
     kind: "window",
     derive: (changed) =>
       deriveEntityTriggerEvents({ pluginId: "win", triggers: [windowUpdated], changed }),

@@ -133,7 +133,7 @@ export const incidentSystemHubExtensions = [
     id: "system-action.open-incident",
     metadata: {
       placement: "primary",
-      priority: 100,
+      precedence: 100,
       group: "respond",
       useAction: useOpenIncidentAction,
     },
@@ -142,7 +142,7 @@ export const incidentSystemHubExtensions = [
     id: "system-action.declare-primary",
     metadata: {
       placement: "primary",
-      priority: 50,
+      precedence: 50,
       group: "respond",
       useAction: useDeclareIncidentPrimary,
     },
@@ -151,7 +151,7 @@ export const incidentSystemHubExtensions = [
     id: "system-action.declare",
     metadata: {
       placement: "menu",
-      priority: 10,
+      order: 10,
       group: "respond",
       useAction: useDeclareIncidentMenu,
     },

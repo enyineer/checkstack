@@ -1,0 +1,212 @@
+import type {
+  ConsumeOptions,
+  EnqueueOptions,
+  JobSummary,
+  ListJobsOptions,
+  ListJobsResult,
+  Queue,
+  QueueConsumer,
+  QueueJob,
+  QueueStats,
+} from "@checkstack/queue-api";
+
+interface Group<T> {
+  consumers: QueueConsumer<T>[];
+  next: number;
+  maxRetries: number;
+}
+
+interface FailedJob {
+  summary: JobSummary;
+}
+
+/**
+ * One named queue. A teaching implementation of {@link Queue}: replace the
+ * arrays and timers with calls to your broker. The contract it keeps:
+ *
+ * - every consumer GROUP gets a copy of each job (broadcast); within a group
+ *   one consumer handles it (competing consumers);
+ * - a failing consumer is retried up to `maxRetries` times, then the job is
+ *   counted as failed;
+ * - `startDelay` (seconds) holds a job back until it expired;
+ * - jobs enqueued before any consumer exists wait and go to the first group.
+ *
+ * It does not support recurring jobs (`capabilities.recurring` is `false`).
+ */
+export class MemoryQueue<T> implements Queue<T> {
+  private readonly groups = new Map<string, Group<T>>();
+  private backlog: QueueJob<T>[] = [];
+  private readonly delayed = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly failed: FailedJob[] = [];
+  private inFlight = 0;
+  private completed = 0;
+  private failedCount = 0;
+  private stopped = false;
+
+  constructor(
+    private readonly options: { retryDelayMs: number; maxFailedKept: number },
+  ) {}
+
+  async enqueue({
+    data,
+    options,
+  }: {
+    data: T;
+    options?: EnqueueOptions;
+  }): Promise<string> {
+    const job: QueueJob<T> = {
+      id: options?.jobId ?? crypto.randomUUID(),
+      data,
+      priority: options?.priority,
+      timestamp: new Date(),
+      attempts: 0,
+    };
+    if (options?.startDelay && options.startDelay > 0) {
+      this.delayed.set(
+        job.id,
+        setTimeout(() => {
+          this.delayed.delete(job.id);
+          this.dispatch({ job });
+        }, options.startDelay * 1000),
+      );
+    } else {
+      this.dispatch({ job });
+    }
+    return job.id;
+  }
+
+  async consume({
+    consumer,
+    options,
+  }: {
+    consumer: QueueConsumer<T>;
+    options: ConsumeOptions;
+  }): Promise<void> {
+    const existing = this.groups.get(options.consumerGroup);
+    if (existing) {
+      existing.consumers.push(consumer);
+      return;
+    }
+    this.groups.set(options.consumerGroup, {
+      consumers: [consumer],
+      next: 0,
+      maxRetries: options.maxRetries ?? 3,
+    });
+    // The first group takes the jobs that arrived before anyone listened.
+    const waiting = this.backlog;
+    this.backlog = [];
+    for (const job of waiting) this.dispatch({ job });
+  }
+
+  private dispatch({ job }: { job: QueueJob<T> }): void {
+    if (this.stopped) return;
+    if (this.groups.size === 0) {
+      this.backlog.push(job);
+      return;
+    }
+    for (const group of this.groups.values()) {
+      const consumer = group.consumers[group.next % group.consumers.length]!;
+      group.next++;
+      void this.run({ consumer, job, maxRetries: group.maxRetries });
+    }
+  }
+
+  private async run({
+    consumer,
+    job,
+    maxRetries,
+  }: {
+    consumer: QueueConsumer<T>;
+    job: QueueJob<T>;
+    maxRetries: number;
+  }): Promise<void> {
+    this.inFlight++;
+    try {
+      await consumer({ ...job, attempts: (job.attempts ?? 0) + 1 });
+      this.completed++;
+    } catch (error) {
+      const attempts = (job.attempts ?? 0) + 1;
+      if (attempts <= maxRetries && !this.stopped) {
+        setTimeout(() => {
+          void this.run({
+            consumer,
+            job: { ...job, attempts },
+            maxRetries,
+          });
+        }, this.options.retryDelayMs);
+      } else {
+        this.failedCount++;
+        this.failed.push({
+          summary: {
+            id: job.id,
+            state: "failed",
+            enqueuedAt: job.timestamp,
+            finishedAt: new Date(),
+            attempts,
+            failedReason: error instanceof Error ? error.message : String(error),
+          },
+        });
+        if (this.failed.length > this.options.maxFailedKept) this.failed.shift();
+      }
+    } finally {
+      this.inFlight--;
+    }
+  }
+
+  async scheduleRecurring(): Promise<string> {
+    throw new Error(
+      "This queue backend does not support recurring jobs (capabilities.recurring is false).",
+    );
+  }
+
+  async cancelRecurring(): Promise<void> {}
+
+  async listRecurringJobs(): Promise<string[]> {
+    return [];
+  }
+
+  async getRecurringJobDetails(): Promise<undefined> {
+    return undefined;
+  }
+
+  async getInFlightCount(): Promise<number> {
+    return this.inFlight;
+  }
+
+  async testConnection() {
+    return { ok: true, message: "The in-memory queue is ready." };
+  }
+
+  async stop(): Promise<void> {
+    this.stopped = true;
+    for (const timer of this.delayed.values()) clearTimeout(timer);
+    this.delayed.clear();
+  }
+
+  async getStats(): Promise<QueueStats> {
+    return {
+      pending: this.backlog.length + this.delayed.size,
+      processing: this.inFlight,
+      completed: this.completed,
+      failed: this.failedCount,
+      consumerGroups: this.groups.size,
+      scope: "instance",
+    };
+  }
+
+  async listJobs({ state, offset, limit }: ListJobsOptions): Promise<ListJobsResult> {
+    const all: JobSummary[] =
+      state === "failed"
+        ? this.failed.map((entry) => entry.summary)
+        : state === "waiting" || state === "pending"
+          ? this.backlog.map((job) => ({
+              id: job.id,
+              state,
+              enqueuedAt: job.timestamp,
+              attempts: 0,
+            }))
+          : [];
+    const items = all.slice(offset, offset + limit);
+    return { items, total: all.length, hasMore: offset + items.length < all.length };
+  }
+}

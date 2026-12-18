@@ -33,20 +33,21 @@ The stored `suppress_notifications` columns are the only source of truth; nothin
 
 A mute source is asked when a problem opens. It is asked again, and a problem it no longer covers sends one `still-open`:
 
-- **Incidents**: on every incident change (resolved, suppression switched off, a system removed, deleted), from the API and from automations. incident-backend subscribes to `incidentLifecycleChangedHook` in `work-queue` mode and calls `mute.ended({ muteId: incidentId })`.
+- **Incidents**: on every incident change (resolved, suppression switched off, a system removed, deleted), from the API and from automations. incident-backend subscribes to the four `incidentHooks` (`created`, `updated`, `resolved`, `deleted`) in `work-queue` mode, one worker group per hook, and calls `mute.ended({ muteId: incidentId })`.
 - **Maintenances**: after every `MAINTENANCE_UPDATED` broadcast (router writes, the scheduled start and complete transitions, automation writes). The broadcast is sent after the write committed; `withMuteEnded` in `core/maintenance-backend/src/problems.ts` calls `mute.ended({ muteId: maintenanceId })`. A failure there never fails the write.
 - **Always**: the problems sweep asks again about every muted open problem every minute, so a missed call still ends in one `still-open`.
 
 ```ts
 // core/incident-backend/src/index.ts (afterPluginsReady)
-await eventBus.subscribe(
-  pluginMetadata.pluginId,
-  incidentLifecycleChangedHook,
-  async ({ incidentId }) => {
-    await initResult.incidentMute.ended({ muteId: incidentId });
-  },
-  { mode: "work-queue", workerGroup: "incident-problem-mutes" },
-);
+for (const [event, hook] of Object.entries(incidentHooks)) {
+  await eventBus.subscribe({
+    hook,
+    listener: async ({ incidentId }) => {
+      await initResult.incidentMute.ended({ muteId: incidentId });
+    },
+    options: { mode: "work-queue", workerGroup: `incident-problem-mutes-${event}` },
+  });
+}
 ```
 
 ## Silenced problems on the incident

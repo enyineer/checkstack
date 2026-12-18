@@ -3,6 +3,7 @@ import {
   createFrontendPlugin,
   extensionScope,
 } from "@checkstack/frontend-api";
+import { defineTourChapters } from "@checkstack/tips-common";
 import {
   pluginMetadata,
   problemsContract,
@@ -21,8 +22,8 @@ const ext = extensionScope(pluginMetadata);
  */
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  tour: { contribution: problemsTourContribution },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: problemsTourContribution }),
     // Home's "Changed" region (lower band): what opened, recovered or got worse
     // since the visitor's previous visit. Per-kind read filtering happens on
     // the server; a guest has no read and gets no section.

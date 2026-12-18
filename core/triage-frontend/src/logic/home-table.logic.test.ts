@@ -4,6 +4,7 @@ import {
   filterGroupsByTone,
   filterNoteText,
   healthyCountText,
+  freezeRowDefault,
   isRowExpanded,
   issueChips,
   ownerCell,
@@ -150,12 +151,65 @@ describe("ownerCell", () => {
           },
         }),
       }),
-    ).toEqual({ owner: "Payments", acknowledged: "Acked by Nico" });
+    ).toEqual({ owner: "Payments", responder: null, acknowledged: "Acked by Nico" });
+  });
+
+  it("adds the responder next to the owning team, never instead of it", () => {
+    expect(
+      ownerCell({
+        group: makeGroup({ responder: { userId: "u2", name: "Ada" } }),
+      }),
+    ).toEqual({ owner: "Payments", responder: "Responder: Ada", acknowledged: null });
+  });
+
+  it("hints at other responders when a system has several", () => {
+    const cell = (others: number) =>
+      ownerCell({
+        group: makeGroup({ responder: { userId: "u2", name: "Ada", others } }),
+      }).responder;
+    expect(cell(0)).toBe("Responder: Ada");
+    expect(cell(1)).toBe("Responder: Ada +1 other");
+    expect(cell(3)).toBe("Responder: Ada +3 others");
+  });
+
+  it("names a responder even when no team owns the system", () => {
+    expect(
+      ownerCell({
+        group: makeGroup({ ownerTeam: null, responder: { userId: "u2", name: "Ada" } }),
+      }),
+    ).toEqual({ owner: null, responder: "Responder: Ada", acknowledged: null });
   });
 
   it("is empty without an owner or acknowledgement", () => {
     expect(
       ownerCell({ group: makeGroup({ ownerTeam: null, acknowledgement: null }) }),
-    ).toEqual({ owner: null, acknowledged: null });
+    ).toEqual({ owner: null, responder: null, acknowledged: null });
+  });
+});
+
+describe("frozen row defaults", () => {
+  it("freezes a row's default at first sight and never changes it", () => {
+    let defaults = freezeRowDefault({ defaults: {}, systemId: "a", groupCount: 2 });
+    expect(defaults).toEqual({ a: true });
+    // A refetch now lists 5 groups: "a" keeps its default, a new row gets its own.
+    defaults = freezeRowDefault({ defaults, systemId: "a", groupCount: 5 });
+    defaults = freezeRowDefault({ defaults, systemId: "b", groupCount: 5 });
+    expect(defaults).toEqual({ a: true, b: false });
+  });
+
+  it("returns the same object when the row is already frozen", () => {
+    const defaults = { a: true };
+    expect(freezeRowDefault({ defaults, systemId: "a", groupCount: 9 })).toBe(defaults);
+  });
+
+  it("an untouched row does not flip when the group count crosses the limit", () => {
+    const defaults = freezeRowDefault({ defaults: {}, systemId: "a", groupCount: 2 });
+    expect(isRowExpanded({ systemId: "a", toggled: {}, defaults, groupCount: 3 })).toBe(true);
+    const closed = freezeRowDefault({ defaults: {}, systemId: "z", groupCount: 3 });
+    expect(isRowExpanded({ systemId: "z", toggled: {}, defaults: closed, groupCount: 1 })).toBe(false);
+  });
+
+  it("a user toggle still beats a frozen default", () => {
+    expect(isRowExpanded({ systemId: "a", toggled: { a: false }, defaults: { a: true }, groupCount: 1 })).toBe(false);
   });
 });

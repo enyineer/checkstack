@@ -6,6 +6,7 @@ import {
   problemFlappingLine,
   problemLifecycleLine,
   problemOpenedWording,
+  problemResponderLine,
   problemRecoveryLine,
   problemStateLabel,
   problemStateStatus,
@@ -123,5 +124,21 @@ describe("problem display", () => {
     expect(problemEventLabel({ type: "opened" })).toBe("Opened");
     // Only the opening event changes.
     expect(problemEventLabel({ type: "closed", backfilled: true })).toBe("Closed");
+  });
+});
+
+describe("responder line", () => {
+  it("names the responder, or says nobody is handling it", () => {
+    expect(problemResponderLine({ responderUserId: "u1", responderName: "Ada" })).toBe(
+      "Ada is handling it",
+    );
+    expect(problemResponderLine({ responderUserId: "u1", responderName: null })).toBe(
+      "Someone is handling it",
+    );
+    expect(problemResponderLine({ responderUserId: null, responderName: null })).toBe(
+      "Nobody is handling it yet",
+    );
+    expect(problemResponderLine({})).toBe("Nobody is handling it yet");
+    expect(problemEventLabel({ type: "responder" })).toBe("Responder changed");
   });
 });

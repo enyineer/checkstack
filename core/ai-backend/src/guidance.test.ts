@@ -1,9 +1,7 @@
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import { describe, expect, test } from "bun:test";
-import {
-  createGuidanceRegistry,
-  renderGuidanceSections,
-  type AiGuidanceSection,
-} from "./guidance";
+import { type AiGuidanceSection } from "@checkstack/ai-backend-api";
+import { createGuidanceRegistry, renderGuidanceSections } from "./guidance";
 
 const known = new Map([
   ["healthcheck.propose", "healthcheck_propose"],
@@ -70,7 +68,23 @@ describe("guidance registry", () => {
   test("a duplicate id is an authoring error", () => {
     const guidance = registry();
     guidance.register(onboarding);
-    expect(() => guidance.register(onboarding)).toThrow(/already contributed/);
+    expect(() => guidance.register(onboarding)).toThrow(/Duplicate ai.guidance/);
+  });
+
+  test("a second plugin claiming a section id throws naming both plugins", () => {
+    const guidance = registry();
+    guidance.register(onboarding, { pluginId: "a" });
+    expect(() => guidance.register(onboarding, { pluginId: "b" })).toThrow(
+      /'a'.*'b'/,
+    );
+  });
+
+  test("an uninstalled plugin's sections leave", () => {
+    const guidance = registry();
+    guidance.register(onboarding, { pluginId: "gone-guidance" });
+    guidance.register({ ...onboarding, id: "keep.me" }, { pluginId: "keep" });
+    unregisterAllRegistriesByOwner({ pluginId: "gone-guidance" });
+    expect(guidance.getSections().map((s) => s.id)).toEqual(["keep.me"]);
   });
 
   test("assertValid throws on an unresolvable placeholder", () => {

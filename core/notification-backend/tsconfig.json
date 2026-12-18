@@ -5,19 +5,19 @@
   ],
   "references": [
     {
-      "path": "../ai-backend"
+      "path": "../ai-backend-api"
     },
     {
       "path": "../ai-common"
     },
     {
-      "path": "../auth-backend"
+      "path": "../auth-backend-api"
     },
     {
       "path": "../auth-common"
     },
     {
-      "path": "../automation-backend"
+      "path": "../automation-backend-api"
     },
     {
       "path": "../backend-api"
@@ -29,13 +29,16 @@
       "path": "../cache-utils"
     },
     {
-      "path": "../command-backend"
+      "path": "../command-backend-api"
     },
     {
       "path": "../common"
     },
     {
       "path": "../drizzle-helper"
+    },
+    {
+      "path": "../notification-backend-api"
     },
     {
       "path": "../notification-common"
@@ -47,10 +50,10 @@
       "path": "../test-utils-backend"
     },
     {
-      "path": "../tips-backend"
+      "path": "../tips-backend-api"
     },
     {
-      "path": "../triage-backend"
+      "path": "../triage-backend-api"
     }
   ]
 }

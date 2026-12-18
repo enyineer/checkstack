@@ -25,6 +25,7 @@
     "@checkstack/notification-frontend": "workspace:*",
     "@checkstack/problems-common": "workspace:*",
     "@checkstack/slo-common": "workspace:*",
+    "@checkstack/tips-common": "workspace:*",
     "@checkstack/tips-frontend": "workspace:*",
     "@checkstack/triage-common": "workspace:*",
     "@checkstack/ui": "workspace:*",

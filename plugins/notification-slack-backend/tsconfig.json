@@ -8,7 +8,10 @@
       "path": "../../core/common"
     },
     {
-      "path": "../../core/notification-backend"
+      "path": "../../core/notification-backend-api"
+    },
+    {
+      "path": "../../core/notification-common"
     },
     {
       "path": "../../core/test-utils-backend"

@@ -37,7 +37,7 @@ import { createStorage, sumSeverityBands } from "../storage";
 import { readStreamActivity } from "../storage/activity";
 import { createImportantEventRecorder } from "../events/recorder";
 import { createDrainEngine } from "../drain/engine";
-import { createPushTokenLookup } from "@checkstack/telemetry-backend";
+import { createPushTokenLookup } from "@checkstack/telemetry-backend-api";
 import { createIngestTokenCache } from "../api/token-cache";
 import { createIngestAuthenticator } from "./auth";
 import { LOGSTREAM_PUSH_SOURCE_TYPE_ID } from "./push/source-type";
@@ -46,7 +46,7 @@ import { createStreamConfigResolver } from "./stream-config";
 import { createIngestPipeline, type IngestPipeline } from "./pipeline";
 import { createInProcessFlushExecutor } from "./flush-executor";
 import { createLogstreamSatelliteCapabilityHandler } from "./satellite-handler";
-import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend";
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 
 const MIGRATIONS = path.join(import.meta.dir, "..", "..", "drizzle");
 const STREAM = "sat-forward-stream";
@@ -70,14 +70,14 @@ function createInMemoryCacheManager(): CacheManager {
     return entry.value;
   };
   const provider: CacheProvider = {
-    get: async <T>(key: string) => live(key) as T | undefined,
-    set: async (key, value, ttlMs) => {
+    get: async <T>({ key }: { key: string }) => live(key) as T | undefined,
+    set: async ({ key, value, ttlMs }) => {
       store.set(key, { value, expiresAt: ttlMs ? Date.now() + ttlMs : 0 });
     },
-    delete: async (key) => {
+    delete: async ({ key }) => {
       store.delete(key);
     },
-    deleteByPrefix: async (prefix) => {
+    deleteByPrefix: async ({ prefix }) => {
       let removed = 0;
       for (const key of store.keys()) {
         if (key.startsWith(prefix)) {
@@ -87,7 +87,7 @@ function createInMemoryCacheManager(): CacheManager {
       }
       return removed;
     },
-    has: async (key) => live(key) !== undefined,
+    has: async ({ key }) => live(key) !== undefined,
   };
   return { getProvider: () => provider } as unknown as CacheManager;
 }
@@ -226,7 +226,7 @@ describe.skipIf(!isIntegrationEnabled())(
       ]);
 
       const outcome = await handler.handleTelemetryBatch!({
-        satelliteId: SATELLITE,
+        satelliteId: SATELLITE, version: 1,
         payload,
       });
       expect(outcome.accepted).toBe(2);
@@ -258,7 +258,7 @@ describe.skipIf(!isIntegrationEnabled())(
       ]);
 
       const outcome = await handler.handleTelemetryBatch!({
-        satelliteId: SATELLITE,
+        satelliteId: SATELLITE, version: 1,
         payload,
       });
       // Terminal rejection: nothing accepted, and no new bucket for the stream
@@ -282,7 +282,7 @@ describe.skipIf(!isIntegrationEnabled())(
       // Each stream's droppedInTransitCount must reflect only ITS OWN loss - the
       // exact over-count SAT-C #6 fixes (the old code spread one count onto both).
       const outcome = await handler.handleTelemetryBatch!({
-        satelliteId: SATELLITE,
+        satelliteId: SATELLITE, version: 1,
         payload: wireBatch([]),
         droppedByGroup: { [tokenSecret]: 3, [tokenSecret2]: 11 },
       });

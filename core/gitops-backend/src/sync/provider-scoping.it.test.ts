@@ -5,13 +5,14 @@
  * Gated behind `CHECKSTACK_IT=1`; connection from `CHECKSTACK_IT_PG_URL`. Runs
  * in a freshly created, self-cleaning schema.
  */
+import { createAdvisoryLockService } from "@checkstack/backend-api/host";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
-import { createAdvisoryLockService } from "@checkstack/backend-api";
+
 import { defineResource } from "@checkstack/common";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 import {
@@ -26,7 +27,7 @@ import {
 import * as schema from "../schema";
 import { createEntityKindRegistry } from "../kind-registry";
 import { testDeleteProcedure } from "../test-delete-procedure";
-import { createDefaultProviderTypeRegistry } from "../provider-types";
+import { createProviderTypeRegistry } from "../provider-types";
 import { createGitOpsRouter } from "../router";
 import { reconcileProvider } from "./reconciler";
 import { createSyncLocks, providerSyncLockKey } from "./sync-locks";
@@ -366,7 +367,7 @@ describe.skipIf(!isIntegrationEnabled())(
           database: testDb.db,
           queueManager: {} as never,
           kindRegistry: world.kindRegistry,
-          providerTypes: createDefaultProviderTypeRegistry(),
+          providerTypes: createProviderTypeRegistry(),
           secretResolver: {} as never,
           logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
         });

@@ -1,7 +1,7 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
+import { Versioned, MAX_TIMEOUT_MS } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -11,8 +11,7 @@ import {
   aggregatedAverage,
   aggregatedRate,
   type InferAggregatedResult,
-  MAX_TIMEOUT_MS,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -179,18 +178,24 @@ export class BannerCollector implements CollectorStrategy<
     };
   }
 
-  mergeResult(
-    existing: BannerAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<BannerResult>,
-  ): BannerAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: {
+    existing: BannerAggregatedResult | undefined;
+    run: HealthCheckRunForAggregation<BannerResult>;
+  }): BannerAggregatedResult {
     const metadata = run.metadata;
 
     return {
-      avgReadTimeMs: mergeAverage(
-        existing?.avgReadTimeMs,
-        metadata?.readTimeMs,
-      ),
-      bannerRate: mergeRate(existing?.bannerRate, metadata?.hasBanner),
+      avgReadTimeMs: mergeAverage({
+        existing: existing?.avgReadTimeMs,
+        value: metadata?.readTimeMs,
+      }),
+      bannerRate: mergeRate({
+        existing: existing?.bannerRate,
+        success: metadata?.hasBanner,
+      }),
     };
   }
 }

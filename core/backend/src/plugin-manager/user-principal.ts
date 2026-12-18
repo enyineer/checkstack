@@ -41,7 +41,7 @@ export async function resolveUserPrincipal({
 }
 
 /**
- * Factory behind `coreServices.rpcClientAsUser`. A FRESH short-lived token is
+ * Factory behind `hostServices.rpcClientAsUser`. A FRESH short-lived token is
  * minted PER REQUEST (so a long-lived client never holds an expired one) and
  * carries nothing but the user id; the receiving `authenticate` resolves it
  * with `resolveUserPrincipal`.
@@ -54,8 +54,8 @@ export function createRpcClientAsUser({
   apiBaseUrl: string;
   sign: (payload: Record<string, unknown>) => Promise<string>;
   createClient: (args: { baseUrl: string; fetch: typeof fetch }) => RpcClient;
-}): (userId: string) => Promise<RpcClient> {
-  return async (userId) => {
+}): (args: { userId: string }) => Promise<RpcClient> {
+  return async ({ userId }) => {
     const authedFetch = (async (
       input: RequestInfo | URL,
       init?: RequestInit,

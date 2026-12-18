@@ -25,7 +25,7 @@ const hashToken = kit.hashToken;
 function memoryCache(nowMs: () => number = () => Date.now()): CachedScope {
   const store = new Map<string, { value: unknown; expiresAt: number }>();
   const provider = {
-    get: async <T>(key: string): Promise<T | undefined> => {
+    get: async <T>({ key }: { key: string }): Promise<T | undefined> => {
       const entry = store.get(key);
       if (!entry) return undefined;
       if (entry.expiresAt <= nowMs()) {
@@ -34,17 +34,17 @@ function memoryCache(nowMs: () => number = () => Date.now()): CachedScope {
       }
       return entry.value as T;
     },
-    set: async (key: string, value: unknown, ttlMs?: number) => {
+    set: async ({ key, value, ttlMs }: { key: string; value: unknown; ttlMs?: number }) => {
       store.set(key, {
         value,
         expiresAt: ttlMs !== undefined ? nowMs() + ttlMs : Number.POSITIVE_INFINITY,
       });
     },
-    delete: async (key: string) => {
+    delete: async ({ key }: { key: string }) => {
       store.delete(key);
     },
     deleteByPrefix: async () => 0,
-    has: async (key: string) => store.has(key),
+    has: async ({ key }: { key: string }) => store.has(key),
   };
   return { provider } as unknown as CachedScope;
 }
@@ -117,9 +117,7 @@ describe("createIngestAuthenticator", () => {
     const gen = kit.generateToken({ resourceId: "res-1" });
     const cache = memoryCache();
     await cache.provider.set(
-      ingestTokenCacheKey(gen.tokenHash),
-      { resourceId: "res-1", tokenId: "t1", revoked: true },
-      60_000,
+      { key: ingestTokenCacheKey(gen.tokenHash), value: { resourceId: "res-1", tokenId: "t1", revoked: true }, ttlMs: 60_000 },
     );
     const { lookup, calls } = countingLookup([]);
     const auth = createIngestAuthenticator({ lookup, cache, hashToken });
@@ -175,7 +173,7 @@ describe("createIngestAuthenticator", () => {
     const auth = createIngestAuthenticator({ lookup, cache, hashToken });
 
     await auth.verify(gen.secret);
-    expect(await cache.provider.get(ingestTokenMissKey(gen.tokenHash))).toBeUndefined();
+    expect(await cache.provider.get({ key: ingestTokenMissKey(gen.tokenHash) })).toBeUndefined();
     expect(await auth.verify(gen.secret)).toEqual({
       ok: true,
       resourceId: "res-1",
@@ -191,7 +189,7 @@ describe("createIngestAuthenticator", () => {
 
     expect(await auth.verify(gen.secret)).toEqual({ ok: false, reason: "unknown" });
     await auth.clearNegative?.(gen.tokenHash);
-    expect(await cache.provider.get(ingestTokenMissKey(gen.tokenHash))).toBeUndefined();
+    expect(await cache.provider.get({ key: ingestTokenMissKey(gen.tokenHash) })).toBeUndefined();
   });
 });
 

@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { createSlot } from "@checkstack/frontend-api";
+import { createSlot, type SlotOrdering } from "@checkstack/frontend-api";
 import {
   defineAccessRule,
   resolveRoute,
   type AccessRule,
   type Gate,
+  type Text,
 } from "@checkstack/common";
 import type { StreamScopeInput } from "./multi-stream";
 import { telemetryRoutes } from "./routes";
@@ -296,11 +297,11 @@ export interface SignalsExplorerTabContext {
 }
 
 /** Metadata of a tab filler. */
-export interface SignalsExplorerTabMetadata {
+export interface SignalsExplorerTabMetadata extends SlotOrdering {
   /** URL segment of the tab: `/signals/<kind>`. */
   kind: string;
   /** Tab label, e.g. "Logs". */
-  label: string;
+  label: Text;
   /** Tab order, ascending. */
   order: number;
   /** Filter keys this tab honours; the chip row offers only these. */
@@ -414,7 +415,7 @@ export function needsFilterOptions({
 export const SignalsExplorerTabSlot = createSlot<
   SignalsExplorerTabContext,
   SignalsExplorerTabMetadata
->("plugin.telemetry.signals-explorer.tab");
+>("telemetry.signals-explorer.tab");
 
 /** Pick the tab to show: the requested kind if registered, else the first by order. */
 export function resolveSignalsTab<T extends { kind: string; order: number }>({

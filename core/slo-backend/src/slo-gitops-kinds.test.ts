@@ -1,8 +1,6 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
-import {
-  CHECKSTACK_API_VERSION,
-  type ReconcileContext,
-} from "@checkstack/gitops-common";
+import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
+import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import { createSloObjectiveWrites, type SloWriteService } from "./objective-writes";
 import { createWriteSideEffectFakes } from "./objective-writes.test-fakes";
 import type { SloObjective } from "@checkstack/slo-common";
@@ -85,6 +83,7 @@ describe("buildSloKind", () => {
   beforeEach(() => {
     stub = stubService();
     const writes = createSloObjectiveWrites({
+      emitHook: async () => {},
       service: stub.service,
       ...createWriteSideEffectFakes(),
       listAssignedCheckIds: async ({ systemId }) => (systemId === "sys-1" ? ["hc-1"] : []),
@@ -111,6 +110,8 @@ describe("buildSloKind", () => {
     expect(result.entityId).toBe("slo-1");
     expect(stub.createObjective).toHaveBeenCalledTimes(1);
     expect(stub.createObjective).toHaveBeenCalledWith({
+      // The lifecycle event is recorded in the write transaction via this hook.
+      inTransaction: expect.any(Function),
       input: {
         systemId: "sys-1",
         healthCheckConfigurationId: undefined,
@@ -145,6 +146,8 @@ describe("buildSloKind", () => {
     });
 
     expect(stub.createObjective).toHaveBeenCalledWith({
+      // The lifecycle event is recorded in the write transaction via this hook.
+      inTransaction: expect.any(Function),
       input: expect.objectContaining({
         systemId: "sys-1",
         healthCheckConfigurationId: "hc-1",
@@ -191,6 +194,8 @@ describe("buildSloKind", () => {
     });
 
     expect(stub.createObjective).toHaveBeenCalledWith({
+      // The lifecycle event is recorded in the write transaction via this hook.
+      inTransaction: expect.any(Function),
       input: expect.objectContaining({
         excludedDependencyIds: ["sys-pay", "sys-mail"],
         dependencyExclusion: "self-only",
@@ -213,6 +218,8 @@ describe("buildSloKind", () => {
 
     expect(stub.createObjective).not.toHaveBeenCalled();
     expect(stub.updateObjective).toHaveBeenCalledWith({
+      // The lifecycle event is recorded in the write transaction via this hook.
+      inTransaction: expect.any(Function),
       input: expect.objectContaining({
         id: "slo-existing",
         target: 99.95,
@@ -310,7 +317,10 @@ describe("buildSloKind", () => {
       entityId: "slo-1",
       context: buildContext(),
     });
-    expect(stub.deleteObjective).toHaveBeenCalledWith({ id: "slo-1" });
+    expect(stub.deleteObjective).toHaveBeenCalledWith({
+      id: "slo-1",
+      inTransaction: expect.any(Function),
+    });
   });
 
   it("delete is a no-op when entityId is missing", async () => {

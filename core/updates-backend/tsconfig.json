@@ -14,13 +14,13 @@
       "path": "../common"
     },
     {
-      "path": "../notification-backend"
+      "path": "../notification-backend-api"
     },
     {
       "path": "../notification-common"
     },
     {
-      "path": "../outbound-proxy-common"
+      "path": "../outbound-proxy-backend-api"
     },
     {
       "path": "../updates-common"

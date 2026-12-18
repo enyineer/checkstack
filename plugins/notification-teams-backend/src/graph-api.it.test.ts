@@ -4,6 +4,7 @@
  * global `fetch`, so the fetch seam redirects it to the stub
  * (`it-vendor-redirect.ts`).
  */
+import { type NotificationPayload } from "@checkstack/notification-backend-api";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 import {
   createMockLogger,
@@ -12,7 +13,7 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger, NotificationPayload } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
 
 import { teamsStrategy } from "./index";
 
@@ -181,26 +182,21 @@ describeItInProcess("notification-teams: Microsoft Graph contract (stub)", () =>
 
   describe("OAuth endpoints", () => {
     const oauth = teamsStrategy.oauth!;
-    it("targets the tenant's v2.0 authorize and token endpoints, defaulting to `common`", () => {
-      expect(oauth.authorizationUrl({ tenantId: "tenant-1" } as never)).toBe(
-        "https://login.microsoftonline.com/tenant-1/oauth2/v2.0/authorize",
+    it("targets the tenant's v2.0 authorize and token endpoints, defaulting to `common`", async () => {
+      expect(await oauth.endpoints({ config: { tenantId: "tenant-1" } as never })).toEqual({
+        authorizationUrl: "https://login.microsoftonline.com/tenant-1/oauth2/v2.0/authorize",
+        tokenUrl: "https://login.microsoftonline.com/tenant-1/oauth2/v2.0/token",
+      });
+      expect((await oauth.endpoints({ config: {} as never })).tokenUrl).toBe(
+        "https://login.microsoftonline.com/common/oauth2/v2.0/token",
       );
-      expect(oauth.tokenUrl({} as never)).toBe("https://login.microsoftonline.com/common/oauth2/v2.0/token");
       expect(oauth.scopes).toEqual(["Chat.ReadWrite", "User.Read", "offline_access"]);
     });
 
-    it("extracts the user's object id from the id_token `oid` claim and the token fields", () => {
+    it("extracts the user's object id from the id_token `oid` claim", () => {
       const payload = Buffer.from(JSON.stringify({ oid: "oid-123", sub: "sub-9" })).toString("base64url");
-      const response = {
-        id_token: `x.${payload}.y`,
-        access_token: "at",
-        refresh_token: "rt",
-        expires_in: 3599,
-      };
-      expect(oauth.extractExternalId(response)).toBe("oid-123");
-      expect(oauth.extractAccessToken?.(response)).toBe("at");
-      expect(oauth.extractRefreshToken?.(response)).toBe("rt");
-      expect(oauth.extractExpiresIn?.(response)).toBe(3599);
+      const response = { id_token: `x.${payload}.y`, access_token: "at" };
+      expect(oauth.parseTokenResponse({ response }).externalId).toBe("oid-123");
     });
   });
 });

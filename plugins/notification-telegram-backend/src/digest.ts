@@ -1,9 +1,4 @@
-import type { NotificationDigest } from "@checkstack/backend-api";
-import {
-  escapeHtml,
-  toRichDigest,
-  truncateText,
-} from "@checkstack/notification-backend";
+import { escapeHtml, toRichDigest, truncateText, type NotificationDigest } from "@checkstack/notification-backend-api";
 import {
   isTelegramReachableUrl,
   TELEGRAM_MAX_MESSAGE_LENGTH,

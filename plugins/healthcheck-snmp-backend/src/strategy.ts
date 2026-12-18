@@ -1,10 +1,10 @@
+import { Versioned } from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
-  Versioned,
   type ConnectedClient,
   type HealthCheckRunForAggregation,
   type StrategyTemplate,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { StrategyCategory } from "@checkstack/healthcheck-common";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -75,16 +75,21 @@ export class SnmpHealthCheckStrategy extends HealthCheckStrategyBase<
 
   aggregatedResult = createSnmpAggregatedResult();
 
-  mergeResult(
-    existing: SnmpAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<SnmpResult>,
-  ): SnmpAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: {
+    existing: SnmpAggregatedResult | undefined;
+    run: HealthCheckRunForAggregation<SnmpResult>;
+  }): SnmpAggregatedResult {
     return mergeSnmpAggregated(existing, run);
   }
 
-  protected async connect(
-    validatedConfig: SnmpConfig,
-  ): Promise<ConnectedClient<SnmpTransportClient>> {
+  protected async connect({
+    config: validatedConfig,
+  }: {
+    config: SnmpConfig;
+  }): Promise<ConnectedClient<SnmpTransportClient>> {
     // Post-render guard: `host` is a templatable string, so `.min(1)` cannot run
     // at store time. The executor has already rendered `{{ environment.* }}`
     // into `config.host`; reject a render that collapsed to empty here so the
@@ -134,7 +139,7 @@ export class SnmpHealthCheckStrategy extends HealthCheckStrategyBase<
 
     return {
       client,
-      close: () => session.close(),
+      close: async () => session.close(),
     };
   }
 }

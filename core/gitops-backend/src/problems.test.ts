@@ -22,11 +22,7 @@ const provider: GitopsProviderProblemRow = {
 
 function harness() {
   const sent: Array<ReturnType<typeof buildGitopsSyncProblemDispatch>> = [];
-  const sim = createInMemoryProblems(
-    gitopsSyncFailingProblem,
-    { notify: async (context) => void sent.push(buildGitopsSyncProblemDispatch({ context })) },
-    { defaultFollowerUserIds: ["admin-1"] },
-  );
+  const sim = createInMemoryProblems({ kind: gitopsSyncFailingProblem, notify: async (context) => void sent.push(buildGitopsSyncProblemDispatch({ context })), defaultFollowerUserIds: ["admin-1"] });
   const report = createGitopsSyncProblemReporter({
     handle: sim.handle,
     loadProvider: async (id) => (id === provider.id ? provider : null),

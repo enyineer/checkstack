@@ -17,7 +17,8 @@ import {
   type TestDb,
 } from "@checkstack/test-utils-backend";
 import type { AuthUser } from "@checkstack/backend-api";
-import { EMPTY_READ_SCOPE, isRuleGranted } from "@checkstack/common";
+import { z } from "zod";
+import { EMPTY_READ_SCOPE, isRuleGranted, migrationChain, Versioned } from "@checkstack/common";
 import {
   fixtureAnomalyKind,
   fixtureAnomalyRule,
@@ -30,13 +31,14 @@ import {
   leakMatrixCallers,
   type FixtureCaller,
 } from "@checkstack/problems-common/testing";
-import type {
-  ProblemEvidence,
-  ProblemKey,
-  ProblemKind,
-  ProblemMessage,
-  ProblemTriggerEvent,
-  ProblemTriggerPayload,
+import {
+  defineProblemKind,
+  type ProblemEvidence,
+  type ProblemKey,
+  type ProblemKind,
+  type ProblemMessage,
+  type ProblemTriggerEvent,
+  type ProblemTriggerPayload,
 } from "@checkstack/problems-common";
 import * as schema from "./schema";
 import { createProblemsRegistry } from "./registry";
@@ -114,6 +116,7 @@ function setup({ now }: { now: { value: Date } }) {
     auth: fakeAuth,
     now: () => now.value,
     logger: { warn: () => {}, debug: () => {} },
+    userNames: async ({ ids }) => new Map(ids.map((id) => [id, id] as const)),
     scheduleTimer: async (args) => {
       timers.push(args);
     },
@@ -201,7 +204,64 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     expect(detail.evidenceAtClose).toEqual({ failingChecks: [] });
   });
 
-  it("findActiveMany answers each key in order from ONE query: the open problem, or null once closed", async () => {
+  it("a report at a newer evidence version migrates the stored evidence forward and keeps the dedupe key", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    await env.health.report({
+      key: systemKey,
+      condition: "bad",
+      severity: "error",
+      title: "Checkout failing",
+      evidence: { failingChecks: ["http"] },
+      observedAt: now.value,
+    });
+    const [before] = await db.select().from(schema.problems);
+    expect(before!.evidenceVersion).toBe(1);
+
+    // The same kind, one release later: evidence v2 with a migration. The key
+    // (and so the dedupe key) is unchanged, so the open problem continues.
+    const evolved = defineProblemKind({
+      plugin: { pluginId: fixtureHealthKind.ownerPluginId },
+      localId: fixtureHealthKind.localId,
+      label: fixtureHealthKind.label,
+      description: fixtureHealthKind.description,
+      icon: fixtureHealthKind.icon,
+      key: fixtureHealthKind.key,
+      evidence: new Versioned({
+        version: 2,
+        schema: z.object({ failingChecks: z.array(z.string()), total: z.number() }),
+        migrations: migrationChain<{ failingChecks: string[] }>().step({
+          fromVersion: 1,
+          toVersion: 2,
+          description: "add total",
+          migrate: ({ failingChecks }) => ({ failingChecks, total: failingChecks.length }),
+        }),
+      }),
+      gate: fixtureHealthKind.gate,
+      gateId: (key) => key.systemId,
+      systemId: (key) => key.systemId,
+      recovery: { defaultMs: 2 * MIN },
+    });
+    const handle = env.service.kindHandle(evolved, {});
+    now.value = new Date(now.value.getTime() + MIN);
+    await handle.report({
+      key: systemKey,
+      condition: "bad",
+      severity: "error",
+      title: "Checkout failing",
+      evidence: { failingChecks: ["http", "tcp"], total: 2 },
+      observedAt: now.value,
+    });
+    const rows = await db.select().from(schema.problems);
+    expect(rows).toHaveLength(1);
+    const [after] = rows;
+    expect(after!.dedupeKey).toBe(before!.dedupeKey);
+    expect(after!.evidenceVersion).toBe(2);
+    expect(after!.evidenceAtOpen).toEqual({ failingChecks: ["http"], total: 1 });
+    expect(after!.evidenceLatest).toEqual({ failingChecks: ["http", "tcp"], total: 2 });
+  });
+
+  it("findActiveMany answers from ONE query: a Map of dedupe key to the open problem, empty once closed", async () => {
     const now = { value: new Date("2026-06-01T00:00:00Z") };
     const env = setup({ now });
     const other = { systemId: "sys-2", environmentId: null };
@@ -214,7 +274,9 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
       observedAt: now.value,
     });
     const found = await env.health.findActiveMany([other, systemKey, systemKey]);
-    expect(found.map((problem) => problem?.id ?? null)).toEqual([null, opened.problemId, opened.problemId]);
+    const lookup = (key: typeof systemKey) => found.get(env.health.dedupeKeyOf({ key }))?.id ?? null;
+    expect([lookup(other), lookup(systemKey)]).toEqual([null, opened.problemId]);
+    expect(found.size).toBe(1);
     await env.health.report({
       key: systemKey,
       condition: "clear",
@@ -224,7 +286,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
       observedAt: now.value,
     });
     await env.advance(10 * MIN);
-    expect(await env.health.findActiveMany([systemKey])).toEqual([null]);
+    expect(await env.health.findActiveMany([systemKey])).toEqual(new Map());
   });
 
   it("GUARD: a flapping source sends opened, recovered, flapping while flapping and one final recovered", async () => {
@@ -277,7 +339,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     await report("clear", "critical");
     await env.drain();
     await env.advance(3 * MIN); // closes after R = 2 min
-    expect(env.triggers.map((t) => t.event)).toEqual(["opened", "escalated", "recovered", "closed"]);
+    expect(env.triggers.map((t) => t.event)).toEqual(["opened", "escalated", "recovered", "resolved"]);
     const [first, escalated, , closed] = env.triggers;
     expect(first!.payload).toMatchObject({
       event: "opened",
@@ -314,9 +376,9 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
       "opened",
       "escalated",
       "recovered",
-      "closed",
+      "resolved",
       "flapping",
-      "closed",
+      "resolved",
     ]);
   });
 
@@ -351,6 +413,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
             kindId: fixtureHealthKind.kindId,
             dedupeKey: fixtureHealthKind.dedupeKey(systemKey),
             key: systemKey,
+            keyVersion: 1,
             gateId: "sys-1",
             systemId: "sys-1",
             environmentId: null,
@@ -638,6 +701,21 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
   it("GUARD: the hot queries use their indexes", async () => {
     const client = await pool.connect();
     try {
+      // The planner chooses by the table's statistics. A just-truncated table has
+      // none (an assumed 10 pages), where every partial index costs about the
+      // same and the pick is arbitrary: the guard then failed depending on what
+      // ran before it. Give it a table that looks like production (many keys,
+      // most closed, a few open with a close time) and fresh statistics.
+      await client.query(`
+        INSERT INTO problems (kind_id, dedupe_key, key, gate_id, state, severity, title, opened_at, last_bad_at,
+                              close_at, closed_at, recovery_ms, evidence_at_open, evidence_latest, observed_at)
+        SELECT 'kind-' || (i % 7), 'key-' || i, '{}'::jsonb, 'gate-' || (i % 50), 'open', 'error', 'seeded',
+               now() - make_interval(secs => i), now(), 
+               CASE WHEN i % 20 = 0 THEN now() + make_interval(secs => i) END,
+               CASE WHEN i % 20 = 0 THEN NULL ELSE now() END,
+               60000, '{}'::jsonb, '{}'::jsonb, now()
+        FROM generate_series(1, 4000) AS i`);
+      await client.query("ANALYZE problems");
       await client.query("SET enable_seqscan = off");
       const plan = async (query: string, params: unknown[]) => {
         const res = await client.query(`EXPLAIN ${query}`, params);

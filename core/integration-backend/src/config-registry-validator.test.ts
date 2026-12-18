@@ -8,7 +8,7 @@ describe("createIntegrationConfigValidator", () => {
   const validator = createIntegrationConfigValidator({
     providerRegistry: {
       getProvider: (id) => (id === "jira.jira" ? { qualifiedId: "jira.jira", config: { schema } } : undefined),
-      getProviders: () => [{ qualifiedId: "jira.jira", config: { schema } }, { qualifiedId: "webhook.plain" }],
+      getProviders: () => [{ qualifiedId: "jira.jira", config: { schema } }, { qualifiedId: "webhook.plain", config: { schema } }],
     },
     connectionProviderId: async (id) => (id === "obj-1" ? "jira.jira" : undefined),
   });
@@ -20,7 +20,7 @@ describe("createIntegrationConfigValidator", () => {
   });
 
   test("lists the registered part ids", () => {
-    expect(validator.typeIds()).toEqual(["jira.jira"]);
+    expect(validator.typeIds()).toEqual(["jira.jira", "webhook.plain"]);
   });
 
   test("resolves the part of an existing object", async () => {

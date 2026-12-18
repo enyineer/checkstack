@@ -15,7 +15,7 @@ import {
   type TriageScopeProvider,
   type TriageSystemDescription,
   type TriageSystemDirectory,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 
 /** The catalog's grant key for systems (`catalog.system`). */
 export const SYSTEM_OBJECT_TYPE = qualifyResourceType(
@@ -86,8 +86,8 @@ const teamIdsOf = (principal: AuthUser): string[] | null => {
 /**
  * The "My teams" Home scope: systems the principal's teams OWN or EDIT
  * (manage-level grants), resolved with one indexed relation-tuple query. A
- * principal with no teams has no "My teams" scope (`null`), so Home falls
- * back to "All".
+ * principal with no teams has no "My teams" scope (`unavailable`), so Home
+ * falls back to "All".
  */
 export function createTeamsTriageScope({
   authClient,
@@ -95,16 +95,26 @@ export function createTeamsTriageScope({
   authClient: Pick<TriageAuthClient, "listObjectsForTeams">;
 }): TriageScopeProvider {
   return {
-    scope: "teams",
+    scope: "catalog.teams",
+    label: "My teams",
+    summary: "Showing systems owned by your teams",
+    emptyText:
+      "None of your teams owns or edits a system yet, so My teams is empty.",
+    order: 20,
+    // The first scope a caller lands on when they have not chosen one, as long
+    // as their teams own at least one system.
+    defaultCandidate: true,
+    // The id before scope ids were qualified (bookmarked `?scope=teams`).
+    aliases: ["teams"],
     resolveSystemIds: async ({ principal }) => {
       const teamIds = teamIdsOf(principal);
-      if (!teamIds) return null;
+      if (!teamIds) return { kind: "unavailable" };
       const { objectIds } = await authClient.listObjectsForTeams({
         objectType: SYSTEM_OBJECT_TYPE,
         teamIds,
         relations: ["owner", "editor"],
       });
-      return objectIds;
+      return { kind: "systems", systemIds: objectIds };
     },
   };
 }
@@ -117,12 +127,9 @@ export function createTeamsTriageScope({
 export function createTriageSystemDirectory({
   reader,
   authClient,
-  onSystemDeleted,
 }: {
   reader: TriageSystemReader;
   authClient: TriageAuthClient;
-  /** Subscribe to system deletions (delivered once per cluster by the catalog). */
-  onSystemDeleted?: TriageSystemDirectory["onSystemDeleted"];
 }): TriageSystemDirectory {
   /**
    * Every system the principal can read: all for a service, the RPC
@@ -176,7 +183,6 @@ export function createTriageSystemDirectory({
 
   return {
     systemsListHref: resolveRoute(catalogRoutes.routes.home),
-    onSystemDeleted,
     searchSystemNames: reader.searchSystemNames
       ? (args) => reader.searchSystemNames!(args)
       : undefined,

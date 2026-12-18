@@ -8,7 +8,10 @@ import {
 import { HttpUrlSchema } from "./widget-types";
 import { statusWidgetConfigRegistry } from "./widget-editor-parts";
 import { OverallStatusSummarySchema } from "./overall-status";
-import { SubscriptionCategorySchema } from "./subscription-categories";
+import {
+  SubscriptionCategoryDescriptorSchema,
+  SubscriptionCategoryIdSchema,
+} from "./subscription-categories";
 
 /**
  * Page visibility. `public` = anyone (gated by the anonymous `published.read`
@@ -255,7 +258,7 @@ export const StatusPageSubscriberSchema = z.object({
    * Update categories this subscriber opted into, or null for a legacy row
    * (created before granular scope existed) which receives EVERY category.
    */
-  categories: z.array(SubscriptionCategorySchema).nullable(),
+  categories: z.array(SubscriptionCategoryIdSchema).nullable(),
   /**
    * Concrete catalog system ids this subscriber restricted to, or null/empty
    * for "all systems the page surfaces".
@@ -290,6 +293,8 @@ export const ResolvedBlockSchema = z.object({
   id: z.string(),
   type: z.string(),
   label: z.string().optional(),
+  /** Version of the widget's `data` shape (its `dtoVersion`); consumers branch on it. Absent means 1. */
+  dtoVersion: z.number().int().min(1).optional(),
   data: z.unknown(),
 });
 export type ResolvedBlock = z.infer<typeof ResolvedBlockSchema>;
@@ -347,6 +352,12 @@ export const PublishedStatusPageSchema = z.object({
    * system-scoped widgets (the form then offers "all systems" only).
    */
   subscribableSystems: z.array(SubscribableSystemSchema).default([]),
+  /**
+   * The update categories the subscribe form offers: those the page's own
+   * widgets feed (each declared by the plugin that owns the notifications).
+   * Empty when no block of the page declares one.
+   */
+  subscriptionCategories: z.array(SubscriptionCategoryDescriptorSchema).default([]),
   /** When the resolver assembled this snapshot (drives client cache hints). */
   generatedAt: z.string(),
 });

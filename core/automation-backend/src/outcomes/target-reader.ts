@@ -1,5 +1,5 @@
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
-import type { TargetReader } from "./outcome-types";
+import type { TargetReader } from "@checkstack/automation-backend-api";
 
 /**
  * Build the {@link TargetReader} for an RPC caller, so a target provider sees
@@ -13,17 +13,17 @@ export function createCallerTargetReader({
   rpcClientAsUser,
 }: {
   rpcClient: RpcClient;
-  rpcClientAs: (applicationId: string) => Promise<RpcClient>;
-  rpcClientAsUser: (userId: string) => Promise<RpcClient>;
+  rpcClientAs: (args: { applicationId: string }) => Promise<RpcClient>;
+  rpcClientAsUser: (args: { userId: string }) => Promise<RpcClient>;
 }): (user: AuthUser | undefined) => Promise<TargetReader | undefined> {
   return async (user) => {
     if (!user) return;
     switch (user.type) {
       case "user": {
-        return { rpcClient: await rpcClientAsUser(user.id) };
+        return { rpcClient: await rpcClientAsUser({ userId: user.id }) };
       }
       case "application": {
-        return { rpcClient: await rpcClientAs(user.id) };
+        return { rpcClient: await rpcClientAs({ applicationId: user.id }) };
       }
       case "service": {
         return { rpcClient };

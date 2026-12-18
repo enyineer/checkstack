@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
 import { collectCoverageGaps, listCoverageGapSystems, orderCoverageGaps } from "./coverage-gaps";
-import type { TriageCoverageGap } from "./extension-points";
+import type { TriageCoverageGap } from "@checkstack/triage-backend-api";
 
 const principal: AuthUser = { type: "service", pluginId: "test" };
 

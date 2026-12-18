@@ -252,31 +252,26 @@ const SlosPageContent: React.FC = () => {
     },
   ];
 
-  // While there are no SLOs the empty state carries the one "New SLO" button.
-  const listEmpty =
-    objectivesQuery.state === "ready" && objectives.length === 0;
-
   return (
     <PageLayout
       title="SLOs"
       subtitle="Reliability targets and how much error budget each has left"
       actions={
-        canCreate || canFollowDigest ? (
-          <div className="flex items-center gap-2">
-            {canFollowDigest && (
-              <FollowButton
-                target={sloDigestTarget}
-                resourceKey={SLO_DIGEST_RESOURCE.key}
-                label="SLO digest"
-              />
-            )}
-            {canCreate && !listEmpty && (
-              <Button onClick={openCreate}>
-                <Plus className="mr-2 h-4 w-4" />
-                New SLO
-              </Button>
-            )}
-          </div>
+        canFollowDigest ? (
+          <FollowButton
+            target={sloDigestTarget}
+            resourceKey={SLO_DIGEST_RESOURCE.key}
+            label="SLO digest"
+          />
+        ) : undefined
+      }
+      // Hidden while the empty list's own "New SLO" is on screen.
+      createAction={
+        canCreate ? (
+          <Button onClick={openCreate}>
+            <Plus className="mr-2 h-4 w-4" />
+            New SLO
+          </Button>
         ) : undefined
       }
     >
@@ -337,11 +332,12 @@ const SlosPageContent: React.FC = () => {
           searchPlaceholder="Search SLOs..."
           emptyState={
             <EmptyState
+              ownsCreateAction
               title="No SLOs yet"
               description="An SLO turns uptime into a target you hold a system to, such as healthy 99.9% of the time over 30 days. Checkstack tracks the error budget from your health check history."
               actions={
                 canCreate ? (
-                  <Button variant="secondary" onClick={openCreate}>
+                  <Button onClick={openCreate}>
                     <Plus className="mr-2 h-4 w-4" />
                     New SLO
                   </Button>

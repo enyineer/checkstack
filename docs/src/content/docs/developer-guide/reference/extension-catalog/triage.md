@@ -3,11 +3,11 @@ title: "Extension catalog: triage"
 description: "Slots and extension points defined by the triage plugin: ids, contexts, interfaces and usage examples."
 ---
 
-Slots and extension points owned by `@checkstack/triage-backend`, `@checkstack/triage-common`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
+Slots and extension points owned by `@checkstack/triage-common`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
 
 ## Frontend slots
 
-### `triage.home.groupActions`
+### `triage.home.group-actions`
 
 Extra actions of one system in Home's table, next to Acknowledge and Snooze in the EXPANDED row. A filler renders buttons (`size="sm"`) or nothing, and gates itself on its own contract (`useGatedMutation`). Mounted only for expanded rows, so it costs nothing for collapsed ones; keep it lean anyway (no per-row queries; see the performance rule on per-row slot fillers).
 
@@ -35,7 +35,7 @@ createSlotExtension(TriageGroupActionsSlot, {
 });
 ```
 
-### `triage.home.groupDetail`
+### `triage.home.group-detail`
 
 Extra content at the bottom of an EXPANDED row of Home's table, below the system's issue list (a runbook link, a recent deploy, an on-call name). A filler renders nothing when it has nothing to say. Mounted only for expanded rows.
 
@@ -63,7 +63,7 @@ createSlotExtension(TriageGroupDetailSlot, {
 });
 ```
 
-### `triage.home.ownerAssign`
+### `triage.home.owner-assign`
 
 The "Assign" action next to "No owner" in Home's owner column. The catalog fills it (it owns ownership): a link to the system's ownership settings, rendered ONLY when the caller may manage that system. With no filler, or for a caller who may not manage the system, the row just says "No owner". Mounted for ownerless rows only; keep it lean (see the per-row slot rule).
 
@@ -123,7 +123,7 @@ createSlotExtension(TriageSummarySlot, {
 });
 ```
 
-### `triage.wallLink.environmentPicker`
+### `triage.wall-link.environment-picker`
 
 The environment picker of the create-wall-link dialog. The catalog fills it (it owns environments); with no filler the dialog shows no picker and the link covers every environment.
 
@@ -154,7 +154,7 @@ createSlotExtension(WallLinkEnvironmentPickerSlot, {
 });
 ```
 
-### `triage.wallLink.view`
+### `triage.wall-link.view`
 
 Renders a non-Home wall link on the anonymous wall page, and supplies the dialog's target picker. The dashboards plugin fills it for `dashboard`.
 
@@ -173,15 +173,17 @@ lastUpdatedAt: Date | undefined;
 pausedAt: Date | null;
 ```
 
-Metadata (`WallLinkViewMetadata`):
+Metadata (`WallLinkViewMetadata`, extends SlotOrdering):
 
 ```ts
-/** The wall-link view this extension handles, e.g. `dashboard`. */
-view: Exclude<WallLinkView, "home">;
+/** The wall-link view this extension handles: the qualified id, e.g. `dashboards.dashboard`. */
+view: WallLinkView;
 /** Sentence-case label of the choice in the create dialog ("Dashboard"). */
-label: string;
-/** Sort position among the views (lower first). */
-order?: number;
+label: Text;
+/** The scope a link to the picked target freezes (a dashboard view returns `{ kind: "dashboard", dashboardId }`). The view owns its scope's shape; triage only stores it and hands it back to the view's backend provider. */
+scopeOf: (args: { targetId: string }) => WallLinkScope;
+/** The target a stored scope of this view points at (the inverse of `scopeOf`), so the manager list can name it ("Dashboard: Ops"). `undefined` when the scope is not this view's. */
+targetIdOf: (args: { scope: WallLinkScope }) => string | undefined;
 /** The create dialog's target picker for this view (a dashboard picker). */
 TargetPicker: React.ComponentType<WallLinkTargetPickerProps>;
 ```
@@ -198,151 +200,4 @@ createSlotExtension(WallLinkViewSlot, {
   component: MyComponent, // props: WallLinkViewProps
   metadata: { /* WallLinkViewMetadata */ },
 });
-```
-
-## Backend extension points
-
-### `triage.homeCoverageGap`
-
-Contribute a coverage gap to Home ("without owner", "without checks"). Registration is buffered, so load order does not matter.
-
-- Export: `homeCoverageGapExtensionPoint` from `@checkstack/triage-backend`
-- Defined in: `core/triage-backend/src/extension-points.ts`
-- Interface: `TriageCoverageGapExtensionPoint`
-
-Interface (`TriageCoverageGapExtensionPoint`):
-
-```ts
-registerCoverageGap(gap: TriageCoverageGap): void;
-```
-
-Usage:
-
-```ts
-import { homeCoverageGapExtensionPoint } from "@checkstack/triage-backend";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(homeCoverageGapExtensionPoint).registerCoverageGap(/* gap: TriageCoverageGap */);
-```
-
-### `triage.issues`
-
-Contribute a source of current issues to triage, read for all systems and gated per source.
-
-- Export: `triageIssuesExtensionPoint` from `@checkstack/triage-backend`
-- Defined in: `core/triage-backend/src/extension-points.ts`
-- Interface: `TriageIssuesExtensionPoint`
-
-Interface (`TriageIssuesExtensionPoint`):
-
-```ts
-register(source: TriageIssueSource): void;
-```
-
-Usage:
-
-```ts
-import { triageIssuesExtensionPoint } from "@checkstack/triage-backend";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(triageIssuesExtensionPoint).register(/* source: TriageIssueSource */);
-```
-
-### `triage.scope`
-
-Supply the system scope and directory triage uses to resolve which systems a principal sees.
-
-- Export: `triageScopeExtensionPoint` from `@checkstack/triage-backend`
-- Defined in: `core/triage-backend/src/extension-points.ts`
-- Interface: `TriageScopeExtensionPoint`
-
-Interface (`TriageScopeExtensionPoint`):
-
-```ts
-register(provider: TriageScopeProvider): void;
-provideDirectory(directory: TriageSystemDirectory): void;
-```
-
-Usage:
-
-```ts
-import { triageScopeExtensionPoint } from "@checkstack/triage-backend";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(triageScopeExtensionPoint).register(/* provider: TriageScopeProvider */);
-```
-
-### `triage.tasks`
-
-Contribute a source of per-principal "My tasks" to triage.
-
-- Export: `triageTasksExtensionPoint` from `@checkstack/triage-backend`
-- Defined in: `core/triage-backend/src/extension-points.ts`
-- Interface: `TriageTasksExtensionPoint`
-
-Interface (`TriageTasksExtensionPoint`):
-
-```ts
-register(source: TriageTaskSource): void;
-```
-
-Usage:
-
-```ts
-import { triageTasksExtensionPoint } from "@checkstack/triage-backend";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(triageTasksExtensionPoint).register(/* source: TriageTaskSource */);
-```
-
-### `triage.timeline`
-
-Contribute per-system status strips (run history, maintenance windows) to the triage wall screen.
-
-- Export: `triageTimelineExtensionPoint` from `@checkstack/triage-backend`
-- Defined in: `core/triage-backend/src/extension-points.ts`
-- Interface: `TriageTimelineExtensionPoint`
-
-Interface (`TriageTimelineExtensionPoint`):
-
-```ts
-register(provider: TriageTimelineProvider): void;
-```
-
-Usage:
-
-```ts
-import { triageTimelineExtensionPoint } from "@checkstack/triage-backend";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(triageTimelineExtensionPoint).register(/* provider: TriageTimelineProvider */);
-```
-
-### `triage.wallView`
-
-Contribute a wall-screen view that triage can render and share through a wall link.
-
-- Export: `triageWallViewExtensionPoint` from `@checkstack/triage-backend`
-- Defined in: `core/triage-backend/src/extension-points.ts`
-- Interface: `TriageWallViewExtensionPoint`
-
-Interface (`TriageWallViewExtensionPoint`):
-
-```ts
-register(provider: TriageWallViewProvider): void;
-```
-
-Usage:
-
-```ts
-import { triageWallViewExtensionPoint } from "@checkstack/triage-backend";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(triageWallViewExtensionPoint).register(/* provider: TriageWallViewProvider */);
 ```

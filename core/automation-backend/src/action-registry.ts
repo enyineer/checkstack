@@ -1,10 +1,14 @@
 import type { PluginMetadata } from "@checkstack/common";
 import {
+  createOwnedRegistry,
   enforceConfigBounds,
   toJsonSchema,
   validateSecretIds,
 } from "@checkstack/backend-api";
-import type { DefinedAction, RegisteredAction } from "./action-types";
+import type {
+  DefinedAction,
+  RegisteredAction,
+} from "@checkstack/automation-backend-api";
 
 /**
  * Registry for automation actions. Plugins register actions through
@@ -22,17 +26,16 @@ export interface ActionRegistry {
 }
 
 export function createActionRegistry(): ActionRegistry {
-  const actions = new Map<string, RegisteredAction>();
+  // Ids are `<pluginId>.<localId>` ("prefix"): the contributor passes its local
+  // id. A duplicate throws naming both plugins; uninstall removes the entries.
+  const actions = createOwnedRegistry<RegisteredAction>({
+    name: "automation.action",
+    idMode: "prefix",
+  });
 
   return {
     register(definition: DefinedAction, pluginMetadata: PluginMetadata): void {
       const qualifiedId = `${pluginMetadata.pluginId}.${definition.id}`;
-      if (actions.has(qualifiedId)) {
-        throw new Error(
-          `Action ${qualifiedId} already registered — likely a duplicate registration in ${pluginMetadata.pluginId}.`,
-        );
-      }
-
       enforceConfigBounds({
         label: `automation-action:${qualifiedId}`,
         schema: definition.config.schema,
@@ -62,14 +65,17 @@ export function createActionRegistry(): ActionRegistry {
         produces: definition.produces
           ? `${pluginMetadata.pluginId}.${definition.produces.id}`
           : undefined,
+        alsoProduces: definition.alsoProduces?.map(
+          (type) => `${pluginMetadata.pluginId}.${type.id}`,
+        ),
         consumes: definition.consumes?.map((type) => type.id),
       };
 
-      actions.set(qualifiedId, registered);
+      actions.register({ owner: pluginMetadata, definition: registered });
     },
 
     getActions(): RegisteredAction[] {
-      return [...actions.values()];
+      return actions.list();
     },
 
     getAction(qualifiedId: string): RegisteredAction | undefined {
@@ -78,7 +84,7 @@ export function createActionRegistry(): ActionRegistry {
 
     getActionsByCategory(): Map<string, RegisteredAction[]> {
       const byCategory = new Map<string, RegisteredAction[]>();
-      for (const action of actions.values()) {
+      for (const action of actions.list()) {
         const category = action.category ?? "Uncategorized";
         const existing = byCategory.get(category) ?? [];
         existing.push(action);

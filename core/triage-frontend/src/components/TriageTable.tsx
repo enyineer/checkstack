@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { Link } from "react-router";
 import { ChevronDown } from "lucide-react";
 import { ExtensionSlot } from "@checkstack/frontend-api";
@@ -20,11 +20,11 @@ import {
   tableMinWidth,
   useIsMobile,
   usePerformance,
+  isOwnControl,
 } from "@checkstack/ui";
 import { ageText, groupStateWord } from "../logic/group.logic";
 import { primaryTarget } from "../logic/attention-rows.logic";
 import {
-  isRowExpanded,
   issueChips,
   ownerCell,
   ownerModel,
@@ -80,11 +80,6 @@ const MIN_WIDTH = tableMinWidth({
 });
 
 const detailsId = (systemId: string) => `triage-row-details-${systemId}`;
-
-/** True when a click landed on a control of its own (a link, a button). */
-const isOwnControl = (event: React.MouseEvent): boolean =>
-  event.target instanceof Element &&
-  event.target.closest("a, button, [role='menuitem']") !== null;
 
 const StatusCell: React.FC<{ group: TriageGroup }> = ({ group }) => (
   <span className="inline-flex items-center gap-2">
@@ -154,7 +149,7 @@ const OwnerCell: React.FC<{
   visibleSystemIds: readonly string[];
 }> = ({ group, visibleSystemIds }) => {
   const model = ownerModel({ group });
-  const { owner, acknowledged } = ownerCell({ group });
+  const { owner, responder, acknowledged } = ownerCell({ group });
   // One context object per row and list: the slot's memo bail-out keeps the
   // fillers from re-rendering while the row is unchanged.
   const assignContext = useMemo<TriageOwnerAssignContext>(
@@ -174,6 +169,9 @@ const OwnerCell: React.FC<{
         </span>
       ) : (
         <span className="truncate">{owner}</span>
+      )}
+      {responder && (
+        <span className="truncate text-xs text-muted-foreground">{responder}</span>
       )}
       {acknowledged && (
         <span className="truncate text-xs text-muted-foreground">
@@ -237,29 +235,6 @@ const ExpandButton: React.FC<{
     </button>
   );
 };
-
-/** Expanded rows, keyed by system id: the user's toggles over the default rule. */
-export function useExpandedRows({ groupCount }: { groupCount: number }) {
-  const [toggled, setToggled] = useState<Record<string, boolean>>({});
-  const isExpanded = useCallback(
-    (systemId: string) => isRowExpanded({ systemId, toggled, groupCount }),
-    [toggled, groupCount],
-  );
-  const toggle = useCallback(
-    (systemId: string) =>
-      setToggled((previous) => ({
-        ...previous,
-        [systemId]: !isRowExpanded({ systemId, toggled: previous, groupCount }),
-      })),
-    [groupCount],
-  );
-  const expand = useCallback(
-    (systemId: string) =>
-      setToggled((previous) => ({ ...previous, [systemId]: true })),
-    [],
-  );
-  return { isExpanded, toggle, expand };
-}
 
 /**
  * Home's "Needs attention" table: one row per system (Down first, acknowledged
@@ -333,7 +308,7 @@ const TriageRowsTable: React.FC<TriageTableProps> = ({
                   )}
                   onClick={(event) => {
                     onActivate(group.systemId);
-                    if (!isOwnControl(event)) onToggle(group.systemId);
+                    if (!isOwnControl({ event })) onToggle(group.systemId);
                   }}
                 >
                   <TableCell>
@@ -424,11 +399,12 @@ const TriageCards: React.FC<TriageTableProps> = ({
               acknowledged && "opacity-70",
             )}
           >
+            {/* clickable-ok: pointer shortcut; the focusable <li> above is the keyboard stop (roving tabindex, Enter toggles through the page's keyboard handler) */}
             <div
               className="flex cursor-pointer items-start gap-2 px-4 py-2.5"
               onClick={(event) => {
                 onActivate(group.systemId);
-                if (!isOwnControl(event)) onToggle(group.systemId);
+                if (!isOwnControl({ event })) onToggle(group.systemId);
               }}
             >
               <div className="min-w-0 flex-1 space-y-1.5">

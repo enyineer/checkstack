@@ -41,8 +41,8 @@ const tokenProvider: IntegrationProvider<z.infer<typeof tokenSchema>> = {
   id: "token",
   label: "Token",
   config: new Versioned({ version: 1, schema: tokenSchema }),
-  testConnection: async (config) => ({
-    success: true,
+  testConnection: async ({ config }) => ({
+    ok: true,
     message: `${config.baseUrl} ${config.token.length}`,
   }),
   getConnectionOptions: async ({ connectionId, getConnectionWithCredentials }) => {
@@ -201,19 +201,18 @@ describe("defineIntegrationProvider", () => {
     const erased = defineIntegrationProvider(tokenProvider);
     expect(
       await erased.testConnection?.({
-        baseUrl: "https://example.test",
-        token: "abc",
+        config: { baseUrl: "https://example.test", token: "abc" },
       }),
-    ).toEqual({ success: true, message: "https://example.test 3" });
+    ).toEqual({ ok: true, message: "https://example.test 3" });
     await expect(
-      erased.testConnection?.({ baseUrl: "https://example.test" }),
+      erased.testConnection?.({ config: { baseUrl: "https://example.test" } }),
     ).rejects.toBeInstanceOf(ConnectionConfigInvalidError);
   });
 
   it("never echoes config values in the parse error", async () => {
     const erased = defineIntegrationProvider(tokenProvider);
     const error = await erased
-      .testConnection?.({ baseUrl: "not a url", token: 42 })
+      .testConnection?.({ config: { baseUrl: "not a url", token: 42 } })
       .catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ConnectionConfigInvalidError);
     expect(String(error)).not.toContain("not a url");
@@ -278,8 +277,9 @@ describe("typed connection config (compile-time)", () => {
       label: "Mismatch",
       config: new Versioned({ version: 1, schema: tokenSchema }),
       // @ts-expect-error testConnection must take the schema's shape, not a hand-written one.
-      testConnection: async (config: { apiKey: number }) => ({
-        success: config.apiKey > 0,
+      testConnection: async ({ config }: { config: { apiKey: number } }) => ({
+        ok: config.apiKey > 0,
+        message: "checked",
       }),
     });
 

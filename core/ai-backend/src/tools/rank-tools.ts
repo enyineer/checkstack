@@ -1,4 +1,4 @@
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 /** A tool that matched a discovery query. */
 export interface RankedTool {

@@ -1,5 +1,5 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
-import type { ReconcileContext } from "@checkstack/gitops-common";
+import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import type { AnomalyService } from "./service";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import { createAnomalyConfigWriter } from "./config-writes";

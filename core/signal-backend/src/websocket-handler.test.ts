@@ -22,7 +22,7 @@ describe("createWebSocketHandler", () => {
 
     mockEventBus = {
       emit: mock(async () => {}),
-      subscribe: mock(async (group, hook, handler, options) => {
+      subscribe: mock(async ({ pluginId: group, hook, listener: handler, options }: { pluginId: string; hook: unknown; listener: (payload: unknown) => Promise<void>; options?: { mode?: string } }) => {
         subscriptions.push({ group, hook, handler, mode: options?.mode || "" });
       }),
       shutdown: mock(async () => {}),

@@ -5,15 +5,64 @@ import type {
   ListJobsOptions,
   ListJobsResult,
 } from "./queue";
-import type { Logger, RegistryDefinition } from "@checkstack/common";
+import type {
+  ConnectionTestResult,
+  Logger,
+  RegistryDefinition,
+} from "@checkstack/common";
+
+/**
+ * What a queue backend declares about itself. The platform and the settings UI
+ * decide behaviour (the "single instance only" warning, what a switch loses)
+ * from these flags and NEVER from the backend's id.
+ */
+export type QueueCapabilities = {
+  /**
+   * Jobs and consumer groups are shared by every replica of the deployment
+   * (BullMQ on Redis). `false` means each pod has its own queue: safe for one
+   * instance only.
+   */
+  distributed: boolean;
+  /** Pending jobs survive a restart of the process or the backend. */
+  persistent: boolean;
+  /** `scheduleRecurring` (interval and cron) is honoured. */
+  recurring: boolean;
+  /** `startDelay` holds a job back until the delay expired. */
+  delay: boolean;
+  /** `priority` orders jobs. */
+  priority: boolean;
+};
+
+/**
+ * The inputs of {@link QueuePlugin.createQueue}.
+ */
+export interface CreateQueueArgs<Config> {
+  /** The queue's name (one backend instance serves many named queues). */
+  name: string;
+  /** The backend's validated stored config. */
+  config: Config;
+  logger: Logger;
+}
 
 /**
  * A queue backend. `config` is the backend's stored config (schema, version,
  * migrations); the active backend's config is stored under its `id`.
+ *
+ * A backend registers with `queueBackendExtensionPoint` from an `init` that
+ * declares `contributes: [queueBackendExtensionPoint]`; the host refuses the
+ * contribution otherwise (the queue manager must see the backends before any
+ * consumer starts).
  */
 export interface QueuePlugin<Config = unknown>
-  extends RegistryDefinition<Config> {
-  createQueue<T>(name: string, config: Config, logger: Logger): Queue<T>;
+  extends RegistryDefinition<Config, QueueCapabilities> {
+  /** Required: the platform decides from these flags, never from the id. */
+  capabilities: QueueCapabilities;
+  /**
+   * `true` on the backend the platform starts with when nothing is stored yet
+   * (the in-process one). At most one registered backend may declare it.
+   */
+  isDefault?: boolean;
+  createQueue<T>(args: CreateQueueArgs<Config>): Queue<T>;
 }
 
 /**
@@ -24,6 +73,18 @@ export interface SwitchResult {
   migratedRecurringJobs: number;
   warnings: string[];
 }
+
+/**
+ * Where the active queue backend stands.
+ *
+ * - `"active"`: its plugin is installed and its queues run.
+ * - `"unavailable"`: the stored active backend's plugin is not installed (never
+ *   was, or was uninstalled). Queues are stopped and enqueueing fails loudly
+ *   until a backend is installed or another one is activated.
+ */
+export type QueueActiveState =
+  | { status: "active"; pluginId: string }
+  | { status: "unavailable"; pluginId: string; reason: string };
 
 /**
  * Info about a recurring job across all queues
@@ -78,7 +139,26 @@ export interface QueueManager {
    * @throws Error if connection test fails
    * @throws Error if migration fails
    */
-  setActiveBackend(pluginId: string, config: unknown): Promise<SwitchResult>;
+  setActiveBackend(args: {
+    pluginId: string;
+    config: unknown;
+  }): Promise<SwitchResult>;
+
+  /**
+   * Test a backend's connection with a candidate config WITHOUT activating it.
+   * Always answers with a result (a failure is `ok: false`).
+   */
+  testBackend(args: {
+    pluginId: string;
+    config: unknown;
+  }): Promise<ConnectionTestResult>;
+
+  /**
+   * Whether the active backend's plugin is registered. `false` after its plugin
+   * was uninstalled: the manager reports it instead of silently serving a
+   * backend whose code is gone.
+   */
+  getActiveState(): QueueActiveState;
 
   /**
    * Get total number of in-flight jobs across all queues.

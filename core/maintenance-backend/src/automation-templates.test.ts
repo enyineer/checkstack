@@ -1,8 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import {
-  collectOutcomeSpecs,
-  validateTemplateContributions,
-} from "@checkstack/automation-backend";
+import { collectOutcomeSpecs, validateTemplateContributions } from "@checkstack/automation-backend";
 import { pluginMetadata } from "@checkstack/maintenance-common";
 import {
   extendMaintenanceToDependentSystem,

@@ -2,6 +2,12 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { extractBaseName, validatePluginName } from "../utils/validation";
 import { PACKAGE_TYPES, type PackageType } from "../scaffold/scaffold-plugin";
+import {
+  describeFamilies,
+  familyBaseName,
+  familyIdSchema,
+  getFamily,
+} from "../scaffold/families";
 
 /** What `bun run create` can scaffold: a whole plugin or one package. */
 export const KINDS = ["full", ...PACKAGE_TYPES] as const;
@@ -21,6 +27,12 @@ export const createArgsSchema = z.object({
    * plugin's backend). Applies to `full` and `backend`.
    */
   withBackendApi: z.boolean(),
+  /**
+   * Start from a plugin FAMILY (a health-check strategy, a notification
+   * channel, a storage adapter, ...): a working example that contributes to the
+   * family's extension point. See `scaffold/families.ts`.
+   */
+  family: familyIdSchema.optional(),
   yes: z.boolean(),
   help: z.boolean(),
 });
@@ -41,6 +53,7 @@ export function parseCreateArgs({ argv }: { argv: string[] }): CreateArgs {
       description: { type: "string" },
       single: { type: "boolean", default: false },
       "with-backend-api": { type: "boolean", default: false },
+      family: { type: "string" },
       yes: { type: "boolean", short: "y", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -57,6 +70,7 @@ export function parseCreateArgs({ argv }: { argv: string[] }): CreateArgs {
     description: values.description,
     single: values.single,
     withBackendApi: values["with-backend-api"],
+    family: values.family,
     yes: values.yes,
     help: values.help,
   });
@@ -66,6 +80,18 @@ export function parseCreateArgs({ argv }: { argv: string[] }): CreateArgs {
         .map((issue) => `--${issue.path.join(".")}: ${issue.message}`)
         .join("; "),
     );
+  }
+  if (parsed.data.family !== undefined) {
+    const conflicting = [
+      parsed.data.kind !== undefined && "--kind",
+      parsed.data.single && "--single",
+      parsed.data.withBackendApi && "--with-backend-api",
+    ].filter(Boolean);
+    if (conflicting.length > 0) {
+      throw new Error(
+        `--family ${parsed.data.family} decides the packages itself; it cannot be combined with ${conflicting.join(" or ")}.`,
+      );
+    }
   }
   if (parsed.data.single && parsed.data.kind !== undefined && parsed.data.kind !== "full") {
     throw new Error(
@@ -90,6 +116,13 @@ export function parseCreateArgs({ argv }: { argv: string[] }): CreateArgs {
     const check = validatePluginName(extractBaseName(name));
     if (!check.valid) {
       throw new Error(`Invalid name '${name}': ${check.error}`);
+    }
+    if (parsed.data.family !== undefined) {
+      // Throws a readable error when the prefixed name is not a valid plugin id.
+      familyBaseName({
+        family: getFamily({ id: parsed.data.family }),
+        name: extractBaseName(name),
+      });
     }
   }
   return parsed.data;
@@ -120,9 +153,18 @@ export const CREATE_HELP = `Usage: bun run create [name] [options]
 Scaffold a plugin (common + backend + frontend) or one package in this
 monorepo. A whole plugin is three packages (widget-common, widget-backend,
 widget-frontend) unless --single asks for ONE package with all three parts.
+--family starts from a working example of a plugin family instead.
 Missing values are prompted for unless --yes is given.
 
 Options:
+  --family <id>          Start from a plugin family: a working example that
+                         contributes to the family's extension point. The name
+                         gets the family's prefix (acme -> healthcheck-acme).
+                         Cannot be combined with --kind, --single or
+                         --with-backend-api. Families:
+${describeFamilies()
+  .map((line) => `                           ${line}`)
+  .join("\n")}
   --kind <kind>          full (default), backend, frontend, common, backend-api, node, react
   --with-backend-api     Also scaffold <name>-backend-api, the backend contract package
                          other plugins' backends depend on (full and backend only)
@@ -137,4 +179,5 @@ Example:
   bun run create widget --kind full --location plugins --yes
   bun run create widget --single --yes
   bun run create widget --kind full --with-backend-api --yes
+  bun run create acme --family notification-channel --yes
 `;

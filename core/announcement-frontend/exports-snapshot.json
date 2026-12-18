@@ -3,7 +3,6 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "AnnouncementBanner": "const",
       "default": "const"
     }
   },

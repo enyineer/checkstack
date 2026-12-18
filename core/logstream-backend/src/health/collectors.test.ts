@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { toJsonSchema } from "@checkstack/backend-api";
 import type { StreamSeverityTotals } from "@checkstack/logstream-common";
-import type { CollectorRunContext } from "@checkstack/backend-api";
+import type { CollectorRunContext } from "@checkstack/healthcheck-backend-api";
 import type { LogStreamHealthClient } from "./strategy";
 import type { LogStreamHealthReader, PatternDetail } from "./reader";
 import { MAX_EVIDENCE_LINE_CHARS } from "./window";

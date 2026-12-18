@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
-import type { ReconcileContext } from "@checkstack/gitops-common";
+import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import {
   createMockLogger,
   createMockRpcContext,
@@ -64,7 +64,12 @@ function world() {
       return 0;
     },
   } as unknown as AnomalyRouterCache;
-  const broadcast = async <T,>(signal: { id: string }, _payload: T) => {
+  const broadcast = async <T,>({
+    signal,
+  }: {
+    signal: { id: string };
+    payload: T;
+  }) => {
     effects.push({ kind: "signal", id: signal.id });
   };
   const configWriter = createAnomalyConfigWriter({

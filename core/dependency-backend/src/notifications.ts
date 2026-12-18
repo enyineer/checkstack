@@ -394,12 +394,15 @@ export async function evaluateAndNotifyDownstream({
 
     // 8. Broadcast signal so frontends can react
     if (changedSystemIds.length > 0) {
-      await signalService.broadcast(DEPENDENCY_WARNINGS_CHANGED, {
-        affectedSystemIds: changedSystemIds,
+      await signalService.broadcast({
+        signal: DEPENDENCY_WARNINGS_CHANGED,
+        payload: {
+          affectedSystemIds: changedSystemIds,
+        },
       });
     }
 
-    // 9. Fire the `dependency.impact_propagated` automation hook
+    // 9. Fire the `dependency.impact.propagated` automation hook
     // exactly once per upstream event, with the full set of
     // downstream state transitions. Best-effort — failures are
     // logged but never propagated up so a misbehaving subscriber
@@ -413,7 +416,7 @@ export async function evaluateAndNotifyDownstream({
         });
       } catch (error) {
         logger.error(
-          `Failed to emit dependency.impact_propagated hook for upstream ${changedSystemId}:`,
+          `Failed to emit dependency.impact.propagated hook for upstream ${changedSystemId}:`,
           error,
         );
       }

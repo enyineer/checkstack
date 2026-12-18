@@ -1,8 +1,8 @@
+import { createSettingsRouter } from "@checkstack/backend-api/host";
 import type { z } from "zod";
 import {
   coreHooks,
   coreServices,
-  createSettingsRouter,
   type RegisterSettingsOptions,
 } from "@checkstack/backend-api";
 import type { SettingsDefinition } from "@checkstack/common";
@@ -34,7 +34,7 @@ export function markPluginRouted({ pluginId }: { pluginId: string }): void {
   routed.add(pluginId);
 }
 
-/** Implement a definition for one plugin (replaces an earlier registration of the same id). */
+/** Implement a definition for one plugin. Registering the same id twice throws. */
 export function registerPluginSettings<
   T extends z.ZodObject,
   TGet extends string,
@@ -56,16 +56,25 @@ export function registerPluginSettings<
         "Register settings BEFORE rpc.registerRouter so the host can serve their procedures.",
     );
   }
+  if (definitions.get(pluginId)?.has(definition.id)) {
+    throw new Error(
+      `Duplicate settings "${definition.id}": plugin '${pluginId}' registered it twice.`,
+    );
+  }
   const fragment = createSettingsRouter({
     definition,
     getSettings: () => registry.get(coreServices.settings, { pluginId }),
     onChange: options?.onChange,
+    beforeChange: options?.beforeChange,
     afterChange: async ({ redacted }) => {
       const eventBus = await registry.get(coreServices.eventBus, { pluginId });
-      await eventBus.emit(coreHooks.configUpdated, {
-        pluginId,
-        key: definition.id,
-        value: redacted,
+      await eventBus.emit({
+        hook: coreHooks.configUpdated,
+        payload: {
+          pluginId,
+          key: definition.id,
+          value: redacted,
+        },
       });
     },
   });

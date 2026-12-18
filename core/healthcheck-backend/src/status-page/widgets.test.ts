@@ -4,7 +4,7 @@ import type {
   WidgetResolveContext,
   WidgetTypeDefinition,
   StatusWidgetTypeExtensionPoint,
-} from "@checkstack/status-page-backend";
+} from "@checkstack/status-page-backend-api";
 import { registerHealthcheckStatusWidgets } from "./widgets";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 import type { StatusKind } from "@checkstack/common";
@@ -189,13 +189,21 @@ function makeCtx(args: {
   };
   return {
     rpcClient: stubRpcClient({ forPlugin: () => api }),
-    cache: <T,>(key: string, loader: () => Promise<T>): Promise<T> => {
+    cache: <T,>({
+      key,
+      loader,
+    }: {
+      key: string;
+      loader: () => Promise<T>;
+    }): Promise<T> => {
       const existing = memo.get(key);
       if (existing) return existing as Promise<T>;
       const created = loader();
       memo.set(key, created);
       return created;
     },
+    locale: "en",
+    now: new Date(),
     publishedEnvironmentIds,
   };
 }
@@ -333,14 +341,14 @@ describe("health widgets — no environment filter (unchanged behavior)", () => 
  * Send-time SCOPING regression: the subscriber fan-out only surfaces a HEALTH
  * notification through a health widget, and only for the systems the widget
  * CURRENTLY shows (its configured systems ∩ the page's published environments).
- * Each health widget must therefore declare `subscriptionCategory: "health"` and
+ * Each health widget must therefore declare `subscriptionCategory: { id: "health" }` and
  * a `resolveScopedSystems` that matches what `resolvePublic` renders.
  */
 describe("health widgets — resolveScopedSystems (send-time scoping)", () => {
   test("every health widget is tagged with the 'health' subscription category", () => {
     const widgets = widgetsById();
     for (const id of ["banner", "systemHealth", "groupStatus", "uptime"]) {
-      expect(widgets.get(id)!.subscriptionCategory).toBe("health");
+      expect(widgets.get(id)!.subscriptionCategory?.id).toBe("health");
     }
   });
 
@@ -495,5 +503,23 @@ describe("health widgets — the app's one status rule", () => {
       "maintenance",
       "operational",
     ]);
+  });
+});
+
+// The renderers ship in healthcheck-frontend's lean public remote. The
+// custom-domain bundle loads no plugin, so a health widget that does not name
+// that remote renders nothing on a published page.
+describe("health widgets - public renderer remote", () => {
+  test("every health widget declares the healthcheck frontend remote", () => {
+    const widgets = [...widgetsById().values()];
+    expect(widgets.map((w) => w.id).toSorted()).toEqual([
+      "banner",
+      "groupStatus",
+      "systemHealth",
+      "uptime",
+    ]);
+    for (const widget of widgets) {
+      expect(widget.rendererRemote).toBe("@checkstack/healthcheck-frontend");
+    }
   });
 });

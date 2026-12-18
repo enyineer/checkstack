@@ -56,7 +56,7 @@ export const usageReportingPlugin = createFrontendPlugin({
     // "Usage reporting: <level>" on the About page.
     ext.slot(AboutSectionsSlot, {
       id: "about.status",
-      metadata: { priority: 90 },
+      metadata: { order: 90 },
       component: AboutUsageReporting,
       reads: [usageReportingContract.getStatus],
     }),

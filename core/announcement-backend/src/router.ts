@@ -66,52 +66,56 @@ export function createAnnouncementRouter(
           // Active announcements + (for an authenticated caller) their
           // dismissals share ONE scoped transaction: a single SET LOCAL
           // search_path instead of two, with only in-memory filtering between.
-          let announcements = await withScopedTransaction(db, async (tx) => {
-            // Base query: active announcements within their time window
-            const rows = await tx
-              .select()
-              .from(schema.announcements)
-              .where(
-                and(
-                  eq(schema.announcements.active, true),
-                  or(
-                    isNull(schema.announcements.startsAt),
-                    lte(schema.announcements.startsAt, now),
+          let announcements = await withScopedTransaction({
+            db,
+            run: async (tx) => {
+              // Base query: active announcements within their time window
+              const rows = await tx
+                .select()
+                .from(schema.announcements)
+                .where(
+                  and(
+                    eq(schema.announcements.active, true),
+                    or(
+                      isNull(schema.announcements.startsAt),
+                      lte(schema.announcements.startsAt, now),
+                    ),
+                    or(
+                      isNull(schema.announcements.expiresAt),
+                      gte(schema.announcements.expiresAt, now),
+                    ),
                   ),
-                  or(
-                    isNull(schema.announcements.expiresAt),
-                    gte(schema.announcements.expiresAt, now),
-                  ),
-                ),
-              )
-              // Stable, operator-controlled order. createdAt + id break ties so
-              // the sequence never shifts when an announcement is merely updated.
-              .orderBy(
-                asc(schema.announcements.sortOrder),
-                asc(schema.announcements.createdAt),
-                asc(schema.announcements.id),
-              );
+                )
+                // Stable, operator-controlled order. createdAt + id break ties so
+                // the sequence never shifts when an announcement is merely updated.
+                .orderBy(
+                  asc(schema.announcements.sortOrder),
+                  asc(schema.announcements.createdAt),
+                  asc(schema.announcements.id),
+                );
 
-            let mapped = rows.map((row) => toAnnouncement(row));
+              let mapped = rows.map((row) => toAnnouncement(row));
 
-            // If the caller is authenticated, filter out their dismissed
-            // announcements (unless includeDismissed is explicitly requested,
-            // e.g. for dashboard)
-            if (!includeDismissed && userId !== undefined) {
-              const dismissals = await tx
-                .select({
-                  announcementId: schema.announcementDismissals.announcementId,
-                })
-                .from(schema.announcementDismissals)
-                .where(eq(schema.announcementDismissals.userId, userId));
+              // If the caller is authenticated, filter out their dismissed
+              // announcements (unless includeDismissed is explicitly requested,
+              // e.g. for dashboard)
+              if (!includeDismissed && userId !== undefined) {
+                const dismissals = await tx
+                  .select({
+                    announcementId:
+                      schema.announcementDismissals.announcementId,
+                  })
+                  .from(schema.announcementDismissals)
+                  .where(eq(schema.announcementDismissals.userId, userId));
 
-              const dismissedIds = new Set(
-                dismissals.map((d) => d.announcementId),
-              );
-              mapped = mapped.filter((a) => !dismissedIds.has(a.id));
-            }
+                const dismissedIds = new Set(
+                  dismissals.map((d) => d.announcementId),
+                );
+                mapped = mapped.filter((a) => !dismissedIds.has(a.id));
+              }
 
-            return mapped;
+              return mapped;
+            },
           });
 
           // Filter visibility for unauthenticated users
@@ -136,27 +140,30 @@ export function createAnnouncementRouter(
         // Existence check + idempotent dismissal upsert share ONE scoped
         // transaction (single SET LOCAL search_path). A NOT_FOUND throw rolls
         // back with nothing written.
-        await withScopedTransaction(db, async (tx) => {
-          // Verify the announcement exists
-          const existing = await tx
-            .select({ id: schema.announcements.id })
-            .from(schema.announcements)
-            .where(eq(schema.announcements.id, input.id))
-            .limit(1);
+        await withScopedTransaction({
+          db,
+          run: async (tx) => {
+            // Verify the announcement exists
+            const existing = await tx
+              .select({ id: schema.announcements.id })
+              .from(schema.announcements)
+              .where(eq(schema.announcements.id, input.id))
+              .limit(1);
 
-          if (existing.length === 0) {
-            throw notFound("Announcement");
-          }
+            if (existing.length === 0) {
+              throw notFound({ what: "Announcement" });
+            }
 
-          // Upsert dismissal (idempotent)
-          await tx
-            .insert(schema.announcementDismissals)
-            .values({
-              announcementId: input.id,
-              userId,
-              dismissedAt: new Date(),
-            })
-            .onConflictDoNothing();
+            // Upsert dismissal (idempotent)
+            await tx
+              .insert(schema.announcementDismissals)
+              .values({
+                announcementId: input.id,
+                userId,
+                dismissedAt: new Date(),
+              })
+              .onConflictDoNothing();
+          },
         });
 
         // Drop only this user's cache — other users' dismissals are unaffected.
@@ -196,35 +203,38 @@ export function createAnnouncementRouter(
         // max(sortOrder) read + the insert share ONE scoped transaction: a
         // single SET LOCAL search_path, and the read-then-insert race on
         // sortOrder is closed by construction.
-        const row = await withScopedTransaction(db, async (tx) => {
-          const [maxRow] = await tx
-            .select({
-              maxOrder: sql<
-                number | null
-              >`max(${schema.announcements.sortOrder})`,
-            })
-            .from(schema.announcements);
-          const nextSortOrder = (maxRow?.maxOrder ?? -1) + 1;
+        const row = await withScopedTransaction({
+          db,
+          run: async (tx) => {
+            const [maxRow] = await tx
+              .select({
+                maxOrder: sql<
+                  number | null
+                >`max(${schema.announcements.sortOrder})`,
+              })
+              .from(schema.announcements);
+            const nextSortOrder = (maxRow?.maxOrder ?? -1) + 1;
 
-          const [inserted] = await tx
-            .insert(schema.announcements)
-            .values({
-              id,
-              title: input.title,
-              message: input.message,
-              severity: input.severity,
-              visibility: input.visibility,
-              displayMode: input.displayMode,
-              active: input.active ?? true,
-              sortOrder: nextSortOrder,
-              startsAt: input.startsAt ?? undefined,
-              expiresAt: input.expiresAt ?? undefined,
-              createdBy: userId,
-              createdAt: now,
-              updatedAt: now,
-            })
-            .returning();
-          return inserted;
+            const [inserted] = await tx
+              .insert(schema.announcements)
+              .values({
+                id,
+                title: input.title,
+                message: input.message,
+                severity: input.severity,
+                visibility: input.visibility,
+                displayMode: input.displayMode,
+                active: input.active ?? true,
+                sortOrder: nextSortOrder,
+                startsAt: input.startsAt ?? undefined,
+                expiresAt: input.expiresAt ?? undefined,
+                createdBy: userId,
+                createdAt: now,
+                updatedAt: now,
+              })
+              .returning();
+            return inserted;
+          },
         });
 
         const announcement = toAnnouncement(row);
@@ -269,7 +279,7 @@ export function createAnnouncementRouter(
         .returning();
 
       if (!row) {
-        throw notFound("Announcement");
+        throw notFound({ what: "Announcement" });
       }
 
       const announcement = toAnnouncement(row);
@@ -298,9 +308,12 @@ export function createAnnouncementRouter(
           cache.invalidateListAll(),
         ]);
 
-        await signalService.broadcast(ANNOUNCEMENT_UPDATED, {
-          announcementId: input.id,
-          action: "deleted",
+        await signalService.broadcast({
+          signal: ANNOUNCEMENT_UPDATED,
+          payload: {
+            announcementId: input.id,
+            action: "deleted",
+          },
         });
       }
 

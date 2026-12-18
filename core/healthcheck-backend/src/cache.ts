@@ -173,24 +173,21 @@ export function createHealthCheckCache({
     cacheManager,
     pluginId: "healthcheck",
     defaultTtlMs: STATUS_TTL_MS,
-    onError: (op, error) => {
+    onError: ({ op, error }) => {
       logger.warn(`healthcheck cache ${op} failed: ${String(error)}`);
     },
   });
 
   const read: HealthCheckCache["read"] = (systemId, environmentId) =>
-    scope.wrap(statusKey(systemId, environmentId), () =>
-      service.getSystemHealthStatus(systemId, environmentId),
+    scope.wrap({ key: statusKey(systemId, environmentId), loader: () =>
+      service.getSystemHealthStatus(systemId, environmentId) },
     );
 
   const readBulk: HealthCheckCache["readBulk"] = async (
     systemIds,
     environmentId,
   ) => {
-    const values = await scope.wrapMany(systemIds, {
-      keyFor: (id) => statusKey(id, environmentId),
-      loader: (id) => service.getSystemHealthStatus(id, environmentId),
-    });
+    const values = await scope.wrapMany({ ids: systemIds, keyFor: (id) => statusKey(id, environmentId), loader: (id) => service.getSystemHealthStatus(id, environmentId) });
     const out: Record<string, SystemHealthStatusResponse> = {};
     for (const [i, id] of systemIds.entries()) {
       out[id] = values[i]!;
@@ -240,22 +237,22 @@ export function createHealthCheckCache({
       // rollup value may have moved even when its OWN per-check fingerprint
       // can't see it (one slice recovering as another fails keeps
       // `failingSliceCount` put). Sibling slice keys stay warm.
-      await scope.invalidate(statusKey(systemId, environmentId));
+      await scope.invalidate({ key: statusKey(systemId, environmentId) });
     }
-    await scope.invalidate(statusKey(systemId));
+    await scope.invalidate({ key: statusKey(systemId) });
     await notifyChanged(systemId);
   };
 
   const invalidateSystem: HealthCheckCache["invalidateSystem"] = async (
     systemId,
   ) => {
-    await scope.invalidatePrefix(systemPrefix(systemId));
+    await scope.invalidatePrefix({ prefix: systemPrefix(systemId) });
     await notifyChanged(systemId);
   };
 
   const invalidateAllSystems: HealthCheckCache["invalidateAllSystems"] =
     async () => {
-      const removed = await scope.invalidatePrefix(STATUS_KEY_PREFIX);
+      const removed = await scope.invalidatePrefix({ prefix: STATUS_KEY_PREFIX });
       await notifyChanged(null);
       return removed;
     };

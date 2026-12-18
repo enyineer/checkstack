@@ -28,7 +28,7 @@ import {
 } from "./derive";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
 import { createSourceTokenKit, RateLimiter } from "@checkstack/ingest-utils";
-import type { SatelliteCapabilityRegistry } from "@checkstack/satellite-backend";
+import type { SatelliteCapabilityRegistry } from "@checkstack/satellite-backend-api";
 import {
   telemetryContract,
   TELEMETRY_PULL_CAPABILITY_KIND,
@@ -36,11 +36,10 @@ import {
 import * as schema from "./schema";
 import { telemetrySources } from "./schema";
 import { createSourceSecretStore } from "./secrets";
-import {
-  createTelemetryService,
-  type TelemetrySourceLifecycle,
-} from "./service";
-import { createPushTokenVerifier, type PushTokenVerifier } from "./push-tokens";
+import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend-api";
+import { createTelemetryService } from "./service";
+import { createPushTokenVerifier } from "./push-tokens";
+import { type PushTokenVerifier } from "@checkstack/telemetry-backend-api";
 import { createTelemetryRouter } from "./router";
 import {
   createWebhookHandler,
@@ -57,10 +56,7 @@ import type { TelemetrySourceHealthEvent, TelemetrySourceHealthReporter } from "
 import { createListenerManager, type ListenerStore } from "./listeners";
 import { createSatelliteBindingAuthorizer } from "./satellite/binding-auth-client";
 import { registerSatellitePullCapability } from "./satellite/setup";
-import type {
-  TelemetrySinkRegistry,
-  TelemetrySourceRegistry,
-} from "./extension-points";
+import type { TelemetrySinkRegistry, TelemetrySourceRegistry } from "./extension-points";
 
 /** FROZEN webhook-secret token prefix. */
 export const TELEMETRY_WEBHOOK_TOKEN_PREFIX = "ckwh_";
@@ -371,6 +367,18 @@ export function registerTelemetry({
     logger,
   });
 
+  // An uninstalled plugin's source type must stop mattering at once: its
+  // running listeners stop and the derive dispatcher forgets cached instances
+  // of it. (Pull runs and webhooks already skip an unknown type.)
+  sourceRegistry.onRemoved(({ sourceTypeId }) => {
+    deriveDispatcher.invalidate();
+    void listenerManager.stopForType({ sourceTypeId }).catch((error: unknown) => {
+      logger.warn(
+        `telemetry: stopping listeners of removed source type ${sourceTypeId} failed: ${String(error)}`,
+      );
+    });
+  });
+
   const service = createTelemetryService({
     db,
     sourceRegistry,
@@ -423,10 +431,10 @@ export function registerTelemetry({
   // `telemetryPushTokenVerifierRef` to authenticate presented push tokens.
   const pushTokenVerifier = createPushTokenVerifier({ db, logger });
 
-  rpc.registerRouter(createTelemetryRouter({ service }), telemetryContract);
+  rpc.registerRouter({ router: createTelemetryRouter({ service }), contract: telemetryContract });
 
-  rpc.registerHttpHandler(
-    createWebhookHandler({
+  rpc.registerHttpHandler({
+    handler: createWebhookHandler({
       loadSource: async (sourceId) => {
         const [row] = await db
           .select({
@@ -468,7 +476,8 @@ export function registerTelemetry({
       rateLimiter: webhookRateLimiter,
       logger,
     }),
-    TELEMETRY_WEBHOOK_PATH_PREFIX,
+    path: TELEMETRY_WEBHOOK_PATH_PREFIX,
+  }
   );
 
   // Register the pull + reconcile consumers and the recurring reconcile job.

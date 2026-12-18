@@ -10,7 +10,8 @@ import {
   hostShared,
   remoteShared,
 } from "./federation";
-import { mfRemoteName, remoteEntryFor } from "./mf-remote";
+import { mfRemoteName } from "@checkstack/common";
+import { remoteEntryFor } from "./mf-remote";
 
 describe("federation shared set (single source for host and remotes)", () => {
   it("the host shares exactly the declared singletons, all eager", () => {

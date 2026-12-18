@@ -15,8 +15,12 @@ import fs from "node:fs";
 import path from "node:path";
 import semver from "semver";
 import {
+  HOST_SHARED_DEPENDENCIES,
+  findRemoteNameCollisions,
+  PLUGIN_API_VERSION,
   hasFrontendPart,
   isFirstPartyPackage,
+  pluginCheckstackBlockSchema,
   pluginPackageTypeSchema,
 } from "@checkstack/common";
 import {
@@ -116,29 +120,68 @@ export function auditCompatibility({
     { check: "compatibility", message },
   ];
 
+  const apiVersion = block.apiVersion;
+  const apiFindings: CompatFinding[] = [];
+  if (!isFirstPartyPackage({ name })) {
+    if (apiVersion === undefined) {
+      apiFindings.push({
+        check: "compatibility",
+        message: `package.json checkstack.apiVersion is missing. It states which plugin API generation the plugin was built against, so a host that serves an older one can refuse it with a clear message. Add \`"checkstack": { "apiVersion": ${PLUGIN_API_VERSION} }\`.`,
+      });
+    } else if (
+      typeof apiVersion !== "number" ||
+      !Number.isInteger(apiVersion) ||
+      apiVersion < 1
+    ) {
+      apiFindings.push({
+        check: "compatibility",
+        message: `checkstack.apiVersion ${JSON.stringify(apiVersion)} must be a positive integer (this host serves ${PLUGIN_API_VERSION}).`,
+      });
+    } else if (apiVersion > PLUGIN_API_VERSION) {
+      apiFindings.push({
+        check: "compatibility",
+        message: `checkstack.apiVersion ${apiVersion} is newer than the plugin API this doctor and its host serve (${PLUGIN_API_VERSION}). Update @checkstack/scripts, or build against the API your host serves.`,
+      });
+    }
+    // A typo such as `checkstack.engine` would pass silently at install.
+    const known = new Set(Object.keys(pluginCheckstackBlockSchema.shape));
+    for (const key of Object.keys(block)) {
+      if (!known.has(key)) {
+        apiFindings.push({
+          check: "compatibility",
+          message: `package.json checkstack.${key} is not a known field (known: ${[...known].join(", ")}). The host ignores it; check for a typo.`,
+        });
+      }
+    }
+  }
+  const withApi = (findings: CompatFinding[]): CompatFinding[] => [
+    ...apiFindings,
+    ...findings,
+  ];
+
   if (engines === undefined) {
     if (isFirstPartyPackage({ name })) return [];
-    return finding(
+    return withApi(finding(
       `package.json checkstack.engines is missing. The host refuses a plugin that does not say which Checkstack versions it supports. Add \`"checkstack": { "engines": "${example}" }\` (the host release major your @checkstack/* dependencies come from).`,
-    );
+    ));
   }
   if (typeof engines !== "string" || semver.validRange(engines) === null) {
-    return finding(
+    return withApi(finding(
       `checkstack.engines ${JSON.stringify(engines)} is not a valid semver range. Use a range such as "${example}".`,
-    );
+    ));
   }
   if (semver.satisfies(FAR_FUTURE_HOST, engines)) {
-    return finding(
+    return withApi(finding(
       `checkstack.engines "${engines}" has no upper bound, so it claims support for every future host, including ones that break the plugin. Bound it to the host major you built against, e.g. "${example}".`,
-    );
+    ));
   }
   const release = hostRelease ? releaseCore({ version: hostRelease }) : undefined;
   if (hostRelease && release && !semver.satisfies(release, engines)) {
-    return finding(
+    return withApi(finding(
       `checkstack.engines "${engines}" excludes Checkstack ${hostRelease}, the release your @checkstack/* dependencies belong to (@checkstack/backend ships with it). A plugin must accept the host it is built against. Set engines to "${example}" or build against the @checkstack/* packages of a release that "${engines}" covers.`,
-    );
+    ));
   }
-  return [];
+  return withApi([]);
 }
 
 const DEPENDENCY_SECTIONS = [
@@ -211,6 +254,72 @@ export function auditSharedDeps({
       check: "shared-deps",
       message: `The vite config does not use \`defineFederationRemote\` from @checkstack/frontend-api/federation, so ${Object.keys(shared).join(", ")} are not shared with the host and the plugin would bundle its own copies (a second React breaks hooks). Use \`export default defineFederationRemote();\`.`,
     });
+  }
+  return findings;
+}
+
+/**
+ * A frontend's Module Federation remote name is derived from its package name
+ * (`@acme/widget-frontend` -> `acme_widget_frontend`) and the derivation is not
+ * injective; the host registers remotes with `force: true`, so two packages with
+ * one derived name silently replace each other. Flags every package of
+ * `frontendPackages` whose derived name equals another package's in
+ * `knownPackages` (the frontends under audit plus the workspace's packages).
+ */
+export function auditRemoteNames({
+  frontendPackages,
+  knownPackages = [],
+}: {
+  frontendPackages: readonly string[];
+  knownPackages?: readonly string[];
+}): Array<CompatFinding & { package: string }> {
+  const all = [...new Set([...frontendPackages, ...knownPackages])];
+  const frontends = new Set(frontendPackages);
+  return findRemoteNameCollisions({ packageNames: all })
+    .flatMap((collision) =>
+      collision.packageNames
+        .filter((name) => frontends.has(name))
+        .map((name) => ({
+          check: "shared-deps" as const,
+          package: name,
+          message: `The frontend remote name of ${name} ("${collision.remoteName}") collides with ${collision.packageNames.filter((other) => other !== name).join(", ")}. The host loads remotes by that derived name, so one frontend would silently replace the other. Rename one of the packages.`,
+        })),
+    );
+}
+
+/**
+ * Check a package's own range of every dependency the host shares at runtime
+ * ({@link HOST_SHARED_DEPENDENCIES}, `zod`): a range that can never overlap the
+ * one the host provides builds and type-checks against a version the host does
+ * not run. Applies to every plugin type (a `*-common` carries schemas too).
+ */
+export function auditHostSharedDeps({
+  pkg,
+  shared = HOST_SHARED_DEPENDENCIES,
+}: {
+  pkg: PackageLike;
+  shared?: Readonly<Record<string, string>>;
+}): CompatFinding[] {
+  const findings: CompatFinding[] = [];
+  for (const section of DEPENDENCY_SECTIONS) {
+    const block = pkg[section];
+    if (!isRecord(block)) continue;
+    for (const [dependency, declared] of Object.entries(block)) {
+      const hostRange = shared[dependency];
+      if (hostRange === undefined || typeof declared !== "string") continue;
+      if (declared.startsWith("workspace:")) continue;
+      if (semver.validRange(declared) === null) {
+        findings.push({
+          check: "shared-deps",
+          message: `${section}.${dependency} "${declared}" is not a valid semver range. The host runs ${dependency} ${hostRange}; declare a range that overlaps it.`,
+        });
+      } else if (!semver.intersects(declared, hostRange)) {
+        findings.push({
+          check: "shared-deps",
+          message: `${section}.${dependency} "${declared}" can never match the ${dependency} the host runs (${hostRange}). The plugin would be built and type-checked against another major than the one that loads it (a ${dependency} schema of a different major is a different type and runtime). Set it to "${hostRange}".`,
+        });
+      }
+    }
   }
   return findings;
 }

@@ -315,11 +315,9 @@ export const NotificationsPage = () => {
                             <button
                               type="button"
                               onClick={() => toggleExpanded(group.key)}
-                              aria-label={
-                                isExpanded
-                                  ? "Collapse update history"
-                                  : "Show update history"
-                              }
+                              aria-expanded={isExpanded}
+                              aria-controls={`thread-history-${group.key}`}
+                              aria-label="Update history"
                             >
                               <Badge
                                 variant="secondary"
@@ -375,6 +373,7 @@ export const NotificationsPage = () => {
                         )}
                         {collapsed && isExpanded && (
                           <CollapsedGroupTimeline
+                            id={`thread-history-${group.key}`}
                             notifications={group.notifications}
                             truncationNote={timelineTruncationNote({
                               thread: group,

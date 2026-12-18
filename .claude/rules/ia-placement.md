@@ -19,12 +19,12 @@ group, a second nav entry, or a hard-coded path.
      (`parentRoute: catalogRoutes.routes.systemDetail`).
    - `{ exempt: "public" | "auth-flow", reason }` - only for anonymous pages
      and sign-in flows.
-2. **Flat-noun URLs.** Core plugins mount at the reserved nouns in
-   `RESERVED_MOUNTS` (`/systems`, `/health-checks`, `/incidents`, `/settings`,
-   ...). `mount` is typed from that table, so a mount the plugin does not own is
-   a type error. A plugin not listed for a noun mounts at its default
-   `/<pluginId>`. Never add a plugin to `RESERVED_MOUNTS` to work around it
-   without a design decision.
+2. **Flat-noun URLs.** Plugins bundled with Checkstack mount at the reserved
+   nouns in `RESERVED_MOUNT_NOUNS` (`/systems`, `/health-checks`, `/incidents`,
+   `/settings`, ...). A plugin installed at runtime may not: the plugin registry
+   rejects its routes under a reserved noun, so it mounts at its default
+   `/<pluginId>`. Never add a noun to `RESERVED_MOUNT_NOUNS` to work around a
+   placement without a design decision.
 3. **Configuration lives under `/settings/<page>`** in the right audience
    section: `settingsPersonal` (you), `settingsOrganization` (managers),
    `settingsPlatform` (admins). A settings page is declared ONCE as a

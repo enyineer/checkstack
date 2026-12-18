@@ -11,7 +11,7 @@
       "path": "../backend-api"
     },
     {
-      "path": "../command-backend"
+      "path": "../command-backend-api"
     },
     {
       "path": "../common"
@@ -21,6 +21,9 @@
     },
     {
       "path": "../drizzle-helper"
+    },
+    {
+      "path": "../secrets-backend-api"
     },
     {
       "path": "../secrets-common"

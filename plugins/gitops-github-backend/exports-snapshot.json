@@ -1,0 +1,16 @@
+{
+  "package": "@checkstack/gitops-github-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "deriveGitHubSourceUrl": "const",
+      "githubProviderForm": "const",
+      "githubProviderType": "const"
+    },
+    "./plugin-metadata": {
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

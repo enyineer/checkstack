@@ -1,6 +1,6 @@
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
-  QueuePluginDto,
+  type QueuePluginDto,
   QueueApi,
 } from "@checkstack/queue-common";
 import {
@@ -13,10 +13,12 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  ConnectionTestPanel,
   PluginConfigForm,
   useEditorForm,
 } from "@checkstack/ui";
 import { AlertTriangle, Save, Info, Gauge, Activity } from "lucide-react";
+import { queueBackendWarning } from "./queueBackendWarning.logic";
 import { QueueLagAlert } from "./QueueLagAlert";
 import { LagThresholdsCard } from "./LagThresholdsCard";
 
@@ -59,8 +61,19 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
     void editor.submit((form) => updateConfigMutation.mutateAsync(form));
   };
 
-  const isMemoryQueue = selectedPluginId === "memory";
   const plugins: QueuePluginDto[] = pluginsList ?? [];
+  const selectedPlugin = plugins.find((plugin) => plugin.id === selectedPluginId);
+  const warning = queueBackendWarning({
+    capabilities: selectedPlugin?.capabilities,
+  });
+  const testMutation = queueClient.testConnection.useMutation();
+  const onTest = () =>
+    testMutation.mutateAsync({ pluginId: selectedPluginId, config });
+  const unavailableReason =
+    editor.data?.status === "unavailable"
+      ? (editor.data.unavailableReason ??
+        "The active queue backend is not installed.")
+      : undefined;
   const isSaving = updateConfigMutation.isPending;
 
   return (
@@ -74,18 +87,25 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
           </p>
         </CardHeader>
         <CardContent className="space-y-6">
-          {isMemoryQueue && (
+          {unavailableReason !== undefined && (
+            <Alert variant="error">
+              <AlertTriangle className="h-5 w-5" />
+              <div>
+                <AlertTitle>Queue backend unavailable</AlertTitle>
+                <AlertDescription>
+                  {unavailableReason} Jobs cannot be enqueued until you install
+                  the backend again or save another one below.
+                </AlertDescription>
+              </div>
+            </Alert>
+          )}
+
+          {warning && (
             <Alert variant="warning">
               <AlertTriangle className="h-5 w-5" />
               <div>
-                <AlertTitle>In-memory queue warning</AlertTitle>
-                <AlertDescription>
-                  The in-memory queue is suitable for development and
-                  single-instance deployments only. It will not scale across
-                  multiple instances and jobs will be lost on restart. For
-                  production environments with multiple instances, consider
-                  using a persistent queue implementation.
-                </AlertDescription>
+                <AlertTitle>{warning.title}</AlertTitle>
+                <AlertDescription>{warning.description}</AlertDescription>
               </div>
             </Alert>
           )}
@@ -101,6 +121,15 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             onConfigChange={(next) => editor.patch({ config: next })}
             disabled={!canUpdate}
           />
+
+          {selectedPluginId && (
+            <ConnectionTestPanel
+              onTest={onTest}
+              resetKey={JSON.stringify({ selectedPluginId, config })}
+              disabled={!canUpdate}
+              idleHint="Check that Checkstack can reach the queue backend with these settings before you save."
+            />
+          )}
         </CardContent>
         <CardFooter className="flex justify-end gap-2">
           <Button onClick={handleSave} disabled={!canUpdate || isSaving}>

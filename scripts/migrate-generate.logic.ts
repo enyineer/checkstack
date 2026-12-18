@@ -1,4 +1,12 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
@@ -45,4 +53,67 @@ export function findMigratablePackages({
     }
   }
   return { packages, missingScript };
+}
+
+/** Every file under `dirs` (relative to `root`) with its bytes, untracked files included. */
+export type DirSnapshot = Map<string, Buffer>;
+
+function walk({ dir, into, root }: { dir: string; into: DirSnapshot; root: string }): void {
+  if (!existsSync(dir)) return;
+  for (const entry of readdirSync(dir)) {
+    const full = path.join(dir, entry);
+    if (statSync(full).isDirectory()) walk({ dir: full, into, root });
+    else into.set(path.relative(root, full), readFileSync(full));
+  }
+}
+
+/**
+ * Read the state of the given folders from DISK, not from git. The dry run
+ * compares it before and after generating, so a migration file that is new and
+ * not yet committed (git's `??`) is part of the baseline instead of a false
+ * "the generator changed something" failure.
+ */
+export function snapshotDirs({ root, dirs }: { root: string; dirs: readonly string[] }): DirSnapshot {
+  const snapshot: DirSnapshot = new Map();
+  for (const dir of dirs) walk({ dir: path.join(root, dir), into: snapshot, root });
+  return snapshot;
+}
+
+/** What generating did between two snapshots. */
+export function diffSnapshots({
+  before,
+  after,
+}: {
+  before: DirSnapshot;
+  after: DirSnapshot;
+}): { created: string[]; modified: string[]; removed: string[] } {
+  const created: string[] = [];
+  const modified: string[] = [];
+  for (const [file, bytes] of after) {
+    const previous = before.get(file);
+    if (previous === undefined) created.push(file);
+    else if (!previous.equals(bytes)) modified.push(file);
+  }
+  const removed = [...before.keys()].filter((file) => !after.has(file));
+  return { created: created.toSorted(), modified: modified.toSorted(), removed: removed.toSorted() };
+}
+
+/** Put the folders back exactly as `before` was (the dry run must leave nothing behind). */
+export function restoreSnapshot({
+  root,
+  before,
+  after,
+}: {
+  root: string;
+  before: DirSnapshot;
+  after: DirSnapshot;
+}): void {
+  for (const file of after.keys()) {
+    if (!before.has(file)) rmSync(path.join(root, file), { force: true });
+  }
+  for (const [file, bytes] of before) {
+    const full = path.join(root, file);
+    mkdirSync(path.dirname(full), { recursive: true });
+    if (!existsSync(full) || !readFileSync(full).equals(bytes)) writeFileSync(full, bytes);
+  }
 }

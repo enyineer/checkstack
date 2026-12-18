@@ -1,3 +1,5 @@
+import { extensionScope } from "@checkstack/frontend-api";
+import { pluginMetadata } from "@checkstack/automation-common";
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
 import { FactList } from "@checkstack/ui";
 import {
@@ -5,10 +7,13 @@ import {
   automationRunFailingProblem,
 } from "@checkstack/automation-common";
 
+const scope = extensionScope(pluginMetadata);
+
 /** "Automation failing" evidence: the failing run and its error. */
-export const automationRunFailingEvidence = defineProblemEvidenceRenderer(
-  automationRunFailingProblem,
-  ({ evidence }) => (
+export const automationRunFailingEvidence = defineProblemEvidenceRenderer({
+  scope,
+  kind: automationRunFailingProblem,
+  component: ({ evidence }) => (
     <FactList
       facts={[
         { label: "Automation", value: evidence.automationName },
@@ -20,12 +25,13 @@ export const automationRunFailingEvidence = defineProblemEvidenceRenderer(
       ]}
     />
   ),
-);
+});
 
 /** "Automation problem" evidence: which automation opened it and its facts. */
-export const automationProblemEvidence = defineProblemEvidenceRenderer(
-  automationProblem,
-  ({ evidence }) => (
+export const automationProblemEvidence = defineProblemEvidenceRenderer({
+  scope,
+  kind: automationProblem,
+  component: ({ evidence }) => (
     <FactList
       facts={[
         { label: "Opened by", value: evidence.automationName },
@@ -37,4 +43,4 @@ export const automationProblemEvidence = defineProblemEvidenceRenderer(
       ]}
     />
   ),
-);
+});

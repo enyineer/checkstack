@@ -72,9 +72,16 @@
     "navigation.findability.manage",
     "notification.notification.manage",
     "notification.notification.operate",
+    "oncall.page.operate",
+    "oncall.page.read",
+    "oncall.policy.manage",
+    "oncall.policy.read",
+    "oncall.schedule.manage",
+    "oncall.schedule.read",
     "outbound-proxy.settings.manage",
     "pluginmanager.plugin.manage",
     "pluginmanager.plugin.read",
+    "problems.responder.operate",
     "problems.settings.manage",
     "queue.queue.manage",
     "queue.queue.read",
@@ -92,6 +99,8 @@
     "statuspage.page.read",
     "statuspage.publication.manage",
     "statuspage.published.read",
+    "storage.storage.manage",
+    "storage.storage.read",
     "telemetry.source-credential.manage",
     "telemetry.source.manage",
     "telemetry.source.operate",
@@ -103,7 +112,11 @@
     "triage.wall-link.manage",
     "triage.wall.read",
     "updates.settings.manage",
-    "usage-reporting.settings.manage"
+    "usage-reporting.settings.manage",
+    "voice.call-flow.manage",
+    "voice.call-flow.operate",
+    "voice.call-flow.read",
+    "voice.provider.manage"
   ],
   "resourceTypes": [
     "automation.automation",
@@ -118,10 +131,13 @@
     "logstream.stream",
     "maintenance.maintenance",
     "metricstream.stream",
+    "oncall.policy",
+    "oncall.schedule",
     "secrets.secret",
     "slo.slo",
     "statuspage.page",
     "telemetry.source",
-    "tracestream.stream"
+    "tracestream.stream",
+    "voice.call-flow"
   ]
 }

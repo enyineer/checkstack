@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { catalogSystemTarget } from "@checkstack/catalog-common";
 import {
@@ -25,17 +26,18 @@ export const MetricScrapeFailingEvidenceSchema = z.object({
  * stream is blind. Opens at the threshold, recovers on the first successful
  * scrape (edge), closes 5 minutes later. Gated on the stream.
  */
-export const metricScrapeFailingProblem = defineProblemKind(pluginMetadata, {
+export const metricScrapeFailingProblem = defineProblemKind({
+  plugin: pluginMetadata,
   localId: "scrape-failing",
   label: "Metric scrape failing",
   description: "A scrape target of a metric stream keeps failing, so the stream gets no data.",
   icon: "ChartNoAxesColumn",
-  key: z.object({
+  key: new Versioned({ version: 1, schema: z.object({
     streamId: z.string(),
     sourceId: z.string(),
     environmentId: z.string().nullable(),
-  }),
-  evidence: MetricScrapeFailingEvidenceSchema,
+  }) }),
+  evidence: new Versioned({ version: 1, schema: MetricScrapeFailingEvidenceSchema }),
   gate: {
     by: "resource",
     resourceType: metricstreamResource.type,

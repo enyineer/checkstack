@@ -178,7 +178,7 @@ countItems: os.countItems.handler(async () => {
 }),
 ```
 
-Nothing else registers it: `rpc.registerRouter(router, widgetContract)` in `src/backend/index.ts` already covers every procedure of the contract.
+Nothing else registers it: `rpc.registerRouter({ router, contract: widgetContract })` in `src/backend/index.ts` already covers every procedure of the contract.
 
 ### 4. Show it in the page
 

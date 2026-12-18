@@ -1,6 +1,9 @@
 import { worstStatus } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
-import type { TriageIssueDraft } from "@checkstack/triage-common";
+import type {
+  TriageIssueDraft,
+  TriageIssueKindDefinition,
+} from "@checkstack/triage-common";
 import {
   applyDemotions,
   applyFolding,
@@ -32,7 +35,7 @@ const src = (
   sourceId: string,
   kind: string,
   drafts: TriageIssueDraft[],
-): SourceDrafts => ({ sourceId, kind: testKind(kind), drafts });
+): SourceDrafts => ({ sourceId, kinds: [testKind(kind)], drafts });
 
 const NOW = new Date("2026-12-07T12:00:00Z");
 
@@ -86,7 +89,7 @@ describe("mergeDrafts (rule 1: dedupe)", () => {
         ]),
       ],
     });
-    expect(a.kind).toBe("log_pattern");
+    expect(a.kind).toBe("test.log_pattern");
     expect(a.status).toBe("degraded");
     expect(a.foldedCount).toBe(1);
     expect(a.foldedUnit).toBe("alerts");
@@ -183,7 +186,7 @@ describe("applyFolding (rule 2)", () => {
       ],
     });
     const issues = map.get("a") ?? [];
-    expect(issues.map((i) => i.kind).toSorted()).toEqual(["check", "incident"]);
+    expect(issues.map((i) => i.kind).toSorted()).toEqual(["test.check", "test.incident"]);
     expect(worstStatus({ statuses: issues.map((i) => i.status) })).toBe("down");
   });
 
@@ -199,7 +202,7 @@ describe("applyFolding (rule 2)", () => {
       }),
       kinds: TEST_KINDS,
     });
-    expect(out.map((i) => i.kind)).toEqual(["incident"]);
+    expect(out.map((i) => i.kind)).toEqual(["test.incident"]);
   });
 });
 
@@ -468,6 +471,25 @@ describe("buildGroups", () => {
     expect(groups[0].status).toBeNull();
   });
 
+  it("carries the responder a provider named, next to the owner team", () => {
+    const withResponder = new Map([
+      [
+        "a",
+        {
+          name: "alpha",
+          href: null,
+          ownerTeam: { id: "t", name: "Team" },
+          responder: { userId: "u1", name: "Ada" },
+        },
+      ],
+    ]);
+    const { groups } = buildGroups({ ...base, describe: withResponder });
+    const a = groups.find((g) => g.systemId === "a");
+    expect(a?.responder).toEqual({ userId: "u1", name: "Ada" });
+    expect(a?.ownerTeam).toEqual({ id: "t", name: "Team" });
+    expect(groups.find((g) => g.systemId === "b")?.responder).toBeNull();
+  });
+
   it("ties fall back to the system name", () => {
     const tie = computeSystemIssues({
       sources: [
@@ -538,17 +560,17 @@ describe("issue reference", () => {
 
 describe("contributed kinds drive the rules", () => {
   it("folds and demotes by the declared relations, not by kind names", () => {
-    const kinds = new Map([
+    const kinds = new Map<string, TriageIssueKindDefinition>([
       ["alarm", { id: "alarm", label: "Alarm", reason: "Alarm" }],
       [
         "outage",
         { id: "outage", label: "Outage", reason: "Open outage", primaryActionLabel: "Open outage", absorbs: ["alarm"] },
       ],
-      ["window", { id: "window", label: "Window", reason: "Window", demotes: ["alarm"] }],
+      ["window", { id: "window", label: "Window", reason: "Window", demotes: ["alarm"], demotedStatus: "maintenance" }],
     ]);
     const source = (kind: string, drafts: TriageIssueDraft[]): SourceDrafts => ({
       sourceId: kind,
-      kind: kinds.get(kind) ?? { id: kind, label: kind, reason: kind },
+      kinds: [kinds.get(kind) ?? { id: kind, label: kind, reason: kind }],
       drafts,
     });
     const folded = computeSystemIssues({

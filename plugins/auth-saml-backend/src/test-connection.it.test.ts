@@ -1,5 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { beforeAll, expect, it } from "bun:test";
+import { resolveText } from "@checkstack/common";
 import { describeItService, freePort, itServices } from "@checkstack/test-utils-backend";
 import { SIGNED_REQUESTS_REQUIRED_MESSAGE, testSamlConfig } from "./test-connection";
 
@@ -77,7 +78,7 @@ describeItService("keycloak", "testSamlConfig against Keycloak", () => {
 
   it("warns to renew when the certificate expires within 30 days", async () => {
     const first = await testSamlConfig({ config: { idpMetadata: metadataXml, ...signing } });
-    const expiry = /expires on (\d{4}-\d{2}-\d{2})/.exec(first.message)?.[1];
+    const expiry = /expires on (\d{4}-\d{2}-\d{2})/.exec(resolveText(first.message))?.[1];
     expect(expiry).toBeDefined();
     const nearly = new Date(new Date(`${expiry}T00:00:00Z`).getTime() - 5 * 24 * 60 * 60 * 1000);
     const result = await testSamlConfig({ config: { idpMetadata: metadataXml, ...signing }, now: () => nearly });

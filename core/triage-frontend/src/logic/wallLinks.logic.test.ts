@@ -102,10 +102,11 @@ describe("wallLinks.logic", () => {
 
   it("summarizes a dashboard link by its name, or generically when unknown", () => {
     const scope = { kind: "dashboard" as const, dashboardId: "d1" };
+    const viewTarget = { label: "Dashboard", targetId: "d1" };
     expect(
-      wallLinkScopeSummary({ scope, names: new Map([["d1", "Ops"]]) }),
+      wallLinkScopeSummary({ scope, names: new Map([["d1", "Ops"]]), viewTarget }),
     ).toBe("Dashboard: Ops");
-    expect(wallLinkScopeSummary({ scope, names: new Map() })).toBe("A dashboard");
+    expect(wallLinkScopeSummary({ scope, names: new Map(), viewTarget })).toBe("A dashboard");
   });
 
   it("asks for a dashboard when none is picked", () => {

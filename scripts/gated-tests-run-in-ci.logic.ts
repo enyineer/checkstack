@@ -49,6 +49,7 @@ export interface GateViolation {
 /** Env vars the shared test helpers read (`@checkstack/test-utils-backend`). */
 export const GATE_HELPERS: Readonly<Record<string, readonly string[]>> = {
   isIntegrationEnabled: ["CHECKSTACK_IT"],
+  isProtocolItEnabled: ["CHECKSTACK_IT", "CHECKSTACK_IT_PROTOCOLS"],
   isLoadTestEnabled: ["CHECKSTACK_IT", "CHECKSTACK_LOAD_TESTS"],
 };
 

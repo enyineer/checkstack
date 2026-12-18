@@ -80,21 +80,25 @@ Incident and maintenance pass `thread` from their lifecycle: created starts, upd
 A caller passes `acknowledge: { actionId, params }`. The `actionId` names an action a domain plugin registered; `triage-backend` registers `triage.acknowledge` (params: `{ systemIds }`).
 
 ```ts
-import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/backend-api";
+import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/notification-backend-api";
 
 env
   .getExtensionPoint(notificationAcknowledgeActionExtensionPoint)
-  .register(
-    {
-      id: "triage.acknowledge", // must be "<pluginId>.<name>"
-      paramsSchema: z.object({ systemIds: z.array(z.string()).min(1) }),
-      execute: async ({ params, userId, rpcClient }) => {
-        await rpcClient.forPlugin(TriageApi).acknowledgeSystem({ systemId: params.systemIds[0]! });
-        return { status: "done", message: "Acknowledged." };
-      },
+  .register({
+    id: "triage.acknowledge", // must be "<pluginId>.<name>"
+    // Stored with the button's handle for up to a week, so it is versioned:
+    // a handle minted before an upgrade is migrated, never rejected.
+    params: new Versioned({
+      version: 1,
+      schema: z.object({ systemIds: z.array(z.string()).min(1) }),
+    }),
+    label: "Acknowledge", // Text
+    execute: async ({ params, userId, rpcClient }) => {
+      await rpcClient.forPlugin(TriageApi).acknowledgeSystem({ systemId: params.systemIds[0]! });
+      return { status: "done", message: "Acknowledged." }; // message is Text
     },
-    pluginMetadata,
-  );
+  });
 ```
 
 For each recipient on a channel whose strategy exposes `interactions` the platform stores a handle row and puts only the handle on the payload (`interactive.acknowledge.actionId`). Params never travel through the chat platform.
@@ -107,12 +111,12 @@ Chat platforms call `POST /api/notification/interactions/<strategyQualifiedId>`.
 2. The signed delivery's `replayKey` is recorded; a repeat replies "already processed" and does nothing.
 3. The handle must exist, be unexpired and belong to this channel.
 4. The clicker's chat user id is mapped through `notification_channel_identities`. An unmapped clicker gets a private reply with a link (`/settings/notifications?linkChannel=<challengeId>`) and a 6-digit code from [`coreServices.verification`](/checkstack/developer-guide/backend/verification-codes/) (purpose `notification.chat-link`, 15 minutes). The code is bound to the Checkstack user the button was sent to (the handle's recipient): only that user, signed in, can confirm it through `confirmChatLink` with the code, so a link URL forwarded to anyone else is useless. Wrong codes count down and lock the code; a correct one is single use. An identity already linked to another user is refused.
-5. The action runs with `rpcClientAsUser(userId)`.
+5. The action runs with `rpcClientAsUser({ userId })`.
 
 `rpcClientAsUser` (a core service) mints a short-lived token that carries only the user id. The receiving `authenticate` resolves the user's current roles, access rules and teams through `auth.enrichUserPrincipal` and returns a real `user` principal, never a trusted `service`. The called procedure's own `access` and `instanceAccess` therefore apply, team inheritance included. If the user no longer exists or the lookup fails, the call is unauthenticated.
 
 ```ts
-const asUser = await rpcClientAsUser(identity.userId);
+const asUser = await rpcClientAsUser({ userId: identity.userId });
 await asUser.forPlugin(TriageApi).acknowledgeSystem({ systemId });
 ```
 
@@ -138,6 +142,23 @@ interactions: {
 ```
 
 Always verify against `request.rawBody` (the exact bytes), reject stale timestamps, and make `replayKey` unique per signed delivery. A `followUp` on the response is posted asynchronously to an https URL after the SSRF guard.
+
+### Channels that know who answered
+
+A chat button needs the chat account linked to a Checkstack user. A channel that already knows who answers, such as a phone call placed to the recipient, resolves the same handle directly. Declare `interactions` on the strategy so the platform mints a handle (`notification.interactive.acknowledge.actionId`), then call the service when the person acknowledges:
+
+```ts
+import { directAcknowledgeServiceRef } from "@checkstack/notification-backend-api";
+
+const outcome = await directAcknowledge.acknowledge({
+  actionId,                                   // from the sent notification
+  strategyQualifiedId: "voice.voice",
+  userId,                                     // the person the handle was minted for
+  replayKey: `voice:${callId}:acknowledge`,   // a repeated answer is a no-op
+});
+```
+
+It runs the stored action AS the handle's recipient, so the owning plugin enforces the same access rules as the UI. A handle minted for someone else, for another channel, or an expired one is refused. `NotificationSendContext.notificationId` lets a strategy key its delivery on the notification so a retried delivery is idempotent. The voice platform uses this: see [Voice platform](/checkstack/developer-guide/backend/voice/).
 
 ## AI parity
 

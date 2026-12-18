@@ -1,6 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { createCatalogRouter } from "./router";
-import { createMockRpcContext, createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockRpcContext, createMockLogger, withTransactionMock } from "@checkstack/test-utils-backend";
 import type { Logger } from "@checkstack/backend-api";
 import { call } from "@orpc/server";
 import type { CatalogCache } from "./cache";
@@ -26,13 +26,13 @@ describe("Catalog Router", () => {
     roles: ["admin"],
   };
 
-  const mockDb = {
+  const mockDb = withTransactionMock({
     select: mock(() => ({
       from: mock(() => ({
         where: mock(() => Promise.resolve([])),
       })),
     })),
-  } as unknown;
+  }) as unknown;
 
   const mockNotificationClient = {
     createGroup: mock(() => Promise.resolve()),

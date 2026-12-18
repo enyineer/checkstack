@@ -1,4 +1,5 @@
 import type { InheritanceKind, ResourceType } from "@checkstack/common";
+import { createOwnedRegistry } from "./owned-registry";
 
 /**
  * Team access inheritance: teams own systems, and the things attached to a
@@ -63,20 +64,52 @@ export type InheritanceLinksListener = (args: {
  * {@link get} / {@link childTypesOf} and subscribes to link changes.
  */
 export class ResourceInheritanceRegistry {
-  private readonly edges = new Map<string, ResourceInheritanceEdge>();
+  /**
+   * @param onListenerError Reports a links-changed listener that threw. The
+   *   contributor's mutation never fails for it (the cached entry still expires
+   *   on its TTL), but the failure is surfaced, never swallowed.
+   */
+  constructor({
+    onListenerError,
+  }: {
+    onListenerError?: (args: { childType: string; error: unknown }) => void;
+  } = {}) {
+    this.onListenerError = onListenerError;
+  }
+
+  private readonly onListenerError:
+    ((args: { childType: string; error: unknown }) => void) | undefined;
+
+  /**
+   * Edges keyed by child type. `"verify"`: a plugin may only register an edge
+   * for a type in its own namespace; a second edge for a type throws naming both
+   * plugins; an uninstalled plugin's edges leave.
+   */
+  private readonly edges = createOwnedRegistry<ResourceInheritanceEdge>({
+    name: "core.resourceInheritance",
+    idMode: "verify",
+    idOf: (edge) => edge.childType,
+  });
   private readonly listeners = new Set<InheritanceLinksListener>();
 
   /**
-   * Register the edge of a child type. Re-registering a type replaces its edge
-   * (plugin reload). A type cannot be its own parent.
+   * Register the edge of a child type. Registering a type twice throws. A type
+   * cannot be its own parent.
    */
-  register(edge: ResourceInheritanceEdge): void {
+  register({
+    edge,
+    owner,
+  }: {
+    edge: ResourceInheritanceEdge;
+    /** The contributing plugin. */
+    owner: { pluginId: string };
+  }): void {
     if (edge.childType === edge.parentType) {
       throw new Error(
         `Inheritance edge "${edge.childType}" cannot be its own parent.`,
       );
     }
-    this.edges.set(edge.childType, edge);
+    this.edges.register({ owner, definition: edge });
   }
 
   /** The edge of a child type, if it inherits through a parent. */
@@ -91,7 +124,7 @@ export class ResourceInheritanceRegistry {
 
   /** Every registered edge. */
   list(): ResourceInheritanceEdge[] {
-    return [...this.edges.values()];
+    return this.edges.list();
   }
 
   /** The child types that attach to `parentType`. */
@@ -126,9 +159,10 @@ export class ResourceInheritanceRegistry {
       [...this.listeners].map(async (listener) => {
         try {
           await listener({ childType });
-        } catch {
+        } catch (error) {
           // A failing listener must not fail the contributor's mutation; the
-          // cached entry still expires on its TTL.
+          // cached entry still expires on its TTL. It is reported, not hidden.
+          this.onListenerError?.({ childType, error });
         }
       }),
     );

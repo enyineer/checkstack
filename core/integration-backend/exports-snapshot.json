@@ -13,7 +13,7 @@
       "IntegrationProviderExtensionPoint": "interface",
       "ProviderDocumentation": "interface",
       "RegisteredIntegrationProvider": "interface",
-      "TestConnectionResult": "interface",
+      "TestConnectionResult": "type",
       "TypedProviderConnection": "type",
       "connectionStoreRef": "const",
       "default": "const",

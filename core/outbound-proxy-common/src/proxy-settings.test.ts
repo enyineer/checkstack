@@ -5,9 +5,50 @@ import {
 } from "./proxy-settings";
 
 describe("outbound proxy settings", () => {
-  it("defaults to no proxy", () => {
-    expect(outboundProxySettings.default).toEqual({});
-    expect(OutboundProxySettingsSchema.parse({})).toEqual({});
+  it("defaults to no proxy, no certificates, no mirrors and fallback on", () => {
+    const empty = {
+      trustedCertificates: [],
+      mirrorRules: [],
+      allowDirectFallback: true,
+    };
+    expect(outboundProxySettings.default).toEqual(empty);
+    expect(OutboundProxySettingsSchema.parse({})).toEqual(empty);
+  });
+
+  it("migrates a stored version 1 value forward without losing the proxy", async () => {
+    const parsed = await outboundProxySettings.config.parse({
+      version: 1,
+      data: { proxyUrl: "http://proxy:3128", noProxy: "localhost" },
+    });
+    expect(parsed).toEqual({
+      proxyUrl: "http://proxy:3128",
+      noProxy: "localhost",
+      trustedCertificates: [],
+      mirrorRules: [],
+      allowDirectFallback: true,
+    });
+  });
+
+  it("refuses a mirror prefix with a query string or another scheme", () => {
+    const rule = {
+      id: "r",
+      match: "https://a.example/x",
+      replaceWith: "https://m.example/y",
+    };
+    expect(
+      OutboundProxySettingsSchema.safeParse({ mirrorRules: [rule] }).success,
+    ).toBe(true);
+    for (const replaceWith of [
+      "https://m.example/y?token=1",
+      "ftp://m.example",
+      "m.example",
+    ]) {
+      expect(
+        OutboundProxySettingsSchema.safeParse({
+          mirrorRules: [{ ...rule, replaceWith }],
+        }).success,
+      ).toBe(false);
+    }
   });
 
   it("accepts an http(s) proxy URL and rejects another scheme", () => {
@@ -28,7 +69,12 @@ describe("outbound proxy settings", () => {
       proxyUrl: "http://user:pass@proxy:3128",
       noProxy: "localhost",
     });
-    expect(redacted).toEqual({ noProxy: "localhost" });
+    expect(redacted).toEqual({
+      noProxy: "localhost",
+      trustedCertificates: [],
+      mirrorRules: [],
+      allowDirectFallback: true,
+    });
   });
 
   it("keeps the persisted config id and procedure names", () => {

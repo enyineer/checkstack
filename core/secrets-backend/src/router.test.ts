@@ -3,7 +3,8 @@ import { call } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { createSecretsRouter } from "./router";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
-import type { SecretBackend } from "./secret-backend";
+import type { SecretBackend } from "@checkstack/secrets-backend-api";
+import { createFakeSecretBackend, TEST_PLUGIN_ID, testBackendId } from "./testing/fake-backend";
 import { z } from "zod";
 import { SECRET_CLEAR_SENTINEL, defineForm, field } from "@checkstack/common";
 
@@ -14,57 +15,49 @@ const mockUser = {
   roles: ["admin"],
 };
 
+const LOCAL_ID = testBackendId("local");
+const VAULT_ID = testBackendId("vault");
+
 /** Fully writable backend (local): implements both `set` and `delete`. */
 function localBackend(): SecretBackend {
-  return {
-    id: "local",
-    label: "Local",
-    get: async () => undefined,
-    set: async () => {},
-    delete: async () => {},
-    list: async () => [],
-  };
+  return createFakeSecretBackend({ localId: "local", label: "Local", isDefault: true });
 }
 
 /** Read-through backend (vault): implements neither `set` nor `delete`. */
 function vaultBackend(): SecretBackend {
-  return {
-    id: "vault",
-    label: "External store",
-    get: async () => undefined,
-    list: async () => [],
-  };
+  return createFakeSecretBackend({ localId: "vault", label: "External store", write: false });
 }
 
 function makeRouter(active: string, backends: SecretBackend[]) {
   const registry = createSecretBackendRegistry();
-  for (const b of backends) registry.register(b);
+  for (const b of backends) registry.register({ backend: b, owner: { pluginId: TEST_PLUGIN_ID } });
   return createSecretsRouter({
     backends: registry,
     getActiveBackendId: async () => active,
     setActiveBackendId: async () => {},
     emitChanged: async () => {},
+    recordLifecycle: async () => {},
   });
 }
 
 describe("getBackendConfig — writable capability flag", () => {
   it("reports writable: true when the local backend is active", async () => {
-    const router = makeRouter("local", [localBackend(), vaultBackend()]);
+    const router = makeRouter(LOCAL_ID, [localBackend(), vaultBackend()]);
     const context = createMockRpcContext({ user: mockUser });
 
     const dto = await call(router.getBackendConfig, undefined, { context });
 
-    expect(dto.activeBackend).toBe("local");
+    expect(dto.activeBackend).toBe(LOCAL_ID);
     expect(dto.writable).toBe(true);
   });
 
   it("reports writable: false when a read-through (Vault) backend is active", async () => {
-    const router = makeRouter("vault", [localBackend(), vaultBackend()]);
+    const router = makeRouter(VAULT_ID, [localBackend(), vaultBackend()]);
     const context = createMockRpcContext({ user: mockUser });
 
     const dto = await call(router.getBackendConfig, undefined, { context });
 
-    expect(dto.activeBackend).toBe("vault");
+    expect(dto.activeBackend).toBe(VAULT_ID);
     expect(dto.writable).toBe(false);
   });
 
@@ -92,7 +85,7 @@ function externalWithConfig(stored?: Record<string, unknown>) {
   const configured: Array<{ values: Record<string, unknown>; clearSecrets: string[] }> = [];
   const backend: SecretBackend = {
     ...vaultBackend(),
-    config: {
+    connection: {
       form: externalForm,
       configure: async (input) => {
         configured.push(input);
@@ -122,26 +115,26 @@ const managerContext = () =>
 
 describe("getBackendConfig — backends and connection values", () => {
   it("lists every backend with its label, writability and config form", async () => {
-    const router = makeRouter("local", [localBackend(), externalWithConfig(STORED).backend]);
+    const router = makeRouter(LOCAL_ID, [localBackend(), externalWithConfig(STORED).backend]);
     const dto = await call(router.getBackendConfig, undefined, { context: managerContext() });
     expect(
       dto.backends.map(({ id, label, writable, configured }) => ({ id, label, writable, configured })),
     ).toEqual([
-      { id: "local", label: "Local", writable: true, configured: true },
-      { id: "vault", label: "External store", writable: false, configured: true },
+      { id: LOCAL_ID, label: "Local", writable: true, configured: true },
+      { id: VAULT_ID, label: "External store", writable: false, configured: true },
     ]);
     expect(dto.backends[0]?.configSchema).toBeUndefined();
     expect(dto.backends[1]?.configSchema).toHaveProperty("properties.credential.x-secret", true);
   });
 
   it("returns the stored connection values (never a secret) to a secrets manager", async () => {
-    const router = makeRouter("vault", [externalWithConfig(STORED).backend]);
+    const router = makeRouter(VAULT_ID, [externalWithConfig(STORED).backend]);
     const dto = await call(router.getBackendConfig, undefined, { context: managerContext() });
-    expect(dto.configs?.vault).toEqual({ values: STORED, storedSecretFields: ["credential"] });
+    expect(dto.configs?.[VAULT_ID]).toEqual({ values: STORED, storedSecretFields: ["credential"] });
   });
 
   it("strips the connection values for a read-only caller but keeps the flags", async () => {
-    const router = makeRouter("vault", [externalWithConfig(STORED).backend]);
+    const router = makeRouter(VAULT_ID, [externalWithConfig(STORED).backend]);
     const context = createMockRpcContext({
       pluginMetadata: { pluginId: "secrets" },
       user: {
@@ -154,38 +147,38 @@ describe("getBackendConfig — backends and connection values", () => {
     expect(dto.configs).toBeUndefined();
     // Everyone may know whether the backend is configured, nothing more.
     expect(dto.backends[0]?.configured).toBe(true);
-    expect(dto.activeBackend).toBe("vault");
+    expect(dto.activeBackend).toBe(VAULT_ID);
     expect(dto.writable).toBe(false);
     expect(JSON.stringify(dto)).not.toContain("vault.internal.example");
   });
 
   it("returns the connection values to wildcard admins", async () => {
-    const router = makeRouter("vault", [externalWithConfig(STORED).backend]);
+    const router = makeRouter(VAULT_ID, [externalWithConfig(STORED).backend]);
     const context = createMockRpcContext({ user: mockUser });
     const dto = await call(router.getBackendConfig, undefined, { context });
-    expect(dto.configs?.vault?.values.mount).toBe("kv-prod");
+    expect(dto.configs?.[VAULT_ID]?.values.mount).toBe("kv-prod");
   });
 });
 
 describe("setBackendConfig — validated against the backend's form", () => {
   it("stores a valid config: kept, replaced and cleared secrets", async () => {
     const { backend, configured } = externalWithConfig(STORED);
-    const router = makeRouter("local", [localBackend(), backend]);
+    const router = makeRouter(LOCAL_ID, [localBackend(), backend]);
     const context = createMockRpcContext({ user: mockUser });
     await call(
       router.setBackendConfig,
-      { activeBackend: "vault", config: { address: "https://v.example", credential: "" } },
+      { activeBackend: VAULT_ID, config: { address: "https://v.example", credential: "" } },
       { context },
     );
     await call(
       router.setBackendConfig,
-      { activeBackend: "vault", config: { address: "https://v.example", credential: "s.new" } },
+      { activeBackend: VAULT_ID, config: { address: "https://v.example", credential: "s.new" } },
       { context },
     );
     await call(
       router.setBackendConfig,
       {
-        activeBackend: "vault",
+        activeBackend: VAULT_ID,
         config: { address: "https://v.example", credential: SECRET_CLEAR_SENTINEL },
       },
       { context },
@@ -199,11 +192,11 @@ describe("setBackendConfig — validated against the backend's form", () => {
 
   it("rejects an invalid config with every issue mapped to its field", async () => {
     const { backend, configured } = externalWithConfig(STORED);
-    const router = makeRouter("local", [localBackend(), backend]);
+    const router = makeRouter(LOCAL_ID, [localBackend(), backend]);
     const context = createMockRpcContext({ user: mockUser });
     const error = await call(
       router.setBackendConfig,
-      { activeBackend: "vault", config: { address: "not a url", mount: 5 } },
+      { activeBackend: VAULT_ID, config: { address: "not a url", mount: 5 } },
       { context },
     ).catch((caught: unknown) => caught);
     expect(error).toMatchObject({
@@ -216,18 +209,18 @@ describe("setBackendConfig — validated against the backend's form", () => {
   });
 
   it("refuses to activate a configurable backend that was never configured", async () => {
-    const router = makeRouter("local", [localBackend(), externalWithConfig().backend]);
+    const router = makeRouter(LOCAL_ID, [localBackend(), externalWithConfig().backend]);
     const context = createMockRpcContext({ user: mockUser });
     await expect(
-      call(router.setBackendConfig, { activeBackend: "vault" }, { context }),
+      call(router.setBackendConfig, { activeBackend: VAULT_ID }, { context }),
     ).rejects.toThrow(/not configured yet/);
   });
 
   it("refuses a config for a backend with nothing to configure", async () => {
-    const router = makeRouter("local", [localBackend()]);
+    const router = makeRouter(LOCAL_ID, [localBackend()]);
     const context = createMockRpcContext({ user: mockUser });
     await expect(
-      call(router.setBackendConfig, { activeBackend: "local", config: { a: 1 } }, { context }),
+      call(router.setBackendConfig, { activeBackend: LOCAL_ID, config: { a: 1 } }, { context }),
     ).rejects.toThrow(/nothing to configure/);
   });
 });
@@ -237,28 +230,78 @@ describe("testBackend — dry run of a draft config", () => {
     const { backend, configured } = externalWithConfig(STORED);
     const saved: unknown[] = [];
     const registry = createSecretBackendRegistry();
-    registry.register(backend);
+    registry.register({ backend, owner: { pluginId: TEST_PLUGIN_ID } });
     const router = createSecretsRouter({
       backends: registry,
-      getActiveBackendId: async () => "vault",
+      getActiveBackendId: async () => VAULT_ID,
       setActiveBackendId: async () => {},
       emitChanged: async () => {},
+    recordLifecycle: async () => {},
       lastCheckStore: { load: async () => undefined, save: async (input) => void saved.push(input) },
     });
     const context = createMockRpcContext({ user: mockUser });
     const ok = await call(
       router.testBackend,
-      { backend: "vault", config: { address: "https://reachable.example" } },
+      { backend: VAULT_ID, config: { address: "https://reachable.example" } },
       { context },
     );
-    expect(ok).toEqual({ ok: true, message: "checked" });
+    expect(ok).toMatchObject({ ok: true, message: "checked" });
+    expect(typeof ok.durationMs).toBe("number");
     const invalid = await call(
       router.testBackend,
-      { backend: "vault", config: { address: "nope" } },
+      { backend: VAULT_ID, config: { address: "nope" } },
       { context },
     ).catch((caught: unknown) => caught);
     expect(invalid).toMatchObject({ data: { code: "CONFIG_VALIDATION" } });
     expect(configured).toEqual([]);
     expect(saved).toEqual([]);
+  });
+});
+
+describe("testBackend - active backend check", () => {
+  function routerWith({ test }: { test?: SecretBackend["test"] }) {
+    const saved: unknown[] = [];
+    const registry = createSecretBackendRegistry();
+    registry.register({
+      backend: { ...vaultBackend(), ...(test ? { test } : {}) },
+      owner: { pluginId: TEST_PLUGIN_ID },
+    });
+    const router = createSecretsRouter({
+      backends: registry,
+      getActiveBackendId: async () => VAULT_ID,
+      setActiveBackendId: async () => {},
+      emitChanged: async () => {},
+    recordLifecycle: async () => {},
+      lastCheckStore: { load: async () => undefined, save: async (input) => void saved.push(input) },
+    });
+    return { router, saved };
+  }
+  const context = () => createMockRpcContext({ user: mockUser });
+
+  it("returns an ok result with a measured duration and records lastCheck as before", async () => {
+    const { router, saved } = routerWith({ test: async () => ({ ok: true, message: "Reachable." }) });
+    const result = await call(router.testBackend, {}, { context: context() });
+    expect(result).toMatchObject({ ok: true, message: "Reachable." });
+    expect(typeof result.durationMs).toBe("number");
+    expect(saved).toHaveLength(1);
+    expect(Object.keys(saved[0] as object).toSorted()).toEqual(["backend", "checkedAt", "message", "ok"]);
+  });
+
+  it("returns a failed outcome unchanged", async () => {
+    const { router } = routerWith({ test: async () => ({ ok: false, message: "Denied.", details: "403" }) });
+    const result = await call(router.testBackend, {}, { context: context() });
+    expect(result).toMatchObject({ ok: false, message: "Denied.", details: "403" });
+  });
+
+  it("turns a thrown error into a failed result and still records it", async () => {
+    const { router, saved } = routerWith({
+      test: async () => {
+        throw new Error("connect ECONNREFUSED");
+      },
+    });
+    const result = await call(router.testBackend, {}, { context: context() });
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("ECONNREFUSED");
+    expect(saved).toMatchObject([{ backend: VAULT_ID, ok: false }]);
   });
 });

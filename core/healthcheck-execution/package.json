@@ -12,6 +12,7 @@
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/healthcheck-backend-api": "workspace:*",
     "@checkstack/template-engine": "workspace:*",
     "zod": "^4.0.0"
   },

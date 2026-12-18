@@ -24,7 +24,7 @@ export const gitopsSettingsPage = defineSettingsPage({
       id: "providers",
       label: "Providers",
       description: "Git repositories Checkstack syncs from, and their sync state.",
-      keywords: ["github", "gitlab", "repository", "branch", "sync now"],
+      keywords: ["git", "repository", "branch", "sync now"],
       gate: { procedure: gitopsContract.triggerSync },
       aiTools: [
         "gitops.listProviders",

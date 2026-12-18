@@ -413,11 +413,9 @@ const AnnouncementManageContent: React.FC = () => {
     },
   ];
 
-  // The header carries "New announcement"; while the list is empty the empty
-  // state's own call to action replaces it (SettingsPageLayout hides the header
-  // copy), so a create button shows once.
-  const listIsEmpty =
-    announcementsQuery.state === "ready" && announcements.length === 0;
+  // The header carries "New announcement" as the structural `createAction`;
+  // while the list is empty the empty state (`ownsCreateAction`) replaces it,
+  // so a create button shows once.
   const createAction = (
     <Tip
       plugin={announcementPluginMetadata}
@@ -441,8 +439,7 @@ const AnnouncementManageContent: React.FC = () => {
       description="Banners and messages shown to everyone in your organization."
       loading={accessLoading}
       allowed={canManage}
-      actions={createAction}
-      emptyStateOwnsActions={listIsEmpty}
+      createAction={createAction}
     >
       {announcementsQuery.state === "ready" && announcements.length > 0 ? (
         <AnnouncementStatSummary announcements={announcements} />
@@ -450,7 +447,7 @@ const AnnouncementManageContent: React.FC = () => {
 
       <SettingsSection
         id="announcements"
-        title="Announcements"
+        title="All announcements"
         description="Create, schedule, order and remove announcements. The order here is the order users see."
       >
         <QueryBoundary
@@ -469,6 +466,7 @@ const AnnouncementManageContent: React.FC = () => {
               "Choose visibility (everyone, or signed-in users only) and where it shows (banner, dashboard or both).",
             ]}
             actions={createAction}
+            ownsCreateAction
           />}
           isEmpty={() => announcements.length === 0}
         >

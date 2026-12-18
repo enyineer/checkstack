@@ -19,18 +19,18 @@
  * separate refactor (covered elsewhere). For now, both paths emit the
  * hook so downstream automations + cache subscribers see the change.
  */
-import { defineArtifactType, entityRef } from "@checkstack/automation-backend";
+import { defineArtifactType, entityRef } from "@checkstack/automation-backend-api";
 import { z } from "zod";
-import { configString, Versioned, withConfigMeta } from "@checkstack/backend-api";
-import { catalogResourceTypes } from "@checkstack/catalog-common";
-import type { DefinedAction } from "@checkstack/automation-backend";
 import {
-  defineAction,
-  defineEntityTrigger,
-  dryRunPlan,
-  dryRunProblems,
-  type EntityHandle,
-} from "@checkstack/automation-backend";
+  configString,
+  emitResourceLifecycle,
+  type EmitHookFn,
+  Versioned,
+  withConfigMeta,
+} from "@checkstack/backend-api";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
+import type { DefinedAction } from "@checkstack/automation-backend-api";
+import { defineAction, defineEntityTrigger, dryRunPlan, dryRunProblems, type EntityHandle } from "@checkstack/automation-backend-api";
 import type { EntityService } from "./services/entity-service";
 import type { createCatalogCache } from "./cache";
 import {
@@ -74,7 +74,7 @@ export const systemCreatedTrigger = defineEntityTrigger({
   icon: "Activity",
   payloadSchema: systemCreatedPayloadSchema,
   toPayload: catalogLiveSystemChangeToPayload,
-  contextKey: (p) => p.systemId,
+  contextKey: ({ payload: p }) => p.systemId,
   when: (changed) => changed.prev === null && changed.next !== null,
 });
 
@@ -87,7 +87,7 @@ export const systemUpdatedTrigger = defineEntityTrigger({
   icon: "Activity",
   payloadSchema: systemUpdatedPayloadSchema,
   toPayload: catalogLiveSystemChangeToPayload,
-  contextKey: (p) => p.systemId,
+  contextKey: ({ payload: p }) => p.systemId,
   when: (changed) => changed.prev !== null && changed.next !== null,
 });
 
@@ -100,7 +100,7 @@ export const systemDeletedTrigger = defineEntityTrigger({
   icon: "Activity",
   payloadSchema: systemDeletedPayloadSchema,
   toPayload: catalogSystemChangeToPayload,
-  contextKey: (p) => p.systemId,
+  contextKey: ({ payload: p }) => p.systemId,
   when: (changed) => changed.next === null,
 });
 
@@ -133,26 +133,32 @@ const systemUpdateMetadataConfigSchema = z.object({
    *   - `merge` (default): shallow-merge — preserves untouched keys.
    *   - `replace`: overwrite the entire metadata object.
    */
-  strategy: withConfigMeta(z.enum(["merge", "replace"]), {
-    "x-enum-labels": {
-      merge: { label: "Merge", description: "Set these keys and keep the others." },
-      replace: { label: "Replace", description: "Overwrite the whole metadata object." },
-    },
-    "x-help": {
-      summary: "Whether the keys below are added to the existing metadata or replace all of it.",
-      details:
-        "merge only touches the keys you list and keeps the rest. replace deletes every key you do not list, so use it only when this step owns the whole metadata object.",
-      example: "merge",
+  strategy: withConfigMeta({
+    schema: z.enum(["merge", "replace"]),
+    meta: {
+      "x-enum-labels": {
+        merge: { label: "Merge", description: "Set these keys and keep the others." },
+        replace: { label: "Replace", description: "Overwrite the whole metadata object." },
+      },
+      "x-help": {
+        summary: "Whether the keys below are added to the existing metadata or replace all of it.",
+        details:
+          "merge only touches the keys you list and keeps the rest. replace deletes every key you do not list, so use it only when this step owns the whole metadata object.",
+        example: "merge",
+      },
     },
   })
     .default("merge")
     .describe("merge = keep other keys and set these; replace = overwrite all metadata"),
-  metadata: withConfigMeta(z.record(z.string(), z.unknown()), {
-    "x-help": {
-      summary: "The keys and values to write, as a JSON object.",
-      details:
-        "Values may contain {{ }} templates; a templated value is stored as text. With merge, a key you leave out keeps its current value.",
-      example: '{ "incident_severity": "{{ trigger.payload.severity }}" }',
+  metadata: withConfigMeta({
+    schema: z.record(z.string(), z.unknown()),
+    meta: {
+      "x-help": {
+        summary: "The keys and values to write, as a JSON object.",
+        details:
+          "Values may contain {{ }} templates; a templated value is stored as text. With merge, a key you leave out keeps its current value.",
+        example: '{ "incident_severity": "{{ trigger.payload.severity }}" }',
+      },
     },
   })
     .describe("New metadata key-value pairs"),
@@ -201,6 +207,8 @@ export interface CatalogActionDeps {
    * `systemUpdated` hook emission was removed).
    */
   getSystemEntity?: () => EntityHandle<CatalogSystemState> | undefined;
+  /** Announces the `core.resource.updated` lifecycle event for the write. */
+  emitHook?: EmitHookFn;
 }
 
 export function createCatalogActions(
@@ -279,17 +287,31 @@ export function createCatalogActions(
         // contain run-resolved secrets. Passing `runId` masks any such secret
         // in the `entity_transitions` rows + the cluster-wide `ENTITY_CHANGED`.
         opts: { runId },
-        apply: async () => {
-          const row = await deps.entityService.updateSystem(config.systemId, {
-            metadata: nextMetadata,
-          });
-          captured.row = row ?? null;
-          return toCatalogSystemState({
-            name: row?.name ?? existing.name,
-            description: row?.description ?? existing.description,
-            metadata: row ? nextMetadata : existingMetadata,
-          });
-        },
+        // The write and the outbox event share ONE transaction.
+        apply: () =>
+          deps.entityService.inTransaction({
+            run: async ({ tx, store }) => {
+              const row = await store.updateSystem(config.systemId, {
+                metadata: nextMetadata,
+              });
+              captured.row = row ?? null;
+              if (row && deps.emitHook) {
+                await emitResourceLifecycle({
+                  emitHook: deps.emitHook,
+                  tx,
+                  event: "updated",
+                  resourceType: catalogResourceTypes.system,
+                  ids: [row.id],
+                  changedFields: ["metadata"],
+                });
+              }
+              return toCatalogSystemState({
+                name: row?.name ?? existing.name,
+                description: row?.description ?? existing.description,
+                metadata: row ? nextMetadata : existingMetadata,
+              });
+            },
+          }),
       });
       const updated = captured.row;
       if (!updated) {

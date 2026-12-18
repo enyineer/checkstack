@@ -1,0 +1,662 @@
+import { z } from "zod";
+import {
+  ConfigureSpeechServerInputSchema,
+  InstallSpeechEntryInputSchema,
+  PreviewSpeechInputSchema,
+  PreviewSpeechResultSchema,
+  PronunciationInputSchema,
+  PronunciationListSchema,
+  PronunciationSchema,
+  SpeechEnginePreferenceSchema,
+  SpeechLibrarySchema,
+} from "./speech-library";
+import {
+  connectionTestResultSchema,
+  createClientDefinition,
+  proc,
+  ResourceIdSchema,
+} from "@checkstack/common";
+import { voiceAccess, voiceResourceTypes } from "./access";
+import {
+  FlowValidationSchema,
+  ListFlowNodeTypesOutputSchema,
+  PreviewFlowInputSchema,
+  PreviewFlowOutputSchema,
+  ValidateFlowInputSchema,
+} from "./flow-schemas";
+import { pluginMetadata } from "./plugin-metadata";
+import {
+  CallFlowSummarySchema,
+  CallRecordSchema,
+  AssistantSettingsSchema,
+  CreateCallFlowInputSchema,
+  SetAssistantSettingsInputSchema,
+  PreviewAssistantTextInputSchema,
+  PreviewAssistantTextOutputSchema,
+  ProviderConfigViewSchema,
+  StoredCallFlowSchema,
+  TestCallInputSchema,
+  VoiceStatusSchema,
+  UpdateCallFlowInputSchema,
+  VoiceProviderInfoSchema,
+} from "./schemas";
+
+const FLOW_NOT_FOUND = {
+  code: "NOT_FOUND" as const,
+  when: "No call flow has this id.",
+};
+
+export const voiceContract = {
+  listCallFlows: proc({
+    userType: "authenticated",
+    access: [voiceAccess.callFlow.read],
+    instanceAccess: { by: "listFilter" },
+    docs: { summary: "List the call flows you can read." },
+    ai: {
+      effect: "read",
+      description:
+        "List the call flows (what a phone call says and what each key does) you can read, with scope and default flag.",
+    },
+  })
+    .input(z.object({}).optional())
+    .output(z.object({ flows: z.array(CallFlowSummarySchema).max(1000) })),
+
+  getCallFlow: proc({
+    userType: "authenticated",
+    access: [voiceAccess.callFlow.read],
+    instanceAccess: { by: "id", param: "id" },
+    docs: {
+      summary: "Get one call flow with its graph.",
+      errors: [FLOW_NOT_FOUND],
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Get one call flow with its graph (nodes, edges, entry node). Find the id with {{tool:voice.listCallFlows}}.",
+    },
+  })
+    .input(z.object({ id: ResourceIdSchema }))
+    .output(StoredCallFlowSchema),
+
+  createCallFlow: proc({
+    userType: "authenticated",
+    access: [voiceAccess.callFlow.manage],
+    // Create-mode team ownership: `teamId` picks the owning team (a team
+    // create grant) or, omitted with the global manage rule, a global flow.
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
+    docs: {
+      summary: "Create a call flow.",
+      sideEffects: [
+        "Stores the flow and writes an owning-team grant when a team is given.",
+      ],
+      idempotent: false,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Create a call flow as a graph: nodes with English texts, and edges that connect each node output (a key, no-answer, done) to the next node. Each node has a `type` from {{tool:voice.listFlowNodeTypes}} plus that type's own fields (see its configSchema). The flow is validated first (unknown or invalid nodes, unconnected outputs, unreachable nodes and loops without a retry limit are rejected).",
+    },
+  })
+    .input(CreateCallFlowInputSchema)
+    .output(StoredCallFlowSchema),
+
+  updateCallFlow: proc({
+    userType: "authenticated",
+    access: [voiceAccess.callFlow.manage],
+    instanceAccess: { by: "id", param: "id" },
+    docs: {
+      summary: "Change a call flow.",
+      errors: [FLOW_NOT_FOUND],
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Rename a call flow, replace its graph or make it the default of its scope. Find the id with {{tool:voice.listCallFlows}}.",
+    },
+  })
+    .input(UpdateCallFlowInputSchema)
+    .output(StoredCallFlowSchema),
+
+  deleteCallFlow: proc({
+    userType: "authenticated",
+    access: [voiceAccess.callFlow.manage],
+    instanceAccess: { by: "id", param: "id" },
+    deletes: { resourceType: voiceResourceTypes.callFlow, idParam: "id" },
+    docs: {
+      summary: "Delete a call flow.",
+      errors: [
+        FLOW_NOT_FOUND,
+        {
+          code: "PRECONDITION_FAILED",
+          when: "The flow is the default of its scope.",
+        },
+      ],
+    },
+    ai: {
+      effect: "destructive",
+      description:
+        "Permanently delete a call flow that is not the default. Find the id with {{tool:voice.listCallFlows}}.",
+    },
+  })
+    .input(z.object({ id: ResourceIdSchema }))
+    .output(z.object({ success: z.boolean() })),
+
+  listFlowNodeTypes: proc({
+    userType: "authenticated",
+    access: [voiceAccess.callFlow.read],
+    // A utility every flow editor needs; no resource to scope on.
+    instanceAccess: { by: "type" },
+    docs: {
+      summary:
+        "List the node types a call flow can use: the built-in ones and those plugins contribute.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "List the node types a call flow can use (id, label, the output ports, the JSON Schema of the node's own fields and the configuration a new node starts with). Use the type id as a node's `type`.",
+    },
+  })
+    .input(z.object({}).optional())
+    .output(ListFlowNodeTypesOutputSchema),
+
+  validateFlow: proc({
+    userType: "authenticated",
+    access: [voiceAccess.callFlow.manage],
+    instanceAccess: { by: "type" },
+    docs: { summary: "Check a (draft) call flow without saving it." },
+    ai: {
+      effect: "read",
+      description:
+        "Check a call flow graph without saving it: every node against its type's schema, unconnected outputs, unreachable nodes and loops without a retry limit. Returns the problems, each pinned to a node.",
+    },
+  })
+    .input(ValidateFlowInputSchema)
+    .output(FlowValidationSchema),
+
+  previewFlow: proc({
+    userType: "authenticated",
+    access: [voiceAccess.callFlow.manage],
+    instanceAccess: { by: "type" },
+    docs: {
+      summary:
+        "Render a (draft) call flow as a readable script with sample values.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Render a call flow graph as a readable script (what it says and where each output goes) with sample values.",
+    },
+  })
+    .input(PreviewFlowInputSchema)
+    .output(PreviewFlowOutputSchema),
+
+  listProviders: proc({
+    userType: "authenticated",
+    access: [voiceAccess.callFlow.operate],
+    instanceAccess: { by: "type" },
+    docs: { summary: "List the voice providers." },
+    ai: {
+      effect: "read",
+      description:
+        "List the available voice providers and which one places calls.",
+    },
+  })
+    .input(z.object({}).optional())
+    .output(z.object({ providers: z.array(VoiceProviderInfoSchema).max(100) })),
+
+  getProviderConfig: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary:
+        "Get a provider's settings form and stored values (secrets removed).",
+    },
+    ai: {
+      effect: "read",
+      description: "Get the settings of a voice provider without its secrets.",
+    },
+  })
+    .input(z.object({ providerId: z.string().min(1).max(64) }))
+    .output(ProviderConfigViewSchema),
+
+  setProviderConfig: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "Save a provider's settings.",
+      sideEffects: ["Stores the config; a blank secret keeps the stored one."],
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description: "Save the settings of a voice provider.",
+    },
+  })
+    .input(
+      z.object({
+        providerId: z.string().min(1).max(64),
+        config: z.record(z.string().max(100), z.unknown()),
+      }),
+    )
+    .output(z.object({ success: z.boolean() })),
+
+  setActiveProvider: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "Choose the provider that places calls.",
+      description:
+        "A provider on which Checkstack speaks (SIP) is refused until a text-to-speech engine is Ready on a server or a speech server or cloud connection is saved. Checkstack ships no engine.",
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Choose which voice provider places calls. A SIP provider needs a text-to-speech engine installed or connected first.",
+    },
+  })
+    .input(z.object({ providerId: z.string().min(1).max(64) }))
+    .output(z.object({ success: z.boolean() })),
+
+  testProviderConnection: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "Check a voice provider's saved settings.",
+      description:
+        "Runs the provider's own connection check with its saved settings (a SIP trunk is probed, Twilio's credentials are verified). Places no call unless a number is given. The result is a pass or fail with one sentence, never a server error.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Check that a voice provider's saved settings work. Persists nothing.",
+    },
+    operationType: "mutation",
+  })
+    .input(
+      z.object({
+        providerId: z.string().min(1).max(200),
+        to: z.string().max(320).optional(),
+      }),
+    )
+    .output(connectionTestResultSchema),
+
+  getSpeechLibrary: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary:
+        "The speech provider library: every engine calls can speak and listen with, its requirements, licenses and per-server install state.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "List the speech library (text to speech and speech to text engines for voice calls) with requirements, privacy, cost, licenses, whether each is installed and the state on every server.",
+    },
+  }).output(SpeechLibrarySchema),
+
+  installSpeechEntry: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "Install a local speech engine on every server.",
+      description:
+        "Writes the desired state only; every server downloads the pinned, checksum-verified files into its data volume (or pulls them from shared storage). An entry with a copyleft license needs acknowledgeLicense: true; who accepted it and when is recorded.",
+      sideEffects: [
+        "Downloads the engine files to the data volume of every server.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Install a local speech engine from the speech library on every server. Only when the operator asks; a GPL entry needs the operator to acknowledge its license.",
+    },
+  })
+    .input(InstallSpeechEntryInputSchema)
+    .output(z.object({ success: z.boolean() })),
+
+  uninstallSpeechEntry: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "Uninstall a speech engine or remove a saved connection.",
+      description:
+        "Every server deletes its local copy on its next reconcile. Refused when it is the last working text-to-speech engine and a provider that speaks with Checkstack's engines is active.",
+      sideEffects: [
+        "Deletes the engine files from the data volume of every server.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      effect: "destructive",
+      description:
+        "Uninstall a speech engine or remove a speech server connection.",
+    },
+  })
+    .input(z.object({ entryId: z.string().min(1).max(64) }))
+    .output(z.object({ success: z.boolean() })),
+
+  configureSpeechServer: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "Save the connection of a self-hosted or cloud speech server.",
+      description:
+        "The base URL, model and voice, and the NAME of a platform secret that holds the API key (the key is never stored here).",
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Save the connection of a speech server (OpenAI-compatible API).",
+    },
+  })
+    .input(ConfigureSpeechServerInputSchema)
+    .output(z.object({ success: z.boolean() })),
+
+  testSpeechServer: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary:
+        "Synthesize and transcribe a short phrase against a speech server.",
+      description:
+        'Speaks "Press one to acknowledge", transcribes it back and compares. Uses the settings given, or the saved ones.',
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Test a speech server connection by synthesizing and transcribing a short phrase. Persists nothing.",
+    },
+    operationType: "mutation",
+  })
+    .input(
+      z.object({
+        entryId: z.string().min(1).max(64),
+        baseUrl: z.string().max(300).optional(),
+        model: z.string().max(120).optional(),
+        voice: z.string().max(120).optional(),
+        apiKeySecretId: z.string().max(120).nullable().optional(),
+      }),
+    )
+    .output(connectionTestResultSchema),
+
+  setSpeechDefaults: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary:
+        "Choose the default text to speech and speech to text engine, and overrides per locale.",
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Choose which installed speech engine is the default per locale.",
+    },
+  })
+    .input(
+      z.object({
+        tts: SpeechEnginePreferenceSchema.optional(),
+        stt: SpeechEnginePreferenceSchema.optional(),
+      }),
+    )
+    .output(z.object({ success: z.boolean() })),
+
+  setSpeechVoice: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "Choose which voice of a text to speech model speaks.",
+      description:
+        "Every voice of the model is installed with it, so switching downloads nothing. Calls use the new voice at once.",
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Choose the voice (for example af_heart) a local text to speech model uses for calls.",
+    },
+  })
+    .input(
+      z.object({
+        entryId: z.string().min(1).max(64),
+        voiceId: z.string().min(1).max(64),
+      }),
+    )
+    .output(z.object({ success: z.boolean() })),
+
+  previewSpeech: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    operationType: "mutation",
+    docs: {
+      summary:
+        "Speak a sample sentence with an installed voice and return the audio.",
+      description:
+        "Runs the same engine, voice, pronunciations and 8 kHz telephone conversion a call uses, on the server that answers. Uses the CPU of that server for a few seconds.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Speak a short sample sentence with an installed text to speech voice. Persists nothing.",
+    },
+  })
+    .input(PreviewSpeechInputSchema)
+    .output(PreviewSpeechResultSchema),
+
+  listPronunciations: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "The pronunciations of your own words and the built-in ones.",
+      description: "Applied to every text a call speaks, on every server.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "List how voice calls pronounce special words (your own and the built-in ones).",
+    },
+  }).output(PronunciationListSchema),
+
+  addPronunciation: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "Teach calls how to say a word.",
+      description:
+        "A respelling (`koo ber net eez`) is read by the speech engine as ordinary words; IPA (`kˌubɚnˈɛtiz`) is used as phonemes. A word you add replaces the built-in one. Texts are re-rendered in the background.",
+      sideEffects: [
+        "Re-renders the prerecorded prompts of the call flows in the background.",
+      ],
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Add a pronunciation for a word that voice calls mispronounce.",
+    },
+  })
+    .input(PronunciationInputSchema)
+    .output(PronunciationSchema),
+
+  updatePronunciation: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: { summary: "Change a pronunciation you added.", idempotent: true },
+    ai: {
+      effect: "mutate",
+      description: "Change a pronunciation of a word voice calls say.",
+    },
+  })
+    .input(PronunciationInputSchema.extend({ id: z.string().min(1).max(64) }))
+    .output(PronunciationSchema),
+
+  deletePronunciation: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: { summary: "Remove a pronunciation you added.", idempotent: true },
+    ai: {
+      effect: "destructive",
+      description: "Remove a pronunciation of a word voice calls say.",
+    },
+  })
+    .input(z.object({ id: z.string().min(1).max(64) }))
+    .output(z.object({ success: z.boolean() })),
+
+  getAssistantSettings: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary:
+        "Which AI connection voice calls use for the assistant, and the connections to choose from.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Show which AI connection phone calls use for assistant-written speech and spoken answers, the connections that exist, and whether the assistant can run.",
+    },
+  })
+    .input(z.object({}).optional())
+    .output(AssistantSettingsSchema),
+
+  setAssistantSettings: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "Choose the AI connection voice calls use for the assistant.",
+      description:
+        "Calls use only this connection, and only within its spend cap and the per-user tool budget. With none chosen, calls speak their fixed texts.",
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Choose which AI connection phone calls use for assistant-written speech and spoken answers (or none). The connection's spend cap applies to calls.",
+    },
+  })
+    .input(SetAssistantSettingsInputSchema)
+    .output(AssistantSettingsSchema),
+
+  previewAssistantText: proc({
+    userType: "user",
+    // A read, but a POST the author triggers: it spends AI tokens.
+    operationType: "mutation",
+    access: [voiceAccess.callFlow.operate],
+    // Nothing is stored or placed: a preview is reached by anyone who may
+    // operate a flow (a type grant), with the caller's own permissions.
+    instanceAccess: { by: "type" },
+    docs: {
+      summary:
+        "Preview the text the assistant would speak for an assistant-written step.",
+      description:
+        "Runs the same assistant a call uses, with the caller's own permissions and read-only tools, over the sample problem's variables. Reports whether the fallback text would be spoken instead.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Preview what the call assistant would say for an assistant-written call step: the composed text, and whether the fixed fallback would be spoken instead.",
+    },
+    accessNote: {
+      summary:
+        "the assistant runs as the caller with read-only tools, so it reads only what the caller may read; nothing is written or called.",
+    },
+  })
+    .input(PreviewAssistantTextInputSchema)
+    .output(PreviewAssistantTextOutputSchema),
+
+  getVoiceStatus: proc({
+    userType: "user",
+    access: [voiceAccess.callFlow.operate],
+    instanceAccess: { by: "type" },
+    docs: {
+      summary:
+        "Whether calls can be placed: the speech engine, the provider and your number.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Check whether voice calls can be placed: speech engine availability, the active provider and whether the caller saved a phone number.",
+    },
+    accessNote: {
+      summary:
+        "reports only the caller's own saved number status, never anyone else's.",
+    },
+  }).output(VoiceStatusSchema),
+
+  testCall: proc({
+    userType: "user",
+    access: [voiceAccess.callFlow.operate],
+    // No resource id: the draft graph travels in the request. Reached by a
+    // team-scoped member who may operate any flow (a type grant).
+    instanceAccess: { by: "type" },
+    docs: {
+      summary: "Place a test call of a (draft) flow to your own number.",
+      sideEffects: [
+        "Places a real phone call to the number in your voice channel settings.",
+      ],
+      errors: [
+        {
+          code: "PRECONDITION_FAILED",
+          when: "No provider is active, or you have no number saved.",
+        },
+        {
+          code: "TOO_MANY_REQUESTS",
+          when: "You placed a test call in the last 30 seconds.",
+        },
+      ],
+      idempotent: false,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Place a test phone call of a flow to the caller's own saved number. Never calls anyone else.",
+    },
+    accessNote: {
+      summary:
+        "the destination is always the caller's own saved voice number; a test call cannot dial an arbitrary number. At most one test call per 30 seconds.",
+    },
+  })
+    .input(TestCallInputSchema)
+    .output(z.object({ callId: z.string().min(1).max(64) })),
+
+  getCall: proc({
+    userType: "user",
+    access: [voiceAccess.callFlow.operate],
+    instanceAccess: { by: "type" },
+    docs: { summary: "Read the status of a call you placed." },
+    accessNote: {
+      summary:
+        "returns null unless the call was placed to the caller (a test call of their own).",
+    },
+    ai: {
+      effect: "read",
+      description: "Get the status timeline of a test call you placed.",
+    },
+  })
+    .input(z.object({ callId: z.string().min(1).max(64) }))
+    .output(CallRecordSchema.nullable()),
+};
+
+export type VoiceContract = typeof voiceContract;
+
+export const VoiceApi = createClientDefinition(voiceContract, pluginMetadata);

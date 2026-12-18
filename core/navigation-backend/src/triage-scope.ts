@@ -1,6 +1,6 @@
 import type { AuthUser } from "@checkstack/backend-api";
 import { NavTargetSchema } from "@checkstack/navigation-common";
-import type { TriageScopeProvider } from "@checkstack/triage-backend";
+import type { TriageScopeProvider } from "@checkstack/triage-backend-api";
 import type { NavItemRow, NavigationStore } from "./store";
 
 /**
@@ -38,7 +38,7 @@ export function starredSystemIds({
 /**
  * Home's "Starred" scope (PLAN.md M8): the systems the user starred in the
  * sidebar. One vocabulary and one store - the sidebar stars ARE the scope.
- * Only users have stars; any other principal gets `null` (scope not
+ * Only users have stars; any other principal gets `unavailable` (scope not
  * applicable). A user with no starred systems gets `[]`, so Home shows an
  * empty Starred view with a hint instead of silently falling back to All.
  */
@@ -48,11 +48,18 @@ export function createStarredTriageScope({
   store: Pick<NavigationStore, "listItems">;
 }): TriageScopeProvider {
   return {
-    scope: "starred",
+    scope: "navigation.starred",
+    label: "Starred",
+    summary: "Showing your starred systems",
+    emptyText:
+      "You have not starred any systems yet. Star a system from its page to follow it here.",
+    order: 10,
+    // The id before scope ids were qualified (bookmarked `?scope=starred`).
+    aliases: ["starred"],
     async resolveSystemIds({ principal }: { principal: AuthUser }) {
-      if (principal.type !== "user") return null;
+      if (principal.type !== "user") return { kind: "unavailable" };
       const rows = await store.listItems({ userId: principal.id, kind: "star" });
-      return starredSystemIds({ rows });
+      return { kind: "systems", systemIds: starredSystemIds({ rows }) };
     },
   };
 }

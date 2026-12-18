@@ -21,7 +21,7 @@ import {
   type AiProposalPreview,
   type JsonSchemaNode,
 } from "@checkstack/ai-common";
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { validateCollectorAssertions } from "./assertion-validation";
 import {
   describeNotificationPolicy,
@@ -359,6 +359,8 @@ export async function validateHealthcheckDraft({
     id: input.strategyId,
     displayName: input.strategyId,
     category: "other",
+    categoryLabel: "Other",
+    categoryOrder: 99,
     configSchema: {},
   };
 

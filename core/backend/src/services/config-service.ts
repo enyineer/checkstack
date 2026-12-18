@@ -1,3 +1,4 @@
+import { encrypt, decryptConfigSecrets, DecryptionError, isEncrypted } from "@checkstack/backend-api/host";
 import { SafeDatabase } from "@checkstack/backend-api";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
@@ -5,10 +6,6 @@ import {
   ConfigService,
   VersionedPluginRecord,
   Versioned,
-  encrypt,
-  decrypt,
-  DecryptionError,
-  isEncrypted,
   isSecretSchema,
   parseStoredConfig,
   type Logger,
@@ -94,74 +91,33 @@ export class ConfigServiceImpl implements ConfigService {
   }
 
   /**
-   * Recursively decrypt secret fields in a config object.
+   * Recursively decrypt secret fields in a config object (the shared
+   * implementation, see `decryptConfigSecrets`). FAIL LOUD + FAIL CLOSED: the
+   * previous behaviour silently substituted the raw ciphertext as if it were
+   * the plaintext secret. Instead the failure is logged (key and plugin only,
+   * never the value or ciphertext) and a typed DecryptionError fails the WHOLE
+   * config read: a config is consumed as a unit, and a partial object with a
+   * silently-missing secret is more surprising than a clear hard error.
    */
   private decryptSecrets(
     schema: z.ZodTypeAny,
     data: Record<string, unknown>
   ): Record<string, unknown> {
-    if (!("shape" in schema)) return data;
-
-    const objectSchema = schema as z.ZodObject<z.ZodRawShape>;
-    const result: Record<string, unknown> = { ...data };
-
-    for (const [key, fieldSchema] of Object.entries(objectSchema.shape)) {
-      const value = data[key];
-
-      if (isSecretSchema(fieldSchema as z.ZodTypeAny)) {
-        // Decrypt secret field.
-        if (typeof value === "string" && isEncrypted(value)) {
-          try {
-            result[key] = decrypt(value);
-          } catch (error) {
-            // FAIL LOUD + FAIL CLOSED. The previous behaviour silently
-            // substituted the raw ciphertext as if it were the plaintext
-            // secret, so a downstream consumer would use ciphertext as the
-            // real secret and the operator never learned decryption broke.
-            //
-            // Instead we surface the failure via the structured logger (never
-            // the secret value or ciphertext - only the key and plugin) and
-            // re-throw a typed DecryptionError. We fail the WHOLE config read
-            // (not just this field): a config object is consumed as a unit, and
-            // returning a partial object with a silently-missing secret is more
-            // surprising than a clear hard error that the config-read caller
-            // surfaces to the operator.
-            this.logger.error("Failed to decrypt secret config field", {
-              pluginId: this.pluginId,
-              configKey: key,
-              error: extractErrorMessage(error),
-            });
-            throw new DecryptionError(
-              `Failed to decrypt secret config field "${key}" for plugin "${this.pluginId}"`,
-              { cause: error }
-            );
-          }
-        }
-      } else if (
-        typeof value === "object" &&
-        value !== null &&
-        fieldSchema instanceof z.ZodObject
-      ) {
-        // Recursively handle nested objects
-        result[key] = this.decryptSecrets(
-          fieldSchema,
-          value as Record<string, unknown>
+    return decryptConfigSecrets({
+      schema,
+      data,
+      onFailure: ({ key, error }) => {
+        this.logger.error("Failed to decrypt secret config field", {
+          pluginId: this.pluginId,
+          configKey: key,
+          error: extractErrorMessage(error),
+        });
+        throw new DecryptionError(
+          `Failed to decrypt secret config field "${key}" for plugin "${this.pluginId}"`,
+          { cause: error }
         );
-      } else if (
-        typeof value === "object" &&
-        value !== null &&
-        fieldSchema instanceof z.ZodArray &&
-        Array.isArray(value) &&
-        fieldSchema.element instanceof z.ZodObject
-      ) {
-        // Handle arrays of objects
-        result[key] = value.map((item) =>
-          this.decryptSecrets(fieldSchema.element as z.ZodTypeAny, item)
-        );
-      }
-    }
-
-    return result;
+      },
+    });
   }
 
   /**

@@ -2,6 +2,7 @@
  * Test-only fakes for the shared automation write path: an in-memory
  * {@link AutomationStore} that records every write, and a write path over it.
  */
+import type { EmitHookFn, OutboxExecutor } from "@checkstack/backend-api";
 import {
   AutomationDefinitionSchema,
   type Automation,
@@ -16,7 +17,17 @@ export type StoreCall =
   | { op: "update"; id: string }
   | { op: "delete"; id: string };
 
-/** An in-memory store honouring every field the write path sets. */
+/**
+ * The transaction handle the recording store hands to a write's hook: tests
+ * assert the lifecycle emission received exactly this object.
+ */
+export const RECORDED_TX: OutboxExecutor = { execute: async () => {} };
+
+/**
+ * An in-memory store honouring every field the write path sets. A write runs
+ * its `onWritten` / `onRemoved` hook with {@link RECORDED_TX}; when the hook
+ * throws, the write is rolled back (as the real store's transaction would).
+ */
 export function createRecordingAutomationStore(): AutomationStore & {
   rows: Map<string, Automation>;
   calls: StoreCall[];
@@ -40,11 +51,12 @@ export function createRecordingAutomationStore(): AutomationStore & {
         createdAt: now,
         updatedAt: now,
       };
+      await options?.onWritten?.({ tx: RECORDED_TX, automation: row });
       rows.set(id, row);
       calls.push({ op: "create", id });
       return row;
     },
-    async update(input) {
+    async update(input, options) {
       const existing = rows.get(input.id);
       if (!existing) throw new Error(`Automation ${input.id} not found`);
       const row: Automation = {
@@ -67,18 +79,21 @@ export function createRecordingAutomationStore(): AutomationStore & {
             : (input.managedBy ?? undefined),
         updatedAt: new Date(),
       };
+      await options?.onWritten?.({ tx: RECORDED_TX, automation: row });
       rows.set(input.id, row);
       calls.push({ op: "update", id: input.id });
       return row;
     },
-    async delete(id) {
+    async delete(id, options) {
+      await options?.onRemoved?.({ tx: RECORDED_TX });
       rows.delete(id);
       calls.push({ op: "delete", id });
     },
-    async toggle(id, enabled) {
+    async toggle(id, enabled, options) {
       const existing = rows.get(id);
       if (!existing) throw new Error(`Automation ${id} not found`);
       const row: Automation = { ...existing, status: enabled ? "enabled" : "disabled" };
+      await options?.onWritten?.({ tx: RECORDED_TX, automation: row });
       rows.set(id, row);
       return row;
     },
@@ -107,14 +122,18 @@ export function createTestWrites({
   automationStore,
   actionRegistry = createActionRegistry(),
   applications = ["app-1"],
+  emitHook = async () => {},
 }: {
   automationStore: AutomationStore;
   actionRegistry?: ActionRegistry;
   applications?: string[];
+  /** Receives the `core.resource.*` announcements of every write. */
+  emitHook?: EmitHookFn;
 }): AutomationWrites {
   return createAutomationWrites({
     automationStore,
     actionRegistry,
+    emitHook,
     authClient: {
       enrichApplicationPrincipal: async ({ applicationId }) =>
         applications.includes(applicationId)

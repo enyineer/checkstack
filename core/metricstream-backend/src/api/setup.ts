@@ -1,15 +1,16 @@
-import { containsPattern } from "@checkstack/backend-api";
+import { containsPattern, namesToResources } from "@checkstack/backend-api";
 import type {
   Logger,
   RpcService,
   RpcClient,
+  EmitHookFn,
   SafeDatabase,
   ResourceRegistration,
 } from "@checkstack/backend-api";
 import {
   createEnvironmentValidator,
   type TelemetrySourceLifecycle,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import { CatalogApi, catalogEnvironmentExists } from "@checkstack/catalog-common";
 import { ilike, inArray } from "drizzle-orm";
 import { metricstreamContract } from "@checkstack/metricstream-common";
@@ -58,7 +59,10 @@ export function registerApi({
   onStreamDeleted?: (args: { streamId: string }) => Promise<void>;
 }): {
   /** Drop every link to a deleted catalog system (and announce it). */
-  removeSystemLinks(args: { systemId: string }): Promise<number>;
+  removeSystemLinks(args: {
+    systemId: string;
+    emitHook: EmitHookFn;
+  }): Promise<string[]>;
 } {
   const onLinksChanged = () => registration.linksChanged();
   const baseService = createMetricstreamService({
@@ -76,9 +80,10 @@ export function registerApi({
   });
   const service: typeof baseService = {
     ...baseService,
-    deleteStream: async (input) => {
-      await baseService.deleteStream(input);
+    deleteStream: async (input, options) => {
+      const result = await baseService.deleteStream(input, options);
       await onStreamDeleted?.({ streamId: input.id });
+      return result;
     },
   };
 
@@ -88,14 +93,15 @@ export function registerApi({
   // only to private systems is hidden from global readers without a team role.
   const links = createSystemLinkOperations({ db, onLinksChanged });
 
-  rpc.registerRouter(
-    createMetricstreamRouter({
+  rpc.registerRouter({
+    router: createMetricstreamRouter({
       service,
       assertLinkedSystemsReadable: createSystemLinksReadableAuthorizer({
         internalUrl,
       }),
     }),
-    metricstreamContract,
+    contract: metricstreamContract,
+  }
   );
 
   // Resolve/search stream names for the Teams admin UI (team grants are stored
@@ -109,26 +115,27 @@ export function registerApi({
         links.listStreamIdsBySystems({ systemIds: parentIds }),
     },
     resolver: {
-    resolveNames: async (ids) => {
-      if (ids.length === 0) return new Map();
+    resolve: async ({ ids }) => {
+      if (ids.length === 0) return namesToResources({ names: new Map() });
       const rows = await db
         .select({ id: metricStreams.id, name: metricStreams.name })
         .from(metricStreams)
         .where(inArray(metricStreams.id, ids));
-      return new Map(rows.map((r) => [r.id, r.name]));
+      return namesToResources({ names: new Map(rows.map((r) => [r.id, r.name])) });
     },
-    search: async (query, limit) => {
+    search: async ({ query, limit }) => {
       const rows = await db
         .select({ id: metricStreams.id, name: metricStreams.name })
         .from(metricStreams)
         .where(ilike(metricStreams.name, containsPattern(query)))
         .limit(limit);
-      return rows;
+      return { items: rows };
     },
     },
   });
 
   return {
-    removeSystemLinks: ({ systemId }) => links.removeLinksForSystem({ systemId }),
+    removeSystemLinks: ({ systemId, emitHook }) =>
+      links.removeLinksForSystem({ systemId }, { emitHook }),
   };
 }

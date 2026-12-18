@@ -135,6 +135,13 @@ interface AiExposedToolBase {
 /** A read tool: runs directly, never needs approval. */
 export interface AiReadTool extends AiExposedToolBase {
   effect: "read";
+  /**
+   * Opt in to the phone call assistant. The assistant only ever receives read
+   * tools that declare this flag (a call can change nothing), so the author of
+   * an operational read tool decides whether it is safe and useful to speak
+   * aloud; the platform keeps no list of plugin namespaces.
+   */
+  callAssistant?: true;
   /** Optional pure, defensive model-facing lean projection of the output (return input unchanged on unexpected shape). */
   projectResult?: (output: unknown) => unknown;
 }

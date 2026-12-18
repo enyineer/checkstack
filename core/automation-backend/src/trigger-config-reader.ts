@@ -15,26 +15,10 @@
  */
 import type { AutomationStore } from "./automation-store";
 
-/** One trigger declaration of an enabled automation. */
-export interface EnabledTriggerConfig {
-  automationId: string;
-  /** The trigger's operator-assigned id, when set. */
-  triggerId?: string;
-  /** Fully qualified trigger event id (e.g. `integration-jira.issue_created`). */
-  event: string;
-  /** The raw stored trigger config - parse it with the trigger's own schema. */
-  config: Record<string, unknown> | undefined;
-}
-
-export interface AutomationTriggerConfigReader {
-  /**
-   * Every trigger declaration of an enabled automation whose `event` is one of
-   * `eventIds`.
-   */
-  listEnabledTriggerConfigs(args: {
-    eventIds: ReadonlyArray<string>;
-  }): Promise<EnabledTriggerConfig[]>;
-}
+import type {
+  AutomationTriggerConfigReader,
+  EnabledTriggerConfig,
+} from "@checkstack/automation-backend-api";
 
 export function createTriggerConfigReader({
   automationStore,

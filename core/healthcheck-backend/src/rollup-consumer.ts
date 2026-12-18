@@ -42,11 +42,7 @@ import type {
   WorkerRegistrar,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
-import type {
-  OnEntityChanged,
-  EntityChanged,
-  EntityHandle,
-} from "@checkstack/automation-backend";
+import type { OnEntityChanged, EntityChanged, EntityHandle } from "@checkstack/automation-backend-api";
 import { HEALTH_ENTITY_KIND } from "@checkstack/healthcheck-backend-api";
 import type { HealthEntityState } from "./health-entity";
 import { parseHealthEntityId } from "@checkstack/healthcheck-backend-api";
@@ -118,7 +114,7 @@ export async function setupRollupConsumer(
   const rollup = registerWorker({
     ...healthRollupWorker,
     payload: HealthRollupJobPayloadSchema,
-    handler: async (data) => {
+    handler: async ({ data }) => {
       await recomputeSystemRollupHealth({
         systemId: data.systemId,
         service,
@@ -148,10 +144,11 @@ export async function setupRollupConsumer(
         now: now(),
         windowMs: debounceMs,
       });
-      await rollup.enqueue(
-        { systemId },
-        { jobId, startDelay: Math.ceil(debounceMs / 1000) },
-      );
+      await rollup.enqueue({
+        data: { systemId },
+        jobId,
+        startDelay: Math.ceil(debounceMs / 1000),
+      });
     },
   });
 

@@ -130,7 +130,7 @@ const widgetsPlugin = createFrontendPlugin({
   extensions: [
     ext.slot(UserMenuItemsSlot, {
       id: "user-menu.widgets",
-      metadata: { priority: 50 },
+      metadata: { order: 50 },
       component: WidgetMenuItem,
     }),
   ],

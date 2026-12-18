@@ -360,8 +360,8 @@ describe("checkEvent", () => {
     source: "provided" as const,
   };
 
-  it("says an event matches", () => {
-    const result = checkEvent({
+  it("says an event matches", async () => {
+    const result = await checkEvent({
       ...base,
       payload: { severity: "high", open: true },
     });
@@ -369,8 +369,8 @@ describe("checkEvent", () => {
     expect(result.triggers[0]?.matched).toBe(true);
   });
 
-  it("explains a filter mismatch with the actual value", () => {
-    const result = checkEvent({
+  it("explains a filter mismatch with the actual value", async () => {
+    const result = await checkEvent({
       ...base,
       payload: { severity: "low", open: true },
     });
@@ -379,8 +379,8 @@ describe("checkEvent", () => {
     expect(filter?.clauses?.[0]).toMatchObject({ passed: false, actual: '"low"' });
   });
 
-  it("explains a failing pre-run condition after a matching trigger", () => {
-    const result = checkEvent({
+  it("explains a failing pre-run condition after a matching trigger", async () => {
+    const result = await checkEvent({
       ...base,
       payload: { severity: "high", open: false },
     });
@@ -390,8 +390,8 @@ describe("checkEvent", () => {
     expect(result.headline).toContain("condition");
   });
 
-  it("explains a structured pre-run condition with the actual values", () => {
-    const result = checkEvent({
+  it("explains a structured pre-run condition with the actual values", async () => {
+    const result = await checkEvent({
       ...base,
       definition: {
         ...definition,
@@ -416,8 +416,8 @@ describe("checkEvent", () => {
     ]);
   });
 
-  it("evaluates a state condition against the health dispatch would read", () => {
-    const result = checkEvent({
+  it("evaluates a state condition against the health dispatch would read", async () => {
+    const result = await checkEvent({
       ...base,
       definition: {
         ...definition,
@@ -434,8 +434,8 @@ describe("checkEvent", () => {
     expect(result.conditions[0]?.clauses?.[0]?.detail).toContain("live at the time of this check");
   });
 
-  it("checks a time condition at the time a recorded event happened", () => {
-    const result = checkEvent({
+  it("checks a time condition at the time a recorded event happened", async () => {
+    const result = await checkEvent({
       ...base,
       source: "run",
       eventAt: new Date("2026-01-04T09:00:00Z"),
@@ -450,8 +450,8 @@ describe("checkEvent", () => {
     expect(result.conditions[0]?.clauses?.[0]?.detail).toContain("the time the event happened");
   });
 
-  it("reports an unknown trigger id", () => {
-    const result = checkEvent({ ...base, triggerId: "nope", payload: {} });
+  it("reports an unknown trigger id", async () => {
+    const result = await checkEvent({ ...base, triggerId: "nope", payload: {} });
     expect(result.wouldFire).toBe(false);
     expect(result.triggers).toHaveLength(0);
   });

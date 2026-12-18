@@ -1,4 +1,8 @@
-import { createClientDefinition, proc } from "@checkstack/common";
+import {
+  connectionTestResultSchema,
+  createClientDefinition,
+  proc,
+} from "@checkstack/common";
 import { z } from "zod";
 import { cacheAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
@@ -6,6 +10,7 @@ import {
   CachePluginDtoSchema,
   CacheConfigurationDtoSchema,
   UpdateCacheConfigurationSchema,
+  TestCacheConnectionInputSchema,
   CacheRuntimeStatsSchema,
   ListCacheEntriesInputSchema,
   ListCacheEntriesResultSchema,
@@ -13,7 +18,6 @@ import {
 
 /**
  * Cache RPC Contract with access metadata.
- * Mirrors queue contract structure.
  */
 export const cacheContract = {
   // Cache plugin queries - Read access
@@ -50,6 +54,20 @@ export const cacheContract = {
     .route({ method: "PATCH" })
     .input(UpdateCacheConfigurationSchema)
     .output(CacheConfigurationDtoSchema),
+
+  // Test a candidate backend without saving it - Manage access (it connects)
+  testConnection: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Check that a cache backend can be reached with a candidate configuration, without saving it. Use it before {{tool:cache.updateConfiguration}}.",
+    },
+    operationType: "mutation",
+    userType: "authenticated",
+    access: [cacheAccess.settings.manage],
+  })
+    .input(TestCacheConnectionInputSchema)
+    .output(connectionTestResultSchema),
 
   // Cache runtime stats - Read access
   getRuntimeStats: proc({

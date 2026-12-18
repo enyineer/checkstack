@@ -3,24 +3,27 @@
  * Platform migration. Per-event delivery context types are gone; the
  * Automation engine's `ActionExecutionContext` replaces them.
  */
-import type { Versioned, Logger } from "@checkstack/backend-api";
-import type { RegistryDefinition } from "@checkstack/common";
+import type { Logger } from "@checkstack/backend-api";
+import type {
+  ConnectionTestOutcome,
+  RegistryDefinition,
+  Text,
+} from "@checkstack/common";
 import type { ProviderConnection } from "@checkstack/integration-common";
 
 /**
- * Result of testing a provider connection.
+ * Result of testing a provider connection: the platform-wide
+ * {@link ConnectionTestOutcome} (`ok`, `message`, optional `details` and
+ * `durationMs`). The router measures the duration when the provider does not.
  */
-export interface TestConnectionResult {
-  success: boolean;
-  message?: string;
-}
+export type TestConnectionResult = ConnectionTestOutcome;
 
 /**
  * Documentation that helps users implement their endpoint for this provider.
  */
 export interface ProviderDocumentation {
   /** Brief setup instructions (rendered as markdown) */
-  setupGuide?: string;
+  setupGuide?: Text;
   /** Example request body (JSON string for syntax highlighting) */
   examplePayload?: string;
   /** HTTP headers that will be sent with each request */
@@ -85,19 +88,15 @@ export type TypedProviderConnection<TConnection> = Omit<
  * subscriptions are migrated to automations on boot — see
  * `core/automation-backend/src/migration/`.
  *
+ * `config` (inherited, required) is the site-wide connection config (schema,
+ * version, migrations). The platform stores connections centrally via
+ * ConfigService, shows a "Connections" management UI for it and makes the
+ * connections selectable in automation action config forms.
+ *
  * @template TConnection - Site-wide connection configuration type
  */
-export interface IntegrationProvider<TConnection = undefined>
-  extends Omit<RegistryDefinition<TConnection>, "config"> {
-  /**
-   * Optional site-wide connection config (schema, version, migrations).
-   * When provided, the platform will:
-   * - Store connections centrally via ConfigService
-   * - Show a "Connections" management UI
-   * - Make connections selectable in automation action config forms
-   */
-  config?: Versioned<TConnection>;
-
+export interface IntegrationProvider<TConnection = unknown>
+  extends RegistryDefinition<TConnection> {
   /**
    * Optional documentation to help users configure connections.
    * Displayed on the connections page.
@@ -107,9 +106,10 @@ export interface IntegrationProvider<TConnection = undefined>
   /**
    * Optional: Test the connection configuration.
    * Called when admin clicks "Test Connection" in the connections UI.
-   * Only applicable when `config` is defined.
    */
-  testConnection?(config: TConnection): Promise<TestConnectionResult>;
+  testConnection?(params: {
+    config: TConnection;
+  }): Promise<TestConnectionResult>;
 
   /**
    * Optional: Fetch dynamic options for cascading dropdowns inside
@@ -143,12 +143,11 @@ export interface ErasedGetConnectionOptionsParams
  * definition, so the registry never casts a definition to an erased generic.
  */
 export interface ErasedIntegrationProvider
-  extends Omit<RegistryDefinition<unknown>, "config"> {
-  config?: Versioned<unknown>;
+  extends RegistryDefinition<unknown> {
   documentation?: ProviderDocumentation;
   /** The typed definition this was erased from (identity lookups). */
   definition: object;
-  testConnection?(config: unknown): Promise<TestConnectionResult>;
+  testConnection?(params: { config: unknown }): Promise<TestConnectionResult>;
   getConnectionOptions?(
     params: ErasedGetConnectionOptionsParams
   ): Promise<ConnectionOption[]>;

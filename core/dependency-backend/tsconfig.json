@@ -5,7 +5,7 @@
   ],
   "references": [
     {
-      "path": "../automation-backend"
+      "path": "../automation-backend-api"
     },
     {
       "path": "../backend-api"
@@ -17,7 +17,7 @@
       "path": "../catalog-common"
     },
     {
-      "path": "../command-backend"
+      "path": "../command-backend-api"
     },
     {
       "path": "../common"
@@ -29,7 +29,7 @@
       "path": "../drizzle-helper"
     },
     {
-      "path": "../gitops-backend"
+      "path": "../gitops-backend-api"
     },
     {
       "path": "../gitops-common"
@@ -47,7 +47,7 @@
       "path": "../maintenance-common"
     },
     {
-      "path": "../notification-backend"
+      "path": "../notification-backend-api"
     },
     {
       "path": "../notification-common"
@@ -59,10 +59,10 @@
       "path": "../test-utils-backend"
     },
     {
-      "path": "../tips-backend"
+      "path": "../tips-backend-api"
     },
     {
-      "path": "../triage-backend"
+      "path": "../triage-backend-api"
     },
     {
       "path": "../triage-common"

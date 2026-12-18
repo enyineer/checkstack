@@ -5,6 +5,7 @@ import {
   PaginationInput,
   proc,
   registryConfig,
+  pluginIconSchema,
 } from "@checkstack/common";
 import { gitopsProviderTypeRegistry, providerTypeInfoSchema } from "./provider-types";
 import { pluginMetadata } from "./plugin-metadata";
@@ -191,7 +192,10 @@ export const gitopsContract = {
     z.array(
       z.object({
         id: z.string().max(255).describe("Provider id."),
-        type: z.string().max(100).describe("Provider type id (for example github)."),
+        type: z.string().max(200).describe("Qualified provider type id (for example gitops-github.github)."),
+        typeIcon: pluginIconSchema
+          .optional()
+          .describe("Icon the provider's type declares (absent when the type is not installed)."),
         target: z.string().max(500).describe("Repository, owner/name or project path."),
         pathPattern: z.string().max(1000).describe("Glob of the manifest files to sync."),
         baseUrl: z.string().max(2000).nullable().describe("API base URL for self-hosted instances."),
@@ -262,7 +266,7 @@ export const gitopsContract = {
           .string()
           .min(1)
           .max(100)
-          .describe("Provider type id, as listed by the provider types tool (for example github)."),
+          .describe("Provider type id, as listed by the provider types tool (for example gitops-github.github)."),
         config: registryConfig({ registry: gitopsProviderTypeRegistry, typeField: "type" }).describe(
           "The provider's config: the fields of its type's configSchema (target, pathPattern, authToken, syncInterval in seconds, deletionPolicy, baseUrl).",
         ),

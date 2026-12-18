@@ -34,18 +34,16 @@
  * back in place by the time the consumer would dispatch.
  */
 import { z } from "zod";
-import { defineHook, Versioned, type Logger } from "@checkstack/backend-api";
+import { Versioned, type Logger } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { PluginMetadata } from "@checkstack/common";
-import { entityRef } from "@checkstack/automation-common";
 import { createProblemTriggers } from "./problem-triggers";
 
 import {
   defineTrigger,
   type DefinedTrigger,
   type DefinedTriggerOf,
-} from "./action-types";
-import { extractNumericField, matchesThreshold } from "./dispatch/numeric";
+} from "@checkstack/automation-backend-api";
 
 // ─── Shared queue plumbing ─────────────────────────────────────────────
 
@@ -156,16 +154,16 @@ export function createTimeCronTrigger(
       const queue = deps.queueManager.getQueue<BuiltinTriggerTickPayload>(
         BUILTIN_TRIGGER_QUEUE,
       );
-      await queue.scheduleRecurring(
-        { jobId },
-        { jobId, cronPattern: config.cronPattern },
-      );
+      await queue.scheduleRecurring({
+        data: { jobId },
+        options: { jobId, cronPattern: config.cronPattern },
+      });
       logger.debug(
         `Scheduled time.cron trigger for automation ${identity.automationId}: ${config.cronPattern}`,
       );
       return async () => {
         tickHandlers.delete(jobId);
-        await queue.cancelRecurring(jobId);
+        await queue.cancelRecurring({ jobId });
       };
     },
   });
@@ -207,138 +205,22 @@ export function createTimeIntervalTrigger(
       const queue = deps.queueManager.getQueue<BuiltinTriggerTickPayload>(
         BUILTIN_TRIGGER_QUEUE,
       );
-      await queue.scheduleRecurring(
-        { jobId },
-        {
+      await queue.scheduleRecurring({
+        data: { jobId },
+        options: {
           jobId,
           intervalSeconds: config.intervalSeconds,
           // Delay the first fire by the interval so an operator doesn't
           // see a tick the instant they save the automation.
           startDelay: config.intervalSeconds,
         },
-      );
+      });
       logger.debug(
         `Scheduled time.interval trigger for automation ${identity.automationId}: every ${config.intervalSeconds}s`,
       );
       return async () => {
         tickHandlers.delete(jobId);
-        await queue.cancelRecurring(jobId);
-      };
-    },
-  });
-}
-
-// ─── numeric_state ───────────────────────────────────────────────────────
-
-/**
- * The `healthcheck.check.completed` hook this trigger rides. Referenced
- * by id only, so automation-backend needs no compile-time dependency on
- * healthcheck-backend (a platform package never imports a domain one) - the
- * id must match what healthcheck emits.
- */
-const HEALTHCHECK_CHECK_COMPLETED = "healthcheck.check.completed";
-
-/**
- * The raw `healthcheck.check.completed` payload this trigger receives: the
- * check's identity and status, the top-level `latencyMs`, and `result` (the
- * collectors map). `extractNumericField` reads exactly this shape.
- */
-const checkCompletedPayloadSchema = z.object({
-  systemId: entityRef("catalog.system"),
-  configurationId: z.string(),
-  status: z.string(),
-  latencyMs: z.number().optional(),
-  result: z.record(z.string(), z.unknown()).optional(),
-  timestamp: z.string().optional(),
-});
-
-const numericStateConfigSchema = z
-  .object({
-    field: z
-      .string()
-      .min(1)
-      .max(500)
-      .describe(
-        "Numeric field to watch: `latencyMs`, `p95LatencyMs`, or a collector path like `collectors.http.responseTimeMs`.",
-      ),
-    above: z
-      .number()
-      .min(-1e12)
-      .max(1e12)
-      .optional()
-      .describe("Fire when the field is strictly greater than this."),
-    below: z
-      .number()
-      .min(-1e12)
-      .max(1e12)
-      .optional()
-      .describe("Fire when the field is strictly less than this."),
-  })
-  .refine((c) => c.above !== undefined || c.below !== undefined, {
-    message: "numeric_state trigger requires at least one of `above` / `below`",
-  });
-
-export type NumericStateConfig = z.infer<typeof numericStateConfigSchema>;
-
-const numericStatePayloadSchema = checkCompletedPayloadSchema.extend({
-  field: z
-    .string()
-    .optional()
-    .describe("The watched field path (this automation's `field`)."),
-  value: z
-    .number()
-    .optional()
-    .describe("The numeric value that crossed the threshold."),
-});
-
-export type NumericStatePayload = z.infer<typeof numericStatePayloadSchema>;
-
-/**
- * `numeric_state` — fires off `healthcheck.check.completed` when a numeric
- * field crosses an `above` / `below` threshold. Hook-backed; the per-
- * automation threshold is enforced via `evaluateConfig` (a structured gate
- * the trigger fan-in calls before starting a run). Combine with a
- * trigger-level `for:` (Phase 15) for "above X for Y minutes".
- *
- * v1 is LEVEL-triggered: it fires on every completed check whose field is
- * past the threshold. Edge (false → true) de-duplication is deferred;
- * `mode: single` + `for:` already prevent alert storms in practice.
- */
-export function createNumericStateTrigger(): DefinedTriggerOf<
-  NumericStatePayload,
-  NumericStateConfig
-> {
-  return defineTrigger({
-    id: "numeric_state",
-    label: "Numeric threshold",
-    description:
-      "Fires when a health-check numeric field (latency, p95, a collector metric) crosses an above/below threshold. Pair with `for:` for sustained thresholds.",
-    category: "Health",
-    icon: "Gauge",
-    payloadSchema: numericStatePayloadSchema,
-    config: new Versioned({ version: 1, schema: numericStateConfigSchema }),
-    // Rides the healthcheck check-completed hook (declared by id with the
-    // raw payload it delivers); the threshold gate below decides whether a
-    // given completion fires this automation.
-    hook: defineHook({
-      id: HEALTHCHECK_CHECK_COMPLETED,
-      payload: checkCompletedPayloadSchema,
-    }),
-    contextKey: (payload) => payload.systemId,
-    contextKeyLabel: "system",
-    evaluateConfig: (payload, config) =>
-      matchesThreshold({
-        value: extractNumericField(payload, config.field),
-        above: config.above,
-        below: config.below,
-      }),
-    // The run's payload names the watched field and the value that crossed.
-    projectPayload: (payload, config) => {
-      const value = extractNumericField(payload, config.field);
-      return {
-        ...payload,
-        field: config.field,
-        ...(value === null ? {} : { value }),
+        await queue.cancelRecurring({ jobId });
       };
     },
   });
@@ -359,7 +241,6 @@ export function registerBuiltinTriggers(args: {
   const deps: BuiltinTriggerDeps = { queueManager: args.queueManager };
   args.registerTrigger(createTimeCronTrigger(deps), args.pluginMetadata);
   args.registerTrigger(createTimeIntervalTrigger(deps), args.pluginMetadata);
-  args.registerTrigger(createNumericStateTrigger(), args.pluginMetadata);
   for (const trigger of createProblemTriggers()) {
     args.registerTrigger(trigger, args.pluginMetadata);
   }

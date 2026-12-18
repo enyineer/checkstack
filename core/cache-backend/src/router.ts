@@ -1,15 +1,12 @@
 import {
+  notFound,
   toJsonSchema,
   ConfigService,
   implementContract,
 } from "@checkstack/backend-api";
 import { cacheContract } from "@checkstack/cache-common";
 import { ORPCError } from "@orpc/server";
-import {
-  extractErrorMessage,
-  resolveOptionalText,
-  resolveText,
-} from "@checkstack/common";
+import { extractErrorMessage, toRegistryMetaDto } from "@checkstack/common";
 
 const os = implementContract(cacheContract);
 
@@ -17,9 +14,9 @@ export const createCacheRouter = (configService: ConfigService) => {
   return os.router({
     getPlugins: os.getPlugins.handler(async ({ context }) => {
       const plugins = context.cacheManager.getPlugins().map((p) => ({
-        id: p.id,
-        displayName: resolveText(p.label),
-        description: resolveOptionalText(p.description),
+        ...toRegistryMetaDto({ definition: p }),
+        capabilities: p.capabilities,
+        isDefault: p.isDefault === true,
         configVersion: p.config.version,
         configSchema: toJsonSchema(p.config.schema),
       }));
@@ -27,11 +24,22 @@ export const createCacheRouter = (configService: ConfigService) => {
     }),
 
     getConfiguration: os.getConfiguration.handler(async ({ context }) => {
+      const state = context.cacheManager.getActiveState();
       const activePluginId = context.cacheManager.getActivePlugin();
       const plugin = context.cacheManager.getPlugin(activePluginId);
 
       if (!plugin) {
-        throw new Error("Active cache plugin not found");
+        // The active backend's plugin is not installed: say so (the page shows
+        // it as an error) instead of failing the whole page.
+        return {
+          pluginId: activePluginId,
+          config: {},
+          status: "unavailable" as const,
+          unavailableReason:
+            state.status === "unavailable"
+              ? state.reason
+              : "The active cache backend is not installed.",
+        };
       }
 
       // Get redacted config from ConfigService using plugin's schema
@@ -43,6 +51,10 @@ export const createCacheRouter = (configService: ConfigService) => {
       return {
         pluginId: activePluginId,
         config: config || {},
+        status: state.status,
+        ...(state.status === "unavailable"
+          ? { unavailableReason: state.reason }
+          : {}),
       };
     }),
 
@@ -50,7 +62,7 @@ export const createCacheRouter = (configService: ConfigService) => {
       async ({ input, context }) => {
         const { pluginId, config } = input;
         try {
-          await context.cacheManager.setActiveBackend(pluginId, config);
+          await context.cacheManager.setActiveBackend({ pluginId, config });
         } catch (error) {
           throw new ORPCError("INTERNAL_SERVER_ERROR", {
             message: extractErrorMessage(error),
@@ -62,28 +74,53 @@ export const createCacheRouter = (configService: ConfigService) => {
         return {
           pluginId,
           config,
+          status: "active" as const,
         };
       },
     ),
 
+    testConnection: os.testConnection.handler(async ({ input, context }) => {
+      if (!context.cacheManager.getPlugin(input.pluginId)) {
+        throw notFound({ what: "cache plugin", id: input.pluginId });
+      }
+      try {
+        return await context.cacheManager.testBackend({
+          pluginId: input.pluginId,
+          config: input.config,
+        });
+      } catch (error) {
+        // A config that fails the backend's schema cannot be tested at all.
+        throw new ORPCError("BAD_REQUEST", {
+          message: extractErrorMessage(error),
+        });
+      }
+    }),
+
     getRuntimeStats: os.getRuntimeStats.handler(async ({ context }) => {
       const pluginId = context.cacheManager.getActivePlugin();
+      const plugin = context.cacheManager.getPlugin(pluginId);
       const provider = context.cacheManager.getProvider();
-      const stats = provider.getStats
-        ? await provider.getStats()
-        : {
-            keyCount: null,
-            sizeBytes: null,
-            hits: null,
-            misses: null,
-            scope: "instance" as const,
-          };
+      // Whether the backend reports stats is DECLARED (`capabilities.stats`),
+      // never inferred from a method being present.
+      const stats =
+        plugin?.capabilities.stats === true && provider.getStats
+          ? await provider.getStats()
+          : {
+              keyCount: null,
+              sizeBytes: null,
+              hits: null,
+              misses: null,
+              scope: "instance" as const,
+            };
       return { pluginId, ...stats };
     }),
 
     listEntries: os.listEntries.handler(async ({ input, context }) => {
+      const plugin = context.cacheManager.getPlugin(
+        context.cacheManager.getActivePlugin(),
+      );
       const provider = context.cacheManager.getProvider();
-      if (!provider.listEntries) {
+      if (plugin?.capabilities.listEntries !== true || !provider.listEntries) {
         return { supported: false, items: [], total: 0, hasMore: false };
       }
       const result = await provider.listEntries(input);

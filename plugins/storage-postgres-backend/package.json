@@ -1,0 +1,44 @@
+{
+  "name": "@checkstack/storage-postgres-backend",
+  "version": "0.0.1",
+  "description": "Storage adapter that keeps small objects in Postgres (never large files)",
+  "author": "Checkstack contributors",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": {
+    ".": {
+      "import": "./src/index.ts"
+    }
+  },
+  "checkstack": {
+    "type": "backend",
+    "pluginId": "storage-postgres",
+    "engines": "^0.149.0"
+  },
+  "scripts": {
+    "dev": "checkstack-dev",
+    "pack": "checkstack-scripts plugin-pack",
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "generate": "checkstack-migrate-generate",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/storage-backend-api": "workspace:*",
+    "drizzle-orm": "^0.45.1",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
+    "@checkstack/drizzle-helper": "workspace:*",
+    "drizzle-kit": "^0.31.10",
+    "@types/bun": "^1.4.4",
+    "typescript": "^5.7.2"
+  }
+}

@@ -98,7 +98,7 @@ describe("tracestream satellite capability handler", () => {
     });
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
+      satelliteId: "sat-1", version: 1,
       payload: [item(GOOD, [span(), span({ spanId: "051581bf3cb55c14" })])],
     });
 
@@ -131,7 +131,7 @@ describe("tracestream satellite capability handler", () => {
     // A span 1h in the future per the satellite. The handler does not clamp; it
     // hands the core clock to the pipeline, whose `prepareSpan` clamps it.
     await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
+      satelliteId: "sat-1", version: 1,
       payload: [item(GOOD, [span({ startTs: "2026-07-13T13:00:00.000Z" })])],
     });
 
@@ -154,7 +154,7 @@ describe("tracestream satellite capability handler", () => {
     });
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
+      satelliteId: "sat-1", version: 1,
       payload: [item(REVOKED, [span(), span()])],
     });
 
@@ -174,7 +174,7 @@ describe("tracestream satellite capability handler", () => {
     });
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
+      satelliteId: "sat-1", version: 1,
       payload: [item("cktr_s1_bogus", [span()])],
     });
 
@@ -198,7 +198,7 @@ describe("tracestream satellite capability handler", () => {
     });
 
     await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
+      satelliteId: "sat-1", version: 1,
       payload: [item(GOOD, [span()]), item(GOOD, [span()])],
     });
 
@@ -216,7 +216,7 @@ describe("tracestream satellite capability handler", () => {
     });
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
+      satelliteId: "sat-1", version: 1,
       payload: [item(GOOD, [span(), span(), span()])],
     });
 
@@ -241,7 +241,7 @@ describe("tracestream satellite capability handler", () => {
     });
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
+      satelliteId: "sat-1", version: 1,
       payload: [item("cktr_a", [span()]), item("cktr_b", [span(), span()])],
     });
 
@@ -259,7 +259,7 @@ describe("tracestream satellite capability handler", () => {
     });
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
+      satelliteId: "sat-1", version: 1,
       payload: { not: "an array" },
     });
 
@@ -278,7 +278,7 @@ describe("tracestream satellite capability handler", () => {
     });
 
     await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
+      satelliteId: "sat-1", version: 1,
       payload: [
         item(GOOD, [span()]),
         item(GOOD2, [span(), span()]),
@@ -307,7 +307,7 @@ describe("tracestream satellite capability handler", () => {
     });
 
     await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
+      satelliteId: "sat-1", version: 1,
       payload: [item(GOOD, [span()])],
       droppedByGroup: { [GOOD]: 4 },
     });
@@ -332,7 +332,7 @@ describe("tracestream satellite capability handler", () => {
     });
 
     await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
+      satelliteId: "sat-1", version: 1,
       payload: [item(GOOD, [span()]), item(GOOD2, [span()])],
       droppedByGroup: { [GOOD]: 3, [GOOD2]: 7 },
     });
@@ -357,7 +357,7 @@ describe("tracestream satellite capability handler", () => {
     // GOOD2 lost spans in transit but has no items in THIS batch; it must still
     // be resolved (via its token) and charged to its stream.
     await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
+      satelliteId: "sat-1", version: 1,
       payload: [item(GOOD, [span()])],
       droppedByGroup: { [GOOD2]: 5 },
     });
@@ -383,7 +383,7 @@ describe("tracestream satellite capability handler", () => {
     });
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
+      satelliteId: "sat-1", version: 1,
       payload: [item(GOOD, [span()])],
       droppedByGroup: { [GOOD]: 4 },
     });
@@ -414,7 +414,7 @@ describe("tracestream satellite capability handler", () => {
     });
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
+      satelliteId: "sat-1", version: 1,
       payload: [item(GOOD, [span()])],
       droppedByGroup: { [GOOD]: 4 },
     });
@@ -436,7 +436,7 @@ describe("tracestream satellite capability handler", () => {
 
     // REVOKED has no stream to charge; GOOD:0 is a non-positive count.
     await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
+      satelliteId: "sat-1", version: 1,
       payload: [item(GOOD, [span()])],
       droppedByGroup: { [REVOKED]: 4, [GOOD]: 0 },
     });

@@ -4,12 +4,28 @@ import { z } from "zod";
 import {
   DEFAULT_PATH_PATTERN,
   DEFAULT_SYNC_INTERVAL_SECONDS,
-  githubProviderForm,
-  gitlabProviderForm,
+  gitProviderConfigForm,
   parseProviderConfig,
   providerTokenChange,
 } from "./provider-types";
 import { DELETION_POLICIES } from "./provenance-types";
+
+const githubProviderForm = gitProviderConfigForm({
+  targetPlaceholder: "my-org or my-org/my-repo",
+  targetDescription: "An organization or user, or owner/repo.",
+  baseUrlPlaceholder: "https://github.example.com/api/v3",
+  baseUrlDescription: "GitHub Enterprise Server",
+  tokenPlaceholder: "ghp_...",
+  tokenDescription: "A token that can read the repositories' contents.",
+});
+const gitlabProviderForm = gitProviderConfigForm({
+  targetPlaceholder: "my-group",
+  targetDescription: "A group or a project path.",
+  baseUrlPlaceholder: "https://gitlab.example.com/api/v4",
+  baseUrlDescription: "self-managed GitLab",
+  tokenPlaceholder: "glpat-...",
+  tokenDescription: "A token with the read_api scope.",
+});
 
 describe("provider config forms", () => {
   it("label every field, put the interval on a duration in seconds and the token on a secret", () => {

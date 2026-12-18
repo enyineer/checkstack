@@ -82,40 +82,42 @@ const InstalledPluginsPageContent: React.FC = () => {
   const installPath = resolveRoute(pluginManagerRoutes.routes.install);
   const eventsPath = resolveRoute(pluginManagerRoutes.routes.events);
 
+  // "Events" is a plain header action. "Install plugin" is the structural
+  // `createAction`: the empty plugin list carries its own copy
+  // (`ownsCreateAction`), so the header one is hidden while it shows.
   const headerActions = (
-    <div className="flex gap-2">
-      <Button asChild variant="ghost">
-        <Link to={eventsPath}>
-          <History className="w-4 h-4 mr-2" />
-          Events
+    <Button asChild variant="ghost">
+      <Link to={eventsPath}>
+        <History className="w-4 h-4 mr-2" />
+        Events
+      </Link>
+    </Button>
+  );
+  const installAction = manageAccess.allowed ? (
+    <Tip
+      plugin={pluginManagerMetadata}
+      id="install"
+      gate={{ procedure: pluginManagerContract.install }}
+      title="Extend Checkstack at runtime"
+      description="Plugins add new health-check protocols, notification channels, integrations, even auth backends - without rebuilding the platform. Install one from npm, a GitHub release, or upload a tarball directly."
+      side="bottom"
+      align="end"
+    >
+      <Button asChild>
+        <Link to={installPath}>
+          <Plus className="w-4 h-4 mr-2" />
+          Install plugin
         </Link>
       </Button>
-      {manageAccess.allowed && (
-        <Tip
-          plugin={pluginManagerMetadata}
-          id="install"
-          gate={{ procedure: pluginManagerContract.install }}
-          title="Extend Checkstack at runtime"
-          description="Plugins add new health-check protocols, notification channels, integrations, even auth backends - without rebuilding the platform. Install one from npm, a GitHub release, or upload a tarball directly."
-          side="bottom"
-          align="end"
-        >
-          <Button asChild>
-            <Link to={installPath}>
-              <Plus className="w-4 h-4 mr-2" />
-              Install plugin
-            </Link>
-          </Button>
-        </Tip>
-      )}
-    </div>
-  );
+    </Tip>
+  ) : undefined;
 
   if (view.loading) {
     return (
       <SettingsPageLayout
         title="Plugins"
         actions={headerActions}
+        createAction={installAction}
         loading
         allowed={view.allowed}
       >
@@ -197,6 +199,7 @@ const InstalledPluginsPageContent: React.FC = () => {
     <SettingsPageLayout
       title="Plugins"
       actions={headerActions}
+      createAction={installAction}
       allowed={view.allowed}
     >
       <SettingsSection
@@ -233,6 +236,7 @@ const InstalledPluginsPageContent: React.FC = () => {
                 </Button>
               ) : undefined
             }
+            ownsCreateAction
           />
           }
         >

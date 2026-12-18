@@ -24,6 +24,7 @@
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/tips-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "better-auth": "^1.7.7",
     "lucide-react": "^1.91.0",

@@ -54,8 +54,41 @@ describe("operationType derivation", () => {
         ([, row]) => row.ai === "effect:read" && row.operationType === "mutation",
       )
       .map(([key]) => key);
-    // Validate / test calls that must not be cached like queries. A new entry
-    // here is a deliberate decision, not a default.
-    expect(readPosts.length).toBeLessThanOrEqual(15);
+    // Validate / test / preview calls that must not be cached or refetched like
+    // queries: each makes an outbound request, spends tokens or CPU, or posts a
+    // payload too large for a query string, and runs only from an explicit
+    // button. A new entry is a deliberate decision, not a default: add it here
+    // with the reason.
+    const EXPECTED_READ_MUTATIONS = [
+      "core/auth-common/src/rpc-contract.ts#AuthApi.contract.testStrategy",
+      "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.renderTemplate",
+      "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.validateDefinition",
+      "core/cache-common/src/rpc-contract.ts#CacheApi.contract.testConnection",
+      "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.validateManifest",
+      "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.testNow",
+      "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.validateConfiguration",
+      "core/integration-common/src/rpc-contract.ts#IntegrationApi.contract.getConnectionOptions",
+      "core/integration-common/src/rpc-contract.ts#IntegrationApi.contract.testConnection",
+      "core/integration-common/src/rpc-contract.ts#IntegrationApi.contract.testProviderConnection",
+      "core/oncall-common/src/rpc-contract.ts#OncallApi.contract.testPagingSyncConnection",
+      "core/oncall-common/src/rpc-contract.ts#OncallApi.contract.testScheduleProvider",
+      "core/outbound-proxy-common/src/rpc-contract.ts#OutboundProxyApi.contract.exportOfflineBundle",
+      "core/outbound-proxy-common/src/rpc-contract.ts#OutboundProxyApi.contract.inspectCertificates",
+      "core/outbound-proxy-common/src/rpc-contract.ts#OutboundProxyApi.contract.testDownload",
+      "core/outbound-proxy-common/src/rpc-contract.ts#OutboundProxyApi.contract.testMirrorRule",
+      "core/outbound-proxy-common/src/rpc-contract.ts#OutboundProxyApi.contract.testTlsHost",
+      "core/pluginmanager-common/src/rpc-contract.ts#PluginManagerApi.contract.previewInstall",
+      "core/queue-common/src/rpc-contract.ts#QueueApi.contract.testConnection",
+      "core/secrets-common/src/rpc-contract.ts#SecretsApi.contract.testBackend",
+      "core/telemetry-common/src/rpc-contract.ts#TelemetryApi.contract.testExistingSource",
+      "core/telemetry-common/src/rpc-contract.ts#TelemetryApi.contract.testSourceConfig",
+      "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.previewAssistantText",
+      "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.previewSpeech",
+      "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.testProviderConnection",
+      "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.testSpeechServer",
+      "plugins/backstage-common/src/rpc-contract.ts#BackstageApi.contract.previewIdentityMapping",
+      "plugins/backstage-common/src/rpc-contract.ts#BackstageApi.contract.previewTeamSync",
+    ];
+    expect(readPosts.toSorted()).toEqual(EXPECTED_READ_MUTATIONS);
   });
 });

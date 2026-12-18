@@ -6,13 +6,14 @@ import {
   SectionCardAction,
   SectionCardMessage,
 } from "@checkstack/ui";
+import type { ExpandedRows } from "../hooks/useExpandedRows";
 import { useHomeKeyboard } from "../hooks/useHomeKeyboard";
 import { orderRows } from "../logic/attention-rows.logic";
 import { systemNameMap } from "../logic/group.logic";
 import { filterGroupsByTone, filterNoteText } from "../logic/home-table.logic";
 import { earlySignalsText, outsideScopeHint } from "../logic/verdict.logic";
 import { ShortcutHelpDialog } from "./ShortcutHelpDialog";
-import { TriageTable, useExpandedRows } from "./TriageTable";
+import { TriageTable } from "./TriageTable";
 
 /**
  * Home's "Needs attention" (C): the table of systems with problems, worst
@@ -31,7 +32,22 @@ export const TriageQueue: React.FC<{
   scopeLabel: string;
   /** Switch the scope to All (the outside-scope hint's "Show"). */
   onShowAll: () => void;
-}> = ({ data, toneFilter, onClearFilter, grantedRules, now, scopeLabel, onShowAll }) => {
+  /**
+   * Which rows are expanded, owned by the page (`useExpandedRows`) so a
+   * refetch error or access reload that swaps this queue for another frame
+   * does not forget what the user opened or closed.
+   */
+  expansion: ExpandedRows;
+}> = ({
+  data,
+  toneFilter,
+  onClearFilter,
+  grantedRules,
+  now,
+  scopeLabel,
+  onShowAll,
+  expansion,
+}) => {
   const environments = useEnvironmentDirectory();
   const environmentNames = useMemo(
     () => new Map(environments.map((environment) => [environment.id, environment.name])),
@@ -52,9 +68,7 @@ export const TriageQueue: React.FC<{
     () => data.groups.map((group) => group.systemId).toSorted(),
     [data.groups],
   );
-  const { isExpanded, toggle, expand } = useExpandedRows({
-    groupCount: data.groups.length,
-  });
+  const { isExpanded, toggle, expand } = expansion;
   const [helpOpen, setHelpOpen] = useState(false);
   const { activeId, setActiveId } = useHomeKeyboard({
     groups: shownGroups,

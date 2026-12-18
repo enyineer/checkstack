@@ -4,6 +4,7 @@ export * from "./capabilities";
 export * from "./issue-kinds";
 export * from "./schemas";
 export * from "./signals";
+export * from "./hooks";
 export * from "./ai-projection";
 export * from "./rpc-contract";
 export * from "./severity";

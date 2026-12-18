@@ -7,7 +7,7 @@ import {
   useSlotExtensions,
   type GatedRead,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, resolveText } from "@checkstack/common";
 import {
   CatalogApi,
   catalogResourceTypes,
@@ -40,7 +40,7 @@ const Muted: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <p className="text-sm text-muted-foreground">{children}</p>
 );
 
-/** The team(s) that look after the system (their real role), plus contacts (on-call first). */
+/** The team(s) that look after the system (their real role), plus the contacts in their stored order. */
 const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
   const client = usePluginClient(CatalogApi);
   const resourceIds = React.useMemo(() => [system.id], [system.id]);
@@ -61,7 +61,7 @@ const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
   // a failed read says so below.
   const people = railContacts(readyData(contactsRead) ?? []);
   return (
-    <RailSection title="Owner and on-call">
+    <RailSection title="Owner and contacts">
       {phrase ? (
         <p className="text-sm text-foreground">{phrase.text}</p>
       ) : (
@@ -232,6 +232,54 @@ const RecentChangesSection: React.FC<{ systemId: string; now: Date }> = ({
   );
 };
 
+/** Open sections domain plugins contribute to the situation (generic rows). */
+const ContributedSections: React.FC<{
+  situation: SystemSituation | undefined;
+  now: Date;
+}> = ({ situation, now }) => (
+  <>
+    {(situation?.sections ?? []).map((section) => (
+      <RailSection key={section.id} title={section.title}>
+        {section.items.length === 0 && (section.hiddenCount ?? 0) === 0 && (
+          <Muted>Nothing to show</Muted>
+        )}
+        {section.items.length > 0 && (
+          <ul className="space-y-1.5">
+            {section.items.map((item) => (
+              <StatusRow
+                key={item.id}
+                status={item.status ?? null}
+                title={item.detail ? `${item.label} · ${item.detail}` : item.label}
+                label={
+                  item.href ? (
+                    <Link to={item.href} className="hover:underline">
+                      {item.label}
+                    </Link>
+                  ) : (
+                    item.label
+                  )
+                }
+                meta={
+                  item.status
+                    ? statusMetaText({
+                        status: item.status,
+                        since: item.since ?? null,
+                        now,
+                      })
+                    : (item.detail ?? "")
+                }
+              />
+            ))}
+          </ul>
+        )}
+        {(section.hiddenCount ?? 0) > 0 && (
+          <Muted>{section.hiddenCount} more hidden by your permissions</Muted>
+        )}
+      </RailSection>
+    ))}
+  </>
+);
+
 /** `SystemRailSectionsSlot` sections, by `order`, each under its title. */
 const RailExtensions: React.FC<{
   system: System;
@@ -244,7 +292,7 @@ const RailExtensions: React.FC<{
   return (
     <>
       {ordered.map((extension) => (
-        <RailSection key={extension.id} title={extension.metadata?.title ?? ""}>
+        <RailSection key={extension.id} title={resolveText(extension.metadata?.title ?? "")}>
           <ExtensionComponent
             extension={extension}
             context={{ system, situation }}
@@ -256,8 +304,8 @@ const RailExtensions: React.FC<{
 };
 
 /**
- * The hub's right rail (Overview only): owner and on-call, extra sections
- * from `SystemRailSectionsSlot` (dependency-frontend adds "Depends on"),
+ * The hub's right rail (Overview only): owner and contacts, extra sections
+ * from `SystemRailSectionsSlot` (dependency-frontend adds "Depends on", oncall-frontend adds "On call"),
  * affected downstream, recent changes. Opaque surface, no shadow.
  */
 export const SystemRail: React.FC<{
@@ -268,11 +316,13 @@ export const SystemRail: React.FC<{
 }> = ({ system, situationRead, now }) => (
   <aside
     aria-label="System context"
+    data-nav-ok="context panel (owner, downstream, changes), not a navigation column"
     className="h-fit space-y-3 rounded-md border border-border bg-card p-4"
   >
     <OwnerSection system={system} />
     <RailExtensions system={system} situation={readyData(situationRead)} />
     <DownstreamSection situationRead={situationRead} now={now} />
+    <ContributedSections situation={readyData(situationRead)} now={now} />
     <RecentChangesSection systemId={system.id} now={now} />
   </aside>
 );

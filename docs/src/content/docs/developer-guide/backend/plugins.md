@@ -56,14 +56,14 @@ import { createMyfeatureRouter } from "./router";
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env.registerResource(myfeatureResource);
+    env.registerResource({ resource: myfeatureResource });
 
     env.registerInit({
       schema,
       deps: { rpc: coreServices.rpc, logger: coreServices.logger },
       init: async ({ database, rpc, logger }) => {
         const router = createMyfeatureRouter({ database });
-        rpc.registerRouter(router, myfeatureContract);
+        rpc.registerRouter({ router, contract: myfeatureContract });
         logger.debug("Myfeature backend initialized.");
       },
     });
@@ -77,7 +77,7 @@ export default createBackendPlugin({
 
 | Phase | You write | What belongs there |
 |-------|-----------|--------------------|
-| `register(env)` | `env.registerInit`, `registerResource`, `registerCapabilities`, `registerAccessRules`, `registerService`, `registerExtensionPoint`, `registerCleanup`, `registerShutdownHook`, `onUserDeleted` | Declarations the host must know before it orders plugins. Calling `env.getExtensionPoint` here throws. |
+| `register(env)` | `env.registerInit`, `registerResource`, `registerCapabilities`, `registerAccessRules`, `registerService`, `registerExtensionPoint`, `registerCleanup`, `registerReadinessCheck`, `registerShutdownHook`, `onUserDeleted` | Declarations the host must know before it orders plugins. `register` may be `async` (the loader awaits it before sorting). Calling `env.getExtensionPoint` here throws. |
 | `init` | The `init` callback of `registerInit` | Build services and routers, `rpc.registerRouter`, `env.registerSettings`, `env.registerJob`, `env.registerWorker`, contribute to other plugins' extension points. Do not call other plugins here. |
 | `afterPluginsReady` | The callback of `registerInit` | Cross-plugin RPC calls, `onHook` subscriptions, `emitHook`. Receives `initResult`. |
 
@@ -94,21 +94,24 @@ At boot the host does this, in order:
 | Method | Call from | Purpose |
 |--------|-----------|---------|
 | `registerInit({ deps, clients?, schema?, contributes?, init, afterPluginsReady? })` | `register` | The plugin's one init: dependencies, typed clients of other plugins, database schema and the two lifecycle callbacks. Call it exactly once. |
-| `registerResource(resource, options?)` | `register` | A team-scopable resource built with `defineResource`: its access rules, resolver and inheritance edge. |
+| `registerResource({ resource, inherits? })` | `register` | A team-scopable resource built with `defineResource`: its access rules, resolver and inheritance edge. |
 | `registerCapabilities(capabilities)` | `register` | The capabilities that group your access rules for admins. |
 | `registerAccessRules(rules)` | `register` | Rules no procedure carries (a rule used only by a handler check). |
-| `registerSettings(definition, { onChange? })` | `register` or `init`, before `registerRouter` | Implements the get and update procedures of a `defineSettings` definition. |
+| `registerSettings({ definition, onChange?, beforeChange? })` | `register` or `init`, before `registerRouter` | Implements the get and update procedures of a `defineSettings` definition. |
 | `registerJob(job)` | `register` or `init` | A scheduled job that runs once per tick across all pods. |
 | `registerWorker(worker)` | `register` or `init` | A queue worker; returns a typed `enqueue`. |
-| `onUserDeleted(handler, options?)` | `register`, `init` or `afterPluginsReady` | Clean up your data when a user is deleted. |
-| `registerService(ref, impl)` | `register` | Offer a service to other plugins. |
+| `onUserDeleted({ handler, workerGroup? })` | `register`, `init` or `afterPluginsReady` | Clean up your data when a user is deleted. |
+| `registerService({ ref, impl })` | `register` | Offer a service to other plugins. |
 | `getService(ref)` | `init` and later | Resolve a service by ref at runtime. |
-| `registerExtensionPoint(ref, create)` | `register` or `init` | Offer an extension point other plugins contribute to. |
+| `registerExtensionPoint({ ref, create })` | `register` or `init` | Offer an extension point other plugins contribute to. |
 | `getExtensionPoint(ref)` | `init` and later | The handle for contributing to an extension point, bound to your plugin. |
-| `registerCleanup(fn)` | `register` | Run on plugin deregistration (and at shutdown). |
+| `registerCleanup({ name, run })` | `register` | Run on plugin deregistration (`reason: "uninstall"`) and at shutdown (`reason: "shutdown"`). `run` receives `{ reason }`; a failure is logged under `name`. |
+| `registerReadinessCheck({ name, label?, critical?, check })` | `register` | A probe on the instance's `/ready` endpoint, named `<pluginId>.<name>`. `name` is the stable id; `label` (a `Text`) says in words what the probe checks. `check` receives an abort `signal` and returns `{ ok, message? }`; the probe leaves with the plugin. |
 | `registerShutdownHook(hook)` | `register` | Flush state when the process shuts down. |
 
-`rpc.registerRouter`, `rpc.registerHttpHandler` and `rpc.registerWellKnownHandler` come from `coreServices.rpc`, not from `env`.
+Every method takes ONE typed object (single-reference lookups such as `getService(ref)` and `getExtensionPoint(ref)` take the ref itself), so adding an option later never changes a signature. `rpc.registerRouter({ router, contract, version? })`, `rpc.registerHttpHandler({ handler, path?, maxBodyBytes? })` and `rpc.registerWellKnownHandler({ handler, path })` come from `coreServices.rpc`, not from `env`.
+
+The lists of loaded access rules, capabilities and team-scopable resource kinds are not on `env`: capabilities are `coreServices.capabilities`; the rest is a privileged host service (see [Host services](/checkstack/developer-guide/backend/services/#host-services)).
 
 ## Dependencies and typed clients
 
@@ -163,7 +166,7 @@ env.registerInit({
     return { service };
   },
   afterPluginsReady: async ({ initResult: { service }, onHook }) => {
-    onHook(someHook, async (payload) => service.handle(payload));
+    onHook({ hook: someHook, listener: async (payload) => service.handle(payload) });
   },
 });
 ```
@@ -177,8 +180,10 @@ import { createServiceRef } from "@checkstack/backend-api";
 
 export const myServiceRef = createServiceRef<MyService>("myfeature.service");
 
-env.registerService(myServiceRef, new MyService());
+env.registerService({ ref: myServiceRef, impl: new MyService() });
 ```
+
+To give EACH consuming plugin its own instance, one that knows who is calling (to attribute or qualify what the caller registers and to clean up when that caller is uninstalled), provide the service with `env.registerServiceFactory({ ref, factory: ({ consumer }) => service })`. The platform logger and event bus are bound this way, and so is the storage service: the namespace a plugin registers through it belongs to that plugin. Consumers depend on it exactly like any other service.
 
 A consumer lists the ref under `deps`, which also orders initialization. Use `env.getService(ref)` only when the ref is not known until runtime; it uses your plugin's identity and throws if the ref is not registered.
 
@@ -217,12 +222,15 @@ export interface ThingExtensionPoint {
   register(thing: ThingDefinition): void;
 }
 export const thingExtensionPoint =
-  createExtensionPoint<ThingExtensionPoint>("myfeature.thing");
+  createExtensionPoint<ThingExtensionPoint>({ id: "myfeature.thing" });
 
 // in the owner's register()
-env.registerExtensionPoint(thingExtensionPoint, ({ plugin }) => ({
+env.registerExtensionPoint({
+  ref: thingExtensionPoint,
+  create: ({ plugin }) => ({
   register: (thing) => registry.add({ thing, ownerPluginId: plugin.pluginId }),
-}));
+}),
+});
 ```
 
 Use `createSingleOwnerExtensionPoint` when only one plugin may contribute (the active backend of a kind); a second contributor fails its own boot naming both plugins. Contributions can arrive during other plugins' `init`, after your own `init` ran, so read your registry lazily and never snapshot it during `init`.
@@ -338,7 +346,7 @@ export function createMyfeatureRouter({
   return os.router({
     listItems: os.listItems.handler(async ({ input }) => service.listItems(input)),
     getItem: os.getItem.handler(async ({ input }) =>
-      orThrow(await service.getItem(input.id), "Item", { id: input.id }),
+      orThrow({ value: await service.getItem(input.id), what: "Item", id: input.id }),
     ),
     deleteItem: os.deleteItem.handler(async ({ input }) => {
       await service.deleteItem(input.id);
@@ -351,13 +359,13 @@ export function createMyfeatureRouter({
 
 Capture the plugin-scoped `database` in the factory and use it in every handler. `context.db` is the admin pool; plugin tables live in a `plugin_<id>` schema, so using it fails with "relation does not exist".
 
-Throw `notFound("Incident", { id })` (message `Incident <id> not found`) instead of building an `ORPCError("NOT_FOUND")`. `orThrow(value, "Incident", { id })` returns the value or throws the same error; pass `{ message }` for custom text.
+Throw `notFound({ what: "Incident", id })` (message `Incident <id> not found`) instead of building an `ORPCError("NOT_FOUND")`. `orThrow({ value, what: "Incident", id })` returns the value or throws the same error; pass `message` for custom text.
 
 ### Versions and raw handlers
 
-A contract is served at `/api/<pluginId>/v<N>/...`, where `N` is `pluginMetadata.apiVersion` (default 1); the unversioned path is a permanent alias of v1. To serve a second version next to the first, register one router per version with `rpc.registerRouter(router, contract, { version: 2 })`. A released version is frozen. See [API versioning](/checkstack/developer-guide/architecture/api-versioning/).
+A contract is served at `/api/<pluginId>/v<N>/...`, where `N` is `pluginMetadata.apiVersion` (default 1); the unversioned path is a permanent alias of v1. To serve a second version next to the first, register one router per version with `rpc.registerRouter({ router, contract, version: 2 })`. A released version is frozen. See [API versioning](/checkstack/developer-guide/architecture/api-versioning/).
 
-`rpc.registerHttpHandler(handler, path)` mounts a raw handler (for a library that brings its own, such as an OAuth callback) at `/api/<pluginId><path>`. Raw handlers and WebSockets are not contract procedures and are never versioned. Standards-mandated discovery documents live at the origin root: register them with `rpc.registerWellKnownHandler(handler, path)`, which serves `/.well-known/<path>` and its path-suffixed variants.
+`rpc.registerHttpHandler({ handler, path })` mounts a raw handler (for a library that brings its own, such as an OAuth callback) at `/api/<pluginId><path>`. Raw handlers and WebSockets are not contract procedures and are never versioned. Standards-mandated discovery documents live at the origin root: register them with `rpc.registerWellKnownHandler({ handler, path })`, which serves `/.well-known/<path>` and its path-suffixed variants.
 
 ## Access: resources, rules and capabilities
 
@@ -383,8 +391,8 @@ export const incidentResourceTypes = { incident: incidentResource.type };
 
 ```ts
 register(env) {
-  const registration = env.registerResource(incidentResource, {
-    // Team grants on a system also cover its incidents.
+  const registration = env.registerResource({
+    resource: incidentResource,
     inherits: { parent: catalogSystemResource, kind: "operational" },
   });
 
@@ -394,7 +402,7 @@ register(env) {
       const service = new IncidentService(database);
       // The resolver and link lookups need the database, so they are given in init.
       registration.provide({
-        resolver: { resolveNames, search },
+        resolver: { resolve, search },
         links: {
           parentsOf: service.listSystemIdsByIncident,
           childrenOf: service.listIncidentIdsBySystems,
@@ -440,10 +448,11 @@ A set of plugin settings (one stored object with a get and an update procedure) 
 ```ts
 init: async ({ settings, rpc }) => {
   // BEFORE rpc.registerRouter: the host merges the settings procedures into your router.
-  env.registerSettings(findabilitySettings, {
+  env.registerSettings({
+    definition: findabilitySettings,
     onChange: ({ value }) => findability.applySettings({ settings: value }),
   });
-  rpc.registerRouter(router, myfeatureContract);
+  rpc.registerRouter({ router, contract: myfeatureContract });
 },
 ```
 
@@ -474,12 +483,12 @@ init: async ({ logger }) => {
     ...exportWorker,
     // Required: every job is parsed with it before the handler runs.
     payload: z.object({ reportId: z.string() }),
-    handler: async (request) => {
-      await buildExport(request);
+    handler: async ({ data }) => {
+      await buildExport(data);
     },
   });
   // Anywhere later (a router, a hook): enqueue typed work.
-  await exports.enqueue({ reportId: "r1" }, { startDelay: 5 });
+  await exports.enqueue({ data: { reportId: "r1" }, startDelay: 5 });
 },
 ```
 
@@ -500,27 +509,46 @@ export const itemCreatedHook = defineHook({
 });
 ```
 
-The id is persisted (queued deliveries, consumer groups and integration event ids derive from it); a rename strands queued work.
+The id is persisted (queued deliveries, consumer groups and integration event ids derive from it). A hook also takes an optional `version` (the payload schema version, default `1`; bump it for a payload change that is not backward compatible), a one-sentence `description` (shown in event pickers and docs) and `legacyIds`. To rename a hook without stranding queued deliveries, keep the old id in `legacyIds`: the event bus keeps draining those queues into the same consumer groups.
 
-Emit from a handler with `context.emitHook(hook, payload)`, or from `afterPluginsReady` with `emitHook`. Subscribe in `afterPluginsReady` with `onHook`:
+```ts
+export const itemDeletedHook = defineHook({
+  id: "myfeature.item.deleted",
+  description: "An item was deleted; remove data keyed by its id.",
+  payload: z.object({ itemId: z.string() }),
+  legacyIds: ["myfeature.item.removed"], // the id before the rename
+});
+```
+
+> [!IMPORTANT]
+> Subscribers must ignore unknown values of a closed payload enum (an incident action, a source kind). Adding a value to a hook payload enum is not a breaking change; a subscriber that throws on an unknown value is.
+
+Payloads travel over a durable queue, so a payload schema must be serializable: use plain zod object, array and primitive schemas, never `z.custom` over a class or a function.
+
+Emit from a handler with `context.emitHook({ hook, payload })`, or from `afterPluginsReady` with `emitHook({ hook, payload })`. Subscribe in `afterPluginsReady` with `onHook({ hook, listener, options? })`:
 
 ```ts
 afterPluginsReady: async ({ onHook }) => {
   // broadcast (default): every instance receives it
-  onHook(itemCreatedHook, async ({ itemId }, meta) => {
-    /* meta?.actor: who caused it */
+  onHook({
+    hook: itemCreatedHook,
+    listener: async ({ itemId }, meta) => {
+      /* meta?.actor: who caused it */
+    },
   });
 
   // work-queue: one instance handles it, with retries
-  onHook(
-    itemCreatedHook,
-    async ({ itemId }) => syncToDatabase({ itemId }),
-    { mode: "work-queue", workerGroup: "item-sync", maxRetries: 5 },
-  );
+  onHook({
+    hook: itemCreatedHook,
+    listener: async ({ itemId }) => syncToDatabase({ itemId }),
+    options: { mode: "work-queue", workerGroup: "item-sync", maxRetries: 5 },
+  });
 
   // instance-local: in memory, not distributed
-  onHook(coreHooks.pluginDeregistering, async () => closeLocalResources(), {
-    mode: "instance-local",
+  onHook({
+    hook: coreHooks.pluginDeregistering,
+    listener: async () => closeLocalResources(),
+    options: { mode: "instance-local" },
   });
 },
 ```
@@ -530,6 +558,20 @@ afterPluginsReady: async ({ onHook }) => {
 | `broadcast` (default) | Every instance | UI updates, cache invalidation, config changes |
 | `work-queue` | One instance, load-balanced, retried; `workerGroup` is required and namespaced by plugin id | Database writes, external API calls |
 | `instance-local` | In memory on this instance | Cleanup, shutdown |
+
+### Subscribing outside `afterPluginsReady`
+
+A service that is built later (a listener manager started on demand, a worker bootstrap) takes `coreServices.eventBus` as a dependency. The bus is bound to your plugin, so it has no `pluginId` argument, and every subscription it makes is tracked: uninstalling the plugin removes them, exactly like `onHook`.
+
+```ts
+const unsubscribe = await eventBus.subscribe({
+  hook: sourceChangedHook,
+  listener: async ({ sourceId }) => reconcile({ sourceId }),
+  options: { mode: "broadcast" },
+});
+await eventBus.emit({ hook: sourceChangedHook, payload: { sourceId } });
+// unsubscribe() removes this subscription earlier than the uninstall would.
+```
 
 ### Event actor
 
@@ -560,8 +602,10 @@ Two of these (`pluginInitialized`, `accessRulesRegistered`) are emitted inside t
 
 ```ts
 register(env) {
-  env.onUserDeleted(async ({ userId, tx }) => {
+  env.onUserDeleted({
+    handler: async ({ userId, tx }) => {
     await tx.delete(schema.preferences).where(eq(schema.preferences.userId, userId));
+  },
   });
 }
 ```
@@ -575,25 +619,28 @@ The handler runs once per cluster from the deletion work queue, in a transaction
 A plugin that depends on external connectivity contributes a probe to the `/ready` endpoint. `/ready` does not return 200 while a critical probe fails, which keeps orchestrators from sending traffic to a pod that is not usable.
 
 ```ts
-deps: { readiness: coreServices.readinessRegistry },
-init: async ({ readiness }) => {
-  readiness.register({
-    name: "myfeature.upstream",
-    critical: true,
-    check: async () => ({ ok: pool.isConnected(), message: pool.isConnected() ? undefined : "pool not connected" }),
-  });
-},
+// in register(env); reported as "myfeature.upstream"
+env.registerReadinessCheck({
+  name: "upstream",
+  label: "Upstream connection pool",
+  critical: true,
+  check: async ({ signal }) => ({ ok: pool.isConnected(), message: pool.isConnected() ? undefined : "pool not connected" }),
+});
 ```
 
-Keep a probe under a second; cache the last result for slow checks. See [Health and readiness probes](/checkstack/user-guide/reference/health-probes/).
+The probe's name is qualified with your plugin id and it leaves `/ready` when the plugin is uninstalled. `signal` aborts when the probe exceeds its budget (five seconds). Keep a probe under a second; cache the last result for slow checks. See [Health and readiness probes](/checkstack/user-guide/reference/health-probes/).
 
 ### Cleanup on deregistration
 
 ```ts
 register(env) {
   // Runs LIFO when the plugin is deregistered (and at shutdown, after its shutdown hooks).
-  env.registerCleanup(async () => {
-    await myQueue.cancelRecurring("my-job");
+  env.registerCleanup({
+    name: "cancel-recurring-job",
+    // `reason` is "uninstall" or "shutdown".
+    run: async ({ reason }) => {
+      await myQueue.cancelRecurring({ jobId: "my-job" });
+    },
   });
 }
 ```
@@ -607,10 +654,14 @@ A runtime plugin has two identities. The npm **package name** (`@acme/widget-bac
 Uninstall starts from the package name and tears down by the plugin id. Every instance records the id in `plugins.metadata_plugin_id` when it loads the backend part, so the originator's data deletion and every replica's teardown resolve the same id. A `common` or `frontend` package of a bundle registers nothing in-process: its row has no id, and the hooks carry no `metadataPluginId` for it. Orphan cleanup that is keyed by plugin id must read `metadataPluginId` and skip the hook when it is absent:
 
 ```ts
-onHook(coreHooks.pluginDeregistered, async ({ packageName, metadataPluginId }) => {
-  if (!metadataPluginId) return; // a package without a backend part
-  await removeOwnedBy({ pluginId: metadataPluginId });
-}, { mode: "work-queue", workerGroup: "my-orphan-cleanup" });
+onHook({
+  hook: coreHooks.pluginDeregistered,
+  listener: async ({ packageName, metadataPluginId }) => {
+    if (!metadataPluginId) return; // a package without a backend part
+    await removeOwnedBy({ pluginId: metadataPluginId });
+  },
+  options: { mode: "work-queue", workerGroup: "my-orphan-cleanup" },
+});
 ```
 
 ### Shutdown hooks
@@ -628,7 +679,7 @@ register(env) {
     await buffer.flush();
   });
   env.registerShutdownHook({ name: "flush-buffer", timeoutMs: 5000, run: stop });
-  env.registerCleanup(stop);
+  env.registerCleanup({ name: "cleanup", run: stop });
 }
 ```
 

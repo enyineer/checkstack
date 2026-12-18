@@ -15,7 +15,7 @@ import {
   type TriageIssueSource,
   type TriageTaskDraft,
   type TriageTaskSource,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import * as schema from "./schema";
 import { automationRuns, automations } from "./schema";
@@ -24,13 +24,21 @@ import { automationRuns, automations } from "./schema";
  * The triage issue kind this plugin reports.
  */
 export const AUTOMATION_TRIAGE_KIND = defineTriageIssueKind({
-  id: "automation",
+  id: "automation.automation",
   label: "Automation",
   reason: "Failed automation",
 });
 
-/** Stable triage source id. */
-export const AUTOMATION_TRIAGE_SOURCE_ID = "automation";
+/** Qualified triage source ids (issues and "My tasks"). */
+export const AUTOMATION_TRIAGE_SOURCE_ID = "automation.issues";
+export const AUTOMATION_TASK_SOURCE_ID = "automation.tasks";
+
+/** The "My tasks" kind of an automation with a failed run. */
+export const AUTOMATION_FAILED_TASK_KIND = {
+  id: "automation.failed",
+  label: "Automation failed",
+  actionLabel: "Open the failed run",
+} as const;
 
 /** A run failing within this window is a Home issue on its system. */
 export const AUTOMATION_ISSUE_WINDOW_MS = 60 * 60 * 1000;
@@ -149,7 +157,7 @@ export function createAutomationTriageSource({
     subscribe: notifier ? (listener) => notifier.subscribe(listener) : undefined,
     sourceId: AUTOMATION_TRIAGE_SOURCE_ID,
     title: "Automation runs",
-    kind: AUTOMATION_TRIAGE_KIND,
+    kinds: [AUTOMATION_TRIAGE_KIND],
     accessRule: automationAccess.read,
     resourceType: automationResourceTypes.automation,
     readAll: async () => {
@@ -198,7 +206,7 @@ export function deriveAutomationFailedTasks({
       const task: TriageTaskDraft & { automationId: string } = {
         automationId: run.automationId,
         localId: run.automationId,
-        kind: "automation_failed",
+        kind: AUTOMATION_FAILED_TASK_KIND.id,
         title: `Automation failed: ${run.automationName}`,
         detail:
           count > 1
@@ -227,8 +235,9 @@ export function createAutomationTaskSource({
   now?: () => Date;
 }): TriageTaskSource {
   return {
-    sourceId: AUTOMATION_TRIAGE_SOURCE_ID,
+    sourceId: AUTOMATION_TASK_SOURCE_ID,
     title: "Automation runs",
+    kinds: [AUTOMATION_FAILED_TASK_KIND],
     readForPrincipal: async ({ principal, systemIds }) => {
       const candidates = deriveAutomationFailedTasks({
         failedRuns: await reader.listFailedRunsSince({

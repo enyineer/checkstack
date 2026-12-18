@@ -66,20 +66,20 @@ export function createNotificationCache({
     cacheManager,
     pluginId: "notification",
     defaultTtlMs: NOTIFICATION_TTL_MS,
-    onError: (op: string, error: unknown) => {
+    onError: ({ op, error }) => {
       logger.warn(`notification cache ${op} failed: ${String(error)}`);
     },
   });
 
   return {
-    wrapUnread: (userId, loader) => scope.wrap(unreadKey(userId), loader),
+    wrapUnread: (userId, loader) => scope.wrap({ key: unreadKey(userId), loader }),
     wrapNotifications: (userId, filters, loader) =>
-      scope.wrap(notifsKey(userId, filters), loader),
+      scope.wrap({ key: notifsKey(userId, filters), loader }),
 
     invalidateForUser: async (userId) => {
       await Promise.all([
-        scope.invalidate(unreadKey(userId)),
-        scope.invalidatePrefix(notifsPrefixForUser(userId)),
+        scope.invalidate({ key: unreadKey(userId) }),
+        scope.invalidatePrefix({ prefix: notifsPrefixForUser(userId) }),
       ]);
     },
 

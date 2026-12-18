@@ -17,7 +17,17 @@ import type * as schema from "./schema";
 
 const SECRET = "super-secret-token-abc123";
 
-function fakeProviderRegistry(): IntegrationProviderRegistry {
+function fakeProviderRegistry({
+  testConnection = async () => {
+    throw new Error(`401 Unauthorized using Bearer ${SECRET} against demo`);
+  },
+}: {
+  testConnection?: (params: { config: unknown }) => Promise<{
+    ok: boolean;
+    message: string;
+    details?: string;
+  }>;
+} = {}): IntegrationProviderRegistry {
   return {
     register() {},
     getProviders: () => [],
@@ -31,11 +41,7 @@ function fakeProviderRegistry(): IntegrationProviderRegistry {
             ownerPluginId: "demo",
             label: "Demo",
             // Echoes the resolved token in its error — the leak vector.
-            testConnection: async () => {
-              throw new Error(
-                `401 Unauthorized using Bearer ${SECRET} against demo`,
-              );
-            },
+            testConnection,
           }
         : undefined,
   } as unknown as IntegrationProviderRegistry;
@@ -65,7 +71,9 @@ function fakeConnectionStore(): ConnectionStore {
   } as unknown as ConnectionStore;
 }
 
-function buildRouter() {
+function buildRouter({
+  providerRegistry = fakeProviderRegistry(),
+}: { providerRegistry?: IntegrationProviderRegistry } = {}) {
   const noopLogger = {
     debug: () => {},
     info: () => {},
@@ -74,7 +82,7 @@ function buildRouter() {
   } as unknown as Parameters<typeof createIntegrationRouter>[0]["logger"];
   return createIntegrationRouter({
     db: {} as unknown as SafeDatabase<typeof schema>,
-    providerRegistry: fakeProviderRegistry(),
+    providerRegistry,
     connectionStore: fakeConnectionStore(),
     logger: noopLogger,
   });
@@ -89,11 +97,73 @@ describe("M4 — testConnection masks provider errors that echo credentials", ()
       { context: createMockRpcContext() },
     );
 
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.message).not.toContain(SECRET);
     expect(result.message).toContain("****");
     expect(result.message).toBe(
       "401 Unauthorized using Bearer **** against demo",
     );
+  });
+});
+
+describe("test-connection results use the canonical shape", () => {
+  const context = createMockRpcContext();
+
+  it("passes a provider outcome through and measures the duration", async () => {
+    const router = buildRouter({
+      providerRegistry: fakeProviderRegistry({
+        testConnection: async ({ config }) => ({
+          ok: false,
+          message: "Rejected",
+          details: JSON.stringify(Object.keys(config as object)),
+        }),
+      }),
+    });
+    const result = await call(
+      router.testConnection,
+      { id: "conn-1" },
+      { context },
+    );
+    expect(result).toMatchObject({ ok: false, message: "Rejected" });
+    expect(result.details).toBe('["apiToken","baseUrl"]');
+    expect(typeof result.durationMs).toBe("number");
+  });
+
+  it("returns ok for a passing provider", async () => {
+    const router = buildRouter({
+      providerRegistry: fakeProviderRegistry({
+        testConnection: async () => ({ ok: true, message: "Connected" }),
+      }),
+    });
+    const result = await call(
+      router.testConnection,
+      { id: "conn-1" },
+      { context },
+    );
+    expect(result).toMatchObject({ ok: true, message: "Connected" });
+  });
+
+  it("turns a thrown error of a draft config into a masked failed result", async () => {
+    const router = buildRouter();
+    const result = await call(
+      router.testProviderConnection,
+      { providerId: "demo.provider", config: { apiToken: SECRET } },
+      { context },
+    );
+    expect(result.ok).toBe(false);
+    expect(result.message).toBe(
+      "401 Unauthorized using Bearer **** against demo",
+    );
+    expect(typeof result.durationMs).toBe("number");
+  });
+
+  it("answers an unknown provider with a failed result", async () => {
+    const router = buildRouter();
+    const result = await call(
+      router.testProviderConnection,
+      { providerId: "nope.provider", config: {} },
+      { context },
+    );
+    expect(result).toEqual({ ok: false, message: "Provider not found" });
   });
 });

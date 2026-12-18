@@ -104,16 +104,14 @@ test.describe("plugin manager", () => {
       page.getByRole("heading", { name: "Source" }),
     ).toBeVisible();
 
-    // All four source tabs are present.
-    await expect(page.getByRole("tab", { name: "NPM" })).toBeVisible();
+    // Every install source the host offers is a tab (the host's source
+    // registry, not a fixed list).
+    await expect(page.getByRole("tab", { name: "npm registry" })).toBeVisible();
     await expect(
       page.getByRole("tab", { name: "Tarball upload" }),
     ).toBeVisible();
     await expect(
       page.getByRole("tab", { name: "GitHub release" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("tab", { name: "Catalog (coming soon)" }),
     ).toBeVisible();
 
     // NPM is the default tab: its package-name field is shown.
@@ -167,25 +165,7 @@ test.describe("plugin manager", () => {
     await expect(previewButton).toBeDisabled();
 
     // All three required fields filled -> enabled.
-    await page.getByLabel("Release tag").fill("v1.2.3");
+    await page.getByRole("textbox", { name: "Tag (required)" }).fill("v1.2.3");
     await expect(previewButton).toBeEnabled();
-  });
-
-  test("catalog tab shows the coming-soon zero state", async ({ page }) => {
-    await page.goto("/settings/plugins/install", { timeout: 30_000 });
-
-    const catalogTab = page.getByRole("tab", {
-      name: "Catalog (coming soon)",
-    });
-    await expect(catalogTab).toBeVisible({ timeout: 30_000 });
-
-    // The catalog tab is intentionally inert until the backend ships: clicking
-    // it is ignored by onTabChange, so the NPM source fields stay on screen and
-    // no catalog "Coming soon" panel body is rendered.
-    await catalogTab.click();
-    await expect(page.getByLabel("Package name")).toBeVisible();
-    await expect(
-      page.getByText("The Checkstack plugin catalog is coming soon."),
-    ).not.toBeVisible();
   });
 });

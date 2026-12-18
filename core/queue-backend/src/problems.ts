@@ -1,7 +1,7 @@
 import type {
   ProblemKindHandle,
   ProblemNotifyContext,
-} from "@checkstack/problems-backend";
+} from "@checkstack/problems-backend-api";
 import {
   severityImportance,
   type ProblemEvidenceOf,

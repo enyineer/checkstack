@@ -18,8 +18,12 @@ import {
   notFound,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
-import type { IncidentLifecycleChangedPayload } from "@checkstack/incident-common";
-import { emitIncidentLifecycleChanged } from "./hooks";
+import {
+  emitHookOf,
+  announceInTransaction,
+  incidentChangedFields,
+  type IncidentChange,
+} from "./hooks";
 import type { IncidentService } from "./service";
 import {
   CatalogApi,
@@ -39,14 +43,14 @@ import type {
   BulkIncidentActionResult,
 } from "@checkstack/incident-common";
 import type { IncidentCache } from "./cache";
-import type { EntityHandle } from "@checkstack/automation-backend";
+import type { EntityHandle } from "@checkstack/automation-backend-api";
 import {
   writeIncidentEntity,
   removeIncidentEntity,
   toIncidentEntityState,
   type IncidentEntityState,
 } from "./incident-entity";
-import type { ProblemLinkHandle } from "@checkstack/problems-backend";
+import type { ProblemLinkHandle } from "@checkstack/problems-backend-api";
 import { actorOf, linkProblemsToIncident, requireLinks } from "./problems";
 import {
   resolveIncidentAudience,
@@ -60,10 +64,11 @@ export interface IncidentRouterDeps {
   service: IncidentService;
   signalService: SignalService;
   /**
-   * Distributed event bus used to emit the `incident.lifecycle.changed` hook on
-   * every lifecycle mutation (alongside the realtime `INCIDENT_UPDATED` signal),
-   * so backend consumers (e.g. SLO downtime reconciliation) react with
-   * exactly-once `work-queue` delivery. Optional so tests can omit it.
+   * Distributed event bus used to emit the `incident.incident.*` and
+   * `core.resource.*` lifecycle hooks on every write (alongside the realtime
+   * `INCIDENT_UPDATED` signal), so backend consumers (e.g. SLO downtime
+   * reconciliation) react with exactly-once `work-queue` delivery. Optional so
+   * tests can omit it.
    */
   eventBus?: EventBus;
   catalogClient: InferClient<typeof CatalogApi>;
@@ -94,20 +99,27 @@ export function createRouter({
   getIncidentEntity,
   problemLinks,
 }: IncidentRouterDeps) {
+  const emitHook = emitHookOf({ eventBus });
   /**
-   * Announce an incident lifecycle change: broadcast the realtime
-   * `INCIDENT_UPDATED` signal (frontend refetch) AND emit the distributed
-   * `incident.lifecycle.changed` hook (backend consumers, e.g. SLO downtime).
-   * Kept as one call so the signal and the hook can never drift apart. Both are
-   * best-effort: the write is already committed, so a delivery failure must
-   * never surface as a client error (the signal is inherently non-throwing; the
-   * hook emit is guarded here).
+   * Broadcast the realtime `INCIDENT_UPDATED` signal (frontend refetch) for a
+   * COMMITTED incident change. The distributed lifecycle hooks
+   * (`core.resource.*` + `incident.incident.*`) are NOT sent here: every write
+   * records them through its own transaction (`announceInTransaction`, passed
+   * to the service write), so they commit or roll back with it. A no-op
+   * `updated` (no changed field) still refreshes open pages.
    */
-  const notifyIncidentChanged = async (
-    payload: IncidentLifecycleChangedPayload,
-  ) => {
-    await signalService.broadcast(INCIDENT_UPDATED, payload);
-    await emitIncidentLifecycleChanged({ eventBus, payload });
+  const broadcastIncidentChanged = async ({ change }: { change: IncidentChange }) => {
+    const { incident } = change;
+    const action =
+      change.event === "updated"
+        ? incident.status === "resolved" && change.changedFields.includes("status")
+          ? "resolved"
+          : "updated"
+        : change.event;
+    await signalService.broadcast({
+      signal: INCIDENT_UPDATED,
+      payload: { incidentId: incident.id, systemIds: incident.systemIds, action },
+    });
   };
   /**
    * Resolve user IDs to profile names for a list of updates.
@@ -194,7 +206,15 @@ export function createRouter({
       handle: getIncidentEntity?.(),
       incidentId: id,
       apply: async () => {
-        resolved = await service.resolveIncident(id, message, userId);
+        resolved = await service.resolveIncident(id, message, userId, {
+          // A resolve always writes a resolution timeline entry.
+          inTransaction: announceInTransaction({
+            emitHook,
+            event: "updated",
+            before: existing,
+            extra: ["updates"],
+          }),
+        });
         // A race could delete the incident between probe and write; fall back
         // to the pre-write snapshot so the entity diff is a no-op.
         return toIncidentEntityState(resolved ?? existing);
@@ -206,10 +226,17 @@ export function createRouter({
       incidentId: resolved.id,
       systemIds: resolved.systemIds,
     });
-    await notifyIncidentChanged({
-      incidentId: resolved.id,
-      systemIds: resolved.systemIds,
-      action: "resolved",
+    await broadcastIncidentChanged({
+      change: {
+        event: "updated",
+        incident: resolved,
+        // A resolve always writes a resolution timeline entry.
+        changedFields: incidentChangedFields({
+          before: existing,
+          after: resolved,
+          extra: ["updates"],
+        }),
+      },
     });
     const systemNames = await resolveSystemNames(resolved.systemIds);
     await notifyAffectedSystems({
@@ -243,7 +270,9 @@ export function createRouter({
       handle: getIncidentEntity?.(),
       incidentId: id,
       apply: async () => {
-        success = await service.deleteIncident(id);
+        success = await service.deleteIncident(id, {
+          inTransaction: announceInTransaction({ emitHook, event: "deleted" }),
+        });
       },
     });
     if (!success) return "notFound";
@@ -252,11 +281,7 @@ export function createRouter({
       incidentId: id,
       systemIds: incident.systemIds,
     });
-    await notifyIncidentChanged({
-      incidentId: id,
-      systemIds: incident.systemIds,
-      action: "deleted",
-    });
+    await broadcastIncidentChanged({ change: { event: "deleted", incident } });
     // Everyone's follows and mutes of the deleted incident go with it.
     await removeIncidentFollowResource({
       notificationClient,
@@ -468,7 +493,9 @@ export function createRouter({
         handle: getIncidentEntity?.(),
         incidentId,
         apply: async () => {
-          result = await service.createIncident(serviceInput, userId, incidentId);
+          result = await service.createIncident(serviceInput, userId, incidentId, {
+            inTransaction: announceInTransaction({ emitHook, event: "created" }),
+          });
           return toIncidentEntityState(result);
         },
       });
@@ -482,10 +509,8 @@ export function createRouter({
       });
 
       // Broadcast signal for realtime updates
-      await notifyIncidentChanged({
-        incidentId: result.id,
-        systemIds: result.systemIds,
-        action: "created",
+      await broadcastIncidentChanged({
+        change: { event: "created", incident: result },
       });
 
       // Keep the follow resource's label current (follow lists show it).
@@ -537,7 +562,7 @@ export function createRouter({
       const actor = actorOf({ user: context.user });
       const incident = await service.getIncident(input.incidentId);
       if (!incident) {
-        throw notFound("Incident");
+        throw notFound({ what: "Incident" });
       }
       await links.assertReadable({ problemIds: input.problemIds, actor });
       const userId =
@@ -550,16 +575,26 @@ export function createRouter({
         actor,
         verb: "linked",
         userId,
+        // Linking problems posts an internal timeline entry: an update of the
+        // incident, recorded in that write's transaction.
+        inTransaction: announceInTransaction({
+          emitHook,
+          event: "updated",
+          extra: ["updates"],
+        }),
       });
       if (linked > 0) {
         await cache.invalidateForMutation({
           incidentId: incident.id,
           systemIds: incident.systemIds,
         });
-        await signalService.broadcast(INCIDENT_UPDATED, {
-          incidentId: incident.id,
-          systemIds: incident.systemIds,
-          action: "updated",
+        await broadcastIncidentChanged({
+          change: {
+            event: "updated",
+            incident,
+            // Linking problems posts an internal timeline entry.
+            changedFields: ["updates"],
+          },
         });
       }
       return { linked };
@@ -582,7 +617,7 @@ export function createRouter({
       // NOT_FOUND without driving an entity write.
       const exists = await service.getIncident(input.id);
       if (!exists) {
-        throw notFound("Incident");
+        throw notFound({ what: "Incident" });
       }
 
       // Newly ATTACHED systems need the same MANAGE the create.parent gate
@@ -612,9 +647,15 @@ export function createRouter({
         handle: getIncidentEntity?.(),
         incidentId: input.id,
         apply: async () => {
-          const updated = await service.updateIncident(input);
+          const updated = await service.updateIncident(input, {
+            inTransaction: announceInTransaction({
+              emitHook,
+              event: "updated",
+              before: exists,
+            }),
+          });
           if (!updated) {
-            throw notFound("Incident");
+            throw notFound({ what: "Incident" });
           }
           result = updated;
           return toIncidentEntityState(result);
@@ -627,10 +668,12 @@ export function createRouter({
       });
 
       // Broadcast signal for realtime updates
-      await notifyIncidentChanged({
-        incidentId: result.id,
-        systemIds: result.systemIds,
-        action: "updated",
+      await broadcastIncidentChanged({
+        change: {
+          event: "updated",
+          incident: result,
+          changedFields: incidentChangedFields({ before: exists, after: result }),
+        },
       });
 
       if (result.title !== exists.title) {
@@ -663,10 +706,8 @@ export function createRouter({
       const userId =
         context.user && "id" in context.user ? context.user.id : undefined;
 
-      // Get previous status before update for reopening detection
-      const previousIncident = input.statusChange
-        ? await service.getIncident(input.incidentId)
-        : undefined;
+      // The incident as it was: reopening detection and the lifecycle diff.
+      const previousIncident = await service.getIncident(input.incidentId);
       const previousStatus = previousIncident?.status;
 
       // Drive the update through the reactive `incident` entity (§10.1).
@@ -682,12 +723,19 @@ export function createRouter({
         handle: getIncidentEntity?.(),
         incidentId: input.incidentId,
         apply: async () => {
-          result = await service.addUpdate(input, userId);
+          result = await service.addUpdate(input, userId, {
+            inTransaction: announceInTransaction({
+              emitHook,
+              event: "updated",
+              before: previousIncident,
+              extra: ["updates"],
+            }),
+          });
           incident = await service.getIncident(input.incidentId);
           // The incident must exist (the update FK-references it); guard for
           // the type and to fail loudly if it vanished mid-write.
           if (!incident) {
-            throw notFound("Incident");
+            throw notFound({ what: "Incident" });
           }
           return toIncidentEntityState(incident);
         },
@@ -699,10 +747,18 @@ export function createRouter({
           systemIds: incident.systemIds,
         });
 
-        await notifyIncidentChanged({
-          incidentId: input.incidentId,
-          systemIds: incident.systemIds,
-          action: "updated",
+        await broadcastIncidentChanged({
+          change: {
+            event: "updated",
+            incident,
+            changedFields: previousIncident
+              ? incidentChangedFields({
+                  before: previousIncident,
+                  after: incident,
+                  extra: ["updates"],
+                })
+              : ["updates"],
+          },
         });
 
         // Notify followers on every update EXCEPT an internal-only operator
@@ -757,7 +813,7 @@ export function createRouter({
         const existing = await service.getIncident(input.incidentId);
         const target = existing?.updates.find((u) => u.id === input.id);
         if (!target) {
-          throw notFound("Update");
+          throw notFound({ what: "Update" });
         }
         const userId =
           context.user && "id" in context.user ? context.user.id : undefined;
@@ -779,35 +835,47 @@ export function createRouter({
       // layer), so `apply` re-reads and returns the post-write reactive state
       // and the deriver fires the right change event. Editing an update never
       // re-notifies followers (only status transitions via addUpdate do).
+      const before = await service.getIncident(input.incidentId);
       let updateResult: IncidentUpdate | undefined;
       let incident: Awaited<ReturnType<typeof service.getIncident>>;
       await writeIncidentEntity({
         handle: getIncidentEntity?.(),
         incidentId: input.incidentId,
         apply: async () => {
-          updateResult = await service.editUpdate(input);
+          updateResult = await service.editUpdate(input, {
+            inTransaction: announceInTransaction({
+              emitHook,
+              event: "updated",
+              before,
+              extra: ["updates"],
+            }),
+          });
           if (!updateResult) {
-            throw notFound("Update");
+            throw notFound({ what: "Update" });
           }
           incident = await service.getIncident(input.incidentId);
           if (!incident) {
-            throw notFound("Incident");
+            throw notFound({ what: "Incident" });
           }
           return toIncidentEntityState(incident);
         },
       });
       if (!updateResult || !incident) {
-        throw notFound("Update");
+        throw notFound({ what: "Update" });
       }
 
       await cache.invalidateForMutation({
         incidentId: input.incidentId,
         systemIds: incident.systemIds,
       });
-      await notifyIncidentChanged({
-        incidentId: input.incidentId,
-        systemIds: incident.systemIds,
-        action: "updated",
+      await broadcastIncidentChanged({
+        change: {
+          event: "updated",
+          incident,
+          changedFields: before
+            ? incidentChangedFields({ before, after: incident, extra: ["updates"] })
+            : ["updates"],
+        },
       });
       return updateResult;
     }),
@@ -830,10 +898,17 @@ export function createRouter({
         handle: getIncidentEntity?.(),
         incidentId: input.incidentId,
         apply: async () => {
-          await service.deleteUpdate(input.id, input.incidentId);
+          await service.deleteUpdate(input.id, input.incidentId, {
+            inTransaction: announceInTransaction({
+              emitHook,
+              event: "updated",
+              before,
+              extra: ["updates"],
+            }),
+          });
           incident = await service.getIncident(input.incidentId);
           if (!incident) {
-            throw notFound("Incident");
+            throw notFound({ what: "Incident" });
           }
           return toIncidentEntityState(incident);
         },
@@ -843,10 +918,16 @@ export function createRouter({
           incidentId: input.incidentId,
           systemIds: incident.systemIds,
         });
-        await notifyIncidentChanged({
-          incidentId: input.incidentId,
-          systemIds: incident.systemIds,
-          action: "updated",
+        await broadcastIncidentChanged({
+          change: {
+            event: "updated",
+            incident,
+            changedFields: incidentChangedFields({
+              before,
+              after: incident,
+              extra: ["updates"],
+            }),
+          },
         });
       }
       return { success: true };
@@ -864,7 +945,7 @@ export function createRouter({
         userId,
       });
       if (outcome.status !== "resolved" || !outcome.incident) {
-        throw notFound("Incident");
+        throw notFound({ what: "Incident" });
       }
       return outcome.incident;
     }),
@@ -951,9 +1032,15 @@ export function createRouter({
       // Verify incident exists so the FK violation surfaces as NOT_FOUND.
       const incident = await service.getIncident(input.incidentId);
       if (!incident) {
-        throw notFound("Incident");
+        throw notFound({ what: "Incident" });
       }
-      const link = await service.addLink(input);
+      const link = await service.addLink(input, {
+        inTransaction: announceInTransaction({
+          emitHook,
+          event: "updated",
+          extra: ["links"],
+        }),
+      });
       await cache.invalidateForMutation({
         incidentId: incident.id,
         systemIds: incident.systemIds,
@@ -962,9 +1049,15 @@ export function createRouter({
     }),
 
     updateLink: os.updateLink.handler(async ({ input }) => {
-      const link = await service.updateLink(input);
+      const link = await service.updateLink(input, {
+        inTransaction: announceInTransaction({
+          emitHook,
+          event: "updated",
+          extra: ["links"],
+        }),
+      });
       if (!link) {
-        throw notFound("Link");
+        throw notFound({ what: "Link" });
       }
       const incident = await service.getIncident(input.incidentId);
       if (incident) {
@@ -977,7 +1070,13 @@ export function createRouter({
     }),
 
     removeLink: os.removeLink.handler(async ({ input }) => {
-      const incidentId = await service.removeLink(input.id, input.incidentId);
+      const incidentId = await service.removeLink(input.id, input.incidentId, {
+        inTransaction: announceInTransaction({
+          emitHook,
+          event: "updated",
+          extra: ["links"],
+        }),
+      });
       if (!incidentId) {
         return { success: false };
       }

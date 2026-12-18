@@ -19,29 +19,21 @@
  * Templates inside `config.script` are expanded by the dispatch engine
  * before `execute` runs.
  */
-import { defineAction, defineArtifactType } from "@checkstack/automation-backend";
+import { defaultEsmScriptRunner, defaultShellScriptRunner, surfaceRunDowngrades, type EffectiveSandbox, type EsmScriptRunner, type ShellScriptRunner } from "@checkstack/backend-api/sandbox";
+import { defineAction, defineArtifactType } from "@checkstack/automation-backend-api";
 import { z } from "zod";
 import {
   configNumber,
   configString,
   coreServices,
-  defaultEsmScriptRunner,
-  defaultShellScriptRunner,
   requestTimeoutMs,
-  surfaceRunDowngrades,
   Versioned,
   withConfigMeta,
-  type EffectiveSandbox,
   migrationChain,
-  type EsmScriptRunner,
   type Logger,
   type ServiceRef,
-  type ShellScriptRunner,
 } from "@checkstack/backend-api";
-import type {
-  ActionRunScope,
-  DefinedActionOf,
-} from "@checkstack/automation-backend";
+import type { ActionRunScope, DefinedActionOf } from "@checkstack/automation-backend-api";
 import type { ResolutionRootStatus } from "@checkstack/script-packages-backend";
 import { extractErrorMessage, SYSTEM_ACTOR } from "@checkstack/common";
 import { secretEnvMappingSchema } from "@checkstack/secrets-common";
@@ -120,17 +112,19 @@ export const shellRunConfigSchema = z.object({
     .max(1_000_000)
     .describe("Bash script to execute"),
   env: withConfigMeta(
-    z
-      .record(z.string().max(128), configString({}).max(65_536))
-      .refine((value) => Object.keys(value).length <= 200, {
-        message: "At most 200 environment variables are allowed",
-      }),
     {
-      "x-help": {
-        summary: "Extra variables the script can read, as a JSON object of names and values.",
-        details:
-          "Unlike the script itself, values here DO accept {{ }} templates, which makes this the place to hand a computed value to the script. Use the secret mapping below for passwords and tokens, never this field.",
-        example: '{ "TARGET_HOST": "{{ trigger.payload.systemName }}.internal" }',
+      schema: z
+        .record(z.string().max(128), configString({}).max(65_536))
+        .refine((value) => Object.keys(value).length <= 200, {
+          message: "At most 200 environment variables are allowed",
+        }),
+      meta: {
+        "x-help": {
+          summary: "Extra variables the script can read, as a JSON object of names and values.",
+          details:
+            "Unlike the script itself, values here DO accept {{ }} templates, which makes this the place to hand a computed value to the script. Use the secret mapping below for passwords and tokens, never this field.",
+          example: '{ "TARGET_HOST": "{{ trigger.payload.systemName }}.internal" }',
+        },
       },
     },
   )
@@ -138,13 +132,16 @@ export const shellRunConfigSchema = z.object({
     .describe(
       "Extra environment variables — keys must be uppercase shell-safe identifiers.",
     ),
-  secretEnv: withConfigMeta(secretEnvMappingSchema, {
-    "x-secret-env": true,
-    "x-help": {
-      summary: "Gives the script only the secrets it needs, as environment variables.",
-      details:
-        "Choose a variable name and a secret from Settings. The value exists for this run only and is replaced by **** if the script prints it.",
-      example: "API_TOKEN -> deploy_token, read as $API_TOKEN",
+  secretEnv: withConfigMeta({
+    schema: secretEnvMappingSchema,
+    meta: {
+      "x-secret-env": true,
+      "x-help": {
+        summary: "Gives the script only the secrets it needs, as environment variables.",
+        details:
+          "Choose a variable name and a secret from Settings. The value exists for this run only and is replaced by **** if the script prints it.",
+        example: "API_TOKEN -> deploy_token, read as $API_TOKEN",
+      },
     },
   })
     .optional()
@@ -379,23 +376,29 @@ export const scriptRunConfigSchema = z.object({
     .describe(
     "TypeScript/JavaScript module to execute. Default-export an async function that receives `context` and returns a JSON-serialisable value (e.g. `{ id }`). The Monaco editor for this field consumes `generateAutomationContextTypes` from `@checkstack/automation-frontend` so `context.trigger.payload` is typed as a discriminated union over the automation's subscribed triggers.",
   ),
-  secretEnv: withConfigMeta(secretEnvMappingSchema, {
-    "x-secret-env": true,
-    "x-help": {
-      summary: "Gives the script only the secrets it needs, as environment variables.",
-      details:
-        "Choose a variable name and a secret from Settings. The value exists for this run only and is replaced by **** if it appears in the output or the return value.",
-      example: "API_TOKEN -> deploy_token, read as process.env.API_TOKEN",
+  secretEnv: withConfigMeta({
+    schema: secretEnvMappingSchema,
+    meta: {
+      "x-secret-env": true,
+      "x-help": {
+        summary: "Gives the script only the secrets it needs, as environment variables.",
+        details:
+          "Choose a variable name and a secret from Settings. The value exists for this run only and is replaced by **** if it appears in the output or the return value.",
+        example: "API_TOKEN -> deploy_token, read as process.env.API_TOKEN",
+      },
     },
   })
     .optional()
     .describe(
       "Map environment variables to secrets. Pick a secret by name; its value is injected as `process.env.<ENV_NAME>` for this run only. Secret values are masked out of the captured output and the return value.",
     ),
-  timeout: withConfigMeta(requestTimeoutMs(), {
-    "x-help": {
-      summary: "How long the script may run, in milliseconds, before it is stopped and the step fails.",
-      example: "15000",
+  timeout: withConfigMeta({
+    schema: requestTimeoutMs(),
+    meta: {
+      "x-help": {
+        summary: "How long the script may run, in milliseconds, before it is stopped and the step fails.",
+        example: "15000",
+      },
     },
   }).describe("Maximum execution time in milliseconds"),
 });

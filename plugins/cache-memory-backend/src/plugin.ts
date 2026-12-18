@@ -1,5 +1,9 @@
-import type { CachePlugin, CacheProvider } from "@checkstack/cache-api";
-import type { Logger } from "@checkstack/backend-api";
+import type {
+  CacheCapabilities,
+  CachePlugin,
+  CacheProvider,
+  CreateProviderArgs,
+} from "@checkstack/cache-api";
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
 import { field } from "@checkstack/common";
@@ -28,13 +32,25 @@ const configSchema = z.object({
 export type InMemoryCacheConfig = z.infer<typeof configSchema>;
 
 export class InMemoryCachePlugin implements CachePlugin<InMemoryCacheConfig> {
+  // The persisted active-backend id: never rename.
   id = "memory";
   label = "In-memory cache";
   description =
     "Simple in-memory cache for development and single-instance deployments";
+  icon = "MemoryStick" as const;
+  /** The backend the platform starts with before anything is configured. */
+  isDefault = true;
+  capabilities: CacheCapabilities = {
+    distributed: false,
+    persistent: false,
+    stats: true,
+    listEntries: true,
+  };
   config = new Versioned({ version: 1, schema: configSchema });
 
-  createProvider(config: InMemoryCacheConfig, _logger: Logger): CacheProvider {
+  createProvider({
+    config,
+  }: CreateProviderArgs<InMemoryCacheConfig>): CacheProvider {
     return new InMemoryCache(config);
   }
 }

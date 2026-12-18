@@ -117,6 +117,42 @@ export type SystemStatusPageComponent = z.infer<
 >;
 
 /**
+ * One generic row of a contributed {@link SystemSituationSection}: a labelled
+ * item with an optional status and link, rendered by the hub without the
+ * catalog knowing the contributing domain.
+ */
+export const SystemSituationSectionItemSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  detail: z.string().nullable().optional(),
+  status: SystemDisplayStatusSchema.nullable().optional(),
+  since: z.date().nullable().optional(),
+  href: z.string().nullable().optional(),
+});
+export type SystemSituationSectionItem = z.infer<
+  typeof SystemSituationSectionItemSchema
+>;
+
+/**
+ * A section a domain plugin contributes to the system's situation WITHOUT a
+ * catalog change (the open counterpart of the fixed `failing` / `response` /
+ * `reach` parts). `id` is the contributor's qualified section id.
+ */
+export const SystemSituationSectionSchema = z.object({
+  /** Qualified section id, `<pluginId>.<section>`. */
+  id: z.string(),
+  /** Contributing source id (appears in `coverage`). */
+  sourceId: z.string(),
+  title: z.string(),
+  items: z.array(SystemSituationSectionItemSchema),
+  /** Items the caller may not read: counted, never named. */
+  hiddenCount: z.number().int().min(0).optional(),
+});
+export type SystemSituationSection = z.infer<
+  typeof SystemSituationSectionSchema
+>;
+
+/**
  * Which sources answered. `checkedSources` were read; `inaccessibleSources`
  * were skipped because the caller may not read them (NOT "nothing found");
  * `failedSources` errored or timed out. Never claim an all-clear from a
@@ -159,6 +195,8 @@ export const SystemSituationSchema = z.object({
     hiddenDownstreamCount: z.number().int().min(0),
     statusPageComponents: z.array(SystemStatusPageComponentSchema),
   }),
+  /** Open sections contributed by domain plugins, in source order. */
+  sections: z.array(SystemSituationSectionSchema).default([]),
   coverage: SystemHubCoverageSchema,
 });
 export type SystemSituation = z.infer<typeof SystemSituationSchema>;

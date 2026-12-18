@@ -15,7 +15,7 @@ import {
   implementContract,
   notFound,
 } from "@checkstack/backend-api";
-import type { EntityHandle } from "@checkstack/automation-backend";
+import type { EntityHandle } from "@checkstack/automation-backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import type { MaintenanceService } from "./service";
 import {
@@ -181,10 +181,13 @@ export function createRouter({
       maintenanceId: closed.id,
       systemIds: closed.systemIds,
     });
-    await signalService.broadcast(MAINTENANCE_UPDATED, {
-      maintenanceId: closed.id,
-      systemIds: closed.systemIds,
-      action: "closed",
+    await signalService.broadcast({
+      signal: MAINTENANCE_UPDATED,
+      payload: {
+        maintenanceId: closed.id,
+        systemIds: closed.systemIds,
+        action: "closed",
+      },
     });
     const systemNames = await resolveSystemNames(closed.systemIds);
     await notifyAffectedSystems({
@@ -234,10 +237,13 @@ export function createRouter({
       maintenanceId: id,
       systemIds: maintenance.systemIds,
     });
-    await signalService.broadcast(MAINTENANCE_UPDATED, {
-      maintenanceId: id,
-      systemIds: maintenance.systemIds,
-      action: "closed", // "closed" doubles for delete (historical behaviour).
+    await signalService.broadcast({
+      signal: MAINTENANCE_UPDATED,
+      payload: {
+        maintenanceId: id,
+        systemIds: maintenance.systemIds,
+        action: "closed", // "closed" doubles for delete (historical behaviour).
+      },
     });
     // Everyone's follows and mutes of the deleted maintenance go with it.
     await removeMaintenanceFollowResource({
@@ -431,10 +437,13 @@ export function createRouter({
         });
 
         // Broadcast signal for realtime updates
-        await signalService.broadcast(MAINTENANCE_UPDATED, {
-          maintenanceId: result.id,
-          systemIds: result.systemIds,
-          action: "created",
+        await signalService.broadcast({
+          signal: MAINTENANCE_UPDATED,
+          payload: {
+            maintenanceId: result.id,
+            systemIds: result.systemIds,
+            action: "created",
+          },
         });
 
         // Keep the follow resource's label current (follow lists show it).
@@ -471,7 +480,7 @@ export function createRouter({
         // NOT_FOUND without driving an entity write.
         const exists = await service.getMaintenance(input.id);
         if (!exists) {
-          throw notFound("Maintenance");
+          throw notFound({ what: "Maintenance" });
         }
 
         // Newly ATTACHED systems need the same MANAGE the create.parent gate
@@ -506,7 +515,7 @@ export function createRouter({
           apply: async () => {
             const updated = await service.updateMaintenance(input);
             if (!updated) {
-              throw notFound("Maintenance");
+              throw notFound({ what: "Maintenance" });
             }
             result = updated;
             return toMaintenanceEntityState(result);
@@ -519,10 +528,13 @@ export function createRouter({
         });
 
         // Broadcast signal for realtime updates
-        await signalService.broadcast(MAINTENANCE_UPDATED, {
-          maintenanceId: result.id,
-          systemIds: result.systemIds,
-          action: "updated",
+        await signalService.broadcast({
+          signal: MAINTENANCE_UPDATED,
+          payload: {
+            maintenanceId: result.id,
+            systemIds: result.systemIds,
+            action: "updated",
+          },
         });
 
         if (result.title !== exists.title) {
@@ -565,7 +577,7 @@ export function createRouter({
           // The maintenance must exist (the update FK-references it); guard for
           // the type and to fail loudly if it vanished mid-write.
           if (!maintenance) {
-            throw notFound("Maintenance");
+            throw notFound({ what: "Maintenance" });
           }
           return toMaintenanceEntityState(maintenance);
         },
@@ -581,10 +593,13 @@ export function createRouter({
         const action =
           input.statusChange === "completed" ? "closed" : "updated";
 
-        await signalService.broadcast(MAINTENANCE_UPDATED, {
-          maintenanceId: input.maintenanceId,
-          systemIds: maintenance.systemIds,
-          action,
+        await signalService.broadcast({
+          signal: MAINTENANCE_UPDATED,
+          payload: {
+            maintenanceId: input.maintenanceId,
+            systemIds: maintenance.systemIds,
+            action,
+          },
         });
 
         // Notify followers on every update EXCEPT an internal-only operator
@@ -643,7 +658,7 @@ export function createRouter({
         const existing = await service.getMaintenance(input.maintenanceId);
         const target = existing?.updates.find((u) => u.id === input.id);
         if (!target) {
-          throw notFound("Update");
+          throw notFound({ what: "Update" });
         }
         const userId =
           context.user && "id" in context.user ? context.user.id : undefined;
@@ -673,27 +688,30 @@ export function createRouter({
         apply: async () => {
           updateResult = await service.editUpdate(input);
           if (!updateResult) {
-            throw notFound("Update");
+            throw notFound({ what: "Update" });
           }
           maintenance = await service.getMaintenance(input.maintenanceId);
           if (!maintenance) {
-            throw notFound("Maintenance");
+            throw notFound({ what: "Maintenance" });
           }
           return toMaintenanceEntityState(maintenance);
         },
       });
       if (!updateResult || !maintenance) {
-        throw notFound("Update");
+        throw notFound({ what: "Update" });
       }
 
       await cache.invalidateForMutation({
         maintenanceId: input.maintenanceId,
         systemIds: maintenance.systemIds,
       });
-      await signalService.broadcast(MAINTENANCE_UPDATED, {
-        maintenanceId: input.maintenanceId,
-        systemIds: maintenance.systemIds,
-        action: "updated",
+      await signalService.broadcast({
+        signal: MAINTENANCE_UPDATED,
+        payload: {
+          maintenanceId: input.maintenanceId,
+          systemIds: maintenance.systemIds,
+          action: "updated",
+        },
       });
       return updateResult;
     }),
@@ -720,7 +738,7 @@ export function createRouter({
           await service.deleteUpdate(input.id, input.maintenanceId);
           maintenance = await service.getMaintenance(input.maintenanceId);
           if (!maintenance) {
-            throw notFound("Maintenance");
+            throw notFound({ what: "Maintenance" });
           }
           return toMaintenanceEntityState(maintenance);
         },
@@ -730,10 +748,13 @@ export function createRouter({
           maintenanceId: input.maintenanceId,
           systemIds: maintenance.systemIds,
         });
-        await signalService.broadcast(MAINTENANCE_UPDATED, {
-          maintenanceId: input.maintenanceId,
-          systemIds: maintenance.systemIds,
-          action: "updated",
+        await signalService.broadcast({
+          signal: MAINTENANCE_UPDATED,
+          payload: {
+            maintenanceId: input.maintenanceId,
+            systemIds: maintenance.systemIds,
+            action: "updated",
+          },
         });
       }
       return { success: true };
@@ -753,7 +774,7 @@ export function createRouter({
           actor: resolveActor(context.user),
         });
         if (outcome.status !== "completed" || !outcome.maintenance) {
-          throw notFound("Maintenance");
+          throw notFound({ what: "Maintenance" });
         }
         return outcome.maintenance;
       },
@@ -851,7 +872,7 @@ export function createRouter({
     addLink: os.addLink.handler(async ({ input }) => {
       const maintenance = await service.getMaintenance(input.maintenanceId);
       if (!maintenance) {
-        throw notFound("Maintenance");
+        throw notFound({ what: "Maintenance" });
       }
       const link = await service.addLink(input);
       await cache.invalidateForMutation({
@@ -864,7 +885,7 @@ export function createRouter({
     updateLink: os.updateLink.handler(async ({ input }) => {
       const link = await service.updateLink(input);
       if (!link) {
-        throw notFound("Link");
+        throw notFound({ what: "Link" });
       }
       const maintenance = await service.getMaintenance(input.maintenanceId);
       if (maintenance) {

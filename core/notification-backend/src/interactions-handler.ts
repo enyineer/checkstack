@@ -1,13 +1,7 @@
+import { createWebhookFetch, postJson, type NotificationInteractionHttpResponse, type NotificationInteractionOutcome, type NotificationStrategyRegistry, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { CHAT_LINK_CLICKER_PARAM } from "@checkstack/notification-common";
 import { ORPCError } from "@orpc/server";
-import type {
-  Logger,
-  NotificationInteractionHttpResponse,
-  NotificationInteractionOutcome,
-  NotificationStrategyRegistry,
-  RpcClient,
-  VerificationService,
-} from "@checkstack/backend-api";
+import type { Logger, RpcClient, VerificationService } from "@checkstack/backend-api";
 import {
   extractErrorMessage,
   resolveRoute,
@@ -15,12 +9,11 @@ import {
 } from "@checkstack/common";
 import { notificationRoutes } from "@checkstack/notification-common";
 import type { AcknowledgeActionRegistry } from "./acknowledge-actions";
-import { createWebhookFetch, validateWebhookUrl } from "./egress";
 import { REPLAY_TTL_MS, type InteractionStore } from "./interaction-stores";
 import { startChatLink, startClickerChatLink } from "./chat-link";
 import { teamChannelIdOfRecipient } from "./team-channels";
-import { postJson } from "./post-json";
 import type { StrategyService } from "./strategy-service";
+import { readAckParams } from "./ack-params";
 
 /** Query parameter the Notifications settings page reads to confirm a link. */
 export const LINK_CHANNEL_QUERY_PARAM = "linkChannel";
@@ -39,7 +32,7 @@ export interface InteractionsHandlerDeps {
   interactions: InteractionStore;
   acknowledgeActions: AcknowledgeActionRegistry;
   /** Builds an RPC client that acts AS the given (already verified) user. */
-  rpcClientAsUser: (userId: string) => Promise<RpcClient>;
+  rpcClientAsUser: (args: { userId: string }) => Promise<RpcClient>;
   /** Issues the chat-link code an unlinked click replies with. */
   verification: VerificationService;
   /** Name and email of a Checkstack user (the button's recipient). */
@@ -171,7 +164,7 @@ export function createInteractionsHandler(
       index === -1 ? undefined : decodeURIComponent(segments[index + 1] ?? "");
     if (!qualifiedId) return reject(404, "Not found");
 
-    const strategy = strategyRegistry.getStrategy(qualifiedId);
+    const strategy = strategyRegistry.getStrategy({ qualifiedId: qualifiedId });
     const handler = strategy?.interactions;
     if (!strategy || !handler) return reject(404, "Not found");
 
@@ -327,8 +320,10 @@ export function createInteractionsHandler(
       }
 
       const action = acknowledgeActions.get(handle.actionId);
-      const params = action?.paramsSchema.safeParse(handle.params);
-      if (!action || !params?.success) {
+      const params = action
+        ? await readAckParams({ action, stored: handle })
+        : undefined;
+      if (!action || !params?.ok) {
         return finish({
           status: "failed",
           message: "This action is no longer available.",
@@ -337,12 +332,12 @@ export function createInteractionsHandler(
 
       try {
         const result = await action.execute({
-          params: params.data,
+          params: params.params,
           userId: identity.userId,
-          rpcClient: await rpcClientAsUser(identity.userId),
+          rpcClient: await rpcClientAsUser({ userId: identity.userId }),
           logger,
         });
-        return finish(result);
+        return finish({ status: result.status, message: resolveText(result.message) });
       } catch (error) {
         const outcome = outcomeFromError({ error });
         if (outcome.status === "failed") {

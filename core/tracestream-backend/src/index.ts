@@ -1,15 +1,16 @@
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
 import {
   dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend-api";
 import {
-  catalogHooks,
   CATALOG_SYSTEM_ENTITY_KIND,
 } from "@checkstack/catalog-backend-api";
-import { entityExtensionPoint } from "@checkstack/automation-backend";
-import { catalogSystemResource } from "@checkstack/catalog-common";
-import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+import { entityExtensionPoint } from "@checkstack/automation-backend-api";
+import {
+  catalogSystemResource,
+} from "@checkstack/catalog-common";
 import { NotificationApi } from "@checkstack/notification-common";
-import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import {
   buildTraceSpikeDispatch,
   linkedSystemIds,
@@ -19,12 +20,19 @@ import {
 } from "./problems";
 import { clearDeletedEnvironment } from "./environment-cleanup";
 import {
+  createResourceDeletedListener,
+  createSystemDeletedHandler,
+} from "./resource-deleted-listener";
+import {
+  coreHooks,
   createBackendPlugin,
   coreServices,
   type SafeDatabase,
+} from "@checkstack/backend-api";
+import {
   healthCheckStrategyExtensionPoint,
   healthCheckCollectorExtensionPoint,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   tracestreamResource,
   tracestreamCapabilities,
@@ -36,20 +44,20 @@ import {
   tracestreamAlertType,
 } from "@checkstack/tracestream-common";
 import { tracesSnapshotReader } from "./dashboard-snapshot-readers";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import {
   telemetrySinkExtensionPoint,
   telemetrySourceExtensionPoint,
   telemetryPushTokenVerifierRef,
   telemetrySourceLifecycleRef,
-} from "@checkstack/telemetry-backend";
-import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
+} from "@checkstack/telemetry-backend-api";
+import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend-api";
 import * as schema from "./schema";
 import {
   createTriageChangeNotifier,
   triageIssuesExtensionPoint,
   withTriageNotify,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 import { createTracestreamTriageSource } from "./triage-source";
 import { createStorage } from "./storage";
 import { createImportantEventRecorder } from "./events/recorder";
@@ -59,8 +67,8 @@ import { registerIngest } from "./ingest/setup";
 import { tracestreamPushSourceType } from "./ingest/push-source-type";
 import { registerApi } from "./api/setup";
 import { createTracestreamTelemetrySink } from "./telemetry-sink";
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
-import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
 import { buildTracestreamGuidance } from "./ai-guidance";
 import { tracestreamTourContribution } from "@checkstack/tracestream-common";
 
@@ -83,7 +91,8 @@ export default createBackendPlugin({
     // Configuration kind: a role on ANY linked system reads it; changing it (and
     // its links) needs the Editor role on EVERY linked system; a stream linked
     // only to private systems is hidden from global readers without a team role.
-    const streamRegistration = env.registerResource(tracestreamResource, {
+    const streamRegistration = env.registerResource({
+      resource: tracestreamResource,
       inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(tracestreamCapabilities));
@@ -131,6 +140,7 @@ export default createBackendPlugin({
         // ratios, latency, top operations): no trace id or span attribute reaches
         // a wall screen.
         env.getExtensionPoint(dashboardBlockExtensionPoint).register({
+          kind: "dataSource",
           ...tracesDataSourceSpec,
           snapshot: tracesSnapshotReader,
         });
@@ -170,8 +180,8 @@ export default createBackendPlugin({
         // messages go to followers of the systems the stream is linked to.
         // Registered in init (contributions are not allowed from register()).
         const spikeProblems = env
-          .getExtensionPoint(problemsExtensionPoint)
-          .register(traceErrorSpikeProblem, {
+          .getExtensionPoint(problemKindExtensionPoint)
+          .register({ kind: traceErrorSpikeProblem,
             notify: async (context) => {
               const dispatch = buildTraceSpikeDispatch({
                 context,
@@ -241,7 +251,7 @@ export default createBackendPlugin({
           name: "flush-trace-ingest",
           run: () => ingest.stop(),
         });
-        env.registerCleanup(ingest.stop);
+        env.registerCleanup({ name: "flush-trace-ingest", run: ingest.stop });
 
         // Contribute the "tracestream" satellite telemetry handler so spans a
         // satellite forwards over the WS channel reach the same auth + pipeline
@@ -298,23 +308,23 @@ export default createBackendPlugin({
         return { removeSystemLinks };
       },
 
-      afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
+      afterPluginsReady: async ({ database, logger, onHook, emitHook, initResult }) => {
         const { removeSystemLinks } = initResult;
         const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
 
         const db = database as SafeDatabase<typeof schema>;
+        const onSystemDeleted = createSystemDeletedHandler({
+          removeSystemLinks: ({ systemId }) =>
+            removeSystemLinks({ systemId, emitHook }),
+          logger,
+        });
         // A deleted system takes its stream links with it. Work-queue delivery:
         // exactly one pod cleans per event.
         onEntityChanged({
           kind: CATALOG_SYSTEM_ENTITY_KIND,
           handler: async (change) => {
             if (change.next !== null) return; // tombstones only
-            const removed = await removeSystemLinks({ systemId: change.id });
-            if (removed) {
-              logger.debug(
-                `tracestream: removed ${removed} stream link(s) of deleted system ${change.id}`,
-              );
-            }
+            await onSystemDeleted({ systemId: change.id });
           },
           delivery: {
             mode: "work-queue",
@@ -323,18 +333,18 @@ export default createBackendPlugin({
         });
         // A deleted catalog environment must not linger on streams as a
         // dangling id. Work-queue mode: exactly one pod clears per event.
-        onHook(
-          catalogHooks.environmentDeleted,
-          async ({ environmentId }) => {
-            const cleared = await clearDeletedEnvironment({ db, environmentId });
-            if (cleared > 0) {
-              logger.info(
-                `tracestream: cleared deleted environment ${environmentId} from ${cleared} stream(s)`,
-              );
-            }
+        onHook({
+          hook: coreHooks.resourceDeleted,
+          listener: createResourceDeletedListener({
+            clearEnvironment: ({ environmentId }) =>
+              clearDeletedEnvironment({ db, environmentId, emitHook }),
+            logger,
+          }),
+          options: {
+            mode: "work-queue",
+            workerGroup: "tracestream-environment-cleanup",
           },
-          { mode: "work-queue", workerGroup: "tracestream-environment-cleanup" },
-        );
+        });
       },
     });
   },

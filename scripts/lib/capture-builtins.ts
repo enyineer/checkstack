@@ -1,7 +1,7 @@
 import { createWidgetTypeRegistry } from "../../core/status-page-backend/src/widget-registry";
 import { registerContentWidgets } from "../../core/status-page-backend/src/content-widgets";
 import { registerBuiltinTriggers } from "../../core/automation-backend/src/builtin-triggers";
-import type { DefinedTrigger } from "../../core/automation-backend/src/action-types";
+import type { DefinedTrigger } from "../../core/automation-backend-api/src/action-types";
 import { definePluginMetadata } from "../../core/common/src/index.ts";
 import {
   logAction,

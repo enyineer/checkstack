@@ -18,6 +18,7 @@ import {
 } from "../Table";
 import { compareSortValues, toSortValue } from "./helpers";
 import { tableMinWidth } from "./table-min-width";
+import { isOwnControl } from "../ownControl";
 import { DataTableFilterBar } from "./DataTableFilterBar";
 import {
   EMPTY_TABLE_FILTERS,
@@ -219,7 +220,16 @@ export function DataTable<TData>({
         key={row.id}
         data-state={selected ? "selected" : undefined}
         className={cn(onRowClick && "cursor-pointer", rowClassName)}
-        onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+        onClick={
+          onRowClick
+            ? (event) => {
+                // A click on a control inside the row (a link, a button, a
+                // checkbox) keeps its own meaning; the row opens only from
+                // its empty space.
+                if (!isOwnControl({ event })) onRowClick(row.original);
+              }
+            : undefined
+        }
         tabIndex={onRowClick ? 0 : undefined}
         onKeyDown={
           onRowClick

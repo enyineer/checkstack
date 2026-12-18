@@ -1,4 +1,8 @@
-import type { SafeDatabase, Logger, ScopedQueryRunner } from "@checkstack/backend-api";
+import type {
+  SafeDatabase,
+  Logger,
+  ScopedQueryRunner,
+} from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import {
   METRICSTREAM_IMPORTANT_EVENT,
@@ -64,10 +68,13 @@ export function createImportantEventRecorder({
       };
 
       try {
-        await signalService.broadcast(METRICSTREAM_IMPORTANT_EVENT, {
-          streamId: input.streamId,
-          type: input.type,
-          title: input.title,
+        await signalService.broadcast({
+          signal: METRICSTREAM_IMPORTANT_EVENT,
+          payload: {
+            streamId: input.streamId,
+            type: input.type,
+            title: input.title,
+          },
         });
       } catch (error) {
         // A broadcast failure must never fail the write path.

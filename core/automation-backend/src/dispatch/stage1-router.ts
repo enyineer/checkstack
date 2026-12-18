@@ -1,3 +1,4 @@
+import type { AfterPluginsReadyContext } from "@checkstack/backend-api";
 /**
  * Stage-1 routing (reactive automation engine §7, §13).
  *
@@ -18,7 +19,7 @@
  * Stage 1 never executes a run — it only enqueues Stage-2 jobs onto the
  * `automation-dispatch` queue, keeping the claim fast.
  */
-import type { Hook, HookEventMeta, Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
 import {
   EntityChangedSchema,
   type DispatchJob,
@@ -39,14 +40,7 @@ import type { DispatchDeps } from "./types";
 export const ENTITY_ROUTE_WORKER_GROUP = "automation-entity-route";
 
 /** Type of `onHook` injected in afterPluginsReady (mirrors backend-api). */
-export type OnHookFn = <T>(
-  hook: Hook<T>,
-  listener: (payload: T, meta?: HookEventMeta) => Promise<void>,
-  options?:
-    | { mode?: "broadcast"; maxRetries?: number }
-    | { mode: "work-queue"; workerGroup: string; maxRetries?: number }
-    | { mode: "instance-local" },
-) => () => Promise<void>;
+export type OnHookFn = AfterPluginsReadyContext["onHook"];
 
 export interface Stage1RouterArgs {
   deps: DispatchDeps;
@@ -86,11 +80,11 @@ export async function routeEntityChange(args: {
       ref,
       changed,
     };
-    await queue.enqueue(job, {
+    await queue.enqueue({ data: job, options: {
       // One in-flight wake per (lock, ref) — a duplicate change for the same
       // ref collapses onto the same job id.
       jobId: `wake:${lock.id}:${ref}`,
-    });
+    } });
     enqueued.push(job);
   }
 
@@ -117,7 +111,7 @@ export async function routeEntityChange(args: {
       );
       continue;
     }
-    const contextKey = registered.contextKey?.(built.payload) ?? null;
+    const contextKey = (await registered.contextKey?.({ payload: built.payload })) ?? null;
     const locks = await deps.runStore.findWaitLocksFor(eventId, contextKey);
     for (const lock of locks) {
       if (lock.kind !== "trigger") continue;
@@ -128,10 +122,10 @@ export async function routeEntityChange(args: {
         ref,
         changed,
       };
-      await queue.enqueue(job, {
+      await queue.enqueue({ data: job, options: {
         // One resume per (lock, change).
         jobId: `wake:${lock.id}:${ref}:${changed.changeId ?? changed.occurredAt}`,
-      });
+      } });
       enqueued.push(job);
     }
   }
@@ -160,13 +154,13 @@ export async function routeEntityChange(args: {
           ref,
           changed,
         };
-        await queue.enqueue(job, {
+        await queue.enqueue({ data: job, options: {
           // Dedup REDELIVERIES of one change (stable `changeId`) but distinguish
           // two DISTINCT changes to the same entity — even within one
           // millisecond, where `occurredAt` collides (§13.2). Fall back to
           // `occurredAt` only for legacy payloads emitted before `changeId`.
           jobId: `trigger:${automation.id}:${eventId}:${ref}:${changed.changeId ?? changed.occurredAt}`,
-        });
+        } });
         enqueued.push(job);
       }
     }
@@ -183,9 +177,9 @@ export async function routeEntityChange(args: {
 export async function startStage1Router(
   args: Stage1RouterArgs,
 ): Promise<Stage1Router> {
-  const unsub = args.onHook(
-    ENTITY_CHANGED_HOOK,
-    async (payload) => {
+  const unsub = args.onHook({
+    hook: ENTITY_CHANGED_HOOK,
+    listener: async (payload) => {
       const parsed = EntityChangedSchema.safeParse(payload);
       if (!parsed.success) {
         args.logger.warn(
@@ -200,8 +194,8 @@ export async function startStage1Router(
         changed: parsed.data,
       });
     },
-    { mode: "work-queue", workerGroup: ENTITY_ROUTE_WORKER_GROUP },
-  );
+    options: { mode: "work-queue", workerGroup: ENTITY_ROUTE_WORKER_GROUP },
+  });
 
   return {
     dispose: async () => {

@@ -116,6 +116,23 @@ describe("SchemaForm", () => {
     expect(utils.getAllByText("Must be at most 5.").length).toBeGreaterThan(0);
   });
 
+  it("lets the user fold More options even while a field inside has an error, and says so", async () => {
+    const utils = render(
+      <Harness initial={{ name: "Shop", url: "https://shop.example", retries: 3 }} onSubmit={() => {}} />,
+    );
+    const toggle = utils.getByRole("button", { name: /More options/ });
+    fireEvent.click(toggle);
+    typeInto(utils.container.querySelector("#field-retries") as HTMLElement, "9");
+    fireEvent.click(utils.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("true"));
+    // The toggle is not dead: it folds, and the hidden error is named.
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(utils.getByText("Has errors")).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("sets formId as the form id so an outside submit button submits it", async () => {
     const submitted: unknown[] = [];
     function External() {

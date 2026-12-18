@@ -1,9 +1,15 @@
-import type { EmitHookFn, Logger } from "@checkstack/backend-api";
-import type { EntityHandle } from "@checkstack/automation-backend";
+import {
+  emitResourceLifecycle,
+  type EmitHookFn,
+  type Logger,
+  type OutboxExecutor,
+} from "@checkstack/backend-api";
+import type { EntityHandle } from "@checkstack/automation-backend-api";
 import {
   CATALOG_CHANGED,
   catalogGroupTarget,
   catalogSystemTarget,
+  catalogResourceTypes,
 } from "@checkstack/catalog-common";
 import { extractErrorMessage, type InferClient } from "@checkstack/common";
 import type { NotificationApi } from "@checkstack/notification-common";
@@ -18,7 +24,6 @@ import {
   type CatalogGroupState,
   type CatalogSystemState,
 } from "../catalog-entity";
-import { catalogHooks } from "@checkstack/catalog-backend-api";
 import type { EntityService } from "./entity-service";
 import { isUniqueViolation } from "./pg-errors";
 
@@ -34,7 +39,10 @@ import { isUniqueViolation } from "./pg-errors";
  * - the notification resource upsert / removal and parent-edge refresh,
  * - topology / contact cache invalidation,
  * - the `catalog.changed` realtime broadcast,
- * - the `catalog.environmentDeleted` hook,
+ * - the generic `core.resource.created|updated|deleted` lifecycle hooks for
+ *   systems, groups and environments (outbox hooks, recorded through the
+ *   SAME transaction as the write so they commit or roll back with it, only
+ *   for what actually changed),
  * - the system-name uniqueness check.
  *
  * Anything that depends on the RPC CALLER (team ownership, group read checks,
@@ -65,6 +73,7 @@ export class CatalogNotFoundError extends Error {
 /** The EntityService methods the write path needs (a fake in tests). */
 export type CatalogWriteStore = Pick<
   EntityService,
+  | "inTransaction"
   | "getSystem"
   | "getSystemByName"
   | "createSystem"
@@ -81,6 +90,8 @@ export type CatalogWriteStore = Pick<
   | "updateEnvironment"
   | "deleteEnvironment"
   | "setSystemEnvironments"
+  | "reorderGroups"
+  | "setDefaultEnvironment"
 >;
 
 export type CatalogNotificationClient = Pick<
@@ -102,7 +113,8 @@ export interface CatalogWriteDeps {
   getGroupEntity?: () => EntityHandle<CatalogGroupState> | undefined;
   /**
    * The plugin's hook emitter. Available from `afterPluginsReady`; a caller
-   * that has its own (an RPC context) may pass it per call instead.
+   * that has its own (an RPC context) may pass it per call (`emitHook`)
+   * instead.
    */
   getEmitHook?: () => EmitHookFn | undefined;
 }
@@ -121,6 +133,12 @@ export type CatalogChangedPayload = {
   id?: string;
 };
 
+/** The top-level fields a partial update actually sets (`undefined` = untouched). */
+const changedKeys = (data: object): string[] =>
+  Object.entries(data)
+    .filter(([, value]) => value !== undefined)
+    .map(([key]) => key);
+
 export function createCatalogWriteService({
   store,
   notificationClient,
@@ -136,9 +154,30 @@ export function createCatalogWriteService({
    * refreshes after this write. Best-effort: a signal failure must never fail
    * the mutation (the data is already committed), so swallow + log.
    */
+  /**
+   * Run `emit` with the caller's hook emitter, falling back to the plugin's.
+   * Without either, warn: the write itself is already committed.
+   */
+  const withEmitter = async ({
+    emitHook,
+    what,
+    emit,
+  }: {
+    emitHook?: EmitHookFn;
+    what: string;
+    emit: (emitHook: EmitHookFn) => Promise<void>;
+  }) => {
+    const resolved = emitHook ?? getEmitHook?.();
+    if (resolved) {
+      await emit(resolved);
+    } else {
+      logger.warn(`No hook emitter available: ${what} not emitted`);
+    }
+  };
+
   const broadcastChanged = async (payload: CatalogChangedPayload) => {
     try {
-      await signalService?.broadcast(CATALOG_CHANGED, payload);
+      await signalService?.broadcast({ signal: CATALOG_CHANGED, payload });
     } catch (error) {
       logger.warn(
         `Failed to broadcast catalog.changed signal: ${extractErrorMessage(error, "unknown")}`,
@@ -229,9 +268,41 @@ export function createCatalogWriteService({
     }
   };
 
+  /** A membership change updates the SYSTEM (its groups / environments). */
+  const emitSystemUpdated = async ({
+    emitHook,
+    tx,
+    systemId,
+    changedFields,
+  }: {
+    emitHook?: EmitHookFn;
+    tx: OutboxExecutor;
+    systemId: string;
+    changedFields: string[];
+  }) =>
+    withEmitter({
+      emitHook,
+      what: `core.resource.updated for system ${systemId}`,
+      emit: (hook) =>
+        emitResourceLifecycle({
+          emitHook: hook,
+          tx,
+          event: "updated",
+          resourceType: catalogResourceTypes.system,
+          ids: [systemId],
+          changedFields,
+        }),
+    });
+
   // ── Systems ──────────────────────────────────────────────────────────
 
-  const createSystem = async ({ data }: { data: SystemInput }) => {
+  const createSystem = async ({
+    data,
+    emitHook,
+  }: {
+    data: SystemInput;
+    emitHook?: EmitHookFn;
+  }) => {
     // Clean error on the common path; the DB unique index (lower(name)) plus
     // the catch below cover the concurrent-create race.
     await assertSystemNameFree({ name: data.name });
@@ -246,14 +317,30 @@ export function createCatalogWriteService({
       await writeCatalogSystemEntity({
         handle: getSystemEntity?.(),
         systemId,
-        apply: async () => {
-          result = await store.createSystem(data, systemId);
-          return toCatalogSystemState({
-            name: result.name,
-            description: result.description,
-            metadata: result.metadata,
-          });
-        },
+        // The insert and the outbox event share ONE transaction.
+        apply: () =>
+          store.inTransaction({
+            run: async ({ tx, store: txStore }) => {
+              result = await txStore.createSystem(data, systemId);
+              await withEmitter({
+                emitHook,
+                what: `core.resource.created for system ${result.id}`,
+                emit: (hook) =>
+                  emitResourceLifecycle({
+                    emitHook: hook,
+                    tx,
+                    event: "created",
+                    resourceType: catalogResourceTypes.system,
+                    ids: [result.id],
+                  }),
+              });
+              return toCatalogSystemState({
+                name: result.name,
+                description: result.description,
+                metadata: result.metadata,
+              });
+            },
+          }),
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -277,9 +364,11 @@ export function createCatalogWriteService({
   const updateSystem = async ({
     id,
     data,
+    emitHook,
   }: {
     id: string;
     data: SystemUpdate;
+    emitHook?: EmitHookFn;
   }) => {
     // Probe first so a missing system is NOT_FOUND without an entity write.
     const exists = await store.getSystem(id);
@@ -299,18 +388,37 @@ export function createCatalogWriteService({
       await writeCatalogSystemEntity({
         handle: getSystemEntity?.(),
         systemId: id,
-        apply: async () => {
-          const updated = await store.updateSystem(id, data);
-          if (!updated) {
-            throw new CatalogNotFoundError("System", id);
-          }
-          result = updated;
-          return toCatalogSystemState({
-            name: result.name,
-            description: result.description,
-            metadata: result.metadata,
-          });
-        },
+        apply: () =>
+          store.inTransaction({
+            run: async ({ tx, store: txStore }) => {
+              const updated = await txStore.updateSystem(id, data);
+              if (!updated) {
+                throw new CatalogNotFoundError("System", id);
+              }
+              result = updated;
+              // A no-op update (no field set) changed nothing: announce nothing.
+              if (changedKeys(data).length > 0) {
+                await withEmitter({
+                  emitHook,
+                  what: `core.resource.updated for system ${result.id}`,
+                  emit: (hook) =>
+                    emitResourceLifecycle({
+                      emitHook: hook,
+                      tx,
+                      event: "updated",
+                      resourceType: catalogResourceTypes.system,
+                      ids: [result.id],
+                      changedFields: changedKeys(data),
+                    }),
+                });
+              }
+              return toCatalogSystemState({
+                name: result.name,
+                description: result.description,
+                metadata: result.metadata,
+              });
+            },
+          }),
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -333,16 +441,39 @@ export function createCatalogWriteService({
     return result;
   };
 
-  const deleteSystem = async ({ id }: { id: string }) => {
+  const deleteSystem = async ({
+    id,
+    emitHook,
+  }: {
+    id: string;
+    emitHook?: EmitHookFn;
+  }) => {
+    let deleted = true;
     // The REAL delete runs INSIDE `apply`; the tombstone fires
     // `catalog.deleted` and the cross-plugin cleanup reactors
     // (incident/dependency/slo/healthcheck/dashboards) via onEntityChanged.
     await removeCatalogEntity({
       handle: getSystemEntity?.(),
       id,
-      apply: async () => {
-        await store.deleteSystem(id);
-      },
+      apply: () =>
+        store.inTransaction({
+          run: async ({ tx, store: txStore }) => {
+            deleted = (await txStore.deleteSystem(id)) !== false;
+            if (!deleted) return;
+            await withEmitter({
+              emitHook,
+              what: `core.resource.deleted for system ${id}`,
+              emit: (hook) =>
+                emitResourceLifecycle({
+                  emitHook: hook,
+                  tx,
+                  event: "deleted",
+                  resourceType: catalogResourceTypes.system,
+                  ids: [id],
+                }),
+            });
+          },
+        }),
     });
     await removeResource({
       targetTypeId: catalogSystemTarget.targetTypeId,
@@ -358,19 +489,40 @@ export function createCatalogWriteService({
 
   // ── Groups ───────────────────────────────────────────────────────────
 
-  const createGroup = async ({ data }: { data: GroupInput }) => {
+  const createGroup = async ({
+    data,
+    emitHook,
+  }: {
+    data: GroupInput;
+    emitHook?: EmitHookFn;
+  }) => {
     const groupId = crypto.randomUUID();
     let result!: Awaited<ReturnType<CatalogWriteStore["createGroup"]>>;
     await writeCatalogGroupEntity({
       handle: getGroupEntity?.(),
       groupId,
-      apply: async () => {
-        result = await store.createGroup(data, groupId);
-        return toCatalogGroupState({
-          name: result.name,
-          metadata: result.metadata,
-        });
-      },
+      apply: () =>
+        store.inTransaction({
+          run: async ({ tx, store: txStore }) => {
+            result = await txStore.createGroup(data, groupId);
+            await withEmitter({
+              emitHook,
+              what: `core.resource.created for group ${result.id}`,
+              emit: (hook) =>
+                emitResourceLifecycle({
+                  emitHook: hook,
+                  tx,
+                  event: "created",
+                  resourceType: catalogResourceTypes.group,
+                  ids: [result.id],
+                }),
+            });
+            return toCatalogGroupState({
+              name: result.name,
+              metadata: result.metadata,
+            });
+          },
+        }),
     });
     await upsertResource({
       targetTypeId: catalogGroupTarget.targetTypeId,
@@ -387,9 +539,11 @@ export function createCatalogWriteService({
   const updateGroup = async ({
     id,
     data,
+    emitHook,
   }: {
     id: string;
     data: Partial<GroupInput>;
+    emitHook?: EmitHookFn;
   }) => {
     const existing = await store.getGroups();
     if (!existing.some((g) => g.id === id)) {
@@ -402,22 +556,41 @@ export function createCatalogWriteService({
     await writeCatalogGroupEntity({
       handle: getGroupEntity?.(),
       groupId: id,
-      apply: async () => {
-        const result = await store.updateGroup(id, data);
-        if (!result) {
-          throw new CatalogNotFoundError("Group", id);
-        }
-        const groups = await store.getGroups();
-        const updated = groups.find((g) => g.id === result.id);
-        if (!updated) {
-          throw new Error("Group not found after update");
-        }
-        fullGroup = updated;
-        return toCatalogGroupState({
-          name: fullGroup.name,
-          metadata: fullGroup.metadata,
-        });
-      },
+      apply: () =>
+        store.inTransaction({
+          run: async ({ tx, store: txStore }) => {
+            const result = await txStore.updateGroup(id, data);
+            if (!result) {
+              throw new CatalogNotFoundError("Group", id);
+            }
+            const groups = await txStore.getGroups();
+            const updated = groups.find((g) => g.id === result.id);
+            if (!updated) {
+              throw new Error("Group not found after update");
+            }
+            fullGroup = updated;
+            // A no-op update (no field set) changed nothing: announce nothing.
+            if (changedKeys(data).length > 0) {
+              await withEmitter({
+                emitHook,
+                what: `core.resource.updated for group ${fullGroup.id}`,
+                emit: (hook) =>
+                  emitResourceLifecycle({
+                    emitHook: hook,
+                    tx,
+                    event: "updated",
+                    resourceType: catalogResourceTypes.group,
+                    ids: [fullGroup.id],
+                    changedFields: changedKeys(data),
+                  }),
+              });
+            }
+            return toCatalogGroupState({
+              name: fullGroup.name,
+              metadata: fullGroup.metadata,
+            });
+          },
+        }),
     });
 
     await cache.invalidateTopology();
@@ -433,13 +606,36 @@ export function createCatalogWriteService({
     return fullGroup;
   };
 
-  const deleteGroup = async ({ id }: { id: string }) => {
+  const deleteGroup = async ({
+    id,
+    emitHook,
+  }: {
+    id: string;
+    emitHook?: EmitHookFn;
+  }) => {
+    let deleted = true;
     await removeCatalogEntity({
       handle: getGroupEntity?.(),
       id,
-      apply: async () => {
-        await store.deleteGroup(id);
-      },
+      apply: () =>
+        store.inTransaction({
+          run: async ({ tx, store: txStore }) => {
+            deleted = (await txStore.deleteGroup(id)) !== false;
+            if (!deleted) return;
+            await withEmitter({
+              emitHook,
+              what: `core.resource.deleted for group ${id}`,
+              emit: (hook) =>
+                emitResourceLifecycle({
+                  emitHook: hook,
+                  tx,
+                  event: "deleted",
+                  resourceType: catalogResourceTypes.group,
+                  ids: [id],
+                }),
+            });
+          },
+        }),
     });
     await removeResource({
       targetTypeId: catalogGroupTarget.targetTypeId,
@@ -450,11 +646,59 @@ export function createCatalogWriteService({
     await broadcastChanged({ entity: "group", action: "deleted", id });
   };
 
+  const reorderGroups = async ({
+    orderedIds,
+    emitHook,
+  }: {
+    orderedIds: string[];
+    emitHook?: EmitHookFn;
+  }) => {
+    await store.inTransaction({
+      run: async ({ tx, store: txStore }) => {
+        await txStore.reorderGroups(orderedIds);
+        await withEmitter({
+          emitHook,
+          what: "core.resource.updated for reordered groups",
+          emit: (hook) =>
+            emitResourceLifecycle({
+              emitHook: hook,
+              tx,
+              event: "updated",
+              resourceType: catalogResourceTypes.group,
+              ids: orderedIds,
+              changedFields: ["sortOrder"],
+            }),
+        });
+      },
+    });
+    await cache.invalidateTopology();
+    await broadcastChanged({
+      entity: "group",
+      action: "updated",
+      id: orderedIds[0] ?? "",
+    });
+  };
+
   const addSystemToGroup = async (props: {
     groupId: string;
     systemId: string;
+    emitHook?: EmitHookFn;
   }) => {
-    await store.addSystemToGroup(props);
+    const { emitHook, ...membership } = props;
+    await store.inTransaction({
+      run: async ({ tx, store: txStore }) => {
+        const inserted = await txStore.addSystemToGroup(membership);
+        if (inserted !== false) {
+          await emitSystemUpdated({
+            emitHook,
+            tx,
+            systemId: props.systemId,
+            changedFields: ["groups"],
+          });
+        }
+        return inserted;
+      },
+    });
     await cache.invalidateTopology();
     // Push refreshed parent edges so a follow on the group covers the system.
     await refreshSystemParents(props.systemId);
@@ -468,8 +712,22 @@ export function createCatalogWriteService({
   const removeSystemFromGroup = async (props: {
     groupId: string;
     systemId: string;
+    emitHook?: EmitHookFn;
   }) => {
-    await store.removeSystemFromGroup(props);
+    const { emitHook, ...membership } = props;
+    await store.inTransaction({
+      run: async ({ tx, store: txStore }) => {
+        const removed = await txStore.removeSystemFromGroup(membership);
+        if (removed !== false) {
+          await emitSystemUpdated({
+            emitHook,
+            tx,
+            systemId: props.systemId,
+            changedFields: ["groups"],
+          });
+        }
+      },
+    });
     await cache.invalidateTopology();
     await refreshSystemParents(props.systemId);
     await broadcastChanged({
@@ -481,8 +739,31 @@ export function createCatalogWriteService({
 
   // ── Environments ─────────────────────────────────────────────────────
 
-  const createEnvironment = async ({ data }: { data: EnvironmentInput }) => {
-    const created = await store.createEnvironment(data);
+  const createEnvironment = async ({
+    data,
+    emitHook,
+  }: {
+    data: EnvironmentInput;
+    emitHook?: EmitHookFn;
+  }) => {
+    const created = await store.inTransaction({
+      run: async ({ tx, store: txStore }) => {
+        const row = await txStore.createEnvironment(data);
+        await withEmitter({
+          emitHook,
+          what: `core.resource.created for environment ${row.id}`,
+          emit: (hook) =>
+            emitResourceLifecycle({
+              emitHook: hook,
+              tx,
+              event: "created",
+              resourceType: catalogResourceTypes.environment,
+              ids: [row.id],
+            }),
+        });
+        return row;
+      },
+    });
     await broadcastChanged({
       entity: "environment",
       action: "created",
@@ -495,19 +776,42 @@ export function createCatalogWriteService({
   const updateEnvironment = async ({
     id,
     data,
+    emitHook,
   }: {
     id: string;
     data: EnvironmentUpdate;
+    emitHook?: EmitHookFn;
   }) => {
     const existing = await store.getEnvironment(id);
     if (!existing) {
       throw new CatalogNotFoundError("Environment", id);
     }
-    await store.updateEnvironment(id, data);
-    const updated = await store.getEnvironment(id);
-    if (!updated) {
-      throw new Error("Environment not found after update");
-    }
+    const updated = await store.inTransaction({
+      run: async ({ tx, store: txStore }) => {
+        await txStore.updateEnvironment(id, data);
+        const row = await txStore.getEnvironment(id);
+        if (!row) {
+          throw new Error("Environment not found after update");
+        }
+        // A no-op update (no field set) changed nothing: announce nothing.
+        if (changedKeys(data).length > 0) {
+          await withEmitter({
+            emitHook,
+            what: `core.resource.updated for environment ${id}`,
+            emit: (hook) =>
+              emitResourceLifecycle({
+                emitHook: hook,
+                tx,
+                event: "updated",
+                resourceType: catalogResourceTypes.environment,
+                ids: [id],
+                changedFields: changedKeys(data),
+              }),
+          });
+        }
+        return row;
+      },
+    });
     await broadcastChanged({ entity: "environment", action: "updated", id });
     return updated;
   };
@@ -520,25 +824,86 @@ export function createCatalogWriteService({
     /** The caller's hook emitter (RPC context); defaults to the plugin's. */
     emitHook?: EmitHookFn;
   }) => {
-    await store.deleteEnvironment(id);
-    // Streams and other consumers drop their reference to the environment.
-    const emit = emitHook ?? getEmitHook?.();
-    if (emit) {
-      await emit(catalogHooks.environmentDeleted, { environmentId: id });
-    } else {
-      logger.warn(
-        `No hook emitter available: environmentDeleted not emitted for ${id}`,
-      );
-    }
+    // Streams and other consumers drop their reference to the environment
+    // when the recorded event is delivered.
+    await store.inTransaction({
+      run: async ({ tx, store: txStore }) => {
+        const deleted = (await txStore.deleteEnvironment(id)) !== false;
+        if (!deleted) return;
+        await withEmitter({
+          emitHook,
+          what: `core.resource.deleted for environment ${id}`,
+          emit: (hook) =>
+            emitResourceLifecycle({
+              emitHook: hook,
+              tx,
+              event: "deleted",
+              resourceType: catalogResourceTypes.environment,
+              ids: [id],
+            }),
+        });
+      },
+    });
     await broadcastChanged({ entity: "environment", action: "deleted", id });
+  };
+
+  /** Set (or clear) the organization's default environment. */
+  const setDefaultEnvironment = async ({
+    environmentId,
+    emitHook,
+  }: {
+    environmentId: string | null;
+    emitHook?: EmitHookFn;
+  }) => {
+    const result = await store.inTransaction({
+      run: async ({ tx, store: txStore }) => {
+        const written = await txStore.setDefaultEnvironment({ environmentId });
+        if (!written.found) return written;
+        await withEmitter({
+          emitHook,
+          what: "core.resource.updated for the default environment",
+          emit: (hook) =>
+            emitResourceLifecycle({
+              emitHook: hook,
+              tx,
+              event: "updated",
+              resourceType: catalogResourceTypes.environment,
+              ids: written.changedIds,
+              changedFields: ["isDefault"],
+            }),
+        });
+        return written;
+      },
+    });
+    if (!result.found) return result;
+    await broadcastChanged({
+      entity: "environment",
+      action: "updated",
+      ...(result.defaultEnvironmentId ? { id: result.defaultEnvironmentId } : {}),
+    });
+    return result;
   };
 
   const setSystemEnvironments = async (props: {
     systemId: string;
     environmentIds: ReadonlyArray<string>;
+    emitHook?: EmitHookFn;
   }) => {
+    const { emitHook, ...assignment } = props;
     // Read, diff and apply the adds/removes atomically in ONE transaction.
-    await store.setSystemEnvironments(props);
+    // ...and record the system's `updated` event in the same transaction.
+    await store.inTransaction({
+      run: async ({ tx, store: txStore }) => {
+        const changed = await txStore.setSystemEnvironments(assignment);
+        if (changed === false) return;
+        await emitSystemUpdated({
+          emitHook,
+          tx,
+          systemId: props.systemId,
+          changedFields: ["environments"],
+        });
+      },
+    });
     await broadcastChanged({
       entity: "membership",
       action: "updated",
@@ -554,11 +919,13 @@ export function createCatalogWriteService({
     createGroup,
     updateGroup,
     deleteGroup,
+    reorderGroups,
     addSystemToGroup,
     removeSystemFromGroup,
     createEnvironment,
     updateEnvironment,
     deleteEnvironment,
+    setDefaultEnvironment,
     setSystemEnvironments,
   };
 }

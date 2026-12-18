@@ -387,11 +387,39 @@
               },
               "type": "object"
             },
-            "hasConnectionSchema": {
-              "type": "boolean"
-            },
             "icon": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "svg": {
+                      "maxLength": 16384,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "svg"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "url": {
+                      "maxLength": 2048,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ],
+                  "type": "object"
+                }
+              ]
             },
             "ownerPluginId": {
               "type": "string"
@@ -403,8 +431,7 @@
           "required": [
             "qualifiedId",
             "displayName",
-            "ownerPluginId",
-            "hasConnectionSchema"
+            "ownerPluginId"
           ],
           "type": "object"
         },
@@ -483,15 +510,25 @@
       "output": {
         "additionalProperties": false,
         "properties": {
-          "message": {
+          "details": {
+            "maxLength": 8000,
             "type": "string"
           },
-          "success": {
+          "durationMs": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "message": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "ok": {
             "type": "boolean"
           }
         },
         "required": [
-          "success"
+          "ok",
+          "message"
         ],
         "type": "object"
       }
@@ -522,15 +559,25 @@
       "output": {
         "additionalProperties": false,
         "properties": {
-          "message": {
+          "details": {
+            "maxLength": 8000,
             "type": "string"
           },
-          "success": {
+          "durationMs": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "message": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "ok": {
             "type": "boolean"
           }
         },
         "required": [
-          "success"
+          "ok",
+          "message"
         ],
         "type": "object"
       }

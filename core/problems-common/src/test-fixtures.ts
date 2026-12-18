@@ -7,8 +7,7 @@ import {
   EMPTY_READ_SCOPE,
   type AccessRule,
   type ReadScope,
-  type ResourceType,
-} from "@checkstack/common";
+  type ResourceType, Versioned } from "@checkstack/common";
 import { defineProblemKind } from "./kind";
 import type { ProblemGateFacts } from "./scope";
 
@@ -44,26 +43,28 @@ export const fixtureSatelliteRule = defineAccessRule(fakeSatellite, {
 
 const systemKey = z.object({ systemId: z.string(), environmentId: z.string().nullable() });
 
-export const fixtureHealthKind = defineProblemKind(fakeHealth, {
+export const fixtureHealthKind = defineProblemKind({
+  plugin: fakeHealth,
   localId: "system-health",
   label: "Health check failing",
   description: "A system's health checks fail.",
   icon: "HeartPulse",
-  key: systemKey,
-  evidence: z.object({ failingChecks: z.array(z.string()) }),
+  key: new Versioned({ version: 1, schema: systemKey }),
+  evidence: new Versioned({ version: 1, schema: z.object({ failingChecks: z.array(z.string()) }) }),
   gate: { by: "resource", resourceType: fixtureSystemType, rule: fixtureSystemRead },
   gateId: (key) => key.systemId,
   systemId: (key) => key.systemId,
   recovery: { defaultMs: 2 * 60_000 },
 });
 
-export const fixtureAnomalyKind = defineProblemKind(fakeAnomaly, {
+export const fixtureAnomalyKind = defineProblemKind({
+  plugin: fakeAnomaly,
   localId: "metric-anomaly",
   label: "Metric anomaly",
   description: "A metric left its normal range.",
   icon: "Activity",
-  key: systemKey.extend({ series: z.string() }),
-  evidence: z.object({ value: z.number() }),
+  key: new Versioned({ version: 1, schema: systemKey.extend({ series: z.string() }) }),
+  evidence: new Versioned({ version: 1, schema: z.object({ value: z.number() }) }),
   gate: {
     all: [
       { by: "rule", rule: fixtureAnomalyRule },
@@ -75,13 +76,14 @@ export const fixtureAnomalyKind = defineProblemKind(fakeAnomaly, {
   recovery: { defaultMs: 10 * 60_000 },
 });
 
-export const fixtureSatelliteKind = defineProblemKind(fakeSatellite, {
+export const fixtureSatelliteKind = defineProblemKind({
+  plugin: fakeSatellite,
   localId: "disconnected",
   label: "Satellite disconnected",
   description: "A satellite stopped sending heartbeats.",
   icon: "SatelliteDish",
-  key: z.object({ satelliteId: z.string() }),
-  evidence: z.object({ lastSeenAt: z.string() }),
+  key: new Versioned({ version: 1, schema: z.object({ satelliteId: z.string() }) }),
+  evidence: new Versioned({ version: 1, schema: z.object({ lastSeenAt: z.string() }) }),
   gate: { by: "rule", rule: fixtureSatelliteRule },
   gateId: (key) => key.satelliteId,
   recovery: { defaultMs: 2 * 60_000 },

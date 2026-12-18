@@ -6,7 +6,11 @@
  */
 import { describe, expect, it, beforeEach } from "bun:test";
 import { z } from "zod";
-import { Versioned, secret } from "@checkstack/backend-api";
+import {
+  Versioned,
+  secret,
+  unregisterAllRegistriesByOwner,
+} from "@checkstack/backend-api";
 import {
   createIntegrationProviderRegistry,
   type IntegrationProviderRegistry,
@@ -62,21 +66,16 @@ describe("IntegrationProviderRegistry", () => {
     expect(registry.hasProvider("test-plugin.missing")).toBe(false);
   });
 
-  it("exposes the connection JSON schema when present", () => {
+  it("exposes the connection JSON schema", () => {
     registry.register(defineIntegrationProvider(sampleProvider), testPlugin);
     const schema = registry.getProviderConnectionSchema("test-plugin.sample");
     expect(schema).toBeDefined();
     expect((schema as Record<string, unknown>).type).toBe("object");
   });
 
-  it("returns undefined for providers without a connection schema", () => {
-    const minimal: IntegrationProvider<undefined> = {
-      id: "minimal",
-      label: "Minimal",
-    };
-    registry.register(defineIntegrationProvider(minimal), testPlugin);
+  it("returns undefined for a provider that is not registered", () => {
     expect(
-      registry.getProviderConnectionSchema("test-plugin.minimal"),
+      registry.getProviderConnectionSchema("test-plugin.missing"),
     ).toBeUndefined();
   });
 
@@ -89,5 +88,41 @@ describe("IntegrationProviderRegistry", () => {
     expect(
       registry.getProviderByDefinition({ ...sampleProvider }),
     ).toBeUndefined();
+  });
+
+  it("throws on a duplicate provider id, naming both plugins", () => {
+    registry.register(defineIntegrationProvider(sampleProvider), testPlugin);
+    expect(() =>
+      registry.register(defineIntegrationProvider(sampleProvider), {
+        pluginId: "test-plugin",
+      }),
+    ).toThrow("test-plugin");
+    // Different plugins never collide: ids are namespaced.
+    registry.register(defineIntegrationProvider(sampleProvider), {
+      pluginId: "other-plugin",
+    });
+    expect(registry.getProviders()).toHaveLength(2);
+  });
+
+  it("removes an uninstalled plugin's providers and their derived state", () => {
+    const erased = defineIntegrationProvider(sampleProvider);
+    registry.register(erased, testPlugin);
+    const otherDefinition = { ...sampleProvider };
+    registry.register(defineIntegrationProvider(otherDefinition), {
+      pluginId: "other-plugin",
+    });
+    unregisterAllRegistriesByOwner({ pluginId: "test-plugin" });
+    expect(registry.hasProvider("test-plugin.sample")).toBe(false);
+    expect(registry.getProvider("test-plugin.sample")).toBeUndefined();
+    expect(
+      registry.getProviderConnectionSchema("test-plugin.sample"),
+    ).toBeUndefined();
+    expect(registry.getProviderByDefinition(sampleProvider)).toBeUndefined();
+    expect(registry.getProviderByDefinition(otherDefinition)?.qualifiedId).toBe(
+      "other-plugin.sample",
+    );
+    expect(registry.getProviders().map((p) => p.qualifiedId)).toEqual([
+      "other-plugin.sample",
+    ]);
   });
 });

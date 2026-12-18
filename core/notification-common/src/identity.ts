@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { proc, ResourceIdSchema } from "@checkstack/common";
+import { proc, ResourceIdSchema, pluginIconSchema } from "@checkstack/common";
 import { notificationAccess } from "./access";
 
 /**
@@ -38,7 +38,7 @@ export const IdentityStatusSchema = z.enum([
 export const MyChannelIdentitySchema = z.object({
   strategyId: ResourceIdSchema,
   displayName: z.string(),
-  icon: z.string().optional(),
+  icon: pluginIconSchema.optional(),
   status: IdentityStatusSchema,
   /** The address as people read it (e.g. `user:default/jane.doe`). */
   address: z.string().optional(),

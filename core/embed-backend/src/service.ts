@@ -1,3 +1,8 @@
+import { resolveText } from "@checkstack/common";
+import type {
+  EmbedWidgetPrincipal,
+  EmbedWidgetResolveContext,
+} from "@checkstack/embed-backend-api";
 import {
   decideInstanceWidgetAccess,
   decideWidgetDataAccess,
@@ -7,11 +12,7 @@ import {
   type WidgetSurface,
 } from "@checkstack/embed-common";
 
-import type {
-  EmbedWidgetResolveContext,
-  RegisteredWidget,
-  WidgetRegistry,
-} from "./widget-registry";
+import type { RegisteredWidget, WidgetRegistry } from "./widget-registry";
 
 /**
  * The embed platform's read logic, pure where it can be: which widgets a
@@ -97,8 +98,25 @@ export function listWidgets({
     .filter((widget) => widgetApplies({ widget, entityRef }))
     .filter((widget) => !disabled.has(widget.qualifiedId))
     .map((widget) => {
-      const { dataSource: _dataSource, ...declaration } = widget;
-      return { ...declaration, id: widget.qualifiedId, environment };
+      const {
+        dataSource: _dataSource,
+        dtoSchema: _dtoSchema,
+        dtoVersion: _dtoVersion,
+        resolve: _resolve,
+        isTruncated: _isTruncated,
+        qualifiedId: _qualifiedId,
+        ownerPluginId: _ownerPluginId,
+        title,
+        description,
+        ...declaration
+      } = widget;
+      return {
+        ...declaration,
+        id: widget.qualifiedId,
+        title: resolveText(title),
+        ...(description === undefined ? {} : { description: resolveText(description) }),
+        environment,
+      };
     });
 }
 
@@ -113,7 +131,7 @@ export interface ResolveWidgetDataArgs {
     systemIds: readonly string[];
   }) => Promise<unknown>;
   /** Builds the "Open in Checkstack" deep link for the resolved systems. */
-  openUrl: (args: { systemIds: readonly string[] }) => string;
+  openUrl: (args: { systemIds: readonly string[] }) => Promise<string>;
 }
 
 /** Why a widget's data was refused (mirrors `WidgetDataDeniedReason`). */
@@ -152,8 +170,9 @@ export async function resolveWidgetData({
   const envelope: WidgetDataEnvelope = {
     widgetId: widget.qualifiedId,
     data,
+    dtoVersion: widget.dtoVersion,
     freshAt: new Date().toISOString(),
-    openUrl: openUrl({ systemIds: decision.systemIds }),
+    openUrl: await openUrl({ systemIds: decision.systemIds }),
     truncated: widget.isTruncated?.(data) ?? false,
     ...(decision.hiddenCount > 0 ? { hiddenCount: decision.hiddenCount } : {}),
   };
@@ -167,7 +186,7 @@ export interface ResolveInstanceWidgetDataArgs {
   /** The readable systems after the optional group / mine-only filter. */
   filteredSystemIds: readonly string[];
   runResolve: (args: { systemIds: readonly string[] }) => Promise<unknown>;
-  openUrl: () => string;
+  openUrl: () => Promise<string>;
 }
 
 /**
@@ -202,8 +221,9 @@ export async function resolveInstanceWidgetData({
     envelope: {
       widgetId: widget.qualifiedId,
       data,
+      dtoVersion: widget.dtoVersion,
       freshAt: new Date().toISOString(),
-      openUrl: openUrl(),
+      openUrl: await openUrl(),
       truncated: decision.truncatedSystems || (widget.isTruncated?.(data) ?? false),
     },
   };
@@ -219,6 +239,12 @@ export interface WidgetContextInput {
   /** Only an instance widget carries the request's filter. */
   instance: boolean;
   filter: { groupId?: string; mineOnly?: boolean } | undefined;
+  /** The viewer's preferred locale (BCP 47 tag). */
+  locale: string;
+  /** Aborted when the host disconnects. */
+  signal: AbortSignal | undefined;
+  /** Who the widget resolves for. */
+  principal: EmbedWidgetPrincipal | undefined;
 }
 
 /**
@@ -242,6 +268,9 @@ export function buildWidgetContext({
     ...(input.environmentId === undefined ? {} : { environmentId: input.environmentId }),
     ...(input.instance && input.filter !== undefined ? { filter: input.filter } : {}),
     systemNames: input.systemNames,
+    locale: input.locale,
+    ...(input.signal === undefined ? {} : { signal: input.signal }),
+    ...(input.principal === undefined ? {} : { principal: input.principal }),
   };
 }
 

@@ -1,4 +1,8 @@
-import type { AuthStrategySetupUrl, AuthStrategyTestResult } from "@checkstack/backend-api";
+import type { ConnectionTestOutcome } from "@checkstack/common";
+import {
+  oauthCallbackUrl,
+  type AuthStrategySetupUrl,
+} from "@checkstack/auth-backend-api";
 
 /** The slice of a GitHub config the check reads. */
 export interface GithubTestConfig {
@@ -17,7 +21,7 @@ const CLIENT_SECRET_SHAPE = /^[\da-f]{40}$/i;
 
 /** The callback URL to enter as the OAuth App's authorization callback URL. */
 export function githubCallbackUrl({ baseUrl }: { baseUrl: string }): string {
-  return `${trimTrailingSlash({ value: baseUrl })}/api/auth/callback/github`;
+  return oauthCallbackUrl({ baseUrl, strategyId: "github" });
 }
 
 /** The URLs the admin registers on the GitHub OAuth App. */
@@ -46,7 +50,7 @@ export function githubSetupUrls({ baseUrl }: { baseUrl: string }): AuthStrategyS
  *
  * Entry point for the real-protocol tests: pass the parsed config.
  */
-export function testGithubConfig({ config }: { config: GithubTestConfig }): AuthStrategyTestResult {
+export function testGithubConfig({ config }: { config: GithubTestConfig }): ConnectionTestOutcome {
   const clientId = config.clientId ?? "";
   const clientSecret = config.clientSecret ?? "";
   if (!clientId.trim() || !clientSecret.trim()) {

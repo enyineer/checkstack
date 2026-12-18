@@ -79,7 +79,6 @@ export const DashboardsListPage: React.FC = () => {
       }),
     [data, systemNames, search],
   );
-  const total = data?.dashboards.length ?? 0;
 
   return (
     <PageLayout
@@ -87,14 +86,13 @@ export const DashboardsListPage: React.FC = () => {
       subtitle="Charts for your systems from health checks, metrics, logs, traces and SLOs"
       allowed={allowed}
       loading={accessLoading}
-      actions={
-        canCreate &&
-        total > 0 && (
+      createAction={
+        canCreate ? (
           <Button className="gap-1.5" onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" />
             New dashboard
           </Button>
-        )
+        ) : undefined
       }
     >
       <QueryBoundary
@@ -111,6 +109,7 @@ export const DashboardsListPage: React.FC = () => {
         {(ready) =>
           ready.dashboards.length === 0 ? (
             <EmptyState
+              ownsCreateAction
               icon={<LayoutDashboard className="h-10 w-10" />}
               title="No dashboards yet"
               description="Build a dashboard for a system to see its health, metrics, logs and traces side by side."

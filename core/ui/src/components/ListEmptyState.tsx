@@ -30,6 +30,13 @@ interface ListEmptyStateProps {
    * global all-clear. Default `all`.
    */
   scope?: ReadScope;
+  /**
+   * `actions` IS the page's "Create X" call to action: the page's header
+   * `createAction` is hidden while this shows (see {@link EmptyState}). Leave
+   * it off for a "no results match your filters" state, whose actions
+   * ("Clear filters") are not the create action.
+   */
+  ownsCreateAction?: boolean;
 }
 
 /**
@@ -47,6 +54,7 @@ export const ListEmptyState: React.FC<ListEmptyStateProps> = ({
   actions,
   icon,
   scope = "all",
+  ownsCreateAction = false,
 }) => {
   const resolvedIcon = icon ?? <Inbox className="h-10 w-10" />;
 
@@ -56,6 +64,7 @@ export const ListEmptyState: React.FC<ListEmptyStateProps> = ({
       description={description}
       icon={resolvedIcon}
       actions={actions}
+      ownsCreateAction={ownsCreateAction}
     />
   );
 };

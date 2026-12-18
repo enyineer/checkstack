@@ -116,6 +116,14 @@ export interface TourChapterDef {
   promise: Text;
   /** Lower first in lists and on the welcome card. */
   order: number;
+  /**
+   * Place the chapter directly AFTER this chapter, whatever `order` says. Use it
+   * instead of guessing a number between two other plugins' orders. An anchor
+   * that is not registered (plugin absent) is ignored.
+   */
+  after?: TourChapterId;
+  /** Place the chapter directly BEFORE this chapter (see `after`). */
+  before?: TourChapterId;
   /** Bump to re-offer a rewritten chapter as "updated". */
   version: number;
   /** Product version that introduced the chapter. */
@@ -154,8 +162,15 @@ export interface TourStepContribution {
   step: TourStepDef & { gate: ProcedureWithMeta };
 }
 
-/** What one plugin contributes. */
+declare const tourContributionBrand: unique symbol;
+
+/**
+ * What one plugin contributes. Build it ONLY with {@link defineTourContribution}
+ * (the brand makes a raw `{ chapters, steps, exempt }` literal a type error), so
+ * its shape can grow without breaking a contributor.
+ */
 export interface TourContribution {
+  readonly [tourContributionBrand]: true;
   chapters: TourChapterDef[];
   /** Steps added to chapters owned by the platform or another plugin. */
   steps: TourStepContribution[];
@@ -176,6 +191,8 @@ export function defineTourChapter({
   title,
   promise,
   order,
+  after,
+  before,
   version = 1,
   since,
   levels,
@@ -186,6 +203,8 @@ export function defineTourChapter({
   title: Text;
   promise: Text;
   order: number;
+  after?: TourChapterId;
+  before?: TourChapterId;
   version?: number;
   since: string;
   levels: TourLevelDef[];
@@ -258,6 +277,8 @@ export function defineTourChapter({
     title,
     promise,
     order,
+    ...(after === undefined ? {} : { after }),
+    ...(before === undefined ? {} : { before }),
     version,
     since,
     levels,
@@ -427,7 +448,7 @@ export function defineTourContribution({
       );
     }
   }
-  return { chapters, steps, exempt };
+  return brandTourContribution({ chapters, steps, exempt });
 }
 
 /** Every route a chapter covers: its `covers` plus every step route. */
@@ -454,3 +475,52 @@ export function chapterRoutes({
 
 /** The DOM attribute the highlight ring looks up. */
 export const TOUR_ANCHOR_ATTRIBUTE = "data-tour";
+
+/** @internal Brand a plain contribution; only the tour packages call this. */
+export function brandTourContribution({
+  chapters,
+  steps,
+  exempt,
+}: {
+  chapters: TourChapterDef[];
+  steps: TourStepContribution[];
+  exempt: TourExemption[];
+}): TourContribution {
+  return { chapters, steps, exempt } as unknown as TourContribution;
+}
+
+/**
+ * Order chapters for display: by `order` then id, then each chapter that
+ * declares `after` / `before` is moved next to its anchor. Anchors that are not
+ * in the list are ignored; a cycle of anchors leaves the chapters where
+ * `order` put them. Pure and stable, so every pod and the browser agree.
+ */
+export function orderChapters<T extends Pick<TourChapterDef, "id" | "order" | "after" | "before">>({
+  chapters,
+}: {
+  chapters: readonly T[];
+}): T[] {
+  const sorted = [...chapters].toSorted(
+    (a, b) => a.order - b.order || a.id.localeCompare(b.id),
+  );
+  const present = new Set(sorted.map((chapter) => chapter.id));
+  const anchored = (chapter: T): boolean =>
+    (chapter.after !== undefined && present.has(chapter.after)) ||
+    (chapter.before !== undefined && present.has(chapter.before));
+  const result = sorted.filter((chapter) => !anchored(chapter));
+  const pending = sorted.filter((chapter) => anchored(chapter));
+  // Place anchored chapters once their anchor is placed; stop when stuck (cycle).
+  for (;;) {
+    const index = pending.findIndex((chapter) =>
+      result.some((other) => other.id === (chapter.after ?? chapter.before)),
+    );
+    if (index === -1) break;
+    const [chapter] = pending.splice(index, 1);
+    if (!chapter) break;
+    const anchorIndex = result.findIndex(
+      (other) => other.id === (chapter.after ?? chapter.before),
+    );
+    result.splice(chapter.after === undefined ? anchorIndex : anchorIndex + 1, 0, chapter);
+  }
+  return [...result, ...pending];
+}

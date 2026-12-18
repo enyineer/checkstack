@@ -38,11 +38,7 @@
  */
 import { entityKind } from "@checkstack/common";
 import { z } from "zod";
-import {
-  defineEntityType,
-  type EntityChangeOf,
-  type EntityRead,
-} from "@checkstack/automation-backend";
+import { defineEntityType, type EntityChangeOf, type EntityRead } from "@checkstack/automation-backend-api";
 import type { SatelliteService } from "./service";
 import { computeStatus } from "./status";
 

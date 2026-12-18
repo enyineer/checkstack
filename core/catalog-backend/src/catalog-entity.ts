@@ -19,17 +19,8 @@ import {
   CATALOG_GROUP_ENTITY_KIND,
   CATALOG_SYSTEM_ENTITY_KIND,
 } from "@checkstack/catalog-backend-api";
-import type {
-  EntityChangeOf,
-  EntityHandle,
-  EntityMutationOpts,
-  EntityRead,
-} from "@checkstack/automation-backend";
-import {
-  defineEntityType,
-  withEntityRemove,
-  withEntityWrite,
-} from "@checkstack/automation-backend";
+import type { EntityChangeOf, EntityHandle, EntityMutationOpts, EntityRead } from "@checkstack/automation-backend-api";
+import { defineEntityType, withEntityRemove, withEntityWrite } from "@checkstack/automation-backend-api";
 
 import type { EntityService } from "./services/entity-service";
 

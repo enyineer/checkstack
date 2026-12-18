@@ -5,10 +5,7 @@ import {
   registerSloOutcomes,
   type SloOutcomeDeps,
 } from "./automation-outcomes";
-import type {
-  DefinedOutcome,
-  StateOutcomeSpec,
-} from "@checkstack/automation-backend";
+import type { DefinedOutcome, StateOutcomeSpec } from "@checkstack/automation-backend-api";
 import type { SloEntityState } from "./slo-entity";
 
 function asState(outcome: DefinedOutcome): StateOutcomeSpec {

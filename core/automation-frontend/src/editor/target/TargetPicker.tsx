@@ -17,7 +17,6 @@ import {
   useDebouncedValue,
 } from "@checkstack/ui";
 import {
-  TARGET_DIMENSION_META,
   TARGET_DIMENSION_ORDER,
   hasInclude,
   previewChipText,
@@ -26,8 +25,7 @@ import {
   targetIds,
   toggleTargetId,
   type TargetMode,
-  type TargetNameLookup,
-} from "../outcomes.logic";
+  type TargetNameLookup, dimensionMetaOf } from "../outcomes.logic";
 import { moveHighlight, settleHighlight } from "../add-dialog.logic";
 import { useTargetNames } from "./TargetNamesContext";
 
@@ -155,7 +153,7 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
     }
   };
 
-  const meta = TARGET_DIMENSION_META[activeDimension];
+  const meta = dimensionMetaOf(activeDimension);
 
   return (
     <div
@@ -230,7 +228,7 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
                 }}
                 options={dimensions.map((dimension) => ({
                   value: dimension,
-                  label: TARGET_DIMENSION_META[dimension].label,
+                  label: dimensionMetaOf(dimension).label,
                 }))}
               />
             )}
@@ -369,10 +367,10 @@ const TargetChips: React.FC<{
         <div key={dimension} className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-muted-foreground">
             {mode === "include"
-              ? TARGET_DIMENSION_META[dimension].heading
-              : TARGET_DIMENSION_META[dimension].label}
+              ? dimensionMetaOf(dimension).heading
+              : dimensionMetaOf(dimension).label}
           </span>
-          <ul className="flex flex-wrap gap-1" aria-label={TARGET_DIMENSION_META[dimension].heading}>
+          <ul className="flex flex-wrap gap-1" aria-label={dimensionMetaOf(dimension).heading}>
             {ids.map((id) => {
               const name = nameOf({ dimension, id }) ?? id;
               return (

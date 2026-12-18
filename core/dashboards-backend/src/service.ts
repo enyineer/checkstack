@@ -86,6 +86,36 @@ export class DashboardService {
     private readonly options: { onLinksChanged?: () => Promise<void> } = {},
   ) {}
 
+  /**
+   * Run `run` in ONE database transaction with a twin of this service bound to
+   * it, so a caller can perform the write AND record an outbox hook
+   * (`emitResourceLifecycle({ tx })`) atomically: the event commits or rolls
+   * back with the write. The twin's "links changed" announcement is held back
+   * and sent only AFTER the transaction commits (a rollback sends none).
+   */
+  async inTransaction<T>({
+    run,
+  }: {
+    run: (args: {
+      tx: Parameters<Parameters<Db["transaction"]>[0]>[0];
+      store: DashboardService;
+    }) => Promise<T>;
+  }): Promise<T> {
+    let linksChanged = false;
+    const result = await this.db.transaction(async (tx) =>
+      run({
+        tx,
+        store: new DashboardService(tx as unknown as Db, {
+          onLinksChanged: async () => {
+            linksChanged = true;
+          },
+        }),
+      }),
+    );
+    if (linksChanged) await this.announceLinksChanged();
+    return result;
+  }
+
   private async announceLinksChanged(): Promise<void> {
     try {
       await this.options.onLinksChanged?.();
@@ -225,7 +255,7 @@ export class DashboardService {
 
   /**
    * Point dashboards that list a replaced role (the old "users" role became
-   * Viewer) at its replacement. Idempotent. Returns the number rewritten.
+   * Viewer) at its replacement. Idempotent. Returns the ids rewritten.
    */
   async replaceVisibleRole({
     fromRoleId,
@@ -233,7 +263,7 @@ export class DashboardService {
   }: {
     fromRoleId: string;
     toRoleId: string;
-  }): Promise<number> {
+  }): Promise<string[]> {
     const rows = await this.db
       .select({ id: dashboards.id, visibleRoleIds: dashboards.visibleRoleIds })
       .from(dashboards)
@@ -252,17 +282,17 @@ export class DashboardService {
         })
         .where(eq(dashboards.id, row.id));
     }
-    return rows.length;
+    return rows.map((row) => row.id);
   }
 
-  /** Remove every dashboard of a deleted system. Returns the removed count. */
-  async deleteForSystem({ systemId }: { systemId: string }): Promise<number> {
+  /** Remove every dashboard of a deleted system. Returns the removed ids. */
+  async deleteForSystem({ systemId }: { systemId: string }): Promise<string[]> {
     const rows = await this.db
       .delete(dashboards)
       .where(eq(dashboards.systemId, systemId))
       .returning({ id: dashboards.id });
     if (rows.length > 0) await this.announceLinksChanged();
-    return rows.length;
+    return rows.map((row) => row.id);
   }
 
   /**

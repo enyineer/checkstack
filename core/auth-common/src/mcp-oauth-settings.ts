@@ -236,24 +236,28 @@ export const mcpOAuthSettingsSchema = z.object({
   // `.positive()` (not `min: 1`) keeps the released contract input exactly as
   // it was; the hints are attached to that schema instead of a builder's.
   dcrRateLimitMax: withConfigMeta(
-    z
-      .number()
-      .int()
-      .positive()
-      .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitMax)
-      .meta({ title: "Registrations per IP" }),
-    { "x-section": "registration" },
+    {
+      schema: z
+        .number()
+        .int()
+        .positive()
+        .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitMax)
+        .meta({ title: "Registrations per IP" }),
+      meta: { "x-section": "registration" },
+    },
   ).default(5),
   dcrRateLimitWindowSeconds: withConfigMeta(
-    z
-      .number()
-      .int()
-      .positive()
-      .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitWindowSeconds)
-      .meta({ title: "Rate-limit window" }),
     {
-      "x-section": "registration",
-      "x-duration": { storedAs: "s", presets: ["1m", "15m", "1h", "1d"], min: "1s" },
+      schema: z
+        .number()
+        .int()
+        .positive()
+        .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitWindowSeconds)
+        .meta({ title: "Rate-limit window" }),
+      meta: {
+        "x-section": "registration",
+        "x-duration": { storedAs: "s", presets: ["1m", "15m", "1h", "1d"], min: "1s" },
+      },
     },
   ).default(3600),
   accessTokenTtlSeconds: accessTokenTtlSecondsSchema.default(

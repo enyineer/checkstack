@@ -1,5 +1,9 @@
 import type { StatusOrNeutral } from "@checkstack/common";
-import type { WallLink, WallLinkScope } from "@checkstack/triage-common";
+import {
+  isHomeWallLinkScope,
+  type WallLink,
+  type WallLinkScope,
+} from "@checkstack/triage-common";
 
 /** Expiry choices offered when creating a link (days); `0` = never. */
 export const WALL_LINK_EXPIRY_CHOICES: readonly number[] = [0, 7, 30, 90, 365];
@@ -37,13 +41,21 @@ export function sortWallLinks(links: readonly WallLink[]): WallLink[] {
 export function wallLinkScopeSummary({
   scope,
   names,
+  viewTarget,
 }: {
   scope: WallLinkScope;
   names: ReadonlyMap<string, string>;
+  /**
+   * For a contributed view: the view's label and the target its scope points
+   * at (from the view's own `targetIdOf`). Absent for a Home link.
+   */
+  viewTarget?: { label: string; targetId: string | undefined };
 }): string {
-  if (scope.kind === "dashboard") {
-    const dashboard = names.get(scope.dashboardId);
-    return dashboard ? `Dashboard: ${dashboard}` : "A dashboard";
+  if (!isHomeWallLinkScope(scope)) {
+    const target =
+      viewTarget?.targetId === undefined ? undefined : names.get(viewTarget.targetId);
+    const label = viewTarget?.label ?? "View";
+    return target ? `${label}: ${target}` : `A ${label.toLowerCase()}`;
   }
   const ids = scope.kind === "systems" ? scope.systemIds : scope.teamIds;
   const noun =
@@ -73,7 +85,8 @@ export function validateWallLinkDraft({
   name: string;
   /** The picked ids (systems, teams, or the one dashboard). */
   selectedIds: readonly string[];
-  kind: WallLinkScope["kind"];
+  /** `systems`, `teams`, or the label noun of a contributed view ("dashboard"). */
+  kind: string;
 }): { name?: string; scope?: string } {
   const errors: { name?: string; scope?: string } = {};
   const trimmed = name.trim();
@@ -85,7 +98,7 @@ export function validateWallLinkDraft({
         ? "Pick at least one system."
         : kind === "teams"
           ? "Pick at least one team."
-          : "Pick a dashboard.";
+          : `Pick a ${kind}.`;
   }
   return errors;
 }

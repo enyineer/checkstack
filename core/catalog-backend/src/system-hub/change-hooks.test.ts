@@ -28,17 +28,21 @@ describe("subscribeSystemHubChangeHooks", () => {
           },
         },
       ],
-      onHook: <T>(
-        h: Hook<T>,
-        listener: (payload: T) => Promise<void>,
-        opts?: unknown,
-      ) => {
+      onHook: (({
+        hook: h,
+        listener,
+        options: opts,
+      }: {
+        hook: { id: string };
+        listener: unknown;
+        options?: unknown;
+      }) => {
         listeners.set(h.id, listener as (payload: unknown) => Promise<void>);
         options.push(opts);
         return { unsubscribe: async () => {} } as never;
-      },
+      }) as never,
       signalService: {
-        broadcast: async (signal, payload) => {
+        broadcast: async ({ signal, payload }) => {
           broadcasts.push({ id: signal.id, payload });
         },
       },
@@ -70,7 +74,7 @@ describe("subscribeSystemHubChangeHooks", () => {
           },
         },
       ],
-      onHook: (_h, l) => {
+      onHook: ({ hook: _h, listener: l }) => {
         listener = l as typeof listener;
         return { unsubscribe: async () => {} } as never;
       },

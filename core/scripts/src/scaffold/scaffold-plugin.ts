@@ -11,6 +11,7 @@ import {
   type TemplateData,
 } from "../utils/template";
 import { resolveHostEngines } from "./host-engines";
+import type { PluginFamily } from "./families";
 import {
   rewriteWorkspaceVersions,
   type VersionResolver,
@@ -554,6 +555,7 @@ export function scaffoldStandaloneRoot({
   packageScope = "checkstack",
   layout = "packages",
   withBackendApi = false,
+  family,
   io,
 }: {
   rootDir: string;
@@ -564,6 +566,8 @@ export function scaffoldStandaloneRoot({
   layout?: PluginLayout;
   /** The workspace also holds the `<name>-backend-api` contract package. */
   withBackendApi?: boolean;
+  /** The workspace holds a plugin family (see `families.ts`); `baseName` is its full plugin id. */
+  family?: PluginFamily;
   io?: Partial<ScaffoldIo>;
 }): ScaffoldStandaloneRootResult {
   registerHelpers();
@@ -579,6 +583,7 @@ export function scaffoldStandaloneRoot({
     packageScope,
     layout,
     bundledTypes: withBackendApi ? ["backend-api"] : [],
+    family,
   });
 
   const createdFiles = resolvedIo.copyTemplate({

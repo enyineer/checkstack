@@ -9,11 +9,8 @@ import {
   type StatusPageProposeInput,
 } from "@checkstack/status-page-common";
 import type { AiFieldDiff, AiProposalPreview } from "@checkstack/ai-common";
-import {
-  ToolValidationError,
-  deriveTeamGate,
-  type RegisteredAiTool,
-} from "@checkstack/ai-backend";
+import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend-api";
+import { deriveTeamGate } from "@checkstack/ai-backend";
 import type { WidgetTypeRegistry } from "../widget-registry";
 import {
   diffDraftLayout,
@@ -37,15 +34,15 @@ export interface StatusPageProposeResult {
 
 /** Feedback the chat loop and MCP server hand back to the model to fix. */
 function draftError(issues: StatusPageDraftIssue[]): ToolValidationError {
-  return new ToolValidationError(
-    `The status page draft is invalid. Fix all of these and propose again:\n${issues
+  return new ToolValidationError({
+    message: `The status page draft is invalid. Fix all of these and propose again:\n${issues
       .map((issue) => `- ${issue.path}: ${issue.message} Fix: ${issue.fix}`)
       .join("\n")}`,
-    issues.map((issue) => ({
+    issues: issues.map((issue) => ({
       path: issue.path.split("."),
       message: `${issue.message} Fix: ${issue.fix}`,
     })),
-  );
+  });
 }
 
 function plural({ count, word }: { count: number; word: string }): string {

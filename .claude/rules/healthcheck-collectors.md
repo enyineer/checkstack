@@ -22,6 +22,14 @@ health status:
 So `CollectorResult.error` is reserved for "the probe could not complete".
 Everything the server actually told you is a **metric the user asserts on**.
 
+`error` is `string | CollectorFailure`, where
+`CollectorFailure = { message; kind?; stage?; retryable? }` (from
+`@checkstack/healthcheck-backend-api`; read the message with
+`collectorErrorMessage({ error })`). The structured form only adds detail about
+HOW the probe failed (`kind` such as `timeout` / `refused`, the transport `stage`,
+whether a retry may help). It is still ONLY for transport failures: a structured
+error is never a way to report an application result.
+
 ## MUST: only genuine transport failures fail the collector
 
 Set `error` / throw ONLY for:

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { FilterAccessibleIds } from "@checkstack/command-backend";
+import type { FilterAccessibleIds } from "@checkstack/command-backend-api";
 import { searchCatalogSystems } from "./system-search";
 
 const systems = [

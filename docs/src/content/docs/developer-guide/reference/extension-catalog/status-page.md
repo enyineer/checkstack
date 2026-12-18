@@ -3,7 +3,7 @@ title: "Extension catalog: status-page"
 description: "Slots and extension points defined by the status-page plugin: ids, contexts, interfaces and usage examples."
 ---
 
-Slots and extension points owned by `@checkstack/status-page-backend`, `@checkstack/status-page-common`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
+Slots and extension points owned by `@checkstack/status-page-common`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
 
 ## Frontend slots
 
@@ -16,7 +16,7 @@ Contribution point for the status-page builder's scope pickers. The status page 
 - Context: `undefined`
 - Metadata: `StatusPageScopeSourceMetadata`
 
-Metadata (`StatusPageScopeSourceMetadata`):
+Metadata (`StatusPageScopeSourceMetadata`, extends SlotOrdering):
 
 ```ts
 /** Loads the options this contributor owns, as the signed-in user (scope `rpcApi` to your own plugin with `rpcApi.forPlugin(MyApi)`), so the builder only offers what that user may read. Omitted lists contribute nothing. */
@@ -37,7 +37,50 @@ createSlotExtension(StatusPageScopeSourceSlot, {
 });
 ```
 
-### `statuspage.widgetEditorPart`
+### `statuspage.public-event-detail`
+
+A public detail page for one kind of item a status page widget links to. status-page owns the slot and the generic `/<kind>/<id>` route on both the in-app public page and the custom-domain bundle; the plugin that owns the item kind contributes the page (incident-frontend contributes `incident`, maintenance-frontend `maintenance`). The filler ships in the plugin's lean public remote (the one its backend widget names as `rendererRemote`), so the custom-domain bundle, which loads no plugins, still renders it.
+
+- Export: `PublicEventDetailSlot` from `@checkstack/status-page-common`
+- Defined in: `core/status-page-common/src/public-event-detail-slot.ts`
+- Context: `PublicEventDetailContext`
+- Metadata: `PublicEventDetailMetadata`
+
+Context (`PublicEventDetailContext`):
+
+```ts
+/** Slug of the published status page the item is shown on. */
+slug: string;
+/** Id of the item (an incident id, a maintenance id, a third-party item id). */
+id: string;
+/** Where "Back" leads: the status page itself. */
+backHref: string;
+/** Builds the href of a detail page for `{ kind, id }` (a `#` mention of another item on the page), or `undefined` when it has none. */
+buildDetailHref: (args: { kind: string; id: string }) => string | undefined;
+```
+
+Metadata (`PublicEventDetailMetadata`, extends SlotOrdering):
+
+```ts
+/** The detail kind the filler renders: the `detailKind` a widget declares on the items it links to, and the `<kind>` segment of the public URL (`/<kind>/<id>`). Lowercase kebab-case, e.g. `incident`. */
+kind: string;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { PublicEventDetailSlot } from "@checkstack/status-page-common";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(PublicEventDetailSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: PublicEventDetailContext
+  metadata: { /* PublicEventDetailMetadata */ },
+});
+```
+
+### `statuspage.widget-editor-part`
 
 Renderers of widget editor parts. The builder looks a widget's declared parts (`withWidgetEditorParts`) up here by id and renders the shared field form for every other config key, so no widget id is special-cased in the builder. Contribute with `defineStatusWidgetEditorPart`.
 
@@ -59,7 +102,7 @@ errors: Readonly<Record<string, string>>;
 idPrefix: string;
 ```
 
-Metadata (`StatusWidgetEditorPartMetadata`):
+Metadata (`StatusWidgetEditorPartMetadata`, extends SlotOrdering):
 
 ```ts
 /** The part id (`WidgetEditorPart.id`). */
@@ -82,7 +125,7 @@ createSlotExtension(StatusWidgetEditorPartSlot, {
 });
 ```
 
-### `statuspage.widgetRenderer`
+### `statuspage.widget-renderer`
 
 Frontend counterpart of the backend `statusWidgetTypeExtensionPoint`. A plugin that contributes a widget TYPE on the backend contributes its RENDERER here so its widget actually draws on a status page. The status-page frontend resolves a block's renderer by `widgetTypeId`; built-in renderers are always present, plugin-contributed ones are merged in from this slot.
 
@@ -96,9 +139,13 @@ Context (`StatusWidgetRendererProps`):
 ```ts
 data: TDto;
 label?: string;
+/** Resolves a `#` mention inside authored markdown to a public href, or `undefined` to render it as plain text. Passed by the host as a PROP (not a context): a renderer ships in the owning plugin's lean public remote, which does not share React contexts with the status-page bundle that renders it. Absent on surfaces that resolve nothing (the builder preview). */
+resolveMention?: PublicMentionResolver;
+/** Builds the href of the public detail page of an item (`{ kind, id }`), or `undefined` when detail linking is not available (the builder preview). A prop for the same reason as `resolveMention`. */
+buildDetailHref?: BuildDetailHref;
 ```
 
-Metadata (`StatusWidgetRendererMetadata`):
+Metadata (`StatusWidgetRendererMetadata`, extends SlotOrdering):
 
 ```ts
 /** The qualified widget-type id, e.g. `myplugin.latency` (matches the block type). */
@@ -119,55 +166,4 @@ createSlotExtension(StatusWidgetRendererSlot, {
   component: MyComponent, // props: StatusWidgetRendererProps
   metadata: { /* StatusWidgetRendererMetadata */ },
 });
-```
-
-## Backend extension points
-
-### `status-page.systemDeletion`
-
-Supply the system deletions that strip a deleted system from email subscribers' filters, without status-page-backend importing the catalog.
-
-- Export: `statusPageSystemDeletionExtensionPoint` from `@checkstack/status-page-backend`
-- Defined in: `core/status-page-backend/src/system-deletion.ts`
-- Interface: `StatusPageSystemDeletionExtensionPoint`
-
-Interface (`StatusPageSystemDeletionExtensionPoint`):
-
-```ts
-provideSystemDeletions(subscribe: (listener: StatusPageSystemDeletedListener) => void): void;
-```
-
-Usage:
-
-```ts
-import { statusPageSystemDeletionExtensionPoint } from "@checkstack/status-page-backend";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(statusPageSystemDeletionExtensionPoint).provideSystemDeletions(/* subscribe: (listener: StatusPageSystemDeletedListener) => void */);
-```
-
-### `statuspage.widgetType`
-
-Register a status page widget type owned by a domain plugin.
-
-- Export: `statusWidgetTypeExtensionPoint` from `@checkstack/status-page-backend`
-- Defined in: `core/status-page-backend/src/widget-registry.ts`
-- Interface: `StatusWidgetTypeExtensionPoint`
-
-Interface (`StatusWidgetTypeExtensionPoint`):
-
-```ts
-/** Register a widget built with `defineWidgetType`. */
-register(definition: WidgetTypeRegistration): void;
-```
-
-Usage:
-
-```ts
-import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(statusWidgetTypeExtensionPoint).register(/* definition: WidgetTypeRegistration */);
 ```

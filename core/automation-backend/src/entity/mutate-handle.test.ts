@@ -452,7 +452,7 @@ describe("Model B — transition helpers over plugin-backed state", () => {
       id: "sat-1",
       apply: () => Promise.resolve(plugin.put("sat-1", { status: "offline", region: "eu" })),
     });
-    const since = await handle.inStateSince("sat-1", "status");
+    const since = await handle.inStateSince({ id: "sat-1", field: "status" });
     expect(since?.toISOString()).toBe("2026-01-01T01:00:00.000Z");
   });
 
@@ -464,7 +464,7 @@ describe("Model B — transition helpers over plugin-backed state", () => {
       id: "sat-1",
       apply: () => Promise.resolve(plugin.put("sat-1", { status: "online", region: "eu" })),
     });
-    const ms = await handle.inStateForMs("sat-1", "status");
+    const ms = await handle.inStateForMs({ id: "sat-1", field: "status" });
     expect(ms).toBeGreaterThanOrEqual(4_000);
   });
 

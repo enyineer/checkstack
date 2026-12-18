@@ -6,7 +6,7 @@ import type {
   CollectorRegistry,
   RegisteredStrategy,
   RegisteredCollector,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { defineCollectorResult } from "@checkstack/common";
 import {
   healthResultJSONPath,

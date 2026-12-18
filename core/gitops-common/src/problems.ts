@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, Versioned } from "@checkstack/common";
 import {
   createAlertTypeFactory,
   createCollapseKeyBuilder,
@@ -20,18 +20,19 @@ export const GITOPS_SYNC_DEFAULT_RECOVERY_MS = 15 * 60_000;
  * Recovers one sync interval after the next successful sync. Admin-only: GitOps
  * provider readers see it and hear about it without a follow.
  */
-export const gitopsSyncFailingProblem = defineProblemKind(pluginMetadata, {
+export const gitopsSyncFailingProblem = defineProblemKind({
+  plugin: pluginMetadata,
   localId: "sync-failing",
   label: "GitOps sync failing",
   description: "A GitOps provider could not be synced, so changes in Git do not reach Checkstack.",
   icon: "GitBranch",
-  key: z.object({ providerId: z.string() }),
-  evidence: z.object({
+  key: new Versioned({ version: 1, schema: z.object({ providerId: z.string() }) }),
+  evidence: new Versioned({ version: 1, schema: z.object({
     providerType: z.string(),
     target: z.string(),
     syncIntervalSeconds: z.number().int(),
     lastSyncError: z.string().nullable(),
-  }),
+  }) }),
   gate: { by: "rule", rule: gitopsAccess.provider.read },
   gateId: (key) => key.providerId,
   recovery: { defaultMs: GITOPS_SYNC_DEFAULT_RECOVERY_MS },

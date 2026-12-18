@@ -25,10 +25,10 @@ import {
 } from "./connection-store";
 import { createIntegrationRouter } from "./router";
 import { createIntegrationConfigValidator } from "./config-registry-validator";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import {
   secretReferenceExtensionPoint,
-} from "@checkstack/secrets-backend";
+} from "@checkstack/secrets-backend-api";
 import {
   createIntegrationSecretReferenceContributor,
 } from "./secret-usage-contributor";
@@ -66,8 +66,7 @@ export interface IntegrationProviderExtensionPoint {
  * and a connection test.
  */
 export const integrationProviderExtensionPoint =
-  createExtensionPoint<IntegrationProviderExtensionPoint>(
-    "integration.provider",
+  createExtensionPoint<IntegrationProviderExtensionPoint>({ id: "integration.provider", description: "Register an integration provider: connection metadata, dropdown resolvers and a connection test.", since: "1.0.0" }
   );
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -82,12 +81,15 @@ export default createBackendPlugin({
 
     env.registerCapabilities(Object.values(integrationCapabilities));
 
-    env.registerExtensionPoint(integrationProviderExtensionPoint, ({ plugin }) => ({
+    env.registerExtensionPoint({
+      ref: integrationProviderExtensionPoint,
+      create: ({ plugin }) => ({
       // Erased at the registry boundary through the typed helper (no cast).
       register: (provider) => {
         providerRegistry.register(defineIntegrationProvider(provider), plugin);
       },
-    }));
+    }),
+    });
 
     env.registerInit({
       schema,
@@ -114,7 +116,7 @@ export default createBackendPlugin({
           // Unified credential resolution through the ONE secrets channel.
           credentials: { secretResolver, internalSecrets },
         });
-        env.registerService(connectionStoreRef, connectionStore);
+        env.registerService({ ref: connectionStoreRef, impl: connectionStore });
 
         // The AI dry run checks connection configs against the provider schema.
         env.getExtensionPoint(configRegistryValidatorExtensionPoint).register(
@@ -141,7 +143,7 @@ export default createBackendPlugin({
           connectionStore,
           logger,
         });
-        rpc.registerRouter(router, integrationContract);
+        rpc.registerRouter({ router, contract: integrationContract });
 
         env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { pages: [integrationSettingsPage] },

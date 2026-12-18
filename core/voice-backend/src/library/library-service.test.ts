@@ -1,0 +1,962 @@
+import { describe, expect, it } from "bun:test";
+import { createHash } from "node:crypto";
+import type { SpeechLibraryEntry } from "@checkstack/voice-backend-api";
+import { StorageIntegrityError } from "@checkstack/storage-backend-api";
+import {
+  createSpeechLibraryService,
+  pinsOf,
+  recommendedVariantOf,
+  requirementIssues,
+  type StoragePort,
+} from "./library-service";
+import type { InstallRow, LibraryStore, PodRow } from "./store";
+
+function memoryStore() {
+  const installs = new Map<string, InstallRow>();
+  const pods: PodRow[] = [];
+  const store = {
+    listInstalls: async () => [...installs.values()],
+    getInstall: async ({ entryId }) => installs.get(entryId),
+    upsertInstall: async (row) =>
+      void installs.set(row.entryId, {
+        ...row,
+        installedAt: row.installedAt ?? new Date(),
+      }),
+    insertInstallIfAbsent: async (row) => {
+      if (installs.has(row.entryId)) return false;
+      installs.set(row.entryId, {
+        ...row,
+        installedAt: row.installedAt ?? new Date(),
+      });
+      return true;
+    },
+    deleteInstall: async ({ entryId }) => void installs.delete(entryId),
+    reportPod: async ({ podId, podLabel, entryId, status, cpuCores, arch }) => {
+      const at = pods.findIndex(
+        (row) => row.podId === podId && row.entryId === entryId,
+      );
+      const row: PodRow = {
+        podId,
+        podLabel,
+        entryId,
+        state: status.state,
+        reason: status.state === "failed" ? status.reason : null,
+        progress:
+          status.state === "installing" ? (status.progress ?? null) : null,
+        cpuCores,
+        arch,
+        updatedAt: new Date(),
+      };
+      if (at === -1) pods.push(row);
+      else pods[at] = row;
+    },
+    listPodRows: async () => pods,
+    forgetPodEntry: async () => {},
+    forgetPod: async () => {},
+    referencedSha256: async () => [],
+    podsReporting: async () => [],
+  } satisfies LibraryStore;
+  return { store, installs, pods };
+}
+
+/** A shared storage that verifies like the real platform: a mismatch throws and stores nothing. */
+function memoryStorage({
+  state = { state: "ready" } as Awaited<ReturnType<StoragePort["state"]>>,
+} = {}) {
+  const objects = new Map<string, Uint8Array>();
+  const port: StoragePort = {
+    state: async () => state,
+    has: async ({ sha256 }) => objects.has(sha256),
+    put: async ({ sha256, size, body }) => {
+      const bytes = new Uint8Array(await new Response(body).arrayBuffer());
+      const digest = createHash("sha256").update(bytes).digest("hex");
+      if (bytes.byteLength !== size || digest !== sha256) {
+        throw new StorageIntegrityError({
+          message:
+            "The bytes written do not match the declared SHA-256 or size.",
+        });
+      }
+      objects.set(sha256, bytes);
+    },
+  };
+  return { port, objects };
+}
+
+// -- Test fixtures: the platform ships no entry, so the tests build small ones of every setup kind. ----------------
+
+const LOCAL_ID = "local-tts";
+const GPL_ID = "gpl-tts";
+const MODEL_ID = "variant-stt";
+const REMOTE_ID = "remote-stt";
+const CLOUD_ID = "cloud-tts";
+const CLOUD_BASE_URL = "https://api.cloud.example/v1";
+
+/** A deterministic 64-hex pin that differs per seed. */
+const pin = ({ seed, size }: { seed: number; size: number }) => ({
+  url: `https://example.test/${seed}`,
+  sha256: seed.toString(16).padStart(64, "0"),
+  size,
+});
+const bothArches = (source: ReturnType<typeof pin>) => ({
+  "linux-x64": source,
+  "linux-arm64": source,
+});
+
+function entryMeta({
+  id,
+  kind = "tts",
+  setup = "install",
+  cpuCores = 1,
+  arches = ["x64", "arm64"],
+  spdx = "MIT",
+  ...rest
+}: {
+  id: string;
+  kind?: SpeechLibraryEntry["meta"]["kind"];
+  setup?: SpeechLibraryEntry["meta"]["setup"];
+  cpuCores?: number;
+  arches?: string[];
+  spdx?: string;
+} & Partial<SpeechLibraryEntry["meta"]>): SpeechLibraryEntry["meta"] {
+  return {
+    id,
+    name: id,
+    kind,
+    setup,
+    summary: "A test entry.",
+    requirements: { cpuCores, ramMb: 64, diskMb: 64, gpu: "none", arches },
+    latency: "Instant",
+    languages: ["English"],
+    cost: "Free",
+    privacy: "local",
+    pros: [],
+    cons: [],
+    licenses: [{ spdx, scope: "engine" }],
+    installOnRequest: true,
+    ...rest,
+  };
+}
+
+/** A local engine of two artifacts (a library and the engine), permissive. */
+const LOCAL_ENTRY: SpeechLibraryEntry = {
+  meta: entryMeta({ id: LOCAL_ID }),
+  artifacts: [
+    {
+      id: "alsa-lib",
+      kind: "apk",
+      license: { spdx: "LGPL-2.1-or-later" },
+      sources: bothArches(pin({ seed: 1, size: 500_000 })),
+    },
+    {
+      id: "engine",
+      kind: "apk",
+      license: { spdx: "MIT" },
+      sources: bothArches(pin({ seed: 2, size: 2_000_000 })),
+    },
+  ],
+  layout: {
+    binary: "usr/bin/local-tts",
+    libraryDirs: ["usr/lib"],
+    envPaths: {},
+  },
+};
+
+/** A copyleft engine: it must be install-on-request and carry a notice the administrator acknowledges. */
+const GPL_ENTRY: SpeechLibraryEntry = {
+  meta: entryMeta({
+    id: GPL_ID,
+    spdx: "GPL-3.0-or-later",
+    licenseNotice: "GPL-3.0 notice.",
+  }),
+  artifacts: [
+    {
+      id: "engine",
+      kind: "tar.gz",
+      license: { spdx: "GPL-3.0-or-later" },
+      sources: bothArches(pin({ seed: 3, size: 900_000 })),
+    },
+  ],
+  layout: { binary: "usr/bin/gpl-tts", libraryDirs: [], envPaths: {} },
+};
+
+/** A model with three alternative files; exactly ONE is installed. */
+const MODEL_ENTRY: SpeechLibraryEntry = {
+  meta: entryMeta({
+    id: MODEL_ID,
+    kind: "stt",
+    cpuCores: 2,
+    name: "Variant STT",
+  }),
+  artifacts: [
+    {
+      id: "model-small",
+      kind: "file",
+      fileName: "small.bin",
+      license: { spdx: "MIT" },
+      sources: bothArches(pin({ seed: 4, size: 487_601_967 })),
+    },
+    {
+      id: "model-base",
+      kind: "file",
+      fileName: "base.bin",
+      license: { spdx: "MIT" },
+      sources: bothArches(pin({ seed: 5, size: 147_964_211 })),
+    },
+    {
+      id: "model-tiny",
+      kind: "file",
+      fileName: "tiny.bin",
+      license: { spdx: "MIT" },
+      sources: bothArches(pin({ seed: 6, size: 77_704_715 })),
+    },
+  ],
+  variants: [
+    {
+      artifactId: "model-small",
+      label: "Small",
+      description: "Most accurate.",
+      minCpuCores: 4,
+    },
+    {
+      artifactId: "model-base",
+      label: "Base",
+      description: "Balanced.",
+      minCpuCores: 2,
+    },
+    {
+      artifactId: "model-tiny",
+      label: "Tiny",
+      description: "Fastest.",
+      minCpuCores: 0,
+    },
+  ],
+};
+
+/** A server of the administrator's own: no install, a saved connection. */
+const REMOTE_ENTRY: SpeechLibraryEntry = {
+  meta: entryMeta({
+    id: REMOTE_ID,
+    kind: "stt",
+    setup: "self-hosted",
+    cpuCores: 0,
+    arches: [],
+  }),
+  artifacts: [],
+  connection: {
+    defaults: { baseUrl: "", model: "default-model", voice: "default-voice" },
+    placeholders: {},
+  },
+};
+
+/** A vendor API: its base URL is fixed so the key only ever goes there. */
+const CLOUD_ENTRY: SpeechLibraryEntry = {
+  meta: entryMeta({ id: CLOUD_ID, setup: "cloud", cpuCores: 0, arches: [] }),
+  artifacts: [],
+  connection: {
+    fixedBaseUrl: CLOUD_BASE_URL,
+    defaults: { baseUrl: CLOUD_BASE_URL, model: "m", voice: "v" },
+    placeholders: {},
+  },
+};
+
+/** A model voice entry like the ones engine plugins register: a model, a vocabulary and one file per voice. */
+const KOKORO_ENTRY_ID = "voice-model";
+const KITTEN_ENTRY_ID = "voice-model-2";
+function voiceModel({
+  id,
+  voices,
+}: {
+  id: string;
+  voices: string[];
+}): SpeechLibraryEntry {
+  const source = (n: number) => ({
+    url: `https://example.com/${n}`,
+    sha256: n.toString(16).padStart(64, "0"),
+    size: 10,
+  });
+  const files = [
+    "model",
+    "tokenizer",
+    ...voices.map((voice) => `voice-${voice}`),
+  ];
+  return {
+    meta: {
+      ...entryMeta({ id, spdx: "Apache-2.0" }),
+      recommendedRank: id === KOKORO_ENTRY_ID ? 10 : undefined,
+    },
+    voices: voices.map((voice) => ({
+      id: voice,
+      label: voice,
+      description: "d",
+    })),
+    artifacts: files.map((file, n) => ({
+      id: file,
+      kind: "file" as const,
+      fileName: file,
+      license: { spdx: "Apache-2.0" },
+      sources: { "linux-x64": source(n + 1), "linux-arm64": source(n + 1) },
+    })),
+  };
+}
+const VOICE_MODELS = [
+  voiceModel({
+    id: KOKORO_ENTRY_ID,
+    voices: ["af_heart", "af_bella", "af_nicole", "am_michael", "am_fenrir"],
+  }),
+  voiceModel({ id: KITTEN_ENTRY_ID, voices: ["eleanor", "grace"] }),
+];
+
+function setup({
+  cpu = 8,
+  storage = memoryStorage({
+    state: { state: "unconfigured", message: "No large storage" },
+  }).port,
+  testerOf,
+}: {
+  cpu?: number;
+  storage?: StoragePort;
+  testerOf?: Parameters<typeof createSpeechLibraryService>[0]["testerOf"];
+} = {}) {
+  const { store, installs, pods } = memoryStore();
+  const configRows = new Map<string, unknown>();
+  let changed = 0;
+  const service = createSpeechLibraryService({
+    entries: () => [
+      LOCAL_ENTRY,
+      GPL_ENTRY,
+      MODEL_ENTRY,
+      REMOTE_ENTRY,
+      CLOUD_ENTRY,
+      ...VOICE_MODELS,
+    ],
+    store,
+    voiceDir: "/nonexistent",
+    podId: "pod-a",
+    podLabel: "pod-a",
+    cpuCount: () => cpu,
+    arch: "arm64",
+    platform: "linux-arm64",
+    reconcilerDeps: {
+      network: {
+        fetchVerified: async () => {
+          throw new Error("offline");
+        },
+      },
+      leases: { acquire: async () => true, release: async () => {} },
+    },
+    storage,
+    config: {
+      get: async ({ id }: { id: string }) => configRows.get(id) as never,
+      set: async ({ id, data }: { id: string; data: unknown }) =>
+        void configRows.set(id, data),
+    },
+    secretValue: async ({ name }) => `value-of-${name}`,
+    testerOf,
+    emitChanged: async () => void (changed += 1),
+  });
+  return {
+    service,
+    installs,
+    pods,
+    changed: () => changed,
+    reconciles: () => changed,
+  };
+}
+
+describe("requirementIssues", () => {
+  const modelMeta = MODEL_ENTRY.meta;
+  it("passes a capable server and names what fails", () => {
+    expect(
+      requirementIssues({ meta: modelMeta, cpuCores: 4, arch: "arm64" }),
+    ).toEqual([]);
+    expect(
+      requirementIssues({ meta: modelMeta, cpuCores: 1, arch: "arm64" }),
+    ).toEqual(["Needs 2 CPU cores, this server has 1."]);
+    expect(
+      requirementIssues({
+        meta: LOCAL_ENTRY.meta,
+        cpuCores: 2,
+        arch: "riscv64",
+      })[0],
+    ).toContain("Runs on x64 and arm64");
+  });
+  it("a remote entry has no local requirements", () => {
+    const remote = REMOTE_ENTRY.meta;
+    expect(
+      requirementIssues({ meta: remote, cpuCores: 1, arch: "mips" }),
+    ).toEqual([]);
+  });
+});
+
+describe("speech library service", () => {
+  it("installing a permissive entry only writes the desired state, with pinned artifacts", async () => {
+    const { service, installs, changed } = setup();
+    await service.install({
+      entryId: LOCAL_ID,
+      userId: "admin",
+      acknowledgeLicense: true,
+    });
+    const row = installs.get(LOCAL_ID)!;
+    expect(row.installedBy).toBe("admin");
+    expect(row.pins.artifacts.map((artifact) => artifact.id)).toEqual([
+      "alsa-lib",
+      "engine",
+    ]);
+    expect(row.pins.artifacts[1]?.sources["linux-arm64"]?.sha256).toMatch(
+      /^[0-9a-f]{64}$/,
+    );
+    expect(changed()).toBe(1);
+  });
+
+  it("a GPL entry cannot be installed without the license acknowledgement, and who accepted it is recorded", async () => {
+    const { service, installs } = setup();
+    await expect(
+      service.install({ entryId: GPL_ID, userId: "admin" }),
+    ).rejects.toThrow(/license acknowledged/);
+    expect(installs.has(GPL_ID)).toBe(false);
+    await service.install({
+      entryId: GPL_ID,
+      userId: "admin",
+      acknowledgeLicense: true,
+    });
+    const row = installs.get(GPL_ID)!;
+    expect(row.licenseAcknowledgedBy).toBe("admin");
+    expect(row.licenseAcknowledgedAt).toBeInstanceOf(Date);
+  });
+
+  it("uninstall deletes the row", async () => {
+    const { service, installs } = setup();
+    await service.install({
+      entryId: LOCAL_ID,
+      userId: "a",
+      acknowledgeLicense: true,
+    });
+    await service.uninstall({ entryId: LOCAL_ID });
+    expect(installs.size).toBe(0);
+  });
+
+  it("a connection entry cannot be 'installed' and an unknown entry is refused", async () => {
+    const { service } = setup();
+    await expect(
+      service.install({ entryId: REMOTE_ID, userId: "a" }),
+    ).rejects.toThrow(/Configure it instead/);
+    await expect(
+      service.install({ entryId: "nope", userId: "a" }),
+    ).rejects.toThrow(/Unknown speech library entry/);
+  });
+
+  it("the cloud entry's base URL is fixed: a caller cannot send the OpenAI key elsewhere", async () => {
+    const { service } = setup();
+    await service.configureRemote({
+      entryId: CLOUD_ID,
+      userId: "a",
+      baseUrl: "https://evil.example/v1",
+      model: "m",
+      voice: "v",
+      apiKeySecretName: "cloud-key",
+    });
+    expect((await service.connectionOf({ entryId: CLOUD_ID }))?.baseUrl).toBe(
+      CLOUD_BASE_URL,
+    );
+    expect((await service.connectionOf({ entryId: CLOUD_ID }))?.apiKey).toBe(
+      "value-of-cloud-key",
+    );
+  });
+
+  it("a saved connection falls back to the entry's declared defaults for blank values", async () => {
+    const { service } = setup();
+    expect(await service.connectionOf({ entryId: REMOTE_ID })).toBeUndefined();
+    await service.configureRemote({
+      entryId: REMOTE_ID,
+      userId: "a",
+      baseUrl: "https://stt.example",
+      model: "",
+      voice: "",
+      apiKeySecretName: null,
+    });
+    expect(await service.connectionOf({ entryId: REMOTE_ID })).toEqual({
+      baseUrl: "https://stt.example",
+      model: "default-model",
+      voice: "default-voice",
+      apiKey: undefined,
+    });
+    await expect(
+      service.configureRemote({
+        entryId: LOCAL_ID,
+        userId: "a",
+        baseUrl: "x",
+        model: "",
+        voice: "",
+        apiKeySecretName: null,
+      }),
+    ).rejects.toThrow(/no connection settings/);
+  });
+
+  it("tests a connection with the tester the plugin registered, reading the key secret and reporting ok", async () => {
+    const seen: unknown[] = [];
+    const { service } = setup({
+      testerOf: ({ entryId }) =>
+        entryId === REMOTE_ID
+          ? async ({ connection }) => {
+              seen.push(connection);
+              return { ok: true, message: "reachable" };
+            }
+          : undefined,
+    });
+    const result = await service.testRemote({
+      entryId: REMOTE_ID,
+      settings: { baseUrl: "https://stt.example", apiKeySecretName: "stt-key" },
+    });
+    expect(result).toMatchObject({ ok: true, message: "reachable" });
+    expect(seen).toEqual([
+      {
+        baseUrl: "https://stt.example",
+        model: "default-model",
+        voice: "default-voice",
+        apiKey: "value-of-stt-key",
+      },
+    ]);
+    expect(
+      await service.testRemote({ entryId: REMOTE_ID, settings: {} }),
+    ).toMatchObject({
+      ok: false,
+      message: "Enter the server's base URL first.",
+    });
+    expect(await service.testRemote({ entryId: CLOUD_ID })).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("no connection test"),
+    });
+  });
+
+  it("lists every pod with its requirement check and its state per entry", async () => {
+    const { service, pods } = setup({ cpu: 1 });
+    pods.push(
+      {
+        podId: "pod-a",
+        podLabel: "pod-a",
+        entryId: "__pod__",
+        state: "ready",
+        reason: null,
+        progress: null,
+        cpuCores: 1,
+        arch: "arm64",
+        updatedAt: new Date(),
+      },
+      {
+        podId: "pod-b",
+        podLabel: "pod-b",
+        entryId: "__pod__",
+        state: "ready",
+        reason: null,
+        progress: null,
+        cpuCores: 8,
+        arch: "x64",
+        updatedAt: new Date(),
+      },
+      {
+        podId: "pod-b",
+        podLabel: "pod-b",
+        entryId: LOCAL_ID,
+        state: "installing",
+        reason: null,
+        progress: 0.4,
+        cpuCores: 8,
+        arch: "x64",
+        updatedAt: new Date(),
+      },
+    );
+    const library = await service.list();
+    const modelEntry = library.entries.find(
+      (entry) => entry.meta.id === MODEL_ID,
+    )!;
+    expect(
+      modelEntry.pods.map((pod) => [pod.label, pod.meetsRequirements]),
+    ).toEqual([
+      ["pod-a", false],
+      ["pod-b", true],
+    ]);
+    const local = library.entries.find((entry) => entry.meta.id === LOCAL_ID)!;
+    expect(local.pods.find((pod) => pod.label === "pod-b")).toMatchObject({
+      state: "installing",
+      progress: 0.4,
+    });
+    expect(local.pods.find((pod) => pod.label === "pod-a")?.state).toBe(
+      "not_installed",
+    );
+    expect(library.storage.state).toBe("unconfigured");
+  });
+
+  it("defaults resolve per locale, falling back to the language and then the default", async () => {
+    const { service } = setup();
+    await service.setPreferences({
+      tts: { default: LOCAL_ID, byLocale: { de: GPL_ID, "pt-BR": GPL_ID } },
+    });
+    expect(await service.preferredEntry({ kind: "tts", locale: "de-AT" })).toBe(
+      GPL_ID,
+    );
+    expect(await service.preferredEntry({ kind: "tts", locale: "pt-BR" })).toBe(
+      GPL_ID,
+    );
+    expect(await service.preferredEntry({ kind: "tts", locale: "en" })).toBe(
+      LOCAL_ID,
+    );
+    expect(
+      await service.preferredEntry({ kind: "stt", locale: "en" }),
+    ).toBeUndefined();
+  });
+});
+
+describe("an entry with variants installs exactly one of them", () => {
+  const modelEntry = MODEL_ENTRY;
+
+  it("an install holds exactly ONE model, the recommended one for this server by default", async () => {
+    const big = setup({ cpu: 8 });
+    await big.service.install({ entryId: MODEL_ID, userId: "admin" });
+    expect(
+      big.installs.get(MODEL_ID)!.pins.artifacts.map((artifact) => artifact.id),
+    ).toEqual(["model-small"]);
+    const small = setup({ cpu: 2 });
+    await small.service.install({ entryId: MODEL_ID, userId: "admin" });
+    expect(
+      small.installs
+        .get(MODEL_ID)!
+        .pins.artifacts.map((artifact) => artifact.id),
+    ).toEqual(["model-base"]);
+  });
+
+  it("installs the model the administrator picks, switches by installing another one, and refuses an unknown one", async () => {
+    const { service, installs } = setup();
+    await service.install({
+      entryId: MODEL_ID,
+      userId: "admin",
+      variantId: "model-tiny",
+    });
+    expect(
+      installs.get(MODEL_ID)!.pins.artifacts.map((artifact) => artifact.id),
+    ).toEqual(["model-tiny"]);
+    await service.install({
+      entryId: MODEL_ID,
+      userId: "admin",
+      variantId: "model-base",
+    });
+    expect(
+      installs.get(MODEL_ID)!.pins.artifacts.map((artifact) => artifact.id),
+    ).toEqual(["model-base"]);
+    await expect(
+      service.install({
+        entryId: MODEL_ID,
+        userId: "admin",
+        variantId: "model-huge",
+      }),
+    ).rejects.toThrow(/Unknown Variant STT variant/);
+    await expect(
+      service.install({
+        entryId: LOCAL_ID,
+        userId: "admin",
+        acknowledgeLicense: true,
+        variantId: "x",
+      }),
+    ).rejects.toThrow(/no variants/);
+  });
+
+  it("lists the variants with the installed one selected and the recommended one marked", async () => {
+    const { service } = setup({ cpu: 2 });
+    await service.install({
+      entryId: MODEL_ID,
+      userId: "admin",
+      variantId: "model-tiny",
+    });
+    const status = (await service.list()).entries.find(
+      (entry) => entry.meta.id === MODEL_ID,
+    )!;
+    expect(status.installed).toBe(true);
+    expect(
+      status.variants.map((variant) => [
+        variant.id,
+        variant.selected,
+        variant.recommended,
+      ]),
+    ).toEqual([
+      ["model-small", false, false],
+      ["model-base", false, true],
+      ["model-tiny", true, false],
+    ]);
+    expect(status.downloadBytes).toBe(77_704_715);
+  });
+
+  it("uninstall removes the install row like any other entry", async () => {
+    const { service, installs } = setup();
+    await service.install({ entryId: MODEL_ID, userId: "admin" });
+    await service.uninstall({ entryId: MODEL_ID });
+    expect(installs.has(MODEL_ID)).toBe(false);
+  });
+
+  it("pinsOf keeps the artifacts that are not alternatives and recommendedVariantOf picks the first that fits", () => {
+    expect(
+      pinsOf({ entry: modelEntry, variantId: "model-base" }).artifacts,
+    ).toHaveLength(1);
+    expect(pinsOf({ entry: LOCAL_ENTRY }).artifacts).toHaveLength(2);
+    const variants = modelEntry.variants!;
+    expect(recommendedVariantOf({ variants, cpuCount: 4 })?.artifactId).toBe(
+      "model-small",
+    );
+    expect(recommendedVariantOf({ variants, cpuCount: 3 })?.artifactId).toBe(
+      "model-base",
+    );
+    expect(recommendedVariantOf({ variants: [], cpuCount: 3 })).toBeUndefined();
+  });
+});
+
+describe("upload of a pinned file (an air-gapped install)", () => {
+  const local = LOCAL_ENTRY;
+  const pinned = LOCAL_ENTRY.artifacts[1]!.sources["linux-arm64"]!;
+  /** Bytes whose SHA-256 equals the pin are not available; the unit test pins its own file instead. */
+  const bytes = new TextEncoder().encode("a pinned file");
+  const sha = createHash("sha256").update(bytes).digest("hex");
+  const entry = {
+    ...LOCAL_ENTRY,
+    artifacts: [
+      {
+        ...LOCAL_ENTRY.artifacts[1]!,
+        sources: {
+          "linux-arm64": {
+            url: "https://example.test/f.apk",
+            sha256: sha,
+            size: bytes.byteLength,
+          },
+          "linux-x64": {
+            url: "https://example.test/f.apk",
+            sha256: sha,
+            size: bytes.byteLength,
+          },
+        },
+      },
+    ],
+  };
+  const stream = (data: Uint8Array) =>
+    new Response(data as BodyInit).body as ReadableStream<Uint8Array>;
+
+  function setupUpload({ storage = memoryStorage() } = {}) {
+    const events: string[] = [];
+    const { store } = memoryStore();
+    const service = createSpeechLibraryService({
+      entries: () => [entry],
+      store,
+      voiceDir: "/nonexistent",
+      podId: "pod-a",
+      cpuCount: () => 2,
+      platform: "linux-arm64",
+      reconcilerDeps: {
+        network: {
+          fetchVerified: async () => {
+            throw new Error("offline");
+          },
+        },
+        leases: { acquire: async () => true, release: async () => {} },
+      },
+      storage: storage.port,
+      config: { get: async () => undefined as never, set: async () => {} },
+      secretValue: async () => "",
+      emitChanged: async () => void events.push("changed"),
+    });
+    return { service, storage, events };
+  }
+
+  it("accepts the right file, stores it under its checksum and announces the change", async () => {
+    const { service, storage, events } = setupUpload();
+    expect(
+      await service.acceptUpload({
+        entryId: LOCAL_ID,
+        sha256: sha,
+        contentLength: bytes.byteLength,
+        body: stream(bytes),
+      }),
+    ).toEqual({ stored: true });
+    expect(storage.objects.get(sha)).toEqual(bytes);
+    expect(events).toEqual(["changed"]);
+    const status = (await service.list()).entries[0]!;
+    expect(status.files.map((file) => [file.sha256, file.uploaded])).toEqual([
+      [sha, true],
+    ]);
+  });
+
+  it("rejects a file whose checksum does not match and stores nothing", async () => {
+    const { service, storage, events } = setupUpload();
+    const wrong = new TextEncoder().encode("a PINNED file");
+    expect(wrong.byteLength).toBe(bytes.byteLength);
+    await expect(
+      service.acceptUpload({
+        entryId: LOCAL_ID,
+        sha256: sha,
+        contentLength: wrong.byteLength,
+        body: stream(wrong),
+      }),
+    ).rejects.toThrow(/does not match the pinned checksum/);
+    expect(storage.objects.size).toBe(0);
+    expect(events).toEqual([]);
+  });
+
+  it("rejects a checksum the entry does not pin, and a declared size that differs from the pin, before reading", async () => {
+    const { service, storage } = setupUpload();
+    await expect(
+      service.acceptUpload({
+        entryId: LOCAL_ID,
+        sha256: "f".repeat(64),
+        contentLength: 1,
+        body: stream(bytes),
+      }),
+    ).rejects.toThrow(/not one of the files/);
+    await expect(
+      service.acceptUpload({
+        entryId: LOCAL_ID,
+        sha256: sha,
+        contentLength: bytes.byteLength + 1,
+        body: stream(bytes),
+      }),
+    ).rejects.toThrow(/pinned file is \d+ bytes/);
+    expect(storage.objects.size).toBe(0);
+  });
+
+  it("needs large-file storage and says where to configure it", async () => {
+    const { service } = setupUpload({
+      storage: memoryStorage({
+        state: {
+          state: "unconfigured",
+          message:
+            "No large-file storage is configured. An administrator can set it up in Settings > Storage.",
+        },
+      }),
+    });
+    await expect(
+      service.acceptUpload({
+        entryId: LOCAL_ID,
+        sha256: sha,
+        contentLength: bytes.byteLength,
+        body: stream(bytes),
+      }),
+    ).rejects.toThrow(/Settings > Storage/);
+  });
+
+  it("a file that is already stored is not stored twice", async () => {
+    const { service } = setupUpload();
+    await service.acceptUpload({
+      entryId: LOCAL_ID,
+      sha256: sha,
+      contentLength: bytes.byteLength,
+      body: stream(bytes),
+    });
+    expect(
+      await service.acceptUpload({
+        entryId: LOCAL_ID,
+        sha256: sha,
+        contentLength: bytes.byteLength,
+        body: stream(bytes),
+      }),
+    ).toEqual({ stored: false });
+  });
+
+  it("the pinned sizes are what the upload compares against", () => {
+    expect(pinned.size).toBe(2_000_000);
+  });
+});
+
+describe("model voices (Kokoro, Kitten)", () => {
+  it("installs the model and every voice file, with no alternatives to choose between", async () => {
+    const { service, installs } = setup();
+    await service.install({ entryId: KOKORO_ENTRY_ID, userId: "admin" });
+    const ids = installs
+      .get(KOKORO_ENTRY_ID)!
+      .pins.artifacts.map((artifact) => artifact.id);
+    expect(ids).toEqual([
+      "model",
+      "tokenizer",
+      "voice-af_heart",
+      "voice-af_bella",
+      "voice-af_nicole",
+      "voice-am_michael",
+      "voice-am_fenrir",
+    ]);
+    await expect(
+      service.install({
+        entryId: KOKORO_ENTRY_ID,
+        userId: "admin",
+        variantId: "x",
+      }),
+    ).rejects.toThrow(/no variants/);
+  });
+
+  it("lists the voices with the first one selected until another is chosen, and switching downloads nothing", async () => {
+    const { service, installs, changed } = setup();
+    await service.install({ entryId: KOKORO_ENTRY_ID, userId: "admin" });
+    const before = JSON.stringify(installs.get(KOKORO_ENTRY_ID)!.pins);
+    const voicesOf = async (entryId: string) =>
+      (await service.list()).entries.find((entry) => entry.meta.id === entryId)!
+        .voices;
+    expect(
+      (await voicesOf(KOKORO_ENTRY_ID))
+        .filter((voice) => voice.selected)
+        .map((voice) => voice.id),
+    ).toEqual(["af_heart"]);
+    expect(await service.selectedVoice({ entryId: KOKORO_ENTRY_ID })).toBe(
+      "af_heart",
+    );
+
+    await service.setVoice({ entryId: KOKORO_ENTRY_ID, voiceId: "am_michael" });
+    expect(
+      (await voicesOf(KOKORO_ENTRY_ID))
+        .filter((voice) => voice.selected)
+        .map((voice) => voice.id),
+    ).toEqual(["am_michael"]);
+    expect(await service.selectedVoice({ entryId: KOKORO_ENTRY_ID })).toBe(
+      "am_michael",
+    );
+    // The other model keeps its own choice, and the installed files did not change.
+    expect(await service.selectedVoice({ entryId: KITTEN_ENTRY_ID })).toBe(
+      "eleanor",
+    );
+    expect(JSON.stringify(installs.get(KOKORO_ENTRY_ID)!.pins)).toBe(before);
+    expect(changed()).toBe(2);
+  });
+
+  it("refuses a voice the model does not have, and an entry without voices has none", async () => {
+    const { service } = setup();
+    await expect(
+      service.setVoice({ entryId: KOKORO_ENTRY_ID, voiceId: "zz_nobody" }),
+    ).rejects.toThrow(/no voice/);
+    await expect(
+      service.setVoice({ entryId: LOCAL_ID, voiceId: "nobody" }),
+    ).rejects.toThrow(/no voice/);
+    expect(await service.selectedVoice({ entryId: LOCAL_ID })).toBeUndefined();
+    expect(
+      (await service.list()).entries.find(
+        (entry) => entry.meta.id === LOCAL_ID,
+      )!.voices,
+    ).toEqual([]);
+  });
+
+  it("setting the defaults keeps the chosen voices", async () => {
+    const { service } = setup();
+    await service.setVoice({ entryId: KOKORO_ENTRY_ID, voiceId: "af_bella" });
+    await service.setPreferences({
+      tts: { default: KOKORO_ENTRY_ID, byLocale: {} },
+    });
+    expect(await service.selectedVoice({ entryId: KOKORO_ENTRY_ID })).toBe(
+      "af_bella",
+    );
+    expect(await service.preferredEntry({ kind: "tts", locale: "en" })).toBe(
+      KOKORO_ENTRY_ID,
+    );
+  });
+
+  it("the recommended voice is the entry with the highest declared rank, not a hardcoded id", async () => {
+    const { service } = setup();
+    expect((await service.list()).recommendedVoiceId).toBe(KOKORO_ENTRY_ID);
+  });
+
+  it("an entry that is not installed here has no local files", async () => {
+    const { service } = setup();
+    expect(
+      await service.localFiles({ entryId: KOKORO_ENTRY_ID }),
+    ).toBeUndefined();
+  });
+});

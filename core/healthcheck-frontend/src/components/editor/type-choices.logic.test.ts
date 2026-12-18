@@ -8,6 +8,8 @@ const strategies: HealthCheckStrategyDto[] = [
     displayName: "HTTP",
     icon: "Globe",
     category: "networking",
+    categoryLabel: "Networking",
+    categoryOrder: 0,
     configSchema: {},
     templates: [
       { id: "website", label: "Website or API", featured: 1, collectors: [] },
@@ -15,7 +17,14 @@ const strategies: HealthCheckStrategyDto[] = [
       { id: "raw", label: "Raw request", collectors: [] },
     ],
   },
-  { id: "healthcheck-postgres", displayName: "PostgreSQL", category: "database", configSchema: {} },
+  {
+    id: "healthcheck-postgres",
+    displayName: "PostgreSQL",
+    category: "database",
+    categoryLabel: "Databases",
+    categoryOrder: 1,
+    configSchema: {},
+  },
 ];
 
 describe("type choices", () => {
@@ -57,5 +66,40 @@ describe("rovingChipIndex", () => {
   it("ignores other keys and an empty group", () => {
     expect(rovingChipIndex({ key: "Enter", current: 0, count: 3 })).toBeUndefined();
     expect(rovingChipIndex({ key: "ArrowRight", current: 0, count: 0 })).toBeUndefined();
+  });
+
+  it("groups a plugin's own category under the label it declared, after the known ones", () => {
+    const custom: HealthCheckStrategyDto[] = [
+      ...strategies,
+      {
+        id: "acme-mainframe",
+        displayName: "Mainframe",
+        category: "mainframe",
+        categoryLabel: "Mainframes",
+        categoryOrder: 50,
+        configSchema: {},
+      },
+    ];
+    const groups = groupedChoices({ choices: typeChoices({ strategies: custom }), query: "" });
+    expect(groups.map((group) => group.label)).toEqual(["Networking", "Databases", "Mainframes"]);
+  });
+
+  it("does not offer a deprecated strategy for new checks, but keeps the edited one", () => {
+    const withDeprecated: HealthCheckStrategyDto[] = [
+      ...strategies,
+      {
+        id: "acme-legacy",
+        displayName: "Legacy",
+        category: "other",
+        categoryLabel: "Other",
+        categoryOrder: 99,
+        configSchema: {},
+        deprecated: { reason: "Use HTTP instead." },
+      },
+    ];
+    expect(typeChoices({ strategies: withDeprecated }).map((choice) => choice.strategyId)).not.toContain("acme-legacy");
+    expect(
+      typeChoices({ strategies: withDeprecated, keepStrategyId: "acme-legacy" }).map((choice) => choice.strategyId),
+    ).toContain("acme-legacy");
   });
 });

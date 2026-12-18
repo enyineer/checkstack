@@ -12,37 +12,43 @@ This page is the canonical contract for the platform. It covers the backend exte
 
 ## Packages
 
-- `@checkstack/secrets-common` - schemas (`secretNameSchema`, the `${{ secrets.NAME }}` template, the secret metadata DTO, the secret to env mapping, the backend-config DTOs), the oRPC contract, the `secrets.secret.read` / `secrets.secret.manage` / `secrets.secret-reference.operate` access rules, the pure secret-reference write authorization (`authorizeSecretReferences`), the `secrets.changed` hook id, and the pure masking utilities (`maskSecrets`, `maskSecretsDeep`, `maskScriptRunOutput`).
-- `@checkstack/secrets-backend` - the `SecretBackend` extension point, the backend registry, the promoted schema-driven resolver (`resolveSecretsBySchema`), the cross-plugin `coreServices.secrets` facade (`resolver` / `internal`) / `internalSecretsRef` services, the run-scoped `SecretMaskingContext`, the `secrets.changed` hook, the active-backend selection (persisted via `ConfigService`), and the RPC router.
-- `@checkstack/secrets-backend-local` - the default backend: AES-256-GCM values in the `secrets` table. Owns the table (promoted from gitops).
-- `@checkstack/secrets-backend-vault` - the HashiCorp Vault backend (optional / opt-in). Owns a name → KV v2 path index table.
+- `@checkstack/secrets-common` - schemas (`secretNameSchema`, the `${{ secrets.NAME }}` template, the secret metadata DTO, the secret to env mapping, the backend-config DTOs), the oRPC contract, the `secrets.secret.read` / `secrets.secret.manage` / `secrets.secret-reference.operate` access rules, the pure secret-reference write authorization (`authorizeSecretReferences`), the `secrets.secret.changed` hook id, and the pure masking utilities (`maskSecrets`, `maskSecretsDeep`, `maskScriptRunOutput`).
+- `@checkstack/secrets-backend-api` - the contract other plugins import: `SecretBackend` (a `RegistryDefinition`) with `secretBackendExtensionPoint`, and `SecretReferenceContributor` with `secretReferenceExtensionPoint` plus the pure `collectSecretReferenceCandidates` helper. No implementation.
+- `@checkstack/secrets-backend` - the backend registry, the promoted schema-driven resolver (`resolveSecretsBySchema`), the cross-plugin `coreServices.secrets` facade (`resolver` / `internal`) / `internalSecretsRef` services, the run-scoped `SecretMaskingContext`, the `secrets.secret.changed` hook emitter, the active-backend selection (persisted via `ConfigService`), and the RPC router.
+- `@checkstack/secrets-backend-local` (`plugins/secrets-backend-local`) - the default backend: AES-256-GCM values in the `secrets` table. Owns the table (promoted from gitops).
+- `@checkstack/secrets-backend-vault` (`plugins/secrets-backend-vault`) - the HashiCorp Vault backend (optional / opt-in). Owns a name → KV v2 path index table.
 - `@checkstack/secrets-frontend` - the admin Settings page (create / rotate / delete, a storage status strip and the storage backend setup page, values write-only).
 
 ## Backend extension point
 
-A secret backend implements `SecretBackend` and registers with `secretBackendExtensionPoint` (mirrors the script-packages blob-store pattern):
+A secret backend plugin depends on `@checkstack/secrets-backend-api` only (never on `@checkstack/secrets-backend`) and registers a `SecretBackend` with `secretBackendExtensionPoint`. The backend is a `RegistryDefinition`: `label`, `description` and `icon` are what people see, `config` is the stored shape of its connection config as a `Versioned`.
 
 ```ts
-interface SecretBackend {
-  readonly id: string;
-  /** Shown in the storage picker, e.g. "Local encrypted store". */
-  readonly label: string;
-  readonly description?: string;
-  get(input: { name: string }): Promise<string | undefined>;
-  set?(input: {
-    name: string;
-    value: string;
-    description?: string;
-    createdBy?: string;
-  }): Promise<void>;
+interface SecretBackend<TConfig = unknown>
+  extends RegistryDefinition<TConfig, SecretBackendCapabilities> {
+  /** `<pluginId>.<localId>`, e.g. `secrets-backend-local.local`. Persisted. */
+  id: string;
+  label: Text; // "Local encrypted store"
+  config: Versioned<TConfig>;
+  capabilities: {
+    write: boolean; // set + delete are implemented, Checkstack may write
+    default: boolean; // the platform default (at most one, must be writable)
+    versions: boolean;
+    rotate: boolean;
+  };
+  get(input: { name: string; signal?: AbortSignal }): Promise<{ value: string; version?: string; expiresAt?: Date } | undefined>;
+  set?(input: { name: string; value: string; description?: string; createdBy?: string }): Promise<void>;
   delete?(input: { name: string }): Promise<void>;
-  list(): Promise<SecretMetadata[]>; // metadata only, NEVER values
-  test?(): Promise<{ ok: boolean; message: string }>;
+  /** Metadata only, NEVER values. Paginated: a Vault mount can hold thousands of keys. */
+  list(input: { cursor?: string; limit: number; signal?: AbortSignal }): Promise<{ items: SecretMetadata[]; nextCursor?: string }>;
+  test?(): Promise<ConnectionTestOutcome>;
   /** A backend with a connection (an external store) describes it here. */
-  config?: SecretBackendConfig;
+  connection?: SecretBackendConnection;
+  /** Release caches and sessions when the plugin is uninstalled. */
+  dispose?(): Promise<void> | void;
 }
 
-interface SecretBackendConfig {
+interface SecretBackendConnection {
   /** zod + field.* hints; credentials are `field.secret`. */
   form: DefinedForm;
   /** Store validated values. A secret left out is kept; `clearSecrets` lists the cleared ones. */
@@ -50,18 +56,71 @@ interface SecretBackendConfig {
   /** The stored values WITHOUT secrets, plus which secret fields are stored. */
   load(): Promise<{ values: Record<string, unknown>; storedSecretFields: string[] } | undefined>;
   /** Check a draft without saving it (the `testBackend` dry run). */
-  testDraft?(input: { values: Record<string, unknown> }): Promise<{ ok: boolean; message: string }>;
+  testDraft?(input: { values: Record<string, unknown> }): Promise<ConnectionTestOutcome>;
 }
 ```
 
-The active backend is config-selected (persisted via `ConfigService`, set in Settings > Organization > Secrets); the local backend is the default when no external backend is configured. Read-through backends implement `get` / `list` plus the optional `test` and `config`. The secrets platform (`secrets-common`, `secrets-frontend`) names no concrete backend: `getBackendConfig` serves every registered backend with its label and its `config.form` as JSON Schema, and the storage backend setup page (`/settings/secrets/backend/setup`, built on the connector setup kit) renders that form as sections. The same form validates `setBackendConfig` (a `CONFIG_VALIDATION` error with every issue keyed by field) and the AI dry run (the `secrets.backends` config registry). A guard test (`scripts/secrets-platform-backend-neutral.test.ts`) fails when a backend's name appears in the platform packages. Switching the active backend re-routes resolution dynamically (see `createActiveBackendStore`). Secrets are NOT copied between backends: the old backend keeps its secrets untouched, but every `${{ secrets.NAME }}` reference now resolves in the new one.
+A minimal read-through backend:
+
+```ts
+import { qualifyId, Versioned } from "@checkstack/common";
+import { secretBackendExtensionPoint } from "@checkstack/secrets-backend-api";
+import { z } from "zod";
+
+env.getExtensionPoint(secretBackendExtensionPoint).register({
+  id: qualifyId({ pluginId: pluginMetadata.pluginId, localId: "acme" }),
+  label: "Acme vault",
+  config: new Versioned({ version: 1, schema: z.object({}) }),
+  capabilities: { write: false, default: false, versions: false, rotate: false },
+  get: async ({ name }) => ({ value: await acme.read({ name }) }),
+  list: async ({ cursor, limit }) => acme.listMetadata({ cursor, limit }),
+});
+```
+
+Rules the registry enforces at registration, with the error naming the contributing plugin:
+
+- The id is qualified with the contributing plugin's id (`<pluginId>.<localId>`); an id in another plugin's namespace is rejected, and so is a duplicate.
+- Writability is DECLARED: `capabilities.write` requires both `set` and `delete`, and `set` / `delete` without the flag are rejected. The platform never infers it from which methods exist.
+- The default backend is DECLARED with `capabilities.default` (the local store does). At most one backend may be the default, and it must be writable: platform-internal secrets (`coreServices.secrets.internal`) always use it. The platform names no backend id.
+- An uninstalled plugin's backend is removed and `dispose()` runs.
+
+The active backend id is persisted (Settings > Organization > Secrets) in the `backend-config` settings row, version 2. Version 1 rows named a backend by its bare id (`local`, `vault`); the settings migration rewrites them to the qualified ids (`secrets-backend-local.local`, `secrets-backend-vault.vault`), so an existing choice survives. When nothing is stored, or the stored backend's plugin is gone, the backend that declares `capabilities.default` is used. Read-through backends implement `get` / `list` plus the optional `test` and `connection`. The secrets platform (`secrets-common`, `secrets-frontend`) names no concrete backend: `getBackendConfig` serves every registered backend with its label and its `connection.form` as JSON Schema, and the storage backend setup page (`/settings/secrets/backend/setup`, built on the connector setup kit) renders that form as sections. The same form validates `setBackendConfig` (a `CONFIG_VALIDATION` error with every issue keyed by field) and the AI dry run (the `secrets.backends` config registry). A guard test (`scripts/secrets-platform-backend-neutral.test.ts`) fails when a backend's name appears in the platform packages. Switching the active backend re-routes resolution dynamically (see `createActiveBackendStore`). Secrets are NOT copied between backends: the old backend keeps its secrets untouched, but every `${{ secrets.NAME }}` reference now resolves in the new one.
+
+## The secrets.secret.changed hook
+
+`secrets.secret.changed` carries `{ name, change }` where `change` is `created`, `rotated` or `deleted` today (`SECRET_CHANGE_KINDS` in `@checkstack/secrets-common`). The set can grow: the payload types `change` as an open string, and a subscriber MUST ignore a value it does not know instead of throwing or treating it as one of the three.
+
+```ts
+onHook({
+  hook: secretsChangedHook,
+  listener: async ({ name, change }) => {
+    if (change !== "rotated" && change !== "deleted") return; // ignore unknown kinds
+    await resyncReferences({ name });
+  },
+});
+```
+
+## Lifecycle announcements
+
+Every secret write also announces `core.resource.created`, `core.resource.updated` or `core.resource.deleted` for `secretsResourceTypes.secret`. The resource id is the secret NAME (the key its team grants use); a value never travels on a hook. A first write is `created`, a rotation is `updated` with `changedFields: ["value"]`, and a delete is `deleted`. `updateSecretPolicy` and `markSecretRotated` announce `updated` with `["rotateEveryDays"]` and `["rotatedAt"]`. All value writes funnel through the admin service, so the UI, the agent and the GitOps proxy announce identically. `secrets.secret.changed` stays for subscribers that care about the `change` kind (the old id `secrets.changed` is still drained).
+
+```ts
+onHook({
+  hook: coreHooks.resourceUpdated,
+  listener: async ({ resourceType, ids, changedFields }) => {
+    if (resourceType !== secretsResourceTypes.secret) return;
+    if (!changedFields?.includes("value")) return;
+    await recheckReferences({ names: ids });
+  },
+});
+```
 
 ## Vault backend
 
 `@checkstack/secrets-backend-vault` is an optional, opt-in `SecretBackend` against HashiCorp Vault. Install the plugin and select HashiCorp Vault as the active backend. Its connection form (`vaultConfigForm` in the plugin) has the address, KV mount, namespace (advanced), auth method (token, AppRole, OIDC / JWT), role and auth mount (hidden for token auth) and the write-only credential.
 
 - **Auth:** token, AppRole (`role_id` + `secret_id`), and OIDC/JWT (`role` + JWT) are all supported. The client logs in once, caches the session until the lease TTL (capped), and re-logs in on expiry.
-- **Reads:** `get(name)` maps the name via the backend's own `secret_index` table (name to a KV v2 path + key), reads `<mount>/data/<path>`, and returns the chosen key. `list()` returns the index metadata only, NEVER values. Vault is read-through (no `set` / `delete`); secrets are authored in Vault and indexed here.
+- **Reads:** `get({ name })` maps the name via the backend's own `secret_index` table (name to a KV v2 path + key), reads `<mount>/data/<path>`, and returns the chosen key. `list({ cursor, limit })` returns one page of index metadata only, NEVER values. Vault is read-through (`capabilities.write: false`, no `set` / `delete`); secrets are authored in Vault and indexed here.
 - **Caching:** resolved values are cached in memory with a capped TTL so rotated values are re-read; the cache is cleared on config change. Nothing is persisted to disk.
 - **`testBackend`** validates auth/connectivity and returns status only. With a `config` it is a dry run: the draft is validated against the form, then tested (a blank credential uses the stored one) without saving it or recording a last check.
 
@@ -368,17 +427,19 @@ A secret is `due` inside the last 10% of its interval (at least one day) and `ov
 
 ## Reporting secret references
 
-The secrets platform owns `secretReferenceExtensionPoint`; every plugin that stores `${{ secrets.NAME }}` references contributes a `SecretReferenceContributor` from its own `init`. The platform imports no domain plugin. Contributors today: health checks, automations, integration connections, telemetry sources and GitOps provenance.
+The secrets platform owns `secretReferenceExtensionPoint` (defined in `@checkstack/secrets-backend-api`); every plugin that stores `${{ secrets.NAME }}` references contributes a `SecretReferenceContributor` from its own `init`. The platform imports no domain plugin. Contributors today: health checks, automations, integration connections, telemetry sources and GitOps provenance.
 
 ```ts
 import {
   collectSecretReferenceCandidates,
   secretReferenceExtensionPoint,
-} from "@checkstack/secrets-backend";
+} from "@checkstack/secrets-backend-api";
 
 env.getExtensionPoint(secretReferenceExtensionPoint).register(
   {
+    // Your plugin's id, or `<pluginId>.<name>`; the registry rejects another plugin's.
     sourceId: "automation",
+    // A `Text`: a plain string or a message reference.
     kindLabel: "Automation",
     // Read rule guarding the referencing objects, checked per object id.
     access: { pluginMetadata, rule: automationAccess.read },

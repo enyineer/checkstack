@@ -23,12 +23,13 @@
  * dep) so downstream automations + caches react the same way as
  * RPC-driven mutations.
  */
-import { defineArtifactType, entityRef } from "@checkstack/automation-backend";
+import { defineArtifactType, entityRef } from "@checkstack/automation-backend-api";
 import { z } from "zod";
 import {
   configString,
+  emitResourceLifecycle,
   Versioned,
-  type Hook,
+  type EmitHookFn,
   type PlainConfigMeta,
 } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
@@ -37,18 +38,17 @@ import {
   catalogResourceTypes,
   type CatalogApi,
 } from "@checkstack/catalog-common";
-import type {
-  DefinedAction,
-  DefinedTrigger,
-  EntityChangeOf,
-} from "@checkstack/automation-backend";
+import type { DefinedAction, DefinedTrigger, EntityChangeOf } from "@checkstack/automation-backend-api";
 import {
   defineAction,
   defineTrigger,
+  defineNumericStateTrigger,
+  numericStatePayloadFields,
   dryRunPlan,
   dryRunProblems,
   defineEntityTrigger,
-} from "@checkstack/automation-backend";
+} from "@checkstack/automation-backend-api";
+import { extractNumericField } from "./numeric-field";
 import {
   healthCheckResourceTypes,
   HealthCheckStatusSchema,
@@ -82,7 +82,7 @@ const systemDegradedPayloadSchema = z.object({
   newStatus: SystemHealthStatusSchema,
   healthyChecks: z.number(),
   totalChecks: z.number(),
-  timestamp: z.string(),
+  timestamp: z.iso.datetime(),
 });
 
 const systemHealthyPayloadSchema = z.object({
@@ -92,7 +92,7 @@ const systemHealthyPayloadSchema = z.object({
   previousStatus: SystemHealthStatusSchema,
   healthyChecks: z.number(),
   totalChecks: z.number(),
-  timestamp: z.string(),
+  timestamp: z.iso.datetime(),
 });
 
 const systemHealthChangedPayloadSchema = z.object({
@@ -103,7 +103,7 @@ const systemHealthChangedPayloadSchema = z.object({
   newStatus: SystemHealthStatusSchema,
   healthyChecks: z.number(),
   totalChecks: z.number(),
-  timestamp: z.string(),
+  timestamp: z.iso.datetime(),
 });
 
 const checkFailedPayloadSchema = z.object({
@@ -112,7 +112,7 @@ const checkFailedPayloadSchema = z.object({
   status: HealthCheckStatusSchema,
   latencyMs: z.number().optional(),
   result: z.record(z.string(), z.unknown()).optional(),
-  timestamp: z.string(),
+  timestamp: z.iso.datetime(),
 });
 
 // ─── Triggers ──────────────────────────────────────────────────────────
@@ -190,7 +190,7 @@ export const systemDegradedTrigger = defineEntityTrigger({
   category: "Health",
   icon: "HeartPulse",
   payloadSchema: systemDegradedPayloadSchema,
-  contextKey: (p) => systemHealthPartitionKey(p),
+  contextKey: ({ payload: p }) => systemHealthPartitionKey(p),
   contextKeyLabel: "system",
   toPayload: healthTransitionPayload,
   when: healthBecameDegraded,
@@ -204,7 +204,7 @@ export const systemHealthyTrigger = defineEntityTrigger({
   category: "Health",
   icon: "HeartPulse",
   payloadSchema: systemHealthyPayloadSchema,
-  contextKey: (p) => systemHealthPartitionKey(p),
+  contextKey: ({ payload: p }) => systemHealthPartitionKey(p),
   contextKeyLabel: "system",
   toPayload: healthTransitionPayload,
   when: healthBecameHealthy,
@@ -219,7 +219,7 @@ export const systemHealthChangedTrigger = defineEntityTrigger({
   category: "Health",
   icon: "HeartPulse",
   payloadSchema: systemHealthChangedPayloadSchema,
-  contextKey: (p) => systemHealthPartitionKey(p),
+  contextKey: ({ payload: p }) => systemHealthPartitionKey(p),
   contextKeyLabel: "system",
   toPayload: healthTransitionPayload,
   when: healthStatusChanged,
@@ -234,8 +234,35 @@ export const checkFailedTrigger = defineTrigger({
   icon: "TriangleExclamationPoint",
   payloadSchema: checkFailedPayloadSchema,
   hook: healthCheckHooks.checkFailed,
-  contextKey: (p) => p.systemId,
+  contextKey: ({ payload: p }) => p.systemId,
   contextKeyLabel: "system",
+});
+
+const numericStatePayloadSchema = checkFailedPayloadSchema.extend(
+  numericStatePayloadFields,
+);
+
+/**
+ * `healthcheck.numeric_state`: fires off `healthcheck.check.completed` when a
+ * numeric field of a check run (`latencyMs`, or a collector path such as
+ * `collectors.http.responseTimeMs`) crosses an above/below threshold. The
+ * platform ships no health-specific trigger; this one lives with the hook it
+ * rides. Before 1.0 it was `automation.numeric_state` (stored automations are
+ * rewritten by a data migration, and the former id stays an alias).
+ */
+export const numericStateTrigger = defineNumericStateTrigger({
+  id: "numeric_state",
+  label: "Numeric threshold",
+  description:
+    "Fires when a health-check numeric field (latency, a collector metric) crosses an above/below threshold. Pair with `for:` for sustained thresholds.",
+  category: "Health",
+  icon: "Gauge",
+  hook: healthCheckHooks.checkCompleted,
+  payloadSchema: numericStatePayloadSchema,
+  readField: ({ payload, field }) => extractNumericField(payload, field),
+  contextKey: ({ payload: p }) => p.systemId,
+  contextKeyLabel: "system",
+  aliases: ["automation.numeric_state"],
 });
 
 // The flapping trigger + its `flapping_detected` hook were removed. Flapping
@@ -252,7 +279,10 @@ export const healthEntityTriggers = [
 
 // The hook-backed health trigger (a raw per-check sample is not an entity
 // change).
-export const healthCheckTriggers: DefinedTrigger[] = [checkFailedTrigger];
+export const healthCheckTriggers: DefinedTrigger[] = [
+  checkFailedTrigger,
+  numericStateTrigger,
+];
 
 // ─── Action configs ────────────────────────────────────────────────────
 
@@ -349,7 +379,7 @@ export interface HealthCheckActionDeps {
   service: HealthCheckService;
   queueManager: QueueManager;
   catalogClient: InferClient<typeof CatalogApi>;
-  emitHook: <T>(hook: Hook<T>, payload: T) => Promise<void>;
+  emitHook: EmitHookFn;
 }
 
 /** The one-off jobs `run_now` enqueues, one per effective environment slice. */
@@ -457,7 +487,7 @@ export function createHealthCheckActions(
         logger,
       });
       for (const job of planRunNowJobs({ config, environmentIds })) {
-        await queue.enqueue(job);
+        await queue.enqueue({ data: job });
       }
       logger.info(
         `Automation enqueued ${environmentIds.length} run(s) for ${config.systemId}:${config.configurationId}`,
@@ -490,6 +520,19 @@ export function createHealthCheckActions(
         config.systemId,
         config.configurationId,
         true,
+        {
+          // An assignment is part of the configuration it belongs to: announce
+          // the configuration as updated inside the write's own transaction.
+          inTransaction: ({ tx }) =>
+            emitResourceLifecycle({
+              emitHook: deps.emitHook,
+              event: "updated",
+              resourceType: healthCheckResourceTypes.configuration,
+              ids: [config.configurationId],
+              changedFields: ["assignments"],
+              tx,
+            }),
+        },
       );
       if (!updated) {
         return {
@@ -497,9 +540,12 @@ export function createHealthCheckActions(
           error: `Assignment not found: ${config.systemId} ↔ ${config.configurationId}`,
         };
       }
-      await deps.emitHook(healthCheckHooks.assignmentChanged, {
-        systemId: config.systemId,
-        configurationId: config.configurationId,
+      await deps.emitHook({
+        hook: healthCheckHooks.assignmentChanged,
+        payload: {
+          systemId: config.systemId,
+          configurationId: config.configurationId,
+        },
       });
       logger.info(
         `Automation enabled assignment ${config.systemId}:${config.configurationId}`,
@@ -532,6 +578,19 @@ export function createHealthCheckActions(
         config.systemId,
         config.configurationId,
         false,
+        {
+          // An assignment is part of the configuration it belongs to: announce
+          // the configuration as updated inside the write's own transaction.
+          inTransaction: ({ tx }) =>
+            emitResourceLifecycle({
+              emitHook: deps.emitHook,
+              event: "updated",
+              resourceType: healthCheckResourceTypes.configuration,
+              ids: [config.configurationId],
+              changedFields: ["assignments"],
+              tx,
+            }),
+        },
       );
       if (!updated) {
         return {
@@ -539,9 +598,12 @@ export function createHealthCheckActions(
           error: `Assignment not found: ${config.systemId} ↔ ${config.configurationId}`,
         };
       }
-      await deps.emitHook(healthCheckHooks.assignmentChanged, {
-        systemId: config.systemId,
-        configurationId: config.configurationId,
+      await deps.emitHook({
+        hook: healthCheckHooks.assignmentChanged,
+        payload: {
+          systemId: config.systemId,
+          configurationId: config.configurationId,
+        },
       });
       logger.info(
         `Automation disabled assignment ${config.systemId}:${config.configurationId}`,

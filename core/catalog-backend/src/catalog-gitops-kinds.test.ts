@@ -2,10 +2,7 @@ import { describe, it, expect, mock, beforeEach } from "bun:test";
 import { z } from "zod";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 import { catalogContract } from "@checkstack/catalog-common";
-import type {
-  EntityKindDefinition,
-  ReconcileContext,
-} from "@checkstack/gitops-common";
+import { type EntityKindDefinition, type ReconcileContext } from "@checkstack/gitops-backend-api";
 
 /**
  * Tests for the catalog-backend's GitOps entity kind registrations.

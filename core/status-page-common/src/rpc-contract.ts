@@ -12,7 +12,7 @@ import {
   StatusPageSubscriberSchema,
   StatusPageSystemReferencesSchema,
 } from "./schemas";
-import { SubscriptionCategorySchema } from "./subscription-categories";
+import { SubscriptionCategoryIdSchema } from "./subscription-categories";
 import {
   WidgetTypeDescriptorSchema,
   IncidentDtoItemSchema,
@@ -419,7 +419,14 @@ export const statusPageContract = {
     )
     .output(
       z.object({
-        refs: z.array(z.object({ type: z.string(), id: z.string() })),
+        refs: z.array(
+          z.object({
+            type: z.string(),
+            id: z.string(),
+            /** The public detail-page kind the widget that surfaces it declared. */
+            detailKind: z.string(),
+          }),
+        ),
       }),
     ),
 
@@ -468,7 +475,7 @@ export const statusPageContract = {
       z.object({
         slug: z.string().max(200),
         email: SubscriberEmailSchema,
-        categories: z.array(SubscriptionCategorySchema).max(20).optional(),
+        categories: z.array(SubscriptionCategoryIdSchema).max(20).optional(),
         systemIds: z.array(ResourceIdSchema).max(500).optional(),
       }),
     )

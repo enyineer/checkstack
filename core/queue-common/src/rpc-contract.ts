@@ -1,4 +1,8 @@
-import { createClientDefinition, proc } from "@checkstack/common";
+import {
+  connectionTestResultSchema,
+  createClientDefinition,
+  proc,
+} from "@checkstack/common";
 import { z } from "zod";
 import { queueAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
@@ -6,6 +10,7 @@ import {
   QueuePluginDtoSchema,
   QueueConfigurationDtoSchema,
   UpdateQueueConfigurationSchema,
+  TestQueueConnectionInputSchema,
   QueueStatsDtoSchema,
   QueueLagStatusSchema,
   QueueLagThresholdsSchema,
@@ -49,6 +54,20 @@ export const queueContract = {
     .route({ method: "PATCH" })
     .input(UpdateQueueConfigurationSchema)
     .output(QueueConfigurationDtoSchema),
+
+  // Test a candidate backend without saving it - Manage access (it connects)
+  testConnection: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Check that a queue backend can be reached with a candidate configuration, without saving it. Use it before {{tool:queue.updateConfiguration}}.",
+    },
+    operationType: "mutation",
+    userType: "authenticated",
+    access: [queueAccess.settings.manage],
+  })
+    .input(TestQueueConnectionInputSchema)
+    .output(connectionTestResultSchema),
 
   // Queue statistics - Read access
   getStats: proc({

@@ -1,4 +1,4 @@
-import type { AiGuidanceSection } from "./guidance";
+import type { AiGuidanceSection } from "@checkstack/ai-backend-api";
 import { EXTENDING_GUIDANCE } from "./extending-guidance";
 
 /**
@@ -93,7 +93,7 @@ export const INTEGRATIONS_GUIDANCE: AiGuidanceSection = {
     "service (Jira, Teams, a webhook endpoint and so on); automations and " +
     "notifications use it by connectionId. To add one, discover, test, then " +
     "create. 1) {{tool:integration.listProviders}} lists the providers this " +
-    "instance has. Use a provider whose hasConnectionSchema is true; its " +
+    "instance has. Each provider's " +
     "connectionSchema is the config as JSON Schema and documentation explains " +
     "the setup on the provider side. Check what already exists with " +
     "{{tool:integration.listConnections}} for that provider and reuse a " +

@@ -1,4 +1,4 @@
-import { createSlot, type RpcApi } from "@checkstack/frontend-api";
+import { createSlot, type RpcApi, type SlotOrdering } from "@checkstack/frontend-api";
 import type { EntityRefKind } from "./entity-ref";
 
 /** Generic context the automation pages hand a contributed link factory. */
@@ -30,7 +30,7 @@ export type AutomationEntityLinkResolver = (
 ) => Promise<Record<string, AutomationEntityLink>>;
 
 /** Slot metadata: link resolvers per entity kind, from the owning plugin. */
-export interface AutomationEntityLinkMetadata {
+export interface AutomationEntityLinkMetadata extends SlotOrdering {
   buildLinkResolvers: (
     ctx: AutomationEntityLinkContext,
   ) => Partial<Record<EntityRefKind, AutomationEntityLinkResolver>>;

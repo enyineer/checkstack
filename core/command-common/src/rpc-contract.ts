@@ -21,6 +21,11 @@ export const SearchResultSchema = z.object({
   type: z.enum(["entity", "command", "setting"]),
   title: z.string(),
   subtitle: z.string().optional(),
+  /**
+   * Ranking hint from the provider (higher first within a provider). The
+   * registry orders providers by priority; the score orders inside one.
+   */
+  score: z.number().optional(),
   /** Icon name (resolved by frontend) */
   iconName: z.string().optional(),
   category: z.string(),

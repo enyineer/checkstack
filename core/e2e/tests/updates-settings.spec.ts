@@ -3,7 +3,7 @@ import { setDarkAndSettle, setLight } from "./support/theme";
 import { startUpdatesStub, type UpdatesStub } from "./support/updates-stub";
 
 /**
- * Settings > Platform > Updates and Settings > Platform > Outbound proxy.
+ * Settings > Platform > Updates and Settings > Platform > Outbound network.
  *
  * The backend's update check points at a local stub
  * (`tests/support/updates-stub.ts`, wired through `CHECKSTACK_UPDATE_CHECK_URL`
@@ -78,10 +78,10 @@ test("the update check reports an available release and links the release notes"
   );
 
   // The Updates page links to the outbound proxy page (it has its own page).
-  // Scope to the inline cross-link: the sidebar also has an "Outbound proxy"
+  // Scope to the inline cross-link: the sidebar also has an "Outbound network"
   // nav item, so a bare role query would match both.
   await expect(
-    page.locator("a.text-link", { hasText: "Outbound proxy" }),
+    page.locator("a.text-link", { hasText: "Outbound network" }),
   ).toBeVisible();
 
   await shot({ page, name: "updates-settings-available-light" });
@@ -99,6 +99,9 @@ test("the update check reports up to date when the running version is newest", a
   await shot({ page, name: "updates-settings-up-to-date-light" });
 });
 
+// The bypass list names 127.0.0.1 because the update check of the later tests
+// calls the stub on that address: the (unreachable) proxy configured here must
+// not sit in front of it.
 test("the outbound proxy section configures a proxy", async ({ page }) => {
   await page.goto("/settings/outbound-proxy", { waitUntil: "load" });
   await expect(
@@ -108,12 +111,12 @@ test("the outbound proxy section configures a proxy", async ({ page }) => {
   });
 
   await page.getByLabel("Proxy URL", { exact: false }).fill("http://proxy.example:3128");
-  await page.getByLabel("Bypass proxy for", { exact: false }).fill("localhost, .internal");
+  await page.getByLabel("Bypass proxy for", { exact: false }).fill("localhost, 127.0.0.1, .internal");
   await page.getByRole("button", { name: "Save proxy settings" }).click();
 
   // Wait for the save to land before reloading (a reload would abort an
   // in-flight mutation and the round-trip assertion would race).
-  await expect(page.getByText("Proxy settings saved")).toBeVisible({
+  await expect(page.getByText("Outbound network settings saved")).toBeVisible({
     timeout: NAV,
   });
 
@@ -123,7 +126,7 @@ test("the outbound proxy section configures a proxy", async ({ page }) => {
   await page.reload({ waitUntil: "load" });
   await expect(
     page.getByLabel("Bypass proxy for", { exact: false }),
-  ).toHaveValue("localhost, .internal", { timeout: NAV });
+  ).toHaveValue("localhost, 127.0.0.1, .internal", { timeout: NAV });
   await expect(page.getByLabel("Proxy URL", { exact: false })).toHaveAttribute(
     "placeholder",
     /stored - leave empty to keep/,

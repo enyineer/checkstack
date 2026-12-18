@@ -1,9 +1,6 @@
+import { type NotificationPayload, type NotificationSendContext } from "@checkstack/notification-backend-api";
 import { describe, it, expect, mock } from "bun:test";
-import type {
-  Logger,
-  NotificationPayload,
-  NotificationSendContext,
-} from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
 import {
   buildDiscordMessage,
   createDiscordStrategy,

@@ -1,4 +1,9 @@
 import { describe, it, expect, mock } from "bun:test";
+import {
+  fixturePasswordStrategy,
+  fixtureRegistry,
+  fixtureStrategy,
+} from "./test-strategies";
 import { createAuthRouter } from "./router";
 import {
   ADMIN_ROLE_ID,
@@ -10,7 +15,7 @@ import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { authAccess, pluginMetadata } from "@checkstack/auth-common";
 import { call } from "@orpc/server";
 import { z } from "zod";
-import { secret } from "@checkstack/common";
+import { secret, Versioned } from "@checkstack/common";
 import * as schema from "./schema";
 import { hashLinkIntentToken } from "./account-linking-store";
 
@@ -70,18 +75,20 @@ describe("Auth Router", () => {
     transaction: mock((cb: any) => cb(mockDb)), // Updated reference to mockDb
   };
 
-  const mockRegistry = {
-    getStrategies: () => [
-      {
-        id: "credential",
-        displayName: "Credentials",
-        description: "Email and password authentication",
-        configSchema: z.object({ enabled: z.boolean() }),
-        configVersion: 1,
-        requiresManualRegistration: true,
-      },
+  // One fixture plugin owns the external strategies the upsert tests sign in
+  // through (`auth-ldap-backend` is tolerated for `auth-ldap`).
+  const mockRegistry = fixtureRegistry({
+    strategies: [
+      fixturePasswordStrategy(),
+      fixtureStrategy({ id: "ldap", label: "LDAP" }),
+      fixtureStrategy({ id: "saml", label: "SAML" }),
     ],
-  };
+    ownerOf: {
+      credential: "auth-credential",
+      ldap: "auth-ldap",
+      saml: "auth-ldap",
+    },
+  });
 
   const mockConfigService: any = {
     get: mock(() => Promise.resolve(undefined)),
@@ -280,22 +287,26 @@ describe("Auth Router", () => {
       ok: true,
       message: `bound ${config.url} with ${config.password}`,
     }));
-    const registry = {
-      getStrategies: () => [
-        {
+    const registry = fixtureRegistry({
+      strategies: [
+        fixtureStrategy({
           id: "ldap",
-          displayName: "LDAP",
-          configSchema: z.object({ url: z.string().min(1), password: secret().optional() }),
-          configVersion: 1,
-          requiresManualRegistration: false,
+          label: "LDAP",
+          config: new Versioned({
+            version: 1,
+            schema: z.object({
+              url: z.string().min(1),
+              password: secret().optional(),
+            }),
+          }),
           test: testHook,
-          setupUrls: ({ baseUrl }: { baseUrl: string }) => [
-            { id: "callback", label: "Callback", url: `${baseUrl}/cb` },
-          ],
-        },
-        ...mockRegistry.getStrategies(),
+          setup: ({ baseUrl }) => ({
+            urls: [{ id: "callback", label: "Callback", url: `${baseUrl}/cb` }],
+          }),
+        }),
+        ...mockRegistry.list(),
       ],
-    };
+    });
     const storedConfig: any = {
       ...mockConfigService,
       get: mock(async ({ id }: { id: string }) =>
@@ -374,18 +385,19 @@ describe("Auth Router", () => {
       get: mock(() => Promise.resolve({ enabled: true })),
       set: mock(() => Promise.resolve()),
     };
-    const twoStrategies = {
-      getStrategies: () => [
-        ...mockRegistry.getStrategies(),
-        {
+    const twoStrategies = fixtureRegistry({
+      strategies: [
+        ...mockRegistry.list(),
+        fixtureStrategy({
           id: "github",
-          displayName: "GitHub",
-          configSchema: z.object({}),
-          configVersion: 1,
-          requiresManualRegistration: false,
-        },
+          kind: "oauth",
+          label: "GitHub",
+          oauth: { protocol: "social" },
+          clientFlow: undefined,
+          config: new Versioned({ version: 1, schema: z.object({}) }),
+        }),
       ],
-    };
+    });
     const guardRouter = createAuthRouter(
       mockDb,
       twoStrategies,
@@ -2020,8 +2032,8 @@ describe("Auth Router", () => {
   });
 
   describe("resolveResourceNames scoping", () => {
-    const resolveNames = mock(async (ids: string[]) =>
-      new Map(ids.map((id) => [id, `name-${id}`])),
+    const resolve = mock(async ({ ids }: { ids: string[] }) =>
+      new Map(ids.map((id) => [id, { id, name: `name-${id}` }])),
     );
     const scopedRouter = createAuthRouter(
       mockDb,
@@ -2033,7 +2045,7 @@ describe("Auth Router", () => {
       undefined,
       {
         get: () =>
-          ({ resolveNames, search: async () => [] }) as any,
+          ({ resolve, search: async () => ({ items: [] }) }) as any,
       },
     );
 
@@ -2059,9 +2071,13 @@ describe("Auth Router", () => {
         {
           get: () =>
             ({
-              resolveNames: async (ids: string[]) =>
-                new Map(ids.filter((id) => id === "a").map((id) => [id, "A"])),
-              search: async () => [],
+              resolve: async ({ ids }: { ids: string[] }) =>
+                new Map(
+                  ids
+                    .filter((id) => id === "a")
+                    .map((id) => [id, { id, name: "A" }]),
+                ),
+              search: async () => ({ items: [] }),
             }) as any,
         },
       );

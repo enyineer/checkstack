@@ -14,7 +14,6 @@ import type {
   ProcedureWithMeta,
   ResourceType,
 } from "@checkstack/common";
-import type { Signal } from "@checkstack/signal-common";
 import type { MentionProvider } from "./mentions";
 
 /**
@@ -120,16 +119,32 @@ type SlotExtensionImpl<TSlot extends SlotDefinition<unknown, unknown>> =
     };
 
 /**
+ * The `metadata` field of a slot extension, by what the slot declares:
+ *  - no metadata type: forbidden;
+ *  - a metadata type with at least one REQUIRED field: required;
+ *  - a metadata type whose every field is optional (`{} extends Metadata`, e.g.
+ *    `SlotOrdering`): optional.
+ *
+ * The last rule is what makes "add an optional field to a slot's metadata" a
+ * non-breaking change for every filler already written against the slot.
+ */
+export type SlotMetadataField<TSlot extends SlotDefinition<unknown, unknown>> =
+  SlotMetadata<TSlot> extends undefined
+    ? { metadata?: undefined }
+    : Record<never, never> extends SlotMetadata<TSlot>
+      ? { metadata?: SlotMetadata<TSlot> }
+      : { metadata: SlotMetadata<TSlot> };
+
+/**
  * Input shape for `createSlotExtension`. Requires `metadata` when the slot
- * declares a non-`undefined` metadata type, forbids it otherwise, and requires
+ * declares a metadata type with a required field, makes it optional when every
+ * field is optional, forbids it when the slot declares none, and requires
  * exactly one of `component` (eager) / `load` (lazy).
  */
 export type SlotExtensionInput<TSlot extends SlotDefinition<unknown, unknown>> =
-  SlotMetadata<TSlot> extends undefined
-    ? { id: string; metadata?: undefined } & ExtensionReads &
-        SlotExtensionImpl<TSlot>
-    : { id: string; metadata: SlotMetadata<TSlot> } & ExtensionReads &
-        SlotExtensionImpl<TSlot>;
+  { id: string } & SlotMetadataField<TSlot> &
+    ExtensionReads &
+    SlotExtensionImpl<TSlot>;
 
 /**
  * Input shape for `defineMetadataExtension`: an extension that exists only for
@@ -181,7 +196,7 @@ export function defineHeadless(input: HeadlessInput): Extension<typeof ShellHead
  * Input of {@link defineDashboardWidget}: a dashboard section together with how
  * it presents itself as a widget on configurable dashboards. `title`,
  * `description`, `icon` and `defaultSize` label it in the widget picker;
- * `priority` positions it on the stacked fallback dashboard.
+ * `order` positions it on the stacked fallback dashboard.
  */
 export type DashboardWidgetInput = { id: string } & DashboardSectionMetadata &
   ExtensionReads &
@@ -193,7 +208,7 @@ export type DashboardWidgetInput = { id: string } & DashboardSectionMetadata &
  */
 export function defineDashboardWidget({
   id,
-  priority,
+  order,
   title,
   description,
   icon,
@@ -202,9 +217,9 @@ export function defineDashboardWidget({
 }: DashboardWidgetInput): Extension<typeof DashboardSlot> {
   return createSlotExtension(DashboardSlot, {
     id,
-    metadata: { priority, title, description, icon, defaultSize },
+    metadata: { order, title, description, icon, defaultSize },
     ...impl,
-  } as SlotExtensionInput<typeof DashboardSlot>);
+  });
 }
 
 /**
@@ -261,10 +276,10 @@ export function extensionScope({
     idPrefix,
     fullId,
     slot: (slot, extension) =>
-      createSlotExtension(slot, {
-        ...extension,
-        id: fullId(extension.id),
-      } as typeof extension),
+      createSlotExtension(
+        slot,
+        Object.assign({}, extension, { id: fullId(extension.id) }),
+      ),
     metadata: (slot, extension) =>
       defineMetadataExtension(slot, { ...extension, id: fullId(extension.id) }),
     headless: (input) => defineHeadless({ ...input, id: fullId(input.id) }),
@@ -355,38 +370,6 @@ export type PluginRoute = PluginRouteBase &
   );
 
 /**
- * Slot id of the welcome tour's chapters. The tips plugin owns the slot
- * (`TourChaptersSlot` in `tips-common`) and the panel that reads it; the id
- * lives here so {@link createFrontendPlugin} can turn a plugin's `tour` field
- * into the extension without the platform importing the tips package.
- */
-export const TOUR_CHAPTERS_SLOT_ID = "tips.tour.chapters";
-
-/**
- * The shape of a tour contribution (`defineTourContribution` in `tips-common`
- * returns it). Structural on purpose: the tour model belongs to the tips
- * packages, the plugin shape only carries it.
- */
-export interface PluginTourContribution {
-  readonly chapters: readonly unknown[];
-  readonly steps: readonly unknown[];
-  readonly exempt: readonly unknown[];
-}
-
-/** A plugin's contribution to the welcome tour (`FrontendPluginDefinition.tour`). */
-export interface PluginTour {
-  /** The `defineTourContribution(...)` result of the plugin's `*-common`. */
-  contribution: PluginTourContribution;
-  /**
-   * Optional done detection, keyed `<chapterId>/<stepId>`. Each value is a
-   * React hook (called from a per-step component, so the hook count is stable)
-   * returning true when the step is really done, false when not yet, and
-   * `undefined` while unknown. Keep these on queries the page already makes.
-   */
-  stepDone?: Record<string, () => boolean | undefined>;
-}
-
-/**
  * Routing half of a cross-entity mention provider (see `mentions.ts`). Declared
  * on the plugin that owns the record type; the registry installs it when the
  * plugin registers, so already-written mentions resolve as soon as the plugin
@@ -438,44 +421,15 @@ export interface FrontendPlugin {
    * settings page never declares a route of its own.
    */
   settings?: FrontendSettingsRegistrations;
-
-  /**
-   * Foreign signals that should also invalidate this plugin's react-query
-   * cache (`[[pluginId]]`) when received. The signal's own plugin will already
-   * be auto-invalidated; this opts the current plugin in as well.
-   *
-   * Use ONLY for genuine cross-plugin reactivity (e.g. dependency-frontend
-   * needs to refetch when healthcheck status changes because dependency
-   * payloads embed system status). Same-plugin signals are handled
-   * automatically and must not be listed here.
-   */
-  foreignSignals?: Signal<unknown>[];
 }
 
-/** What {@link createFrontendPlugin} accepts: a plugin plus its `tour`. */
-export interface FrontendPluginDefinition extends FrontendPlugin {
-  /**
-   * The plugin's chapters of the welcome tour. `createFrontendPlugin` turns it
-   * into the extension (`<pluginId>.tour`) the tips plugin reads, so no wrapper
-   * or hand-written id is needed.
-   */
-  tour?: PluginTour;
-}
-
-export function createFrontendPlugin({
-  tour,
-  ...plugin
-}: FrontendPluginDefinition): FrontendPlugin {
-  if (!tour) return plugin;
-  const tourExtension = defineMetadataExtension(
-    { id: TOUR_CHAPTERS_SLOT_ID } as SlotDefinition<
-      undefined,
-      { contribution: PluginTourContribution; stepDone?: PluginTour["stepDone"] }
-    >,
-    {
-      id: `${plugin.metadata.pluginId}.tour`,
-      metadata: { contribution: tour.contribution, stepDone: tour.stepDone },
-    },
-  );
-  return { ...plugin, extensions: [...(plugin.extensions ?? []), tourExtension] };
+/**
+ * Declare a frontend plugin. The plugin object is data: every contribution to
+ * another plugin (tour chapters, system tabs, settings sections, ...) is an
+ * extension of that plugin's own slot, built with the plugin's
+ * {@link extensionScope}; the shape carries no fields for specific platform
+ * plugins.
+ */
+export function createFrontendPlugin(plugin: FrontendPlugin): FrontendPlugin {
+  return plugin;
 }

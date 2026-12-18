@@ -1,3 +1,4 @@
+import { pluginIconSchema } from "@checkstack/common";
 import { z } from "zod";
 import {
   kindDocsSchema,
@@ -25,6 +26,8 @@ export type KindVariant = z.infer<typeof kindVariantSchema>;
 export const kindDescriptionSchema = z.object({
   apiVersion: z.string().describe("apiVersion to write in the manifest."),
   kind: z.string().describe("kind to write in the manifest."),
+  label: z.string().optional().describe("Name people read for the kind (defaults to `kind`)."),
+  icon: pluginIconSchema.optional().describe("Icon of the kind: a name or a { svg } / { url } logo."),
   plugin: kindPluginSchema
     .optional()
     .describe("Plugin that owns the kind."),

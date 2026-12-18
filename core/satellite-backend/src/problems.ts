@@ -1,5 +1,5 @@
 import { resolveRoute } from "@checkstack/common";
-import type { ProblemNotifyContext, ProblemReportInput } from "@checkstack/problems-backend";
+import type { ProblemNotifyContext, ProblemReportInput } from "@checkstack/problems-backend-api";
 import { severityImportance } from "@checkstack/problems-common";
 import {
   createSatelliteSubject,

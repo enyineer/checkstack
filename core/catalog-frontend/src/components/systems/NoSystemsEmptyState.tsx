@@ -30,6 +30,7 @@ export function NoSystemsEmptyState({
         "Attach a health check so its status reflects reality.",
         "Group related systems by team, product area or environment.",
       ]}
+      ownsCreateAction
       actions={actions}
     />
   );

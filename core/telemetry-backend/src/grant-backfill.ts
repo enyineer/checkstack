@@ -22,11 +22,11 @@
  * e.g. auth unreachable) leaves the marker UNSET so the next boot retries.
  */
 
+import { type ResourceInheritanceRegistry } from "@checkstack/backend-api/host";
 import { inArray } from "drizzle-orm";
 import type {
   AdvisoryLockService,
   Logger,
-  ResourceInheritanceRegistry,
   RpcClient,
   SafeDatabase,
 } from "@checkstack/backend-api";

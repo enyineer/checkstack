@@ -22,9 +22,14 @@ import {
   parseSidebarMode,
   defaultSidebarMode,
   showSettingsEntry,
+  isUnderPathPrefix,
+  resolveSidebarMode,
+  effectiveSidebarMode,
+  nextBackTo,
   type NavLike,
 } from "./Sidebar.logic";
 
+const it = test;
 const GROUP_ORDER = ["Workspace", "Configuration", "Documentation"] as const;
 
 const rule = ({
@@ -500,5 +505,51 @@ describe("showSettingsEntry", () => {
     expect(
       showSettingsEntry({ pages: [appearance], sections: [], principal: guest, loading: true }),
     ).toBe(true);
+  });
+});
+
+describe("sidebar modes", () => {
+  const modes = [{ pathPrefix: "/settings", id: "settings" }];
+
+  it("matches the prefix itself and its sub-paths, segment-aware", () => {
+    expect(isUnderPathPrefix({ pathname: "/settings", prefix: "/settings" })).toBe(true);
+    expect(isUnderPathPrefix({ pathname: "/settings/", prefix: "/settings" })).toBe(true);
+    expect(isUnderPathPrefix({ pathname: "/settings/access/role/new", prefix: "/settings" })).toBe(true);
+    expect(isUnderPathPrefix({ pathname: "/settingsfoo", prefix: "/settings" })).toBe(false);
+    expect(isUnderPathPrefix({ pathname: "/systems", prefix: "/settings" })).toBe(false);
+  });
+
+  it("resolves the mode for a settings URL and none for app URLs", () => {
+    expect(resolveSidebarMode({ pathname: "/settings/gitops/provider/new", modes })?.id).toBe("settings");
+    expect(resolveSidebarMode({ pathname: "/", modes })).toBeUndefined();
+    expect(resolveSidebarMode({ pathname: "/health-checks", modes })).toBeUndefined();
+    expect(resolveSidebarMode({ pathname: "/anything", modes: [] })).toBeUndefined();
+  });
+
+  it("prefers the longest matching prefix", () => {
+    const nested = [
+      { pathPrefix: "/settings", id: "outer" },
+      { pathPrefix: "/settings/deep", id: "inner" },
+    ];
+    expect(resolveSidebarMode({ pathname: "/settings/deep/x", modes: nested })?.id).toBe("inner");
+    expect(resolveSidebarMode({ pathname: "/settings/other", modes: nested })?.id).toBe("outer");
+  });
+
+  it("always renders a mode docked and leaves the app preference alone", () => {
+    expect(effectiveSidebarMode({ preference: "rail", modeActive: true })).toBe("docked");
+    expect(effectiveSidebarMode({ preference: "rail", modeActive: false })).toBe("rail");
+    expect(effectiveSidebarMode({ preference: "docked", modeActive: false })).toBe("docked");
+  });
+
+  it("remembers app locations for Back to app and keeps them while in a mode", () => {
+    expect(
+      nextBackTo({ pathname: "/systems", current: "/systems?q=a", previous: undefined, modes }),
+    ).toBe("/systems?q=a");
+    expect(
+      nextBackTo({ pathname: "/settings/x", current: "/settings/x", previous: "/systems?q=a", modes }),
+    ).toBe("/systems?q=a");
+    expect(
+      nextBackTo({ pathname: "/settings", current: "/settings", previous: undefined, modes }),
+    ).toBe("/");
   });
 });

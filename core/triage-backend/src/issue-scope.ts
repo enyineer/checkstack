@@ -8,7 +8,7 @@ import {
   isGuestPrincipal,
   principalGrantedRuleIds,
   type SystemAccessResolver,
-} from "./gate";
+} from "@checkstack/triage-backend-api";
 
 /** The systems an issue read may list, and whether they were narrowed. */
 export interface IssueScope {

@@ -193,9 +193,9 @@ ext.metadata(OptionsResolverSlot, {
     resolver: METRIC_NAME_OPTIONS,
     resolve: async ({ formValues, hostValues, rpcApi }) => {
       const streamId = hostValues.streamId;
-      if (typeof streamId !== "string") return [];
+      if (typeof streamId !== "string") return { items: [] };
       const { names } = await rpcApi.forPlugin(MyApi).listMetricNames({ streamId });
-      return names.map((name) => ({ value: name, label: name }));
+      return { items: names.map((name) => ({ value: name, label: name })) };
     },
   }),
 }),

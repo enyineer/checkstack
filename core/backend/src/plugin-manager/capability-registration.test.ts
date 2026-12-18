@@ -1,3 +1,4 @@
+import type { CleanupHandler } from "@checkstack/backend-api";
 import { describe, expect, it } from "bun:test";
 import { createBackendPlugin } from "@checkstack/backend-api";
 import {
@@ -23,7 +24,7 @@ const other = defineCapabilities(
 );
 
 describe("assertCapabilitiesOwnedBy", () => {
-  it("accepts capabilities owned by the registering plugin", () => {
+  it("accepts capabilities owned by the registering plugin", async () => {
     expect(() =>
       assertCapabilitiesOwnedBy({
         pluginId: "mine",
@@ -32,7 +33,7 @@ describe("assertCapabilitiesOwnedBy", () => {
     ).not.toThrow();
   });
 
-  it("rejects capabilities from another plugin namespace", () => {
+  it("rejects capabilities from another plugin namespace", async () => {
     expect(() =>
       assertCapabilitiesOwnedBy({
         pluginId: "mine",
@@ -43,7 +44,7 @@ describe("assertCapabilitiesOwnedBy", () => {
 });
 
 describe("env.registerCapabilities (plugin loader)", () => {
-  function load({
+  async function load({
     pluginId,
     capabilities,
   }: {
@@ -62,6 +63,7 @@ describe("env.registerCapabilities (plugin loader)", () => {
       registeredAccessRules: [] as (AccessRule & { pluginId: string })[],
       getAllAccessRules: () => [],
       registerContractAccessRules: () => {},
+      registerReadinessCheck: () => {},
       registeredCapabilities,
       shutdownHooks: new Map(),
       getAllCapabilities: () => [...registeredCapabilities],
@@ -69,7 +71,7 @@ describe("env.registerCapabilities (plugin loader)", () => {
       getAnonymousUsableAccessRuleIds: () => [],
       db: {} as PluginLoaderDeps["db"],
       pluginMetadataRegistry: new Map<string, PluginMetadata>(),
-      cleanupHandlers: new Map<string, Array<() => Promise<void>>>(),
+      cleanupHandlers: new Map<string, CleanupHandler[]>(),
       pluginContractRegistry: new Map<string, AnyContractRouter>(),
     };
     const plugin = createBackendPlugin({
@@ -79,7 +81,7 @@ describe("env.registerCapabilities (plugin loader)", () => {
       },
     });
     const pendingInits: PendingInit[] = [];
-    registerPlugin({
+    await registerPlugin({
       backendPlugin: plugin,
       pluginPath: "",
       pendingInits,
@@ -89,8 +91,8 @@ describe("env.registerCapabilities (plugin loader)", () => {
     return deps;
   }
 
-  it("collects every plugin's capabilities into one registry", () => {
-    const deps = load({
+  it("collects every plugin's capabilities into one registry", async () => {
+    const deps = await load({
       pluginId: "mine",
       capabilities: Object.values(own),
     });
@@ -99,9 +101,9 @@ describe("env.registerCapabilities (plugin loader)", () => {
     ]);
   });
 
-  it("refuses capabilities owned by a different plugin", () => {
-    expect(() =>
+  it("refuses capabilities owned by a different plugin", async () => {
+    await expect(
       load({ pluginId: "mine", capabilities: Object.values(other) }),
-    ).toThrow(/another plugin/);
+    ).rejects.toThrow(/another plugin/);
   });
 });

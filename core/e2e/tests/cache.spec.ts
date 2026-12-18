@@ -96,8 +96,9 @@ test.describe("Cache admin", () => {
 
     // The entry listing exposes two sort sub-tabs. "Biggest" is the default
     // (the panel seeds sortBy to "biggest").
-    const biggestTab = page.getByRole("tab", { name: "Biggest" });
-    const newestTab = page.getByRole("tab", { name: "Newest" });
+    const sort = page.getByRole("group", { name: "Sort entries" });
+    const biggestTab = sort.getByRole("button", { name: "Biggest" });
+    const newestTab = sort.getByRole("button", { name: "Newest" });
     await expect(biggestTab).toBeVisible();
     await expect(newestTab).toBeVisible();
 
@@ -133,7 +134,7 @@ test.describe("Cache admin", () => {
 
     // The default in-memory backend surfaces its warning alert.
     await expect(
-      page.getByText("In-memory cache: single instance only", { exact: true }),
+      page.getByText("Per-instance cache: single instance only", { exact: true }),
     ).toBeVisible();
 
     // The always-present save control. Admin has manage access, so it is

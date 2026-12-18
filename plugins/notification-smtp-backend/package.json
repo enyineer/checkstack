@@ -17,7 +17,7 @@
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/notification-backend": "workspace:*",
+    "@checkstack/notification-backend-api": "workspace:*",
     "@types/nodemailer": "^8.0.0",
     "nodemailer": "^10.0.14",
     "zod": "^4.2.1"

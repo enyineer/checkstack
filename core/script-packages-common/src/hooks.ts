@@ -29,12 +29,18 @@ export const SandboxPolicyChangedPayloadSchema = z.object({
 
 /** Fired after a successful install; best-effort liveness (the lockfile hash is durable). */
 export const scriptPackagesChangedHook = defineHook({
-  id: "script-packages.changed",
+  id: "script-packages.package.changed",
+  legacyIds: ["script-packages.changed"],
+  version: 1,
+  description: "The installed script package set changed.",
   payload: ScriptPackagesChangedPayloadSchema,
 });
 
 /** Fired after a successful global sandbox-policy write. */
 export const sandboxPolicyChangedHook = defineHook({
-  id: "script-sandbox.policy-changed",
+  id: "script-packages.sandbox-policy.changed",
+  legacyIds: ["script-sandbox.policy-changed"],
+  version: 1,
+  description: "The script sandbox policy changed.",
   payload: SandboxPolicyChangedPayloadSchema,
 });

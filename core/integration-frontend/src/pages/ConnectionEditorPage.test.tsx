@@ -20,7 +20,6 @@ const jira: IntegrationProviderInfo = {
   qualifiedId: "jira",
   displayName: "Jira",
   ownerPluginId: "integration-jira",
-  hasConnectionSchema: true,
   connectionSchema: {
     type: "object",
     properties: {
@@ -60,8 +59,8 @@ function renderAt(start: string) {
         getConnection: async () => prodJira,
         createConnection: async () => ({ ...prodJira, id: "c2" }),
         updateConnection: async () => prodJira,
-        testProviderConnection: async () => ({ success: false, message: "401 Unauthorized" }),
-        testConnection: async () => ({ success: true, message: "Connected as bot" }),
+        testProviderConnection: async () => ({ ok: false, message: "401 Unauthorized" }),
+        testConnection: async () => ({ ok: true, message: "Connected as bot" }),
       }),
     ],
   });

@@ -75,7 +75,7 @@ export function Stepper({
     );
 
   return (
-    <nav aria-label="Progress" className={cn("w-full", className)}>
+    <nav aria-label="Progress" data-nav-ok="progress steps, not a navigation column" className={cn("w-full", className)}>
       <ol className="flex w-full items-start">
         {steps.map((step, index) => {
           const status = getStepStatus({ index, activeStep });

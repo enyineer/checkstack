@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { BlobIntegrityError } from "./blob-hash";
+import { BlobIntegrityError, BlobUnavailableError } from "./blob-hash";
 import { convergeOnStartup, reconcileWithSelfHeal } from "./reconcile-self-heal";
 
 const mismatch = () =>
@@ -34,6 +34,23 @@ describe("reconcileWithSelfHeal", () => {
     });
     expect(calls).toBe(2);
     expect(warns).toHaveLength(1);
+  });
+
+  test("an archive missing from storage re-publishes via a reinstall, then reconciles once more", async () => {
+    let calls = 0;
+    let reinstalls = 0;
+    await reconcileWithSelfHeal({
+      reconcile: async () => {
+        if (++calls === 1) throw new BlobUnavailableError({ integrity: "sha-a" });
+      },
+      reinstall: async () => {
+        reinstalls++;
+        return { started: true };
+      },
+      logger: { warn: () => {} },
+    });
+    expect(calls).toBe(2);
+    expect(reinstalls).toBe(1);
   });
 
   test("a second mismatch propagates (never accepted, no loop)", async () => {

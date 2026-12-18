@@ -1,17 +1,15 @@
 import {
-  EMAIL_COLORS,
-  markdownToHtml,
-  wrapInEmailLayout,
-  type NotificationDigest,
-  type NotificationPayload,
-} from "@checkstack/backend-api";
-import {
   buildPlainTextMessage,
   escapeHtml,
+  formatMessageBody,
+  htmlMessageFormat,
   toRichDigest,
   toRichNotification,
   truncateText,
-} from "@checkstack/notification-backend";
+  type NotificationDigest,
+  type NotificationPayload,
+} from "@checkstack/notification-backend-api";
+import { EMAIL_COLORS, wrapInEmailLayout } from "./email-layout";
 
 /** Longest subject line we send (mail clients truncate far earlier; 998 is the RFC hard limit). */
 const MAX_SUBJECT_LENGTH = 200;
@@ -63,7 +61,9 @@ export function buildEmailMessage({
   const rich = toRichNotification({ notification, now });
   const html = wrapInEmailLayout({
     title: notification.title,
-    bodyHtml: rich.body ? markdownToHtml(rich.body) : "",
+    bodyHtml: rich.body
+      ? formatMessageBody({ format: htmlMessageFormat, markdown: rich.body })
+      : "",
     importance: notification.importance,
     action: rich.link,
     subjects: rich.subjects,

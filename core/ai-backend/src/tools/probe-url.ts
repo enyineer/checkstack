@@ -7,7 +7,7 @@ import {
   type Logger,
 } from "@checkstack/backend-api";
 import { aiAccess } from "@checkstack/ai-common";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import {
   parseSafeProbeUrl,
   PROBE_DENY_CIDRS,

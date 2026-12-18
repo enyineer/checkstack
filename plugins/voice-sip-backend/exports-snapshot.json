@@ -1,0 +1,14 @@
+{
+  "package": "@checkstack/voice-sip-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "SipConfig": "type",
+      "createSipVoiceProvider": "function",
+      "default": "const",
+      "pluginMetadata": "const",
+      "sipConfigSchema": "const"
+    }
+  },
+  "patterns": []
+}

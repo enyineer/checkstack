@@ -4,7 +4,7 @@ import { gitopsAccess, pluginMetadata } from "@checkstack/gitops-common";
 import type {
   SecretReferenceCandidate,
   SecretReferenceContributor,
-} from "@checkstack/secrets-backend";
+} from "@checkstack/secrets-backend-api";
 import * as schema from "./schema";
 
 /** Rows of `provenance` that carry secret references. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import type { RpcClient } from "@checkstack/backend-api";
-import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend";
+import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend-api";
 
 import {
   MAINTENANCE_OVERVIEW_CAP,
@@ -59,7 +59,7 @@ const rpc = {
 describe("maintenance embed widgets", () => {
   it("entity section names the window status, never the raw enum", async () => {
     const dto = (await widget("maintenance.forEntity").resolve({
-      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { windows: Array<{ title: string; system: string; status: string; at: string }> };
 
     // Completed windows are dropped.
@@ -73,7 +73,7 @@ describe("maintenance embed widgets", () => {
 
   it("home lists the same windows with the system name", async () => {
     const dto = (await widget("maintenance.upcomingHome").resolve({
-      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { windows: Array<{ system: string }> };
     expect(dto.windows[0]?.system).toBe("checkout-api");
   });
@@ -81,7 +81,7 @@ describe("maintenance embed widgets", () => {
   it("returns no windows when no system is linked", async () => {
     for (const id of ["maintenance.forEntity", "maintenance.upcomingHome"]) {
       const dto = (await widget(id).resolve({
-        context: { systemIds: [], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
+        context: { systemIds: [], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
       })) as { windows: unknown[] };
       expect(dto.windows).toEqual([]);
     }
@@ -127,7 +127,7 @@ describe("maintenance.overview (instance scope)", () => {
     return { client, calls };
   }
   const ctx = (systemIds: string[], rpcClient: RpcClient) => ({
-    context: { systemIds, rpcClient, userClient: rpcClient, systemNames: new Map(), environment: "production" },
+    context: { systemIds, rpcClient, userClient: rpcClient, systemNames: new Map(), locale: "en", environment: "production" },
   });
 
   it("is instance scope on the home surface", () => {
@@ -180,7 +180,7 @@ describe("maintenance widgets: the service's effective status and caps", () => {
           : { listSystems: async () => ({ systems: [{ id: "a", name: "Alpha" }] }) },
     }) as unknown as RpcClient;
   const ctx = (rpcClient: RpcClient) => ({
-    context: { systemIds: ["a"], rpcClient, userClient: rpcClient, systemNames: new Map(), environment: "production" },
+    context: { systemIds: ["a"], rpcClient, userClient: rpcClient, systemNames: new Map(), locale: "en", environment: "production" },
   });
   const row = (id: string, status: string, startMin: number, lengthMin: number) => ({
     id,
@@ -283,7 +283,7 @@ describe("maintenance widgets read as the viewer, never with the service client"
           rpcClient: service.client,
           userClient: viewer.client,
           systemNames: new Map(),
-          environment: "production",
+          locale: "en", environment: "production",
         },
       });
       expect(JSON.stringify(dto)).toContain("Team maintenance");

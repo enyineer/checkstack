@@ -3,6 +3,7 @@ import {
   teamOwnershipPickerReads,
   resourceNamesReads,
 } from "@checkstack/auth-frontend";
+import { defineTourChapters } from "@checkstack/tips-common";
 import {
   createFrontendPlugin,
   extensionScope,
@@ -32,6 +33,8 @@ import { IncidentsNavBadge } from "./components/IncidentsNavBadge";
 import { ProblemActionsSlot } from "@checkstack/problems-common";
 import { incidentTourContribution } from "@checkstack/incident-common";
 import { HomeActiveIncidentsLine } from "./home/HomeActiveIncidentsLine";
+
+import { incidentStatusPageExtensions } from "./status-page/extensions";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -90,8 +93,11 @@ export default createFrontendPlugin({
       gate: { procedure: incidentContract.getIncident },
     },
   ],
-  tour: { contribution: incidentTourContribution },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: incidentTourContribution }),
+    // The status-page widget and public detail page incident owns. The public
+    // page loads the same list from the lean public remote.
+    ...incidentStatusPageExtensions,
     // Home: one compact line per active incident, between the verdict and
     // "Needs attention". Also reports Home as red while an incident is active.
     ext.slot(HomeAttentionInsertSlot, {

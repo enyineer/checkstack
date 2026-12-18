@@ -1,4 +1,4 @@
-import type { AuthStrategySetupUrl } from "@checkstack/backend-api";
+import type { AuthStrategySetupUrl } from "@checkstack/auth-backend-api";
 
 /**
  * The public base URL the SAML endpoints are served under. `PUBLIC_URL` wins

@@ -5,7 +5,7 @@ import {
   toJsonSchema,
   secret,
 } from "@checkstack/backend-api";
-import type { RegisteredAiTool } from "./tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { serializeTool, serializeTools } from "./serializer";
 
 describe("serializeTool", () => {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { qualifiedIdSchema } from "@checkstack/common";
 
 import { widgetLayoutSchema } from "./layout";
 import { WIDGET_DATA_LIMITS } from "./limits";
@@ -51,11 +52,9 @@ export type WidgetAppliesTo = z.infer<typeof widgetAppliesToSchema>;
 
 /** The contract procedure a widget's data comes from, and its input mapping. */
 export const widgetDataSourceSchema = z.object({
-  procedure: z
-    .string()
-    .min(1)
+  procedure: qualifiedIdSchema
     .max(128)
-    .describe("Qualified contract procedure, e.g. \"healthcheck.getBulkSystemHealthStatus\"."),
+    .describe("Qualified contract procedure `<pluginId>.<procedure>`, e.g. \"healthcheck.getBulkSystemHealthStatus\". Provenance only; the registry verifies it belongs to the contributing plugin."),
   inputMapping: z
     .record(
       z.string().min(1).max(64),
@@ -92,7 +91,9 @@ export const widgetDeclarationSchema = z.object({
     .optional()
     .describe("Whose systems the widget surfaces; absent means `viewer`."),
   appliesTo: widgetAppliesToSchema,
-  dataSource: widgetDataSourceSchema,
+  dataSource: widgetDataSourceSchema
+    .optional()
+    .describe("Optional provenance of the widget's data. The resolver, not this field, reads the data."),
   layout: widgetLayoutSchema,
 });
 export type WidgetDeclaration = z.infer<typeof widgetDeclarationSchema>;

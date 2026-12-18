@@ -1,7 +1,7 @@
+import { hostServices, createSettingsService } from "@checkstack/backend-api/host";
 import {
   clientDefinitionOf,
   coreServices,
-  createSettingsService,
   implementContract,
   isOptionalClient,
   resolveJobNames,
@@ -14,7 +14,8 @@ import {
   type ExtensionPoint,
   type JobDefinition,
   type RegisterResourceOptions,
-  type RegisterRouterOptions,
+  type CleanupHandler,
+  type PluginReadinessCheck,
   type ResourceRuntime,
   type RpcService,
   type SafeDatabase,
@@ -218,7 +219,16 @@ export interface TestPlugin {
   /** Extension points this plugin offers (`registerExtensionPoint`), by id. */
   ownedExtensionPoints: string[];
   /** Cleanup handlers (`registerCleanup`), in registration order. */
-  cleanups: Array<() => Promise<void>>;
+  cleanups: CleanupHandler[];
+  /** Readiness probes (`registerReadinessCheck`). */
+  readinessChecks: PluginReadinessCheck[];
+  /**
+   * Settles when `register` has finished. A plugin with a synchronous
+   * `register` is already registered when `createTestPlugin` returns; await
+   * this before reading the captured registrations of an async one. The
+   * lifecycle methods (`init`, `boot`, ...) wait for it themselves.
+   */
+  registered: Promise<void>;
   /** Shutdown hooks (`registerShutdownHook`). */
   shutdownHooks: ShutdownHook[];
   /** Hooks emitted by `emitHook` in `afterPluginsReady`. */
@@ -376,7 +386,8 @@ export function createTestPlugin({
     string,
     { ref: ExtensionPoint<unknown>; create: (a: { plugin: PluginMetadata }) => unknown }
   >();
-  const cleanups: Array<() => Promise<void>> = [];
+  const cleanups: CleanupHandler[] = [];
+  const readinessChecks: PluginReadinessCheck[] = [];
   const shutdownHooks: ShutdownHook[] = [];
   const emittedHooks: Array<{ hook: string; payload: unknown }> = [];
   const hookListeners = new Map<string, Array<(payload: never) => Promise<void>>>();
@@ -392,8 +403,8 @@ export function createTestPlugin({
   const fakeAuth = createFakeAuth();
   const rpc: RpcService = {
     implement: implementContract,
-    registerRouter: (router, contract, options?: RegisterRouterOptions) => {
-      routers.push({ router, contract, version: options?.version });
+    registerRouter: ({ router, contract, version }) => {
+      routers.push({ router, contract, version });
     },
     registerHttpHandler: () => {},
     registerWellKnownHandler: () => {},
@@ -404,8 +415,18 @@ export function createTestPlugin({
     [coreServices.database.id, database as SafeDatabase<Record<string, unknown>>],
     [coreServices.rpc.id, rpc],
     [coreServices.rpcClient.id, rpcClient],
-    [coreServices.rpcClientAs.id, async () => rpcClient],
-    [coreServices.rpcClientAsUser.id, async () => rpcClient],
+    [hostServices.rpcClientAs.id, async () => rpcClient],
+    [hostServices.rpcClientAsUser.id, async () => rpcClient],
+    // What the plugin itself registered stands in for the loaded plugin set.
+    [coreServices.capabilities.id, { getAll: () => capabilities }],
+    [
+      hostServices.pluginIntrospection.id,
+      {
+        getAllAccessRules: () => accessRules,
+        getAnonymousUsableAccessRuleIds: () => [],
+        getResourceKinds: () => [],
+      },
+    ],
     [coreServices.config.id, config],
     [coreServices.settings.id, createSettingsService({ config })],
     [coreServices.queueManager.id, createMockQueueManager()],
@@ -482,20 +503,24 @@ export function createTestPlugin({
       const queue = createMockQueueManager().getQueue<T>(captured.names.queue);
       return {
         queue,
-        enqueue: async (data) => {
+        enqueue: async ({ data }) => {
           captured.enqueued.push(data);
           return `job-${captured.enqueued.length}`;
         },
       };
     },
-    onUserDeleted: (handler) => {
+    onUserDeleted: ({ handler }) => {
       userDeletedHandler = handler;
     },
-    registerService: (ref, impl) => {
+    registerService: ({ ref, impl }) => {
       providedServices.push({ ref, impl });
     },
+    registerServiceFactory: ({ ref, factory }) => {
+      // The plugin under test is its own consumer in a unit test.
+      providedServices.push({ ref, impl: factory({ consumer: metadata }) });
+    },
     getService: async (ref) => resolveService(ref),
-    registerExtensionPoint: (ref, create) => {
+    registerExtensionPoint: ({ ref, create }) => {
       ownedHandles.set(ref.id, {
         ref: ref as ExtensionPoint<unknown>,
         create: create as (a: { plugin: PluginMetadata }) => unknown,
@@ -506,7 +531,7 @@ export function createTestPlugin({
     registerAccessRules: (rules) => {
       accessRules.push(...rules);
     },
-    registerResource: (resource, options) => {
+    registerResource: ({ resource, ...options }) => {
       const captured: CapturedResource = {
         resource: resource as unknown as ResourceDefinition<ResourceLevels>,
         options,
@@ -527,30 +552,33 @@ export function createTestPlugin({
     registerCapabilities: (list) => {
       capabilities.push(...list);
     },
-    registerSettings: (definition, options) => {
+    registerSettings: ({ definition, ...options }) => {
       settings.push({
         definition: definition as unknown as CapturedSettings["definition"],
         options,
       });
     },
-    registerRouter: (router, contract, options) => {
-      routers.push({ router, contract, version: options?.version });
+    registerRouter: ({ router, contract, version }) => {
+      routers.push({ router, contract, version });
     },
     registerCleanup: (cleanup) => {
       cleanups.push(cleanup);
     },
+    registerReadinessCheck: (check) => {
+      readinessChecks.push(check);
+    },
     registerShutdownHook: (hook) => {
       shutdownHooks.push(hook);
     },
-    pluginManager: {
-      getAllAccessRules: () => accessRules.map((rule) => ({ id: rule.id })),
-      getAllCapabilities: () => capabilities,
-      getAnonymousUsableAccessRuleIds: () => [],
-      getResourceKinds: () => [],
-    },
   };
 
-  plugin.register(env);
+  // `register` may be async: the lifecycle methods below wait for it, and a
+  // test that reads the captured registrations first awaits `registered`.
+  // A synchronous failure (such as a second `registerInit`) throws right here.
+  const registered = Promise.resolve(plugin.register(env));
+  // A failure surfaces when the test awaits `registered` or runs a lifecycle
+  // method; never as an unhandled rejection before that.
+  registered.catch(() => {});
 
   // ---- lifecycle -----------------------------------------------------------
   function requireInit(): RawInit {
@@ -623,6 +651,8 @@ export function createTestPlugin({
       return [...ownedHandles.keys()];
     },
     cleanups,
+    readinessChecks,
+    registered,
     shutdownHooks,
     emittedHooks,
     services: { get: (ref) => resolveService(ref) },
@@ -644,23 +674,37 @@ export function createTestPlugin({
       return owned.create({ plugin: contributor }) as T;
     },
     init: async () => {
+      await registered;
       const declared = requireInit();
       initResult = await declared.init(resolveInitDeps());
       return initResult;
     },
     afterPluginsReady: async () => {
+      await registered;
       const declared = requireInit();
       if (!declared.afterPluginsReady) return;
       await declared.afterPluginsReady({
         ...resolveInitDeps(),
         initResult,
-        onHook: (hook: Hook<never>, listener: (payload: never) => Promise<void>) => {
+        onHook: ({
+          hook,
+          listener,
+        }: {
+          hook: Hook<never>;
+          listener: (payload: never) => Promise<void>;
+        }) => {
           const list = hookListeners.get(hook.id) ?? [];
           list.push(listener);
           hookListeners.set(hook.id, list);
           return noop;
         },
-        emitHook: async (hook: Hook<unknown>, payload: unknown) => {
+        emitHook: async ({
+          hook,
+          payload,
+        }: {
+          hook: Hook<unknown>;
+          payload: unknown;
+        }) => {
           emittedHooks.push({ hook: hook.id, payload });
         },
       });
@@ -708,7 +752,9 @@ export function createTestPlugin({
       });
     },
     cleanup: async () => {
-      for (const cleanup of cleanups.toReversed()) await cleanup();
+      for (const cleanup of cleanups.toReversed()) {
+        await cleanup.run({ reason: "uninstall" });
+      }
     },
   };
   return harness;

@@ -76,7 +76,8 @@ export function createSatelliteLifecycle(deps: SatelliteLifecycleDeps) {
       procedure,
       input,
       output,
-      broadcast: (signal, payload) => signalService.broadcast(signal, payload),
+      broadcast: ({ signal, payload }) =>
+        signalService.broadcast({ signal, payload }),
       auth: undefined,
       logger,
     });
@@ -146,11 +147,14 @@ export function createSatelliteLifecycle(deps: SatelliteLifecycleDeps) {
       logger.info(`Satellite deleted: ${satellite.name} (${satellite.region})`);
 
       // Signal status change (satellite gone)
-      await signalService.broadcast(SATELLITE_STATUS_CHANGED, {
-        satelliteId: id,
-        status: "offline",
-        name: satellite.name,
-        region: satellite.region,
+      await signalService.broadcast({
+        signal: SATELLITE_STATUS_CHANGED,
+        payload: {
+          satelliteId: id,
+          status: "offline",
+          name: satellite.name,
+          region: satellite.region,
+        },
       });
       await runDeclared({
         caller,

@@ -33,3 +33,27 @@ export {
   type ScaffoldPluginResult,
   type ScaffoldStandaloneRootResult,
 } from "./scaffold-plugin";
+export {
+  FAMILY_IDS,
+  FAMILY_PACKAGE_TYPES,
+  PLUGIN_FAMILIES,
+  describeFamilies,
+  familyBaseName,
+  familyIdSchema,
+  familyLocalName,
+  getFamily,
+  type FamilyId,
+  type FamilyPackageDependencies,
+  type FamilyPackageType,
+  type PluginFamily,
+} from "./families";
+export {
+  buildFamilyPackageJson,
+  scaffoldFamily,
+  FAMILY_TEMPLATES_DIR,
+  type FamilyPackageJson,
+  type ScaffoldFamilyOptions,
+  type ScaffoldFamilyResult,
+} from "./scaffold-family";
+/** The plugin API generation every scaffolded package declares as `checkstack.apiVersion`. */
+export { PLUGIN_API_VERSION } from "@checkstack/common";

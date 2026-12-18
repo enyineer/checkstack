@@ -1,15 +1,12 @@
+import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
+import { hostServices } from "@checkstack/backend-api/host";
 import { createTriggerConfigReader } from "./trigger-config-reader";
 import { problemAutomationTemplates } from "./problem-templates";
-import { secretReferenceExtensionPoint } from "@checkstack/secrets-backend";
-import { createAutomationSecretReferenceContributor } from "./secret-usage-contributor";
 import {
-  createBackendPlugin,
-  coreServices,
-  runOnce,
-  type SafeDatabase,
-  containsPattern,
-  notificationResourceAccessExtensionPoint,
-} from "@checkstack/backend-api";
+  secretReferenceExtensionPoint,
+} from "@checkstack/secrets-backend-api";
+import { createAutomationSecretReferenceContributor } from "./secret-usage-contributor";
+import { createBackendPlugin, coreServices, runOnce, type EmitHookFn, type SafeDatabase, containsPattern, namesToResources } from "@checkstack/backend-api";
 import { createAutomationNotificationAccessResolver } from "./notification-access";
 import {
   automationAccess,
@@ -26,18 +23,15 @@ import {
   extractErrorMessage,
 } from "@checkstack/common";
 import { eq, inArray, ilike } from "drizzle-orm";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import {
   createDefaultFilterRegistry,
-  type FilterRegistry,
 } from "@checkstack/template-engine";
-import {
-  AutomationHealthStateRegistry,
-  automationHealthStateExtensionPoint,
-} from "./health-state-provider";
+import { automationHealthStateExtensionPoint } from "@checkstack/automation-backend-api";
+import { AutomationHealthStateRegistry } from "./health-state-provider";
 import { AuthApi } from "@checkstack/auth-common";
 import { NotificationApi, alertTypeToRecord, targetToRegistration } from "@checkstack/notification-common";
-import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import {
   automationAccess as automationRules,
   automationProblem,
@@ -53,11 +47,13 @@ import {
   createRunFailingReporter,
   problemArtifactType,
 } from "./problems";
-import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
+import { entityKindExtensionPoint } from "@checkstack/gitops-backend-api";
 import {
   aiToolExtensionPoint,
   aiGuidanceExtensionPoint,
-} from "@checkstack/ai-backend";
+  aiScriptContextExtensionPoint,
+} from "@checkstack/ai-backend-api";
+import { AUTOMATION_SCRIPT_CONTEXTS } from "./ai/automation-script-tools";
 import {
   buildAutomationAiTools,
   buildAutomationGuidance,
@@ -67,7 +63,7 @@ import {
   createTriageChangeNotifier,
   triageIssuesExtensionPoint,
   triageTasksExtensionPoint,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 import {
   createAutomationRunReader,
   createAutomationTaskSource,
@@ -81,6 +77,7 @@ import {
 import { registerAutomationGitOpsDocumentation } from "./gitops-docs";
 
 import { createTriggerRegistry } from "./trigger-registry";
+import { createPluginFilterRegistry } from "./plugin-filter-registry";
 import { createActionRegistry } from "./action-registry";
 import { createArtifactTypeRegistry } from "./artifact-type-registry";
 import { createArtifactStore } from "./artifact-store";
@@ -109,7 +106,7 @@ import {
 import { createDwellStore } from "./dispatch/dwell-store";
 import { createWindowStore } from "./dispatch/window-store";
 import { createRunStore } from "./dispatch/run-state";
-import { automationHooks } from "./hooks";
+import { automationHooks } from "@checkstack/automation-backend-api";
 import { createRunStateStore } from "./dispatch/run-state-store";
 import { createRunSecretRegistry } from "./dispatch/run-secret-registry";
 import {
@@ -126,18 +123,8 @@ import {
 } from "./dispatch/trigger-subscriber";
 import type { DispatchDeps } from "./dispatch/types";
 import { assembleDispatchGetService } from "./dispatch/assemble-get-service";
-import {
-  automationActionExtensionPoint,
-  automationArtifactStoreRef,
-  automationTriggerConfigsRef,
-  automationArtifactTypeExtensionPoint,
-  automationFilterExtensionPoint,
-  automationRegistriesRef,
-  automationTemplateExtensionPoint,
-  automationTriggerExtensionPoint,
-  automationOutcomeExtensionPoint,
-  automationTargetProviderExtensionPoint,
-} from "./extension-points";
+import { automationActionExtensionPoint, automationTriggerConfigsRef, automationArtifactTypeExtensionPoint, automationFilterExtensionPoint, automationTemplateExtensionPoint, automationTriggerExtensionPoint, automationOutcomeExtensionPoint, automationTargetProviderExtensionPoint } from "@checkstack/automation-backend-api";
+import { automationArtifactStoreRef, automationRegistriesRef } from "./service-refs";
 import {
   createAutomationTemplateRegistry,
 } from "./template-registry";
@@ -171,7 +158,7 @@ import {
   entityExtensionPoint,
 } from "./entity";
 import { ENTITY_CHANGED_HOOK } from "./entity/hook";
-import { toTriggerDefinition } from "./entity/entity-triggers";
+import { toTriggerDefinition } from "@checkstack/automation-backend-api";
 import { entityChangeRegistration } from "./entity/entity-change-registration";
 import {
   notifyUserAction,
@@ -179,10 +166,10 @@ import {
   notifyUserArtifactType,
 } from "./builtin-actions";
 import { aiAnalyzeAction, aiAnalysisArtifactType } from "./ai-action";
-import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend-api";
 import { automationRunsCounter } from "./usage-counter";
 import * as schema from "./schema";
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 import { automationTourContribution } from "@checkstack/automation-common";
 
 /**
@@ -213,7 +200,9 @@ export default createBackendPlugin({
     // the Wave-2 duration helpers) and extended by plugins via the
     // filter extension point in Phase 1. The dispatch engine reads from
     // this same instance, so plugin filters are live by `init()`.
-    const filterRegistry: FilterRegistry = createDefaultFilterRegistry();
+    const filterRegistry = createPluginFilterRegistry({
+      builtins: createDefaultFilterRegistry(),
+    });
 
     // Run-scoped secret registry — created here in `register()` (it has no
     // deps) so the SAME instance backs both the dispatch masking choke
@@ -244,6 +233,9 @@ export default createBackendPlugin({
     const entityChangedSubscriptions = createEntityChangedSubscriptions();
     // Wired in afterPluginsReady (the real `emitHook` is only injectable there).
     const triageRunNotifier = createTriageChangeNotifier();
+    // The real `emitHook` is only injectable in `afterPluginsReady`; no
+    // automation write can happen before it is wired.
+    const emitHookHolder: { current?: EmitHookFn } = {};
     let emitRunChanged:
       | ((payload: { runId: string; contextKey: string }) => Promise<void>)
       | undefined;
@@ -259,12 +251,21 @@ export default createBackendPlugin({
     let stage1Router: Stage1Router | undefined;
     let membershipSubscription: (() => Promise<void>) | undefined;
 
-    const automationRegistration = env.registerResource(automationResource);
+    const automationRegistration = env.registerResource({ resource: automationResource });
     env.registerCapabilities(Object.values(automationCapabilities));
 
     // Phase 1: register the entity extension point so other plugins can
     // resolve it and call `defineEntity` during their own register/init.
-    env.registerExtensionPoint(entityExtensionPoint, ({ plugin }) => ({
+    env.registerExtensionPoint({
+      ref: entityExtensionPoint,
+      create: ({ plugin }) => {
+      // Kinds, non-reactive declarations and subscriptions are bound to the
+      // contributing plugin so they leave with it on uninstall.
+      const ownedEntities = entityRegistry.forPlugin({ owner: plugin });
+      const ownedSubscriptions = entityChangedSubscriptions.forPlugin({
+        owner: plugin,
+      });
+      return {
       defineEntity: (input) => {
         const triggers = input.triggers ?? [];
         // Validates that every trigger is defined for THIS entity kind.
@@ -274,7 +275,7 @@ export default createBackendPlugin({
           triggers,
           toPayload: input.toPayload,
         });
-        const handle = entityRegistry.defineEntity(input);
+        const handle = ownedEntities.defineEntity(input);
         // The entity's triggers register under the owning plugin's id and
         // Stage-1 routing derives the fired ids from them: one declaration,
         // no hand-kept deriver or `trigger.event` constant. Each trigger
@@ -285,96 +286,95 @@ export default createBackendPlugin({
         changeDerivers.register(registration);
         return handle;
       },
-      declareNonReactiveState: entityRegistry.declareNonReactiveState,
-      onEntityChanged: entityChangedSubscriptions.onEntityChanged,
-    }));
+      declareNonReactiveState: ownedEntities.declareNonReactiveState,
+      onEntityChanged: ownedSubscriptions.onEntityChanged,
+      };
+    },
+    });
 
-    env.registerExtensionPoint(automationTriggerExtensionPoint, ({ plugin }) => ({
+    env.registerExtensionPoint({
+      ref: automationTriggerExtensionPoint,
+      create: ({ plugin }) => ({
       register: (definition) => {
         triggerRegistry.register(definition, plugin);
       },
-    }));
+    }),
+    });
 
-    env.registerExtensionPoint(automationActionExtensionPoint, ({ plugin }) => ({
+    env.registerExtensionPoint({
+      ref: automationActionExtensionPoint,
+      create: ({ plugin }) => ({
       register: (definition) => {
         actionRegistry.register(definition, plugin);
       },
-    }));
+    }),
+    });
 
-    env.registerExtensionPoint(
-      automationArtifactTypeExtensionPoint,
-      ({ plugin }) => ({
+    env.registerExtensionPoint({
+      ref: automationArtifactTypeExtensionPoint,
+      create: ({ plugin }) => ({
         register: (definition) => {
           artifactTypeRegistry.register(definition, plugin);
         },
       }),
+    }
     );
 
-    env.registerExtensionPoint(automationTemplateExtensionPoint, ({ plugin }) => ({
+    env.registerExtensionPoint({
+      ref: automationTemplateExtensionPoint,
+      create: ({ plugin }) => ({
       register: (template) => {
         templateRegistry.register(template, plugin);
       },
-    }));
+    }),
+    });
 
-    env.registerExtensionPoint(automationOutcomeExtensionPoint, ({ plugin }) => ({
+    env.registerExtensionPoint({
+      ref: automationOutcomeExtensionPoint,
+      create: ({ plugin }) => ({
       register: (spec) => {
         outcomeRegistry.register(spec, plugin);
       },
-    }));
+    }),
+    });
 
-    env.registerExtensionPoint(
-      automationTargetProviderExtensionPoint,
-      ({ plugin }) => ({
+    env.registerExtensionPoint({
+      ref: automationTargetProviderExtensionPoint,
+      create: ({ plugin }) => ({
         register: (provider) => {
           targetProviderRegistry.register(provider, plugin);
         },
         membershipChanged: (change) => membershipChanges.notify(change),
       }),
+    }
     );
 
     // automation-backend ships no templates of its own: each template is
     // contributed by the plugin that owns its capability (see the templates
     // developer guide), so the platform never names a domain plugin's ids.
 
-    // Plugin-contributed filters. A contributor may call in before this
-    // plugin's init (buffered by the extension point) or after it (during its
-    // own init), so filters that arrive before a logger exists wait in
-    // `pendingFilters` and are flushed by `init()`; later ones apply at once.
-    // A filter that would shadow an existing one is skipped with a warning.
-    const pendingFilters: Array<{
-      name: string;
-      filter: Parameters<FilterRegistry["register"]>[1];
-      pluginId: string;
-    }> = [];
-    let filterLogger: { warn: (message: string) => void } | undefined;
-    const applyFilter = (pf: (typeof pendingFilters)[number]) => {
-      if (filterRegistry.has(pf.name)) {
-        filterLogger?.warn(
-          `Plugin ${pf.pluginId} tried to register filter "${pf.name}" which already exists; skipping.`,
-        );
-        return;
-      }
-      filterRegistry.register(pf.name, pf.filter);
-    };
-    env.registerExtensionPoint(automationFilterExtensionPoint, ({ plugin }) => ({
+    // Plugin-contributed filters. `filterRegistry` is the engine's registry
+    // plus an owner-tracking `automation.filter` registry: a duplicate or a
+    // built-in name throws at registration, and an uninstalled plugin's
+    // filters stop resolving. It is the same instance the dispatch deps use,
+    // so contributions are live as soon as they register.
+    env.registerExtensionPoint({
+      ref: automationFilterExtensionPoint,
+      create: ({ plugin }) => ({
       register: (definition) => {
-        const pf = {
-          name: definition.name,
-          filter: definition.filter,
-          pluginId: plugin.pluginId,
-        };
-        if (filterLogger) applyFilter(pf);
-        else pendingFilters.push(pf);
+        filterRegistry.contribute({ owner: plugin, definition });
       },
-    }));
+    }),
+    });
 
     // Live health state for the sensing layer is CONTRIBUTED by the plugin that
     // owns health checks (automation imports no health-check package). Buffered
     // here; `current()` is undefined on installs without one (fail-open).
     const healthStateRegistry = new AutomationHealthStateRegistry();
-    env.registerExtensionPoint(
-      automationHealthStateExtensionPoint,
-      () => healthStateRegistry,
+    env.registerExtensionPoint({
+      ref: automationHealthStateExtensionPoint,
+      create: ({ plugin }) => healthStateRegistry.forPlugin({ owner: plugin }),
+    }
     );
 
     env.registerInit({
@@ -384,8 +384,8 @@ export default createBackendPlugin({
         logger: coreServices.logger,
         rpc: coreServices.rpc,
         rpcClient: coreServices.rpcClient,
-        rpcClientAs: coreServices.rpcClientAs,
-        rpcClientAsUser: coreServices.rpcClientAsUser,
+        rpcClientAs: hostServices.rpcClientAs,
+        rpcClientAsUser: hostServices.rpcClientAsUser,
         queueManager: coreServices.queueManager,
         signalService: coreServices.signalService,
         advisoryLock: coreServices.advisoryLock,
@@ -408,7 +408,13 @@ export default createBackendPlugin({
         // Opt-in anonymous usage reporting (see usage-reporting-backend).
         automationRunsCounter.current = env
           .getExtensionPoint(usageMetricsExtensionPoint)
-          .register({ kind: "counter", name: "runs_started" });
+          .register({
+            kind: "counter",
+            name: "runs_started",
+            label: "Automation runs started",
+            description: "How many automation runs started (a count, no content).",
+            unit: "runs",
+          });
 
         const typedDb = database as SafeDatabase<typeof schema>;
 
@@ -432,8 +438,8 @@ export default createBackendPlugin({
         env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(
           createAutomationNotificationAccessResolver({ authClient: clients.auth }),
         );
-        const problemsPoint = env.getExtensionPoint(problemsExtensionPoint);
-        const runFailingProblems = problemsPoint.register(automationRunFailingProblem, {
+        const problemsPoint = env.getExtensionPoint(problemKindExtensionPoint);
+        const runFailingProblems = problemsPoint.register({ kind: automationRunFailingProblem,
           notify: async (context) => {
             const managerUserIds = await clients.auth.listUsersWithAccessRule({
               accessRule: automationRules.manage.qualifiedId,
@@ -443,7 +449,7 @@ export default createBackendPlugin({
             );
           },
         });
-        const automationProblems = problemsPoint.register(automationProblem, {
+        const automationProblems = problemsPoint.register({ kind: automationProblem,
           notify: async (context) => {
             await clients.notification.notifyFollowers(
               buildAutomationProblemDispatch({ context }),
@@ -515,8 +521,8 @@ export default createBackendPlugin({
         // without depending on automation.
         automationRegistration.provide({
           resolver: {
-          resolveNames: async (ids) => {
-            if (ids.length === 0) return new Map();
+          resolve: async ({ ids }) => {
+            if (ids.length === 0) return namesToResources({ names: new Map() });
             const rows = await typedDb
               .select({
                 id: schema.automations.id,
@@ -524,9 +530,9 @@ export default createBackendPlugin({
               })
               .from(schema.automations)
               .where(inArray(schema.automations.id, ids));
-            return new Map(rows.map((r) => [r.id, r.name]));
+            return namesToResources({ names: new Map(rows.map((r) => [r.id, r.name])) });
           },
-          search: async (query, limit) => {
+          search: async ({ query, limit }) => {
             const rows = await typedDb
               .select({
                 id: schema.automations.id,
@@ -535,7 +541,7 @@ export default createBackendPlugin({
               .from(schema.automations)
               .where(ilike(schema.automations.name, containsPattern(query)))
               .limit(limit);
-            return rows;
+            return { items: rows };
           },
           },
         });
@@ -598,8 +604,8 @@ export default createBackendPlugin({
         });
         const automationStore: typeof latchCleanedStore = {
           ...latchCleanedStore,
-          delete: async (id) => {
-            await latchCleanedStore.delete(id);
+          delete: async (id, options) => {
+            await latchCleanedStore.delete(id, options);
             await deleteProblemsOf(id);
           },
         };
@@ -609,6 +615,9 @@ export default createBackendPlugin({
           automationStore,
           actionRegistry,
           authClient: clients.auth,
+          emitHook: async (args) => {
+            await emitHookHolder.current?.(args);
+          },
         });
         writesHolder.current = automationWrites;
 
@@ -620,17 +629,21 @@ export default createBackendPlugin({
         const entityStore = createEntityStore(database);
         entityRegistry.setStore({ store: entityStore });
 
-        env.registerService(automationArtifactStoreRef, artifactStore);
-        env.registerService(
-          automationTriggerConfigsRef,
-          createTriggerConfigReader({ automationStore }),
+        env.registerService({ ref: automationArtifactStoreRef, impl: artifactStore });
+        env.registerService({
+          ref: automationTriggerConfigsRef,
+          impl: createTriggerConfigReader({ automationStore }),
+        }
         );
-        env.registerService(automationRegistriesRef, {
+        env.registerService({
+          ref: automationRegistriesRef,
+          impl: {
           triggers: triggerRegistry,
           actions: actionRegistry,
           artifactTypes: artifactTypeRegistry,
           outcomes: outcomeRegistry,
           targets: targetProviderRegistry,
+        },
         });
 
         // ─── Built-in triggers + actions ──────────────────────────────
@@ -666,14 +679,14 @@ export default createBackendPlugin({
         env.registerWorker({
           ...builtinTriggerWorker,
           payload: BuiltinTriggerTickPayloadSchema,
-          handler: (data) => runBuiltinTriggerTick({ data, logger }),
+          handler: ({ data }) => runBuiltinTriggerTick({ data, logger }),
         });
 
         // Register this plugin's AI tools (propose/update/delete) into the AI
         // registry via the extension point - owned here, not in ai-backend.
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildAutomationAiTools()) {
-          aiToolExt.register(tool);
+          aiToolExt.register({ tool });
         }
         // Templates for the problem lifecycle triggers (registered through the
         // extension point like every other plugin's, so CI validates them).
@@ -682,14 +695,16 @@ export default createBackendPlugin({
           templateExt.register(template);
         }
         // The automation-building playbook lives with the plugin that owns it.
+        const aiScriptContextExt = env.getExtensionPoint(
+          aiScriptContextExtensionPoint,
+        );
+        for (const context of AUTOMATION_SCRIPT_CONTEXTS) {
+          aiScriptContextExt.register({ context });
+        }
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildAutomationGuidance()) {
           aiGuidanceExt.register(section);
         }
-
-        // Flush the filters contributed before init; later ones apply directly.
-        filterLogger = logger;
-        for (const pf of pendingFilters.splice(0)) applyFilter(pf);
 
         const dispatchDeps: DispatchDeps = {
           logger,
@@ -711,20 +726,26 @@ export default createBackendPlugin({
           // for TRIGGER/CONDITION evaluation (event delivery), NOT for action
           // execution - actions run as the automation's `runAs` service
           // account via `rpcClientForApplication` below.
-          healthStateProvider: healthStateRegistry.current(),
+          // A live read, never a snapshot taken at init: the provider leaves
+          // with its plugin on uninstall and a later one takes its place.
+          get healthStateProvider() {
+            return healthStateRegistry.current();
+          },
           // Per-run application-scoped client factory: the engine builds the
           // run's client from the automation's `runAs` and threads it into
           // every action's `context.rpcClient`, so ALL action data access
           // authenticates as the bounded service account (never god mode).
-          rpcClientForApplication: rpcClientAs,
+          rpcClientForApplication: (applicationId) =>
+            rpcClientAs({ applicationId }),
           // Resolve the runAs service account's effective access rules (a
           // trusted S2S read of the app's own rules) so the engine can enforce
           // each action's `requiredAccessRules` against the bounded principal -
           // the only authz point for integration actions, which resolve
           // credentials through a trusted service rather than the bounded client.
           resolveRunAsAccessRules: async (applicationId) => {
-            const enriched = await clients.auth
-              .enrichApplicationPrincipal({ applicationId });
+            const enriched = await clients.auth.enrichApplicationPrincipal({
+              applicationId,
+            });
             return enriched?.accessRules ?? [];
           },
           // `find_artifact` across automations reads only the automations the
@@ -787,7 +808,7 @@ export default createBackendPlugin({
             outcomes: outcomeRegistry,
             targets: targetProviderRegistry,
             readerForApplication: async (applicationId) => ({
-              rpcClient: await rpcClientAs(applicationId),
+              rpcClient: await rpcClientAs({ applicationId }),
             }),
             latchStore,
             withLatchLock: <T>(key: string, fn: () => Promise<T>) =>
@@ -824,8 +845,8 @@ export default createBackendPlugin({
           },
         });
         // The run-retention get / update procedures are served by the platform.
-        env.registerSettings(runRetentionSettings);
-        rpc.registerRouter(router, automationContract);
+        env.registerSettings({ definition: runRetentionSettings });
+        rpc.registerRouter({ router, contract: automationContract });
 
         // Run retention: once a day ONE pod deletes finished runs (and their
         // steps and artifacts) older than the configured window. Live runs and
@@ -912,7 +933,7 @@ export default createBackendPlugin({
           name: "stop-automation",
           run: stopAutomation,
         });
-        env.registerCleanup(stopAutomation);
+        env.registerCleanup({ name: "stop-automation", run: stopAutomation });
 
         logger.debug("✅ Automation Backend initialized.");
         return { automationStore, dispatchDeps, actionConfigSecrets, advisoryLock };
@@ -950,10 +971,11 @@ export default createBackendPlugin({
         // the init / afterPluginsReady window are flushed in order now, so
         // there is no silent no-emit gap.
         await entityChangeEmitter.wire((payload) =>
-          emitHook(ENTITY_CHANGED_HOOK, payload),
+          emitHook({ hook: ENTITY_CHANGED_HOOK, payload }),
         );
+        emitHookHolder.current = emitHook;
         emitRunChanged = (payload) =>
-          emitHook(automationHooks.runChanged, payload);
+          emitHook({ hook: automationHooks.runChanged, payload });
 
         // Wire the public cross-plugin entity-change subscription service
         // (§6.1). Subscriptions registered by other plugins during their
@@ -1131,9 +1153,9 @@ export default createBackendPlugin({
         // grants): one pod claims each and re-evaluates the first / all
         // outcome triggers, so latches follow membership. Changes reported
         // before now were buffered and are flushed on wiring.
-        membershipSubscription = onHook(
-          TARGET_MEMBERSHIP_CHANGED_HOOK,
-          async (change) => {
+        membershipSubscription = onHook({
+          hook: TARGET_MEMBERSHIP_CHANGED_HOOK,
+          listener: async (change) => {
             await handleTargetMembershipChanged({
               deps,
               automationStore: store,
@@ -1146,13 +1168,13 @@ export default createBackendPlugin({
                 .map((outcome) => outcome.entityKind),
             });
           },
-          {
+          options: {
             mode: "work-queue",
             workerGroup: TARGET_MEMBERSHIP_WORKER_GROUP,
           },
-        );
+        });
         await membershipChanges.wire((change) =>
-          emitHook(TARGET_MEMBERSHIP_CHANGED_HOOK, change),
+          emitHook({ hook: TARGET_MEMBERSHIP_CHANGED_HOOK, payload: change }),
         );
 
         // Restart safety + horizontal scaling: periodically scan for
@@ -1175,6 +1197,7 @@ export default createBackendPlugin({
             db: database,
             rpcClient,
             logger,
+            emitHook,
           });
         } catch (error) {
           logger.error(
@@ -1188,7 +1211,7 @@ export default createBackendPlugin({
         // GitOps reconcile applies the same registry to imported specs.
         // Idempotent, so it is safe to run on every boot.
         try {
-          await runDefinitionUpgradeMigration({ db: database, logger });
+          await runDefinitionUpgradeMigration({ db: database, logger, emitHook });
         } catch (error) {
           logger.error(
             `Automation definition upgrade failed unexpectedly: ${extractErrorMessage(error, "unknown error")}`,
@@ -1217,187 +1240,11 @@ export default createBackendPlugin({
   },
 });
 
-// ─── Re-exports for consumer plugins ─────────────────────────────────────
-
-export {
-  automationTriggerExtensionPoint,
-  automationActionExtensionPoint,
-  automationArtifactTypeExtensionPoint,
-  automationRegistriesRef,
-  automationArtifactStoreRef,
-  automationTriggerConfigsRef,
-  automationTemplateExtensionPoint,
-  automationFilterExtensionPoint,
-  automationOutcomeExtensionPoint,
-  automationTargetProviderExtensionPoint,
-  type AutomationFilterExtensionPoint,
-  type AutomationOutcomeExtensionPoint,
-  type AutomationTargetProviderExtensionPoint,
-} from "./extension-points";
-
-// Outcomes and target providers (contracts frozen; outcome conditions are
-// evaluated through outcomes/outcome-conditions.ts).
-export type {
-  AutomationTargetProvider,
-  EventOutcomeSpec,
-  OutcomeAnchor,
-  OutcomeEntityState,
-  OutcomeSpec,
-  RegisteredOutcome,
-  StateOutcomeSpec,
-  TargetDimension,
-  TargetReader,
-  TargetSystemsResolution,
-} from "./outcomes/outcome-types";
-export type {
-  CatalogOutcome,
-  DroppedOutcome,
-  OutcomeRegistry,
-} from "./outcomes/outcome-registry";
-export {
-  defineOutcome,
-  DEFINED_OUTCOME,
-  type DefinedOutcome,
-  type DefinedStateOutcome,
-  type DefinedEventOutcome,
-  type EventOutcomeDefinition,
-  type OutcomeDefinition,
-  type StateOutcomeDefinition,
-} from "./outcomes/define-outcome";
-export type {
-  RegisteredTargetProvider,
-  TargetProviderRegistry,
-} from "./outcomes/target-registry";
-export {
-  matchTargetMembership,
-  resolveTarget,
-  type ResolvedTarget,
-  type ResolvedTargetPart,
-  type TargetProviderLookup,
-} from "./outcomes/target-resolver";
-export {
-  automationHealthStateExtensionPoint,
-  type AutomationHealthState,
-  type AutomationHealthStateProvider,
-} from "./health-state-provider";
-
-// Entity state machine — the typed path to reactive state. The internal
-// ENTITY_CHANGED hook is intentionally NOT re-exported (§6.1).
-export { entityExtensionPoint } from "./entity";
-export { automationHooks } from "./hooks";
-export {
-  withEntityWrite,
-  withEntityRemove,
-  defineEntityTrigger,
-  defineEntityType,
-  deriveEntityTriggerEvents,
-  entityTriggerPayload,
-  parseEntityChange,
-  entityChangeRegistration,
-  DEFINED_ENTITY_TRIGGER,
-} from "./entity";
-export type {
-  EntityExtensionPoint,
-  DefineEntity,
-  DefineEntityInput,
-  DeclareNonReactiveState,
-  DeclareNonReactiveStateInput,
-  EntityHandle,
-  EntityMutationOpts,
-  EntityRead,
-  MutateInput,
-  RemoveInput,
-  EntityTx,
-  EntityChangePayloadMapper,
-  EntityTriggerSpec,
-  AnyEntityTriggerSpec,
-  DefinedEntityTrigger,
-  EntityTriggerPayloadResult,
-  EntityType,
-  EntityChangeOf,
-  ParsedEntityChange,
-  OnEntityChanged,
-  OnEntityChangedInput,
-  EntityChangedHandler,
-  EntityChangedDelivery,
-  EntityChangedUnsubscribe,
-} from "./entity";
-
-// The validated entity-change payload (Phase 4 derivers + cross-plugin
-// consumers type against this). Re-exported from automation-common so a
-// domain plugin needs only the automation-backend dependency.
-export type { EntityChanged } from "@checkstack/automation-common";
-export {
-  defineArtifactType,
-  defineAction,
-  defineTrigger,
-  readConsumedArtifact,
-  DEFINED_ACTION,
-  DEFINED_TRIGGER,
-} from "./action-types";
-// Typed entity references for artifact and trigger payload schemas (a
-// `catalog.system` ref on a trigger payload makes the trigger provide the
-// run's subject). Re-exported so a domain plugin needs only automation-backend.
-export {
-  entityRef,
-  entityRefArray,
-  extractEntityRefs,
-  type EntityRefKind,
-} from "@checkstack/automation-common";
-export { setRunSubjectFromArtifact } from "./dispatch/run-subject";
-
-export type {
-  TriggerDefinition,
-  ActionDefinition,
-  ArtifactTypeDefinition,
-  ArtifactClosesWhen,
-  ArtifactLifecycle,
-  StringFieldOf,
-  ActionExecutionContext,
-  ActionRunScope,
-  ActionResult,
-  DryRunReport,
-  DefinedAction,
-  DefinedActionOf,
-  DefinedTrigger,
-  DefinedTriggerOf,
-  RegisteredTrigger,
-  RegisteredAction,
-  RegisteredArtifactType,
-  TriggerSetupFn,
-  TriggerTeardown,
-} from "./action-types";
-
-export {
-  dryRunPlan,
-  dryRunProblems,
-  redactHeaders,
-  redactSecretsInText,
-  REDACTED,
-} from "./dry-run";
-
-export type { ArtifactStore, PersistedArtifact } from "./artifact-store";
-export type { TriggerRegistry } from "./trigger-registry";
-export type { ActionRegistry } from "./action-registry";
-export type { ArtifactTypeRegistry } from "./artifact-type-registry";
-export type { AutomationRegistries } from "./extension-points";
-export type { AutomationStore } from "./automation-store";
-export type {
-  AutomationTriggerConfigReader,
-  EnabledTriggerConfig,
-} from "./trigger-config-reader";
-export type { LoadedAutomation } from "./dispatch/types";
-
-// Automation templates: the helpers a plugin uses to contribute its own
-// templates (re-exported so a domain plugin needs only automation-backend),
-// the platform primitives' qualified ids, and the validation harness a
-// contributor runs in its own tests.
-export {
-  defineAutomationTemplate,
-  qualifiedCapabilityId,
-  type AutomationTemplateInput,
-} from "@checkstack/automation-common";
-export { automationPrimitiveIds } from "./template-ids";
+// ─── Public surface ──────────────────────────────────────────────────────
+//
+// The contract (extension points, define* helpers, definition types, hooks)
+// lives in `@checkstack/automation-backend-api`. This package exports only the
+// plugin and the test harness a contributor runs against its own templates.
 export {
   collectOutcomeSpecs,
   validateTemplateContributions,

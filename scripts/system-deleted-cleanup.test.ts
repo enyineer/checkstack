@@ -16,10 +16,12 @@ import { Glob } from "bun";
  * one must be listed here as either:
  *
  * - `handled`: the plugin source contains the given marker. The markers are the
- *   three delivery mechanisms: the `catalog-system` entity tombstone
- *   (`CATALOG_SYSTEM_ENTITY_KIND` + `onEntityChanged`), the catalog-contributed
- *   subscriptions of platform plugins (`provideSystemDeletions`, triage's
- *   `onSystemDeleted`);
+ *   two delivery mechanisms: the durable `catalog.system.deleted` hook
+ *   (`coreHooks.resourceDeleted` + `onHook`, work-queue) and the
+ *   `catalog-system` entity tombstone (`CATALOG_SYSTEM_ENTITY_KIND` +
+ *   `onEntityChanged`). The five old ad-hoc seams (`provideSystemDeletions`,
+ *   `onSystemDeleted`) no longer exist; `scripts/problems-contract.test.ts`
+ *   and the seam-ban test below keep them gone;
  * - `exempt`: a reason a stale id is harmless or cannot be handled there;
  * - `gap`: a KNOWN missing cleanup. Listed so it cannot be forgotten; the test
  *   fails the moment the handler lands so the entry gets moved to `handled`.
@@ -27,7 +29,7 @@ import { Glob } from "bun";
 
 const ROOT = join(import.meta.dir, "..");
 
-type Marker = "CATALOG_SYSTEM_ENTITY_KIND" | "provideSystemDeletions" | "onSystemDeleted";
+type Marker = "CATALOG_SYSTEM_ENTITY_KIND" | "coreHooks.resourceDeleted";
 
 type Entry =
   | { kind: "handled"; marker: Marker; file: string }
@@ -40,7 +42,7 @@ const PLUGINS: Record<string, Entry> = {
     reason: "Owner of the systems: its own tables cascade and it emits the tombstone.",
   },
   "core/incident-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
-  "core/maintenance-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
+  "core/maintenance-backend": { kind: "handled", marker: "coreHooks.resourceDeleted", file: "src/index.ts" },
   "core/dependency-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
   "core/slo-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
   "core/healthcheck-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
@@ -49,10 +51,11 @@ const PLUGINS: Record<string, Entry> = {
   "core/metricstream-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
   "core/tracestream-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
   "core/anomaly-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/plugin.ts" },
-  "core/problems-backend": { kind: "handled", marker: "provideSystemDeletions", file: "src/index.ts" },
-  "core/triage-backend": { kind: "handled", marker: "onSystemDeleted", file: "src/index.ts" },
-  "core/ai-backend": { kind: "handled", marker: "provideSystemDeletions", file: "src/index.ts" },
-  "core/status-page-backend": { kind: "handled", marker: "provideSystemDeletions", file: "src/index.ts" },
+  "core/oncall-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
+  "core/problems-backend": { kind: "handled", marker: "coreHooks.resourceDeleted", file: "src/index.ts" },
+  "core/triage-backend": { kind: "handled", marker: "coreHooks.resourceDeleted", file: "src/index.ts" },
+  "core/ai-backend": { kind: "handled", marker: "coreHooks.resourceDeleted", file: "src/index.ts" },
+  "core/status-page-backend": { kind: "handled", marker: "coreHooks.resourceDeleted", file: "src/index.ts" },
   "plugins/backstage-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
 };
 
@@ -118,5 +121,44 @@ describe("deleting a catalog system cleans up every plugin that stores its id", 
       .filter(([, entry]) => (entry as { reason: string }).reason.trim().length < 40)
       .map(([plugin]) => plugin);
     expect(weak).toEqual([]);
+  });
+
+  test("the five ad-hoc system-deletion seams no longer exist", async () => {
+    const BANNED = /\b(provideSystemDeletions|addSystemDeletions|connectSystemDeletions|onSystemDeleted\?:)/;
+    const offenders: string[] = [];
+    for (const pattern of ["core/*/src/**/*.ts", "plugins/*/src/**/*.ts"]) {
+      for await (const file of new Glob(pattern).scan(ROOT)) {
+        if (/\.(test|d)\.ts$/.test(file) || file.includes("/generated/")) continue;
+        if (BANNED.test(readFileSync(join(ROOT, file), "utf8"))) offenders.push(file);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  test("catalog deletions are the generic durable core.resource.deleted hook, delivered once per cluster", () => {
+    const hooks = readFileSync(join(ROOT, "core/backend-api/src/hooks.ts"), "utf8");
+    expect(hooks).toContain('id: "core.resource.deleted"');
+    // The catalog owns no deletion hook of its own: one mechanism.
+    expect(existsSync(join(ROOT, "core/catalog-backend-api/src/hooks.ts"))).toBe(false);
+    // One emission per delete, from the single catalog write service.
+    const emitter = readFileSync(join(ROOT, "core/catalog-backend/src/services/catalog-writes.ts"), "utf8");
+    expect(emitter).toContain("emitResourceLifecycle(");
+    expect(emitter).toContain("catalogResourceTypes.system");
+    expect(emitter).toContain("catalogResourceTypes.group");
+    expect(emitter).toContain("catalogResourceTypes.environment");
+    expect(existsSync(join(ROOT, "core/catalog-backend/src/deletion-hooks.ts"))).toBe(false);
+    // Platform consumers never name the owner; domain consumers filter on its
+    // exported type constant.
+    for (const platform of ["problems", "triage", "ai", "status-page"]) {
+      const source = readFileSync(join(ROOT, `core/${platform}-backend/src/index.ts`), "utf8");
+      expect(`${platform}: ${source.includes("@checkstack/catalog")}`).toBe(`${platform}: false`);
+    }
+    // Every consumer of the hook subscribes in work-queue mode (a write must run
+    // once per cluster, not once per pod).
+    for (const [plugin, entry] of Object.entries(PLUGINS)) {
+      if (entry.kind !== "handled" || entry.marker !== "coreHooks.resourceDeleted") continue;
+      const source = readFileSync(join(ROOT, plugin, entry.file), "utf8");
+      expect(`${plugin}: ${source.includes('mode: "work-queue"')}`).toBe(`${plugin}: true`);
+    }
   });
 });

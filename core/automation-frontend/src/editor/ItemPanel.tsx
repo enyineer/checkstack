@@ -259,6 +259,7 @@ export const ItemPanelPortal: React.FC<{
   if (!node) return null;
   return createPortal(
     <ItemPanelDepthContext.Provider value={depth + 1}>
+      {/* clickable-ok: stop-propagation wrapper (keeps panel clicks from reaching the canvas); it adds no action of its own */}
       <div
         className="space-y-4"
         onClick={(event) => event.stopPropagation()}
@@ -415,6 +416,7 @@ const ItemPanelHost: React.FC<{
     <aside
       ref={hostRef}
       tabIndex={-1}
+      data-nav-ok="editor item panel, not navigation"
       aria-label={current ? `Edit ${current.title}` : "Edit item"}
       data-testid="item-panel"
       data-presentation={docked ? "docked" : "sheet"}
@@ -461,7 +463,7 @@ const ItemPanelHost: React.FC<{
         )}
         <div className="min-w-0 flex-1">
           {top > 0 && (
-            <nav aria-label="Breadcrumb" className="mb-0.5">
+            <nav aria-label="Breadcrumb" data-nav-ok="breadcrumb trail" className="mb-0.5">
               <ol className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
                 {trail.map((crumb, depth) => (
                   <React.Fragment key={depth}>

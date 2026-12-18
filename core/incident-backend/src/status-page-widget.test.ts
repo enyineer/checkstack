@@ -3,7 +3,7 @@ import type { RpcClient } from "@checkstack/backend-api";
 import type {
   WidgetResolveContext,
   WidgetTypeDefinition,
-} from "@checkstack/status-page-backend";
+} from "@checkstack/status-page-backend-api";
 import { registerIncidentStatusWidgets } from "./status-page-widget";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 
@@ -29,6 +29,8 @@ const noReadCtx: WidgetResolveContext = {
   cache: () => {
     throw new Error("must not read");
   },
+  locale: "en",
+  now: new Date(),
 };
 
 describe("incidents widget — fail closed (S1)", () => {
@@ -135,13 +137,21 @@ function makeCtx(args: {
     rpcClient: stubRpcClient({
       forPlugin: () => api,
     }),
-    cache: <T,>(key: string, loader: () => Promise<T>): Promise<T> => {
+    cache: <T,>({
+      key,
+      loader,
+    }: {
+      key: string;
+      loader: () => Promise<T>;
+    }): Promise<T> => {
       const existing = memo.get(key);
       if (existing) return existing as Promise<T>;
       const created = loader();
       memo.set(key, created);
       return created;
     },
+    locale: "en",
+    now: new Date(),
     publishedEnvironmentIds,
   };
 }
@@ -405,5 +415,14 @@ describe("incidents widget — resolveDetail (full detail page)", () => {
     })) as { description?: string } | null;
     if (!detail) throw new Error("expected detail");
     expect(detail.description).toBeUndefined();
+  });
+});
+
+// The renderer and the public detail page ship in incident-frontend's lean
+// public remote. The custom-domain bundle loads no plugin, so unless the widget
+// names that remote the incidents block (and its detail page) render nothing.
+describe("incidents widget - public renderer remote", () => {
+  test("declares its frontend renderer remote for the custom-domain bundle", () => {
+    expect(capture().rendererRemote).toBe("@checkstack/incident-frontend");
   });
 });

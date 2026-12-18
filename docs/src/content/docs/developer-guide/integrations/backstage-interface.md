@@ -20,7 +20,7 @@ Three procedures resolve a widget AS the viewer. They live in `embedContract` (`
 | `resolveWidgetData` | `{ widgetId, entityRef, environment, filter? }` | `WidgetDataEnvelope` |
 | `resolveEntityLinks` | `{ entityRefs, environment }` | `EntityLink[]` |
 
-`surface` is `entity-section`, `entity-card` or `home`. `environment` defaults to `production` and falls back to the worst environment when unknown. Every widget DTO carries `freshAt` (an ISO 8601 timestamp) and `openUrl` (a deep link back to Checkstack), so a host can always show "updated N ago" and "Open in Checkstack".
+`surface` is `entity-section`, `entity-card` or `home`. `environment` defaults to `production` and falls back to the worst environment when unknown. Every widget DTO carries `dtoVersion` (the version of the widget's payload shape), `freshAt` (an ISO 8601 timestamp) and `openUrl` (a deep link back to Checkstack), so a host can always show "updated N ago" and "Open in Checkstack".
 
 A `home` widget is not entity-scoped. The Backstage host resolves it against the viewer's own Backstage user entity ref (`user:<namespace>/<name>`), but the Checkstack provider ignores that ref for the home surface and resolves "my systems" from the viewer's Checkstack identity: the systems their teams own or edit (a manage-level grant), plus the systems they follow (directly or through a followed group), intersected with what they can read. A viewer with no such system sees the widget's denied/empty state, never another user's data.
 
@@ -35,7 +35,7 @@ A widget declares an optional `scope`. Absent (or `viewer`) means the semantics 
 | `groupId` | Only the systems that belong to this catalog group. |
 | `mineOnly` | Only the viewer's own systems (their teams' and the ones they follow). |
 
-The provider answers an instance widget with two lists: `readableSystemIds` (everything the caller may read, read through the caller's own catalog access, so a global rule and a team grant both work) and `boundSystemIds` (the same list after the filter). The pure `decideInstanceWidgetAccess` function then decides:
+The provider answers an instance widget with `subjects`: every subject the caller may read (`readable: true`, read through the caller's own catalog access, so a global rule and a team grant both work), with the filter-narrowed subset flagged `bound: true`. The pure `decideInstanceWidgetAccess` function then decides:
 
 - A caller who may read no system at all is denied, never shown an empty widget. A service principal has no viewer scope, so it is denied too.
 - A filter that matches nothing is an honest empty result, not a denial.
@@ -51,7 +51,9 @@ decideInstanceWidgetAccess({
 // { allowed: true, systemIds: ["sys_b"], truncatedSystems: false }
 ```
 
-A widget author sets `scope: "instance"` in `defineEmbedWidget` and may pass `isTruncated(data)` to flag a capped list. Read every domain procedure with `context.systemIds` in chunks of the procedure's input maximum (`chunkIds` from `@checkstack/embed-backend`), never once per system.
+A widget is declared with `defineEmbedWidget` from `@checkstack/embed-backend-api`. Its `id` must be qualified by the contributing plugin (`<pluginId>.<id>`; a plugin cannot register into another plugin's namespace and a duplicate throws naming both plugins), `title` and `description` are `Text` (translatable), `dataSource` is optional provenance whose `procedure` must belong to the same plugin, and `dtoVersion` (default 1) is the version of the payload shape: the envelope carries it as `dtoVersion`, so a host such as Backstage can branch when a widget's shape changes. `resolve` receives the viewer's `locale`, an abort `signal` and the `principal` next to the clients and subject ids.
+
+A widget author sets `scope: "instance"` in `defineEmbedWidget` and may pass `isTruncated(data)` to flag a capped list. Read every domain procedure with `context.systemIds` in chunks of the procedure's input maximum (`chunkIds` from `@checkstack/embed-backend-api`), never once per system.
 
 Authorization follows `.claude/rules/rlac.md`. `listWidgets` is gated by the `embed.widget.read` rule with the `type` mode; `resolveEntityLinks` uses the `listFilter` mode, so suggestions are scoped to what the caller can read before the result is capped. `resolveWidgetData` is handler-enforced: a Backstage entity ref is not a Checkstack system id, so no declarative mode can name the resolved system. The handler resolves the ref to systems and filters them through the pure `decideWidgetDataAccess` function, which is pinned per principal kind by a behavioral test.
 
@@ -206,8 +208,8 @@ Reporting a link is idempotent and never un-rejects a rejected one. `listLinkRev
 
 ## The entity-link provider
 
-The embed platform owns `embed.resolveEntityLinks` and stays ignorant of Backstage. A host contributes an `EntityLinkProvider` through `entityLinkProviderExtensionPoint` (`@checkstack/embed-backend`); `@checkstack/backstage-backend` is the Backstage provider. It reads the caller's readable systems AS the caller (a user-scoped RPC client, so the platform never imports `@checkstack/catalog-common`), then turns the stored links plus name suggestions into links scoped per viewer.
+The embed platform owns `embed.resolveEntityLinks` and stays ignorant of Backstage. A host contributes an `EntityLinkProvider` through `entityLinkProviderExtensionPoint` (`@checkstack/embed-backend-api`); `@checkstack/backstage-backend` is the Backstage provider. It reads the caller's readable systems AS the caller (a user-scoped RPC client, so the platform never imports `@checkstack/catalog-common`), then turns the stored links plus name suggestions into links scoped per viewer.
 
-The provider also answers the `boundSystemIds` versus `readableSystemIds` split `resolveWidgetData` needs: a ref that links to a system the caller cannot read is still "bound" (so the platform can tell "not linked" from "no readable system"), but only the readable systems appear in the widget data.
+The provider answers with `subjects`, the generic `{ type, id, name?, bound, readable }` list `resolveWidgetData` needs: a ref that links to a subject the caller cannot read is still `bound` (so the platform can tell "not linked" from "no readable subject"), but only the readable subjects appear in the widget data. `type` is the qualified resource type (`catalog.system` for Backstage); the platform never interprets it. The provider also builds the "Open in Checkstack" link with `openUrl({ subject })`, which is async and returns `{ url }`. Its `id` is qualified with the contributing plugin, so two plugins can both ship a provider named `default`.
 
 For an instance-scope widget the provider resolves every system the caller may read from the catalog (the procedure filters by the caller's own global rule or team grants) and applies the `filter`: `groupId` intersects with the group's members, `mineOnly` intersects with the viewer's owned, edited and followed systems. A filter can only narrow; a group the caller cannot see matches nothing.

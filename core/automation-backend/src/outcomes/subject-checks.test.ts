@@ -18,7 +18,7 @@ import { createTriggerRegistry } from "../trigger-registry";
 import { createChangeDeriverRegistry } from "../entity/change-derivers";
 import { createOutcomeRegistry } from "./outcome-registry";
 import { compileOutcomes } from "./outcome-compiler";
-import type { StateOutcomeSpec } from "./outcome-types";
+import type { StateOutcomeSpec } from "@checkstack/automation-backend-api";
 import { lookupOf, sampleCatalog } from "./fake-target-providers";
 import { collectOutcomeConditionIssues } from "./outcome-condition-validation";
 import {
@@ -26,7 +26,7 @@ import {
   TRIGGER_SUBJECT_TARGET_MESSAGE,
 } from "./outcome-trigger-validation";
 import { collectSubjectWarnings, NO_SUBJECT_SOURCE_MESSAGE } from "./subject-checks";
-import { defineTrigger } from "../action-types";
+import { defineTrigger } from "@checkstack/automation-backend-api";
 import { entityKind } from "@checkstack/common";
 
 const plugin = definePluginMetadata({ pluginId: "maint" });

@@ -1,6 +1,6 @@
-import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
 import { setLinksChangedHook } from "./links-changed";
-import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import { healthCheckProblem } from "@checkstack/healthcheck-common";
 import { getHealthProblemHandle, setHealthProblemHandle } from "./problem-reporter";
 import { dispatchHealthProblemMessage } from "./health-problem-notification";
@@ -17,11 +17,15 @@ import {
   persistRunAndReact,
   type HealthRunReaction,
 } from "./queue-executor";
-import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
+import {
+  healthCheckHooks,
+  healthcheckServices,
+} from "@checkstack/healthcheck-backend-api";
+import { registerHealthCheckRegistries } from "./registries";
 import { reconcileHealthCheckJobs } from "./schedule-reconciler";
 import { SatelliteApi } from "@checkstack/satellite-common";
 import { createRetentionJob } from "./retention-job";
-import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend-api";
 import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
 import {
@@ -44,14 +48,16 @@ import {
 import {
   aiToolExtensionPoint,
   aiGuidanceExtensionPoint,
-} from "@checkstack/ai-backend";
+  aiScriptContextExtensionPoint,
+} from "@checkstack/ai-backend-api";
+import { HEALTHCHECK_SCRIPT_CONTEXTS } from "./ai/healthcheck-script-tools";
 import {
   createTriageChangeNotifier,
-  homeCoverageGapExtensionPoint,
+  triageCoverageGapExtensionPoint,
   triageIssuesExtensionPoint,
   triageTimelineExtensionPoint,
   withTriageNotify,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 import { createNoChecksCoverageGap } from "./coverage-gap";
 import { createHeartbeatTimelineProvider } from "./triage/timeline";
 import {
@@ -62,27 +68,19 @@ import { createHealthcheckTriageSource } from "./triage/issue-source";
 import { createFailingSinceReader } from "./triage/failing-since";
 import {
   statusWidgetTypeExtensionPoint,
-} from "@checkstack/status-page-backend";
+} from "@checkstack/status-page-backend-api";
 import { registerHealthcheckStatusWidgets } from "./status-page/widgets";
 import { registerHealthcheckEmbedWidgets } from "./embed-widget";
-import { widgetExtensionPoint } from "@checkstack/embed-backend";
+import { widgetExtensionPoint } from "@checkstack/embed-backend-api";
 import {
   createBackendPlugin,
   coreServices,
   type EmitHookFn,
   type SafeDatabase,
   containsPattern,
+  namesToResources,
 } from "@checkstack/backend-api";
-import {
-  automationActionExtensionPoint,
-  automationArtifactTypeExtensionPoint,
-  automationHealthStateExtensionPoint,
-  automationOutcomeExtensionPoint,
-  automationTemplateExtensionPoint,
-  automationTriggerExtensionPoint,
-  entityExtensionPoint,
-  type EntityHandle,
-} from "@checkstack/automation-backend";
+import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint, automationHealthStateExtensionPoint, automationOutcomeExtensionPoint, automationTemplateExtensionPoint, automationTriggerExtensionPoint, entityExtensionPoint, type EntityHandle } from "@checkstack/automation-backend-api";
 import { healthCheckAutomationTemplates } from "./automation-templates";
 import { registerHealthOutcomes } from "./automation-outcomes";
 import {
@@ -91,15 +89,18 @@ import {
   healthChangeToPayload,
   type HealthEntityState,
 } from "./health-entity";
-import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
+import { entityKindExtensionPoint } from "@checkstack/gitops-backend-api";
 import {
   secretReferenceExtensionPoint,
-} from "@checkstack/secrets-backend";
+} from "@checkstack/secrets-backend-api";
 import {
   createHealthCheckSecretReferenceContributor,
 } from "./secret-usage-contributor";
 import type { HealthCheckSecretsDeps } from "./config-secrets";
 import { backfillConfigSecrets } from "./config-secrets-backfill";
+import {
+  scrubSatelliteAndAnnounce,
+} from "./configuration-lifecycle";
 import { createHealthCheckRouter } from "./router";
 import { HealthCheckService, createHealthCheckWriteService } from "./service";
 import {
@@ -117,16 +118,14 @@ import {
   systemHubExtensionPoint,
 } from "@checkstack/catalog-backend-api";
 import { createHealthcheckHubContributor } from "./system-hub/contributor";
-import {
-  satelliteHooks,
-  satelliteCheckBridgeExtensionPoint,
-} from "@checkstack/satellite-backend";
+import { satelliteCheckBridgeExtensionPoint } from "@checkstack/satellite-backend-api";
+import { satelliteHooks } from "@checkstack/satellite-common";
 import { createSatelliteCheckBridge } from "./satellite-bridge";
 import { createAutomationHealthStateProvider } from "./automation-health-state";
 import { CatalogApi, catalogSystemResource } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { IncidentApi } from "@checkstack/incident-common";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { resolveRoute } from "@checkstack/common";
 import { setupRollupConsumer } from "./rollup-consumer";
 import { createHealthCheckCache } from "./cache";
@@ -134,7 +133,7 @@ import { createHeartbeatReader } from "./heartbeat";
 import { createCachedScope } from "@checkstack/cache-utils";
 import { createTestNowRateLimiter } from "./test-now";
 import { inArray, ilike } from "drizzle-orm";
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 import { healthcheckTourContribution } from "@checkstack/healthcheck-common";
 
 // Late-bound emitHook: init() builds the router/worker, but the hook emitter
@@ -152,18 +151,21 @@ export default createBackendPlugin({
     // configuration inherits nothing (direct grants and global rules only);
     // one assigned only to private systems is hidden from global readers
     // without a team role.
-    const healthCheckRegistration = env.registerResource(healthCheckResource, {
+    const healthCheckRegistration = env.registerResource({
+      resource: healthCheckResource,
       inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(healthcheckCapabilities));
+
+    registerHealthCheckRegistries({ env });
 
     env.registerInit({
       clients: { catalog: CatalogApi, incident: IncidentApi, maintenance: MaintenanceApi, notification: NotificationApi, satellite: SatelliteApi },
       schema,
       deps: {
         logger: coreServices.logger,
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
+        healthCheckRegistry: healthcheckServices.healthCheckRegistry,
+        collectorRegistry: healthcheckServices.collectorRegistry,
         rpc: coreServices.rpc,
         queueManager: coreServices.queueManager,
         signalService: coreServices.signalService,
@@ -199,10 +201,12 @@ export default createBackendPlugin({
         // ... each with its wall-screen snapshot reader (server-side snapshots).
         const dashboardBlocks = env.getExtensionPoint(dashboardBlockExtensionPoint);
         dashboardBlocks.register({
+          kind: "dataSource",
           ...healthMetricsDataSourceSpec,
           snapshot: healthMetricsSnapshotReader,
         });
         dashboardBlocks.register({
+          kind: "dataSource",
           ...healthStatusDataSourceSpec,
           snapshot: healthStatusSnapshotReader,
         });
@@ -251,7 +255,9 @@ export default createBackendPlugin({
         follows.registerAlertType(healthStatusAlertType);
 
         usageMetrics.register({ kind: "size",
-            key: "health_checks",
+            name: "health_checks",
+            label: "Health checks",
+            description: "Number of health check configurations (bucketed).",
             collect: async () => {
               const [row] = await database
                 .select({ n: usageCount() })
@@ -262,6 +268,9 @@ export default createBackendPlugin({
         );
         usageMetrics.register({ kind: "gauge",
             name: "configurations_by_strategy",
+            label: "Health checks by strategy",
+            description: "How many health checks use each strategy; third-party strategies are folded into \"other\".",
+            unit: "health checks",
             // Strategy ids are `<pluginId>.<strategyId>`; a third-party
             // strategy is reported under `other`.
             pluginScopedLabels: { foldInto: "other" },
@@ -330,8 +339,8 @@ export default createBackendPlugin({
         // internals.
         healthCheckRegistration.provide({
           resolver: {
-          resolveNames: async (ids) => {
-            if (ids.length === 0) return new Map();
+          resolve: async ({ ids }) => {
+            if (ids.length === 0) return namesToResources({ names: new Map() });
             const rows = await typedDb
               .select({
                 id: schema.healthCheckConfigurations.id,
@@ -339,9 +348,9 @@ export default createBackendPlugin({
               })
               .from(schema.healthCheckConfigurations)
               .where(inArray(schema.healthCheckConfigurations.id, ids));
-            return new Map(rows.map((r) => [r.id, r.name]));
+            return namesToResources({ names: new Map(rows.map((r) => [r.id, r.name])) });
           },
-          search: async (query, limit) => {
+          search: async ({ query, limit }) => {
             const rows = await typedDb
               .select({
                 id: schema.healthCheckConfigurations.id,
@@ -350,7 +359,7 @@ export default createBackendPlugin({
               .from(schema.healthCheckConfigurations)
               .where(ilike(schema.healthCheckConfigurations.name, containsPattern(query)))
               .limit(limit);
-            return rows;
+            return { items: rows };
           },
           },
         });
@@ -397,7 +406,7 @@ export default createBackendPlugin({
               return environments.map((environment) => environment.id);
             },
             statusSince: ({ entityId }) =>
-              healthEntity.inStateSince(entityId, "status"),
+              healthEntity.inStateSince({ id: entityId, field: "status" }),
           },
         });
         entityPoint.declareNonReactiveState({
@@ -422,9 +431,15 @@ export default createBackendPlugin({
         // registry via the extension point - owned here, not in ai-backend.
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildHealthcheckAiTools()) {
-          aiToolExt.register(tool);
+          aiToolExt.register({ tool });
         }
         // The onboarding playbook lives with the plugin that owns the domain.
+        const aiScriptContextExt = env.getExtensionPoint(
+          aiScriptContextExtensionPoint,
+        );
+        for (const context of HEALTHCHECK_SCRIPT_CONTEXTS) {
+          aiScriptContextExt.register({ context });
+        }
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildHealthcheckGuidance()) {
           aiGuidanceExt.register(section);
@@ -449,7 +464,7 @@ export default createBackendPlugin({
           scope: createCachedScope({
             cacheManager,
             pluginId: pluginMetadata.pluginId,
-            onError: (op, error) =>
+            onError: ({ op, error }) =>
               logger.warn(`healthcheck heartbeat cache ${op} failed: ${String(error)}`),
           }),
         });
@@ -519,8 +534,8 @@ export default createBackendPlugin({
 
         // Home's "without checks" coverage gap.
         env
-          .getExtensionPoint(homeCoverageGapExtensionPoint)
-          .registerCoverageGap(createNoChecksCoverageGap({ db: typedDb }));
+          .getExtensionPoint(triageCoverageGapExtensionPoint)
+          .register(createNoChecksCoverageGap({ db: typedDb }));
 
         env.getExtensionPoint(triageIssuesExtensionPoint).register(
           createHealthcheckTriageSource({
@@ -548,7 +563,7 @@ export default createBackendPlugin({
         // environment. The problems platform owns the lifecycle and sends
         // each message through its outbox; this plugin only reports runs.
         setHealthProblemHandle(
-          env.getExtensionPoint(problemsExtensionPoint).register(healthCheckProblem, {
+          env.getExtensionPoint(problemKindExtensionPoint).register({ kind: healthCheckProblem,
             notify: async (context) => {
               await dispatchHealthProblemMessage({
                 context,
@@ -675,8 +690,8 @@ export default createBackendPlugin({
         });
         // The platform notification defaults get / update procedures are
         // served by the platform.
-        env.registerSettings(notificationDefaultsSettings);
-        rpc.registerRouter(healthCheckRouter, healthCheckContract);
+        env.registerSettings({ definition: notificationDefaultsSettings });
+        rpc.registerRouter({ router: healthCheckRouter, contract: healthCheckContract });
 
         // Contribute the satellite check bridge.
         const satelliteBridge = createSatelliteCheckBridge({
@@ -792,6 +807,8 @@ export default createBackendPlugin({
             collectorRegistry,
             internalSecrets: configSecrets.internalSecrets,
             advisoryLock: advisoryLock,
+            // Each rewritten row is announced in its own write transaction.
+            emitHook,
             logger,
           });
         } catch (error) {
@@ -882,24 +899,31 @@ export default createBackendPlugin({
         });
 
         // Push fresh assignments to connected satellites whenever they change.
-        onHook(healthCheckHooks.assignmentChanged, async () => {
-          await satelliteCheckBridge.notifyAssignmentsChanged();
+        onHook({
+          hook: healthCheckHooks.assignmentChanged,
+          listener: async () => {
+            await satelliteCheckBridge.notifyAssignmentsChanged();
+          },
         });
 
         // Subscribe to satellite deletion to scrub satellite IDs from associations
-        onHook(
-          satelliteHooks.satelliteRemoved,
-          async (payload) => {
+        onHook({
+          hook: satelliteHooks.satelliteRemoved,
+          listener: async (payload) => {
             logger.debug(
               `Scrubbing satellite ${payload.satelliteId} from health check associations`,
             );
-            await service.scrubSatelliteFromAssociations(payload.satelliteId);
+            await scrubSatelliteAndAnnounce({
+              service,
+              emitHook,
+              satelliteId: payload.satelliteId,
+            });
             // Satellite removal can change the includedness of many systems'
             // checks; invalidate everything since we don't know which.
             await cache.invalidateAllSystems();
           },
-          { mode: "work-queue", workerGroup: "satellite-cleanup" },
-        );
+          options: { mode: "work-queue", workerGroup: "satellite-cleanup" },
+        });
 
         logger.debug("✅ Health Check Backend afterPluginsReady complete.");
       },

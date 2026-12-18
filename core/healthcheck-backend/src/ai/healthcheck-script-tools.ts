@@ -1,5 +1,6 @@
+import { resolveActiveSandboxPolicy } from "@checkstack/backend-api/sandbox";
 import { SDK_EDITOR_BUNDLE_DTS } from "@checkstack/sdk/editor-bundle";
-import { resolveActiveSandboxPolicy } from "@checkstack/backend-api";
+
 import {
   HealthCheckApi,
   CollectorScriptTestInputSchema,
@@ -8,14 +9,99 @@ import {
 } from "@checkstack/healthcheck-common";
 import {
   GetScriptContextOutputSchema,
+  type ShellEnvVar,
   TestScriptInputSchema,
   TestScriptOutputSchema,
   type GetScriptContextOutput,
   type TestScriptOutput,
 } from "@checkstack/ai-common";
-import { resolveScriptContext } from "@checkstack/ai-backend";
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+import {
+  resolveScriptContext,
+  type RegisteredAiTool,
+  type ScriptContextDefinition,
+} from "@checkstack/ai-backend-api";
 import { z } from "zod";
+
+/**
+ * Reserved `CHECKSTACK_*` env vars the shell health-check collector exposes.
+ * Guarded by `shell-env-table.test.ts`, which asserts these match
+ * `buildShellRunContextEnv`'s output for a representative sample.
+ */
+export const HEALTHCHECK_SHELL_ENV: readonly ShellEnvVar[] = [
+  {
+    name: "CHECKSTACK_CHECK_ID",
+    description: "The health check configuration id.",
+  },
+  {
+    name: "CHECKSTACK_CHECK_NAME",
+    description: "The health check's display name (falls back to the id).",
+  },
+  {
+    name: "CHECKSTACK_CHECK_INTERVAL_SECONDS",
+    description: "The configured run interval, in seconds.",
+  },
+  { name: "CHECKSTACK_SYSTEM_ID", description: "The system id." },
+  {
+    name: "CHECKSTACK_SYSTEM_NAME",
+    description: "The system's display name (falls back to the id).",
+  },
+  {
+    name: "CHECKSTACK_SYSTEM_<FIELD>",
+    description:
+      "One var per system custom-field: the field key uppercased with non-alphanumeric runs collapsed to '_' (e.g. baseUrl -> CHECKSTACK_SYSTEM_BASE_URL).",
+  },
+  { name: "CHECKSTACK_ENV_ID", description: "The resolved environment id." },
+  {
+    name: "CHECKSTACK_ENV_NAME",
+    description: "The resolved environment's display name.",
+  },
+  {
+    name: "CHECKSTACK_ENV_<FIELD>",
+    description:
+      "One var per environment custom-field: the field key uppercased with non-alphanumeric runs collapsed to '_' (e.g. region -> CHECKSTACK_ENV_REGION).",
+  },
+];
+
+/**
+ * The script contexts the health-check plugin owns, contributed to the AI
+ * platform through `aiScriptContextExtensionPoint`. The ids are stable: models
+ * echo them in conversations.
+ */
+export const HEALTHCHECK_SCRIPT_CONTEXTS: readonly ScriptContextDefinition[] = [
+  {
+    id: "healthcheck-script",
+    label: "Health-check script (TypeScript)",
+    language: "typescript",
+    sdkModule: "@checkstack/sdk/healthcheck",
+    helper: "defineHealthCheck",
+    allowsManagedPackages: true,
+    starterExample: [
+      'import { defineHealthCheck } from "@checkstack/sdk/healthcheck";',
+      "",
+      "export default defineHealthCheck(async (ctx) => {",
+      "  const res = await fetch(String(ctx.config.url));",
+      "  return { success: res.ok, message: `HTTP ${res.status}` };",
+      "});",
+    ].join("\n"),
+  },
+  {
+    id: "healthcheck-shell",
+    label: "Health-check shell script",
+    language: "shell",
+    allowsManagedPackages: false,
+    shellEnv: HEALTHCHECK_SHELL_ENV,
+    starterExample: [
+      "#!/usr/bin/env bash",
+      "set -euo pipefail",
+      'echo "checking system $CHECKSTACK_SYSTEM_NAME"',
+      "curl -fsS https://example.com/health",
+    ].join("\n"),
+  },
+];
+
+const HEALTHCHECK_SCRIPT_CONTEXT_BY_ID = new Map(
+  HEALTHCHECK_SCRIPT_CONTEXTS.map((definition) => [definition.id, definition]),
+);
 
 /**
  * The healthcheck script-context rule that gates BOTH script tools. These are
@@ -64,8 +150,12 @@ export function createHealthcheckGetScriptContextTool(): RegisteredAiTool<
     output: GetScriptContextOutputSchema,
     requiredAccessRules: [HEALTHCHECK_MANAGE_RULE],
     async execute({ input }) {
+      const definition = HEALTHCHECK_SCRIPT_CONTEXT_BY_ID.get(input.context);
+      if (!definition) {
+        throw new Error(`Unknown health-check script context: ${input.context}`);
+      }
       const resolved = resolveScriptContext({
-        context: input.context,
+        definition,
         bundle: SDK_EDITOR_BUNDLE_DTS,
       });
       return {

@@ -1,4 +1,4 @@
-import { createSlot } from "@checkstack/frontend-api";
+import { createSlot, type SlotOrdering } from "@checkstack/frontend-api";
 import type { HealthCheckRun } from "./schemas";
 
 /**
@@ -18,7 +18,7 @@ import type { HealthCheckRun } from "./schemas";
  */
 export const HealthCheckConfigDetailsSlot = createSlot<{
   configurationId: string;
-}>("plugin.healthcheck.config-details");
+}>("healthcheck.config-details");
 
 /**
  * Slot on the run detail panel (single-run view) for other plugins to add
@@ -42,7 +42,7 @@ export const HealthCheckConfigDetailsSlot = createSlot<{
 export const RunDetailExtrasSlot = createSlot<{
   /** The run shown in the detail panel (already loaded by the host). */
   run: HealthCheckRun;
-}>("plugin.healthcheck.run-detail-extras");
+}>("healthcheck.run-detail-extras");
 
 /** What a {@link ResultViewerSlot} filler receives: one collector's result. */
 export interface ResultViewerSlotContext {
@@ -61,17 +61,21 @@ export interface ResultViewerSlotContext {
 }
 
 /** Registration metadata of a {@link ResultViewerSlot} filler. */
-export interface ResultViewerSlotMetadata {
+export interface ResultViewerSlotMetadata extends SlotOrdering {
   /** The `ResultViewerKind` id this filler renders (e.g. "tlsCertificateChain"). */
   viewerKind: string;
-  /** Higher wins when several fillers render the same kind (default 0). */
-  rank?: number;
+  /**
+   * OVERRIDE strength: the HIGHER `precedence` wins when several fillers render
+   * the same kind (default 0). A plugin outranks a built-in viewer with a
+   * higher one.
+   */
+  precedence?: number;
 }
 
 /**
  * Custom per-collector result viewers. A collector names a viewer kind on its
  * result contract; the runs viewer and Test now render that collector's
- * result with the HIGHEST-RANKED filler for the kind, then fall back to the
+ * result with the HIGHEST-`precedence` filler for the kind, then fall back to the
  * generic `ResultViewer`, then Raw. Fillers must handle partial data (parse
  * `value` with the kind's schema) and render on an opaque surface.
  *
@@ -79,7 +83,7 @@ export interface ResultViewerSlotMetadata {
  * extensions: [
  *   ext.slot(ResultViewerSlot, {
  *     id: "tls-certificate-chain",
- *     metadata: { viewerKind: tlsCertificateChainViewer.id, rank: 0 },
+ *     metadata: { viewerKind: tlsCertificateChainViewer.id, precedence: 0 },
  *     component: (props) => <TlsChainView {...props} />,
  *   }),
  * ]
@@ -87,11 +91,11 @@ export interface ResultViewerSlotMetadata {
 export const ResultViewerSlot = createSlot<
   ResultViewerSlotContext,
   ResultViewerSlotMetadata
->("plugin.healthcheck.result-viewer");
+>("healthcheck.result-viewer");
 
 /**
- * Pick the filler for a viewer kind: the highest `rank` among the fillers
- * registered for it (registration order breaks ties: the first wins).
+ * Pick the filler for a viewer kind: the highest `precedence` among the fillers
+ * registered for it (the slot's deterministic order breaks ties: the first wins).
  * Undefined when none matches, so the caller falls back to the generic view.
  */
 export function pickResultViewerFiller<
@@ -107,7 +111,7 @@ export function pickResultViewerFiller<
   let best: T | undefined;
   for (const filler of fillers) {
     if (filler.metadata?.viewerKind !== viewerKind) continue;
-    if (!best || (filler.metadata.rank ?? 0) > (best.metadata?.rank ?? 0)) {
+    if (!best || (filler.metadata.precedence ?? 0) > (best.metadata?.precedence ?? 0)) {
       best = filler;
     }
   }

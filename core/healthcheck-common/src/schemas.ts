@@ -4,13 +4,14 @@ import {
   CollectorResultContractDtoSchema,
   ResourceIdSchema,
   field,
+  registryMetaDtoSchema,
+  pluginIconSchema,
 } from "@checkstack/common";
 import {
   SatelliteRunResultSchema,
   SatelliteRunStatusSchema,
   SatelliteRunTimingsSchema,
 } from "@checkstack/satellite-common";
-import { StrategyCategorySchema } from "./strategy-category";
 import {
   NotificationPolicySchema,
   RecoverySecondsSchema,
@@ -36,7 +37,7 @@ export const StrategyTemplateDtoSchema = z.object({
   label: z.string(),
   description: z.string().optional(),
   /** Lucide icon name. */
-  icon: z.string().optional(),
+  icon: pluginIconSchema.optional(),
   /** Position among the featured type chips (lower first); absent = only under "More types". */
   featured: z.number().optional(),
   /** Starting strategy config (merged over the schema defaults). */
@@ -51,13 +52,39 @@ export const StrategyTemplateDtoSchema = z.object({
 });
 export type StrategyTemplateDto = z.infer<typeof StrategyTemplateDtoSchema>;
 
+/**
+ * The shared registry metadata a strategy or collector can declare beyond its
+ * label: documentation link, ordering, deprecation, stability, search terms and
+ * capability flags. Every field is optional; a picker honours what is present
+ * (a deprecated entry is no longer offered for NEW checks, stored checks keep
+ * working).
+ */
+const registryExtrasShape = registryMetaDtoSchema.pick({
+  docsUrl: true,
+  order: true,
+  deprecated: true,
+  stability: true,
+  since: true,
+  keywords: true,
+  capabilities: true,
+}).shape;
+
 export const HealthCheckStrategyDtoSchema = z.object({
+  ...registryExtrasShape,
   id: z.string(),
   displayName: z.string(),
   description: z.string().optional(),
   /** Lucide icon name of the strategy. */
-  icon: z.string().optional(),
-  category: StrategyCategorySchema,
+  icon: pluginIconSchema.optional(),
+  /**
+   * Open grouping id (a well-known one such as "networking", or a plugin's own).
+   * Never a closed enum: the label and order below are what the picker renders.
+   */
+  category: z.string(),
+  /** Resolved label of the category group. */
+  categoryLabel: z.string(),
+  /** Ascending sort position of the category group. */
+  categoryOrder: z.number(),
   /** Starting points shown as type chips in the editor. */
   templates: z.array(StrategyTemplateDtoSchema).optional(),
   /**
@@ -82,6 +109,7 @@ export type HealthCheckStrategyDto = z.infer<
  * ID is fully-qualified: `pluginId.collectorId` (e.g., `collector-hardware.cpu`)
  */
 export const CollectorDtoSchema = z.object({
+  ...registryExtrasShape,
   /** Fully-qualified ID: pluginId.collectorId */
   id: z.string(),
   /** Human-readable name */

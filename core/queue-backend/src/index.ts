@@ -1,8 +1,5 @@
-import {
-  createBackendPlugin,
-  coreServices,
-  notificationResourceAccessExtensionPoint,
-} from "@checkstack/backend-api";
+import { notificationFollowExtensionPoint, notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
+import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import type { InferClient } from "@checkstack/common";
 import {
@@ -16,10 +13,9 @@ import {
   queueTarget,
   QUEUE_LAG_CHANGED,
 } from "@checkstack/queue-common";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
-import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { NotificationApi } from "@checkstack/notification-common";
-import { deferProblemKind, problemsExtensionPoint } from "@checkstack/problems-backend";
+import { deferProblemKind, problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import { createQueueRouter } from "./router";
 import { buildQueueLagProblemDispatch, createQueueLagChecker } from "./problems";
 import { createQueueNotificationAccessResolver } from "./notification-access";
@@ -38,7 +34,7 @@ export default createBackendPlugin({
     // calls `notify` from its outbox (queue settings readers hear about it
     // without a follow).
     let problemNotifications: InferClient<typeof NotificationApi> | undefined;
-    const lagProblems = deferProblemKind(queueLagProblem, {
+    const lagProblems = deferProblemKind({ kind: queueLagProblem,
       notify: async (context) => {
         if (!problemNotifications) {
           throw new Error("Notification client not ready yet; the outbox retries");
@@ -67,12 +63,12 @@ export default createBackendPlugin({
         signalService,
       }) => {
         // Problem kinds are contributed from init (register() only declares).
-        lagProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint), { logger });
+        lagProblems.registerOn({ extensionPoint: env.getExtensionPoint(problemKindExtensionPoint), logger });
         logger.debug("📋 Initializing Queue Settings Backend...");
 
         // 4. Register oRPC router
         const queueRouter = createQueueRouter({ configService: config, settings });
-        rpc.registerRouter(queueRouter, queueContract);
+        rpc.registerRouter({ router: queueRouter, contract: queueContract });
         // Settings > Platform > Queue and cache (palette, findSettings).
         env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { pages: [queueAndCacheSettingsPage] },
@@ -99,7 +95,8 @@ export default createBackendPlugin({
             return stats.pending;
           },
           getThresholds: () => settings.get(queueLagThresholds),
-          broadcast: (payload) => signalService.broadcast(QUEUE_LAG_CHANGED, payload),
+          broadcast: (payload) =>
+            signalService.broadcast({ signal: QUEUE_LAG_CHANGED, payload }),
         });
         env.registerJob({
           ...queueLagCheckJob,

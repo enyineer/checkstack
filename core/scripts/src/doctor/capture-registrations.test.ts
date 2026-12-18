@@ -1,11 +1,12 @@
-import { afterEach, describe, expect, it } from "bun:test";
-import path from "node:path";
 import {
   FAIL_CLOSED_SANDBOX_PROFILE,
   registerSandboxPolicyProvider,
   resetSandboxPolicyProvider,
   resolveActiveSandboxPolicy,
-} from "@checkstack/backend-api";
+} from "@checkstack/backend-api/sandbox";
+import { afterEach, describe, expect, it } from "bun:test";
+import path from "node:path";
+
 import { captureRegistrations } from "./capture-registrations";
 
 const SCRIPT_PACKAGES_DIR = path.join(

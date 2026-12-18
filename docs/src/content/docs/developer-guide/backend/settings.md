@@ -47,7 +47,8 @@ export const navigationContract = {
 ```ts
 // plugin-backend/src/index.ts
 register(env) {
-  env.registerSettings(findabilitySettings, {
+  env.registerSettings({
+    definition: findabilitySettings,
     onChange: ({ value }) => findability.applySettings({ settings: value }),
   });
   // Register settings BEFORE the router: the host merges the settings
@@ -55,7 +56,7 @@ register(env) {
   env.registerInit({
     deps: { settings: coreServices.settings, rpc: coreServices.rpc },
     init: async ({ settings, rpc }) => {
-      rpc.registerRouter(createRouter(), navigationContract);
+      rpc.registerRouter({ router: createRouter(), contract: navigationContract });
     },
   });
 },
@@ -125,6 +126,7 @@ Both run in `bun run test:forms`. Keep a custom UI only around the form (a test-
 const { settings } = deps; // coreServices.settings
 const current = await settings.get(findabilitySettings);
 await settings.update({ def: findabilitySettings, patch: { enabled: true } });
+await settings.set({ def: findabilitySettings, value: nextValue });
 await settings.reset(findabilitySettings);
 ```
 

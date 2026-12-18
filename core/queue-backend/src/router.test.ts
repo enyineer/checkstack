@@ -17,6 +17,14 @@ describe("Queue Router", () => {
       id: "memory",
       label: "In-Memory Queue",
       description: "Simple in-memory queue for testing",
+      isDefault: true,
+      capabilities: {
+        distributed: false,
+        persistent: false,
+        recurring: true,
+        delay: true,
+        priority: true,
+      },
       config: new Versioned({ version: 1, schema: z.object({}) }),
     },
   ];
@@ -25,6 +33,10 @@ describe("Queue Router", () => {
     getPlugins: mock(() => mockPlugins),
     getPlugin: mock((id: string) => mockPlugins.find((p) => p.id === id)),
     getActivePlugin: mock(() => "memory"),
+    getActiveState: mock(() => ({ status: "active", pluginId: "memory" })),
+    testBackend: mock(() =>
+      Promise.resolve({ ok: true, message: "ready", durationMs: 3 })
+    ),
     setActiveBackend: mock(() =>
       Promise.resolve({ success: true, migratedRecurringJobs: 0, warnings: [] })
     ),
@@ -70,6 +82,66 @@ describe("Queue Router", () => {
     const result = await call(router.getPlugins, undefined, { context });
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe("memory");
+    // The declared capabilities and default travel to the settings page.
+    expect(result[0].label).toBe("In-Memory Queue");
+    expect(result[0].isDefault).toBe(true);
+    expect(result[0].capabilities).toEqual({
+      distributed: false,
+      persistent: false,
+      recurring: true,
+      delay: true,
+      priority: true,
+    });
+  });
+
+  it("getConfiguration reports an unavailable backend instead of failing", async () => {
+    const context = createMockRpcContext({
+      user: mockUser,
+      queueManager: {
+        ...mockManager,
+        getActivePlugin: mock(() => "bullmq"),
+        getPlugin: mock(() => undefined),
+        getActiveState: mock(() => ({
+          status: "unavailable",
+          pluginId: "bullmq",
+          reason: "plugin 'queue-bullmq' was uninstalled",
+        })),
+      },
+    });
+
+    const result = await call(router.getConfiguration, undefined, { context });
+    expect(result).toMatchObject({
+      pluginId: "bullmq",
+      status: "unavailable",
+      unavailableReason: "plugin 'queue-bullmq' was uninstalled",
+    });
+  });
+
+  it("testConnection returns the manager's result without saving", async () => {
+    const context = createMockRpcContext({
+      user: mockUser,
+      queueManager: mockManager,
+    });
+    const result = await call(
+      router.testConnection,
+      { pluginId: "memory", config: {} },
+      { context },
+    );
+    expect(result).toEqual({ ok: true, message: "ready", durationMs: 3 });
+    expect(mockManager.testBackend).toHaveBeenCalledWith({
+      pluginId: "memory",
+      config: {},
+    });
+  });
+
+  it("testConnection answers NOT_FOUND for an unknown backend", async () => {
+    const context = createMockRpcContext({
+      user: mockUser,
+      queueManager: mockManager,
+    });
+    await expect(
+      call(router.testConnection, { pluginId: "nope", config: {} }, { context }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   it("getConfiguration returns redacted config", async () => {
@@ -99,7 +171,10 @@ describe("Queue Router", () => {
       { context }
     );
     expect(result.pluginId).toBe("memory");
-    expect(mockManager.setActiveBackend).toHaveBeenCalled();
+    expect(mockManager.setActiveBackend).toHaveBeenCalledWith({
+      pluginId: "memory",
+      config: {},
+    });
   });
 
   describe("Queue Stats", () => {

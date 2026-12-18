@@ -1,13 +1,19 @@
-import { Versioned } from "@checkstack/backend-api";
+import {
+  Versioned,
+  unregisterAllRegistriesByOwner,
+} from "@checkstack/backend-api";
 import { describe, test, expect } from "bun:test";
 import { z } from "zod";
 import type { PluginMetadata } from "@checkstack/common";
 import {
-  createWidgetTypeRegistry,
   defineWidgetType,
   type WidgetResolveContext,
   type WidgetTypeRegistration,
   type WidgetTypeSpec,
+} from "@checkstack/status-page-backend-api";
+import {
+  createWidgetTypeRegistry,
+  subscriptionCategoryForSource,
 } from "./widget-registry";
 
 function meta(pluginId: string): PluginMetadata {
@@ -38,13 +44,15 @@ function def(
 
 const ctx: WidgetResolveContext = {
   rpcClient: { forPlugin: () => ({}) as never },
-  cache: (_key, loader) => loader(),
+  cache: ({ loader }) => loader(),
+  locale: "en",
+  now: new Date(),
 };
 
 describe("createWidgetTypeRegistry", () => {
   test("qualifies the widget id with the registering plugin id", () => {
     const registry = createWidgetTypeRegistry();
-    registry.register(def({ id: "banner" }), meta("statuspage"));
+    registry.register({ definition: def({ id: "banner" }), pluginMetadata: meta("statuspage") });
 
     const got = registry.get("statuspage.banner");
     expect(got?.qualifiedId).toBe("statuspage.banner");
@@ -59,8 +67,8 @@ describe("createWidgetTypeRegistry", () => {
 
   test("list returns every registered widget across plugins", () => {
     const registry = createWidgetTypeRegistry();
-    registry.register(def({ id: "text" }), meta("statuspage"));
-    registry.register(def({ id: "uptime" }), meta("healthcheck"));
+    registry.register({ definition: def({ id: "text" }), pluginMetadata: meta("statuspage") });
+    registry.register({ definition: def({ id: "uptime" }), pluginMetadata: meta("healthcheck") });
 
     const ids = registry.list().map((w) => w.qualifiedId).toSorted();
     expect(ids).toEqual(["healthcheck.uptime", "statuspage.text"]);
@@ -68,34 +76,130 @@ describe("createWidgetTypeRegistry", () => {
 
   test("two plugins can register the same local id without colliding", () => {
     const registry = createWidgetTypeRegistry();
-    registry.register(def({ id: "status" }), meta("a"));
-    registry.register(def({ id: "status" }), meta("b"));
+    registry.register({ definition: def({ id: "status" }), pluginMetadata: meta("a") });
+    registry.register({ definition: def({ id: "status" }), pluginMetadata: meta("b") });
 
     expect(registry.get("a.status")?.ownerPluginId).toBe("a");
     expect(registry.get("b.status")?.ownerPluginId).toBe("b");
     expect(registry.list()).toHaveLength(2);
   });
 
-  test("re-registering the same qualified id overwrites the prior definition", () => {
+  test("registering the same qualified id twice throws and keeps the first", () => {
     const registry = createWidgetTypeRegistry();
-    registry.register(def({ id: "text", label: "Old" }), meta("statuspage"));
-    registry.register(def({ id: "text", label: "New" }), meta("statuspage"));
-
-    expect(registry.get("statuspage.text")?.label).toBe("New");
+    registry.register({ definition: def({ id: "text", label: "Old" }), pluginMetadata: meta("statuspage") });
+    expect(() =>
+      registry.register({ definition: def({ id: "text", label: "New" }), pluginMetadata: meta("statuspage") }),
+    ).toThrow(/Duplicate/);
+    expect(registry.get("statuspage.text")?.label).toBe("Old");
     expect(registry.list()).toHaveLength(1);
+  });
+
+  test("a second alias-listed plugin registering the same id throws naming both plugins", () => {
+    const registry = createWidgetTypeRegistry();
+    const incidents = { ...def({ id: "incidents" }), idNamespace: "statuspage" };
+    registry.register({ definition: incidents, pluginMetadata: meta("incident") });
+    expect(() =>
+      registry.register({ definition: incidents, pluginMetadata: meta("healthcheck") }),
+    ).toThrow(/'incident'.*'healthcheck'/);
+  });
+
+  test("a plugin that is not on the alias list cannot squat the statuspage namespace", () => {
+    const registry = createWidgetTypeRegistry();
+    const squat = { ...def({ id: "fake" }), idNamespace: "statuspage" };
+    expect(() =>
+      registry.register({ definition: squat, pluginMetadata: meta("rogue") }),
+    ).toThrow(/alias list/);
+    expect(registry.get("statuspage.fake")).toBeUndefined();
+  });
+
+  test("a plugin cannot register into another plugin's namespace", () => {
+    const registry = createWidgetTypeRegistry();
+    const spoof = { ...def({ id: "x" }), idNamespace: "healthcheck" };
+    expect(() =>
+      registry.register({ definition: spoof, pluginMetadata: meta("rogue") }),
+    ).toThrow(/alias list/);
+  });
+
+  test("the built-in statuspage alias is allowed for a domain plugin", () => {
+    const registry = createWidgetTypeRegistry();
+    registry.register({
+      definition: { ...def({ id: "incidents" }), idNamespace: "statuspage" },
+      pluginMetadata: meta("incident"),
+    });
+    const got = registry.get("statuspage.incidents");
+    expect(got?.ownerPluginId).toBe("incident");
+  });
+
+  test("rejects a rendererRemote that is not an npm package name", () => {
+    const registry = createWidgetTypeRegistry();
+    expect(() =>
+      registry.register({
+        definition: def({ id: "r", rendererRemote: "https://evil.example/x.js" }),
+        pluginMetadata: meta("acme"),
+      }),
+    ).toThrow(/not an npm package name/);
+    expect(registry.list()).toHaveLength(0);
+  });
+
+  test("subscriber categories are qualified with the declaring plugin and deduped", () => {
+    const registry = createWidgetTypeRegistry();
+    const feed = (id: string, label: string) =>
+      defineWidgetType({
+        id,
+        label: id,
+        description: "",
+        category: "Events",
+        binding: "systems",
+        subscriptionCategory: { id: "health", label, defaultEnabled: false },
+        config: new Versioned({ version: 1, schema: z.object({}) }),
+        dtoSchema: z.object({}),
+        boundResources: () => [],
+        resolvePublic: async () => ({}),
+      });
+    registry.register({ definition: feed("a", "Health"), pluginMetadata: meta("healthcheck") });
+    registry.register({ definition: feed("b", "Health"), pluginMetadata: meta("healthcheck") });
+    registry.register({ definition: def({ id: "plain" }), pluginMetadata: meta("acme") });
+    expect(registry.listSubscriptionCategories()).toEqual([
+      {
+        id: "healthcheck.health",
+        label: "Health",
+        defaultEnabled: false,
+        ownerPluginId: "healthcheck",
+      },
+    ]);
+  });
+
+  test("a notification maps to the category its source plugin owns", () => {
+    const categories = [
+      { id: "incident.incident", ownerPluginId: "incident" },
+      { id: "healthcheck.health", ownerPluginId: "healthcheck" },
+    ];
+    expect(subscriptionCategoryForSource({ categories, sourcePluginId: "incident" })).toBe(
+      "incident.incident",
+    );
+    expect(subscriptionCategoryForSource({ categories, sourcePluginId: "anomaly" })).toBeNull();
+  });
+
+  test("uninstalling a plugin removes only its widgets", () => {
+    const registry = createWidgetTypeRegistry();
+    registry.register({ definition: def({ id: "a" }), pluginMetadata: meta("p1") });
+    registry.register({ definition: def({ id: "b" }), pluginMetadata: meta("p2") });
+    unregisterAllRegistriesByOwner({ pluginId: "p1" });
+    expect(registry.get("p1.a")).toBeUndefined();
+    expect(registry.get("p2.b")).toBeDefined();
   });
 
   test("preserves the definition's own fields when qualifying", () => {
     const registry = createWidgetTypeRegistry();
-    registry.register(
-      def({
+    registry.register({
+      definition: def({
         id: "remote",
         category: "Custom",
         binding: "system",
         rendererRemote: "@acme/widgets-frontend",
       }),
-      meta("acme"),
-    );
+      pluginMetadata: meta("acme"),
+    });
 
     const got = registry.get("acme.remote");
     expect(got?.category).toBe("Custom");
@@ -186,7 +290,7 @@ describe("defineWidgetType", () => {
       resolvePublic: async () => ({}),
     };
     // @ts-expect-error the registry only takes widgets built by defineWidgetType
-    registry.register(handWritten, meta("test"));
+    registry.register({ definition: handWritten, pluginMetadata: meta("test") });
     expect(true).toBe(true);
   });
 });

@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { pluginRegistry, useQueryClient } from "@checkstack/frontend-api";
+import {
+  ForeignSignalsSlot,
+  getExtensionOwner,
+  pluginRegistry,
+  useQueryClient,
+  type ForeignSignalsMetadata,
+} from "@checkstack/frontend-api";
 import { useSubscribeAllSignals } from "@checkstack/signal-frontend";
 import {
   createInvalidationCoalescer,
@@ -37,8 +43,8 @@ const INVALIDATION_WINDOW_MS = 300;
  *
  * Two invalidation passes per signal:
  *   1. Always invalidate the OWNING plugin's queries (auto, no registration).
- *   2. Invalidate any other plugin that opted in via `foreignSignals` on its
- *      `FrontendPlugin` config.
+ *   2. Invalidate any other plugin that opted in through a `ForeignSignalsSlot`
+ *      extension.
  *
  * Scope of pass 1 comes from the message itself: the backend computes the
  * signal's `resourceKey` (from the `scope` the signal declared) and sends it in
@@ -151,8 +157,8 @@ export function SignalAutoInvalidator(): React.ReactNode {
 }
 
 /**
- * Builds a `signalId → Set<pluginId>` map from the `foreignSignals`
- * declarations of all currently registered plugins. Rebuilds when plugins
+ * Builds a `signalId → Set<pluginId>` map from the `ForeignSignalsSlot`
+ * contributions of all currently registered plugins. Rebuilds when plugins
  * are dynamically loaded or unloaded.
  */
 function useForeignSignalMap(): Map<string, Set<string>> {
@@ -171,15 +177,17 @@ function useForeignSignalMap(): Map<string, Set<string>> {
 
 function buildForeignSignalMap(): Map<string, Set<string>> {
   const map = new Map<string, Set<string>>();
-  for (const plugin of pluginRegistry.getPlugins()) {
-    if (!plugin.foreignSignals) continue;
-    for (const signal of plugin.foreignSignals) {
+  for (const extension of pluginRegistry.getExtensions(ForeignSignalsSlot.id)) {
+    const subscriber = getExtensionOwner({ extension });
+    const { signals } = extension.metadata as ForeignSignalsMetadata;
+    if (subscriber === undefined) continue;
+    for (const signal of signals) {
       let subscribers = map.get(signal.id);
       if (!subscribers) {
         subscribers = new Set();
         map.set(signal.id, subscribers);
       }
-      subscribers.add(plugin.metadata.pluginId);
+      subscribers.add(subscriber);
     }
   }
   return map;

@@ -34,10 +34,10 @@
  * registries when the kind-browser RPC is queried, so the docs always reflect
  * the fully-populated registries regardless of registration order.
  */
-import type {
-  EntityKindRegistry,
-  SpecSchemaDocumentation,
-} from "@checkstack/gitops-common";
+import {
+  type GitOpsKindExtensionPoint,
+  type SpecSchemaDocumentation,
+} from "@checkstack/gitops-backend-api";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 import { resolveOptionalText } from "@checkstack/common";
 import type { TriggerRegistry } from "./trigger-registry";
@@ -140,7 +140,7 @@ export function registerAutomationGitOpsDocumentation({
   triggerRegistry,
   actionRegistry,
 }: {
-  kindRegistry: EntityKindRegistry;
+  kindRegistry: GitOpsKindExtensionPoint;
   triggerRegistry: TriggerRegistry;
   actionRegistry: ActionRegistry;
 }): void {

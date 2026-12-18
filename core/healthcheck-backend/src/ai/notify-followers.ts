@@ -12,7 +12,7 @@
  */
 import { z } from "zod";
 import type { RpcClient } from "@checkstack/backend-api";
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import {
   NotificationApi,

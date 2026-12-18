@@ -45,7 +45,7 @@ import type { NormalizedLogRecord } from "@checkstack/telemetry-common";
 import {
   defineTelemetrySourceType,
   type TelemetryListenerContext,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 
 /** Default cap on concurrent syslog TCP connections per pod (per instance). */
 export const DEFAULT_SYSLOG_MAX_CONNECTIONS = 100;
@@ -204,7 +204,7 @@ export async function startSyslogListener(
     if (records.length === 0) return;
     // The instance binding routes "logs" to the bound stream; an emit for a
     // signal the instance did not bind returns `bound: false` (a legal no-op).
-    await sink.emit("logs", records);
+    await sink.emit({ signal: "logs", records });
   }
 
   // Validate TLS material BEFORE binding: a missing/empty cert or key must fail

@@ -4,6 +4,7 @@ import {
   gitopsKindSchemaPath,
   type KindDescription,
 } from "@checkstack/gitops-common";
+import { resolveOptionalText } from "@checkstack/common";
 import type { InternalEntityKindRegistry } from "./kind-registry";
 import { buildAnyKindSchema } from "./kind-schemas";
 
@@ -76,7 +77,7 @@ export function createSchemasHandler({
               .map((definition) => ({
                 kind: definition.kind,
                 apiVersion: definition.apiVersion,
-                title: definition.docs?.summary ?? definition.kind,
+                title: resolveOptionalText(definition.docs?.summary) ?? definition.kind,
                 path: gitopsKindSchemaPath({ kind: definition.kind }),
               })),
           ],

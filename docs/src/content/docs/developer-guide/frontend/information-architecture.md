@@ -42,20 +42,13 @@ Each settings page is also described by a settings descriptor that drives the se
 
 ## Reserved mounts
 
-`RESERVED_MOUNTS` maps each reserved noun to the core plugins allowed to mount routes under it. The first plugin listed owns the noun; the others contribute nested pages (for example `incident` serves pages under `/systems`, and the stream plugins serve their detail pages under `/signals`).
+`RESERVED_MOUNT_NOUNS` (`core/common/src/ia.ts`) lists the flat nouns the platform reserves, as data: the foundation package names no plugin. A plugin bundled with Checkstack may mount at, or place pages under, one of these nouns (several plugins can share one: `incident` serves pages under `/systems`, and the stream plugins serve their detail pages under `/signals`). A plugin installed at runtime never does: the plugin registry rejects its routes when they sit under a reserved noun, including a plugin whose id equals one (a `systems` plugin cannot take `/systems`). The one exception is the routes synthesized from the plugin's own settings pages (`/settings` followed by the page id), whose page ids a runtime plugin must namespace as `<pluginId>` or `<pluginId>-*`.
 
 ```ts
-export const RESERVED_MOUNTS: Readonly<Record<string, readonly string[]>> = {
-  "/systems": ["catalog", "dependency", "healthcheck", "incident", "maintenance"],
-  "/health-checks": ["healthcheck"],
-  "/slos": ["slo"],
-  "/incidents": ["incident"],
-  "/settings": ["about", "announcement", "api-docs", "auth", /* ... */],
-  // ...
-};
+export const RESERVED_MOUNT_NOUNS = ["/systems", "/health-checks", "/slos", "/incidents", "/settings" /* ... */] as const;
 ```
 
-Any plugin not listed for a noun may only mount at its default `/<pluginId>`. `createRoutes` throws at definition time when a plugin mounts where it may not, and the plugin registry throws on duplicate paths, so two plugins can never claim the same URL.
+Which bundled plugin sits under which noun is pinned by the route baseline (`scripts/fixtures/route-baseline.json`), `check:ia` and the registry's duplicate-path check, so two plugins can never claim the same URL. `createRoutes` throws at definition time for a mount that is neither `/<pluginId>` nor a reserved noun.
 
 ## Placement rules
 

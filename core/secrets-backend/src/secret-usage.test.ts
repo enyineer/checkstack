@@ -1,14 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import type { SecretUsage } from "@checkstack/secrets-common";
 import {
-  aggregateSecretUsage,
-  type FilterReadableIds,
-  type SecretReferenceContributor,
-} from "./secret-reference";
-import {
   collectSecretReferenceCandidates,
   findSecretReferencePaths,
-} from "./reference-candidates";
+  type SecretReferenceContributor,
+} from "@checkstack/secrets-backend-api";
+import {
+  aggregateSecretUsage,
+  type FilterReadableIds,
+} from "./secret-reference";
 import { decideSecretDeletion, toSecretListItems } from "./router";
 
 const checks: SecretReferenceContributor = {

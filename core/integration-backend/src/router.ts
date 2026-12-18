@@ -8,6 +8,8 @@ import {
 import {
   countLabel,
   extractErrorMessage,
+  runConnectionTest,
+  type ConnectionTestResult,
   resolveOptionalText,
   resolveText,
 } from "@checkstack/common";
@@ -18,6 +20,7 @@ import {
   type ConnectionOptionOutput,
 } from "@checkstack/integration-common";
 
+import type { ErasedIntegrationProvider } from "./provider-types";
 import type { IntegrationProviderRegistry } from "./provider-registry";
 import {
   ConnectionNotFoundError,
@@ -26,6 +29,41 @@ import {
 import { buildConfigValidationErrorData } from "./connection-validation-error";
 import { withTimeout } from "./with-timeout";
 import * as schema from "./schema";
+
+/**
+ * Run a provider's `testConnection` and ALWAYS answer with a result. A thrown
+ * provider error (possibly echoing a credential of `config`) becomes a failed
+ * result whose message is masked against the config's string leaves.
+ */
+async function runProviderConnectionTest({
+  provider,
+  config,
+}: {
+  provider: ErasedIntegrationProvider;
+  config: unknown;
+}): Promise<ConnectionTestResult> {
+  const { testConnection } = provider;
+  if (!testConnection) {
+    return {
+      ok: true,
+      message: "Provider does not support connection testing",
+    };
+  }
+  return runConnectionTest({
+    test: async () => {
+      try {
+        return await testConnection.call(provider, { config });
+      } catch (error) {
+        const values: string[] = [];
+        collectStringLeaves(config, values);
+        return {
+          ok: false,
+          message: maskSecrets({ text: extractErrorMessage(error), values }),
+        };
+      }
+    },
+  });
+}
 
 interface RouterDeps {
   db: SafeDatabase<typeof schema>;
@@ -67,11 +105,13 @@ export function createIntegrationRouter(deps: RouterDeps) {
         description: resolveOptionalText(p.description),
         icon: p.icon,
         ownerPluginId: p.ownerPluginId,
-        hasConnectionSchema: !!p.config,
-        connectionSchema: p.config
-          ? providerRegistry.getProviderConnectionSchema(p.qualifiedId)
-          : undefined,
-        documentation: p.documentation,
+        connectionSchema: providerRegistry.getProviderConnectionSchema(
+          p.qualifiedId,
+        ),
+        documentation: p.documentation && {
+          ...p.documentation,
+          setupGuide: resolveOptionalText(p.documentation.setupGuide),
+        },
       }));
     }),
 
@@ -81,33 +121,12 @@ export function createIntegrationRouter(deps: RouterDeps) {
 
         const provider = providerRegistry.getProvider(providerId);
         if (!provider) {
-          return { success: false, message: "Provider not found" };
+          return { ok: false, message: "Provider not found" };
         }
 
-        if (!provider.testConnection) {
-          return {
-            success: true,
-            message: "Provider does not support connection testing",
-          };
-        }
-
-        try {
-          const result = await provider.testConnection(config);
-          return result;
-        } catch (error) {
-          // Mask any credential the submitted config carries out of the
-          // provider error before returning (same guard as the saved-
-          // connection testConnection path below).
-          const values: string[] = [];
-          collectStringLeaves(config, values);
-          return {
-            success: false,
-            message: maskSecrets({
-              text: extractErrorMessage(error),
-              values,
-            }),
-          };
-        }
+        // Masks any credential the submitted config carries out of a thrown
+        // provider error (same guard as the saved-connection path below).
+        return runProviderConnectionTest({ provider, config });
       },
     ),
 
@@ -118,13 +137,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
 
       const provider = providerRegistry.getProvider(providerId);
       if (!provider) {
-        throw notFound("Provider", { id: providerId });
-      }
-
-      if (!provider.config) {
-        throw new ORPCError("BAD_REQUEST", {
-          message: `Provider ${providerId} does not support site-wide connections`,
-        });
+        throw notFound({ what: "Provider", id: providerId });
       }
 
       return connectionStore.listConnections(providerId);
@@ -134,10 +147,10 @@ export function createIntegrationRouter(deps: RouterDeps) {
       async ({ input }) => {
         const { providerId } = input;
         const provider = providerRegistry.getProvider(providerId);
-        // Unknown / non-connection providers simply have no summaries to list;
+        // Unknown providers simply have no summaries to list;
         // this endpoint is non-admin and discovery-oriented, so it returns an
         // empty list rather than throwing the way the admin listConnections does.
-        if (!provider?.config) return [];
+        if (!provider) return [];
         const connections = await connectionStore.listConnections(providerId);
         return connections.map((connection) => ({
           id: connection.id,
@@ -152,7 +165,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
       const connection = await connectionStore.getConnection(connectionId);
 
       if (!connection) {
-        throw notFound("Connection", { id: connectionId });
+        throw notFound({ what: "Connection", id: connectionId });
       }
 
       return connection;
@@ -163,13 +176,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
 
       const provider = providerRegistry.getProvider(providerId);
       if (!provider) {
-        throw notFound("Provider", { id: providerId });
-      }
-
-      if (!provider.config) {
-        throw new ORPCError("BAD_REQUEST", {
-          message: `Provider ${providerId} does not support site-wide connections`,
-        });
+        throw notFound({ what: "Provider", id: providerId });
       }
 
       const parseResult = provider.config.safeValidate(config);
@@ -223,10 +230,10 @@ export function createIntegrationRouter(deps: RouterDeps) {
         const existing =
           await connectionStore.getConnectionWithCredentials(connectionId);
         if (!existing) {
-          throw notFound("Connection", { id: connectionId });
+          throw notFound({ what: "Connection", id: connectionId });
         }
         const provider = providerRegistry.getProvider(existing.providerId);
-        if (provider?.config) {
+        if (provider) {
           const parseResult = provider.config.safeValidate({
             ...existing.config,
             ...updates.config,
@@ -259,7 +266,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
         };
       } catch (error) {
         if (error instanceof ConnectionNotFoundError) {
-          throw notFound("Connection", { message: error.message });
+          throw notFound({ what: "Connection", message: error.message });
         }
         throw error;
       }
@@ -270,7 +277,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
       const deleted = await connectionStore.deleteConnection(connectionId);
 
       if (!deleted) {
-        throw notFound("Connection", { id: connectionId });
+        throw notFound({ what: "Connection", id: connectionId });
       }
 
       return { success: true };
@@ -283,40 +290,21 @@ export function createIntegrationRouter(deps: RouterDeps) {
         connectionId,
       );
       if (!connection) {
-        return { success: false, message: "Connection not found" };
+        return { ok: false, message: "Connection not found" };
       }
 
       const provider = providerRegistry.getProvider(connection.providerId);
       if (!provider) {
-        return { success: false, message: "Provider not found" };
+        return { ok: false, message: "Provider not found" };
       }
 
-      if (!provider.testConnection) {
-        return {
-          success: true,
-          message: "Provider does not support connection testing",
-        };
-      }
-
-      try {
-        const result = await provider.testConnection(connection.config);
-        return result;
-      } catch (error) {
-        // The resolved connection config carries live credentials. A
-        // provider error may echo a token (e.g. "401 with Bearer <token>").
-        // There is no run-scoped secret registry on this path, so build a
-        // per-call mask set from the resolved config's string leaves and
-        // run the error through it before returning to the browser.
-        const values: string[] = [];
-        collectStringLeaves(connection.config, values);
-        return {
-          success: false,
-          message: maskSecrets({
-            text: extractErrorMessage(error),
-            values,
-          }),
-        };
-      }
+      // The resolved connection config carries live credentials. A provider
+      // error may echo a token (e.g. "401 with Bearer <token>"); the helper
+      // masks it with a per-call set built from the config's string leaves.
+      return runProviderConnectionTest({
+        provider,
+        config: connection.config,
+      });
     }),
 
     // ─── One-time migration support ──────────────────────────────────────
@@ -364,7 +352,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
 
     const provider = providerRegistry.getProvider(providerId);
     if (!provider) {
-      throw notFound("Provider", { id: providerId });
+      throw notFound({ what: "Provider", id: providerId });
     }
     if (!provider.getConnectionOptions) {
       throw new ORPCError("BAD_REQUEST", {

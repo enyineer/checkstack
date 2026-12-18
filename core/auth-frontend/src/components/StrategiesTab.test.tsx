@@ -8,7 +8,8 @@ import type { AuthStrategy } from "../api";
 
 const screen = () => within(document.body);
 
-const strategy = (overrides: Partial<AuthStrategy> & Pick<AuthStrategy, "id" | "displayName">): AuthStrategy => ({
+const strategy = (overrides: Partial<AuthStrategy> & Pick<AuthStrategy, "id" | "label">): AuthStrategy => ({
+  kind: "external",
   enabled: false,
   configVersion: 1,
   configSchema: { properties: { url: { type: "string" } } },
@@ -35,9 +36,9 @@ describe("StrategiesTab", () => {
   it("lists each method with its badge, user count and a link to its own setup page", () => {
     renderTab({
       strategies: [
-        strategy({ id: "credential", displayName: "Email & password", enabled: true, configSchema: {}, userCount: 12 }),
-        strategy({ id: "ldap", displayName: "LDAP" }),
-        strategy({ id: "github", displayName: "GitHub", config: { clientId: "x" } }),
+        strategy({ id: "credential", label: "Email & password", enabled: true, configSchema: {}, userCount: 12 }),
+        strategy({ id: "ldap", label: "LDAP" }),
+        strategy({ id: "github", label: "GitHub", config: { clientId: "x" } }),
       ],
     });
     const credential = screen().getByTestId("sign-in-method-credential");
@@ -58,17 +59,17 @@ describe("StrategiesTab", () => {
   });
 
   it("renders no form fields: setup happens on the method's own page", () => {
-    renderTab({ strategies: [strategy({ id: "ldap", displayName: "LDAP" })] });
+    renderTab({ strategies: [strategy({ id: "ldap", label: "LDAP" })] });
     expect(document.querySelectorAll("input, textarea, [role=switch]")).toHaveLength(0);
   });
 
   it("warns that nobody can sign in when no method is on", () => {
-    renderTab({ strategies: [strategy({ id: "ldap", displayName: "LDAP" })] });
+    renderTab({ strategies: [strategy({ id: "ldap", label: "LDAP" })] });
     expectPresent(screen().getByText("No sign-in method is enabled"));
   });
 
   it("offers no links to someone who cannot manage sign-in", () => {
-    renderTab({ strategies: [strategy({ id: "ldap", displayName: "LDAP", enabled: true })], canManageStrategies: false });
+    renderTab({ strategies: [strategy({ id: "ldap", label: "LDAP", enabled: true })], canManageStrategies: false });
     expect(screen().queryByRole("link")).toBeNull();
     expectPresent(screen().getByText("You don't have access to manage sign-in methods."));
   });

@@ -1,8 +1,16 @@
+import { z } from "zod";
 import { field } from "@checkstack/common";
 import {
   Versioned,
-  z,
   configString,
+  MAX_URL_CHARS,
+  MAX_KEY_CHARS,
+  MAX_VALUE_CHARS,
+  MAX_LIST_ENTRIES,
+  MAX_REQUEST_BODY_CHARS,
+  MAX_TIMEOUT_MS,
+} from "@checkstack/backend-api";
+import {
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -12,14 +20,8 @@ import {
   aggregatedAverage,
   aggregatedRate,
   type InferAggregatedResult,
-  MAX_URL_CHARS,
-  MAX_KEY_CHARS,
-  MAX_VALUE_CHARS,
-  MAX_LIST_ENTRIES,
-  MAX_REQUEST_BODY_CHARS,
-  MAX_TIMEOUT_MS,
   urlForInstanceName,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -407,15 +409,13 @@ export class RequestCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: RequestAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<RequestResult>,
+    { existing, run: newRun }: { existing: RequestAggregatedResult | undefined; run: HealthCheckRunForAggregation<RequestResult> },
   ): RequestAggregatedResult {
     return {
       avgResponseTimeMs: mergeAverage(
-        existing?.avgResponseTimeMs,
-        newRun.metadata?.responseTimeMs,
+        { existing: existing?.avgResponseTimeMs, value: newRun.metadata?.responseTimeMs },
       ),
-      successRate: mergeRate(existing?.successRate, newRun.metadata?.success),
+      successRate: mergeRate({ existing: existing?.successRate, success: newRun.metadata?.success }),
     };
   }
 }

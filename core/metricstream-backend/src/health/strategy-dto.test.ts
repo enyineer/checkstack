@@ -4,7 +4,7 @@ import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   HealthCheckStrategyDtoSchema,
   CollectorDtoSchema,
-  StrategyCategorySchema,
+  describeStrategyCategory,
 } from "@checkstack/healthcheck-common";
 import type * as schema from "../schema";
 import type { Storage } from "../storage";
@@ -26,8 +26,10 @@ describe("MetricStreamHealthStrategy DTO conformance", () => {
     storage: {} as unknown as Storage,
   });
 
-  it("declares a category that is a valid StrategyCategory enum value", () => {
-    expect(() => StrategyCategorySchema.parse(strategy.category)).not.toThrow();
+  it("declares a well-known category, so it groups under the platform label", () => {
+    expect(
+      describeStrategyCategory({ category: strategy.category }).label,
+    ).toBe("Observability");
   });
 
   it("assembles into a valid HealthCheckStrategyDto (getStrategies shape)", () => {
@@ -36,7 +38,14 @@ describe("MetricStreamHealthStrategy DTO conformance", () => {
       displayName: strategy.label,
       description: strategy.description,
       category: strategy.category,
-      setupInstructions: strategy.setupInstructions,
+      categoryLabel: describeStrategyCategory({ category: strategy.category })
+        .label,
+      categoryOrder: describeStrategyCategory({ category: strategy.category })
+        .sortOrder,
+      setupInstructions:
+        strategy.setupInstructions === undefined
+          ? undefined
+          : String(strategy.setupInstructions),
       configSchema: z.toJSONSchema(strategy.config.schema) as Record<
         string,
         unknown

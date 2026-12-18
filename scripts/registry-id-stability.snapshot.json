@@ -1,6 +1,7 @@
 {
  "ids": {
   "ai": [
+   "ai-call-assistant",
    "openai-compatible"
   ],
   "announcement": [
@@ -8,7 +9,11 @@
    "announcements"
   ],
   "anomaly": [
+   "anomaly.activeOverview",
+   "anomaly.activeSection",
    "anomaly_detected",
+   "cleared",
+   "detected",
    "tuning"
   ],
   "api-docs": [
@@ -30,6 +35,8 @@
   ],
   "cache": [],
   "catalog": [
+   "catalog.mySystems",
+   "catalog.no-owner",
    "created",
    "deleted",
    "investigating-a-system",
@@ -39,7 +46,8 @@
   ],
   "command": [],
   "dashboards": [
-   "building-dashboards"
+   "building-dashboards",
+   "dashboards.saved"
   ],
   "dependency": [
    "created",
@@ -47,6 +55,9 @@
    "edge",
    "impact_propagated",
    "updated"
+  ],
+  "embed": [
+   "widgets"
   ],
   "gitops": [
    "writing-files"
@@ -57,8 +68,17 @@
    "banner",
    "check_failed",
    "groupStatus",
+   "healthcheck.checkHistory",
+   "healthcheck.checks",
+   "healthcheck.fleetHealth",
+   "healthcheck.health",
+   "healthcheck.healthSection",
    "healthcheck.metrics",
+   "healthcheck.no-checks",
+   "healthcheck.recentRuns",
    "healthcheck.status",
+   "healthcheck.systemsOverview",
+   "numeric_state",
    "onboarding",
    "recheck-after-maintenance-or-incident",
    "systemHealth",
@@ -76,6 +96,8 @@
    "create",
    "created",
    "incident",
+   "incident.activeOverview",
+   "incident.open",
    "incident_open",
    "incident_opened",
    "incident_resolved",
@@ -106,10 +128,15 @@
    "extend-maintenance-to-dependent-system",
    "maintenance",
    "maintenance.dashboard.upcoming",
+   "maintenance.forEntity",
+   "maintenance.overview",
+   "maintenance.upcomingHome",
    "maintenance_ends",
    "maintenance_starts",
    "updated",
-   "window"
+   "window",
+   "window_ended",
+   "window_started"
   ],
   "metricstream": [
    "metric-checks",
@@ -126,12 +153,29 @@
    "delivered",
    "delivery-schedule",
    "failed",
+   "notification",
+   "notification.no-alert-route",
    "personal-channels",
    "send_result",
    "team-channels"
   ],
+  "oncall": [
+   "assign_problem",
+   "native",
+   "on_call_changed",
+   "oncall.acknowledge-page",
+   "page_acknowledged",
+   "page_escalated",
+   "page_expired",
+   "page_opened",
+   "page_system"
+  ],
+  "outbound-proxy": [],
   "problems": [
-   "problems"
+   "problems",
+   "problems.openHome",
+   "problems.openOverview",
+   "problems.openSection"
   ],
   "queue": [],
   "satellite": [
@@ -139,28 +183,31 @@
    "disconnected",
    "heartbeat_lost"
   ],
-  "script-packages": [],
-  "script-packages-store-postgres": [
-   "postgres"
+  "script-packages": [
+   "script-packages"
   ],
-  "script-packages-store-s3": [],
   "secrets": [],
-  "secrets-backend-local": [
-   "local"
-  ],
-  "secrets-backend-vault": [
-   "vault"
-  ],
   "slo": [
    "achievement.unlocked",
    "error_budget_below",
+   "slo.budget",
+   "slo.budgetHome",
+   "slo.budgetOverview",
+   "slo.burn",
    "slo.objectives",
    "track-low-error-budget-as-problem",
    "warn-on-low-error-budget",
    "weekly.digest"
   ],
-  "statuspage": [],
-  "telemetry": [],
+  "statuspage": [
+   "custom-domains",
+   "pages",
+   "subscribers"
+  ],
+  "storage": [],
+  "telemetry": [
+   "sources"
+  ],
   "theme": [],
   "tips": [
    "welcome-tour"
@@ -169,6 +216,7 @@
    "operation-latency",
    "push",
    "trace-window",
+   "traces",
    "tracestream",
    "tracestream.traces"
   ],
@@ -176,7 +224,14 @@
    "triage",
    "triage.acknowledge"
   ],
+  "updates": [],
   "usage-reporting": [],
+  "voice": [
+   "speech-library",
+   "voice",
+   "voice-speech",
+   "voice-tts-clips"
+  ],
   "auth-credential": [
    "credential"
   ],
@@ -189,6 +244,11 @@
   "auth-saml": [
    "saml"
   ],
+  "backstage": [
+   "backstage",
+   "import",
+   "links"
+  ],
   "cache-memory": [
    "memory"
   ],
@@ -199,6 +259,12 @@
    "cpu",
    "disk",
    "memory"
+  ],
+  "gitops-github": [
+   "github"
+  ],
+  "gitops-gitlab": [
+   "gitlab"
   ],
   "healthcheck-container": [
    "container",
@@ -340,11 +406,54 @@
   "notification-webhook": [
    "webhook"
   ],
+  "oncall-goalert": [
+   "goalert"
+  ],
   "queue-bullmq": [
    "bullmq"
   ],
   "queue-memory": [
    "memory"
+  ],
+  "secrets-backend-local": [
+   "secrets-backend-local.local"
+  ],
+  "secrets-backend-vault": [
+   "secrets-backend-vault.vault"
+  ],
+  "speech-espeak": [
+   "espeak-ng"
+  ],
+  "speech-flite": [
+   "flite"
+  ],
+  "speech-neural": [
+   "kitten",
+   "kokoro"
+  ],
+  "speech-openai-compatible": [
+   "openai-audio-stt",
+   "openai-audio-tts",
+   "openai-compatible-server-stt",
+   "openai-compatible-server-tts"
+  ],
+  "speech-whisper": [
+   "whisper.cpp"
+  ],
+  "storage-local": [
+   "storage-local.local"
+  ],
+  "storage-postgres": [
+   "storage-postgres.postgres"
+  ],
+  "storage-s3": [
+   "storage-s3.s3"
+  ],
+  "voice-sip": [
+   "sip"
+  ],
+  "voice-twilio": [
+   "twilio"
   ]
  },
  "versions": {
@@ -358,7 +467,8 @@
    "banner": 1,
    "systemHealth": 1,
    "groupStatus": 1,
-   "uptime": 1
+   "uptime": 1,
+   "numeric_state": 1
   },
   "incident": {
    "incidents": 1,
@@ -384,11 +494,31 @@
    "metricstream": 1,
    "metric-window": 1
   },
+  "oncall": {
+   "native": 1,
+   "page_system": 1,
+   "assign_problem": 1
+  },
   "tracestream": {
    "push": 1,
    "tracestream": 1,
    "trace-window": 1,
    "operation-latency": 1
+  },
+  "voice": {
+   "voice": 1
+  },
+  "auth-credential": {
+   "credential": 1
+  },
+  "auth-github": {
+   "github": 2
+  },
+  "auth-ldap": {
+   "ldap": 6
+  },
+  "auth-saml": {
+   "saml": 4
   },
   "cache-memory": {
    "memory": 1
@@ -411,11 +541,11 @@
    "lookup": 1
   },
   "healthcheck-grpc": {
-   "grpc": 2,
+   "grpc": 3,
    "health": 1
   },
   "healthcheck-http": {
-   "http": 3,
+   "http": 4,
    "request": 1
   },
   "healthcheck-jenkins": {
@@ -427,14 +557,14 @@
    "node-health": 1
   },
   "healthcheck-mysql": {
-   "mysql": 2,
+   "mysql": 3,
    "query": 1
   },
   "healthcheck-ping": {
    "ping": 1
   },
   "healthcheck-postgres": {
-   "postgres": 2,
+   "postgres": 3,
    "query": 1
   },
   "healthcheck-rcon": {
@@ -446,7 +576,7 @@
    "source-players": 1
   },
   "healthcheck-redis": {
-   "redis": 2,
+   "redis": 3,
    "command": 1
   },
   "healthcheck-script": {
@@ -517,7 +647,7 @@
    "slack": 1
   },
   "notification-smtp": {
-   "smtp": 1
+   "smtp": 2
   },
   "notification-teams": {
    "teams": 1
@@ -531,11 +661,35 @@
   "notification-webhook": {
    "webhook": 1
   },
+  "oncall-goalert": {
+   "goalert": 1
+  },
   "queue-bullmq": {
    "bullmq": 1
   },
   "queue-memory": {
    "memory": 1
+  },
+  "secrets-backend-local": {
+   "secrets-backend-local.local": 1
+  },
+  "secrets-backend-vault": {
+   "secrets-backend-vault.vault": 1
+  },
+  "storage-local": {
+   "storage-local.local": 1
+  },
+  "storage-postgres": {
+   "storage-postgres.postgres": 1
+  },
+  "storage-s3": {
+   "storage-s3.s3": 1
+  },
+  "voice-sip": {
+   "sip": 1
+  },
+  "voice-twilio": {
+   "twilio": 1
   }
  },
  "namespaces": {
@@ -580,10 +734,6 @@
     "version": 1
    },
    {
-    "id": "numeric_state",
-    "version": 1
-   },
-   {
     "id": "problem_opened",
     "version": null
    },
@@ -596,7 +746,7 @@
     "version": null
    },
    {
-    "id": "problem_closed",
+    "id": "problem_resolved",
     "version": null
    },
    {

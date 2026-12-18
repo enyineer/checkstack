@@ -31,10 +31,10 @@ describe("removeSystemAnomalyData", () => {
     await removeSystemAnomalyData({
       db,
       entityWriter: {
-        write: async ({ apply }) => apply(),
+        write: async ({ apply }) => apply({ tx: db }),
         remove: async ({ id, apply }) => {
           removed.push(id);
-          await apply();
+          await apply({ tx: db });
         },
       },
       cache: { invalidateAnomalies, invalidateBaselines },

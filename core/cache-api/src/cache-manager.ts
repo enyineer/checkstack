@@ -1,5 +1,18 @@
+import type { ConnectionTestResult } from "@checkstack/common";
 import type { CacheProvider } from "./cache-provider";
 import type { CachePlugin } from "./cache-plugin";
+
+/**
+ * Where the active cache backend stands.
+ *
+ * - `"active"`: its plugin is installed and its provider serves.
+ * - `"unavailable"`: the stored active backend's plugin is not installed (never
+ *   was, or was uninstalled). Reads miss and writes are dropped until a backend
+ *   is installed or another one is activated.
+ */
+export type CacheActiveState =
+  | { status: "active"; pluginId: string }
+  | { status: "unavailable"; pluginId: string; reason: string };
 
 /**
  * CacheManager handles cache provider lifecycle and backend switching.
@@ -36,7 +49,23 @@ export interface CacheManager {
    *
    * @throws Error if connection test fails
    */
-  setActiveBackend(pluginId: string, config: unknown): Promise<void>;
+  setActiveBackend(args: { pluginId: string; config: unknown }): Promise<void>;
+
+  /**
+   * Test a backend's connection with a candidate config WITHOUT activating it.
+   * Always answers with a result (a failure is `ok: false`).
+   */
+  testBackend(args: {
+    pluginId: string;
+    config: unknown;
+  }): Promise<ConnectionTestResult>;
+
+  /**
+   * Where the active backend stands. `"unavailable"` after its plugin was
+   * uninstalled: reads miss and writes are dropped (a cache may always be
+   * empty) and the manager says so instead of silently serving a dead backend.
+   */
+  getActiveState(): CacheActiveState;
 
   /**
    * Gracefully shutdown the active cache provider.

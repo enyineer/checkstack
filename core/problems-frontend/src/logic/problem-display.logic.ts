@@ -32,7 +32,20 @@ const EVENT_LABELS: Record<ProblemEventType, string> = {
   unmuted: "Notifications resumed",
   linked: "Linked",
   unlinked: "Unlinked",
+  responder: "Responder changed",
 };
+
+/** "Ada is handling it" or "Nobody is handling it yet": the responder line of the status card. */
+export function problemResponderLine({
+  responderUserId,
+  responderName,
+}: {
+  responderUserId?: string | null;
+  responderName?: string | null;
+}): string {
+  if (!responderUserId) return "Nobody is handling it yet";
+  return responderName ? `${responderName} is handling it` : "Someone is handling it";
+}
 
 /**
  * The timeline label of an event. The "opened" event of a backfilled problem

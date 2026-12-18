@@ -7,7 +7,7 @@ Slots and extension points owned by `@checkstack/tracestream-common`. This page 
 
 ## Frontend slots
 
-### `plugin.tracestream.trace-correlations`
+### `tracestream.trace-correlations`
 
 Slot on the trace detail view (below the waterfall) for OTHER signals to surface data correlated with the open trace - e.g. logstream-frontend contributes the log events sharing the trace id. Fillers MUST self-hide (render null) when they find nothing; the host mounts every filler for every open trace.
 

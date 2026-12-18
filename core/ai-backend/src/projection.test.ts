@@ -17,7 +17,7 @@ import {
   unwrapProjectedInput,
   type AiToolExposure,
 } from "./projection";
-import { ToolValidationError } from "./propose-apply/validation-error";
+import { ToolValidationError } from "@checkstack/ai-backend-api";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 /**

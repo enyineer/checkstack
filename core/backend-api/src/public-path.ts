@@ -19,6 +19,8 @@ export interface PublicPathExtensionPoint {
    * prefix or starts with `${prefix}/` is treated as public.
    */
   register(def: { pathPrefix: string }): void;
+  /** Drop one of this plugin's prefixes; a no-op for an unknown prefix. */
+  unregister(args: { pathPrefix: string }): void;
 }
 
 /**
@@ -26,4 +28,8 @@ export interface PublicPathExtensionPoint {
  * the lean public bundle.
  */
 export const publicPathExtensionPoint =
-  createExtensionPoint<PublicPathExtensionPoint>("core.publicPath");
+createExtensionPoint<PublicPathExtensionPoint>({
+    id: "core.publicPath",
+    description: "Declare a same-origin path prefix whose pages are public and render through the lean public bundle.",
+    since: "1.0.0",
+  });

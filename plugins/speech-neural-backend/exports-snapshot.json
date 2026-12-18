@@ -1,0 +1,20 @@
+{
+  "package": "@checkstack/speech-neural-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "KITTEN_ENTRY_ID": "const",
+      "KOKORO_ENTRY_ID": "const",
+      "NEURAL_ENTRIES": "const",
+      "OnnxTtsEngine": "type",
+      "createOnnxTtsEngine": "function",
+      "default": "const",
+      "kittenEntry": "const",
+      "kittenSpec": "const",
+      "kokoroEntry": "const",
+      "kokoroSpec": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

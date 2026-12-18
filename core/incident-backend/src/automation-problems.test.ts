@@ -8,7 +8,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { ORPCError } from "@orpc/server";
 import type { AuthUser } from "@checkstack/backend-api";
-import type { ProblemLinkHandle } from "@checkstack/problems-backend";
+import type { ProblemLinkHandle } from "@checkstack/problems-backend-api";
 import type { ProblemSummary } from "@checkstack/problems-common";
 import { createMockLogger, stubRpcClient } from "@checkstack/test-utils-backend";
 import { createIncidentActions, planProblemIds } from "./automations";

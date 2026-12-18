@@ -9,7 +9,7 @@
  * - A system or part failing does not stop the others; it stays staged and is
  *   listed with Retry.
  */
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, resolveText, type Text } from "@checkstack/common";
 import type { SystemWrite } from "../assignments/staged-systems.logic";
 
 export type SaveStep =
@@ -72,7 +72,7 @@ export interface BuildSavePlanInput {
   canCreateConfig: boolean;
   systemWrites: ReadonlyArray<SystemWrite>;
   /** Dirty plugin parts, in registration order. */
-  parts: ReadonlyArray<{ id: string; label: string }>;
+  parts: ReadonlyArray<{ id: string; label: Text }>;
 }
 
 /** The ordered steps of one Save. Empty when nothing changed. */
@@ -108,7 +108,7 @@ export function buildSavePlan({
     steps.push({ kind: "updateConfig" });
   }
   for (const write of writes) steps.push({ kind: "system", write });
-  for (const part of parts) steps.push({ kind: "part", partId: part.id, label: part.label });
+  for (const part of parts) steps.push({ kind: "part", partId: part.id, label: resolveText(part.label) });
   return steps;
 }
 

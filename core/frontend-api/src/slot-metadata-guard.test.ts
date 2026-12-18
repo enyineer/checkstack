@@ -53,6 +53,24 @@ const returned = createSlot<undefined, ReturnedRuleMetadata>("test.returned");
 // @ts-expect-error an array of AccessRules
 const listed = createSlot<undefined, ListedRuleMetadata>("test.listed");
 
+// A context field named `key` or `ref` would be swallowed by React (the context
+// is spread into the filler's props).
+// @ts-expect-error `key` is reserved by React
+const keyedContext = createSlot<{ key: string }>("test.keyed-context");
+// @ts-expect-error `ref` is reserved by React
+const refContext = createSlot<{ ref: string }>("test.ref-context");
+const fineContext = createSlot<{ systemKey: string; children: string }>("test.fine-context");
+
+describe("slot context guard", () => {
+  it("keeps the slots declared above as plain definitions at runtime", () => {
+    expect([keyedContext.id, refContext.id, fineContext.id]).toEqual([
+      "test.keyed-context",
+      "test.ref-context",
+      "test.fine-context",
+    ]);
+  });
+});
+
 describe("slot metadata guard", () => {
   it("accepts gates and rejects bare access rules (type level)", () => {
     const verdicts: {

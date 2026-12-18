@@ -8,6 +8,7 @@ import {
   type TelemetryBatchMessage,
   type TelemetryAckMessage,
 } from "@checkstack/satellite-common";
+import { capabilityPayloadVersion } from "./capability-payload-version";
 
 /**
  * Default per-kind agent buffer caps. Generous item/byte bounds so short
@@ -376,6 +377,7 @@ export class TelemetryClient {
       type: "telemetry_batch",
       batchId,
       kind,
+      version: capabilityPayloadVersion({ kind }),
       payload: items,
       ...(droppedByGroup ? { droppedByGroup } : {}),
     };

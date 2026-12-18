@@ -15,12 +15,13 @@
     "pack": "bunx @checkstack/scripts plugin-pack"
   },
   "dependencies": {
+    "@checkstack/auth-backend-api": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/auth-backend": "workspace:*",
-    "zod": "^4.2.1",
-    "@checkstack/common": "workspace:*"
+    "@checkstack/common": "workspace:*",
+    "zod": "^4.2.1"
   },
   "devDependencies": {
+    "@checkstack/auth-common": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "typescript": "^5.9.3"
   },

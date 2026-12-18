@@ -1,7 +1,7 @@
 import { isRuleGranted } from "@checkstack/common";
 import type { AuthUser } from "@checkstack/backend-api";
 import type { AiTransport } from "@checkstack/ai-common";
-import type { RegisteredAiTool } from "./tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import type { AiToolRegistry } from "./tool-registry";
 
 /**

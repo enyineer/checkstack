@@ -1,4 +1,4 @@
-import type { CollectorRegistry } from "@checkstack/backend-api";
+import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
 import {
   collectorErrorOf,
   gradeCheckItem,

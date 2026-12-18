@@ -5,7 +5,7 @@ description: Home opens with a verdict (Down, Degraded, Watch, Up), lists what n
 
 Home (`/`) answers one question: what needs attention right now? It collects every current problem you can see - failing health checks, breaching SLOs, anomalies, open incidents, maintenances, dependency problems, log, metric and trace spikes and failed automation runs - and lists them in one table, a row per system, worst first.
 
-Home has two bands. The **top band** is always there: the verdict, any active incident, **Needs attention**, **For you** and **Platform problems**. The **lower band** below it (Get started, Changed, Reliability, Coverage gaps, Announcements, the welcome tour and your dashboards) folds to one line each while anything is Down or Degraded, so a bad day shows the problem and nothing else. Click a one-line row to open that section for the rest of your visit.
+Home has two bands. The **top band** is always there: the verdict, any active incident, **Needs attention**, **For you** and **Platform problems**. The **lower band** below it (Get started, Changed, Reliability, Coverage gaps, Announcements, the welcome tour and your dashboards) folds to its header line while anything is Down or Degraded, so a bad day shows the problem and nothing else. Click a section's title (the chevron beside it) to open it, and again to fold it. Your choice sticks for the rest of your visit, even when the data refreshes.
 
 You see the list when your role has **View problems**, or when one of your teams has a role on at least one system. In the second case the list (and the system page header, the Systems list and the Home badge) covers only the systems your teams have a role on. The same applies to the strip of your tasks, the wall screen and snooze: with only a team role they cover the systems your teams have a role on.
 
@@ -38,9 +38,9 @@ The table has one row per system with a problem, worst first:
 
 Acknowledged systems are dimmed and listed below the rest.
 
-Click a row, or the chevron at its end, to expand it in place. The expanded row shows:
+Click a row, or the chevron at its end, to expand it in place; click again to close it. Your choice sticks until you reload, even when the list refreshes. The expanded row shows:
 
-- The actions: **Open incident** when the system has an open incident (otherwise **Open system**), **Acknowledge** and **Snooze**.
+- The actions **Acknowledge** and **Snooze**. The row's primary button (above) stays in the row itself and is not repeated here.
 - "Also affects 2 downstream systems" when other systems depend on this one and have no problem of their own.
 - Every issue: its kind (Check, Incident, SLO, Anomaly, Log pattern, ...), its title, how much is folded into it and how long it has been going on. A failing check shows how long it has been failing, taken from its run history.
 - Who acknowledged or snoozed the system, and when.
@@ -118,7 +118,7 @@ Below the table, **For you** shows the things waiting for you as compact chips o
 - **Your follow-up**: a system you acknowledged, or one you snoozed that has not come back yet. It links to the system. It goes away as soon as the system recovers, you remove the acknowledgement or the snooze ends (a background sweep every 15 minutes is the backstop).
 - **Maintenance in 2 h**: a maintenance you can manage that starts within a day, soonest first. This is the "needs action" entry.
 - **Upcoming maintenance** ("Maintenance in 3 d"): the next windows within 7 days (at most 3) on systems you can see. Anyone who can read a system sees them, not only the people who manage the maintenance. A window already shown as "needs action" is not repeated.
-- **Your on-call**: a system where you are a contact labelled "On-Call" (add contacts on a system's page). Home shows one entry per system. Checkstack stores no on-call schedule, so the entry says you are the on-call contact, not when your shift starts.
+- **Your on-call**: a system you are on call for right now, resolved from its [on-call schedule](/checkstack/user-guide/concepts/on-call/) (a system's own attachment, else its group's, else its owning team's). Home shows one entry per system, and the entry goes away when your shift ends. A system label such as "On-Call" on a contact no longer counts.
 - Also an open incident nobody has updated for an hour, and an automation run that failed.
 
 A task chip links to what it concerns, for example the failed automation run. At most four show; the rest are counted ("+2 more tasks"). If your tasks could not be loaded, Home says so instead of hiding the line.
@@ -145,7 +145,7 @@ Home updates by itself when a problem starts, ends, or is acknowledged, and re-c
 
 ## Incidents, Get started, Reliability and Changed
 
-**Active incidents** show as one line each right under the status summary, before the list: the reference (INC-208), the title, the impact, how long the incident has been open and how long since its last update. A line turns amber with "no update for 61m" once the last update is older than 30 minutes. Home shows at most three lines and an "N more" link to the incidents list, and shows nothing when no incident is active or you cannot read incidents. While any incident is active, the sections below the list collapse to one line each.
+**Active incidents** show as one line each right under the status summary, before the list: the reference (INC-208), the title, the impact, how long the incident has been open and how long since its last update. A line turns amber with "no update for 61m" once the last update is older than 30 minutes. Home shows at most three lines and an "N more" link to the incidents list, and shows nothing when no incident is active or you cannot read incidents. While any incident is active, the sections below the list fold to their header line.
 
 **Get started** is a short checklist from the tour's First steps chapter, limited to what you can do, with progress such as 2/5 and a link per step. It shows during the first week of your account and while a step you can finish is still open. If you are in no team and cannot add systems, it tells you to ask your admin to add you to a team. Choose **Not now** to dismiss it for good.
 

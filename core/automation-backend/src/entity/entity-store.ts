@@ -81,6 +81,8 @@ export interface EntityStore {
     kind: string;
     entityId: string;
     transitions: ReadonlyArray<TransitionAppend>;
+    /** The kind's state version the rows are written at (default 1). */
+    stateVersion?: number;
   }): Promise<void>;
 
   /**
@@ -121,7 +123,13 @@ export function createEntityStore(db: SafeDatabase<Schema>): EntityStore {
       return db.transaction(async (tx) => fn(tx));
     },
 
-    async appendTransitions({ tx, kind, entityId, transitions }) {
+    async appendTransitions({
+      tx,
+      kind,
+      entityId,
+      transitions,
+      stateVersion = 1,
+    }) {
       if (transitions.length === 0) return;
       await tx.insert(entityTransitions).values(
         transitions.map((t) => ({
@@ -130,6 +138,7 @@ export function createEntityStore(db: SafeDatabase<Schema>): EntityStore {
           field: t.field,
           fromValue: t.fromValue,
           toValue: t.toValue,
+          stateVersion,
         })),
       );
     },

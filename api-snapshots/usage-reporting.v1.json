@@ -432,6 +432,46 @@
             },
             "type": "array"
           },
+          "contributedMetrics": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "size",
+                    "gauge",
+                    "counter"
+                  ],
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "level": {
+                  "enum": [
+                    "basic",
+                    "usage"
+                  ],
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "kind",
+                "level",
+                "label",
+                "description"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "lastReportAt": {
             "anyOf": [
               {
@@ -486,6 +526,7 @@
           "needsDecision",
           "schemaVersion",
           "categories",
+          "contributedMetrics",
           "lastReportAt",
           "lastReportStatus"
         ],
@@ -1063,6 +1104,46 @@
             },
             "type": "array"
           },
+          "contributedMetrics": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "size",
+                    "gauge",
+                    "counter"
+                  ],
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "level": {
+                  "enum": [
+                    "basic",
+                    "usage"
+                  ],
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "kind",
+                "level",
+                "label",
+                "description"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "lastReportAt": {
             "anyOf": [
               {
@@ -1117,6 +1198,7 @@
           "needsDecision",
           "schemaVersion",
           "categories",
+          "contributedMetrics",
           "lastReportAt",
           "lastReportStatus"
         ],

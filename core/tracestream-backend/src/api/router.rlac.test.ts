@@ -74,7 +74,8 @@ function stubService(
   return {
     createStream: async (input) => ({ ...stream("created-id", input.name) }),
     updateStream: notImplemented("updateStream"),
-    deleteStream: async () => {},
+    deleteStream: async () => ({ deleted: true }),
+    removeSystemLinks: notImplemented("removeSystemLinks"),
     listStreams: async ({ scope } = {}) => ({
       streams: inScope({ scope, items: [STREAM_1, STREAM_2] }),
     }),

@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { defineProblemKind } from "@checkstack/problems-common";
 import { pluginMetadata } from "./plugin-metadata";
@@ -12,13 +13,14 @@ import { sloAccess, sloResourceTypes } from "./access";
  * Read gate: the objective itself (`slo.slo` read, or a team grant on the
  * objective, which it inherits from its system).
  */
-export const sloBreachProblem = defineProblemKind(pluginMetadata, {
+export const sloBreachProblem = defineProblemKind({
+  plugin: pluginMetadata,
   localId: "breach",
   label: "SLO breached",
   description: "An objective ran out of error budget: availability is below its target.",
   icon: "Target",
-  key: z.object({ objectiveId: z.string(), systemId: z.string() }),
-  evidence: z.object({
+  key: new Versioned({ version: 1, schema: z.object({ objectiveId: z.string(), systemId: z.string() }) }),
+  evidence: new Versioned({ version: 1, schema: z.object({
     systemName: z.string(),
     /** Target availability in percent (e.g. 99.9). */
     target: z.number(),
@@ -32,7 +34,7 @@ export const sloBreachProblem = defineProblemKind(pluginMetadata, {
     availability: z.number().optional(),
     /** When the budget was evaluated (ISO). */
     evaluatedAt: z.string(),
-  }),
+  }) }),
   gate: { by: "resource", resourceType: sloResourceTypes.slo, rule: sloAccess.slo.read },
   gateId: (key) => key.objectiveId,
   systemId: (key) => key.systemId,

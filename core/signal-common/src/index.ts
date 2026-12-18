@@ -211,10 +211,13 @@ export interface SignalService {
    *
    * @example
    * ```typescript
-   * await signalService.broadcast(SYSTEM_STATUS_CHANGED, { status: "maintenance" });
+   * await signalService.broadcast({
+   *   signal: SYSTEM_STATUS_CHANGED,
+   *   payload: { status: "maintenance" },
+   * });
    * ```
    */
-  broadcast<T>(signal: Signal<T>, payload: T): Promise<void>;
+  broadcast<T>(args: { signal: Signal<T>; payload: T }): Promise<void>;
 
   /**
    * Emit a signal to a specific user.
@@ -222,55 +225,67 @@ export interface SignalService {
    *
    * @example
    * ```typescript
-   * await signalService.sendToUser(NOTIFICATION_RECEIVED, userId, { title: "New message" });
+   * await signalService.sendToUser({
+   *   signal: NOTIFICATION_RECEIVED,
+   *   userId,
+   *   payload: { title: "New message" },
+   * });
    * ```
    */
-  sendToUser<T>(signal: Signal<T>, userId: string, payload: T): Promise<void>;
+  sendToUser<T>(args: {
+    signal: Signal<T>;
+    userId: string;
+    payload: T;
+  }): Promise<void>;
 
   /**
    * Emit a signal to multiple users.
    *
    * @example
    * ```typescript
-   * await signalService.sendToUsers(NOTIFICATION_RECEIVED, [user1, user2], { title: "Alert" });
+   * await signalService.sendToUsers({
+   *   signal: NOTIFICATION_RECEIVED,
+   *   userIds: [user1, user2],
+   *   payload: { title: "Alert" },
+   * });
    * ```
    */
-  sendToUsers<T>(
-    signal: Signal<T>,
-    userIds: string[],
-    payload: T
-  ): Promise<void>;
+  sendToUsers<T>(args: {
+    signal: Signal<T>;
+    userIds: string[];
+    payload: T;
+  }): Promise<void>;
 
   /**
    * Emit a signal only to users from the provided list who have the required access.
    * Uses S2S RPC to filter users via AuthApi before sending.
    *
-   * @param signal - The signal to emit
-   * @param userIds - List of user IDs to potentially send to
-   * @param payload - Signal payload
-   * @param pluginMetadata - The plugin metadata (for constructing fully-qualified access rule ID)
-   * @param accessRule - Access rule object with native ID (will be prefixed with pluginId)
+   * - `signal`: the signal to emit
+   * - `userIds`: list of user IDs to potentially send to
+   * - `payload`: signal payload
+   * - `pluginMetadata`: the plugin metadata (for constructing fully-qualified access rule ID)
+   * - `accessRule`: access rule object with native ID (will be prefixed with pluginId)
    *
    * @example
    * ```typescript
    * import { pluginMetadata, healthCheckAccess } from "@checkstack/healthcheck-common";
    *
-   * await signalService.sendToAuthorizedUsers(
-   *   HEALTH_STATE_CHANGED,
-   *   subscriberUserIds,
-   *   { systemId, newState: "degraded" },
+   * await signalService.sendToAuthorizedUsers({
+   *   signal: HEALTH_STATE_CHANGED,
+   *   userIds: subscriberUserIds,
+   *   payload: { systemId, newState: "degraded" },
    *   pluginMetadata,
-   *   healthCheckAccess.status
-   * );
+   *   accessRule: healthCheckAccess.status,
+   * });
    * ```
    */
-  sendToAuthorizedUsers<T>(
-    signal: Signal<T>,
-    userIds: string[],
-    payload: T,
-    pluginMetadata: PluginMetadata,
-    accessRule: AccessRule
-  ): Promise<void>;
+  sendToAuthorizedUsers<T>(args: {
+    signal: Signal<T>;
+    userIds: string[];
+    payload: T;
+    pluginMetadata: PluginMetadata;
+    accessRule: AccessRule;
+  }): Promise<void>;
 }
 
 // =============================================================================

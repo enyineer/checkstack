@@ -29,7 +29,7 @@ export const dashboardPlugin = createFrontendPlugin({
     }),
     ext.dashboardWidget({
       id: "welcome",
-      priority: 0,
+      order: 0,
       title: "Welcome",
       description: "Welcome tip for new users",
       icon: Sparkles,
@@ -42,7 +42,7 @@ export const dashboardPlugin = createFrontendPlugin({
     }),
     ext.dashboardWidget({
       id: "system-health",
-      priority: 10,
+      order: 10,
       title: "System health",
       description: "Fleet health overview and the systems that need attention",
       icon: HeartPulse,
@@ -55,7 +55,7 @@ export const dashboardPlugin = createFrontendPlugin({
     }),
     ext.dashboardWidget({
       id: "recent-activity",
-      priority: 30,
+      order: 30,
       title: "Recent activity",
       description: "Live feed of health-check runs as they complete",
       icon: Terminal,

@@ -1,3 +1,4 @@
+import { principalKey, type NotificationResourceAccessResolver } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
 import {
   FOLLOW_EVERYTHING,
@@ -12,10 +13,6 @@ import {
   invalidAlertTypeIds,
   summarizeAlertTypes,
 } from "./follow-engine";
-import {
-  principalKey,
-  type NotificationResourceAccessResolver,
-} from "./resource-access";
 
 const sys = (k: string): FollowRef => ({ targetTypeId: "catalog.system", resourceKey: k });
 const inc = (k: string): FollowRef => ({ targetTypeId: "incident.incident", resourceKey: k });

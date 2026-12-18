@@ -18,7 +18,7 @@ import { useSignal } from "@checkstack/signal-frontend";
 import type {
   HealthCheckDiagramSlotContext,
   TypedAggregatedBucket,
-} from "../slots";
+} from "@checkstack/healthcheck-common";
 
 type AggregatedHistory = Awaited<
   ReturnType<

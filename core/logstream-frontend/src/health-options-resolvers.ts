@@ -1,4 +1,8 @@
-import type { OptionsResolver, ResolverOption } from "@checkstack/ui";
+import {
+  normalizeOptionsResult,
+  type OptionsResolver,
+  type ResolverOption,
+} from "@checkstack/ui";
 import {
   defineOptionsResolverExtension,
   type OptionsResolverMetadata,
@@ -214,7 +218,9 @@ export function logstreamOptionsResolverExtensions(): OptionsResolverMetadata[] 
       resolver: ref,
       resolve: async ({ formValues, hostValues, rpcApi }) => {
         const resolve = buildLogstreamOptionsResolvers({ rpcApi, strategyConfig: hostValues })[ref.id];
-        return resolve ? resolve({ ...formValues }) : [];
+        return resolve
+          ? normalizeOptionsResult({ result: await resolve({ ...formValues }) })
+          : { items: [] };
       },
     }),
   );

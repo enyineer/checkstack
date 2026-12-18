@@ -4,15 +4,16 @@ import {
   type SatelliteResultHandler,
   type SatelliteScriptPackageSink,
 } from "./satellite-ws-handler";
-import {
-  SatelliteCapabilityRegistryImpl,
-  type SatelliteCapabilityHandler,
-} from "./capability-registry";
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
+import { SatelliteCapabilityRegistryImpl } from "./capability-registry";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import type { SatelliteService } from "./service";
 import type { ConfigRelay } from "./config-relay";
 import type { SatelliteConnectionEvent } from "./entity";
-import type { SatelliteWithStatus } from "@checkstack/satellite-common";
+import {
+  SATELLITE_PROTOCOL_VERSION,
+  type SatelliteWithStatus,
+} from "@checkstack/satellite-common";
 
 const MOCK_SATELLITE: SatelliteWithStatus = {
   id: "sat-1",
@@ -878,8 +879,8 @@ describe("SatelliteWsHandler", () => {
     ) {
       const registry = new SatelliteCapabilityRegistryImpl();
       registry.register({
-        handler: handlerDef,
-        plugin: { pluginId: "test" } as never,
+        handler: { payloadVersion: 1, ...handlerDef },
+        plugin: { pluginId: handlerDef.kind.split(".")[0] } as never,
       });
       const h = new SatelliteWsHandler(
         service,
@@ -914,10 +915,70 @@ describe("SatelliteWsHandler", () => {
     }
 
     it("persists advertised capabilities on authenticate", async () => {
-      await authedWithRouter({ kind: "telemetry" });
+      await authedWithRouter({ kind: "telemetry.pull" });
       expect(service.updateCapabilities).toHaveBeenCalledWith("sat-1", [
         "telemetry",
       ]);
+    });
+
+    it("stamps the protocol version on authenticated and the payload version on capability_config", async () => {
+      const { ws } = await authedWithRouter({
+        kind: "logstream.forward",
+        payloadVersion: 3,
+        buildCapabilityConfig: async () => ({ targets: [] }),
+      });
+      expect(lastMessageOfType(ws, "authenticated")).toMatchObject({
+        protocolVersion: SATELLITE_PROTOCOL_VERSION,
+      });
+      expect(lastMessageOfType(ws, "capability_config")).toMatchObject({
+        kind: "logstream.forward",
+        version: 3,
+      });
+    });
+
+    it("refuses a telemetry batch stamped newer than the handler understands (terminal, handler never runs)", async () => {
+      const handleTelemetryBatch = mock(async () => ({ accepted: 1, rejected: 0 }));
+      const { ws, onMessage } = await authedWithRouter({
+        kind: "logstream.forward",
+        payloadVersion: 1,
+        handleTelemetryBatch,
+      });
+      ws.messages.length = 0;
+      await onMessage(
+        JSON.stringify({
+          type: "telemetry_batch",
+          batchId: "9",
+          kind: "logstream.forward",
+          version: 2,
+          payload: [{ line: "a" }],
+        }),
+      );
+      expect(handleTelemetryBatch).not.toHaveBeenCalled();
+      expect(lastMessageOfType(ws, "telemetry_ack")).toMatchObject({
+        batchId: "9",
+        accepted: 0,
+        retryable: false,
+      });
+    });
+
+    it("hands the handler the version an older agent stamped so it can migrate", async () => {
+      const handleTelemetryBatch = mock(async () => ({ accepted: 1, rejected: 0 }));
+      const { onMessage } = await authedWithRouter({
+        kind: "logstream.forward",
+        payloadVersion: 2,
+        handleTelemetryBatch,
+      });
+      await onMessage(
+        JSON.stringify({
+          type: "telemetry_batch",
+          batchId: "10",
+          kind: "logstream.forward",
+          payload: [{ line: "a" }],
+        }),
+      );
+      expect(handleTelemetryBatch).toHaveBeenCalledWith(
+        expect.objectContaining({ version: 1 }),
+      );
     });
 
     it("routes a telemetry_batch to its handler and acks the handler's counts", async () => {
@@ -926,7 +987,7 @@ describe("SatelliteWsHandler", () => {
         rejected: 1,
       }));
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream",
+        kind: "logstream.forward",
         handleTelemetryBatch,
       });
       ws.messages.length = 0;
@@ -934,7 +995,7 @@ describe("SatelliteWsHandler", () => {
         JSON.stringify({
           type: "telemetry_batch",
           batchId: "0",
-          kind: "logstream",
+          kind: "logstream.forward",
           payload: [{ line: "a" }],
         }),
       );
@@ -954,7 +1015,7 @@ describe("SatelliteWsHandler", () => {
         rejected: 0,
       }));
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream",
+        kind: "logstream.forward",
         handleTelemetryBatch,
       });
       const send = () =>
@@ -962,7 +1023,7 @@ describe("SatelliteWsHandler", () => {
           JSON.stringify({
             type: "telemetry_batch",
             batchId: "7",
-            kind: "logstream",
+            kind: "logstream.forward",
             payload: [{ line: "a" }],
           }),
         );
@@ -987,14 +1048,14 @@ describe("SatelliteWsHandler", () => {
         return { accepted: 3, rejected: 0 };
       });
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream",
+        kind: "logstream.forward",
         handleTelemetryBatch,
       });
       ws.messages.length = 0;
       const batch = {
         type: "telemetry_batch",
         batchId: "9",
-        kind: "logstream",
+        kind: "logstream.forward",
         payload: [{ line: "a" }],
       };
       // Start the first batch (suspends inside the handler on `gate`), then send
@@ -1020,14 +1081,14 @@ describe("SatelliteWsHandler", () => {
           : { accepted: 2, rejected: 0 };
       });
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream",
+        kind: "logstream.forward",
         handleTelemetryBatch,
       });
       ws.messages.length = 0;
       const batch = {
         type: "telemetry_batch",
         batchId: "11",
-        kind: "logstream",
+        kind: "logstream.forward",
         payload: [{ line: "a" }],
       };
       await onMessage(JSON.stringify(batch));
@@ -1041,7 +1102,7 @@ describe("SatelliteWsHandler", () => {
     });
 
     it("acks a non-retryable drop when no handler is registered for the kind", async () => {
-      const { ws, onMessage } = await authedWithRouter({ kind: "logstream" });
+      const { ws, onMessage } = await authedWithRouter({ kind: "logstream.forward" });
       ws.messages.length = 0;
       await onMessage(
         JSON.stringify({
@@ -1057,7 +1118,7 @@ describe("SatelliteWsHandler", () => {
 
     it("acks retryable when the handler throws (transient failure)", async () => {
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream",
+        kind: "logstream.forward",
         handleTelemetryBatch: mock(async () => {
           throw new Error("sink down");
         }),
@@ -1067,7 +1128,7 @@ describe("SatelliteWsHandler", () => {
         JSON.stringify({
           type: "telemetry_batch",
           batchId: "2",
-          kind: "logstream",
+          kind: "logstream.forward",
           payload: [],
         }),
       );
@@ -1078,19 +1139,20 @@ describe("SatelliteWsHandler", () => {
     it("routes a capability_status to its handler (no ack)", async () => {
       const handleCapabilityStatus = mock(async () => {});
       const { ws, onMessage } = await authedWithRouter({
-        kind: "metric-scrape",
+        kind: "telemetry.pull",
         handleCapabilityStatus,
       });
       ws.messages.length = 0;
       await onMessage(
         JSON.stringify({
           type: "capability_status",
-          kind: "metric-scrape",
+          kind: "telemetry.pull",
           payload: { targetId: "t1" },
         }),
       );
       expect(handleCapabilityStatus).toHaveBeenCalledWith({
         satelliteId: "sat-1",
+        version: 1,
         payload: { targetId: "t1" },
       });
       expect(lastMessageOfType(ws, "telemetry_ack")).toBeUndefined();
@@ -1098,12 +1160,12 @@ describe("SatelliteWsHandler", () => {
 
     it("pushes capability_config right after authenticated", async () => {
       const { ws } = await authedWithRouter({
-        kind: "metric-scrape",
+        kind: "telemetry.pull",
         buildCapabilityConfig: mock(async () => ({ targets: ["t1"] })),
       });
       const cfg = lastMessageOfType(ws, "capability_config");
       expect(cfg).toMatchObject({
-        kind: "metric-scrape",
+        kind: "telemetry.pull",
         payload: { targets: ["t1"] },
       });
     });
@@ -1111,13 +1173,13 @@ describe("SatelliteWsHandler", () => {
     it("re-pushes capability_config via pushCapabilityConfig", async () => {
       const build = mock(async () => ({ targets: ["t2"] }));
       const { h, ws } = await authedWithRouter({
-        kind: "metric-scrape",
+        kind: "telemetry.pull",
         buildCapabilityConfig: build,
       });
       ws.messages.length = 0;
-      await h.pushCapabilityConfig({ kind: "metric-scrape", satelliteId: "sat-1" });
+      await h.pushCapabilityConfig({ kind: "telemetry.pull", satelliteId: "sat-1" });
       const cfg = lastMessageOfType(ws, "capability_config");
-      expect(cfg).toMatchObject({ kind: "metric-scrape", payload: { targets: ["t2"] } });
+      expect(cfg).toMatchObject({ kind: "telemetry.pull", payload: { targets: ["t2"] } });
     });
 
     it("routes a capability_secret_request to resolveSecret and replies with its payload", async () => {
@@ -1125,7 +1187,7 @@ describe("SatelliteWsHandler", () => {
         payload: { bearerToken: "tok-123" },
       }));
       const { ws, onMessage } = await authedWithRouter({
-        kind: "metric-scrape",
+        kind: "telemetry.pull",
         resolveSecret,
       });
       ws.messages.length = 0;
@@ -1133,12 +1195,13 @@ describe("SatelliteWsHandler", () => {
         JSON.stringify({
           type: "capability_secret_request",
           requestId: "r1",
-          kind: "metric-scrape",
+          kind: "telemetry.pull",
           payload: { targetId: "t1" },
         }),
       );
       expect(resolveSecret).toHaveBeenCalledWith({
         satelliteId: "sat-1",
+        version: 1,
         payload: { targetId: "t1" },
       });
       const reply = lastMessageOfType(ws, "capability_secret_response");
@@ -1151,7 +1214,7 @@ describe("SatelliteWsHandler", () => {
 
     it("replies with the resolver's error (e.g. binding mismatch) and no payload", async () => {
       const { ws, onMessage } = await authedWithRouter({
-        kind: "metric-scrape",
+        kind: "telemetry.pull",
         resolveSecret: mock(async () => ({ error: "not bound to this satellite" })),
       });
       ws.messages.length = 0;
@@ -1159,7 +1222,7 @@ describe("SatelliteWsHandler", () => {
         JSON.stringify({
           type: "capability_secret_request",
           requestId: "r2",
-          kind: "metric-scrape",
+          kind: "telemetry.pull",
           payload: { targetId: "other" },
         }),
       );
@@ -1169,13 +1232,13 @@ describe("SatelliteWsHandler", () => {
     });
 
     it("errors a capability_secret_request when the kind has no resolveSecret", async () => {
-      const { ws, onMessage } = await authedWithRouter({ kind: "metric-scrape" });
+      const { ws, onMessage } = await authedWithRouter({ kind: "telemetry.pull" });
       ws.messages.length = 0;
       await onMessage(
         JSON.stringify({
           type: "capability_secret_request",
           requestId: "r3",
-          kind: "metric-scrape",
+          kind: "telemetry.pull",
           payload: { targetId: "t1" },
         }),
       );
@@ -1187,7 +1250,7 @@ describe("SatelliteWsHandler", () => {
 
     it("replies with an error when resolveSecret throws (never leaks the throw)", async () => {
       const { ws, onMessage } = await authedWithRouter({
-        kind: "metric-scrape",
+        kind: "telemetry.pull",
         resolveSecret: mock(async () => {
           throw new Error("resolver exploded");
         }),
@@ -1197,7 +1260,7 @@ describe("SatelliteWsHandler", () => {
         JSON.stringify({
           type: "capability_secret_request",
           requestId: "r4",
-          kind: "metric-scrape",
+          kind: "telemetry.pull",
           payload: { targetId: "t1" },
         }),
       );

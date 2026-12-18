@@ -25,4 +25,4 @@ import type { LogEvent } from "./schemas";
 export const LogEventDetailSlot = createSlot<{
   /** The expanded log event (already loaded by the host row). */
   event: LogEvent;
-}>("plugin.logstream.event-detail");
+}>("logstream.event-detail");

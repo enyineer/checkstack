@@ -45,7 +45,7 @@ export function landingCards<R extends LandingRoute>({
     return settingsSections
       .map((section) => ({
         id: section.id,
-        label: section.label,
+        label: resolveText(section.label),
         routes: routes
           .filter((route) => route.nav.group === section.id)
           .toSorted(byOrder),

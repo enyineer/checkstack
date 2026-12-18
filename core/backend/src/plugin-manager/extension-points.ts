@@ -31,6 +31,10 @@ interface Point {
   owner?: string;
   /** Only one plugin may contribute. */
   singleContributor: boolean;
+  /** What the point is for, as its owner declared it. */
+  description?: string;
+  /** The platform release that introduced it. */
+  since?: string;
 }
 
 /** The `id` of a contributed definition, for the listing. */
@@ -144,6 +148,8 @@ export function createExtensionPointManager() {
   }): T {
     const point = pointFor(ref.id);
     if (ref.singleContributor) point.singleContributor = true;
+    point.description ??= ref.description;
+    point.since ??= ref.since;
     const existing = point.bindings.get(plugin.pluginId);
     if (existing) return existing.handle as T;
     if (point.singleContributor && point.bindings.size > 0) {
@@ -205,6 +211,8 @@ export function createExtensionPointManager() {
     owner?: string;
   }): void {
     const point = pointFor(ref.id);
+    point.description ??= ref.description;
+    point.since ??= ref.since;
     if (point.create && point.owner && owner && point.owner !== owner) {
       throw new Error(
         `Extension point '${ref.id}' is already offered by plugin '${point.owner}'; ` +
@@ -245,6 +253,8 @@ export function createExtensionPointManager() {
       .map(([id, point]) => ({
         id,
         owner: point.owner,
+        description: point.description,
+        since: point.since,
         singleContributor: point.singleContributor,
         contributors: [...point.bindings.values()]
           .filter((binding) => binding.contributions.length > 0)

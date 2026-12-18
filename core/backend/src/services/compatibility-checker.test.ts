@@ -223,3 +223,63 @@ describe("checkHostEngines / engines in checkCompatibility", () => {
     expect(issues.map((i) => i.pluginName)).toEqual(["@scope/example-frontend"]);
   });
 });
+
+describe("checkHostEngines: plugin API version", () => {
+  const check = ({ apiVersion }: { apiVersion?: number }) =>
+    checkHostEngines({
+      pkg: {
+        name: "@scope/example",
+        checkstack: { engines: "^1.0.0", apiVersion },
+      },
+      hostVersion: HOST,
+      requireEngines: true,
+    });
+
+  it("accepts a plugin built for this API version or older, or one that does not say", () => {
+    expect(check({ apiVersion: 1 })).toBeUndefined();
+    expect(check({})).toBeUndefined();
+  });
+
+  it("refuses a plugin built for a NEWER API version than the host serves", () => {
+    expect(check({ apiVersion: 2 })?.message).toContain("plugin API version 2");
+  });
+});
+
+describe("remote name collisions at install", () => {
+  const frontend = (name: string): InstallPackageMetadata =>
+    minimalPkg({ name, checkstack: { type: "frontend", pluginId: "x", engines: "^1.0.0" } });
+
+  it("refuses a frontend whose derived remote name equals an installed package's", () => {
+    const issues = checkCompatibility({
+      hostVersion: HOST,
+      packages: [frontend("@acme/widget-frontend")],
+      loadedVersions: new Map(),
+      installedPackageNames: ["@acme-widget/frontend"],
+    });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ kind: "remote-name-collision", dependency: "acme_widget_frontend" });
+    expect(issues[0]?.message).toContain("@acme-widget/frontend");
+  });
+
+  it("allows reinstalling the same package and unrelated names", () => {
+    expect(
+      checkCompatibility({
+        hostVersion: HOST,
+        packages: [frontend("@acme/widget-frontend")],
+        loadedVersions: new Map(),
+        installedPackageNames: ["@acme/widget-frontend", "@acme/other-frontend"],
+      }),
+    ).toEqual([]);
+  });
+
+  it("ignores a backend-only package", () => {
+    expect(
+      checkCompatibility({
+        hostVersion: HOST,
+        packages: [minimalPkg({ name: "@acme/widget-frontend" })],
+        loadedVersions: new Map(),
+        installedPackageNames: ["@acme-widget/frontend"],
+      }),
+    ).toEqual([]);
+  });
+});

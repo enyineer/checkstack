@@ -10,13 +10,18 @@
  * round-trip behaviour is covered by integration tests against a real DB
  * via the dispatch engine tests.
  */
-import { defineArtifactType } from "./action-types";
+import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { z } from "zod";
 import { call } from "@orpc/server";
 import { AuthApi } from "@checkstack/auth-common";
 import { resolveProcedureEmissions } from "@checkstack/backend-api";
-import { defineHook, Versioned, type RpcClient, type RpcContext } from "@checkstack/backend-api";
+import {
+  defineHook,
+  Versioned,
+  type RpcClient,
+  type RpcContext,
+} from "@checkstack/backend-api";
 import { createMockRpcContext, createMockSignalService, type MockSignalService, mockClient } from "@checkstack/test-utils-backend";
 import {
   AUTOMATION_DEFINITION_CHANGED,
@@ -42,11 +47,7 @@ import {
   type TriggerRegistry,
 } from "./trigger-registry";
 import { createAutomationTemplateRegistry } from "./template-registry";
-import type {
-  ActionDefinition,
-  ArtifactTypeDefinition,
-  TriggerDefinition,
-} from "./action-types";
+import type { ActionDefinition, ArtifactTypeDefinition, TriggerDefinition } from "@checkstack/automation-backend-api";
 import type { AutomationStore } from "./automation-store";
 import { createAutomationRouter, type AutomationRouter } from "./router";
 import { createAutomationWrites } from "./automation-writes";
@@ -56,7 +57,7 @@ import { createChangeDeriverRegistry } from "./entity/change-derivers";
 import { createOutcomeRegistry, type OutcomeRegistry } from "./outcomes/outcome-registry";
 import { fakeReader, lookupOf, sampleCatalog } from "./outcomes/fake-target-providers";
 import type { TargetProviderLookup } from "./outcomes/target-resolver";
-import { defineAction, defineTrigger } from "./action-types";
+import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
 
 // ─── Test plugin metadata ────────────────────────────────────────────────
 
@@ -73,7 +74,7 @@ const sampleTrigger = defineTrigger({
   category: "Incidents",
   payloadSchema: samplePayloadSchema,
   hook: sampleHook,
-  contextKey: (p) => p.incidentId,
+  contextKey: ({ payload: p }) => p.incidentId,
   contextKeyLabel: "incident",
 });
 
@@ -369,7 +370,7 @@ function makeRouter({
   const router = createAutomationRouter({
     db: db as never,
     automationStore,
-    writes: createAutomationWrites({ automationStore, actionRegistry, authClient }),
+    writes: createAutomationWrites({ automationStore, actionRegistry, authClient, emitHook: async () => {} }),
     triggerRegistry,
     actionRegistry,
     artifactTypeRegistry,

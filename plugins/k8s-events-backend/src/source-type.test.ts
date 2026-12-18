@@ -3,7 +3,7 @@ import type { Logger } from "@checkstack/common";
 import type {
   BoundTelemetrySink,
   TelemetryEmitResult,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import type { TelemetryRecord } from "@checkstack/telemetry-common";
 import { k8sEventsConfigSchema } from "@checkstack/k8s-events-common";
 import { k8sEventsSourceType } from "./index";
@@ -26,10 +26,13 @@ function fakeSink(): {
   const emits: Array<{ signal: string; records: readonly unknown[] }> = [];
   const sink: BoundTelemetrySink = {
     boundSignals: ["logs"],
-    async emit<S extends "logs" | "metrics" | "traces">(
-      signal: S,
-      records: TelemetryRecord<S>[],
-    ): Promise<TelemetryEmitResult> {
+    async emit<S extends "logs" | "metrics" | "traces">({
+      signal,
+      records,
+    }: {
+      signal: S;
+      records: TelemetryRecord<S>[];
+    }): Promise<TelemetryEmitResult> {
       emits.push({ signal, records });
       return { bound: true, accepted: records.length, rejected: 0 };
     },

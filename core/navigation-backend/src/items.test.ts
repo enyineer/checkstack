@@ -143,12 +143,16 @@ describe("applyResolvedLabels", () => {
 
 describe("refreshNavItemLabels", () => {
   it("calls each resolver once per type with every readable id (batched)", async () => {
-    const resolveNames = mock(async (ids: string[]) =>
-      new Map(ids.filter((id) => id !== "gone").map((id) => [id, `name-${id}`])),
+    const resolve = mock(async ({ ids }: { ids: string[] }) =>
+      new Map(
+        ids
+          .filter((id) => id !== "gone")
+          .map((id) => [id, { id, name: `name-${id}` }]),
+      ),
     );
     const resolver: ResourceResolver = {
-      resolveNames,
-      search: async () => [],
+      resolve,
+      search: async () => ({ items: [] }),
     };
     const registry = {
       get: (type: string) => (type === "catalog.system" ? resolver : undefined),
@@ -163,18 +167,18 @@ describe("refreshNavItemLabels", () => {
       registry,
       readableIds: allReadable,
     });
-    expect(resolveNames).toHaveBeenCalledTimes(1);
-    expect(resolveNames.mock.calls[0][0].toSorted()).toEqual(["a", "b", "gone"]);
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(resolve.mock.calls[0][0].ids.toSorted()).toEqual(["a", "b", "gone"]);
     // x.thing has no resolver, so it cannot be access-checked and is hidden.
     expect(result.map((i) => i.label)).toEqual(["name-a", "name-b"]);
   });
 
   it("never passes an unreadable id to the resolver or shows its name", async () => {
-    const resolveNames = mock(async (ids: string[]) =>
-      new Map(ids.map((id) => [id, `name-${id}`])),
+    const resolve = mock(async ({ ids }: { ids: string[] }) =>
+      new Map(ids.map((id) => [id, { id, name: `name-${id}` }])),
     );
     const registry = {
-      get: (): ResourceResolver => ({ resolveNames, search: async () => [] }),
+      get: (): ResourceResolver => ({ resolve, search: async () => ({ items: [] }) }),
     };
     const result = await refreshNavItemLabels({
       items: [
@@ -184,7 +188,7 @@ describe("refreshNavItemLabels", () => {
       registry,
       readableIds: async ({ ids }) => ids.filter((id) => id !== "revoked"),
     });
-    expect(resolveNames.mock.calls[0][0]).toEqual(["ok"]);
+    expect(resolve.mock.calls[0][0].ids).toEqual(["ok"]);
     expect(result.map((i) => i.label)).toEqual(["name-ok"]);
   });
 
@@ -192,8 +196,9 @@ describe("refreshNavItemLabels", () => {
     const onError = mock(() => {});
     const registry = {
       get: (): ResourceResolver => ({
-        resolveNames: async (ids) => new Map(ids.map((id) => [id, id])),
-        search: async () => [],
+        resolve: async ({ ids }) =>
+          new Map(ids.map((id) => [id, { id, name: id }])),
+        search: async () => ({ items: [] }),
       }),
     };
     const result = await refreshNavItemLabels({
@@ -212,10 +217,10 @@ describe("refreshNavItemLabels", () => {
     const onError = mock(() => {});
     const registry = {
       get: (): ResourceResolver => ({
-        resolveNames: async () => {
+        resolve: async () => {
           throw new Error("down");
         },
-        search: async () => [],
+        search: async () => ({ items: [] }),
       }),
     };
     const result = await refreshNavItemLabels({

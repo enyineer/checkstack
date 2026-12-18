@@ -14,7 +14,6 @@ export {
   type NpmPluginSource,
   type TarballPluginSource,
   type GithubPluginSource,
-  type CatalogPluginSource,
 } from "@checkstack/common";
 
 export {
@@ -23,6 +22,8 @@ export {
   uninstallPreviewSchema,
   installedPluginSchema,
   installEventSchema,
+  installSourceSchema,
+  type InstallSource,
   installEventActionEnum,
   installEventPhaseEnum,
   installEventStatusEnum,

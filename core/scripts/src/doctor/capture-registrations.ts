@@ -1,7 +1,7 @@
+import { resetSandboxPolicyProvider } from "@checkstack/backend-api/sandbox";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  resetSandboxPolicyProvider,
   type BackendPlugin,
 } from "@checkstack/backend-api";
 import {
@@ -87,12 +87,26 @@ function backendSourceFile({ dir }: { dir: string }): string {
     : path.join(dir, "src", "index.ts");
 }
 
+/**
+ * Object-arg extension points wrap the definition next to its callbacks
+ * (`register({ source, ... })`, `register({ linkType, onProblemEvent })`): the
+ * id lives one level down under these keys.
+ */
+const WRAPPER_KEYS = ["source", "linkType"] as const;
+
 function definitionIdOf({ arg }: { arg: unknown }): string | undefined {
   if (typeof arg !== "object" || arg === null) return undefined;
   const record = arg as Record<string, unknown>;
   for (const key of ID_KEYS) {
     const value = record[key];
     if (typeof value === "string") return value;
+  }
+  for (const key of WRAPPER_KEYS) {
+    const wrapped = record[key];
+    if (typeof wrapped === "object" && wrapped !== null) {
+      const nested = definitionIdOf({ arg: wrapped });
+      if (nested !== undefined) return nested;
+    }
   }
   return undefined;
 }
@@ -247,7 +261,7 @@ async function captureRegistrationsUnguarded(
       },
     ) as Parameters<BackendPlugin["register"]>[0];
 
-    plugin.register(env);
+    await plugin.register(env);
     registering = false;
 
     for (const entry of inits) {

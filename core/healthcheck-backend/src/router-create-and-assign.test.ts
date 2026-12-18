@@ -89,20 +89,34 @@ function createCapturingDb(
       };
     },
   });
-  const execute = async (query: unknown) => {
-    options.executed?.push(query);
-  };
-  let tail: Promise<unknown> = Promise.resolve();
+  // `serialize` models the advisory lock: the FIRST `tx.execute` of a
+  // transaction takes it, and it is held until that transaction ends. A
+  // transaction that never takes the lock (the write transactions the service
+  // opens on its own connection while the lock is held) is never blocked.
+  let lockTail: Promise<unknown> = Promise.resolve();
   const select = () => ({ from: () => emptyWhere });
   return {
     insert,
     update,
     select,
     transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
-      if (!options.serialize) return fn({ insert, execute, select, update });
-      const run = tail.then(() => fn({ insert, execute, select, update }));
-      tail = run.catch(() => {});
-      return run;
+      let releaseLock: (() => void) | undefined;
+      const execute = async (query: unknown) => {
+        options.executed?.push(query);
+        if (options.serialize && !releaseLock) {
+          const previous = lockTail;
+          const gate = new Promise<void>((resolve) => {
+            releaseLock = resolve;
+          });
+          lockTail = previous.then(() => gate);
+          await previous;
+        }
+      };
+      try {
+        return await fn({ insert, execute, select, update });
+      } finally {
+        releaseLock?.();
+      }
     },
   };
 }
@@ -128,10 +142,13 @@ function buildRouter(
 ) {
   const signalService = broadcasts
     ? ({
-        broadcast: (
-          signal: { id: string },
-          payload: Record<string, unknown>,
-        ) => {
+        broadcast: ({
+          signal,
+          payload,
+        }: {
+          signal: { id: string };
+          payload: Record<string, unknown>;
+        }) => {
           broadcasts.push({ signalId: signal.id, payload });
           return Promise.resolve();
         },

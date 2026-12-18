@@ -3,12 +3,17 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
+      "CLIENT_CLOSE_TIMEOUT_MS": "const",
       "CollectionVerdict": "type",
       "CollectorOutcome": "interface",
+      "CollectorRegistryStore": "class",
+      "EngineCollectorResult": "interface",
       "HealthCheckCollectionHooks": "interface",
       "HealthCheckCollectionOutcome": "interface",
       "RunHealthCheckCollectionParams": "interface",
+      "StrategyRegistry": "class",
       "buildTemplateContext": "function",
+      "createHealthCheckRegistries": "function",
       "runHealthCheckCollection": "function",
       "worseCollectionVerdict": "function"
     }

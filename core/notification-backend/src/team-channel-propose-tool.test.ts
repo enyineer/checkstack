@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
-import { ToolValidationError } from "@checkstack/ai-backend";
+import { ToolValidationError } from "@checkstack/ai-backend-api";
 import { DEFAULT_TEAM_CHANNEL_SCHEDULE, type TeamChannel } from "@checkstack/notification-common";
 import { createProposeTeamChannelTool } from "./team-channel-propose-tool";
 import type { TeamChannelService } from "./team-channels";

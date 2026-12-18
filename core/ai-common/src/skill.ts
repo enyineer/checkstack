@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Text } from "@checkstack/common";
 import { ResourceIdSchema } from "@checkstack/common";
 
 /**
@@ -17,8 +18,18 @@ import { ResourceIdSchema } from "@checkstack/common";
  * relevant skills (a chat picker hides analyze-only skills, and vice versa).
  */
 
-/** The surfaces a skill can target. */
-export const AiSkillTargetSchema = z.enum(["chat", "ai_analyze"]);
+/** The chat skill picker surface. */
+export const AI_SKILL_TARGET_CHAT = "chat";
+/** The `ai_analyze` automation action surface. */
+export const AI_SKILL_TARGET_AI_ANALYZE = "ai_analyze";
+
+/**
+ * The surfaces a skill can target, as an OPEN id: the two surfaces above ship
+ * with the platform, and a later surface needs no schema change (the target
+ * list used to be a two-member enum capped at two entries, so a third surface
+ * broke every stored and contributed skill).
+ */
+export const AiSkillTargetSchema = z.string().min(1).max(100);
 export type AiSkillTarget = z.infer<typeof AiSkillTargetSchema>;
 
 /**
@@ -50,8 +61,13 @@ export const AiSkillSchema = z.object({
   targets: z
     .array(AiSkillTargetSchema)
     .min(1)
-    .max(2)
-    .describe("Surfaces the skill applies to: chat and/or ai_analyze."),
+    .max(20)
+    .describe("Surfaces the skill applies to (chat, ai_analyze, ...)."),
+  /**
+   * Version of the skill definition (the prompt contract). Contributed skills
+   * bump it when their prompt changes meaning; absent means 1.
+   */
+  version: z.number().int().min(1).optional(),
   /** Instruction fragment folded into the system prompt when the skill is active. */
   systemPrompt: z
     .string()
@@ -95,8 +111,19 @@ export const AiSkillDefinitionInputSchema = AiSkillSchema.omit({
   pluginId: true,
   createdAt: true,
   updatedAt: true,
+  name: true,
+  description: true,
 });
-export type AiSkillDefinitionInput = z.input<typeof AiSkillDefinitionInputSchema>;
+/**
+ * A contributed skill. `name` and `description` are {@link Text} (translatable);
+ * the registry resolves them to the plain strings the skill picker shows.
+ */
+export type AiSkillDefinitionInput = z.input<
+  typeof AiSkillDefinitionInputSchema
+> & {
+  name: Text;
+  description: Text;
+};
 
 /** RPC input to create a global user skill (server stamps id/source/owner). */
 export const CreateSkillInputSchema = AiSkillSchema.pick({

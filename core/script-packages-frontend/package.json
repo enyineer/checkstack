@@ -31,6 +31,7 @@
     "@checkstack/script-packages-common": "workspace:*",
     "@checkstack/sdk": "workspace:*",
     "@checkstack/signal-frontend": "workspace:*",
+    "@checkstack/storage-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "lucide-react": "^1.91.0",
     "react": "19.2.7",

@@ -4,7 +4,7 @@ import {
   listSecretFieldKeys,
   type FieldErrorMap,
   type JsonSchema,
-  type LucideIconName,
+  type PluginIcon,
 } from "@checkstack/ui";
 import type { StatusOrNeutral } from "@checkstack/common";
 
@@ -19,17 +19,10 @@ export interface DeliveryStrategy {
   qualifiedId: string;
   displayName: string;
   description?: string;
-  icon?: LucideIconName;
+  icon?: PluginIcon;
   ownerPluginId: string;
   contactResolution: {
-    type:
-      | "auth-email"
-      | "auth-provider"
-      | "user-config"
-      | "oauth-link"
-      | "identity"
-      | "custom";
-    provider?: string;
+    type: "auth-email" | "user-config" | "oauth-link" | "identity" | "custom";
     field?: string;
   };
   requiresUserConfig: boolean;
@@ -57,9 +50,6 @@ export function contactResolutionLabel({
     case "auth-email": {
       return "Uses each person's sign-in email";
     }
-    case "auth-provider": {
-      return "Uses each person's sign-in account";
-    }
     case "user-config": {
       return "Each person enters their own address";
     }
@@ -70,6 +60,7 @@ export function contactResolutionLabel({
       return "Each person adds their own address";
     }
     default: {
+      // `custom`: the channel resolves each person itself.
       return "Set up per person";
     }
   }
@@ -128,7 +119,7 @@ export interface ChannelRow {
   strategyId: string;
   name: string;
   description: string;
-  icon: LucideIconName | undefined;
+  icon: PluginIcon | undefined;
   status: ChannelStatus;
   badge: { status: StatusOrNeutral; label: string };
   /** "Set up" while required settings are missing, otherwise "Edit". */

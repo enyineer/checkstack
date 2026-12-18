@@ -73,20 +73,20 @@ export function createIncidentCache({
     cacheManager,
     pluginId: "incident",
     defaultTtlMs: INCIDENT_TTL_MS,
-    onError: (op, error) => {
+    onError: ({ op, error }) => {
       logger.warn(`incident cache ${op} failed: ${String(error)}`);
     },
   });
 
   return {
-    wrapIncident: (id, loader) => scope.wrap(incidentKey(id), loader),
-    wrapSystem: (systemId, loader) => scope.wrap(systemKey(systemId), loader),
+    wrapIncident: (id, loader) => scope.wrap({ key: incidentKey(id), loader }),
+    wrapSystem: (systemId, loader) => scope.wrap({ key: systemKey(systemId), loader }),
 
     invalidateForMutation: async ({ incidentId, systemIds }) => {
       await Promise.all([
-        scope.invalidate(incidentKey(incidentId)),
+        scope.invalidate({ key: incidentKey(incidentId) }),
         ...systemIds.map((systemId) =>
-          scope.invalidate(systemKey(systemId)),
+          scope.invalidate({ key: systemKey(systemId) }),
         ),
         onLinksChanged?.().catch((error: unknown) => {
           logger.warn(`incident link-change hook failed: ${String(error)}`);
@@ -95,7 +95,7 @@ export function createIncidentCache({
     },
 
     invalidateSystem: async (systemId) => {
-      await scope.invalidate(systemKey(systemId));
+      await scope.invalidate({ key: systemKey(systemId) });
     },
 
     scope,

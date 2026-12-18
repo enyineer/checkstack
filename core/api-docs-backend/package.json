@@ -14,7 +14,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@checkstack/ai-backend": "workspace:*",
+    "@checkstack/ai-backend-api": "workspace:*",
     "@checkstack/api-docs-common": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",

@@ -39,6 +39,7 @@ export const Breadcrumb = React.forwardRef<HTMLElement, BreadcrumbProps>(
       <nav
         ref={ref}
         aria-label="Breadcrumb"
+        data-nav-ok="breadcrumb trail"
         className={cn("text-sm text-muted-foreground", className)}
         {...props}
       >

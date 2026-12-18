@@ -5,7 +5,8 @@ import {
   QueueStats,
   ConsumeOptions,
   RecurringJobDetails,
-  RecurringSchedule,
+  EnqueueOptions,
+  ScheduleRecurringOptions,
   JobSummary,
   JobState,
   ListJobsOptions,
@@ -20,7 +21,10 @@ import {
   JobType as BullJobType,
 } from "bullmq";
 import type { BullMQConfig } from "./plugin";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  type ConnectionTestOutcome,
+} from "@checkstack/common";
 
 /**
  * Consumer group state tracking
@@ -61,29 +65,33 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
   }
 
   /**
-   * Test Redis connection by attempting a simple operation
-   * @throws Error if connection fails
+   * Test the Redis connection by attempting a simple operation. A Redis that
+   * cannot be reached is a failed outcome (the check completed), not an error.
    */
-  async testConnection(): Promise<void> {
+  async testConnection(): Promise<ConnectionTestOutcome> {
     try {
       // Try to get job counts - this will fail if Redis is not accessible
       await this.queue.getJobCounts();
+      return {
+        ok: true,
+        message: `Connected to Redis at ${this.config.host}:${this.config.port}.`,
+      };
     } catch (error) {
-      const message = extractErrorMessage(error);
-      throw new Error(
-        `Failed to connect to Redis at ${this.config.host}:${this.config.port}: ${message}`,
-      );
+      return {
+        ok: false,
+        message: `Cannot reach Redis at ${this.config.host}:${this.config.port}.`,
+        details: extractErrorMessage(error),
+      };
     }
   }
 
-  async enqueue(
-    data: T,
-    options?: {
-      priority?: number;
-      startDelay?: number;
-      jobId?: string;
-    },
-  ): Promise<string> {
+  async enqueue({
+    data,
+    options,
+  }: {
+    data: T;
+    options?: EnqueueOptions;
+  }): Promise<string> {
     if (this.stopped) {
       throw new Error("Queue has been stopped");
     }
@@ -107,10 +115,13 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
     return job.id!;
   }
 
-  async consume(
-    consumer: QueueConsumer<T>,
-    options: ConsumeOptions,
-  ): Promise<void> {
+  async consume({
+    consumer,
+    options,
+  }: {
+    consumer: QueueConsumer<T>;
+    options: ConsumeOptions;
+  }): Promise<void> {
     if (this.stopped) {
       throw new Error("Queue has been stopped");
     }
@@ -200,15 +211,13 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
     }
   }
 
-  async scheduleRecurring(
-    data: T,
-    options: {
-      jobId: string;
-      priority?: number;
-      /** Optional delay before the first execution (delta-based scheduling). */
-      startDelay?: number;
-    } & RecurringSchedule,
-  ): Promise<string> {
+  async scheduleRecurring({
+    data,
+    options,
+  }: {
+    data: T;
+    options: ScheduleRecurringOptions;
+  }): Promise<string> {
     if (this.stopped) {
       throw new Error("Queue has been stopped");
     }
@@ -251,7 +260,7 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
     return jobId;
   }
 
-  async cancelRecurring(jobId: string): Promise<void> {
+  async cancelRecurring({ jobId }: { jobId: string }): Promise<void> {
     if (this.stopped) {
       throw new Error("Queue has been stopped");
     }
@@ -268,9 +277,11 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
     return schedulers.map((scheduler) => scheduler.key);
   }
 
-  async getRecurringJobDetails(
-    jobId: string,
-  ): Promise<RecurringJobDetails<T> | undefined> {
+  async getRecurringJobDetails({
+    jobId,
+  }: {
+    jobId: string;
+  }): Promise<RecurringJobDetails<T> | undefined> {
     if (this.stopped) {
       throw new Error("Queue has been stopped");
     }

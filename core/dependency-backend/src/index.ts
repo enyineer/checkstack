@@ -1,12 +1,15 @@
-import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
-import { dependencyAlertType } from "@checkstack/dependency-common";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
+import { dependencyAlertType, dependencyHooks } from "@checkstack/dependency-common";
 import * as schema from "./schema";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import {
+  type EmitHookFn,
+  type SafeDatabase,
+} from "@checkstack/backend-api";
 import {
   createTriageChangeNotifier,
   triageIssuesExtensionPoint,
   withTriageNotify,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 import {
   dependencyResource,
   dependencyCapabilities,
@@ -19,27 +22,23 @@ import {
 } from "@checkstack/dependency-common";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { resolveRoute } from "@checkstack/common";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
-import {
-  automationActionExtensionPoint,
-  automationArtifactTypeExtensionPoint,
-  automationTriggerExtensionPoint,
-  entityExtensionPoint,
-  type EntityHandle,
-} from "@checkstack/automation-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
+import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint, automationTriggerExtensionPoint, entityExtensionPoint, type EntityHandle } from "@checkstack/automation-backend-api";
 import { DependencyService } from "./services/dependency-service";
 import { WarningEvaluationService } from "./services/warning-evaluation-service";
 import type { SystemStatus } from "./services/warning-evaluation-service";
 import { buildSystemStatuses } from "./services/fetch-system-statuses";
 import { createRouter } from "./router";
-import { createDependencyLifecycle } from "./services/dependency-lifecycle";
+import {
+  createDependencyLifecycle,
+  removeSystemEdges,
+} from "./services/dependency-lifecycle";
 import {
   createDependencyActions,
   dependencyArtifactType,
   dependencyEntityTriggers,
   dependencyTriggers,
 } from "./automations";
-import { dependencyHooks } from "./hooks";
 import { CatalogApi, catalogSystemResource } from "@checkstack/catalog-common";
 import { HealthCheckApi, healthStatusToKind } from "@checkstack/healthcheck-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
@@ -61,11 +60,15 @@ import {
   dependencyChangeToPayload,
   type DependencyEdgeState,
 } from "./dependency-entity";
-import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
+import { entityKindExtensionPoint } from "@checkstack/gitops-backend-api";
 import { registerDependencyGitOpsKinds } from "./dependency-gitops-kinds";
 import { createDependencyTriageSource } from "./triage-source";
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 import { dependencyTourContribution } from "@checkstack/dependency-common";
+
+// The plugin's hook emitter, available from `afterPluginsReady` on (GitOps and
+// automation writes run later).
+let storedEmitHook: EmitHookFn | undefined;
 
 // =============================================================================
 // Plugin Definition
@@ -74,7 +77,8 @@ import { dependencyTourContribution } from "@checkstack/dependency-common";
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    const dependencyRegistration = env.registerResource(dependencyResource, {
+    const dependencyRegistration = env.registerResource({
+      resource: dependencyResource,
       inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(dependencyCapabilities));
@@ -181,6 +185,7 @@ export default createBackendPlugin({
           auth,
           logger,
           getDependencyEntity: () => dependencyEntity,
+          getEmitHook: () => storedEmitHook,
         });
 
         // ─── GitOps Entity Kind Registration ─────────────────────────────
@@ -200,7 +205,7 @@ export default createBackendPlugin({
           healthCheckClient,
           logger,
         });
-        rpc.registerRouter(router, dependencyContract);
+        rpc.registerRouter({ router, contract: dependencyContract });
 
         // Contribute dependency warnings to triage (Home + the AI
         // `system.issues` tool): one issue per affected upstream, evaluated
@@ -274,9 +279,10 @@ export default createBackendPlugin({
         initResult,
       }) => {
         const { lifecycle } = initResult;
+        storedEmitHook = emitHook;
         const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
         const signalService = notifyingSignals(rawSignalService);
-        // Bound callback that fires `dependency.impact_propagated`
+        // Bound callback that fires `dependency.impact.propagated`
         // when `evaluateAndNotifyDownstream` reports actual downstream
         // state transitions. Local so we don't pass the full
         // `emitHook` into helper modules that should only know about
@@ -289,7 +295,8 @@ export default createBackendPlugin({
             newState: string | null;
           }>;
           timestamp: string;
-        }) => emitHook(dependencyHooks.impactPropagated, event);
+        }) =>
+          emitHook({ hook: dependencyHooks.impactPropagated, payload: event });
         const typedDb = database as SafeDatabase<typeof schema>;
         const service = new DependencyService(typedDb, {
           onLinksChanged: () => dependencyRegistration.linksChanged(),
@@ -340,7 +347,7 @@ export default createBackendPlugin({
             logger.debug(
               `Cleaning up dependencies for deleted system: ${systemId}`,
             );
-            await service.removeSystemDependencies(systemId);
+            await removeSystemEdges({ service, emitHook, systemId });
           },
           delivery: {
             mode: "work-queue",
@@ -415,5 +422,3 @@ export default createBackendPlugin({
   },
 });
 
-// Re-export hooks for other plugins to use
-export { dependencyHooks } from "./hooks";

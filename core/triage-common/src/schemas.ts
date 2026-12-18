@@ -30,12 +30,43 @@ export type TriageSeverity = z.infer<typeof TriageSeveritySchema>;
 
 
 /**
- * Home scope (PLAN.md M8): `starred` (contributed by the navigation plugin),
- * `teams` (systems owned or edited by one of the caller's teams, contributed by
- * the catalog) or `all` (every system the caller can see).
+ * The built-in Home scope: every system the caller can see. Triage owns it; every
+ * other scope is CONTRIBUTED by a plugin under a qualified id
+ * (`<pluginId>.<scope>`, e.g. `navigation.starred`, `catalog.teams`), so a new
+ * domain adds its own scope without a core edit.
  */
-export const TriageScopeSchema = z.enum(["starred", "teams", "all"]);
+export const TRIAGE_ALL_SCOPE = "all";
+
+/** A Home scope id: `all` or a contributor's qualified id. */
+export const TriageScopeSchema = z
+  .string()
+  .min(1)
+  .max(100)
+  .describe(
+    "Home scope id: `all` or a contributed scope (see `availableScopes` of getIssues).",
+  );
 export type TriageScope = z.infer<typeof TriageScopeSchema>;
+
+/** One scope the instance can resolve, as the scope switch lists it. */
+export const TriageScopeOptionSchema = z.object({
+  id: TriageScopeSchema,
+  /** Switch label ("My teams"), from the contributing plugin. */
+  label: z.string(),
+  /** Lower first; the switch sorts by it, then by id. */
+  order: z.number(),
+});
+export type TriageScopeOption = z.infer<typeof TriageScopeOptionSchema>;
+
+/** Words describing the scope currently shown, supplied by its provider. */
+export const TriageScopeInfoSchema = z.object({
+  id: TriageScopeSchema,
+  label: z.string(),
+  /** "Showing systems owned by Payments, Checkout": the sentence under the title. */
+  summary: z.string(),
+  /** Why the scope shows nothing at all, when it is empty; absent for `all`. */
+  emptyText: z.string().optional(),
+});
+export type TriageScopeInfo = z.infer<typeof TriageScopeInfoSchema>;
 
 /** The legacy signal tone, derived from the severity (kept for `SystemSignal` parity). */
 export const TriageToneSchema = z.enum(["error", "warn", "info"]);
@@ -171,6 +202,19 @@ export const TriageGroupSchema = z.object({
    * this is a team that can edit it; `null` when there is no team at all.
    */
   ownerSource: TriageOwnerSourceSchema.nullable(),
+  /**
+   * The person handling the system's open problems ("Responder: Ada"), shown
+   * next to the owner team. Absent or null when nobody is named.
+   */
+  responder: z
+    .object({
+      userId: z.string(),
+      name: z.string(),
+      /** Other people handling the system's other open problems. */
+      others: z.number().int().min(0).optional(),
+    })
+    .nullable()
+    .optional(),
   /** Worst Porcelain status across the group (`worstStatus`, PLAN.md M15); `null` when every issue is neutral. */
   status: statusKindSchema.nullable(),
   worstSeverity: TriageSeveritySchema,
@@ -271,7 +315,9 @@ export const GetIssuesOutputSchema = z.object({
   snoozed: z.number().int(),
   scope: TriageScopeSchema,
   /** Scopes this instance can resolve for the caller (`all` always; others when a provider is installed). */
-  availableScopes: z.array(TriageScopeSchema),
+  availableScopes: z.array(TriageScopeOptionSchema),
+  /** Label, summary sentence and empty text of the scope shown. */
+  scopeInfo: TriageScopeInfoSchema,
   /** Sources that were read (the answer covers these). */
   checkedSources: z.array(z.string()),
   /** Sources the caller may not read: NOT checked, so not "clear". */
@@ -363,8 +409,16 @@ export const TriageTaskSchema = z.object({
   /** Stable id `${sourceId}:${localId}`. */
   id: z.string(),
   sourceId: z.string(),
-  /** "follow_up" | "maintenance_soon" | "maintenance_upcoming" | "on_call" | "incident_needs_update" | "automation_failed" | a contributor's own kind. */
+  /** The task kind id, `<pluginId>.<kind>`, declared by the contributing source. */
   kind: z.string(),
+  /** What the kind is called on the card ("Incident needs an update"), from its declaration. */
+  kindLabel: z.string(),
+  /** Visible call to action when the task links somewhere ("Post an update"). */
+  actionLabel: z.string().optional(),
+  /** Strip order: lower first (ties keep the source's own order). */
+  rank: z.number(),
+  /** Noun of a due countdown ("Maintenance" -> "Maintenance in 2 h"); absent = no countdown. */
+  dueNoun: z.string().optional(),
   title: z.string(),
   detail: z.string().optional(),
   dueAt: z.string().optional(),

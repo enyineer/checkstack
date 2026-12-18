@@ -1,10 +1,11 @@
 import { ORPCError } from "@orpc/server";
-import type { AuthUser } from "@checkstack/backend-api";
+import type { AuthUser, EmitHookFn } from "@checkstack/backend-api";
 import type {
   ProblemLinkHandle,
   ProblemMuteHandle,
-  ProblemsExtensionPoint,
-} from "@checkstack/problems-backend";
+  ProblemLinkTypeExtensionPoint,
+  ProblemMuteSourceExtensionPoint,
+} from "@checkstack/problems-backend-api";
 import {
   incidentLinkLabel,
   incidentProblemLink,
@@ -12,6 +13,7 @@ import {
   problemLinkedUpdateText,
 } from "@checkstack/incident-common";
 import type { IncidentService } from "./service";
+import { announceInTransaction, type InIncidentTransaction } from "./hooks";
 
 /**
  * Incidents on the problems platform:
@@ -28,35 +30,53 @@ import type { IncidentService } from "./service";
  *   asked again; a problem it no longer covers sends one "still open".
  */
 export function wireIncidentProblems({
-  problems,
+  linkTypes,
+  muteSources,
   service,
+  emitHook,
   onTimelineChanged,
 }: {
-  problems: Pick<ProblemsExtensionPoint, "registerLinkType" | "registerMuteSource">;
+  linkTypes: ProblemLinkTypeExtensionPoint;
+  muteSources: ProblemMuteSourceExtensionPoint;
   service: Pick<IncidentService, "addProblemEventUpdate" | "findSuppressingIncident">;
+  /**
+   * Records the incident's `updated` event (the timeline entry) through the
+   * write's own transaction. `undefined` (tests without a bus) records nothing.
+   */
+  emitHook: EmitHookFn | undefined;
   /** Invalidate caches and tell open pages after a timeline write. */
   onTimelineChanged: (args: { incidentId: string; systemIds: string[] }) => Promise<void>;
 }): { links: ProblemLinkHandle; mute: ProblemMuteHandle } {
-  const links = problems.registerLinkType(incidentProblemLink, {
+  const links = linkTypes.register({
+    linkType: incidentProblemLink,
     onProblemEvent: async ({ objectId, eventType, note, title, href, idempotencyKey }) => {
       const added = await service.addProblemEventUpdate({
         incidentId: objectId,
         message: problemEventUpdateText({ eventType, title, href, note }),
         sourceKey: idempotencyKey,
+        options: {
+          inTransaction: announceInTransaction({
+            emitHook,
+            event: "updated",
+            extra: ["updates"],
+          }),
+        },
       });
       if (added) await onTimelineChanged({ incidentId: objectId, systemIds: added.systemIds });
     },
   });
-  const mute = problems.registerMuteSource({
-    id: "suppression",
-    noun: "incident",
-    linkType: incidentProblemLink,
-    mutedFor: async ({ systemId }) => {
-      // Incident suppression is per system: problems without a system (a
-      // satellite, a queue) are never silenced by an incident.
-      if (!systemId) return null;
-      const incident = await service.findSuppressingIncident(systemId);
-      return incident ? { id: incident.id, label: incidentLinkLabel(incident) } : null;
+  const mute = muteSources.register({
+    source: {
+      id: "suppression",
+      noun: "incident",
+      linkType: incidentProblemLink,
+      mutedFor: async ({ systemId }) => {
+        // Incident suppression is per system: problems without a system (a
+        // satellite, a queue) are never silenced by an incident.
+        if (!systemId) return null;
+        const incident = await service.findSuppressingIncident(systemId);
+        return incident ? { id: incident.id, label: incidentLinkLabel(incident) } : null;
+      },
     },
   });
   return { links, mute };
@@ -92,6 +112,7 @@ export async function linkProblemsToIncident({
   actor,
   verb,
   userId,
+  inTransaction,
 }: {
   links: ProblemLinkHandle;
   service: Pick<IncidentService, "addUpdate">;
@@ -100,6 +121,8 @@ export async function linkProblemsToIncident({
   actor: AuthUser;
   verb: "opened" | "linked";
   userId: string | undefined;
+  /** Records the incident's `updated` event through the timeline write's transaction. */
+  inTransaction?: InIncidentTransaction;
 }): Promise<number> {
   const alreadyLinked = await links.listLinked({ objectId: incident.id, actor });
   const before = new Set(alreadyLinked.map((problem) => problem.id));
@@ -118,6 +141,7 @@ export async function linkProblemsToIncident({
       visibility: "internal",
     },
     userId,
+    { inTransaction },
   );
   return fresh.length;
 }

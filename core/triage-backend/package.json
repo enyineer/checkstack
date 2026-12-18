@@ -15,15 +15,16 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@checkstack/ai-backend": "workspace:*",
-    "@checkstack/auth-backend": "workspace:*",
+    "@checkstack/ai-backend-api": "workspace:*",
+    "@checkstack/auth-backend-api": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/cache-utils": "workspace:*",
-    "@checkstack/command-backend": "workspace:*",
+    "@checkstack/command-backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/signal-common": "workspace:*",
-    "@checkstack/tips-backend": "workspace:*",
+    "@checkstack/notification-backend-api": "workspace:*",
+    "@checkstack/tips-backend-api": "workspace:*",
+    "@checkstack/triage-backend-api": "workspace:*",
     "@checkstack/triage-common": "workspace:*",
     "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.0"

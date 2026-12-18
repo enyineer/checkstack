@@ -138,7 +138,7 @@ const ctxBase = makeCtx(makeConnectionStore());
 
 describe("jiraIssueArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = jiraIssueArtifactType.schema.safeParse({
+    const ok = jiraIssueArtifactType.schema.safeValidate({
       issueKey: "PROJ-1",
       projectKey: "PROJ",
       issueUrl: "https://mycompany.atlassian.net/browse/PROJ-1",
@@ -148,7 +148,7 @@ describe("jiraIssueArtifactType", () => {
   });
 
   it("rejects a non-URL issueUrl", () => {
-    const bad = jiraIssueArtifactType.schema.safeParse({
+    const bad = jiraIssueArtifactType.schema.safeValidate({
       issueKey: "PROJ-1",
       projectKey: "PROJ",
       issueUrl: "not-a-url",
@@ -414,7 +414,7 @@ describe("jira automation actions", () => {
 
 describe("jiraIssueSearchArtifactType", () => {
   it("validates a found result with hits", () => {
-    const ok = jiraIssueSearchArtifactType.schema.safeParse({
+    const ok = jiraIssueSearchArtifactType.schema.safeValidate({
       found: true,
       count: 1,
       issues: [
@@ -431,7 +431,7 @@ describe("jiraIssueSearchArtifactType", () => {
   });
 
   it("validates an empty (not-found) result", () => {
-    const ok = jiraIssueSearchArtifactType.schema.safeParse({
+    const ok = jiraIssueSearchArtifactType.schema.safeValidate({
       found: false,
       count: 0,
       issues: [],

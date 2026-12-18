@@ -121,10 +121,11 @@ export function createCachedPluginAssetLookup({
 }): PluginAssetLookup {
   return async ({ name }) => {
     const key = pluginAssetCacheKey({ name });
-    const hit = await cache.get<PluginAssetRecord>(key);
+    const hit = await cache.get<PluginAssetRecord>({ key });
     if (hit) return hit;
     const record = await load({ name });
-    if (record) await cache.set(key, record, PLUGIN_ASSET_CACHE_TTL_MS);
+    if (record)
+      await cache.set({ key, value: record, ttlMs: PLUGIN_ASSET_CACHE_TTL_MS });
     return record;
   };
 }
@@ -137,7 +138,7 @@ export async function invalidatePluginAssetRecord({
   cache: CacheProvider;
   name: string;
 }): Promise<void> {
-  await cache.delete(pluginAssetCacheKey({ name }));
+  await cache.delete({ key: pluginAssetCacheKey({ name }) });
 }
 
 /**

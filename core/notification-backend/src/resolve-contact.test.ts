@@ -1,5 +1,5 @@
+import { type NotificationContactResolution } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
-import type { NotificationContactResolution } from "@checkstack/backend-api";
 import { resolveContact, toUsableContact } from "./resolve-contact";
 
 const strategy = (contactResolution: NotificationContactResolution) => ({
@@ -35,68 +35,106 @@ describe("toUsableContact", () => {
 });
 
 describe("resolveContact", () => {
-  it('user-config: a missing field resolves to nothing, not the literal "undefined"', () => {
+  it('user-config: a missing field resolves to nothing, not the literal "undefined"', async () => {
     expect(
-      resolveContact({
+      await resolveContact({
+        userId: "u1",
         strategy: strategy({ type: "user-config", field: "chatId" }),
         userEmail: "jane@acme.com",
         userPreference: { userConfig: {} },
       }),
     ).toBeUndefined();
     expect(
-      resolveContact({
+      await resolveContact({
+        userId: "u1",
         strategy: strategy({ type: "user-config", field: "chatId" }),
         userPreference: { userConfig: { chatId: null } },
       }),
     ).toBeUndefined();
   });
 
-  it("user-config: returns the saved field", () => {
+  it("user-config: returns the saved field", async () => {
     expect(
-      resolveContact({
+      await resolveContact({
+        userId: "u1",
         strategy: strategy({ type: "user-config", field: "chatId" }),
         userPreference: { userConfig: { chatId: 4242 } },
       }),
     ).toBe("4242");
   });
 
-  it("user-config with fallbackToEmail: a user without settings resolves to their email", () => {
+  it("user-config with fallbackToEmail: a user without settings resolves to their email", async () => {
     const backstage = strategy({
       type: "user-config",
       field: "entityRef",
       fallbackToEmail: true,
     });
     expect(
-      resolveContact({ strategy: backstage, userEmail: "jane@acme.com" }),
+      await resolveContact({
+        userId: "u1",
+        strategy: backstage,
+        userEmail: "jane@acme.com",
+      }),
     ).toBe("jane@acme.com");
     expect(
-      resolveContact({
+      await resolveContact({
+        userId: "u1",
         strategy: backstage,
         userEmail: "jane@acme.com",
         userPreference: { userConfig: { entityRef: "user:default/jane" } },
       }),
     ).toBe("user:default/jane");
-    expect(resolveContact({ strategy: backstage })).toBeUndefined();
+    expect(
+      await resolveContact({ userId: "u1", strategy: backstage }),
+    ).toBeUndefined();
   });
 
-  it("auth-email and oauth-link reject empty values", () => {
+  it("auth-email and oauth-link reject empty values", async () => {
     expect(
-      resolveContact({
+      await resolveContact({
+        userId: "u1",
         strategy: strategy({ type: "auth-email" }),
         userEmail: "",
       }),
     ).toBeUndefined();
     expect(
-      resolveContact({
+      await resolveContact({
+        userId: "u1",
         strategy: strategy({ type: "oauth-link" }),
         userPreference: { externalId: null },
       }),
     ).toBeUndefined();
     expect(
-      resolveContact({
+      await resolveContact({
+        userId: "u1",
         strategy: strategy({ type: "oauth-link" }),
         userPreference: { externalId: "U1" },
       }),
     ).toBe("U1");
+  });
+
+  it("custom: the channel resolves the contact itself and a placeholder is still rejected", async () => {
+    const custom = strategy({
+      type: "custom",
+      resolve: ({ user, preference }) =>
+        preference?.userConfig?.handle === "none"
+          ? "undefined"
+          : `${user.userId}:${user.email ?? "-"}:${String(preference?.externalId ?? "-")}`,
+    });
+    expect(
+      await resolveContact({
+        strategy: custom,
+        userId: "u1",
+        userEmail: "jane@acme.com",
+        userPreference: { externalId: "X1" },
+      }),
+    ).toBe("u1:jane@acme.com:X1");
+    expect(
+      await resolveContact({
+        strategy: custom,
+        userId: "u1",
+        userPreference: { userConfig: { handle: "none" } },
+      }),
+    ).toBeUndefined();
   });
 });

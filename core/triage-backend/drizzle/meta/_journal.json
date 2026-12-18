@@ -43,6 +43,13 @@
       "when": 1797442252451,
       "tag": "0005_slippery_nightshade",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797598381314,
+      "tag": "0006_qualify_persisted_ids",
+      "breakpoints": true
     }
   ]
 }

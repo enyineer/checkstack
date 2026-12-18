@@ -104,7 +104,7 @@ describe.skipIf(!isIntegrationEnabled())(
         findReferencingChecks: async () => [],
         now: () => INGEST_NOW,
       });
-      const created = await ops.createPattern({ streamId: STREAM, template: TEMPLATE });
+      const created = await ops.createPattern({ streamId: STREAM, template: TEMPLATE }, { emitHook: async () => {} });
       const userId = computeUserPatternId({ streamId: STREAM, template: TEMPLATE });
       expect(created.id).toBe(userId);
       expect(created.origin).toBe("user");

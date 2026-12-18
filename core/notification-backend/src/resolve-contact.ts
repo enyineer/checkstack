@@ -1,4 +1,4 @@
-import type { NotificationContactResolution } from "@checkstack/backend-api";
+import type { NotificationContactResolution } from "@checkstack/notification-backend-api";
 
 /** Values that are never a real address, whatever produced them. */
 const PLACEHOLDER_CONTACTS = new Set(["undefined", "null", "nan", "[object object]"]);
@@ -23,25 +23,30 @@ export function toUsableContact(value: unknown): string | undefined {
 /**
  * Resolve the address a strategy delivers to, from its `contactResolution`.
  * Returns `undefined` when the user has no usable contact for this channel,
- * so the caller skips the channel instead of sending to garbage.
+ * so the caller skips the channel instead of sending to garbage. A `custom`
+ * resolution is the channel's own: whatever it returns is cleaned the same way
+ * (a placeholder or empty value is not a contact).
  */
-export function resolveContact({
+export async function resolveContact({
   strategy,
+  userId,
   userEmail,
+  userDisplayName,
   userPreference,
 }: {
   strategy: { contactResolution: NotificationContactResolution };
+  userId: string;
   userEmail?: string | null;
+  userDisplayName?: string | null;
   userPreference?: {
     externalId?: string | null;
     userConfig?: Record<string, unknown> | null;
   } | null;
-}): string | undefined {
+}): Promise<string | undefined> {
   const resolution = strategy.contactResolution;
 
   switch (resolution.type) {
-    case "auth-email":
-    case "auth-provider": {
+    case "auth-email": {
       return toUsableContact(userEmail);
     }
     case "oauth-link": {
@@ -61,6 +66,19 @@ export function resolveContact({
       // A proven personal address, resolved by the identity service
       // (`contactsFor`); never derived from stored settings here.
       return undefined;
+    }
+    case "custom": {
+      return toUsableContact(
+        await resolution.resolve({
+          user: { userId, email: userEmail, displayName: userDisplayName },
+          preference: userPreference
+            ? {
+                externalId: userPreference.externalId ?? null,
+                userConfig: userPreference.userConfig ?? null,
+              }
+            : undefined,
+        }),
+      );
     }
     default: {
       const unknown: never = resolution;

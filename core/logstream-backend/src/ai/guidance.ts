@@ -1,4 +1,4 @@
-import type { AiGuidanceSection } from "@checkstack/ai-backend";
+import type { AiGuidanceSection } from "@checkstack/ai-backend-api";
 import {
   LOGSTREAM_STRATEGY_ID,
   pluginMetadata,

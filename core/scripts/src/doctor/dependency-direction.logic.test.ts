@@ -9,11 +9,14 @@ import {
   findDomainBackendViolations,
   findDomainFrontendViolations,
   findExternalPluginViolations,
+  findFoundationViolations,
   findUnclassifiedPlugins,
   formatContractViolations,
   formatDependencyViolations,
   formatDomainBackendViolations,
   formatDomainFrontendViolations,
+  formatFoundationViolations,
+  FOUNDATION_PACKAGES,
   isContractPackage,
   pluginFlavour,
   pluginStem,
@@ -451,126 +454,233 @@ describe("platform -> domain, in the contract flavour", () => {
         packages: [
           {
             name: "@checkstack/ai-backend",
-            dependencies: ["@checkstack/catalog-backend-api"],
+            dependencies: ["@checkstack/healthcheck-backend-api"],
           },
         ],
       }),
     ).toEqual([
-      { from: "@checkstack/ai-backend", to: "@checkstack/catalog-backend-api" },
+      {
+        from: "@checkstack/ai-backend",
+        to: "@checkstack/healthcheck-backend-api",
+      },
+    ]);
+  });
+
+  it("has no allow-list: a platform package may not depend on ANY catalog package", () => {
+    expect(
+      findDependencyDirectionViolations({
+        packages: [
+          {
+            name: "@checkstack/problems-backend",
+            dependencies: [
+              "@checkstack/catalog-backend-api",
+              "@checkstack/catalog-common",
+              "@checkstack/catalog-backend",
+            ],
+          },
+        ],
+        platform: ["problems"],
+      }),
+    ).toEqual([
+      {
+        from: "@checkstack/problems-backend",
+        to: "@checkstack/catalog-backend",
+      },
+      {
+        from: "@checkstack/problems-backend",
+        to: "@checkstack/catalog-backend-api",
+      },
+      {
+        from: "@checkstack/problems-backend",
+        to: "@checkstack/catalog-common",
+      },
     ]);
   });
 });
 
-describe("findExternalPluginViolations", () => {
-  it("flags a backend depending on a core domain backend, in any scope", () => {
+describe("findExternalPluginViolations: the three-package layout", () => {
+  it("flags a backend or frontend depending on another plugin's backend or frontend", () => {
     expect(
       findExternalPluginViolations({
         packages: [
           {
             name: "@acme/widget-backend",
-            dependencies: [
-              "@checkstack/healthcheck-backend",
-              "@checkstack/healthcheck-backend-api",
-              "@checkstack/healthcheck-common",
-              "@checkstack/auth-backend",
-              "@checkstack/backend-api",
-            ],
+            dependencies: ["@acme/gadget-backend", "@acme/gadget-common"],
+          },
+          {
+            name: "@acme/widget-frontend",
+            dependencies: ["@acme/gadget-frontend"],
           },
         ],
       }),
     ).toEqual([
       {
         from: "@acme/widget-backend",
-        to: "@checkstack/healthcheck-backend",
+        to: "@acme/gadget-backend",
         rule: "backend",
       },
-    ]);
-  });
-
-  it("flags a backend depending on a sibling external plugin's backend", () => {
-    expect(
-      findExternalPluginViolations({
-        packages: [
-          { name: "widget-backend", dependencies: ["gadget-backend", "gadget-backend-api"] },
-        ],
-      }),
-    ).toEqual([{ from: "widget-backend", to: "gadget-backend", rule: "backend" }]);
-  });
-
-  it("treats an unscoped or foreign-scope package named like a platform plugin as domain", () => {
-    expect(
-      findExternalPluginViolations({
-        packages: [{ name: "@acme/widget-backend", dependencies: ["@acme/auth-backend"] }],
-      }),
-    ).toEqual([
-      { from: "@acme/widget-backend", to: "@acme/auth-backend", rule: "backend" },
-    ]);
-  });
-
-  it("flags a frontend depending on another plugin's frontend but allows platform frontends", () => {
-    expect(
-      findExternalPluginViolations({
-        packages: [
-          {
-            name: "@acme/widget-frontend",
-            dependencies: [
-              "@checkstack/catalog-frontend",
-              "@checkstack/auth-frontend",
-              "@checkstack/catalog-common",
-            ],
-          },
-        ],
-      }),
-    ).toEqual([
       {
         from: "@acme/widget-frontend",
-        to: "@checkstack/catalog-frontend",
+        to: "@acme/gadget-frontend",
         rule: "frontend",
       },
     ]);
   });
 
-  it("flags a contract package depending on any backend or frontend", () => {
-    expect(
-      findExternalPluginViolations({
-        packages: [
-          {
-            name: "@acme/widget-backend-api",
-            dependencies: [
-              "@acme/widget-backend",
-              "@checkstack/auth-backend",
-              "@acme/widget-common",
-              "@checkstack/backend-api",
-            ],
-          },
-        ],
-      }),
-    ).toEqual([
-      { from: "@acme/widget-backend-api", to: "@acme/widget-backend", rule: "contract" },
-      { from: "@acme/widget-backend-api", to: "@checkstack/auth-backend", rule: "contract" },
-    ]);
-  });
-
-  it("accepts a clean plugin", () => {
+  it("allows depending on a third-party host plugin's -backend-api and -common", () => {
     expect(
       findExternalPluginViolations({
         packages: [
           {
             name: "@acme/widget-backend",
-            dependencies: [
-              "@acme/widget-backend-api",
-              "@acme/widget-common",
-              "@checkstack/backend-api",
-              "@checkstack/catalog-backend-api",
-              "@checkstack/notification-backend",
-            ],
-          },
-          {
-            name: "@acme/widget-backend-api",
-            dependencies: ["@checkstack/backend-api", "@acme/widget-common"],
+            dependencies: ["@acme/host-backend-api", "@acme/host-common"],
           },
         ],
       }),
     ).toEqual([]);
+  });
+
+  it("allows depending on a first-party platform backend", () => {
+    expect(
+      findExternalPluginViolations({
+        packages: [
+          {
+            name: "@acme/widget-backend",
+            dependencies: ["@checkstack/integration-backend"],
+          },
+        ],
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("findExternalPluginViolations: the single-package layout (checkstack.type plugin)", () => {
+  const single = (overrides: {
+    imports?: string[];
+    dependencies?: string[];
+  }) => ({
+    name: "@acme/widget",
+    type: "plugin",
+    dependencies: overrides.dependencies ?? [],
+    imports: overrides.imports ?? [],
+  });
+
+  it("flags importing another single-package plugin's backend or frontend part", () => {
+    expect(
+      findExternalPluginViolations({
+        packages: [
+          single({
+            imports: ["@acme/gadget/backend", "@acme/gadget/frontend"],
+          }),
+        ],
+      }),
+    ).toEqual([
+      { from: "@acme/widget", to: "@acme/gadget/backend", rule: "backend" },
+      { from: "@acme/widget", to: "@acme/gadget/frontend", rule: "frontend" },
+    ]);
+  });
+
+  it("flags a deep import into a part like the part itself", () => {
+    expect(
+      findExternalPluginViolations({
+        packages: [single({ imports: ["@acme/gadget/backend/service"] })],
+      }),
+    ).toEqual([
+      { from: "@acme/widget", to: "@acme/gadget/backend/service", rule: "backend" },
+    ]);
+  });
+
+  it("flags importing a three-package plugin's -backend, with or without a subpath", () => {
+    expect(
+      findExternalPluginViolations({
+        packages: [
+          single({
+            dependencies: ["@acme/gadget-backend"],
+            imports: ["@acme/gadget-frontend/components"],
+          }),
+        ],
+      }),
+    ).toEqual([
+      { from: "@acme/widget", to: "@acme/gadget-backend", rule: "backend" },
+      {
+        from: "@acme/widget",
+        to: "@acme/gadget-frontend/components",
+        rule: "frontend",
+      },
+    ]);
+  });
+
+  it("allows the plugin's own parts, a third-party host's -backend-api and any common part", () => {
+    expect(
+      findExternalPluginViolations({
+        packages: [
+          single({
+            dependencies: ["@acme/host-backend-api"],
+            imports: [
+              "@acme/widget/common",
+              "@acme/widget/backend",
+              "@acme/host-backend-api",
+              "@acme/gadget/common",
+              "@acme/host-common",
+              "zod",
+            ],
+          }),
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it("allows a first-party platform backend and the foundation packages", () => {
+    expect(
+      findExternalPluginViolations({
+        packages: [
+          single({
+            imports: [
+              "@checkstack/auth-backend",
+              "@checkstack/backend-api",
+              "@checkstack/frontend-api",
+            ],
+          }),
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it("does not guess a package without the type or an import to name a part", () => {
+    // `@acme/widget` alone is no plugin part: a bare name is neither backend nor frontend.
+    expect(
+      findExternalPluginViolations({
+        packages: [{ name: "@acme/widget", dependencies: ["@acme/gadget/backend"] }],
+      }),
+    ).toEqual([]);
+    expect(
+      findExternalPluginViolations({
+        packages: [single({ dependencies: ["@acme/gadget"] })],
+      }),
+    ).toEqual([]);
+  });
+
+  it("holds a single-package plugin's own contract to the contract rule too", () => {
+    expect(
+      findExternalPluginViolations({
+        packages: [
+          {
+            name: "@acme/host-backend-api",
+            dependencies: ["@acme/gadget/backend", "@acme/gadget-backend"],
+          },
+        ],
+      }),
+    ).toEqual([
+      {
+        from: "@acme/host-backend-api",
+        to: "@acme/gadget-backend",
+        rule: "contract",
+      },
+      {
+        from: "@acme/host-backend-api",
+        to: "@acme/gadget/backend",
+        rule: "contract",
+      },
+    ]);
   });
 });

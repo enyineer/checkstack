@@ -1,21 +1,18 @@
+import { onUnhandledError } from "@checkstack/backend-api/host";
 import fs from "node:fs";
 import {
   createBackendPlugin,
   coreServices,
-  createExternalFetch,
-  onUnhandledError,
 } from "@checkstack/backend-api";
 import {
   pluginMetadata,
   usageReportingCapabilities,
   usageReportingContract } from "@checkstack/usage-reporting-common";
-import { outboundProxySettings } from "@checkstack/outbound-proxy-common";
+import { outboundNetworkRef } from "@checkstack/outbound-proxy-backend-api";
 import * as schema from "./schema";
 import { parseUsageReportingEnv } from "./env";
-import {
-  createUsageMetricsRegistry,
-  usageMetricsExtensionPoint,
-} from "./extension-point";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend-api";
+import { createUsageMetricsRegistry } from "./extension-point";
 import {
   detectDeployment,
   sanitizeArch,
@@ -35,15 +32,6 @@ import { createUsageReportingService } from "./service";
 import { createDbUsageStore } from "./store";
 import { resolveEffectiveLevel } from "./consent";
 
-export {
-  usageMetricsExtensionPoint,
-  type UsageCounter,
-  type UsageMetricsExtensionPoint,
-  type SizeMetricDefinition,
-  type FeatureGaugeDefinition,
-  type FeatureCounterDefinition,
-} from "./extension-point";
-
 export default createBackendPlugin({
   metadata: pluginMetadata,
 
@@ -53,9 +41,7 @@ export default createBackendPlugin({
     // Domain plugins contribute sizes, gauges and counters through this point;
     // the registry exists from `register` so load order does not matter.
     const registry = createUsageMetricsRegistry();
-    env.registerExtensionPoint(
-      usageMetricsExtensionPoint,
-      registry.extensionPoint,
+    env.registerExtensionPoint({ ref: usageMetricsExtensionPoint, create: registry.extensionPoint }
     );
 
     // Stops the recorder and writes the buffered counters. Idempotent: runs on
@@ -67,7 +53,7 @@ export default createBackendPlugin({
       timeoutMs: 5000,
       run: stopAndFlush.run,
     });
-    env.registerCleanup(stopAndFlush.run);
+    env.registerCleanup({ name: "stop-usage-reporting", run: stopAndFlush.run });
 
     env.registerInit({
       schema,
@@ -75,21 +61,21 @@ export default createBackendPlugin({
         database: coreServices.database,
         rpc: coreServices.rpc,
         logger: coreServices.logger,
-        settings: coreServices.settings,
         queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
         platformInfo: coreServices.platformInfo,
         instanceRuntime: coreServices.instanceRuntime,
+        network: outboundNetworkRef,
       },
       init: async ({
         database,
         rpc,
         logger,
-        settings,
         queueManager,
         cacheManager,
         platformInfo,
         instanceRuntime,
+        network,
       }) => {
         const usageEnv = parseUsageReportingEnv({ env: process.env });
         for (const name of usageEnv.ignored) {
@@ -156,9 +142,10 @@ export default createBackendPlugin({
             logger.debug(`Usage reporting: ${what} failed`, error),
         });
 
-        rpc.registerRouter(
-          createUsageReportingRouter({ service, recorder }),
-          usageReportingContract,
+        rpc.registerRouter({
+          router: createUsageReportingRouter({ service, recorder }),
+          contract: usageReportingContract,
+        }
         );
 
         // Counters from contributing plugins land in the recorder's buffer.
@@ -183,15 +170,13 @@ export default createBackendPlugin({
           ...dailyReportJob,
           run: async ({ logger: jobLogger }) => {
             // The report goes to a public endpoint, so it MUST use the external
-            // fetch (no internal service JWT) with the configured outbound
-            // proxy. The proxy settings are read per run so a change applies.
-            const proxy = await settings.get(outboundProxySettings);
+            // fetch (no internal service JWT) of the outbound network service:
+            // the configured proxy and trusted certificates, read per run so a
+            // change applies. Mirror rules never apply to a POST.
             const result = await runDailyReport({
               store,
               service,
-              fetch: createExternalFetch({
-                proxyUrl: proxy.proxyUrl,
-                noProxy: proxy.noProxy,
+              fetch: network.externalFetch({
                 userAgent: `checkstack-usage-report/${platformInfo.releaseVersion}`,
                 timeoutMs: SEND_TIMEOUT_MS,
               }),

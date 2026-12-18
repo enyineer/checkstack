@@ -57,7 +57,10 @@ function run({
   providerId: string;
 }): Promise<void> {
   const data = { providerId };
-  return worker.handler(data, { id: "job-1", data, timestamp: new Date() });
+  return worker.handler({
+    data,
+    job: { id: "job-1", data, timestamp: new Date() },
+  });
 }
 
 function buildWorker({ locks, db }: { locks: SyncLocks; db: never }) {

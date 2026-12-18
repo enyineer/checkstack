@@ -1,10 +1,14 @@
-import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
-import { createBackendPlugin, coreServices, type SafeDatabase } from "@checkstack/backend-api";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  type SafeDatabase,
+} from "@checkstack/backend-api";
 import {
   createTriageChangeNotifier,
   triageIssuesExtensionPoint,
   withTriageNotify,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 import { createAnomalyTriageSource } from "./triage-source";
 import {
   CATALOG_SYSTEM_ENTITY_KIND,
@@ -14,18 +18,17 @@ import {
 } from "@checkstack/catalog-backend-api";
 import { removeSystemAnomalyData } from "./system-deleted-cleanup";
 import { ANOMALY_HUB_SOURCE_ID, createAnomalyHubContributor } from "./system-hub";
-import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
-import { widgetExtensionPoint } from "@checkstack/embed-backend";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
+import { widgetExtensionPoint } from "@checkstack/embed-backend-api";
 import { registerAnomalyEmbedWidgets } from "./embed-widget";
 import { buildAnomalyGuidance } from "./ai/guidance";
-import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
+import {
+  healthCheckHooks,
+  healthcheckServices,
+} from "@checkstack/healthcheck-backend-api";
 import { createBaselineAnalyzerJob } from "./jobs/baseline-analyzer";
 import { processCheckCompleted } from "./detector";
-import {
-  automationOutcomeExtensionPoint,
-  entityExtensionPoint,
-  type EntityHandle,
-} from "@checkstack/automation-backend";
+import { automationOutcomeExtensionPoint, automationTriggerExtensionPoint, entityExtensionPoint, type EntityHandle } from "@checkstack/automation-backend-api";
 import {
   anomalyEntity as anomalyEntityType,
   createAnomalyEntityRead,
@@ -33,12 +36,13 @@ import {
   type AnomalyEntityState,
 } from "./anomaly-entity";
 import { registerAnomalyOutcomes } from "./automation-outcomes";
+import { anomalyTriggers } from "./anomaly-triggers";
 import * as schema from "./schema";
 import { CatalogApi, SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import { NotificationApi } from "@checkstack/notification-common";
 import { AnomalyService } from "./service";
 import { buildAnomalyProblemDispatch, reportAnomalySuppressionChange } from "./problems";
-import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import { createRouter } from "./router";
 import { createAnomalyRouterCache} from "./router-cache";
 import { createAnomalyConfigWriter } from "./config-writes";
@@ -51,13 +55,13 @@ import {
   pluginMetadata,
 } from "@checkstack/anomaly-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
-import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
+import { entityKindExtensionPoint } from "@checkstack/gitops-backend-api";
 import {
   registerAnomalyGitOpsKinds,
   registerAnomalyGitOpsDocumentation,
 } from "./anomaly-gitops-kinds";
 
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 import { anomalyTourContribution } from "@checkstack/anomaly-common";
 
 export const plugin = createBackendPlugin({
@@ -102,7 +106,7 @@ export const plugin = createBackendPlugin({
         cacheManager: coreServices.cacheManager,
         rpc: coreServices.rpc,
         signalService: coreServices.signalService,
-        collectorRegistry: coreServices.collectorRegistry,
+        collectorRegistry: healthcheckServices.collectorRegistry,
       },
       init: async ({ clients: { healthCheck: healthCheckClient, catalog: catalogClient, notification: notificationClient }, db, logger, cacheManager, rpc, signalService: rawSignalService, collectorRegistry }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
@@ -128,8 +132,8 @@ export const plugin = createBackendPlugin({
         const typedDb = db as SafeDatabase<typeof schema>;
         // Problems are contributed from init (register() only declares).
         const anomalyProblems = env
-          .getExtensionPoint(problemsExtensionPoint)
-          .register(metricAnomalyProblem, {
+          .getExtensionPoint(problemKindExtensionPoint)
+          .register({ kind: metricAnomalyProblem,
             notify: async (context) => {
               const mutedUserIds = await new AnomalyService(typedDb).getMutedUserIds({
                 systemId: context.problem.key.systemId,
@@ -151,6 +155,9 @@ export const plugin = createBackendPlugin({
         // `read` resolves rows by id from shared Postgres. The detector, the
         // drift evaluator and suppression route every write that changes the
         // reactive subset through `entityWriter` (handle.mutate / remove).
+        for (const trigger of anomalyTriggers) {
+          env.getExtensionPoint(automationTriggerExtensionPoint).register(trigger);
+        }
         const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const anomalyEntity: EntityHandle<AnomalyEntityState> =
           entityPoint.defineEntity({
@@ -252,18 +259,21 @@ export const plugin = createBackendPlugin({
               });
             }
             triageNotifier.notify({ systemIds: [systemId] });
-            await signalService.broadcast(SYSTEM_SITUATION_CHANGED, {
-              systemId,
-              sourceId: ANOMALY_HUB_SOURCE_ID,
+            await signalService.broadcast({
+              signal: SYSTEM_SITUATION_CHANGED,
+              payload: {
+                systemId,
+                sourceId: ANOMALY_HUB_SOURCE_ID,
+              },
             });
           },
         });
-        rpc.registerRouter(router, anomalyContract);
+        rpc.registerRouter({ router, contract: anomalyContract });
 
         logger.debug("Anomaly Detection Backend initialized.");
         return { routerCache: cacheForRouter, entityWriter, anomalyProblems };
       },
-      afterPluginsReady: async ({ clients: { catalog: catalogClient }, onHook, db, logger, cacheManager, collectorRegistry, signalService: rawSignalService, initResult }) => {
+      afterPluginsReady: async ({ clients: { catalog: catalogClient }, onHook, emitHook, db, logger, cacheManager, collectorRegistry, signalService: rawSignalService, initResult }) => {
         const { routerCache, entityWriter, anomalyProblems } = initResult;
         const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
@@ -298,19 +308,28 @@ export const plugin = createBackendPlugin({
           delivery: { mode: "work-queue", workerGroup: "anomaly-system-cleanup" },
         });
 
-        onHook(healthCheckHooks.checkCompleted, async (payload) => {
-          await processCheckCompleted({
-            ...payload,
-            db: typedDb,
-            cache,
-            routerCache,
-            logger,
-            catalogClient,
-            problems: anomalyProblems,
-            signalService,
-            collectorRegistry,
-            entityWriter,
-          });
+        // `anomaly.anomaly.detected|cleared` are recorded by the entity writer
+        // INSIDE the transaction of the table write that causes them (one
+        // emission per transition, atomic with the write), so there is no
+        // entity-change listener for them. Bind the emitter now that it exists.
+        entityWriter.bindEmitHook(emitHook);
+
+        onHook({
+          hook: healthCheckHooks.checkCompleted,
+          listener: async (payload) => {
+            await processCheckCompleted({
+              ...payload,
+              db: typedDb,
+              cache,
+              routerCache,
+              logger,
+              catalogClient,
+              problems: anomalyProblems,
+              signalService,
+              collectorRegistry,
+              entityWriter,
+            });
+          },
         });
       },
     });

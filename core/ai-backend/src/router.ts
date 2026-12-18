@@ -22,7 +22,7 @@ import {
 import type { AiConversationStore } from "./chat/conversation-store";
 import type { AiMemoryStore } from "./memory-store";
 import type { AiSkillStore } from "./skill-store";
-import type { AiSkillResolver } from "./skill-resolver";
+import type { AiSkillResolver } from "@checkstack/ai-backend-api";
 import type { ScopedSystemAccessResolver } from "./system-access-resolver";
 import { accessibleSystems } from "./tools/memory-tools";
 import type {
@@ -293,7 +293,7 @@ export function createAiRouter({
         userId: principal.id,
       });
       if (!conversation) {
-        throw notFound("Conversation");
+        throw notFound({ what: "Conversation" });
       }
       const messages = await conversations.listMessages({
         conversationId: input.id,
@@ -320,7 +320,7 @@ export function createAiRouter({
             userId: principal.id,
           });
           if (!existing) {
-            throw notFound("Conversation");
+            throw notFound({ what: "Conversation" });
           }
           model = await coerceConversationModel({
             integrations,
@@ -336,7 +336,7 @@ export function createAiRouter({
           permissionMode: input.permissionMode,
         });
         if (!row) {
-          throw notFound("Conversation");
+          throw notFound({ what: "Conversation" });
         }
         return toConversationDto(row);
       },
@@ -455,7 +455,11 @@ export function createAiRouter({
         allowAnyOwner,
       });
       if (!updated) {
-        throw notFound("Skill", { message: "Skill not found, or you are not its author (builtin skills cannot be edited)." });
+        throw notFound({
+          what: "Skill",
+          message:
+            "Skill not found, or you are not its author (builtin skills cannot be edited).",
+        });
       }
       return updated;
     }),

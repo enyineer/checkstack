@@ -48,11 +48,7 @@ function createSharedStore(): EndpointHealthStore & { rows: Map<string, FailureR
 
 function harness() {
   const sent: Array<ReturnType<typeof buildWebhookProblemDispatch>> = [];
-  const sim = createInMemoryProblems(
-    webhookDeliveryProblem,
-    { notify: async (context) => void sent.push(buildWebhookProblemDispatch({ context })) },
-    { defaultFollowerUserIds: ["admin-1"] },
-  );
+  const sim = createInMemoryProblems({ kind: webhookDeliveryProblem, notify: async (context) => void sent.push(buildWebhookProblemDispatch({ context })), defaultFollowerUserIds: ["admin-1"] });
   const store = createSharedStore();
   const warnings: string[] = [];
   const logger = { warn: (msg: string) => void warnings.push(msg) };

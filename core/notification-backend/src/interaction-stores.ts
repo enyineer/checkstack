@@ -13,6 +13,8 @@ export interface StoredAction {
   id: string;
   actionId: string;
   params: Record<string, unknown>;
+  /** Version of the action's params schema `params` was written with. */
+  paramsVersion: number;
   strategyQualifiedId: string;
   recipientUserId: string;
   expiresAt: Date;
@@ -31,6 +33,7 @@ export interface InteractionStore {
   createActions(args: {
     actionId: string;
     params: Record<string, unknown>;
+    paramsVersion: number;
     strategyQualifiedId: string;
     recipients: Array<{ userId: string; notificationId: string | null }>;
     expiresAt: Date;
@@ -90,6 +93,7 @@ export function createInteractionStore({ db }: { db: Db }): InteractionStore {
     async createActions({
       actionId,
       params,
+      paramsVersion,
       strategyQualifiedId,
       recipients,
       expiresAt,
@@ -102,6 +106,7 @@ export function createInteractionStore({ db }: { db: Db }): InteractionStore {
           recipients.map((r) => ({
             actionId,
             params,
+            paramsVersion,
             strategyQualifiedId,
             recipientUserId: r.userId,
             notificationId: r.notificationId,
@@ -124,6 +129,7 @@ export function createInteractionStore({ db }: { db: Db }): InteractionStore {
             id: row.id,
             actionId: row.actionId,
             params: row.params,
+            paramsVersion: row.paramsVersion,
             strategyQualifiedId: row.strategyQualifiedId,
             recipientUserId: row.recipientUserId,
             expiresAt: row.expiresAt,

@@ -9,7 +9,7 @@ import {
   defineAutomationTemplate,
   type AutomationTemplateInput,
 } from "@checkstack/automation-common";
-import { automationPrimitiveIds } from "./template-ids";
+import { automationPrimitiveIds } from "@checkstack/automation-backend-api";
 
 export const aiTriageCriticalProblem = defineAutomationTemplate({
   id: "ai-triage-critical-problem",

@@ -1,11 +1,22 @@
 import {
+  createWebhookFetch,
+  defineNotificationStrategy,
+  directAcknowledgeServiceRef,
+  notificationAcknowledgeActionExtensionPoint,
+  notificationAudienceExtensionPoint,
+  notificationFollowExtensionPoint,
+  notificationHooks,
+  notificationResourceAccessExtensionPoint,
+  notificationStrategyExtensionPoint,
+  type DirectAcknowledgeService,
+} from "@checkstack/notification-backend-api";
+import { hostServices } from "@checkstack/backend-api/host";
+import {
   createBackendPlugin,
   coreServices,
-  createExtensionPoint,
   coreHooks,
-  defineNotificationStrategy,
-  type NotificationStrategy,
   configRegistryValidatorExtensionPoint,
+  type Logger,
 } from "@checkstack/backend-api";
 import { createNotificationConfigValidator } from "./config-registry-validator";
 import {
@@ -31,52 +42,38 @@ import {
   clientMetadataPath,
   createIdentityCallbackHandler,
 } from "./identity-router";
-import { createWebhookFetch } from "./egress";
 import {
   IdentitySyncPayloadSchema,
   identitySyncJob,
   identitySyncJobId,
   identitySyncWorker,
 } from "./jobs";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend";
+import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend-api";
 
 import * as schema from "./schema";
 import { createNotificationRouter } from "./router";
 import { createAudienceDispatchClaims } from "./audience-dispatch";
-import {
-  createNotificationAudienceRegistry,
-  notificationAudienceExtensionPoint,
-} from "./audience";
-import {
-  createNotificationResourceAccessRegistry,
-  notificationResourceAccessExtensionPoint,
-} from "./resource-access";
+import { createNotificationAudienceRegistry } from "./audience";
+import { createNotificationResourceAccessRegistry } from "./resource-access";
 import { createNotificationCache } from "./cache";
 import { createOAuthCallbackHandler } from "./oauth-callback-handler";
 import { createStrategyService } from "./strategy-service";
 import {
   createFollowContributions,
-  notificationFollowExtensionPoint,
   persistAlertType,
   persistTarget,
 } from "./follow-contributions";
-import {
-  automationActionExtensionPoint,
-  automationArtifactTypeExtensionPoint,
-  automationTriggerExtensionPoint,
-} from "@checkstack/automation-backend";
+import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint, automationTriggerExtensionPoint } from "@checkstack/automation-backend-api";
 import {
   notificationActions,
   notificationSendArtifactType,
   notificationTriggers,
 } from "./automations";
-import { notificationHooks } from "./hooks";
 import { digestFlushJob, retentionPurgeJob } from "./jobs";
 import { runRetentionPurge } from "./retention";
-import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/backend-api";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
 import {
   createDigestStore,
@@ -84,8 +81,9 @@ import {
   createThreadStore,
 } from "./delivery-stores";
 import { createInteractionStore } from "./interaction-stores";
+import { createDirectAcknowledge } from "./direct-acknowledge";
 import { AuthApi, authGrantHooks } from "@checkstack/auth-common";
-import { linkCodeChannelExtensionPoint } from "@checkstack/auth-backend";
+import { linkCodeChannelExtensionPoint } from "@checkstack/auth-backend-api";
 import { createLinkCodeChannelProvider } from "./link-code-channels";
 import { createTeamChannelService, TEAM_DELIVERY_RETENTION_MS } from "./team-channels";
 import { createProposeTeamChannelTool } from "./team-channel-propose-tool";
@@ -99,96 +97,9 @@ import {
 import { buildNotificationGuidance } from "./guidance";
 import type { DispatchAttemptHookSink } from "./delivery-attempts";
 
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Extension Point
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-export interface NotificationStrategyExtensionPoint {
-  /**
-   * Register a notification strategy.
-   * The strategy will be namespaced by the plugin's ID automatically.
-   */
-  register<TConfig, TUserConfig, TLayoutConfig, TTeamAddress = undefined, TPersonalAddress = unknown>(
-    strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TTeamAddress, TPersonalAddress>,
-  ): void;
-}
-
-/**
- * Register a notification delivery strategy (email, chat, push, ...).
- */
-export const notificationStrategyExtensionPoint =
-  createExtensionPoint<NotificationStrategyExtensionPoint>(
-    "notification.strategy"
-  );
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Shared render helpers for notification strategies
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-export { SUBJECT_STATUS_EMOJI, IMPORTANCE_EMOJI } from "./render";
-// Shared subject-render helpers (single-sourced in notification-common).
-// Re-exported here so strategy plugins import them alongside
-// `SUBJECT_STATUS_EMOJI` from `@checkstack/notification-backend` without
-// taking a direct dependency on notification-common.
-export {
-  renderSubjectsAsPlainText,
-  renderSubjectsAsMarkdown,
-  renderSubjectsAsHtml,
-  renderSubjectLabel,
-  type SubjectLinkStyle,
-} from "@checkstack/notification-common";
-export { postJson } from "./post-json";
-export type { PostJsonOptions, PostJsonResult } from "./post-json";
-export {
-  createWebhookFetch,
-  validateWebhookUrl,
-  WebhookRedirectError,
-  WEBHOOK_EGRESS_DENY_CIDRS,
-} from "./egress";
-export type { WebhookEgressOptions, WebhookUrlValidation } from "./egress";
-
-// External-audience fan-out (status-page email subscribers, ...).
-export { notificationAudienceExtensionPoint } from "./audience";
-export {
-  notificationFollowExtensionPoint,
-  type NotificationFollowExtensionPoint,
-} from "./follow-contributions";
-export type {
-  NotificationAudienceEvent,
-  NotificationAudienceSink,
-  NotificationAudienceExtensionPoint,
-} from "./audience";
-
-// Resource read-access for notification groups (contributed by the plugin that
-// owns a notification target type, e.g. catalog for systems/groups).
-export {
-  notificationResourceAccessExtensionPoint,
-  principalKey,
-  createRuleGatedAccessResolver,
-  createResourceGatedAccessResolver,
-} from "./resource-access";
-export type {
-  NotificationReadPrincipal,
-  NotificationUserReadPrincipal,
-  NotificationTeamReadPrincipal,
-  NotificationResourceAccessResolver,
-  NotificationResourceAccessExtensionPoint,
-  RuleGatedAuthClient,
-  ResourceGatedAuthClient,
-} from "./resource-access";
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Registry Implementation
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-export {
-  createNotificationStrategyRegistry,
-  type NotificationStrategyRegistryWithRules,
-} from "./strategy-registry";
-
 import { createNotificationStrategyRegistry } from "./strategy-registry";
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
-import { homeCoverageGapExtensionPoint } from "@checkstack/triage-backend";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
+import { triageCoverageGapExtensionPoint } from "@checkstack/triage-backend-api";
 import { createNoAlertRouteCoverageGap } from "./coverage-gap";
 import { notificationTourContribution } from "@checkstack/notification-common";
 
@@ -204,8 +115,16 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Create the strategy registry
-    const strategyRegistry = createNotificationStrategyRegistry();
+    // Create the strategy registry (a strategy's `dispose` failing on
+    // uninstall is logged once the logger exists).
+    let disposeLogger: Logger | undefined;
+    const strategyRegistry = createNotificationStrategyRegistry({
+      onDisposeError: ({ qualifiedId, error }) => {
+        disposeLogger?.error(
+          `Notification strategy ${qualifiedId} failed to dispose: ${extractErrorMessage(error)}`,
+        );
+      },
+    });
 
     // External-audience sink registry (e.g. status-page email subscribers). A
     // plugin contributes a sink via `notificationAudienceExtensionPoint`; the
@@ -215,24 +134,46 @@ export default createBackendPlugin({
     // What an "Acknowledge" button does, contributed by the owning domain plugin
     // (triage acknowledges a system's problems).
     const acknowledgeActions = createAcknowledgeActionRegistry();
-    env.registerExtensionPoint(
-      notificationAcknowledgeActionExtensionPoint,
-      acknowledgeActions.extensionPoint,
+    env.registerExtensionPoint({
+      ref: notificationAcknowledgeActionExtensionPoint,
+      create: acknowledgeActions.extensionPoint,
+    }
     );
+
+    // Channels that know who answered (a phone call) resolve an acknowledge
+    // handle through this bridge; it is wired to the real service in init().
+    let directAcknowledge: DirectAcknowledgeService | undefined;
+    env.registerService({
+      ref: directAcknowledgeServiceRef,
+      impl: {
+      acknowledge: (args) => {
+        if (!directAcknowledge) {
+          throw new Error("notification: direct acknowledge not initialized yet");
+        }
+        return directAcknowledge.acknowledge(args);
+      },
+    },
+    });
 
     // Register static access rules
     env.registerCapabilities(Object.values(notificationCapabilities));
 
     // Register the extension point
-    env.registerExtensionPoint(notificationStrategyExtensionPoint, ({ plugin }) => ({
+    env.registerExtensionPoint({
+      ref: notificationStrategyExtensionPoint,
+      create: ({ plugin }) => ({
       // Erased at the registry boundary through the typed helper (no cast).
       register: (strategy) => {
-        strategyRegistry.register(defineNotificationStrategy(strategy), plugin);
+        strategyRegistry
+          .forPlugin({ plugin })
+          .register({ strategy: defineNotificationStrategy(strategy) });
       },
-    }));
-    env.registerExtensionPoint(
-      notificationAudienceExtensionPoint,
-      () => audienceRegistry.extensionPoint,
+    }),
+    });
+    env.registerExtensionPoint({
+      ref: notificationAudienceExtensionPoint,
+      create: audienceRegistry.extensionPoint,
+    }
     );
 
     // Resource read-access resolvers: the plugin owning a notification target
@@ -240,16 +181,15 @@ export default createBackendPlugin({
     // resources, so resource-tied groups are only listed to, subscribable by,
     // and delivered to readers.
     const resourceAccessRegistry = createNotificationResourceAccessRegistry();
-    env.registerExtensionPoint(
-      notificationResourceAccessExtensionPoint,
-      resourceAccessRegistry.extensionPoint,
+    env.registerExtensionPoint({
+      ref: notificationResourceAccessExtensionPoint,
+      create: resourceAccessRegistry.extensionPoint,
+    }
     );
     // Followable targets and alert types other plugins declare (catalog's
     // systems, incident's incidents, ...), persisted once every plugin is ready.
     const follows = createFollowContributions();
-    env.registerExtensionPoint(
-      notificationFollowExtensionPoint,
-      follows.extensionPoint,
+    env.registerExtensionPoint({ ref: notificationFollowExtensionPoint, create: follows.extensionPoint }
     );
 
     env.registerInit({
@@ -262,7 +202,7 @@ export default createBackendPlugin({
         signalService: coreServices.signalService,
         cacheManager: coreServices.cacheManager,
         auth: coreServices.auth,
-        rpcClientAsUser: coreServices.rpcClientAsUser,
+        rpcClientAsUser: hostServices.rpcClientAsUser,
         settings: coreServices.settings,
         verification: coreServices.verification,
       },
@@ -290,6 +230,7 @@ export default createBackendPlugin({
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
           .register(notificationSendArtifactType);
 
+        disposeLogger = logger;
         logger.debug("🔔 Initializing Notification Backend...");
 
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
@@ -302,12 +243,15 @@ export default createBackendPlugin({
         // dispatch, so until populated, delivery still works but no
         // automation triggers fire.
         const dispatchHookSinkRef: { current?: DispatchAttemptHookSink } = {};
+        const configChangedRef: {
+          current?: (args: { strategyQualifiedId: string }) => Promise<void>;
+        } = {};
 
         const db = database;
         // Home's "without alert route" coverage gap.
         env
-          .getExtensionPoint(homeCoverageGapExtensionPoint)
-          .registerCoverageGap(createNoAlertRouteCoverageGap({ db }));
+          .getExtensionPoint(triageCoverageGapExtensionPoint)
+          .register(createNoAlertRouteCoverageGap({ db }));
         // The public origin (BASE_URL): OAuth returns, the channel sign-in
         // callback and client metadata are reached by browsers and providers.
         const baseUrl = publicBaseUrl({ env: process.env });
@@ -326,6 +270,12 @@ export default createBackendPlugin({
         const digestStore = createDigestStore({ db });
         const threadStore = createThreadStore({ db });
         const interactionStore = createInteractionStore({ db });
+        directAcknowledge = createDirectAcknowledge({
+          interactions: interactionStore,
+          acknowledgeActions,
+          rpcClientAsUser,
+          logger,
+        });
         // Personal channel identities (proven addresses, directory sync,
         // sign-in, the upgrade import). All state is in Postgres.
         const identity = createIdentityService({
@@ -352,11 +302,15 @@ export default createBackendPlugin({
               .returning({ id: schema.notifications.id });
             await cache.invalidateForUser(userId);
             if (row) {
-              void signalService.sendToUser(NOTIFICATION_RECEIVED, userId, {
-                id: row.id,
-                title,
-                body,
-                importance: "info",
+              void signalService.sendToUser({
+                signal: NOTIFICATION_RECEIVED,
+                userId,
+                payload: {
+                  id: row.id,
+                  title,
+                  body,
+                  importance: "info",
+                },
               });
             }
           },
@@ -379,7 +333,7 @@ export default createBackendPlugin({
         const identitySync = env.registerWorker({
           ...identitySyncWorker,
           payload: IdentitySyncPayloadSchema,
-          handler: async ({ strategyId }) => {
+          handler: async ({ data: { strategyId } }) => {
             const result = await identity.syncDirectory({ strategyId });
             logger.debug(
               `[identity] Synced ${strategyId}: ${result.skipped ?? `${result.suggested} suggested, ${result.paused} paused, ${result.resumed} resumed`}`,
@@ -387,10 +341,10 @@ export default createBackendPlugin({
           },
         });
         const enqueueIdentitySync = async ({ strategyId }: { strategyId: string }) => {
-          await identitySync.enqueue(
-            { strategyId },
-            { jobId: identitySyncJobId({ strategyId, at: new Date() }) },
-          );
+          await identitySync.enqueue({
+            data: { strategyId },
+            jobId: identitySyncJobId({ strategyId, at: new Date() }),
+          });
         };
         env.registerJob({
           ...identitySyncJob,
@@ -401,8 +355,8 @@ export default createBackendPlugin({
             }
           },
         });
-        rpc.registerHttpHandler(
-          createIdentityCallbackHandler({
+        rpc.registerHttpHandler({
+          handler: createIdentityCallbackHandler({
             identity,
             frontendBaseUrl: () => getBaseUrl() ?? baseUrl,
             getRequestUserId: async (req) => {
@@ -410,7 +364,8 @@ export default createBackendPlugin({
               return principal && "id" in principal ? principal.id : undefined;
             },
           }),
-          "/identity",
+          path: "/identity",
+        }
         );
 
         const externalDelivery = createExternalDelivery({
@@ -449,7 +404,7 @@ export default createBackendPlugin({
         });
         env
           .getExtensionPoint(aiToolExtensionPoint)
-          .register(createProposeTeamChannelTool({ teamChannels }));
+          .register({ tool: createProposeTeamChannelTool({ teamChannels }) });
 
         const audienceClaims = createAudienceDispatchClaims({ db });
         const router = createNotificationRouter({
@@ -462,6 +417,7 @@ export default createBackendPlugin({
           logger,
           cache,
           getDispatchHookSink: () => dispatchHookSinkRef.current,
+          getConfigChangedSink: () => configChangedRef.current,
           getAudienceSinks: () => audienceRegistry.list(),
           getResourceAccessResolver: (targetTypeId) =>
             resourceAccessRegistry.get(targetTypeId),
@@ -497,15 +453,15 @@ export default createBackendPlugin({
         );
 
         // The retention get / update procedures are served by the platform.
-        env.registerSettings(retentionSettings);
-        rpc.registerRouter(router, notificationContract);
+        env.registerSettings({ definition: retentionSettings });
+        rpc.registerRouter({ router, contract: notificationContract });
 
         // Buttons on chat messages call back here:
         // POST /api/notification/interactions/<strategyQualifiedId>. Each
         // strategy verifies its platform's signature; the platform maps the
         // clicker to a linked user and runs the action AS that user.
-        rpc.registerHttpHandler(
-          createInteractionsHandler({
+        rpc.registerHttpHandler({
+          handler: createInteractionsHandler({
             strategyRegistry,
             strategyService,
             interactions: interactionStore,
@@ -523,7 +479,8 @@ export default createBackendPlugin({
             logger,
             getBaseUrl,
           }),
-          "/interactions",
+          path: "/interactions",
+        }
         );
 
         // Retention: once a day ONE pod deletes notifications older than the
@@ -599,7 +556,7 @@ export default createBackendPlugin({
             return principal && "id" in principal ? principal.id : undefined;
           },
         });
-        rpc.registerHttpHandler(oauthHandler, "/oauth");
+        rpc.registerHttpHandler({ handler: oauthHandler, path: "/oauth" });
 
         // Settings > Notifications and Settings > Notification routing
         // (palette results + command.findSettings, gated by the descriptors),
@@ -623,6 +580,7 @@ export default createBackendPlugin({
         return {
           strategyService,
           dispatchHookSinkRef,
+          configChangedRef,
           teamChannels,
           identity,
           enqueueIdentitySync,
@@ -636,6 +594,7 @@ export default createBackendPlugin({
         initResult: {
           strategyService,
           dispatchHookSinkRef,
+          configChangedRef,
           teamChannels,
           identity,
           enqueueIdentitySync,
@@ -645,23 +604,52 @@ export default createBackendPlugin({
 
         // A deleted team takes its channels and follows with it. One pod
         // claims each change (work-queue); auth stays ignorant of the listener.
-        onHook(
-          authGrantHooks.teamGrantsChanged,
-          async (change) => {
+        onHook({
+          hook: authGrantHooks.teamGrantsChanged,
+          listener: async (change) => {
             if (change.objectType !== undefined) return;
             await teamChannels.removeDeletedTeams({ teamIds: change.teamIds });
           },
-          { mode: "work-queue", workerGroup: "notification-team-channel-cleanup" },
-        );
+          options: {
+            mode: "work-queue",
+            workerGroup: "notification-team-channel-cleanup",
+          },
+        });
+
+        // A saved channel config reaches EVERY pod (broadcast): each tells the
+        // channel to drop what it built from the old config.
+        configChangedRef.current = ({ strategyQualifiedId }) =>
+          emitHook({
+            hook: notificationHooks.strategyConfigChanged,
+            payload: { strategyQualifiedId },
+          });
+        onHook({
+          hook: notificationHooks.strategyConfigChanged,
+          listener: async ({ strategyQualifiedId }) => {
+            const strategy = strategyRegistry.getStrategy({
+              qualifiedId: strategyQualifiedId,
+            });
+            if (!strategy?.onConfigChanged) return;
+            const config = await strategyService.getStrategyConfig({ strategy });
+            if (config === undefined) return;
+            try {
+              await strategy.onConfigChanged({ config, logger });
+            } catch (error) {
+              logger.error(
+                `Notification strategy ${strategyQualifiedId} failed to handle its config change: ${extractErrorMessage(error)}`,
+              );
+            }
+          },
+        });
 
         // Populate the late-bound dispatch hook sink. After this
         // point every external delivery attempt also fires the
         // matching automation trigger.
         dispatchHookSinkRef.current = {
           onDelivered: (event) =>
-            emitHook(notificationHooks.delivered, event),
+            emitHook({ hook: notificationHooks.delivered, payload: event }),
           onFailed: (event) =>
-            emitHook(notificationHooks.failed, event),
+            emitHook({ hook: notificationHooks.failed, payload: event }),
         };
 
         // Register automation actions. The send action calls
@@ -701,16 +689,19 @@ export default createBackendPlugin({
 
           // Emit access rules registered hook for each plugin's rules
           for (const [ownerPluginId, accessRules] of byPlugin) {
-            await emitHook(coreHooks.accessRulesRegistered, {
-              pluginId: ownerPluginId,
-              accessRules,
+            await emitHook({
+              hook: coreHooks.accessRulesRegistered,
+              payload: {
+                pluginId: ownerPluginId,
+                accessRules,
+              },
             });
           }
         }
 
         // Subscribe to user deletion to clean up notifications and subscriptions
-        env.onUserDeleted(
-          async ({ userId }) => {
+        env.onUserDeleted({
+          handler: async ({ userId }) => {
             logger.debug(
               `Cleaning up notifications for deleted user: ${userId}`
             );
@@ -745,19 +736,23 @@ export default createBackendPlugin({
             await identity.removeUser({ userId });
             logger.debug(`Cleaned up notifications for user: ${userId}`);
           },
+        }
         );
 
         // Persist the follow targets and alert types plugins declared, once
         // every plugin is ready (targets first, so alert types can name them).
-        onHook(
-          coreHooks.pluginsReady,
-          async () => {
+        onHook({
+          hook: coreHooks.pluginsReady,
+          listener: async () => {
             await follows.flush({
               logger,
               persist: {
                 target: (record) => persistTarget({ database: db, record }),
                 alertType: async (record) => {
-                  const { migratedFollows } = await persistAlertType({ db, record });
+                  const { migratedFollows } = await persistAlertType({
+                    db,
+                    record,
+                  });
                   if (migratedFollows > 0) {
                     logger.info(
                       `Turned ${migratedFollows} subscriptions into follows of ${record.alertTypeId}`,
@@ -767,8 +762,8 @@ export default createBackendPlugin({
               },
             });
           },
-          { mode: "instance-local" },
-        );
+          options: { mode: "instance-local" },
+        });
 
         // Upgrade: keep the addresses people saved in the old per-user
         // settings (no outside calls), then queue the one-time check against
@@ -792,34 +787,3 @@ export default createBackendPlugin({
     });
   },
 });
-
-// Shared channel-neutral rich model + per-format escaping for delivery
-// strategies (Discord embeds, Slack Block Kit, Teams cards, Telegram HTML, ...).
-export {
-  toRichNotification,
-  buildPlainTextMessage,
-  safeHttpUrl,
-  stripUnsafeMarkdownLinks,
-  truncateText,
-  escapeHtml,
-  escapeSlackText,
-  escapeDiscordText,
-  omittedSubjectCount,
-  DISCORD_NO_MENTIONS,
-  RICH_MAX_FIELDS,
-  RICH_MAX_SUBJECTS,
-  type RichNotification,
-} from "./rich-message";
-
-// Acknowledge button actions (domain plugins contribute what a click does).
-// (The extension point itself lives in @checkstack/backend-api so domain
-// plugins need not depend on this package.)
-
-// Shared digest model + fallback for strategies' `sendDigest()`.
-export {
-  toRichDigest,
-  buildDigestPlainPayload,
-  DIGEST_MAX_ITEMS,
-  type RichDigest,
-  type RichDigestItem,
-} from "./rich-digest";

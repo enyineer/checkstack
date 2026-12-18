@@ -17,6 +17,7 @@ see [Adding a tour chapter](/checkstack/developer-guide/frontend/tour-chapters/)
 | Package | Type | Purpose |
 | --- | --- | --- |
 | `@checkstack/tips-common` | common | RPC contract (`tipsContract`), zod schemas, `TipsApi` client definition, the tour chapter model (`defineTourChapter`). |
+| `@checkstack/tips-backend-api` | backend-api | The `tourChapterExtensionPoint` plugins contribute chapters to. |
 | `@checkstack/tips-backend` | backend | Postgres-backed dismissal store and tour progress, scoped per user. |
 | `@checkstack/tips-frontend` | frontend | `<Tip>`, `<TipBanner>`, `useTipState` hook, the tour panel, Home card and prompt. |
 

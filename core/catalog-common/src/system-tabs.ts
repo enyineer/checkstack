@@ -8,11 +8,13 @@ import {
   type QueryProcedureInput,
   type QueryProcedureName,
   type QueryProcedureOutput,
+  type SlotOrdering,
 } from "@checkstack/frontend-api";
 import {
   type ClientDefinition,
   type Gate,
   type ProcedureWithMeta,
+  type Text,
 } from "@checkstack/common";
 import type { System } from "./types";
 import type { SystemSituation } from "./system-situation";
@@ -93,7 +95,7 @@ export interface SystemTabGlobalLink {
    */
   href: string;
   /** Link text, e.g. "All health checks". */
-  label: string;
+  label: Text;
   /**
    * Gate of `href`: reuse the TARGET route's own gate, so the link is
    * clickable for exactly the callers the route admits (team-scoped included).
@@ -124,9 +126,9 @@ export interface SystemTabContext {
  */
 export interface SystemTabEmptyState {
   /** "No health checks yet". */
-  title: string;
+  title: Text;
   /** One sentence on what the tab will show once there is something. */
-  description: string;
+  description: Text;
   /**
    * The `SystemActionsSlot` extension used as the call to action: the value
    * `ext.metadata(SystemActionsSlot, ...)` returned, declared before the tab.
@@ -137,9 +139,9 @@ export interface SystemTabEmptyState {
   action?: Extension<typeof SystemActionsSlot>;
 }
 
-export interface SystemTabMetadataBase {
+export interface SystemTabMetadataBase extends SlotOrdering {
   id: SystemTabId;
-  label: string;
+  label: Text;
   /** Ascending; core tabs use 10..90 in steps of 10. */
   order: number;
   /** "end" pins the tab to the right edge (Settings). */
@@ -184,15 +186,15 @@ export type SystemTabMetadata =
 
 /** One tab of the system hub: the component is the tab body. */
 export const SystemTabsSlot = createSlot<SystemTabContext, SystemTabMetadata>(
-  "plugin.catalog.system-tabs",
+  "catalog.system-tabs",
 );
 
 /** Metadata of a {@link SystemTabSectionsSlot} contribution. */
-export interface SystemTabSectionMetadata {
+export interface SystemTabSectionMetadata extends SlotOrdering {
   /** The tab the section renders in (a well-known id or another plugin's). */
   tabId: SystemTabId;
   order: number;
-  title?: string;
+  title?: Text;
   readGate?: Gate;
   /** Same contract as `useTabState`; counts are summed into the tab badge. */
   useSectionState: (input: SystemTabStateInput) => SystemTabState;
@@ -202,7 +204,7 @@ export interface SystemTabSectionMetadata {
 export const SystemTabSectionsSlot = createSlot<
   SystemTabContext,
   SystemTabSectionMetadata
->("plugin.catalog.system-tab-sections");
+>("catalog.system-tab-sections");
 
 /** Context passed to an Overview summary card. */
 export interface SystemOverviewCardContext {
@@ -218,7 +220,7 @@ export interface SystemOverviewCardContext {
 }
 
 /** Metadata of a {@link SystemOverviewCardsSlot} contribution. */
-export interface SystemOverviewCardMetadata {
+export interface SystemOverviewCardMetadata extends SlotOrdering {
   /** The tab the card summarises (its header links there). */
   tabId: SystemTabId;
   order: number;
@@ -237,12 +239,12 @@ export interface SystemOverviewCardMetadata {
 export const SystemOverviewCardsSlot = createSlot<
   SystemOverviewCardContext,
   SystemOverviewCardMetadata
->("plugin.catalog.system-overview-cards");
+>("catalog.system-overview-cards");
 
 /** What a {@link SystemActionMetadata.useAction} hook returns. */
 export interface SystemActionState {
   visible: boolean;
-  label: string;
+  label: Text;
   href?: string;
   onSelect?: () => void;
   /** Shows the item disabled with a reason instead of hiding it. */
@@ -250,11 +252,15 @@ export interface SystemActionState {
 }
 
 /** Metadata of a {@link SystemActionsSlot} contribution. */
-export interface SystemActionMetadata {
+export interface SystemActionMetadata extends SlotOrdering {
   /** "menu" = header overflow item; "primary" = banner primary candidate. */
   placement: "menu" | "primary";
-  /** Higher wins for primary; ascending order for menu items. */
-  priority: number;
+  /**
+   * `placement: "primary"` only: which candidate the banner shows when several
+   * are visible. The HIGHEST `precedence` wins (default 0). Menu items sort by
+   * `order` (ascending, inside their group).
+   */
+  precedence?: number;
   group?: "respond" | "monitor" | "manage" | "danger";
   useAction: (input: {
     system: System;
@@ -270,7 +276,7 @@ export interface SystemActionMetadata {
 export const SystemActionsSlot = createSlot<
   { system: System },
   SystemActionMetadata
->("plugin.catalog.system-actions-menu");
+>("catalog.system-actions-menu");
 
 /** Context of a {@link SystemSettingsSectionsSlot} section. */
 export interface SystemSettingsSectionContext {
@@ -285,14 +291,14 @@ export interface SystemSettingsSectionContext {
  */
 export const SystemSettingsSectionsSlot = createSlot<
   SystemSettingsSectionContext,
-  { order: number; title: string; readGate?: Gate }
->("plugin.catalog.system-settings-sections");
+  SlotOrdering & { order: number; title: Text; readGate?: Gate }
+>("catalog.system-settings-sections");
 
 /** Extra right-rail sections (e.g. a future on-call integration). */
 export const SystemRailSectionsSlot = createSlot<
   { system: System; situation: SystemSituation | undefined },
-  { order: number; title: string }
->("plugin.catalog.system-rail-sections");
+  SlotOrdering & { order: number; title: Text }
+>("catalog.system-rail-sections");
 
 /**
  * Order the tabs for the tab bar: ascending `order`, `pinned: "end"` tabs last

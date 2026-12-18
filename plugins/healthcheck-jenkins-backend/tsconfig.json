@@ -8,6 +8,9 @@
       "path": "../../core/common"
     },
     {
+      "path": "../../core/healthcheck-backend-api"
+    },
+    {
       "path": "../../core/healthcheck-common"
     },
     {

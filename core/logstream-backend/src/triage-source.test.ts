@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { resolveRoute } from "@checkstack/common";
 import { logstreamRoutes } from "@checkstack/logstream-common";
-import { createTriageChangeNotifier } from "@checkstack/triage-backend";
+import { createTriageChangeNotifier } from "@checkstack/triage-backend-api";
 import {
   LOGSTREAM_TRIAGE_EVENTS,
   LOGSTREAM_TRIAGE_SOURCE_ID,
@@ -27,7 +27,7 @@ describe("logstream triage source", () => {
       },
     });
     expect(source.sourceId).toBe(LOGSTREAM_TRIAGE_SOURCE_ID);
-    expect(source.kind.id).toBe("log_pattern");
+    expect(source.kinds[0].id).toBe("logstream.log_pattern");
     expect(source.accessRule.pluginId).toBe("logstream");
     expect(source.accessRule.resource).toBe("stream");
     expect(source.resourceType).toBe("logstream.stream");
@@ -54,7 +54,7 @@ describe("logstream triage source", () => {
       const mapping = (LOGSTREAM_TRIAGE_EVENTS as Record<string, { severity: string; title: string }>)[type];
       expect(drafts[index]).toMatchObject({
         systemId: "sys-1",
-        kind: "log_pattern",
+        kind: "logstream.log_pattern",
         severity: mapping.severity,
         title: mapping.title,
         dedupeKey: `st-${index}`,

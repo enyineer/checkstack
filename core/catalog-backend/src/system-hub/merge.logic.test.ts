@@ -51,6 +51,35 @@ const base = {
 };
 
 describe("mergeSituation", () => {
+  it("collects open contributed sections, qualified by the contributing plugin", () => {
+    const merged = mergeSituation({
+      ...base,
+      parts: [
+        ok("cost", {
+          sections: [
+            {
+              id: "spend",
+              title: "Monthly spend",
+              items: [{ id: "i1", label: "Compute", detail: "$120" }],
+              hiddenCount: 2,
+            },
+          ],
+        }),
+        ok("other.feed", { sections: [{ id: "x", title: "Other", items: [] }] }),
+      ],
+    });
+    expect(merged.sections).toEqual([
+      {
+        id: "cost.spend",
+        sourceId: "cost",
+        title: "Monthly spend",
+        items: [{ id: "i1", label: "Compute", detail: "$120" }],
+        hiddenCount: 2,
+      },
+      { id: "other.x", sourceId: "other.feed", title: "Other", items: [] },
+    ]);
+  });
+
   it("no status slice at all reads as nodata, never as up", () => {
     const merged = mergeSituation({ ...base, parts: [] });
     expect(merged.status).toBe("nodata");

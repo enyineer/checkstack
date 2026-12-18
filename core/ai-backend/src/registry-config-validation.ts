@@ -4,8 +4,11 @@ import {
   isSecretSchema,
   type RegistryConfigHint,
 } from "@checkstack/common";
-import type { ConfigRegistryValidator } from "@checkstack/backend-api";
-import type { ToolValidationIssue } from "./propose-apply/validation-error";
+import type {
+  ConfigRegistryValidator,
+  Versioned,
+} from "@checkstack/backend-api";
+import type { ToolValidationIssue } from "@checkstack/ai-backend-api";
 
 /**
  * Validation of the opaque plugin configs a contract input carries
@@ -202,6 +205,30 @@ function fixFor({
 }
 
 /**
+ * True when `value` fails the part's CURRENT schema but is a valid config of an
+ * older version: the part's migration chain carries it to the current shape,
+ * which then passes. Only a part with migrations (version above 1) can accept
+ * an older shape; a failing migration means the value is simply invalid.
+ */
+async function acceptsOlderShape({
+  versioned,
+  value,
+  checkSchema,
+}: {
+  versioned: Versioned<unknown> | undefined;
+  value: Record<string, unknown>;
+  checkSchema: z.ZodType;
+}): Promise<boolean> {
+  if (versioned === undefined || versioned.version <= 1) return false;
+  try {
+    const migrated = await versioned.migrateRecord({ version: 1, data: value });
+    return checkSchema.safeParse(migrated.data).success;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Validate every `registryConfig` field of a (base-validated) procedure input
  * against the part schema its validator resolves. Returns every issue; an
  * empty list means the configs are valid or cannot be checked (no validator
@@ -269,6 +296,19 @@ export async function validateRegistryConfigs({
       continue;
     }
 
+    const checkSchema = effectiveSchema({ schema: partSchema, hint });
+    const parsed = checkSchema.safeParse(value);
+    if (
+      !parsed.success &&
+      (await acceptsOlderShape({
+        versioned: validator.configOf?.({ typeId }),
+        value,
+        checkSchema,
+      }))
+    ) {
+      continue;
+    }
+
     const partLabel = `${label.toLowerCase()} "${typeId}"`;
     const shape = objectShape(partSchema);
     if (shape) {
@@ -282,7 +322,6 @@ export async function validateRegistryConfigs({
         }
       }
     }
-    const parsed = effectiveSchema({ schema: partSchema, hint }).safeParse(value);
     if (parsed.success) continue;
     for (const issue of parsed.error.issues) {
       if (issue.code === "unrecognized_keys") continue;

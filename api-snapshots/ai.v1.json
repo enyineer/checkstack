@@ -196,13 +196,11 @@
           },
           "targets": {
             "items": {
-              "enum": [
-                "chat",
-                "ai_analyze"
-              ],
+              "maxLength": 100,
+              "minLength": 1,
               "type": "string"
             },
-            "maxItems": 2,
+            "maxItems": 20,
             "minItems": 1,
             "type": "array"
           }
@@ -299,17 +297,20 @@
           },
           "targets": {
             "items": {
-              "enum": [
-                "chat",
-                "ai_analyze"
-              ],
+              "maxLength": 100,
+              "minLength": 1,
               "type": "string"
             },
-            "maxItems": 2,
+            "maxItems": 20,
             "minItems": 1,
             "type": "array"
           },
-          "updatedAt": {}
+          "updatedAt": {},
+          "version": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
         },
         "required": [
           "id",
@@ -712,10 +713,8 @@
       "input": {
         "properties": {
           "target": {
-            "enum": [
-              "chat",
-              "ai_analyze"
-            ],
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -810,17 +809,20 @@
                 },
                 "targets": {
                   "items": {
-                    "enum": [
-                      "chat",
-                      "ai_analyze"
-                    ],
+                    "maxLength": 100,
+                    "minLength": 1,
                     "type": "string"
                   },
-                  "maxItems": 2,
+                  "maxItems": 20,
                   "minItems": 1,
                   "type": "array"
                 },
-                "updatedAt": {}
+                "updatedAt": {},
+                "version": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                }
               },
               "required": [
                 "id",
@@ -850,6 +852,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "category": {
+                  "type": "string"
+                },
                 "core": {
                   "type": "boolean"
                 },
@@ -860,6 +865,40 @@
                     "destructive"
                   ],
                   "type": "string"
+                },
+                "icon": {
+                  "anyOf": [
+                    {
+                      "maxLength": 100,
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "svg": {
+                          "maxLength": 16384,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "svg"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "url": {
+                          "maxLength": 2048,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "url"
+                      ],
+                      "type": "object"
+                    }
+                  ]
                 },
                 "inputSchema": {
                   "additionalProperties": {},
@@ -1155,13 +1194,11 @@
           },
           "targets": {
             "items": {
-              "enum": [
-                "chat",
-                "ai_analyze"
-              ],
+              "maxLength": 100,
+              "minLength": 1,
               "type": "string"
             },
-            "maxItems": 2,
+            "maxItems": 20,
             "minItems": 1,
             "type": "array"
           }
@@ -1256,17 +1293,20 @@
           },
           "targets": {
             "items": {
-              "enum": [
-                "chat",
-                "ai_analyze"
-              ],
+              "maxLength": 100,
+              "minLength": 1,
               "type": "string"
             },
-            "maxItems": 2,
+            "maxItems": 20,
             "minItems": 1,
             "type": "array"
           },
-          "updatedAt": {}
+          "updatedAt": {},
+          "version": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
         },
         "required": [
           "id",

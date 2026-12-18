@@ -5,6 +5,7 @@
  * resolves that name to a public IP for the guard and connects it to the real
  * 127.0.0.1 receiver over real HTTP.
  */
+import { type NotificationPayload } from "@checkstack/notification-backend-api";
 import { createHmac } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 import {
@@ -13,7 +14,7 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger, NotificationPayload } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
 
 import { createWebhookStrategy } from "./index";
 

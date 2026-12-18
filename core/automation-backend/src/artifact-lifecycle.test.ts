@@ -8,14 +8,10 @@ import {
   reconcileLifecycleArtifacts,
   subscribeArtifactLifecycle,
 } from "./artifact-lifecycle";
-import {
-  defineArtifactType,
-  type ArtifactLifecycle,
-  type RegisteredArtifactType,
-} from "./action-types";
+import { defineArtifactType, type ArtifactLifecycle, type RegisteredArtifactType } from "@checkstack/automation-backend-api";
 import { createArtifactTypeRegistry } from "./artifact-type-registry";
 import { createInMemoryArtifactStore } from "./dispatch/test-fixtures";
-import type { OnEntityChanged } from "./entity/on-entity-changed";
+import type { OnEntityChanged } from "@checkstack/automation-backend-api";
 
 const incidentLifecycle: ArtifactLifecycle = {
   entityKind: entityKind("incident"),

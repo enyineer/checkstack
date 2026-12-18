@@ -1,9 +1,6 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { integrationProviderExtensionPoint } from "@checkstack/integration-backend";
-import {
-  automationActionExtensionPoint,
-  automationArtifactTypeExtensionPoint,
-} from "@checkstack/automation-backend";
+import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint } from "@checkstack/automation-backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import { webexProvider } from "./provider";
 import {

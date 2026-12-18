@@ -28,7 +28,7 @@ flowchart LR
     B --> C
 ```
 
-1. **Platform Executor** calls the strategy's `createClient()` to establish a connection
+1. **Platform Executor** calls the strategy's `createClient({ config, signal })` to establish a connection
 2. **Collectors** receive the connected `TransportClient` via their `execute()` method
 3. **Results** are stored in `metadata.collectors.[instanceUUID]` with `_collectorId` metadata
 
@@ -59,7 +59,8 @@ This allows multiple collectors of the same type to coexist without data collisi
 A collector with `allowMultiple = true` MUST implement `describeInstance`, so two instances of it never read alike in the run detail tabs, the rule groups, the failure headline and the AI run tools. It is pure and cheap (no IO) and receives the instance's config and, when the run completed, its result; either can be absent (a stored run of an older shape, a transport failure). Return `undefined` when nothing identifies the instance: the platform then uses the collector label and numbers duplicates in config order (`Pattern occurrence #2`).
 
 ```typescript
-import { quoteInstanceValue, urlForInstanceName } from "@checkstack/backend-api";
+import { z } from "zod";
+import { quoteInstanceValue, urlForInstanceName } from "@checkstack/healthcheck-backend-api";
 
 describeInstance({ config }: { config: RequestConfig | undefined; result: RequestResult | undefined }) {
   const url = urlForInstanceName({ url: config?.url }); // no credentials, no query string
@@ -67,7 +68,7 @@ describeInstance({ config }: { config: RequestConfig | undefined; result: Reques
 }
 ```
 
-Helpers in `@checkstack/backend-api`: `quoteInstanceValue` (one line, clipped, in typographic quotes), `firstScriptLine` (a script's or query's first comment, else its first line of code) and `urlForInstanceName`. Never put a secret into the name: names are computed on read from the CURRENT check config and shown to everyone who can read the run. The healthcheck backend clips a name to 80 characters.
+Helpers in `@checkstack/healthcheck-backend-api`: `quoteInstanceValue` (one line, clipped, in typographic quotes), `firstScriptLine` (a script's or query's first comment, else its first line of code) and `urlForInstanceName`. Never put a secret into the name: names are computed on read from the CURRENT check config and shown to everyone who can read the run. The healthcheck backend clips a name to 80 characters.
 
 A collector whose name comes from a value that only NEWER runs store in the result (a log pattern's template) implements `resolveInstanceText` too: the platform asks it ONCE per explanation with every instance's current config, so the value is looked up in a single batch. An old run whose result lacks it then reads by its real pattern instead of `Pattern occurrence #2`. Return one text per config, in order; a collector whose config already names the instance (a URL, a service) does not need it. If the configured instance was since removed, there is no config to resolve and the numbered name stays.
 
@@ -75,8 +76,17 @@ A collector whose name comes from a value that only NEWER runs store in the resu
 
 ## CollectorStrategy Interface
 
+The health-check contracts live in `@checkstack/healthcheck-backend-api` (nothing is re-exported from `@checkstack/backend-api`), so a collector plugin lists `"@checkstack/healthcheck-backend-api": "workspace:*"` in its `package.json`.
+
 ```typescript
-import type { TransportClient } from "@checkstack/backend-api";
+import type { TransportClient, TransportPluginRef } from "@checkstack/common";
+import type {
+  AggregatedResultShape,
+  CollectorResult,
+  HealthCheckMergeResultParams,
+  InferAggregatedResult,
+  VersionedAggregated,
+} from "@checkstack/healthcheck-backend-api";
 
 interface CollectorStrategy<
   TClient extends TransportClient<unknown, unknown>,
@@ -95,6 +105,9 @@ interface CollectorStrategy<
 
   /** Transport refs of the strategies this collector supports (typed by TClient) */
   supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>;
+
+  /** Capability flags the strategy must advertise for this collector to be offered */
+  requiresCapabilities?: ReadonlyArray<string>;
 
   /** Allow multiple instances per health check config (default: false) */
   allowMultiple?: boolean;
@@ -133,13 +146,15 @@ interface CollectorStrategy<
 
   /** Incrementally merge a new run into the aggregated result */
   mergeResult(
-    existing: InferAggregatedResult<TAggregatedFields> | undefined,
-    run: HealthCheckRunForAggregation<TResult>
+    params: HealthCheckMergeResultParams<
+      InferAggregatedResult<TAggregatedFields>,
+      TResult
+    >,
   ): InferAggregatedResult<TAggregatedFields>;
 }
 ```
 
-Pass `typeof myAggregatedFields` as the fourth generic, so `mergeResult` is checked against the fields `aggregatedResult` declares.
+Pass `typeof myAggregatedFields` as the fourth generic, so `mergeResult({ existing, run })` is checked against the fields `aggregatedResult` declares.
 
 A collector can also guard against creating a second check for the same target with the optional `checkDuplicate`:
 
@@ -167,6 +182,21 @@ Use `validateConfig` only for rules a zod schema cannot express because they nee
 | `TResult` | Per-execution result type |
 | `TAggregated` | Aggregated result type for bucket storage |
 
+### Requiring strategy capabilities
+
+A collector that only works on some strategies of a transport (a SQL-only feature, say) declares `requiresCapabilities`: the names of capability flags the strategy must advertise as truthy in its `capabilities`. The collector is offered only on strategies where every listed flag is set; without the field it is offered on every strategy of a supported plugin.
+
+```ts
+export class QueryCollector implements CollectorStrategy<SqlTransportClient, QueryConfig> {
+  supportedPlugins = [sqlTransportPlugin];
+  // Offered only on strategies that declare `capabilities = { satellite: true, ... }`.
+  requiresCapabilities = ["satellite"];
+  // ...
+}
+```
+
+Collectors inherit the shared `RegistryDefinition` metadata (`docsUrl`, `order`, `deprecated`, `stability`, `since`, `keywords`, `capabilities`); it travels on the collector DTOs.
+
 ## Transport failure vs assertable metric (MUST follow)
 
 > [!IMPORTANT]
@@ -186,6 +216,32 @@ The run executor turns a collector's outcome into a health status like this:
 
 So `error` is reserved for "the probe could not complete". Everything the
 server actually told you is a **metric the user asserts on**.
+
+### Structured failures (`CollectorFailure`)
+
+`CollectorResult.error` is `string | CollectorFailure`. Return a bare message
+for a simple failure, or a `CollectorFailure` when you know more about why the
+probe could not complete. The structure does not widen what counts as a
+failure: it is still reserved for transport failures only.
+
+```ts
+import {
+  collectorErrorMessage,
+  type CollectorFailure,
+} from "@checkstack/healthcheck-backend-api";
+
+const failure: CollectorFailure = {
+  message: "Connection refused by db.internal:5432",
+  kind: "refused", // "timeout" | "refused" | "unreachable" | "tls" | "protocol" | "config" | "spawn" | "aborted" | any string
+  stage: "connect", // the transport stage it stopped in
+  retryable: true,
+};
+
+return { result, error: failure };
+
+// Read the human message of either form:
+collectorErrorMessage({ error: failure }); // "Connection refused by db.internal:5432"
+```
 
 ### What counts as a transport failure
 
@@ -221,7 +277,7 @@ abnormality is handled by assertions and, separately, by the anomaly engine.
 When the transport fails, the run records WHERE it stopped as
 `metadata.transport = { stage, message }`, with `stage` one of `dns`,
 `connect`, `tls`, `request`, `response` (`describeTransportFailure` in
-`@checkstack/backend-api` classifies the thrown error). The result viewer turns
+`@checkstack/backend-api` classifies the thrown error, and a `CollectorFailure.stage` names it directly). The result viewer turns
 it into a step list (`transportStageSteps` in `@checkstack/common`): the stages
 before the failure are `ok`, the failed one is `failed`, the rest
 `notReached`, with the raw error kept. Such a run's verdict is
@@ -617,17 +673,16 @@ const cpuAggregatedSchema = z.object({
 ## Complete Example
 
 ```typescript
+import { Versioned } from "@checkstack/backend-api";
 import {
-  Versioned,
   VersionedAggregated,
   aggregatedAverage,
-  z,
   mergeAverage,
   type InferAggregatedResult,
-  type HealthCheckRunForAggregation,
+  type HealthCheckMergeResultParams,
   type CollectorResult,
   type CollectorStrategy,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
 import {
   sshTransportPlugin,
@@ -715,15 +770,18 @@ export class CpuCollector
     return { result };
   }
 
-  mergeResult(
-    existing: CpuAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<CpuResult>,
-  ): CpuAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: HealthCheckMergeResultParams<
+    CpuAggregatedResult,
+    CpuResult
+  >): CpuAggregatedResult {
     return {
-      avgUsagePercent: mergeAverage(
-        existing?.avgUsagePercent,
-        run.metadata?.usagePercent,
-      ),
+      avgUsagePercent: mergeAverage({
+        existing: existing?.avgUsagePercent,
+        value: run.metadata?.usagePercent,
+      }),
     };
   }
 
@@ -752,11 +810,8 @@ export class CpuCollector
 Register collectors in your plugin's `init` phase:
 
 ```typescript
-import {
-  createBackendPlugin,
-  coreServices,
-  healthCheckCollectorExtensionPoint,
-} from "@checkstack/backend-api";
+import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import { healthCheckCollectorExtensionPoint } from "@checkstack/healthcheck-backend-api";
 import { CpuCollector, MemoryCollector } from "./collectors";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -780,9 +835,11 @@ export default createBackendPlugin({
 });
 ```
 
+`register()` returns `{ dispose() }` to withdraw the contribution again. To look collectors up from another plugin, depend on `healthcheckServices.collectorRegistry` (from `@checkstack/healthcheck-backend-api`) and call `getCollectorsForPlugin({ pluginId })`; the registry resolves qualified ids only.
+
 > [!IMPORTANT]
 > The registry automatically qualifies collector IDs with the owning plugin ID.
-> A collector with `id = "cpu"` registered by `collector-hardware-backend` becomes `collector-hardware-backend.cpu`.
+> A collector with `id = "cpu"` registered by the `collector-hardware` plugin becomes `collector-hardware.cpu`.
 
 ## Testing
 

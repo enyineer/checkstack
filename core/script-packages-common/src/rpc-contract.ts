@@ -10,8 +10,6 @@ import { pluginMetadata } from "./plugin-metadata";
 import {
   AuditReportSchema,
   AuditRunSummarySchema,
-  BlobGcStateSchema,
-  BlobGcSummarySchema,
   GetPackageVersionsInputSchema,
   GetPackageVersionsOutputSchema,
   InstallStateSchema,
@@ -25,7 +23,6 @@ import {
   SearchPackagesOutputSchema,
   SetRegistryConfigInputSchema,
   SizeCapConfigSchema,
-  StorageConfigSchema,
 } from "./schemas";
 
 /**
@@ -34,7 +31,7 @@ import {
  * Changing endpoints (and the registry-facing search) are gated by the
  * dedicated `script-packages.manage` permission (install-time RCE /
  * supply-chain vector). Everything that only reads state (the allowlist,
- * install state, registry and storage settings WITHOUT any token, audit
+ * install state and registry settings WITHOUT any token, audit
  * findings, satellite sync) is gated by `script-packages.read`, so a viewer
  * sees the settings page read-only and editors and reconcilers can use the
  * manifest and blobs.
@@ -170,20 +167,19 @@ export const scriptPackagesContract = {
   /**
    * Elect the installer (advisory lock), resolve the pinned allowlist,
    * publish new blobs, record the manifest, emit `script-packages.changed`.
-   * Blocked while a storage migration is in flight.
    */
   installNow: proc({
     ai: {
       effect: "mutate",
       description:
-        "Install the pinned allowlist now and publish the result to all hosts. Runs package resolution on the server and is refused while a storage migration is running.",
+        "Install the pinned allowlist now and publish the result to all hosts. Runs package resolution on the server.",
     },
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   }).output(
     z.object({
       started: z.boolean(),
-      /** Populated when the install was refused (e.g. migration in flight). */
+      /** Populated when the install was refused (e.g. another install is running). */
       reason: z.string().optional(),
     }),
   ),
@@ -210,109 +206,6 @@ export const scriptPackagesContract = {
     .input(SizeCapConfigSchema)
     .output(SizeCapConfigSchema),
 
-  // ─── Storage (manage) ──────────────────────────────────────────────────
-
-  getStorageConfig: proc({
-    ai: {
-      effect: "read",
-      description:
-        "Get which blob storage backend holds installed packages and its migration state.",
-    },
-    userType: "authenticated",
-    access: [scriptPackagesAccess.read],
-  }).output(StorageConfigSchema),
-
-  /** Registered blob-store backend ids available as migration targets. */
-  listStorageBackends: proc({
-    ai: {
-      effect: "read",
-      description:
-        "List the blob storage backends available as migration targets.",
-    },
-    userType: "authenticated",
-    access: [scriptPackagesAccess.read],
-  }).output(z.object({ backends: z.array(z.string()) })),
-
-  setStorageBackend: proc({
-    ai: {
-      effect: "mutate",
-      description:
-        "Select the blob storage backend for installed packages without migrating existing blobs. Use {{tool:script-packages.migrateStorage}} to move existing data.",
-    },
-    userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
-  })
-    .input(
-      z.object({
-        backend: z
-          .string()
-          .min(1)
-          .max(100)
-          .describe("Storage backend id, from script-packages.listStorageBackends."),
-      }),
-    )
-    .output(StorageConfigSchema),
-
-  migrateStorage: proc({
-    ai: {
-      effect: "mutate",
-      description:
-        "Start migrating stored package blobs to another backend. Find target ids with {{tool:script-packages.listStorageBackends}}; check progress with {{tool:script-packages.getStorageMigrationState}}.",
-    },
-    userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
-  })
-    .input(
-      z.object({
-        target: z
-          .string()
-          .min(1)
-          .max(100)
-          .describe("Storage backend id to migrate to, from script-packages.listStorageBackends."),
-      }),
-    )
-    .output(z.object({ started: z.boolean(), reason: z.string().optional() })),
-
-  getStorageMigrationState: proc({
-    ai: {
-      effect: "read",
-      description:
-        "Get the progress and state of the package storage migration.",
-    },
-    userType: "authenticated",
-    access: [scriptPackagesAccess.read],
-  }).output(StorageConfigSchema),
-
-  // ─── Garbage collection (manage) ───────────────────────────────────────
-
-  /**
-   * Admin-triggered blob GC: prune content-addressed blobs no longer
-   * referenced by any RETAINED lockfile manifest (current + the previous N),
-   * older than the grace window. Refuses while an install or storage
-   * migration is in flight (takes the installer-election advisory lock).
-   * Returns a summary (candidates, deleted, bytes reclaimed).
-   */
-  gcBlobs: proc({
-    ai: {
-      effect: "destructive",
-      description:
-        "Delete package blobs that no retained install references and that are older than the grace window, and report what was reclaimed. Refused while an install or migration is running.",
-    },
-    userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
-  }).output(BlobGcSummarySchema),
-
-  /** Last blob-GC run state (for the settings UI). */
-  getBlobGcState: proc({
-    ai: {
-      effect: "read",
-      description:
-        "Get the result of the last package blob garbage collection run.",
-    },
-    userType: "authenticated",
-    access: [scriptPackagesAccess.read],
-  }).output(BlobGcStateSchema),
-
   // ─── Vulnerability audit (manage) ──────────────────────────────────────
 
   /**
@@ -335,7 +228,7 @@ export const scriptPackagesContract = {
    * current resolved tree, persist the advisories, and notify
    * `script-packages.manage` holders about newly-appeared / escalated
    * advisories at or above the notify threshold. Elected via the installer
-   * advisory lock (refuses while an install / migration / GC holds it), so
+   * advisory lock (refuses while an install holds it), so
    * `ran: false` with a `reason` means "retry later".
    */
   auditNow: proc({

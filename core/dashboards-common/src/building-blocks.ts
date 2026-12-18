@@ -1,5 +1,9 @@
 import type { z } from "zod";
-import type { PluginMetadata, Text } from "@checkstack/common";
+import type { MigrationChain, PluginMetadata, Text } from "@checkstack/common";
+import {
+  assertDocumentVersioning,
+  type StoredDocument,
+} from "./versioned-document";
 import type { DataFrameKind } from "./data-frames";
 import {
   BarGaugeOptionsSchema,
@@ -59,8 +63,24 @@ export interface DashboardDataSourceSpec<
   description: Text;
   /** Frame kinds this data source can emit (used to suggest visualizations). */
   produces: DataFrameKind[];
-  /** Parses a stored query; every field should be defaulted. */
+  /** Parses the CURRENT shape of a stored query; every field should be defaulted. */
   querySchema: z.ZodType<Q>;
+  /**
+   * The current schema version of the stored query document (default 1).
+   * Stored queries carry the version they were written at (`$v`, see
+   * `migrateStoredDocument`); bump it together with a step in
+   * `queryMigrations` whenever `querySchema` changes shape, so saved panels
+   * keep working.
+   */
+  queryVersion: number;
+  /** Typed v1 -> `queryVersion` chain (synchronous steps); required above 1. */
+  queryMigrations?: MigrationChain<StoredDocument>;
+  /** Group in the data source picker. */
+  category?: Text;
+  /** Link to the data source's documentation. */
+  docsUrl?: string;
+  /** Product version that introduced it. */
+  since?: string;
   /** Fields that must be non-empty for the query to return data. */
   requiredFields: Array<keyof Q & string>;
   ai: DataSourceAiGuide<Q>;
@@ -94,24 +114,64 @@ export interface DashboardDataSourceSpec<
 export function defineDashboardDataSourceSpec<Q extends DataSourceQuery>({
   pluginMetadata,
   id,
+  queryVersion = 1,
   ...rest
 }: {
+  /**
+   * The contributing plugin's metadata (from its own `*-common`). The id is
+   * qualified with it, and the dashboards host re-verifies the prefix against
+   * the plugin that actually registers the block, so passing another plugin's
+   * metadata fails at registration.
+   */
   pluginMetadata: Pick<PluginMetadata, "pluginId">;
   id: string;
+  queryVersion?: number;
   /** The AI guide; `exampleQuery` is checked against `querySchema`'s type. */
   ai: DataSourceAiGuide<NoInfer<Q>>;
-} & Omit<DashboardDataSourceSpec<Q>, "dataSourceId" | "ai">): DashboardDataSourceSpec<Q> {
-  return { ...rest, dataSourceId: `${pluginMetadata.pluginId}.${id}` };
+} & Omit<
+  DashboardDataSourceSpec<Q>,
+  "dataSourceId" | "ai" | "queryVersion"
+>): DashboardDataSourceSpec<Q> {
+  const dataSourceId = `${pluginMetadata.pluginId}.${id}`;
+  assertDocumentVersioning({
+    versioning: { version: queryVersion, migrations: rest.queryMigrations },
+    what: `Dashboard data source ${dataSourceId} query`,
+  });
+  return { ...rest, queryVersion, dataSourceId };
 }
 
 /** The shared description of a dashboard widget (a `DashboardSlot` section). */
 export interface DashboardWidgetSpec {
-  /** The `DashboardSlot` extension id, e.g. `dashboard.system-health`. */
+  /** Qualified `DashboardSlot` extension id, e.g. `dashboard.system-health`. */
   widgetId: string;
   title: Text;
   description: Text;
   /** Grid size a new widget panel gets. */
   defaultSize: { w: number; h: number };
+  /** Group in the widget picker. */
+  category?: Text;
+  /** Link to the widget's documentation. */
+  docsUrl?: string;
+  /** Product version that introduced it. */
+  since?: string;
+}
+
+/**
+ * Declare a widget spec in your plugin's `*-common` package. The id is
+ * qualified with the plugin id (`id: "dashboard.cards"` in plugin
+ * `announcement` -> `announcement.dashboard.cards`, the `DashboardSlot`
+ * extension id your frontend registers). The host verifies the prefix against
+ * the plugin that registers the block.
+ */
+export function defineDashboardWidgetSpec({
+  pluginMetadata,
+  id,
+  ...rest
+}: {
+  pluginMetadata: Pick<PluginMetadata, "pluginId">;
+  id: string;
+} & Omit<DashboardWidgetSpec, "widgetId">): DashboardWidgetSpec {
+  return { ...rest, widgetId: `${pluginMetadata.pluginId}.${id}` };
 }
 
 // =============================================================================
@@ -140,8 +200,16 @@ export interface DashboardVisualizationSpec {
   minSize?: { w: number; h: number };
   /** `none` = drawn straight onto the dashboard (layout elements). */
   chrome?: "card" | "none";
-  /** Validates `panel.options`; every field is defaulted. */
+  /** Validates the CURRENT shape of `panel.options`; every field is defaulted. */
   optionsSchema: VisualizationOptionsSchema;
+  /**
+   * The current schema version of `panel.options` (default 1); stored options
+   * carry the version they were written at (`$v`). Bump it with a step in
+   * `optionsMigrations` whenever `optionsSchema` changes shape.
+   */
+  optionsVersion: number;
+  /** Typed v1 -> `optionsVersion` chain (synchronous steps); required above 1. */
+  optionsMigrations?: MigrationChain<StoredDocument>;
   /**
    * Options a new panel starts with (the frontend seeds the panel with them;
    * omitted fields take the schema defaults). Typed from `optionsSchema` by
@@ -162,21 +230,27 @@ export interface DashboardVisualizationSpec {
 export function defineVisualizationSpec<S extends VisualizationOptionsSchema>(
   spec: Omit<
     DashboardVisualizationSpec,
-    "visualizationId" | "optionsSchema" | "defaultOptions"
+    "visualizationId" | "optionsSchema" | "defaultOptions" | "optionsVersion"
   > & {
     /** Qualified id stored as the panel `type`. */
     visualizationId: string;
     optionsSchema: S;
+    optionsVersion?: number;
     defaultOptions: z.input<NoInfer<S>>;
   },
 ): DashboardVisualizationSpec {
-  return spec;
+  const optionsVersion = spec.optionsVersion ?? 1;
+  assertDocumentVersioning({
+    versioning: { version: optionsVersion, migrations: spec.optionsMigrations },
+    what: `Dashboard visualization ${spec.visualizationId} options`,
+  });
+  return { ...spec, optionsVersion };
 }
 
 function builtinViz<S extends VisualizationOptionsSchema>(
   spec: Omit<
     DashboardVisualizationSpec,
-    "visualizationId" | "optionsSchema" | "defaultOptions"
+    "visualizationId" | "optionsSchema" | "defaultOptions" | "optionsVersion"
   > & {
     optionsSchema: S;
     defaultOptions: z.input<NoInfer<S>>;

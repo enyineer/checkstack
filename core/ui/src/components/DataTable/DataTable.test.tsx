@@ -1,6 +1,6 @@
 import "@checkstack/test-dom-setup";
-import { afterEach, describe, expect, it } from "bun:test";
-import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, mock } from "bun:test";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { DataTable } from "./DataTable";
 import type { DataTableColumn } from "./types";
 
@@ -40,5 +40,40 @@ describe("DataTable fixedLayout", () => {
       <DataTable data={data} columns={columns} getRowId={(row) => row.id} />,
     );
     expect(container.querySelector("table")?.className).not.toContain("table-fixed");
+  });
+});
+
+describe("DataTable onRowClick", () => {
+  const withControls: DataTableColumn<Row>[] = [
+    ...columns,
+    {
+      id: "actions",
+      header: "Actions",
+      cell: () => (
+        <>
+          <button type="button">Delete</button>
+          <a href="/row/1">Open</a>
+          <span data-testid="plain">plain</span>
+        </>
+      ),
+    },
+  ];
+
+  it("fires from empty cell space but not from a nested button or link", () => {
+    const onRowClick = mock(() => {});
+    const view = render(
+      <DataTable
+        data={data}
+        columns={withControls}
+        getRowId={(row) => row.id}
+        onRowClick={onRowClick}
+      />,
+    );
+    fireEvent.click(view.getByRole("button", { name: "Delete" }));
+    fireEvent.click(view.getByRole("link", { name: "Open" }));
+    expect(onRowClick).not.toHaveBeenCalled();
+    fireEvent.click(view.getByTestId("plain"));
+    fireEvent.click(view.getByText("First"));
+    expect(onRowClick).toHaveBeenCalledTimes(2);
   });
 });

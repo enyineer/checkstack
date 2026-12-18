@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { catalogSystemTarget } from "@checkstack/catalog-common";
 import {
@@ -29,13 +30,14 @@ export const LogErrorSpikeEvidenceSchema = z.object({
  * so the problem is gated on the stream itself: whoever can read the stream
  * (a global rule or a team grant inherited from a linked system) sees it.
  */
-export const logErrorSpikeProblem = defineProblemKind(pluginMetadata, {
+export const logErrorSpikeProblem = defineProblemKind({
+  plugin: pluginMetadata,
   localId: "error-spike",
   label: "Log error spike",
   description: "A log stream logged far more errors in one minute than usual.",
   icon: "ScrollText",
-  key: z.object({ streamId: z.string(), environmentId: z.string().nullable() }),
-  evidence: LogErrorSpikeEvidenceSchema,
+  key: new Versioned({ version: 1, schema: z.object({ streamId: z.string(), environmentId: z.string().nullable() }) }),
+  evidence: new Versioned({ version: 1, schema: LogErrorSpikeEvidenceSchema }),
   gate: {
     by: "resource",
     resourceType: logstreamResource.type,

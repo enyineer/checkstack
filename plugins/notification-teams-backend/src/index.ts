@@ -1,26 +1,6 @@
+import { SUBJECT_STATUS_EMOJI, markdownMessageFormat, type NotificationThreadEvent, notificationStrategyExtensionPoint, omittedSubjectCount, stripUnsafeMarkdownLinks, toRichNotification, truncateText, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy, type RichNotification, type StrategyOAuthConfig } from "@checkstack/notification-backend-api";
 import { z } from "zod";
-import {
-  createBackendPlugin,
-  configString,
-  Versioned,
-  parseRetryAfter,
-  type NotificationStrategy,
-  type NotificationSendContext,
-  type NotificationDeliveryResult,
-  type NotificationDigestSendContext,
-  type NotificationPayload,
-  type StrategyOAuthConfig,
-  secret,
-} from "@checkstack/backend-api";
-import {
-  notificationStrategyExtensionPoint,
-  SUBJECT_STATUS_EMOJI,
-  omittedSubjectCount,
-  stripUnsafeMarkdownLinks,
-  toRichNotification,
-  truncateText,
-  type RichNotification,
-} from "@checkstack/notification-backend";
+import { createBackendPlugin, configString, Versioned, parseRetryAfter, secret } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import { escapeTeamsMarkdown } from "./markdown";
 import { buildDigestCard } from "./digest";
@@ -202,7 +182,7 @@ function subjectsMarkdown({
 function threadTitlePrefix({
   event,
 }: {
-  event: "start" | "update" | "resolve" | undefined;
+  event: NotificationThreadEvent | undefined;
 }): string {
   if (event === "update") return "Update: ";
   if (event === "resolve") return "Resolved: ";
@@ -352,6 +332,25 @@ function buildAdaptiveCard({
 // Teams Strategy Implementation
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+/** The `oid` and `name` claims of an unverified ID token (it came from the back-channel token exchange). */
+function idTokenClaims({ idToken }: { idToken: unknown }): { oid?: string; name?: string } {
+  if (typeof idToken !== "string") return {};
+  const parts = idToken.split(".");
+  if (parts.length !== 3) return {};
+  try {
+    const payload = JSON.parse(Buffer.from(parts[1] ?? "", "base64url").toString()) as {
+      oid?: unknown;
+      name?: unknown;
+    };
+    return {
+      ...(typeof payload.oid === "string" ? { oid: payload.oid } : {}),
+      ...(typeof payload.name === "string" ? { name: payload.name } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
 /**
  * Microsoft Teams notification strategy.
  * Sends notifications as personal chat messages via Microsoft Graph API.
@@ -367,57 +366,50 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
     schema: teamsConfigSchemaV1,
   }),
 
+  // Adaptive Card TextBlocks render a markdown subset: the body passes through.
+  messageFormat: markdownMessageFormat,
+
+  // Adaptive Card digests, an inline image, and the Microsoft account link.
+  capabilities: {
+    digest: true,
+    images: true,
+    oauth: true,
+    maxBodyLength: TEAMS_LIMITS.body,
+  },
+
   // OAuth-based resolution - users authenticate via Microsoft
   contactResolution: { type: "oauth-link" },
 
   adminInstructions,
   userInstructions,
 
-  // OAuth configuration for Microsoft identity platform
-  // All functions receive the strategy config - no module-scoped variables needed
+  // OAuth configuration for the Microsoft identity platform. Every function
+  // takes the strategy config as a typed object, so credentials and tenant
+  // URLs derive from it with no module-scoped state.
   oauth: {
-    clientId: (config) => config.clientId ?? "",
-    clientSecret: (config) => config.clientSecret ?? "",
+    client: ({ config }) => ({
+      clientId: config.clientId ?? "",
+      clientSecret: config.clientSecret ?? "",
+    }),
     scopes: ["Chat.ReadWrite", "User.Read", "offline_access"],
-    authorizationUrl: (config) => {
+    endpoints: ({ config }) => {
       // "common" works for multi-tenant Azure AD apps
       const tenantId = config.tenantId ?? "common";
-      return `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/authorize`;
+      return {
+        authorizationUrl: `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/authorize`,
+        tokenUrl: `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`,
+      };
     },
-    tokenUrl: (config) => {
-      const tenantId = config.tenantId ?? "common";
-      return `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
+    parseTokenResponse: ({ response }) => {
+      // The ID token carries the user's object ID (`oid`) and display name.
+      const claims = idTokenClaims({ idToken: response.id_token });
+      const externalId =
+        claims.oid ?? (typeof response.sub === "string" ? response.sub : "");
+      return {
+        externalId,
+        ...(claims.name ? { displayName: claims.name } : {}),
+      };
     },
-    extractExternalId: (response: Record<string, unknown>) => {
-      // Microsoft returns user info we need to extract from Graph API
-      // The ID token contains the user's object ID
-      const idTokenClaims = response.id_token as string | undefined;
-      if (idTokenClaims) {
-        try {
-          // Decode JWT payload (base64url)
-          const parts = idTokenClaims.split(".");
-          if (parts.length === 3) {
-            const payload = JSON.parse(
-              Buffer.from(parts[1], "base64url").toString(),
-            ) as { oid?: string };
-            if (payload.oid) {
-              return payload.oid;
-            }
-          }
-        } catch {
-          // Fall through to use sub claim
-        }
-      }
-      // Fallback to access token parsing or sub claim
-      const sub = response.sub as string | undefined;
-      return sub ?? "";
-    },
-    extractAccessToken: (response: Record<string, unknown>) =>
-      response.access_token as string,
-    extractRefreshToken: (response: Record<string, unknown>) =>
-      response.refresh_token as string | undefined,
-    extractExpiresIn: (response: Record<string, unknown>) =>
-      response.expires_in as number | undefined,
   } satisfies StrategyOAuthConfig<TeamsConfig>,
 
   async send(

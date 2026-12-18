@@ -5,7 +5,7 @@ import { DashboardsApi } from "@checkstack/dashboards-common";
 import {
   defineEmbedWidget,
   type WidgetExtensionPoint,
-} from "@checkstack/embed-backend";
+} from "@checkstack/embed-backend-api";
 
 /**
  * The dashboards-owned embed widget.

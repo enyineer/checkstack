@@ -71,7 +71,7 @@ describe("tour contributions are registered on the backend", () => {
   for (const { name, file } of contributions) {
     it(`${name} (${file}) is registered by a backend`, () => {
       expect(
-        new RegExp(String.raw`\.register\(\s*${name}\s*\)`).test(backendSource),
+        new RegExp(String.raw`\.register\(\s*${name}\s*\)|contribution:\s*${name}\b`).test(backendSource),
       ).toBe(true);
     });
   }

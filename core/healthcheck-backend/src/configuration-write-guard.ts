@@ -2,7 +2,7 @@ import { ORPCError } from "@orpc/server";
 import type {
   CollectorRegistry,
   HealthCheckRegistry,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   validateVersionedConfigStrict,
   type ConfigurationIssue,

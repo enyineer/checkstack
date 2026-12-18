@@ -1,8 +1,6 @@
 import { describe, it, expect } from "bun:test";
-import {
-  toJsonSchema,
-  type CollectorRunContext,
-} from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/backend-api";
+import { type CollectorRunContext } from "@checkstack/healthcheck-backend-api";
 import type { TraceWindowLatency } from "../storage";
 import type { TraceStreamHealthClient } from "./strategy";
 import type {

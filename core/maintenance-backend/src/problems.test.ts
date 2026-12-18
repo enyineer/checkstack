@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { SignalService } from "@checkstack/signal-common";
-import type { ProblemMuteHandle, ProblemMuteSource } from "@checkstack/problems-backend";
+import type { ProblemMuteHandle, ProblemMuteSource } from "@checkstack/problems-backend-api";
 import { MAINTENANCE_UPDATED } from "@checkstack/maintenance-common";
 import { createSignal } from "@checkstack/signal-common";
 import { z } from "zod";
@@ -29,8 +29,8 @@ describe("maintenance mute source", () => {
   it("mutes a system's problems while a suppressing window is in progress", async () => {
     let source: ProblemMuteSource | undefined;
     wireMaintenanceProblems({
-      problems: {
-        registerMuteSource: (registered) => {
+      muteSources: {
+        register: ({ source: registered }) => {
           source = registered;
           return { ended: async () => {} };
         },
@@ -55,7 +55,10 @@ describe("withMuteEnded", () => {
     const { service, broadcast } = signals();
     const ended = mock<ProblemMuteHandle["ended"]>(async () => {});
     const wrapped = withMuteEnded({ signalService: service, mute: { ended }, logger: { warn: () => {} } });
-    await wrapped.broadcast(MAINTENANCE_UPDATED, { maintenanceId: "m1", systemIds: ["sys-1"], action: "updated" });
+    await wrapped.broadcast({
+      signal: MAINTENANCE_UPDATED,
+      payload: { maintenanceId: "m1", systemIds: ["sys-1"], action: "updated" },
+    });
     expect(broadcast).toHaveBeenCalledTimes(1);
     expect(ended).toHaveBeenCalledWith({ muteId: "m1" });
   });
@@ -64,7 +67,10 @@ describe("withMuteEnded", () => {
     const { service } = signals();
     const ended = mock<ProblemMuteHandle["ended"]>(async () => {});
     const wrapped = withMuteEnded({ signalService: service, mute: { ended }, logger: { warn: () => {} } });
-    await wrapped.broadcast(OTHER, { maintenanceId: "m1" });
+    await wrapped.broadcast({
+      signal: OTHER,
+      payload: { maintenanceId: "m1" },
+    });
     expect(ended).not.toHaveBeenCalled();
   });
 
@@ -80,7 +86,10 @@ describe("withMuteEnded", () => {
       },
       logger: { warn },
     });
-    await wrapped.broadcast(MAINTENANCE_UPDATED, { maintenanceId: "m1", systemIds: [], action: "updated" });
+    await wrapped.broadcast({
+      signal: MAINTENANCE_UPDATED,
+      payload: { maintenanceId: "m1", systemIds: [], action: "updated" },
+    });
     expect(warn).toHaveBeenCalledTimes(1);
   });
 });

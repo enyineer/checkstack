@@ -15,10 +15,10 @@ import type {
 } from "@checkstack/common";
 import { isContractProcedure } from "@orpc/contract";
 import type { AnyContractProcedure } from "@orpc/contract";
-import type { RegisteredAiTool } from "./tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { callPluginProcedure } from "./rpc-call";
 import { validateToolInput } from "./tool-input";
-import { ToolValidationError } from "./propose-apply/validation-error";
+import { ToolValidationError } from "@checkstack/ai-backend-api";
 import {
   collectRegistryConfigFields,
   validateRegistryConfigs,
@@ -71,6 +71,7 @@ export const AiExposureSchema = z.union([
     name: z.string().min(1).optional(),
     transports: AiTransportsSchema.optional(),
     core: z.boolean().optional(),
+    callAssistant: z.literal(true).optional(),
     projectResult: ProjectResultSchema.optional(),
     preview: PreviewSchema.optional(),
   }),
@@ -411,6 +412,7 @@ export function buildProjectedTool({
     teamGate,
     transports: exposure.transports,
     core: exposure.core,
+    callAssistant: exposure.effect === "read" ? exposure.callAssistant : undefined,
     projectResult: exposure.projectResult,
     execute: ({ input: toolInput, rpcClient }) =>
       callPluginProcedure({
@@ -432,10 +434,10 @@ export function buildProjectedTool({
     tool.dryRun = async ({ input: toolInput, rpcClient }) => {
       const validated = validateToolInput({ schema: input, input: toolInput });
       if (!validated.success) {
-        throw new ToolValidationError(
-          `Invalid input for ${pluginId}.${procedureKey}.`,
-          validated.issues,
-        );
+        throw new ToolValidationError({
+          message: `Invalid input for ${pluginId}.${procedureKey}.`,
+          issues: validated.issues,
+        });
       }
       if (registryValidators && registryConfigFields.length > 0) {
         const configIssues = await validateRegistryConfigs({
@@ -444,10 +446,10 @@ export function buildProjectedTool({
           validators: registryValidators,
         });
         if (configIssues.length > 0) {
-          throw new ToolValidationError(
-            `Invalid config for ${pluginId}.${procedureKey}.`,
-            configIssues,
-          );
+          throw new ToolValidationError({
+            message: `Invalid config for ${pluginId}.${procedureKey}.`,
+            issues: configIssues,
+          });
         }
       }
       if (preview === undefined) {

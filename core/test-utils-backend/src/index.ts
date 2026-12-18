@@ -21,6 +21,7 @@ export {
 } from "./mock-event-bus";
 export {
   withTestDb,
+  openExistingTestSchema,
   isIntegrationEnabled,
   isLoadTestEnabled,
   type TestDb,
@@ -123,3 +124,10 @@ export {
   type TestRconServer,
   type WaitForOptions,
 } from "./it";
+export {
+  createHookOutboxTable,
+  createOutboxEmitHook,
+  readHookOutbox,
+  type OutboxEmitHook,
+  type OutboxRow,
+} from "./outbox-test-support";

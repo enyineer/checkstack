@@ -1,4 +1,8 @@
-import type { SafeDatabase } from "@checkstack/backend-api";
+import type {
+  SafeDatabase,
+  ScopedQueryRunner,
+  ScopedTransaction,
+} from "@checkstack/backend-api";
 import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
 import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 import type {
@@ -15,6 +19,8 @@ import {
 import type { SystemLinkStore } from "../ports";
 
 type Db = SafeDatabase<typeof schema>;
+type Tx = ScopedTransaction<typeof schema>;
+type Runner = ScopedQueryRunner<typeof schema>;
 
 /**
  * Explicit stream -> catalog-system link store. FK-less like every other table
@@ -23,10 +29,22 @@ type Db = SafeDatabase<typeof schema>;
  * schema) for the stream name. `listLinkedStreamStatuses` folds the events set
  * with a single DISTINCT ON (never a per-stream query - see optimization.md).
  */
-export function createSystemLinkStore({ db }: { db: Db }): SystemLinkStore {
+export function createSystemLinkStore({
+  db,
+  tx: boundTx,
+}: {
+  db: Db;
+  /**
+   * When set, every statement runs on this already-open transaction (a write
+   * composed with its lifecycle event); `setSystemLinks` then joins it instead
+   * of opening its own.
+   */
+  tx?: Tx;
+}): SystemLinkStore {
+  const runner: Runner = boundTx ?? db;
   return {
     async listSystemIdsForStream({ streamId }) {
-      const rows = await db
+      const rows = await runner
         .select({ systemId: traceStreamSystemLinks.systemId })
         .from(traceStreamSystemLinks)
         .where(eq(traceStreamSystemLinks.streamId, streamId))
@@ -39,7 +57,7 @@ export function createSystemLinkStore({ db }: { db: Db }): SystemLinkStore {
       // insert the new one (deduped by the caller's picker; the PK also collapses
       // any residual duplicate). Either the new set commits whole or not at all.
       const unique = [...new Set(systemIds)];
-      await withScopedTransaction(db, async (tx) => {
+      const replace = async (tx: Tx): Promise<void> => {
         await tx
           .delete(traceStreamSystemLinks)
           .where(eq(traceStreamSystemLinks.streamId, streamId));
@@ -49,13 +67,16 @@ export function createSystemLinkStore({ db }: { db: Db }): SystemLinkStore {
             .values(unique.map((systemId) => ({ streamId, systemId })))
             .onConflictDoNothing();
         }
-      });
+      };
+      await (boundTx
+        ? replace(boundTx)
+        : withScopedTransaction({ db, run: replace }));
     },
 
     async listSystemIdsByStreams({ streamIds }) {
       const byStream = new Map<string, string[]>();
       if (streamIds.length === 0) return byStream;
-      const rows = await db
+      const rows = await runner
         .select({
           streamId: traceStreamSystemLinks.streamId,
           systemId: traceStreamSystemLinks.systemId,
@@ -73,7 +94,7 @@ export function createSystemLinkStore({ db }: { db: Db }): SystemLinkStore {
     async listStreamIdsBySystems({ systemIds }) {
       const bySystem = new Map<string, string[]>();
       if (systemIds.length === 0) return bySystem;
-      const rows = await db
+      const rows = await runner
         .select({
           streamId: traceStreamSystemLinks.streamId,
           systemId: traceStreamSystemLinks.systemId,
@@ -89,15 +110,15 @@ export function createSystemLinkStore({ db }: { db: Db }): SystemLinkStore {
     },
 
     async removeLinksForSystem({ systemId }) {
-      const removed = await db
+      const removed = await runner
         .delete(traceStreamSystemLinks)
         .where(eq(traceStreamSystemLinks.systemId, systemId))
         .returning({ streamId: traceStreamSystemLinks.streamId });
-      return removed.length;
+      return [...new Set(removed.map((row) => row.streamId))];
     },
 
     async listStreamsForSystem({ systemId, scope }) {
-      const rows = await db
+      const rows = await runner
         .select({ id: traceStreams.id, name: traceStreams.name })
         .from(traceStreamSystemLinks)
         .innerJoin(
@@ -118,7 +139,7 @@ export function createSystemLinkStore({ db }: { db: Db }): SystemLinkStore {
       if (systemIds.length === 0) return [];
       // 1. Every (stream, requested-system) link, in one query. Group per stream
       //    so the filler can regroup by system without a second round-trip.
-      const linkRows = await db
+      const linkRows = await runner
         .select({
           streamId: traceStreamSystemLinks.streamId,
           systemId: traceStreamSystemLinks.systemId,
@@ -144,7 +165,7 @@ export function createSystemLinkStore({ db }: { db: Db }): SystemLinkStore {
       //    THESE rows (not the link keys) drops any link whose stream row is gone
       //    - a phantom (a raw-UUID 404-link after a partial delete) is never
       //    surfaced.
-      const nameRows = await db
+      const nameRows = await runner
         .select({ id: traceStreams.id, name: traceStreams.name })
         .from(traceStreams)
         .where(inArray(traceStreams.id, streamIds));
@@ -153,7 +174,7 @@ export function createSystemLinkStore({ db }: { db: Db }): SystemLinkStore {
       //    - a newer NON-signal event (e.g. rate_limited) must not shadow an
       //    error_spike the dashboard needs. The desc(id) tiebreak makes the pick
       //    deterministic across refetches when events share a millisecond.
-      const eventRows = await db
+      const eventRows = await runner
         .selectDistinctOn([traceImportantEvents.streamId], {
           streamId: traceImportantEvents.streamId,
           type: traceImportantEvents.type,
@@ -188,7 +209,7 @@ export function createSystemLinkStore({ db }: { db: Db }): SystemLinkStore {
     },
 
     async deleteAllForStream({ streamId }) {
-      await db
+      await runner
         .delete(traceStreamSystemLinks)
         .where(eq(traceStreamSystemLinks.streamId, streamId));
     },

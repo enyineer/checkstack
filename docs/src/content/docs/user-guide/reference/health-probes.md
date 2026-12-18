@@ -44,31 +44,22 @@ If init failed permanently (the process is about to exit), it returns
 
 ## Plugin-contributed probes
 
-Plugins register readiness probes via the
-`coreServices.readinessRegistry` service. Probes registered during
-`init` or `afterPluginsReady` are aggregated into `/.checkstack/ready` automatically.
+Plugins register readiness probes with `env.registerReadinessCheck`. The host
+names the probe `<pluginId>.<name>`, aggregates it into `/.checkstack/ready`
+automatically and removes it when the plugin is uninstalled.
 
 ```typescript
-import { coreServices } from "@checkstack/backend-api";
-
-env.registerInit({
-  deps: {
-    readiness: coreServices.readinessRegistry,
-    // ...other deps
-  },
-  init: async ({ readiness, queueClient }) => {
-    readiness.register({
-      name: "queue.connected",
-      critical: true, // default - non-critical probes don't block readiness
-      check: async () => ({
-        ok: queueClient.isConnected(),
-        message: queueClient.isConnected()
-          ? undefined
-          : "queue pool not connected",
-      }),
-    });
-  },
-});
+// in register(env); reported as "<pluginId>.queue-connected"
+env.registerReadinessCheck({
+  name: "queue-connected",
+  critical: true, // default - non-critical probes don't block readiness
+  check: async ({ signal }) => ({
+    ok: queueClient.isConnected(),
+    message: queueClient.isConnected()
+      ? undefined
+      : "queue pool not connected",
+  }),
+}););
 ```
 
 ### Probe contract

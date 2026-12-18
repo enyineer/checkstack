@@ -482,7 +482,19 @@ export function extractCatalog({
 
         const call = declaration.initializer;
         const line = lineOf({ sourceFile, node: declaration });
-        const idArgument = call.arguments[0];
+        const firstArgument = call.arguments[0];
+        // `createExtensionPoint({ id, ... })` takes an options object; a slot
+        // takes the id itself.
+        const idArgument =
+          firstArgument !== undefined &&
+          ts.isObjectLiteralExpression(firstArgument)
+            ? firstArgument.properties.find(
+                (property): property is ts.PropertyAssignment =>
+                  ts.isPropertyAssignment(property) &&
+                  ts.isIdentifier(property.name) &&
+                  property.name.text === "id",
+              )?.initializer
+            : firstArgument;
         const id =
           stringLiteralValue({ node: idArgument }) ??
           (idArgument !== undefined && ts.isIdentifier(idArgument)
@@ -761,11 +773,86 @@ function renderEntry({ entry }: { entry: CatalogEntry }): string {
   return lines.join("\n");
 }
 
-/** Rendered pages keyed by path relative to `docs/src/content/docs/`. */
+const byteLength = (text: string): number => new TextEncoder().encode(text).length;
+
+/**
+ * Greedily pack `blocks` (in order) into pages whose body, including the
+ * `overheadBytes` of its page chrome, stays within `maxBytes`. A single block
+ * larger than the budget still gets its own page (the size check then reports
+ * it: shrink the entry, do not hide it). At least one page is returned.
+ */
+export function packBlocks({
+  blocks,
+  overheadBytes,
+  maxBytes,
+}: {
+  blocks: readonly string[];
+  overheadBytes: number;
+  maxBytes: number;
+}): string[][] {
+  const pages: string[][] = [];
+  let current: string[] = [];
+  let used = overheadBytes;
+  for (const block of blocks) {
+    const size = byteLength(block) + 2;
+    if (current.length > 0 && used + size > maxBytes) {
+      pages.push(current);
+      current = [];
+      used = overheadBytes;
+    }
+    current.push(block);
+    used += size;
+  }
+  if (current.length > 0 || pages.length === 0) pages.push(current);
+  return pages;
+}
+
+/** Slug of page `part` (1-based) of `base`: part 1 keeps the plain name. */
+function partSlug({ base, part }: { base: string; part: number }): string {
+  return part === 1 ? base : `${base}-part-${part}`;
+}
+
+const pageFile = ({ slug }: { slug: string }): string =>
+  `${CATALOG_PAGE_DIR}/${slug}.md`;
+
+/** Headroom for the frontmatter, intro and part-navigation lines of a page. */
+const PAGE_CHROME_BYTES = 1400;
+
+/** The "other parts of this page" line a split page carries. */
+function partsNav({
+  base,
+  parts,
+  current,
+}: {
+  base: string;
+  parts: number;
+  current: number;
+}): string[] {
+  if (parts === 1) return [];
+  const links = Array.from({ length: parts }, (_, index) => {
+    const part = index + 1;
+    return part === current
+      ? `part ${part}`
+      : `[part ${part}](${PAGE_PATH}/${partSlug({ base, part })}/)`;
+  });
+  return ["", `This page is split to stay small. All parts: ${links.join(", ")}.`];
+}
+
+/**
+ * Rendered pages keyed by path relative to `docs/src/content/docs/`.
+ *
+ * Every page stays within `maxBytes` (the docs index truncates larger pages):
+ * a plugin whose entries do not fit on one page is split into parts
+ * (`<plugin>`, `<plugin>-part-2`, ...), and the index is a short hub that links
+ * the plugin pages and the per-kind listings (`all-slots`,
+ * `all-extension-points`, themselves split into parts when they grow).
+ */
 export function renderCatalogPages({
   entries,
+  maxBytes = CATALOG_PAGE_MAX_BYTES,
 }: {
   entries: readonly CatalogEntry[];
+  maxBytes?: number;
 }): Map<string, string> {
   const pages = new Map<string, string>();
   const groups = new Map<string, CatalogEntry[]>();
@@ -776,38 +863,145 @@ export function renderCatalogPages({
     groups.set(group, list);
   }
   const sortedGroups = [...groups.keys()].toSorted();
+  /** Plugin slug -> the page slugs of its parts. */
+  const groupPages = new Map<string, string[]>();
+  /** Listing base -> how many parts it was split into. */
+  const listingParts = new Map<string, number>();
 
   for (const group of sortedGroups) {
     const groupEntries = groups.get(group) ?? [];
-    const slots = groupEntries.filter((e) => e.kind === "slot");
-    const points = groupEntries.filter((e) => e.kind === "extension-point");
+    const base = pageSlug({ group });
     const packages = [
       ...new Set(groupEntries.map((e) => e.packageName)),
     ].toSorted();
-    const body = [
-      frontmatter({
-        title: `Extension catalog: ${group}`,
-        description: `Slots and extension points defined by the ${group} plugin: ids, contexts, interfaces and usage examples.`,
-      }),
-      `Slots and extension points owned by ${packages.map((p) => `\`${p}\``).join(", ")}. This page is generated from the source; see the [extension catalog](${PAGE_PATH}/) for all plugins.`,
+    // Slots first, then extension points; each entry is one block tagged with
+    // the section heading it belongs under.
+    const blocks = [
+      ...groupEntries
+        .filter((e) => e.kind === "slot")
+        .map((entry) => ({ kind: "slot" as const, text: renderEntry({ entry }) })),
+      ...groupEntries
+        .filter((e) => e.kind === "extension-point")
+        .map((entry) => ({
+          kind: "extension-point" as const,
+          text: renderEntry({ entry }),
+        })),
     ];
-    if (slots.length > 0) {
-      body.push(
-        "",
-        "## Frontend slots",
-        "",
-        slots.map((entry) => renderEntry({ entry })).join("\n\n"),
+    const packed = packBlocks({
+      blocks: blocks.map((block) => block.text),
+      overheadBytes: PAGE_CHROME_BYTES,
+      maxBytes,
+    });
+    let cursor = 0;
+    const slugs: string[] = [];
+    for (const [index, texts] of packed.entries()) {
+      const part = index + 1;
+      const slug = partSlug({ base, part });
+      slugs.push(slug);
+      const slice = blocks.slice(cursor, cursor + texts.length);
+      cursor += texts.length;
+      const title =
+        packed.length === 1
+          ? `Extension catalog: ${group}`
+          : `Extension catalog: ${group} (part ${part} of ${packed.length})`;
+      const body = [
+        frontmatter({
+          title,
+          description: `Slots and extension points defined by the ${group} plugin: ids, contexts, interfaces and usage examples.`,
+        }),
+        `Slots and extension points owned by ${packages.map((p) => `\`${p}\``).join(", ")}. This page is generated from the source; see the [extension catalog](${PAGE_PATH}/) for all plugins.`,
+        ...partsNav({ base, parts: packed.length, current: part }),
+      ];
+      for (const [kind, heading] of [
+        ["slot", "Frontend slots"],
+        ["extension-point", "Backend extension points"],
+      ] as const) {
+        const ofKind = slice.filter((block) => block.kind === kind);
+        if (ofKind.length === 0) continue;
+        body.push(
+          "",
+          `## ${heading}`,
+          "",
+          ofKind.map((block) => block.text).join("\n\n"),
+        );
+      }
+      pages.set(pageFile({ slug }), `${body.join("\n")}\n`);
+    }
+    groupPages.set(base, slugs);
+  }
+
+  // Per-kind listings: one line per definition, headed by its plugin.
+  const listingBases = [
+    {
+      base: "all-slots",
+      kind: "slot" as const,
+      title: "Frontend slots",
+      label: "frontend slot",
+    },
+    {
+      base: "all-extension-points",
+      kind: "extension-point" as const,
+      title: "Backend extension points",
+      label: "backend extension point",
+    },
+  ];
+  for (const listing of listingBases) {
+    if (groupPages.has(listing.base)) {
+      throw new Error(
+        `a plugin named "${listing.base}" collides with the catalog listing page`,
       );
     }
-    if (points.length > 0) {
-      body.push(
-        "",
-        "## Backend extension points",
-        "",
-        points.map((entry) => renderEntry({ entry })).join("\n\n"),
+    // One block per plugin: its heading (linking every part of the plugin) and
+    // the one-line entries. A listing splits BETWEEN plugins; a single plugin's
+    // one-liners are tiny, and if they ever outgrow a page the size check names it.
+    const blocks: string[] = [];
+    for (const group of sortedGroups) {
+      const ofKind = (groups.get(group) ?? []).filter(
+        (entry) => entry.kind === listing.kind,
+      );
+      if (ofKind.length === 0) continue;
+      const slugs = groupPages.get(pageSlug({ group })) ?? [];
+      const links = slugs
+        .map((slug, index) =>
+          slugs.length === 1
+            ? `[${group}](${PAGE_PATH}/${slug}/)`
+            : `[${group}, part ${index + 1}](${PAGE_PATH}/${slug}/)`,
+        )
+        .join(" · ");
+      blocks.push(
+        [
+          `### ${links}`,
+          "",
+          ...ofKind.map(
+            (entry) =>
+              `- \`${entry.id}\` (\`${entry.packageName}\`): ${escapeProse({ text: firstSentence({ text: entry.description }) })}`,
+          ),
+        ].join("\n"),
       );
     }
-    pages.set(`${CATALOG_PAGE_DIR}/${pageSlug({ group })}.md`, `${body.join("\n")}\n`);
+    const packed = packBlocks({ blocks, overheadBytes: PAGE_CHROME_BYTES, maxBytes });
+    for (const [index, texts] of packed.entries()) {
+      const part = index + 1;
+      const title =
+        packed.length === 1
+          ? `Extension catalog: all ${listing.label}s`
+          : `Extension catalog: all ${listing.label}s (part ${part} of ${packed.length})`;
+      const body = [
+        frontmatter({
+          title,
+          description: `Every ${listing.label} in Checkstack with its id, owning package and a one-line description, linked to the plugin page.`,
+        }),
+        `Every ${listing.label}, grouped by plugin. Each plugin heading links to the page with the full definition and a usage example. See the [extension catalog](${PAGE_PATH}/) for the overview.`,
+        ...partsNav({ base: listing.base, parts: packed.length, current: part }),
+        "",
+        texts.join("\n\n"),
+      ];
+      pages.set(
+        pageFile({ slug: partSlug({ base: listing.base, part }) }),
+        `${body.join("\n")}\n`,
+      );
+    }
+    listingParts.set(listing.base, packed.length);
   }
 
   const indexLines = [
@@ -819,29 +1013,36 @@ export function renderCatalogPages({
     "Every place a plugin can plug into Checkstack. Frontend **slots** are filled with React components (`createSlotExtension`); backend **extension points** are filled in a plugin's `register(env)` (`env.getExtensionPoint(...)`). This catalog is generated from the source by `bun run generate:extension-catalog`, so it always matches the code. Each plugin has its own page with the full context or interface, the owning file and a usage example.",
     "",
     "See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backend plugins](/checkstack/developer-guide/backend/plugins/) for how plugins are structured.",
+    "",
+    "## Listings",
+    "",
   ];
-  const slotEntries = entries.filter((e) => e.kind === "slot");
-  const pointEntries = entries.filter((e) => e.kind === "extension-point");
-  for (const [title, list] of [
-    ["Frontend slots", slotEntries],
-    ["Backend extension points", pointEntries],
-  ] as const) {
-    indexLines.push("", `## ${title}`);
-    let currentGroup = "";
-    for (const entry of list) {
-      const group = groupOfPackage({ packageName: entry.packageName });
-      if (group !== currentGroup) {
-        currentGroup = group;
-        indexLines.push(
-          "",
-          `### [${group}](${PAGE_PATH}/${pageSlug({ group })}/)`,
-          "",
-        );
-      }
-      indexLines.push(
-        `- \`${entry.id}\` (\`${entry.packageName}\`): ${escapeProse({ text: firstSentence({ text: entry.description }) })}`,
-      );
-    }
+  for (const listing of listingBases) {
+    const parts = listingParts.get(listing.base) ?? 1;
+    const count = entries.filter((e) => e.kind === listing.kind).length;
+    const links = Array.from({ length: parts }, (_, index) =>
+      parts === 1
+        ? `[${listing.title}](${PAGE_PATH}/${listing.base}/)`
+        : `[${listing.title}, part ${index + 1}](${PAGE_PATH}/${partSlug({ base: listing.base, part: index + 1 })}/)`,
+    );
+    indexLines.push(`- ${links.join(" · ")}: ${count} definition${count === 1 ? "" : "s"}, one line each.`);
+  }
+  indexLines.push("", "## Plugins", "");
+  for (const group of sortedGroups) {
+    const groupEntries = groups.get(group) ?? [];
+    const slots = groupEntries.filter((e) => e.kind === "slot").length;
+    const points = groupEntries.length - slots;
+    const slugs = groupPages.get(pageSlug({ group })) ?? [];
+    const links = slugs
+      .map((slug, index) =>
+        slugs.length === 1
+          ? `[${group}](${PAGE_PATH}/${slug}/)`
+          : `[${group}, part ${index + 1}](${PAGE_PATH}/${slug}/)`,
+      )
+      .join(" · ");
+    indexLines.push(
+      `- ${links}: ${slots} slot${slots === 1 ? "" : "s"}, ${points} extension point${points === 1 ? "" : "s"}`,
+    );
   }
   pages.set(CATALOG_INDEX_PAGE, `${indexLines.join("\n")}\n`);
   return pages;

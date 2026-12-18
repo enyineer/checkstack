@@ -107,6 +107,7 @@ export const metricstreamContract = {
   listStreams: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "metricstream.listStreams",
       description:
         "List the metric streams you can read (id, name, description). Use this first to find a stream id, then call {{tool:metricstream.listMetricNames}} to see its metrics and {{tool:metricstream.metricBuckets}} to query values.",
@@ -125,6 +126,7 @@ export const metricstreamContract = {
   listStreamSummaries: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List every metric stream you can read with recent activity and series counts in one call. Use this for a quick overview across streams before querying metrics.",
     },
@@ -137,6 +139,7 @@ export const metricstreamContract = {
   getStream: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get one metric stream's configuration by id. Find the stream id with {{tool:metricstream.listStreams}}.",
     },
@@ -157,6 +160,7 @@ export const metricstreamContract = {
   listStreamsForPicker: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the metric streams you can access as compact { id, name } entries. Same streams as {{tool:metricstream.listStreams}} in a smaller shape.",
     },
@@ -177,6 +181,7 @@ export const metricstreamContract = {
   listMetricNames: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "metricstream.listMetricNames",
       description:
         "List the metric names registered on a stream, given its streamId (resolve it with {{tool:metricstream.listStreams}} first). Optionally filter with query and cap with limit. Returns each metric's name, type, unit and series count. Use this to discover what a stream measures before calling {{tool:metricstream.metricBuckets}}.",
@@ -197,6 +202,7 @@ export const metricstreamContract = {
   listMetricNamesAcrossStreams: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "metricstream.listMetricNamesAcrossStreams",
       description:
         "List the metric names registered across several metric streams at once: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call). Each entry names its streamId, type, unit and series count. Use this to find what a system measures before calling {{tool:metricstream.metricBuckets}} on one stream.",
@@ -212,6 +218,7 @@ export const metricstreamContract = {
   countSeriesAcrossStreams: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "metricstream.countSeriesAcrossStreams",
       description:
         "Count the metric series that reported over a from/to window across several metric streams in one call (the number on the Signals Metrics tab; a series is one metric name with one label set): the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of one environmentId (streams without an environment always count). Returns the total and the per-stream totals. Cheap: read it before listing names with {{tool:metricstream.listMetricNamesAcrossStreams}}.",
@@ -228,6 +235,7 @@ export const metricstreamContract = {
   listLabelKeys: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the distinct label keys a metric carries in a stream. Use it to learn which labelFilters {{tool:metricstream.metricBuckets}} accepts. Find metric names with {{tool:metricstream.listMetricNames}}.",
     },
@@ -247,6 +255,7 @@ export const metricstreamContract = {
   listSystemLinks: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the catalog systems a metric stream is explicitly linked to, by streamId. Find systems with {{tool:catalog.listSystems}}.",
     },
@@ -292,6 +301,7 @@ export const metricstreamContract = {
   listStreamsForSystem: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the metric streams linked to one catalog system. Find the system id with {{tool:catalog.listSystems}}.",
     },
@@ -310,6 +320,7 @@ export const metricstreamContract = {
   listLinkedStreamStatuses: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the newest recent important metric event per linked stream for one or more catalog systems in a single call.",
     },
@@ -324,6 +335,7 @@ export const metricstreamContract = {
   listLabelValues: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the distinct values of one label key for a metric, optionally narrowed with query and capped with limit. Find keys with {{tool:metricstream.listLabelKeys}}.",
     },
@@ -338,6 +350,7 @@ export const metricstreamContract = {
   listMetricSeries: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List a sample of the concrete series (label combinations) of one metric, capped with limit. Prefer {{tool:metricstream.metricBuckets}} for values over time; use this only to see which series exist.",
     },
@@ -352,6 +365,7 @@ export const metricstreamContract = {
   getMetricBuckets: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "metricstream.metricBuckets",
       description:
         "Query a metric's values over a time window as compact time buckets (count, sum, min, max and last per bucket). Give streamId and metricName (discover them with {{tool:metricstream.listStreams}} and {{tool:metricstream.listMetricNames}}), a from/to window, optional labelFilters and an optional grain (otherwise minute or hour is picked from the window). Use this for any question about the value, trend or rate of a metric over the last hours or days.",
@@ -366,6 +380,7 @@ export const metricstreamContract = {
   listImportantEvents: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the important events of a metric stream (for example anomalies and threshold crossings) newest first, paged with limit and cursor. Start here for what recently changed before querying raw buckets.",
     },
@@ -379,6 +394,7 @@ export const metricstreamContract = {
   getStreamOverview: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get a metric stream's overview: 24-hour totals, last received time and dropped-sample counters. Start here for a quick state of one stream before {{tool:metricstream.metricBuckets}}.",
     },

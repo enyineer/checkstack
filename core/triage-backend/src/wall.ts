@@ -12,7 +12,7 @@ import {
   type WallTile,
 } from "@checkstack/triage-common";
 import { summarize } from "./aggregate";
-import type { TriageTimeline, TriageTimelineWindow } from "./extension-points";
+import type { TriageTimeline, TriageTimelineWindow } from "@checkstack/triage-backend-api";
 
 /**
  * Pure wall-screen assembly (04 K2 / K3). No I/O: the service gathers the
@@ -39,9 +39,10 @@ export function planWallWindow({ now }: { now: Date }): TriageTimelineWindow {
 }
 
 /**
- * Merge several providers' strips for one system: a maintenance bucket wins
- * (the hatch explains a dip), otherwise the worst status; `null` when no
- * provider knows the bucket. The earliest next maintenance wins.
+ * Merge several providers' strips for one system: a bucket a provider flags
+ * `explains` wins (a maintenance window's hatch explains a dip other providers
+ * report), otherwise the worst status; `null` when no provider knows the bucket.
+ * The earliest next maintenance wins.
  */
 export function mergeTimelines({
   buckets,
@@ -53,15 +54,14 @@ export function mergeTimelines({
   const heartbeat: Array<StatusKind | null> = [];
   for (let index = 0; index < buckets; index++) {
     const statuses: StatusKind[] = [];
+    let explained: StatusKind | null = null;
     for (const timeline of timelines) {
-      const status = timeline?.buckets[index];
-      if (status) statuses.push(status);
+      const bucket = timeline?.buckets[index];
+      if (!bucket?.status) continue;
+      statuses.push(bucket.status);
+      if (bucket.explains && explained === null) explained = bucket.status;
     }
-    heartbeat.push(
-      statuses.includes("maintenance")
-        ? "maintenance"
-        : (worstStatus({ statuses }) ?? null),
-    );
+    heartbeat.push(explained ?? worstStatus({ statuses }) ?? null);
   }
   let nextMaintenanceAt: string | null = null;
   for (const timeline of timelines) {

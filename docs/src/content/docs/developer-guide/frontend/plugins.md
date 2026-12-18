@@ -68,7 +68,7 @@ export default createFrontendPlugin({
 export * from "./api";
 ```
 
-`metadata` comes from the `-common` package, so the plugin id lives in one place. The module has no import-time side effects: everything the plugin registers is a field of `createFrontendPlugin`, so loading, reloading and unloading at runtime behave like startup.
+`metadata` comes from the `-common` package, so the plugin id lives in one place. The module exposes the plugin as its `default` export (or, without a default, as its one and only named plugin export; several named plugin exports and no default is a load error, because "the first one" would depend on export order). The module has no import-time side effects: everything the plugin registers is a field of `createFrontendPlugin`, so loading, reloading and unloading at runtime behave like startup.
 
 | Field | Purpose |
 |-------|---------|
@@ -77,9 +77,7 @@ export * from "./api";
 | `settings` | Settings pages and sections (`pages`, `sections`). |
 | `redirects` | Function redirects for old URLs whose target depends on the query. |
 | `mentions` | The routing half of mention providers for record types you own. |
-| `tour` | Your chapters of the welcome tour. |
-| `apis` | API implementations offered to other plugins. Most plugins offer none; omit it. |
-| `foreignSignals` | Realtime signals owned by another plugin that must refetch your queries. |
+| `apis` | API implementations offered to other plugins. Most plugins offer none; omit it. Factories are resolved lazily and memoized (`createApiResolver`), so `deps.get(otherRef)` works whichever plugin registered first and an unrelated plugin installing does not rebuild your API. The registry rejects a ref provided twice, a ref the host owns (`core.logger`, `core.fetch`, `core.rpc`) and, for a plugin installed at runtime, a ref not named `<pluginId>.<name>`. |
 
 ## Routes, placement and gates
 
@@ -107,7 +105,7 @@ export const myfeatureRoutes = createRoutes("myfeature", {
 });
 ```
 
-`ia` is one of `{ parent, label, icon, order?, keywords?, listed? }` for a page users navigate to, `{ parentRoute, label }` for a detail, create or edit page, or `{ exempt, reason }` for anonymous pages and sign-in flows. A new plugin mounts at `/<pluginId>` unless it owns a reserved noun in `RESERVED_MOUNTS`. Labels are sentence case. Never hard-code a path: use `resolveRoute(myfeatureRoutes.routes.detail, { itemId })`. See [Information architecture](/checkstack/developer-guide/frontend/information-architecture/), [Routing](/checkstack/developer-guide/frontend/routing/) and [IA migration](/checkstack/developer-guide/frontend/ia-migration/) for the rules, `legacy` paths and the checks (`bun run check:ia`).
+`ia` is one of `{ parent, label, icon, order?, keywords?, listed? }` for a page users navigate to, `{ parentRoute, label }` for a detail, create or edit page, or `{ exempt, reason }` for anonymous pages and sign-in flows. A new plugin mounts at `/<pluginId>`. The flat nouns in `RESERVED_MOUNT_NOUNS` (`/systems`, `/settings`, ...) belong to the platform: only plugins bundled with Checkstack may mount there, and the plugin registry rejects a plugin installed at runtime whose routes sit under one. Labels are sentence case. Never hard-code a path: use `resolveRoute(myfeatureRoutes.routes.detail, { itemId })`. See [Information architecture](/checkstack/developer-guide/frontend/information-architecture/), [Routing](/checkstack/developer-guide/frontend/routing/) and [IA migration](/checkstack/developer-guide/frontend/ia-migration/) for the rules, `legacy` paths and the checks (`bun run check:ia`).
 
 ### Gate every route
 
@@ -195,7 +193,7 @@ extensions: [
   // id becomes "myfeature.user-menu.items"
   ext.slot(UserMenuItemsSlot, {
     id: "user-menu.items",
-    metadata: { priority: 50 },
+    metadata: { order: 50 },
     component: MyUserMenuItems, // light, always rendered: eager
   }),
   ext.slot(SystemSettingsSectionsSlot, {
@@ -218,7 +216,7 @@ extensions: [
   // layouts, so it must never change.
   ext.dashboardWidget({
     id: "dashboard.upcoming",
-    priority: 20,
+    order: 20,
     title: "Upcoming work",
     description: "Scheduled work coming up",
     icon: CalendarClock,
@@ -231,7 +229,7 @@ extensions: [
     id: "options.metric-names",
     metadata: defineOptionsResolverExtension({
       resolver: METRIC_NAME_OPTIONS,
-      resolve: async ({ rpcApi }) => listMetricNames({ rpcApi }),
+      resolve: async ({ rpcApi, query }) => ({ items: await listMetricNames({ rpcApi, query }) }),
     }),
   }),
 ],
@@ -246,12 +244,17 @@ Slots a plugin owns are declared in its `*-common` and listed in the [extension 
 
 ### Tour, mentions and signals
 
+Tour chapters are an extension of the tips plugin's slot, not a field of the plugin:
+
 ```tsx
-tour: {
-  contribution: myTourContribution, // defineTourContribution(...) from your *-common
-  // Optional done detection per step, keyed "<chapterId>/<stepId>".
-  stepDone: { "tips.first-steps/add-item": useHasItem },
-},
+extensions: [
+  defineTourChapters({
+    scope: ext,
+    contribution: myTourContribution, // defineTourContribution(...) from your *-common
+    // Optional done detection per step, keyed "<chapterId>/<stepId>".
+    stepDone: { "tips.first-steps/add-item": useHasItem },
+  }),
+],
 mentions: [
   {
     type: ITEM_MENTION_TYPE,
@@ -259,10 +262,9 @@ mentions: [
     toRoute: ({ id }) => resolveRoute(myfeatureRoutes.routes.detail, { itemId: id }),
   },
 ],
-// Only for queries that embed another plugin's data. Same-plugin signals
-// already invalidate [[pluginId]] and must NOT be listed.
-foreignSignals: [SYSTEM_STATUS_CHANGED],
 ```
+
+Cross-plugin realtime reactivity is also an extension, `ForeignSignalsSlot` (see [Signals](/checkstack/developer-guide/backend/signals/)), not a field of the plugin.
 
 See [Tour chapters](/checkstack/developer-guide/frontend/tour-chapters/), [Mentions](/checkstack/developer-guide/frontend/mentions/) and [Signals](/checkstack/developer-guide/backend/signals/).
 

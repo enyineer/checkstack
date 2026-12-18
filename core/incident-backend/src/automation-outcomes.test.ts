@@ -1,11 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createOutcomeRegistry } from "@checkstack/automation-backend/src/outcomes/outcome-registry";
-import type {
-  DefinedOutcome,
-  EntityChanged,
-  EventOutcomeSpec,
-  StateOutcomeSpec,
-} from "@checkstack/automation-backend";
+import type { DefinedOutcome, EntityChanged, EventOutcomeSpec, StateOutcomeSpec } from "@checkstack/automation-backend-api";
 import {
   createIncidentOpenOutcome,
   createIncidentOpenedOutcome,

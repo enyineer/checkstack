@@ -4,12 +4,15 @@ import {
   coreServices,
   type SafeDatabase,
   implementContract,
+  toJsonSchema,
 } from "@checkstack/backend-api";
+import { hostServices } from "@checkstack/backend-api/host";
 import {
   pluginManagerContract,
   type InstalledPlugin,
 } from "@checkstack/pluginmanager-common";
 import {
+  resolveText,
   pluginPackageTypeSchema,
   pluginSourceSchema,
 } from "@checkstack/common";
@@ -112,6 +115,23 @@ export function createPluginManagerRouter({
     listExtensionPoints: impl.listExtensionPoints.handler(() => ({
       extensionPoints: pluginManager.listExtensionPoints(),
     })),
+
+    listInstallSources: impl.listInstallSources.handler(async () => {
+      const installers = await registry.get(hostServices.pluginInstallerRegistry, {
+        pluginId: "core",
+      });
+      return {
+        sources: installers.list().map((installer) => ({
+          id: installer.id,
+          label: resolveText(installer.label),
+          description: installer.description
+            ? resolveText(installer.description)
+            : undefined,
+          input: installer.input,
+          fields: installer.fields ? toJsonSchema(installer.fields) : undefined,
+        })),
+      };
+    }),
 
     list: impl.list.handler(async () => {
       const rows = await db

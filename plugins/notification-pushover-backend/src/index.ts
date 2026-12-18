@@ -1,18 +1,8 @@
+import { notificationStrategyExtensionPoint, postJson, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
 import { defineForm, field } from "@checkstack/common";
 import { z } from "zod";
-import {
-  createBackendPlugin,
-  Versioned,
-  type NotificationStrategy,
-  type NotificationSendContext,
-  type NotificationDeliveryResult,
-  secret,
-} from "@checkstack/backend-api";
-import {
-  notificationStrategyExtensionPoint,
-  postJson,
-} from "@checkstack/notification-backend";
-import { buildPushoverParams,  } from "./request";
+import { createBackendPlugin, Versioned, secret } from "@checkstack/backend-api";
+import { buildPushoverParams, PUSHOVER_LIMITS, pushoverMessageFormat } from "./request";
 import { pluginMetadata } from "./plugin-metadata";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -134,6 +124,12 @@ const pushoverStrategy: NotificationStrategy<
     version: 1,
     schema: pushoverConfigSchemaV1,
   }),
+
+  // Pushover renders a small HTML subset (`html: 1`).
+  messageFormat: pushoverMessageFormat,
+
+  // A push message: a bounded body, and emergency priority for pages.
+  capabilities: { maxBodyLength: PUSHOVER_LIMITS.message },
 
   // User-config resolution - users enter their user key
   contactResolution: { type: "user-config", field: "userKey" },

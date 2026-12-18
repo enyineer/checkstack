@@ -13,6 +13,7 @@ import {
   installedPluginSchema,
   installEventSchema,
   extensionPointListingSchema,
+  installSourceSchema,
 } from "./schemas";
 
 // Confirmation tokens: the UI must echo back a typed phrase before destructive
@@ -51,6 +52,22 @@ export const pluginManagerContract = {
   })
     .input(z.void())
     .output(z.object({ extensionPoints: z.array(extensionPointListingSchema) })),
+
+  /**
+   * The install sources this instance offers (npm, tarball upload, GitHub
+   * release, plus any a plugin contributed). Drives the install page's tabs.
+   */
+  listInstallSources: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the sources a plugin can be installed from on this instance (npm, tarball upload, GitHub release, and any contributed by plugins) with the fields each one takes. Use it to build the `source` for {{tool:pluginmanager.previewInstall}}.",
+    },
+    userType: "user",
+    access: [pluginManagerAccess.manage],
+  })
+    .input(z.void())
+    .output(z.object({ sources: z.array(installSourceSchema) })),
 
   /**
    * List all installed plugins (local monorepo + runtime-installed).

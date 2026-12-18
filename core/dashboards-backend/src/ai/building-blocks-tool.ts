@@ -8,7 +8,7 @@ import {
   DASHBOARD_WIDGET_PANEL_TYPE,
   dashboardsAccess,
   resolveDataSourceRequirement } from "@checkstack/dashboards-common";
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import type { BuildingBlocksRegistry } from "../building-blocks";
 import { renderToolNames } from "./tool-names";
 
@@ -194,20 +194,9 @@ export function describeBuildingBlocks({
         defaultSize: widget.defaultSize,
       })),
     },
-    examplePanel: {
-      id: "latency",
-      type: BUILTIN_VISUALIZATION_SPECS.timeseries.visualizationId,
-      title: "Latency",
-      gridPos: { x: 0, y: 2, w: 12, h: 8 },
-      queries: [
-        {
-          refId: "A",
-          dataSourceId: "healthcheck.metrics",
-          query: { configurationId: "", metric: "latencyAvg" },
-        },
-      ],
-      options: { style: "line", unit: "ms" },
-    },
+    // Built from a registered data source's own guide, never a hard-coded id:
+    // absent when no installed plugin contributes a time-series source.
+    examplePanel: examplePanelFor({ registry }),
   };
 }
 
@@ -240,5 +229,23 @@ export function createGetBuildingBlocksTool({
       }
       return describeBuildingBlocks({ registry, capabilities });
     },
+  };
+}
+
+/** A valid example time-series panel from the first registered time-series data source. */
+function examplePanelFor({ registry }: { registry: BuildingBlocksRegistry }) {
+  const source = registry
+    .dataSources()
+    .find((spec) => spec.produces.includes("timeseries"));
+  if (!source) return;
+  return {
+    id: "example",
+    type: BUILTIN_VISUALIZATION_SPECS.timeseries.visualizationId,
+    title: resolveText(source.label),
+    gridPos: { x: 0, y: 2, w: 12, h: 8 },
+    queries: [
+      { refId: "A", dataSourceId: source.dataSourceId, query: source.ai.exampleQuery },
+    ],
+    options: { style: "line" },
   };
 }

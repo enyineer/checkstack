@@ -95,7 +95,7 @@ function stubService(overrides: Partial<LogstreamService> = {}): LogstreamServic
   return {
     createStream: async (input) => ({ ...stream("created-id", input.name) }),
     updateStream: notImplemented("updateStream"),
-    deleteStream: async () => {},
+    deleteStream: async () => ({ deleted: true }),
     listStreams: async ({ scope } = {}) => ({
       streams: inScope({ scope, items: [STREAM_1, STREAM_2] }),
     }),

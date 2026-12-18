@@ -35,7 +35,7 @@ const statusToVariant = (
 /**
  * Dashboard section: the recent-activity terminal feed.
  *
- * Registered as a DashboardSlot extension with priority 30 so it renders last.
+ * Registered as a DashboardSlot extension with order 30 so it renders last.
  * Self-contained: subscribes to health-check-run signals to populate the feed
  * and fetches the entities query (react-query dedupes) only to gate on
  * systems existing - the feed is meaningless on a fresh install.

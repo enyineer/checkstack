@@ -1,5 +1,6 @@
 import React from "react";
-import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { defineTourChapters } from "@checkstack/tips-common";
+import { createFrontendPlugin, extensionScope } from "@checkstack/frontend-api";
 import { PUBLIC_GATE } from "@checkstack/common";
 import {
   pluginMetadata,
@@ -17,11 +18,7 @@ import { statusPageTourContribution } from "@checkstack/status-page-common";
 // provides `RendererRemotesProvider` so third-party widget renderers load on
 // custom domains.
 export { PublicStatusPageView } from "./pages/PublicStatusPage";
-export {
-  PublicIncidentDetailView,
-  PublicMaintenanceDetailView,
-} from "./pages/PublicEventDetailPage";
-export { type BuildDetailHref } from "./renderers";
+export { PublicEventDetailHost } from "./pages/PublicEventDetailHost";
 export {
   RendererRemotesProvider,
   useLoadRendererRemotes,
@@ -35,14 +32,17 @@ const EventFeedScopeEditor = React.lazy(() =>
   })),
 );
 
+const ext = extensionScope(pluginMetadata);
+
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  tour: { contribution: statusPageTourContribution },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: statusPageTourContribution }),
     // The scope tree of the event-feed widgets (incidents, maintenance, and
     // any widget built on `eventFeedWidgetConfigSchema`).
     defineStatusWidgetEditorPart({
-      id: "statuspage.event-feed-scope.editor",
+      scope: ext,
+      id: "event-feed-scope.editor",
       part: eventFeedScopeEditorPart,
       component: EventFeedScopeEditor,
     }),
@@ -93,22 +93,14 @@ export default createFrontendPlugin({
       chrome: "none",
     },
     {
-      // PUBLIC incident detail page (linked from the incidents widget). Gated
-      // server-side to items the page's published widgets actually surface.
-      route: statusPublicRoutes.routes.incident,
+      // PUBLIC detail page of one item a widget links to (`/<kind>/<id>`). The
+      // plugin that owns the kind contributes the page through
+      // `PublicEventDetailSlot`; this route names no kind. Gated server-side to
+      // items the page's published widgets actually surface.
+      route: statusPublicRoutes.routes.event,
       load: () =>
         import("./pages/PublicEventDetailPage").then((m) => ({
-          default: m.PublicIncidentDetailPage,
-        })),
-      gate: PUBLIC_GATE,
-      chrome: "none",
-    },
-    {
-      // PUBLIC maintenance detail page.
-      route: statusPublicRoutes.routes.maintenance,
-      load: () =>
-        import("./pages/PublicEventDetailPage").then((m) => ({
-          default: m.PublicMaintenanceDetailPage,
+          default: m.PublicEventDetailPage,
         })),
       gate: PUBLIC_GATE,
       chrome: "none",

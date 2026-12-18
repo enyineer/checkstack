@@ -17,7 +17,7 @@ import {
 } from "@checkstack/incident-common";
 import {
   Button,
-  Card,
+  ClickableCard,
   DataTable,
   EmptyState,
   LoadingSpinner,
@@ -169,9 +169,10 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
           />
         }
         renderMobileCard={(incident) => (
-          <Card
-            className="cursor-pointer p-3"
-            onClick={() => openIncident(incident)}
+          <ClickableCard
+            label={`Open ${incident.title}`}
+            className="rounded-lg border border-border bg-card p-3 text-card-foreground"
+            onActivate={() => openIncident(incident)}
           >
             <div className="flex items-start justify-between gap-2">
               <p className="min-w-0 truncate font-semibold text-foreground">
@@ -190,7 +191,7 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
                 </span>
               </span>
             </div>
-          </Card>
+          </ClickableCard>
         )}
       />
         )}

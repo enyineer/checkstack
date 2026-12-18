@@ -1,13 +1,5 @@
-import type { NotificationPayload } from "@checkstack/backend-api";
+import { SUBJECT_STATUS_EMOJI, escapeHtml, type NotificationMessageFormat, omittedSubjectCount, stripUnsafeMarkdownLinks, toRichNotification, truncateText, type NotificationPayload } from "@checkstack/notification-backend-api";
 import { replaceMarkdownLinks } from "@checkstack/common";
-import {
-  SUBJECT_STATUS_EMOJI,
-  escapeHtml,
-  omittedSubjectCount,
-  stripUnsafeMarkdownLinks,
-  toRichNotification,
-  truncateText,
-} from "@checkstack/notification-backend";
 
 /** Telegram's cap on the text of one message. */
 export const TELEGRAM_MAX_MESSAGE_LENGTH = 4096;
@@ -94,6 +86,21 @@ export function markdownToTelegramHtml({
     (_m, index: string) => stash[Number(index)] ?? "",
   );
 }
+
+/**
+ * Telegram's HTML parse mode (`b i s code pre a`), declared as this channel's
+ * `messageFormat`: the body is converted by {@link markdownToTelegramHtml} and
+ * lists of subjects are written with its own tags.
+ */
+export const telegramMessageFormat: NotificationMessageFormat = {
+  id: "telegram-html",
+  syntax: {
+    link: ({ name, url }) =>
+      `<a href="${escapeHtml({ text: url })}">${escapeHtml({ text: name })}</a>`,
+    strong: ({ text }) => `<b>${escapeHtml({ text })}</b>`,
+  },
+  fromMarkdown: markdownToTelegramHtml,
+};
 
 const LINE_TERMINATOR = /[\n\r\u2028\u2029]/;
 

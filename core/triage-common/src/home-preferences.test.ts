@@ -28,7 +28,7 @@ describe("resolveStoredHomePreferences", () => {
   });
 
   it("treats a malformed stored value as not chosen", () => {
-    expect(resolveStoredHomePreferences({ scope: "everything" })).toEqual({
+    expect(resolveStoredHomePreferences({ scope: "" })).toEqual({
       scope: null,
       hiddenSections: [],
       lastVisitAt: null,
@@ -44,9 +44,9 @@ describe("Home preferences schemas", () => {
     );
   });
 
-  it("rejects an empty update and unknown values", () => {
+  it("rejects an empty update and an empty scope id", () => {
     expect(SetHomePreferencesInputSchema.safeParse({}).success).toBe(false);
-    expect(SetHomePreferencesInputSchema.safeParse({ scope: "mine" }).success).toBe(
+    expect(SetHomePreferencesInputSchema.safeParse({ scope: "" }).success).toBe(
       false,
     );
   });
@@ -84,7 +84,7 @@ describe("resolveEffectiveHomePreferences", () => {
   });
 
   it("ignores an invalid URL value", () => {
-    expect(resolveEffectiveHomePreferences({ saved, urlScope: "bogus" })).toEqual(
+    expect(resolveEffectiveHomePreferences({ saved, urlScope: "" })).toEqual(
       { scope: "all" },
     );
   });
@@ -117,7 +117,7 @@ describe("planHomePreferencesImport", () => {
     expect(
       planHomePreferencesImport({
         server: { saved: false },
-        legacyScope: "junk",
+        legacyScope: "",
         alreadyImported: false,
       }),
     ).toBeUndefined();

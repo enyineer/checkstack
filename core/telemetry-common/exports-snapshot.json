@@ -109,6 +109,7 @@
       "StreamSystemLinksSuggestions": "interface",
       "TELEMETRY_COUNTER_KINDS": "const",
       "TELEMETRY_METRIC_TYPES": "const",
+      "TELEMETRY_PULL_ADVERTISED_CAPABILITY": "const",
       "TELEMETRY_PULL_CAPABILITY_KIND": "const",
       "TELEMETRY_SIGNALS": "const",
       "TELEMETRY_SOURCE_CHANGED": "const",

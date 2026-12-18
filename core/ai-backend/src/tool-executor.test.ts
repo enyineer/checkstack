@@ -3,10 +3,11 @@ import { z } from "zod";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { defineAccessRule, proc } from "@checkstack/common";
 import type { AnyContractProcedure } from "@orpc/contract";
-import { createAiToolRegistry, type RegisteredAiTool } from "./tool-registry";
+import { type RegisteredAiTool } from "@checkstack/ai-backend-api";
+import { createAiToolRegistry } from "./tool-registry";
 import { createAiToolResolver } from "./resolver";
 import { buildProjectedTool } from "./projection";
-import { ToolValidationError } from "./propose-apply/validation-error";
+import { ToolValidationError } from "@checkstack/ai-backend-api";
 import {
   createPrincipalRpcClients,
   executeTool,

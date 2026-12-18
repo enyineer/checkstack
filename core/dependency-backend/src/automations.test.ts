@@ -1,6 +1,7 @@
 /**
  * Behaviour tests for the dependency automation triggers + actions.
  */
+import { triggerPayloadSchema } from "@checkstack/automation-backend-api";
 import { describe, expect, it, mock } from "bun:test";
 import { toJsonSchema } from "@checkstack/backend-api";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
@@ -18,6 +19,7 @@ import {
 } from "./automations";
 import type { DependencyService } from "./services/dependency-service";
 import { createDependencyLifecycle } from "./services/dependency-lifecycle";
+import { withInTransactionFake } from "./services/in-transaction-fake";
 
 const logger = createMockLogger() as Logger;
 
@@ -52,9 +54,9 @@ describe("dependency triggers", () => {
       targetSystemId: "sys-b",
       impactType: "critical",
     } as const;
-    expect(dependencyCreatedTrigger.contextKey?.(payload)).toBe("dep-1");
-    expect(dependencyUpdatedTrigger.contextKey?.(payload)).toBe("dep-1");
-    expect(dependencyDeletedTrigger.contextKey?.(payload)).toBe("dep-1");
+    expect(dependencyCreatedTrigger.contextKey?.({ payload: payload })).toBe("dep-1");
+    expect(dependencyUpdatedTrigger.contextKey?.({ payload: payload })).toBe("dep-1");
+    expect(dependencyDeletedTrigger.contextKey?.({ payload: payload })).toBe("dep-1");
   });
 
   it("extracts sourceSystemId as the contextKey on impactPropagated", () => {
@@ -65,20 +67,20 @@ describe("dependency triggers", () => {
       ],
       timestamp: "2026-05-29T12:00:00Z",
     };
-    expect(dependencyImpactPropagatedTrigger.contextKey?.(payload)).toBe(
+    expect(dependencyImpactPropagatedTrigger.contextKey?.({ payload: payload })).toBe(
       "sys-upstream",
     );
   });
 
   it("requires affectedSystems on the impactPropagated payload", () => {
-    const ok = dependencyImpactPropagatedTrigger.payloadSchema.safeParse({
+    const ok = triggerPayloadSchema({ trigger: dependencyImpactPropagatedTrigger }).safeParse({
       sourceSystemId: "sys-1",
       affectedSystems: [],
       timestamp: "2026-05-29T12:00:00Z",
     });
     expect(ok.success).toBe(true);
 
-    const bad = dependencyImpactPropagatedTrigger.payloadSchema.safeParse({
+    const bad = triggerPayloadSchema({ trigger: dependencyImpactPropagatedTrigger }).safeParse({
       sourceSystemId: "sys-1",
       timestamp: "2026-05-29T12:00:00Z",
     });
@@ -86,7 +88,7 @@ describe("dependency triggers", () => {
   });
 
   it("rejects edge-lifecycle payloads missing required fields", () => {
-    const bad = dependencyCreatedTrigger.payloadSchema.safeParse({
+    const bad = triggerPayloadSchema({ trigger: dependencyCreatedTrigger }).safeParse({
       dependencyId: "dep-1",
       sourceSystemId: "sys-a",
     });
@@ -96,7 +98,7 @@ describe("dependency triggers", () => {
 
 describe("dependencyArtifactType", () => {
   it("validates the canonical edge shape", () => {
-    const ok = dependencyArtifactType.schema.safeParse({
+    const ok = dependencyArtifactType.schema.safeValidate({
       dependencyId: "dep-1",
       sourceSystemId: "sys-a",
       targetSystemId: "sys-b",
@@ -106,7 +108,7 @@ describe("dependencyArtifactType", () => {
 
     // The artifact schema now uses the canonical ImpactType enum, so a
     // value outside it is rejected.
-    const bad = dependencyArtifactType.schema.safeParse({
+    const bad = dependencyArtifactType.schema.safeValidate({
       dependencyId: "dep-1",
       sourceSystemId: "sys-a",
       targetSystemId: "sys-b",
@@ -153,14 +155,14 @@ function makeService(args: {
   });
   const deleteMock = mock(async (_id: string) => args.deleteResult ?? true);
   const getByIdMock = mock(async (_id: string) => args.existingForRemove);
-  return {
+  return withInTransactionFake({
     createDependency: createMock,
     deleteDependency: deleteMock,
     getDependencyById: getByIdMock,
     createMock,
     deleteMock,
     getByIdMock,
-  } as unknown as DependencyService & {
+  }) as unknown as DependencyService & {
     createMock: ReturnType<typeof mock>;
     deleteMock: ReturnType<typeof mock>;
     getByIdMock: ReturnType<typeof mock>;

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { catalogSystemTarget } from "@checkstack/catalog-common";
 import { resolveRoute } from "@checkstack/common";
-import type { ProblemNotifyContext, ProblemReportInput } from "@checkstack/problems-backend";
+import type { ProblemNotifyContext, ProblemReportInput } from "@checkstack/problems-backend-api";
 import {
   severityImportance,
   type ProblemEvidenceOf,

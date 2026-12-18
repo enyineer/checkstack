@@ -1,20 +1,8 @@
-import {
-  createBackendPlugin,
-  type NotificationDeliveryResult,
-  type NotificationDigestSendContext,
-  type NotificationSendContext,
-  type NotificationStrategy,
-  Versioned,
-  configString,
-  configNumber,
-  configBoolean,
-  secret,
-} from "@checkstack/backend-api";
-import {
-  notificationStrategyExtensionPoint,
-} from "@checkstack/notification-backend";
+import { htmlMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
+import { createBackendPlugin, Versioned, configString, configNumber, configBoolean, secret, migrationChain, resolveOutboundCaIf, withTrustCheckstackCertificates } from "@checkstack/backend-api";
 import { z } from "zod";
 import { createTransport, type Transporter } from "nodemailer";
+import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import { pluginMetadata } from "./plugin-metadata";
 import { DEFAULT_PRIMARY_COLOR, resolvePrimaryColor } from "./layout-colors";
 import {
@@ -34,6 +22,16 @@ import { extractErrorMessage, defineForm, field } from "@checkstack/common";
  * SMTP configuration schema with versioning support.
  * Uses configString with x-secret for sensitive fields.
  */
+const SMTP_FORM_SECTIONS = [
+      { id: "connection", title: "Connection", description: "The mail server Checkstack sends through." },
+      {
+        id: "auth",
+        title: "Authentication",
+        description: "The account Checkstack signs in with, if your server requires one.",
+      },
+      { id: "sender", title: "Sender", description: "How the sender shows up in your users' inboxes." },
+    ] as const;
+
 const smtpConfigSchemaV1 = defineForm(
   z.object({
     host: field.ui(configString({}).max(253).optional(), {
@@ -79,17 +77,7 @@ const smtpConfigSchemaV1 = defineForm(
       section: "sender",
     }),
   }),
-  {
-    sections: [
-      { id: "connection", title: "Connection", description: "The mail server Checkstack sends through." },
-      {
-        id: "auth",
-        title: "Authentication",
-        description: "The account Checkstack signs in with, if your server requires one.",
-      },
-      { id: "sender", title: "Sender", description: "How the sender shows up in your users' inboxes." },
-    ],
-  },
+  { sections: SMTP_FORM_SECTIONS },
 ).schema;
 
 /** A team's shared mailbox or mailing list. */
@@ -114,7 +102,24 @@ const smtpTeamAddressSchema = defineForm(
 ).schema;
 type SmtpTeamAddress = z.infer<typeof smtpTeamAddressSchema>;
 
-type SmtpConfig = z.infer<typeof smtpConfigSchemaV1>;
+/**
+ * SMTP configuration V2: adds `trustCheckstackCertificates` (default on),
+ * which merges the platform's Trusted certificates with the system roots for
+ * the connection to the mail server.
+ */
+const smtpConfigSchemaV2 = defineForm(
+  smtpConfigSchemaV1.extend({
+    trustCheckstackCertificates: field.ui(configBoolean({}).default(true), {
+      label: "Trust Checkstack's certificates",
+      description:
+        "Also trust the certificates added under Settings > Outbound network > Trusted certificates when connecting to the mail server. The system root certificates stay trusted.",
+      section: "connection",
+    }),
+  }),
+  { sections: SMTP_FORM_SECTIONS },
+).schema;
+
+type SmtpConfig = z.infer<typeof smtpConfigSchemaV2>;
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Email Layout Configuration Schema (Admin-Customizable)
@@ -189,10 +194,25 @@ export interface SmtpTransportLike {
   sendMail: (options: SmtpMailOptions) => Promise<{ messageId?: string }>;
 }
 
-type SmtpTransportFactory = (config: SmtpConfig) => SmtpTransportLike;
+type SmtpTransportFactory = (
+  config: SmtpConfig,
+) => SmtpTransportLike | Promise<SmtpTransportLike>;
 
-const defaultTransportFactory: SmtpTransportFactory = (config) =>
-  createTransport({
+/**
+ * The nodemailer options for ONE delivery. The trusted CA list (system roots
+ * plus the Trusted certificates) is resolved per delivery, never cached, so a
+ * certificate added in the UI applies without a restart; a failing provider
+ * degrades to nodemailer's default trust.
+ */
+export async function buildSmtpTransportOptions({
+  config,
+}: {
+  config: SmtpConfig;
+}): Promise<SMTPTransport.Options> {
+  const ca = await resolveOutboundCaIf({
+    trust: config.trustCheckstackCertificates,
+  });
+  return {
     host: config.host,
     port: config.port,
     secure: config.secure,
@@ -202,7 +222,14 @@ const defaultTransportFactory: SmtpTransportFactory = (config) =>
           pass: config.password,
         }
       : undefined,
-  }) as Transporter as SmtpTransportLike;
+    ...(ca === undefined ? {} : { tls: { ca } }),
+  };
+}
+
+const defaultTransportFactory: SmtpTransportFactory = async (config) =>
+  createTransport(
+    await buildSmtpTransportOptions({ config }),
+  ) as Transporter as SmtpTransportLike;
 
 function resolveLayout({
   layoutConfig,
@@ -238,7 +265,7 @@ async function deliverMail({
       error: "SMTP is not configured. Please configure host and fromAddress.",
     };
   }
-  const transporter = createTransportFor(strategyConfig);
+  const transporter = await createTransportFor(strategyConfig);
   const from = buildFromHeader({
     fromAddress: strategyConfig.fromAddress,
     fromName: strategyConfig.fromName,
@@ -294,14 +321,28 @@ function createSmtpStrategy({
     icon: "Mail",
 
     config: new Versioned({
-      version: 1,
-      schema: smtpConfigSchemaV1,
+      version: 2,
+      schema: smtpConfigSchemaV2,
+      migrations: migrationChain<z.infer<typeof smtpConfigSchemaV1>>().step({
+        fromVersion: 1,
+        toVersion: 2,
+        description:
+          "Add trustCheckstackCertificates (enabled for existing configs)",
+        // IDEMPOTENT: an explicit choice is kept; only a missing field is set.
+        migrate: (data) => withTrustCheckstackCertificates(data),
+      }),
     }),
 
     layoutConfig: new Versioned({
       version: 1,
       schema: smtpLayoutConfigSchemaV1,
     }),
+
+    // Email bodies are sanitized HTML.
+    messageFormat: htmlMessageFormat,
+
+    // HTML digests, team mailboxes, In-Reply-To threading and an inline image.
+    capabilities: { digest: true, team: true, threads: true, images: true },
 
     contactResolution: { type: "auth-email" },
 
@@ -391,6 +432,7 @@ export default createBackendPlugin({
 
 export {
   smtpConfigSchemaV1,
+  smtpConfigSchemaV2,
   smtpLayoutConfigSchemaV1,
   createSmtpStrategy,
   smtpStrategy,

@@ -72,10 +72,15 @@ function balancedObject({ text, start }: { text: string; start: number }): strin
   return text.slice(start);
 }
 
-/** `.register(fooApiRef, { useX: ... })`: a literal host default with hooks. */
+/**
+ * `.register(fooApiRef, { useX: ... })` or `{ ref: fooApiRef, impl: { useX: ... } }`
+ * (the host API list): a literal host default with hooks.
+ */
 function unmarkedHookLiterals({ text }: { text: string }): string[] {
   const found: string[] = [];
-  for (const match of text.matchAll(/\.register\(\s*(\w+),\s*\{/g)) {
+  for (const match of text.matchAll(
+    /(?:\.register\(\s*|\bref:\s*)(\w+),\s*(?:impl:\s*)?\{/g,
+  )) {
     const literal = balancedObject({ text, start: match.index + match[0].length - 1 });
     if (/\buse[A-Z]\w*\s*[:(]/.test(literal)) found.push(match[1]);
   }
@@ -84,9 +89,11 @@ function unmarkedHookLiterals({ text }: { text: string }): string[] {
 
 /** The refs registered through `placeholderApi(...)` in this module. */
 function placeholderRefs({ text }: { text: string }): string[] {
-  return [...text.matchAll(/\.register\(\s*(\w+),\s*placeholderApi\b/g)].map(
-    (match) => match[1],
-  );
+  return [
+    ...text.matchAll(
+      /(?:\.register\(\s*|\bref:\s*)(\w+),\s*(?:impl:\s*)?placeholderApi\b/g,
+    ),
+  ].map((match) => match[1]);
 }
 
 /** JSX tags opened between `<ApiProvider` and `<PlaceholderApiBoundary`. */

@@ -1,4 +1,3 @@
-export { catalogHooks } from "./hooks";
 export {
   CATALOG_GROUP_ENTITY_KIND,
   CATALOG_SYSTEM_ENTITY_KIND,

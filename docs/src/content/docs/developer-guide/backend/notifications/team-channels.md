@@ -19,11 +19,11 @@ team: {
     address.channelId ? `Slack channel ${address.channelId}` : "Slack incoming webhook",
   // What send() receives as `contact` and `userConfig`.
   toRecipient: ({ address }) => ({ contact: address.webhookUrl, userConfig: address }),
-  instructions: "Create an incoming webhook for the team's Slack channel and paste its URL.",
+  instructions: "Create an incoming webhook for the team's Slack channel and paste its URL.", // Text
 },
 ```
 
-The contract in `@checkstack/backend-api`:
+The contract in `@checkstack/notification-backend-api`:
 
 ```ts
 export interface NotificationTeamDestination<TConfig, TUserConfig, TTeamAddress> {
@@ -39,13 +39,13 @@ export interface NotificationTeamDestination<TConfig, TUserConfig, TTeamAddress>
     logger: Logger;
   }): Promise<NotificationTeamDestinationOption<TTeamAddress>[]>;
   canList?(args: { strategyConfig: TConfig }): boolean;
-  instructions?: string;
+  instructions?: NotificationInstructions; // markdown Text (or a function of the public base URL)
 }
 
 export interface NotificationTeamDestinationOption<TTeamAddress> {
   address: Partial<TTeamAddress>; // merged into what the manager typed
-  label: string;
-  description?: string;
+  label: Text; // what the picker shows
+  description?: Text;
 }
 ```
 

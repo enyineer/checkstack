@@ -27,6 +27,7 @@ import {
   makeIssue,
   makeIssuesOutput,
 } from "../testing/fixtures";
+import { useExpandedRows } from "../hooks/useExpandedRows";
 import { HomeVerdictBar } from "./HomeVerdictBar";
 import { TriageQueue } from "./TriageQueue";
 
@@ -84,6 +85,8 @@ const Harness = ({
 }) => {
   const [tone, setTone] = useState<TriageTone | null>(null);
   useReportEnvironmentDirectory({ environments: ENVIRONMENTS });
+  // Owned by the page in the app (see `useExpandedRows`).
+  const expansion = useExpandedRows({ groupCount: data.groups.length });
   return (
     <>
       <HomeVerdictBar
@@ -103,6 +106,7 @@ const Harness = ({
         now={FIXTURE_NOW}
         scopeLabel="My teams"
         onShowAll={onShowAll}
+        expansion={expansion}
       />
     </>
   );

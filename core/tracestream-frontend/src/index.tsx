@@ -1,4 +1,5 @@
 import { traceErrorSpikeEvidence } from "./problem-evidence";
+import { defineTourChapters } from "@checkstack/tips-common";
 import {
   createFrontendPlugin,
   defineFieldRenderer,
@@ -52,8 +53,8 @@ export default createFrontendPlugin({
   // Cross-plugin "View trace" jumps: tracestream fills the log-event detail and
   // health-check run-detail slots. Each filler gates on a present trace id
   // before querying and self-hides when the id resolves to no readable trace.
-  tour: { contribution: tracestreamTourContribution },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: tracestreamTourContribution }),
     traceErrorSpikeEvidence,
     // The tail-sampling policy of the stream settings form.
     ext.slot(FieldRendererSlot, {

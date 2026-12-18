@@ -1,4 +1,6 @@
 import { Waypoints } from "lucide-react";
+import { extensionScope } from "@checkstack/frontend-api";
+import { pluginMetadata } from "@checkstack/tracestream-common";
 import { TracestreamApi, tracesDataSourceSpec } from "@checkstack/tracestream-common";
 import { defineDashboardDataSource } from "@checkstack/dashboards-common";
 import {
@@ -8,11 +10,14 @@ import {
 } from "./traces-data-source.logic";
 import { useTracesQueryData } from "./useTracesQueryData";
 
+const scope = extensionScope(pluginMetadata);
+
 /**
  * `tracestream.traces` - span throughput, errors, error rate, latency and the
  * trace list of a trace stream linked to the dashboard's system.
  */
 export const tracesDashboardDataSource = defineDashboardDataSource<TracesQuery>({
+  scope,
   spec: tracesDataSourceSpec,
   icon: Waypoints,
   defaultQuery: () => defaultTracesQuery(),

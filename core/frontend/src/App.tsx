@@ -2,6 +2,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -22,13 +23,15 @@ import {
 } from "@checkstack/common";
 import {
   ApiProvider,
-  ApiRegistryBuilder,
+  createApiResolver,
+  type HostApi,
   loggerApiRef,
   accessApiRef,
   placeholderApi,
   PlaceholderApiBoundary,
   fetchApiRef,
   rpcApiRef,
+  AppBannerSlot,
   ExtensionSlot,
   getLazyContribution,
   pluginRegistry,
@@ -108,7 +111,6 @@ import { HomeRoute } from "./shell/HomeRoute";
 import { usePluginLifecycle } from "./hooks/usePluginLifecycle";
 import { loadLocalPlugins, loadRemotePlugins } from "./plugin-loader";
 import { useCommands, useGlobalShortcuts } from "@checkstack/command-frontend";
-import { AnnouncementBanner } from "@checkstack/announcement-frontend";
 
 // Create a stable query client instance
 const queryClient = new QueryClient({
@@ -464,7 +466,7 @@ function AppChrome({ current }: { current: CurrentRoute }) {
           className="fixed inset-x-0 top-0 z-40 h-[env(safe-area-inset-top)] bg-surface lg:hidden"
         />
         <InstanceNamespaceBanner />
-        <AnnouncementBanner />
+        <ExtensionSlot slot={AppBannerSlot} />
         <div className="flex flex-1 lg:min-h-0">
           <Sidebar
             mobileOpen={mobileNavOpen}
@@ -739,11 +741,15 @@ function AppWithApis() {
     getRegisteredPlugins,
   );
 
-  const apiRegistry = useMemo(() => {
-    // Initialize API Registry with core apiRefs
-    const registryBuilder = new ApiRegistryBuilder()
-      .register(loggerApiRef, new ConsoleLoggerApi())
-      .register(accessApiRef, placeholderApi({
+  // The host's own APIs. They depend only on the base URL, so their instances
+  // survive every plugin registration (the registry below is rebuilt, the
+  // stateful APIs are not).
+  const hostApis = useMemo(
+    (): HostApi[] => [
+      { ref: loggerApiRef, impl: new ConsoleLoggerApi() },
+      {
+        ref: accessApiRef,
+        impl: placeholderApi({
         // Default to allow all if no auth plugin present (mirrors useAccess).
         useAccess: () => ({ loading: false, allowed: true }),
         useCanAccessType: () => ({ loading: false, allowed: true }),
@@ -767,34 +773,24 @@ function AppWithApis() {
         }),
         useIsAuthenticated: () => ({ loading: false, isAuthenticated: true }),
         useProcedureAccess: () => ({ loading: false, allowed: true }),
-      }))
+      }),
+      },
       // Safe default so the shell (sidebar's useAccessRules) can render BEFORE
-      // the auth plugin loads; the plugin's factory overrides it on register.
-      .register(authApiRef, defaultAuthApi)
-      .registerFactory(fetchApiRef, (_registry) => {
-        return new CoreFetchApi(baseUrl);
-      })
-      .registerFactory(rpcApiRef, (_registry) => {
-        return new CoreRpcApi(baseUrl);
-      });
-
-    // Register API factories from plugins
-    for (const plugin of plugins) {
-      if (plugin.apis) {
-        for (const api of plugin.apis) {
-          registryBuilder.registerFactory(api.ref, (registry) => {
-            // Adapt registry map to dependency getter
-            const deps = {
-              get: <T,>(ref: { id: string }) => registry.get(ref.id) as T,
-            };
-            return api.factory(deps);
-          });
-        }
-      }
-    }
-
-    return registryBuilder.build();
-  }, [baseUrl, plugins]);
+      // the auth plugin loads; the plugin's factory replaces it on register.
+      { ref: authApiRef, impl: defaultAuthApi },
+      { ref: fetchApiRef, impl: new CoreFetchApi(baseUrl) },
+      { ref: rpcApiRef, impl: new CoreRpcApi(baseUrl) },
+    ],
+    [baseUrl],
+  );
+  const apiResolver = useRef(createApiResolver());
+  // Lazy, memoized, order-independent resolution of every plugin's `apis`
+  // (see `createApiResolver`): an unrelated plugin registering does not rebuild
+  // the APIs that did not change.
+  const apiRegistry = useMemo(
+    () => apiResolver.current.resolve({ hostApis, plugins }),
+    [hostApis, plugins],
+  );
 
   // Show a shell skeleton while fetching runtime config and probing baseUrl.
   // With the inlined bootstrap this is rarely hit on the admin origin (config

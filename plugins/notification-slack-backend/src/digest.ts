@@ -1,10 +1,10 @@
-import type { NotificationDigest } from "@checkstack/backend-api";
 import {
-  escapeSlackText,
   toRichDigest,
   truncateText,
+  type NotificationDigest,
   type RichDigestItem,
-} from "@checkstack/notification-backend";
+} from "@checkstack/notification-backend-api";
+import { escapeSlackText } from "./format";
 
 type SlackBlock = Record<string, unknown>;
 

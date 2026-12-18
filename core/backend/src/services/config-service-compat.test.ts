@@ -1,7 +1,7 @@
+import { encrypt } from "@checkstack/backend-api/host";
 import { beforeAll, describe, expect, it } from "bun:test";
 import { z } from "zod";
 import {
-  encrypt,
   secret,
   type Logger,
   type SafeDatabase,

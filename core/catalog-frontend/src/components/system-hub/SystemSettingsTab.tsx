@@ -6,7 +6,7 @@ import {
   usePluginClient,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
-import { resolveRoute, type Gate } from "@checkstack/common";
+import { resolveRoute, resolveText, type Gate } from "@checkstack/common";
 import {
   CatalogApi,
   catalogRoutes,
@@ -103,7 +103,7 @@ const ContributedSections: React.FC<{ context: SystemSettingsSectionContext }> =
     <>
       {ordered.map((extension) => {
         const section = (
-          <SettingsSection key={extension.id} title={extension.metadata?.title ?? ""}>
+          <SettingsSection key={extension.id} title={resolveText(extension.metadata?.title ?? "")}>
             <ExtensionComponent extension={extension} context={context} />
           </SettingsSection>
         );

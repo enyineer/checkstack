@@ -1,4 +1,5 @@
 import { metricScrapeFailingEvidence } from "./problem-evidence";
+import { defineTourChapters } from "@checkstack/tips-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
   createFrontendPlugin,
@@ -36,8 +37,8 @@ export default createFrontendPlugin({
   // Contribute the stream / metric-name / label dropdown resolvers for the
   // `metricstream` health-check strategy's config fields. The editor reads the
   // metadata; the component is never rendered (metadata-only contribution).
-  tour: { contribution: metricstreamTourContribution },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: metricstreamTourContribution }),
     metricScrapeFailingEvidence,
     // The Metrics tab of Explore > Signals (multi-stream reads).
     // "N metric streams" on the Explore > Signals landing card.

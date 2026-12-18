@@ -5,7 +5,7 @@
   ],
   "references": [
     {
-      "path": "../ai-backend"
+      "path": "../ai-backend-api"
     },
     {
       "path": "../api-docs-common"

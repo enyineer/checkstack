@@ -46,7 +46,7 @@ async function createClientRetrying({ config }: { config: Record<string, unknown
   const deadline = Date.now() + 45_000;
   for (;;) {
     try {
-      return await new SshHealthCheckStrategy().createClient(config);
+      return await new SshHealthCheckStrategy().createClient({ config: config });
     } catch (error) {
       if (!REFUSED.test(String(error)) || Date.now() > deadline) throw error;
       await new Promise((resolve) => setTimeout(resolve, 1000));

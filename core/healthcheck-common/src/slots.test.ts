@@ -4,9 +4,9 @@ import { pickResultViewerFiller } from "./slots";
 describe("pickResultViewerFiller", () => {
   const fillers = [
     { id: "a", metadata: { viewerKind: "dnsRecords" } },
-    { id: "b", metadata: { viewerKind: "tlsCertificateChain", rank: 1 } },
-    { id: "c", metadata: { viewerKind: "tlsCertificateChain", rank: 5 } },
-    { id: "d", metadata: { viewerKind: "tlsCertificateChain", rank: 5 } },
+    { id: "b", metadata: { viewerKind: "tlsCertificateChain", precedence: 1 } },
+    { id: "c", metadata: { viewerKind: "tlsCertificateChain", precedence: 5 } },
+    { id: "d", metadata: { viewerKind: "tlsCertificateChain", precedence: 5 } },
     { id: "e" },
   ];
 

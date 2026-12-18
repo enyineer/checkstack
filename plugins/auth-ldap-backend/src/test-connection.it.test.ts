@@ -1,6 +1,7 @@
 import { expect, it } from "bun:test";
+import { resolveText } from "@checkstack/common";
 import { describeItService, freePort, itServices } from "@checkstack/test-utils-backend";
-import { ldapConfigV5, ldapStrategy } from "./index";
+import { ldapConfigV6, ldapStrategy } from "./index";
 import { testLdapConfig, type LdapTestConfig } from "./test-connection";
 
 const ldap = itServices.ldap;
@@ -88,14 +89,14 @@ describeItService("ldap", "testLdapConfig against OpenLDAP", () => {
     if (result.ok) {
       expect(result.message).toContain("anonymous search");
     } else {
-      expect(result.message.length).toBeGreaterThan(0);
+      expect(resolveText(result.message).length).toBeGreaterThan(0);
     }
   });
 });
 
 describeItService("ldap", "ldapStrategy.test hook", () => {
   it("runs the real test through the strategy hook with a parsed config", async () => {
-    const parsed = ldapConfigV5.parse({
+    const parsed = ldapConfigV6.parse({
       url: ldap.url,
       bindDN: ldap.adminDn,
       bindPassword: ldap.adminPassword,

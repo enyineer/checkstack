@@ -15,12 +15,13 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@checkstack/usage-reporting-common": "workspace:*",
-    "@checkstack/outbound-proxy-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "drizzle-orm": "^0.45.0",
-    "@orpc/server": "1.15.0"
+    "@checkstack/outbound-proxy-backend-api": "workspace:*",
+    "@checkstack/usage-reporting-backend-api": "workspace:*",
+    "@checkstack/usage-reporting-common": "workspace:*",
+    "@orpc/server": "1.15.0",
+    "drizzle-orm": "^0.45.0"
   },
   "devDependencies": {
     "@checkstack/drizzle-helper": "workspace:*",

@@ -24,6 +24,11 @@ export const widgetDataEnvelopeSchema = z.object({
     .describe(
       "The widget's bounded payload, shaped by that widget's own DTO allow-list (no internal ids).",
     ),
+  dtoVersion: z
+    .number()
+    .int()
+    .min(1)
+    .describe("Version of the widget's `data` shape; a host branches on it when the shape changes."),
   freshAt: z.iso
     .datetime()
     .describe("When the underlying data was read, as an ISO 8601 timestamp."),

@@ -244,6 +244,7 @@ function build({ world }: { world: World }) {
     rpcClient: {} as never,
     cache: cache as never,
     writes: createSloObjectiveWrites({
+      emitHook: async () => {},
       service: service as never,
       engine: engine as never,
       cache,

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { rankTools, tokenizeForToolSearch } from "./rank-tools";
 
 function tool(name: string, description: string): RegisteredAiTool {

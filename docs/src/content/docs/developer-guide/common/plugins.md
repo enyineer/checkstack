@@ -708,7 +708,7 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     // Register the resource (its rules, resolver and inheritance) with the core
-    env.registerResource(catalogResource);
+    env.registerResource({ resource: catalogResource });
 
     env.registerInit({
       // ...

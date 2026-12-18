@@ -38,7 +38,7 @@ describe("HomeGetStartedView", () => {
     const onDismiss = mock(() => {});
     const view = await renderPlugin({
       ui: (
-        <HomeGetStartedView view={viewOf()} collapsed={false} onExpand={() => {}} onDismiss={onDismiss} />
+        <HomeGetStartedView view={viewOf()} collapsed={false} onCollapsedChange={() => {}} onDismiss={onDismiss} />
       ),
     });
     expect(view.getByText("1/3")).toBeTruthy();
@@ -56,7 +56,7 @@ describe("HomeGetStartedView", () => {
         <HomeGetStartedView
           view={viewOf({ teamCount: 0, steps: [step("connect-channel")] })}
           collapsed={false}
-          onExpand={() => {}}
+          onCollapsedChange={() => {}}
           onDismiss={() => {}}
         />
       ),
@@ -64,7 +64,7 @@ describe("HomeGetStartedView", () => {
     expect(view.getByText("Ask your admin to add you to a team.")).toBeTruthy();
   });
 
-  it("collapses to one row, 'Get started 2/5', that expands on click", async () => {
+  it("folds to its header, 'Get started 2/5', whose toggle unfolds it", async () => {
     const onExpand = mock(() => {});
     const five = ["a", "b", "c", "d", "e"].map((id, index) => step(id, index < 2 ? true : false));
     const view = await renderPlugin({
@@ -72,7 +72,7 @@ describe("HomeGetStartedView", () => {
         <HomeGetStartedView
           view={viewOf({ steps: five })}
           collapsed
-          onExpand={onExpand}
+          onCollapsedChange={onExpand}
           onDismiss={() => {}}
         />
       ),
@@ -80,8 +80,10 @@ describe("HomeGetStartedView", () => {
     expect(view.getByText("Get started")).toBeTruthy();
     expect(view.getByText("2/5")).toBeTruthy();
     expect(view.queryByText("Not now")).toBeNull();
-    fireEvent.click(view.getByRole("button", { name: /^Expand Get started/ }));
-    expect(onExpand).toHaveBeenCalledTimes(1);
+    const toggle = view.getByRole("button", { name: "Get started" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(onExpand).toHaveBeenCalledWith(false);
   });
 });
 
@@ -90,7 +92,7 @@ describe("HomeGetStartedSection", () => {
     const view = await renderPlugin({
       ui: (
         <div data-testid="host">
-          <HomeGetStartedSection collapsed={false} expand={() => {}} />
+          <HomeGetStartedSection collapsed={false} setCollapsed={() => {}} />
         </div>
       ),
       as: guestPersona(),

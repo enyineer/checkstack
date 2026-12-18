@@ -20,7 +20,7 @@
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/k8s-events-common": "workspace:*",
-    "@checkstack/telemetry-backend": "workspace:*",
+    "@checkstack/telemetry-backend-api": "workspace:*",
     "@checkstack/telemetry-common": "workspace:*"
   },
   "devDependencies": {

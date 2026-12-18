@@ -1,4 +1,7 @@
-import { implementContract, type ContractRouter } from "@checkstack/backend-api";
+import {
+  implementContract,
+  type ContractRouter,
+} from "@checkstack/backend-api";
 import { problemsContract } from "@checkstack/problems-common";
 import type { ProblemsService } from "./service";
 
@@ -30,6 +33,15 @@ export function createProblemsRouter({
         auth: context.auth,
         ...(input.systemIds ? { systemIds: input.systemIds } : {}),
         ...(input.environmentId === undefined ? {} : { environmentId: input.environmentId }),
+      }),
+    ),
+    setProblemResponder: os.setProblemResponder.handler(async ({ input, context }) =>
+      service.setProblemResponder({
+        user: context.user,
+        auth: context.auth,
+        id: input.id,
+        userId: input.userId,
+        onlyIfUnset: input.onlyIfUnset ?? false,
       }),
     ),
     listProblemKinds: os.listProblemKinds.handler(async () => service.listProblemKinds()),

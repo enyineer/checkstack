@@ -6,8 +6,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * Problems capabilities.
  *
  * Reading problems has no capability on purpose: who may read a problem is
- * decided by its kind's gate. Only the instance-wide retention setting is a
- * capability, and it is `admin` like the other platform retention settings.
+ * decided by its kind's gate. The instance-wide retention setting is an
+ * `admin` capability like the other platform retention settings; assigning a
+ * responder is an `operate` capability (the Responder level).
  */
 export const problemsCapabilities = defineCapabilities(pluginMetadata, {
   settings: {
@@ -15,5 +16,11 @@ export const problemsCapabilities = defineCapabilities(pluginMetadata, {
     description: "Change how long closed problems are kept.",
     level: "admin",
     rules: [problemsAccess.settings],
+  },
+  assignResponders: {
+    title: "Assign problem responders",
+    description: "Set or clear the person who is handling a problem.",
+    level: "operate",
+    rules: [problemsAccess.responder],
   },
 });

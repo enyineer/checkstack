@@ -1,11 +1,16 @@
-import { createSlot, TOUR_CHAPTERS_SLOT_ID } from "@checkstack/frontend-api";
+import {
+  createSlot,
+  type Extension,
+  type ExtensionScope,
+  type SlotOrdering,
+} from "@checkstack/frontend-api";
 import type { TourContribution } from "./tour";
 
 /**
  * Metadata of a {@link TourChaptersSlot} extension: what one plugin adds to the
  * welcome tour. The extension has no component; the tour reads `metadata`.
  */
-export interface TourChaptersMetadata {
+export interface TourChaptersMetadata extends SlotOrdering {
   contribution: TourContribution;
   /**
    * Optional done detection, keyed `<chapterId>/<stepId>`. Each value is a
@@ -17,12 +22,41 @@ export interface TourChaptersMetadata {
 }
 
 /**
- * Plugins contribute tour chapters here by declaring `tour: { contribution,
- * stepDone? }` on `createFrontendPlugin` (the extension, `<pluginId>.tour`, is
- * built for them). The tips frontend owns the panel, the Home welcome card, the
- * "new for you" prompt and the help menu; it never imports the plugins that
- * fill the slot.
+ * Plugins contribute tour chapters here with {@link defineTourChapters} (the
+ * extension is `<pluginId>.tour`). The tips frontend owns the panel, the Home
+ * welcome card, the "new for you" prompt and the help menu; it never imports the
+ * plugins that fill the slot.
  */
 export const TourChaptersSlot = createSlot<undefined, TourChaptersMetadata>(
-  TOUR_CHAPTERS_SLOT_ID,
+  "tips.tour.chapters",
 );
+
+/**
+ * A plugin's chapters of the welcome tour, as the extension to list in its
+ * `extensions`.
+ *
+ * @example
+ * ```ts
+ * extensions: [
+ *   defineTourChapters({
+ *     scope: ext,
+ *     contribution: incidentTourContribution,
+ *     stepDone: { "incident.first-steps/open": useHasIncident },
+ *   }),
+ * ]
+ * ```
+ */
+export function defineTourChapters({
+  scope,
+  contribution,
+  stepDone,
+}: {
+  scope: ExtensionScope;
+  contribution: TourContribution;
+  stepDone?: TourChaptersMetadata["stepDone"];
+}): Extension<typeof TourChaptersSlot> {
+  return scope.metadata(TourChaptersSlot, {
+    id: "tour",
+    metadata: { contribution, stepDone },
+  });
+}

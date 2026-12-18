@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { MAX_RESOURCE_ID_CHARS, defineTransportPlugin } from "@checkstack/common";
 /**
  * The `tracestream` health-check strategy. Unlike a network strategy it probes
@@ -10,19 +11,20 @@ import { MAX_RESOURCE_ID_CHARS, defineTransportPlugin } from "@checkstack/common
  */
 
 import {
+  Versioned,
+  configString,
+  type TransportClient,
+} from "@checkstack/backend-api";
+import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedCounter,
   mergeCounter,
-  z,
-  configString,
   baseStrategyConfigSchema,
   type ConnectedClient,
   type InferAggregatedResult,
-  type TransportClient,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultString,
   healthResultSchema,
@@ -132,10 +134,8 @@ export class TraceStreamHealthStrategy
   transport = tracestreamTransportPlugin;
   label = "Trace stream";
   description = "Check metrics computed from a trace stream over a time window";
-  // MUST be a StrategyCategory enum VALUE (lowercase): the getStrategies
-  // endpoint validates its output against StrategyCategorySchema, and a non-enum
-  // string 500s the whole strategy picker. The base interface types `category`
-  // as a bare string, so only the enum constant keeps this safe.
+  // A well-known category id (see StrategyCategory); the category is an open
+  // string, any plugin may declare its own with `categoryLabel`.
   category: StrategyCategory = StrategyCategory.OBSERVABILITY;
   setupInstructions = SETUP_INSTRUCTIONS;
 
@@ -162,16 +162,15 @@ export class TraceStreamHealthStrategy
   });
 
   mergeResult(
-    existing: TraceStreamAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<TraceStreamResult>,
+    { existing, run: newRun }: { existing: TraceStreamAggregatedResult | undefined; run: HealthCheckRunForAggregation<TraceStreamResult> },
   ): TraceStreamAggregatedResult {
     return {
-      errorCount: mergeCounter(existing?.errorCount, !!newRun.metadata?.error),
+      errorCount: mergeCounter({ existing: existing?.errorCount, increment: !!newRun.metadata?.error }),
     };
   }
 
   protected async connect(
-    { streamId }: TraceStreamStrategyConfig,
+    { config: { streamId } }: { config: TraceStreamStrategyConfig },
   ): Promise<ConnectedClient<TraceStreamHealthClient>> {
     const handle = await loadStreamHandle({ storage: this.storage, streamId });
     if (!handle) {
@@ -195,7 +194,7 @@ export class TraceStreamHealthStrategy
 
     return {
       client,
-      close: () => {
+      close: async () => {
         // Read handle over a shared pool; nothing to release.
       },
     };

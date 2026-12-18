@@ -1,28 +1,5 @@
-import type {
-  AuthUser,
-  ExtensionPointFactory,
-  NotificationReadPrincipal,
-  NotificationResourceAccessExtensionPoint,
-  NotificationResourceAccessResolver,
-} from "@checkstack/backend-api";
-
-// The extension point, principal types and generic resolvers live in
-// @checkstack/backend-api (owners below notification-backend register too).
-export {
-  notificationResourceAccessExtensionPoint,
-  principalKey,
-  createRuleGatedAccessResolver,
-  createResourceGatedAccessResolver,
-} from "@checkstack/backend-api";
-export type {
-  NotificationReadPrincipal,
-  NotificationUserReadPrincipal,
-  NotificationTeamReadPrincipal,
-  NotificationResourceAccessResolver,
-  NotificationResourceAccessExtensionPoint,
-  RuleGatedAuthClient,
-  ResourceGatedAuthClient,
-} from "@checkstack/backend-api";
+import { type NotificationReadPrincipal, type NotificationResourceAccessExtensionPoint, type NotificationResourceAccessResolver } from "@checkstack/notification-backend-api";
+import { createOwnedRegistry, type AuthUser, type ExtensionPointFactory } from "@checkstack/backend-api";
 
 /**
  * Resource read-access for notification groups.
@@ -49,28 +26,33 @@ export interface NotificationResourceAccessRegistry {
   get(targetTypeId: string): NotificationResourceAccessResolver | undefined;
 }
 
-/** In-process registry (code registered at boot on every pod - not state). */
+/**
+ * In-process registry (code registered at boot on every pod - not state). Built
+ * on `createOwnedRegistry` keyed by target type id (`"verify"`: a plugin may only
+ * govern its own target types): a second resolver for a target throws naming both
+ * plugins, and an uninstalled plugin's resolvers are removed.
+ */
 export function createNotificationResourceAccessRegistry(): NotificationResourceAccessRegistry {
-  const byTarget = new Map<string, NotificationResourceAccessResolver>();
+  const byTarget = createOwnedRegistry<{
+    targetTypeId: string;
+    resolver: NotificationResourceAccessResolver;
+  }>({
+    name: "notification.resource-access",
+    idMode: "verify",
+    idOf: (entry) => entry.targetTypeId,
+  });
   return {
     extensionPoint: ({ plugin }) => ({
       register: (resolver) => {
         for (const targetTypeId of resolver.targetTypeIds) {
-          if (!targetTypeId.startsWith(`${plugin.pluginId}.`)) {
-            throw new Error(
-              `Plugin ${plugin.pluginId} cannot register a notification access resolver for target ${targetTypeId} (not its own target type)`,
-            );
-          }
-          if (byTarget.has(targetTypeId)) {
-            throw new Error(
-              `A notification access resolver for target ${targetTypeId} is already registered`,
-            );
-          }
-          byTarget.set(targetTypeId, resolver);
+          byTarget.register({
+            owner: plugin,
+            definition: { targetTypeId, resolver },
+          });
         }
       },
     }),
-    get: (targetTypeId) => byTarget.get(targetTypeId),
+    get: (targetTypeId) => byTarget.get(targetTypeId)?.resolver,
   };
 }
 

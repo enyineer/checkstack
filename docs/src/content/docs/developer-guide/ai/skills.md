@@ -9,21 +9,20 @@ Skills come from two sources merged into one catalogue: builtin skills contribut
 
 ## Targets
 
-A skill targets one or both surfaces:
+A skill targets one or more surfaces. A target is an open id (the platform ships `chat` and `ai_analyze`; the list is not capped, so a later surface needs no schema change):
 
 - `chat` - selectable in the chat composer; its system prompt is folded into the conversation and its starter prompt seeds the message box.
 - `ai_analyze` - selectable on the `ai_analyze` automation action; it seeds the action's `systemPrompt`, `prompt` (when blank), and `outputFields` (when none are set). Explicit action config always wins.
 
 ## Contributing a builtin skill from a plugin
 
-Resolve the extension point and register during your plugin's `register()` or `init()`. Supply an unqualified `id`; the registry qualifies it and stamps `source: "builtin"`.
+Resolve the extension point and register during your plugin's `register()` or `init()`. Supply a local `id`; the registry qualifies it as `<pluginId>.<id>` and stamps `source: "builtin"`. A dotted id must already be in your own namespace, and a duplicate id throws naming both plugins. `name` and `description` are `Text` (translatable); `version` is optional and defaults to 1.
 
 ```ts
-import { aiSkillExtensionPoint } from "@checkstack/ai-backend";
+import { aiSkillExtensionPoint } from "@checkstack/ai-backend-api";
 
 const skills = env.getExtensionPoint(aiSkillExtensionPoint);
-skills.register(
-  {
+skills.register({
     id: "failure-root-cause",
     name: "Failure root-cause summary",
     description: "Summarize a failure and identify the single most likely cause.",
@@ -34,9 +33,7 @@ skills.register(
       { key: "summary", type: "string", description: "One-line summary." },
       { key: "likely_cause", type: "string", description: "Most likely cause." },
     ],
-  },
-  pluginMetadata,
-);
+});
 ```
 
 ## User skills + access

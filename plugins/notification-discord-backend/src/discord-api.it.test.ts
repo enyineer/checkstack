@@ -6,6 +6,7 @@
  * calls `discord.com/api/v10`, which the strategy's `apiFetch` seam redirects
  * to the stub while the intended URL stays assertable.
  */
+import { type NotificationPayload } from "@checkstack/notification-backend-api";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 import {
   createMockLogger,
@@ -13,7 +14,7 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger, NotificationPayload } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
 
 import { createDiscordStrategy } from "./index";
 

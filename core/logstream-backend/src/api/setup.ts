@@ -1,16 +1,17 @@
-import { containsPattern } from "@checkstack/backend-api";
+import { containsPattern, namesToResources } from "@checkstack/backend-api";
 import type {
   SafeDatabase,
   Logger,
   RpcService,
   RpcClient,
   EventBus,
+  EmitHookFn,
   ResourceRegistration,
 } from "@checkstack/backend-api";
 import {
   createEnvironmentValidator,
   type TelemetrySourceLifecycle,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import { CatalogApi, catalogEnvironmentExists } from "@checkstack/catalog-common";
 import type { SignalService } from "@checkstack/signal-common";
 import { ilike, inArray } from "drizzle-orm";
@@ -85,7 +86,10 @@ export function registerApi({
   onStreamDeleted?: (args: { streamId: string }) => Promise<void>;
 }): {
   /** Drop every link to a deleted catalog system (and announce it). */
-  removeSystemLinks(args: { systemId: string }): Promise<number>;
+  removeSystemLinks(args: {
+    systemId: string;
+    emitHook: EmitHookFn;
+  }): Promise<string[]>;
 } {
   const onLinksChanged = () => registration.linksChanged();
   const baseService = createLogstreamService({
@@ -108,9 +112,10 @@ export function registerApi({
   });
   const service: typeof baseService = {
     ...baseService,
-    deleteStream: async (input) => {
-      await baseService.deleteStream(input);
+    deleteStream: async (input, options) => {
+      const result = await baseService.deleteStream(input, options);
       await onStreamDeleted?.({ streamId: input.id });
+      return result;
     },
   };
 
@@ -125,15 +130,16 @@ export function registerApi({
   // substitute a deterministic authorizer without an HTTP round-trip).
   const authorizeSystemLinks = createSystemLinkAuthorizer({ internalUrl });
 
-  rpc.registerRouter(
-    createLogstreamRouter({
+  rpc.registerRouter({
+    router: createLogstreamRouter({
       service,
       authorizeSystemLinks,
       // Reads a pattern's existing alerts AS the caller (their own
       // health-check read access decides what they see).
       findPatternAlerts: createCallerPatternAlertFinder({ internalUrl }),
     }),
-    logstreamContract,
+    contract: logstreamContract,
+  }
   );
 
   // Resolve/search stream names for the Teams admin UI (team grants are stored
@@ -147,26 +153,27 @@ export function registerApi({
         links.listStreamIdsBySystems({ systemIds: parentIds }),
     },
     resolver: {
-    resolveNames: async (ids) => {
-      if (ids.length === 0) return new Map();
+    resolve: async ({ ids }) => {
+      if (ids.length === 0) return namesToResources({ names: new Map() });
       const rows = await db
         .select({ id: logStreams.id, name: logStreams.name })
         .from(logStreams)
         .where(inArray(logStreams.id, ids));
-      return new Map(rows.map((r) => [r.id, r.name]));
+      return namesToResources({ names: new Map(rows.map((r) => [r.id, r.name])) });
     },
-    search: async (query, limit) => {
+    search: async ({ query, limit }) => {
       const rows = await db
         .select({ id: logStreams.id, name: logStreams.name })
         .from(logStreams)
         .where(ilike(logStreams.name, containsPattern(query)))
         .limit(limit);
-      return rows;
+      return { items: rows };
     },
     },
   });
 
   return {
-    removeSystemLinks: ({ systemId }) => links.removeLinksForSystem({ systemId }),
+    removeSystemLinks: ({ systemId, emitHook }) =>
+      links.removeLinksForSystem({ systemId }, { emitHook }),
   };
 }

@@ -16,16 +16,18 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { readScopeSql, type SafeDatabase } from "@checkstack/backend-api";
-import { resolveRoute, type IconName } from "@checkstack/common";
+import { resolveRoute, type PluginIcon } from "@checkstack/common";
 import {
   ACTIVE_PROBLEM_STATES,
   deriveProblemWindows,
+  nextResponder,
   plainProblemSummary,
   problemsRoutes,
   type ProblemEventType,
   type ProblemScopeClause,
   type ProblemState,
   type ProblemSummary,
+  type ResponderRow,
 } from "@checkstack/problems-common";
 import * as schema from "./schema";
 import {
@@ -40,7 +42,7 @@ import {
 import type { RawProblemSnapshot } from "./registry";
 
 export type ProblemsDb = SafeDatabase<typeof schema>;
-type ProblemRow = typeof schema.problems.$inferSelect;
+export type ProblemRow = typeof schema.problems.$inferSelect;
 type Tx = Parameters<Parameters<ProblemsDb["transaction"]>[0]>[0];
 
 /**
@@ -109,6 +111,7 @@ export function rowToRecord(row: ProblemRow): ProblemRecord {
     evidenceAtOpen: row.evidenceAtOpen,
     evidenceAtClose: row.evidenceAtClose,
     evidenceLatest: row.evidenceLatest,
+    evidenceVersion: row.evidenceVersion,
   };
 }
 
@@ -137,7 +140,39 @@ function recordColumns(record: Omit<ProblemRecord, "id">) {
     evidenceAtOpen: record.evidenceAtOpen,
     evidenceAtClose: record.evidenceAtClose,
     evidenceLatest: record.evidenceLatest,
+    evidenceVersion: record.evidenceVersion,
     updatedAt: new Date(),
+  };
+}
+
+/**
+ * Bring all three stored evidence blobs of a problem to schema version `to`,
+ * so one `evidenceVersion` describes the whole row (a report at a newer kind
+ * version migrates the stored evidence forward before it is applied).
+ */
+export async function carryEvidenceForward({
+  record,
+  to,
+  migrateEvidence,
+}: {
+  record: ProblemRecord;
+  to: number;
+  migrateEvidence: (args: {
+    version: number;
+    data: Record<string, unknown>;
+  }) => Promise<Record<string, unknown>>;
+}): Promise<ProblemRecord> {
+  const from = record.evidenceVersion;
+  if (from === to) return record;
+  return {
+    ...record,
+    evidenceAtOpen: await migrateEvidence({ version: from, data: record.evidenceAtOpen }),
+    evidenceLatest: await migrateEvidence({ version: from, data: record.evidenceLatest }),
+    evidenceAtClose:
+      record.evidenceAtClose === null
+        ? null
+        : await migrateEvidence({ version: from, data: record.evidenceAtClose }),
+    evidenceVersion: to,
   };
 }
 
@@ -146,6 +181,8 @@ export interface KeyIdentity {
   kindId: string;
   dedupeKey: string;
   key: Record<string, unknown>;
+  /** The key schema version `key` was parsed at (stored with the problem). */
+  keyVersion: number;
   gateId: string;
   systemId: string | null;
   environmentId: string | null;
@@ -216,6 +253,7 @@ async function persistDecision({
         kindId: identity.kindId,
         dedupeKey: identity.dedupeKey,
         key: identity.key,
+        keyVersion: identity.keyVersion,
         gateId: identity.gateId,
         systemId: identity.systemId,
         environmentId: identity.environmentId,
@@ -265,7 +303,7 @@ async function lockKey({ tx, kindId, dedupeKey }: { tx: Tx; kindId: string; dedu
 }
 
 export interface SummaryLabels {
-  labelOf(kindId: string): { label: string; icon: IconName } | undefined;
+  labelOf(kindId: string): { label: string; icon: PluginIcon } | undefined;
 }
 
 export function rowToSummary({ row, labels }: { row: ProblemRow; labels: SummaryLabels }): ProblemSummary {
@@ -291,6 +329,8 @@ export function rowToSummary({ row, labels }: { row: ProblemRow; labels: Summary
     flapCount: row.flapCount,
     flapStartedAt: row.flapStartedAt,
     occurrence: row.occurrence,
+    responderUserId: row.responderUserId,
+    responderName: null,
     href: problemHref({ problemId: row.id }),
   };
 }
@@ -384,9 +424,19 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
       sourceEventId,
       mutedNow,
       muteLink,
+      migrateEvidence,
     }: {
       identity: KeyIdentity;
       report: LifecycleReport;
+      /**
+       * Brings stored evidence written at an older schema version up to the
+       * report's version (the kind's migration chain). Without it, evidence is
+       * assumed to be at the report's version.
+       */
+      migrateEvidence?: (args: {
+        version: number;
+        data: Record<string, unknown>;
+      }) => Promise<Record<string, unknown>>;
       kind: { clear: "edge" | "quiet"; notifyOnDeescalate: boolean };
       sourceEventId?: string;
       mutedNow: MuteRef | null;
@@ -435,7 +485,11 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
           .where(and(eq(t.kindId, identity.kindId), eq(t.dedupeKey, identity.dedupeKey)))
           .orderBy(desc(t.openedAt), desc(t.createdAt))
           .limit(1);
-        const latest = latestRow ? rowToRecord(latestRow) : null;
+        const reportVersion = report.evidenceVersion ?? 1;
+        let latest = latestRow ? rowToRecord(latestRow) : null;
+        if (latest && migrateEvidence) {
+          latest = await carryEvidenceForward({ record: latest, to: reportVersion, migrateEvidence });
+        }
         const current = latest && latest.state !== "closed" ? latest : null;
         const decision = applyReport({ current, latest, report, kind, mutedNow });
         const result = await persistDecision({ tx, decision, identity });
@@ -742,6 +796,96 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
       });
     },
 
+    /**
+     * Set or clear the responder, with a timeline entry. Idempotent: a no-op
+     * (same user, or `onlyIfUnset` over an existing one) writes nothing.
+     * `null` when the problem does not exist.
+     */
+    async setResponder({
+      problemId,
+      userId,
+      onlyIfUnset,
+      note,
+      now,
+    }: {
+      problemId: string;
+      userId: string | null;
+      onlyIfUnset: boolean;
+      /** Timeline text for a change (the caller knows the names). */
+      note: (args: { previous: string | null }) => string;
+      now: Date;
+    }) {
+      return db.transaction(async (tx) => {
+        const row = await loadForUpdate({ tx, problemId });
+        if (!row) return null;
+        const next = nextResponder({
+          current: row.responderUserId,
+          requested: userId,
+          onlyIfUnset,
+        });
+        if (next.change === "unchanged") return next;
+        const seq = row.seq + 1;
+        await tx.insert(schema.problemEvents).values({
+          problemId,
+          seq,
+          at: now,
+          type: "responder",
+          severity: null,
+          note: note({ previous: row.responderUserId }),
+        });
+        await tx
+          .update(t)
+          .set({ responderUserId: next.responderUserId, seq, updatedAt: now })
+          .where(eq(t.id, problemId));
+        return next;
+      });
+    },
+
+    /**
+     * The active problems of these systems that have a responder (for the
+     * Home summary, see `summarizeSystemResponders`).
+     */
+    async responderRowsBySystem({
+      systemIds,
+    }: {
+      systemIds: string[];
+    }): Promise<ResponderRow[]> {
+      if (systemIds.length === 0) return [];
+      const rows = await db
+        .select({
+          id: t.id,
+          systemId: t.systemId,
+          responderUserId: t.responderUserId,
+          severity: t.severity,
+          openedAt: t.openedAt,
+        })
+        .from(t)
+        .where(
+          and(
+            inArray(t.systemId, systemIds),
+            isNotNull(t.responderUserId),
+            isNull(t.closedAt),
+          ),
+        );
+      const out: ResponderRow[] = [];
+      for (const row of rows) {
+        if (row.systemId && row.responderUserId) {
+          out.push({ ...row, systemId: row.systemId, responderUserId: row.responderUserId });
+        }
+      }
+      return out;
+    },
+
+    /** A deleted user is no longer anyone's responder. */
+    async clearResponder({ userId }: { userId: string }): Promise<number> {
+      const rows = await db
+        .update(t)
+        .set({ responderUserId: null })
+        .where(eq(t.responderUserId, userId))
+        .returning({ id: t.id });
+      return rows.length;
+    },
+
     async unlink({
       problemId,
       linkTypeId,
@@ -853,6 +997,8 @@ export function rowToSnapshot(row: ProblemRow): RawProblemSnapshot {
     evidenceLatest: row.evidenceLatest,
     evidenceAtClose: row.evidenceAtClose,
     href: problemHref({ problemId: row.id }),
+    keyVersion: row.keyVersion,
+    evidenceVersion: row.evidenceVersion,
   };
 }
 

@@ -279,7 +279,7 @@ const ProviderEditorForm: React.FC<{
                     locked && "cursor-not-allowed opacity-50 hover:bg-card",
                   )}
                 >
-                  <ProviderTypeIcon type={type.id} className="mt-0.5" />
+                  <ProviderTypeIcon icon={type.icon} className="mt-0.5" />
                   <span className="min-w-0">
                     <span className="block font-medium">{type.label}</span>
                     {type.description && (

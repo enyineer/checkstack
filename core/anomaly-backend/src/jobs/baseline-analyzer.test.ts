@@ -1,7 +1,10 @@
 import { describe, test, expect, mock } from "bun:test";
 import { createBaselineAnalyzerJob } from "./baseline-analyzer";
 import * as schema from "../schema";
-import type { CollectorRegistry, RegisteredCollector } from "@checkstack/backend-api";
+import type {
+  CollectorRegistry,
+  RegisteredCollector,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultSchema,
   healthResultNumber,

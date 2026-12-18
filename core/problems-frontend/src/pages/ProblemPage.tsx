@@ -29,6 +29,7 @@ import {
   formatRelativeTime,
   useNow,
 } from "@checkstack/ui";
+import { ResponderControl } from "../components/ResponderControl";
 import {
   flattenEvidence,
   problemDurationMs,
@@ -123,6 +124,10 @@ function LifecycleCard({ problem }: { problem: ProblemDetail }) {
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-muted-foreground">
           <dt>{problemOpenedWording({ problem }).durationLabel}</dt>
           <dd>{compactDuration(problemDurationMs({ problem, now }))}</dd>
+          <dt>Responder</dt>
+          <dd>
+            <ResponderControl problem={problem} />
+          </dd>
           <dt>Recovery time</dt>
           <dd>
             {problemRecoveryLine({

@@ -14,7 +14,7 @@ import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 /** A pass-through cache: every `wrap` just runs the loader (no memoization). */
 const passThroughCache = {
-  wrap: <T>(_key: string, loader: () => Promise<T>) => loader(),
+  wrap: <T>({ key: _key, loader }: { key: string; loader: () => Promise<T> }) => loader(),
 } as unknown as CachedScope;
 
 interface FakeCollector {

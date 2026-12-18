@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { MAX_RESOURCE_ID_CHARS, defineTransportPlugin } from "@checkstack/common";
 /**
  * The `logstream` health-check strategy. Unlike a network strategy it probes
@@ -10,20 +11,21 @@ import { MAX_RESOURCE_ID_CHARS, defineTransportPlugin } from "@checkstack/common
  */
 
 import {
-  HealthCheckStrategyBase,
-  HealthCheckRunForAggregation,
   Versioned,
-  VersionedAggregated,
-  aggregatedCounter,
-  mergeCounter,
-  z,
   configString,
-  baseStrategyConfigSchema,
-  type ConnectedClient,
-  type InferAggregatedResult,
   type SafeDatabase,
   type TransportClient,
 } from "@checkstack/backend-api";
+import {
+  HealthCheckStrategyBase,
+  HealthCheckRunForAggregation,
+  VersionedAggregated,
+  aggregatedCounter,
+  mergeCounter,
+  baseStrategyConfigSchema,
+  type ConnectedClient,
+  type InferAggregatedResult,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultString,
   healthResultSchema,
@@ -134,10 +136,8 @@ export class LogStreamHealthStrategy
   transport = logstreamTransportPlugin;
   label = "Log stream";
   description = "Check metrics computed from a log stream over a time window";
-  // MUST be a StrategyCategory enum VALUE (lowercase): the getStrategies
-  // endpoint validates its output against StrategyCategorySchema, and a
-  // non-enum string 500s the whole strategy picker. The base interface types
-  // `category` as a bare string, so only the enum constant keeps this safe.
+  // A well-known category id (see StrategyCategory); the category is an open
+  // string, any plugin may declare its own with `categoryLabel`.
   category: StrategyCategory = StrategyCategory.OBSERVABILITY;
   setupInstructions = SETUP_INSTRUCTIONS;
 
@@ -172,16 +172,15 @@ export class LogStreamHealthStrategy
   });
 
   mergeResult(
-    existing: LogStreamAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<LogStreamResult>,
+    { existing, run: newRun }: { existing: LogStreamAggregatedResult | undefined; run: HealthCheckRunForAggregation<LogStreamResult> },
   ): LogStreamAggregatedResult {
     return {
-      errorCount: mergeCounter(existing?.errorCount, !!newRun.metadata?.error),
+      errorCount: mergeCounter({ existing: existing?.errorCount, increment: !!newRun.metadata?.error }),
     };
   }
 
   protected async connect(
-    { streamId }: LogStreamStrategyConfig,
+    { config: { streamId } }: { config: LogStreamStrategyConfig },
   ): Promise<ConnectedClient<LogStreamHealthClient>> {
     const handle = await loadStreamHandle({ db: this.db, streamId });
     if (!handle) {
@@ -209,7 +208,7 @@ export class LogStreamHealthStrategy
 
     return {
       client,
-      close: () => {
+      close: async () => {
         // Read handle over a shared pool; nothing to release.
       },
     };

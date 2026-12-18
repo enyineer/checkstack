@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { parseCreateArgs, typesForKind } from "./create-args";
+import { FAMILY_IDS } from "../scaffold/families";
+import { CREATE_HELP, parseCreateArgs, typesForKind } from "./create-args";
 
 describe("parseCreateArgs", () => {
   it("parses the fully non-interactive form", () => {
@@ -123,5 +124,56 @@ describe("--with-backend-api", () => {
     expect(() =>
       parseCreateArgs({ argv: ["widget", "--kind", "frontend", "--with-backend-api"] }),
     ).toThrow("--with-backend-api");
+  });
+});
+
+describe("--family", () => {
+  it("selects a plugin family and leaves the kind to it", () => {
+    const args = parseCreateArgs({
+      argv: ["acme", "--family", "notification-channel", "--yes"],
+    });
+    expect(args.family).toBe("notification-channel");
+    expect(args.kind).toBeUndefined();
+    expect(parseCreateArgs({ argv: ["acme"] }).family).toBeUndefined();
+  });
+
+  it("accepts every registered family", () => {
+    for (const id of FAMILY_IDS) {
+      expect(parseCreateArgs({ argv: ["acme", "--family", id] }).family).toBe(id);
+    }
+  });
+
+  it("rejects an unknown family", () => {
+    expect(() => parseCreateArgs({ argv: ["acme", "--family", "lambda"] })).toThrow(
+      "--family",
+    );
+  });
+
+  it("cannot be combined with --kind, --single or --with-backend-api", () => {
+    for (const flags of [
+      ["--kind", "backend"],
+      ["--kind", "full"],
+      ["--single"],
+      ["--with-backend-api"],
+    ]) {
+      expect(() =>
+        parseCreateArgs({
+          argv: ["acme", "--family", "healthcheck-strategy", ...flags],
+        }),
+      ).toThrow("decides the packages itself");
+    }
+  });
+
+  it("rejects a name that cannot become a plugin id with the family prefix", () => {
+    expect(() =>
+      parseCreateArgs({
+        argv: ["a".repeat(60), "--family", "dashboard-widget"],
+      }),
+    ).toThrow("not a valid plugin id");
+  });
+
+  it("is documented in the help text with every family", () => {
+    expect(CREATE_HELP).toContain("--family <id>");
+    for (const id of FAMILY_IDS) expect(CREATE_HELP).toContain(id);
   });
 });

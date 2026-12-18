@@ -11,7 +11,7 @@ import { HealthCheckApi } from "../api";
 import {
   HealthCheckDiagramSlot,
   type HealthCheckDiagramSlotContext,
-} from "../slots";
+} from "@checkstack/healthcheck-common";
 import { AutoChartGrid } from "./AutoChartGrid";
 
 /**

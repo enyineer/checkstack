@@ -82,9 +82,15 @@ status-page packages never learn what `"incident"` means:
 {
   id: "incidents",
   mentionType: INCIDENT_MENTION_TYPE, // from incident-common
+  detailKind: "incident", // the public detail page kind a resolved mention links to
   resolveDetail: async ({ id, config, ctx }) => { /* ... */ },
 }
 ```
+
+The backend echoes each resolved reference with the widget's `detailKind`, so the
+public renderer keeps no table of mention types: it links a reference only when
+the page confirmed it and has a detail page for the declared kind. A widget that
+declares a `mentionType` without a `detailKind` never links.
 
 > [!IMPORTANT]
 > Keep the widget's `mentionType` equal to the `*_MENTION_TYPE` constant its

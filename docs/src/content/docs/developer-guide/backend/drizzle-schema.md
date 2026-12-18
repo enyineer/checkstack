@@ -229,13 +229,16 @@ pays those round-trips once for the whole batch:
 ```typescript
 import { withScopedTransaction } from "@checkstack/backend-api";
 
-const status = await withScopedTransaction(db, async (tx) => {
-  const [parent] = await tx.select().from(parents).where(eq(parents.id, id));
-  const children = await tx
-    .select()
-    .from(kids)
-    .where(eq(kids.parentId, id));
-  return derive(parent, children); // one SET LOCAL, not two
+const status = await withScopedTransaction({
+  db,
+  run: async (tx) => {
+    const [parent] = await tx.select().from(parents).where(eq(parents.id, id));
+    const children = await tx
+      .select()
+      .from(kids)
+      .where(eq(kids.parentId, id));
+    return derive(parent, children); // one SET LOCAL, not two
+  },
 });
 ```
 

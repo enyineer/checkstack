@@ -1,4 +1,4 @@
-import type { AiGuidanceSection } from "@checkstack/ai-backend";
+import type { AiGuidanceSection } from "@checkstack/ai-backend-api";
 import { renderFieldHelpMarkdown } from "@checkstack/automation-common";
 
 /**
@@ -225,8 +225,8 @@ export const AUTOMATION_PROBLEMS_INSTRUCTION =
   "To REACT to problems that any plugin opens, use the problem lifecycle " +
   "triggers: automation.problem_opened, automation.problem_escalated, " +
   "automation.problem_flapping, automation.problem_recovered (it passed again " +
-  "but may still fail before it closes) and automation.problem_closed (it is " +
-  "over; use this for \"resolved\"). They fire for every problem kind, also " +
+  "but may still fail before it closes) and automation.problem_resolved (it is " +
+  "over). They fire for every problem kind, also " +
   "while its notifications are muted. trigger.payload carries problemId, " +
   "kindId, kindLabel, title, summary, severity, state, systemId (null for " +
   "platform problems), environmentId, href, openedAt, closedAt, flapCount, " +

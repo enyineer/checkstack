@@ -1,22 +1,9 @@
+import { resolveNotificationInstructions } from "@checkstack/notification-backend-api";
+import { type ErasedNotificationSendContext, type NotificationPayload, type NotificationStrategyRegistry, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
 import { summarizeAttemptCounts } from "./delivery-attempts";
 import { ORPCError } from "@orpc/server";
 import { and, count, desc, eq, gte, lt, sql } from "drizzle-orm";
-import {
-  type RpcContext,
-  type RealUser,
-  type ConfigService,
-  toJsonSchema,
-  type NotificationStrategyRegistry,
-  type RpcClient,
-  type NotificationPayload,
-  type ErasedNotificationSendContext,
-  type Logger,
-  signOAuthState,
-  implementContract,
-  notFound,
-  type VerificationService,
-  type RegisteredNotificationStrategy,
-} from "@checkstack/backend-api";
+import { type RpcContext, type RealUser, type ConfigService, toJsonSchema, type RpcClient, type Logger, signOAuthState, implementContract, notFound, type VerificationService } from "@checkstack/backend-api";
 import {
   CHAT_LINK_PURPOSE,
   CHAT_LINK_TTL_MS,
@@ -75,12 +62,14 @@ import {
   createStrategyService,
   type StrategyService,
 } from "./strategy-service";
+import { readPrincipalOf } from "./resource-access";
 import {
-  readPrincipalOf,
+  filterReadableByResolver,
   principalKey,
+  type NotificationAudienceSink,
   type NotificationReadPrincipal,
   type NotificationResourceAccessResolver,
-} from "./resource-access";
+} from "@checkstack/notification-backend-api";
 
 /** The resource keys (of one target) a single principal may read. */
 async function readableResourceKeysFor({
@@ -96,7 +85,8 @@ async function readableResourceKeysFor({
 }): Promise<Set<string>> {
   if (resourceKeys.length === 0) return new Set();
   try {
-    const result = await resolver.filterReadable({
+    const result = await filterReadableByResolver({
+      resolver,
       targetTypeId,
       principals: [principal],
       resourceKeys,
@@ -109,6 +99,7 @@ async function readableResourceKeysFor({
 }
 import { resolveStrategyUserConfig } from "./resolve-user-config";
 import { resolveContact } from "./resolve-contact";
+import { publicBaseUrl } from "./public-base-url";
 import { buildTestNotification, testStrategyDraft } from "./strategy-test";
 import { createIdentityHandlers } from "./identity-router";
 import type { IdentityService } from "./identity-service";
@@ -142,6 +133,7 @@ import {
   type AudienceDispatchClaims,
 } from "./audience-dispatch";
 import { extractErrorMessage } from "@checkstack/common";
+import { createNotifyUsers } from "./notify-users";
 import { z } from "zod";
 
 // Every strategy / layout config schema is an object; the contract returns the
@@ -170,7 +162,10 @@ async function assertTargetOwnedBy(opts: {
     .where(eq(schema.notificationTargets.targetTypeId, opts.targetTypeId))
     .limit(1);
   if (!target) {
-    throw notFound("Notification target", { message: `Notification target ${opts.targetTypeId} is not registered` });
+    throw notFound({
+      what: "Notification target",
+      message: `Notification target ${opts.targetTypeId} is not registered`,
+    });
   }
   if (target.ownerPlugin !== opts.callerPluginId) {
     throw new ORPCError("FORBIDDEN", {
@@ -206,11 +201,19 @@ export interface NotificationRouterDeps {
     | import("./delivery-attempts").DispatchAttemptHookSink
     | undefined;
   /**
+   * Late-bound like {@link getDispatchHookSink}: announces a saved channel
+   * config to every pod (broadcast hook), so each one tells the channel to
+   * drop what it cached from the old config.
+   */
+  getConfigChangedSink?: () =>
+    | ((args: { strategyQualifiedId: string }) => Promise<void>)
+    | undefined;
+  /**
    * External-audience sinks (e.g. status-page email subscribers). Read lazily so
    * a plugin can contribute a sink after this router is built. Invoked ONCE per
    * `notifyFollowers`, fire-and-forget, alongside the auth-user fan-out.
    */
-  getAudienceSinks?: () => import("./audience").NotificationAudienceSink[];
+  getAudienceSinks?: () => NotificationAudienceSink[];
   /**
    * Read-access resolver for a notification target type, contributed by the
    * target's owning plugin (see `notificationResourceAccessExtensionPoint`).
@@ -274,6 +277,9 @@ export const createNotificationRouter = ({
   getDispatchHookSink = () => {
     return;
   },
+  getConfigChangedSink = () => {
+    return;
+  },
   getAudienceSinks = () => [],
   getResourceAccessResolver = () => {
     return;
@@ -309,7 +315,7 @@ export const createNotificationRouter = ({
       const contacts = await identity?.contactsFor({ strategy, userIds: [userId] });
       return contacts?.get(userId);
     }
-    return resolveContact({ strategy, userEmail, userPreference });
+    return resolveContact({ strategy, userId, userEmail, userPreference });
   };
 
   const logAccessResolverError = (error: unknown) => {
@@ -414,6 +420,29 @@ export const createNotificationRouter = ({
     }
     return byStrategyId;
   };
+
+  const notifyUsers = createNotifyUsers({
+    database,
+    logger,
+    strategyRegistry,
+    delivery,
+    preloadStrategyConfigs,
+    userExists: async ({ userId }) =>
+      (await rpcApi.forPlugin(AuthApi).getUserById({ userId })) != null,
+    onInApp: async ({ userId, notificationId, title, body, importance }) => {
+      await cache.invalidateForUser(userId);
+      void signalService.sendToUser({
+        signal: NOTIFICATION_RECEIVED,
+        userId,
+        payload: {
+          id: notificationId,
+          title,
+          body,
+          importance,
+        },
+      });
+    },
+  });
 
   /**
    * Fan a `notifyFollowers` out to the registered EXTERNAL-audience sinks
@@ -704,8 +733,12 @@ export const createNotificationRouter = ({
       await cache.invalidateForUser(userId);
 
       // Send signal to update NotificationBell in realtime
-      void signalService.sendToUser(NOTIFICATION_READ, userId, {
-        notificationId: input.id,
+      void signalService.sendToUser({
+        signal: NOTIFICATION_READ,
+        userId,
+        payload: {
+          notificationId: input.id,
+        },
       });
     }),
 
@@ -722,7 +755,11 @@ export const createNotificationRouter = ({
         const userId = (context.user as RealUser).id;
         await deleteNotificationThread(database, userId, input.threadKey);
         await cache.invalidateForUser(userId);
-        void signalService.sendToUser(NOTIFICATION_READ, userId, {});
+        void signalService.sendToUser({
+          signal: NOTIFICATION_READ,
+          userId,
+          payload: {},
+        });
       },
     ),
 
@@ -764,7 +801,8 @@ export const createNotificationRouter = ({
             resourceKey: input.resourceKey,
           }));
         if (!readable) {
-          throw notFound("Resource", {
+          throw notFound({
+            what: "Resource",
             message: `Resource ${input.targetTypeId}/${input.resourceKey} does not exist`,
           });
         }
@@ -1198,7 +1236,10 @@ export const createNotificationRouter = ({
         await persistAlertType({ db: database, record: input });
       } catch (error) {
         if (error instanceof AlertTypeTargetNotRegisteredError) {
-          throw notFound("Notification target", { message: error.message });
+          throw notFound({
+            what: "Notification target",
+            message: error.message,
+          });
         }
         throw error;
       }
@@ -1215,7 +1256,10 @@ export const createNotificationRouter = ({
           .where(eq(schema.alertTypes.alertTypeId, input.alertTypeId))
           .limit(1);
         if (!alertType) {
-          throw notFound("Alert type", { message: `Alert type ${input.alertTypeId} is not registered` });
+          throw notFound({
+            what: "Alert type",
+            message: `Alert type ${input.alertTypeId} is not registered`,
+          });
         }
         // SERVICE callers may dispatch only their own plugin's alert types.
         // USER / APPLICATION callers (an automation's service account) are
@@ -1248,7 +1292,7 @@ export const createNotificationRouter = ({
           // succeeded. Only a keyed dispatch throws.
           if (failedSinks.length > 0 && input.idempotencyKey !== undefined) {
             throw new AudienceSinkDeliveryError({
-              failedResourceTypes: failedSinks,
+              failedSinkIds: failedSinks,
               idempotencyKey: input.idempotencyKey,
             });
           }
@@ -1331,16 +1375,16 @@ export const createNotificationRouter = ({
         );
 
         for (const notification of inserted) {
-          void signalService.sendToUser(
-            NOTIFICATION_RECEIVED,
-            notification.userId,
-            {
+          void signalService.sendToUser({
+            signal: NOTIFICATION_RECEIVED,
+            userId: notification.userId,
+            payload: {
               id: notification.id,
               title,
               body,
               importance: importance ?? "info",
             },
-          );
+          });
         }
         // Map userId -> notificationId so each external-delivery
         // attempt links back to the recipient's own notification row
@@ -1423,6 +1467,13 @@ export const createNotificationRouter = ({
         }
         return finishAudienceSinks(delivered.length);
       },
+    ),
+
+    notifyUsers: os.notifyUsers.handler(async ({ input }) =>
+      notifyUsers({
+        ...input,
+        acknowledge: input.acknowledge,
+      }),
     ),
 
     // Send transactional notification via ALL enabled strategies
@@ -1692,14 +1743,11 @@ export const createNotificationRouter = ({
             description: resolveOptionalText(strategy.description),
             icon: strategy.icon,
             ownerPluginId: strategy.ownerPluginId,
-            contactResolution: strategy.contactResolution as {
-              type:
-                | "auth-email"
-                | "auth-provider"
-                | "user-config"
-                | "oauth-link";
-              provider?: string;
-              field?: string;
+            contactResolution: {
+              type: strategy.contactResolution.type,
+              ...(strategy.contactResolution.type === "user-config"
+                ? { field: strategy.contactResolution.field }
+                : {}),
             },
             requiresUserConfig,
             requiresOAuthLink,
@@ -1709,7 +1757,10 @@ export const createNotificationRouter = ({
             enabled: meta.enabled,
             config: toConfigRecord(config),
             layoutConfig: toConfigRecord(layoutConfig),
-            adminInstructions: strategy.adminInstructions,
+            adminInstructions: resolveNotificationInstructions({
+              instructions: strategy.adminInstructions,
+              publicBaseUrl: publicBaseUrl({ env: process.env }),
+            }),
           };
         })
       );
@@ -1721,9 +1772,9 @@ export const createNotificationRouter = ({
       async ({ input }) => {
         const { strategyId, enabled, config, layoutConfig } = input;
 
-        const strategy = strategyRegistry.getStrategy(strategyId);
+        const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyId });
         if (!strategy) {
-          throw notFound("Strategy", { id: strategyId });
+          throw notFound({ what: "Strategy", id: strategyId });
         }
 
         // Update meta-config (enabled state)
@@ -1732,6 +1783,7 @@ export const createNotificationRouter = ({
         // Update config if provided
         if (config !== undefined) {
           await strategyService.setStrategyConfig({ strategy, config });
+          await getConfigChangedSink()?.({ strategyQualifiedId: strategyId });
           // Probe the sign-in server of a personal channel on save (never on
           // a timer): the admin card shows whether its OAuth server is on.
           await identity
@@ -1785,9 +1837,10 @@ export const createNotificationRouter = ({
           if (contacts?.has(userId)) identityReady.add(strategy.qualifiedId);
         }
 
-        const result = enabledStrategies
+        const result = await Promise.all(
+          enabledStrategies
           .filter((s) => s.enabled)
-          .map(({ strategy }) => {
+          .map(async ({ strategy }) => {
             const pref = prefsMap.get(strategy.qualifiedId);
 
             // Determine if channel is configured (ready to send)
@@ -1795,10 +1848,22 @@ export const createNotificationRouter = ({
             const resType = strategy.contactResolution.type;
 
             switch (resType) {
-              case "auth-email":
-              case "auth-provider": {
-                // These just need user's email - always configured
+              case "auth-email": {
+                // Just needs the user's email - always configured
                 isConfigured = true;
+                break;
+              }
+              case "custom": {
+                // The channel decides: configured when it can reach this person.
+                isConfigured =
+                  (await contactOf({
+                    userId,
+                    strategy,
+                    userEmail: (context.user as RealUser).email,
+                    userPreference: pref
+                      ? { externalId: pref.externalId, userConfig: pref.userConfig }
+                      : undefined,
+                  })) !== undefined;
                 break;
               }
               case "oauth-link": {
@@ -1844,9 +1909,13 @@ export const createNotificationRouter = ({
               linkedAt: pref?.linkedAt ? new Date(pref.linkedAt) : undefined,
               userConfigSchema,
               userConfig: pref?.userConfig,
-              userInstructions: strategy.userInstructions,
+              userInstructions: resolveNotificationInstructions({
+                instructions: strategy.userInstructions,
+                publicBaseUrl: publicBaseUrl({ env: process.env }),
+              }),
             };
-          });
+          }),
+        );
 
         return result;
       }
@@ -1857,9 +1926,9 @@ export const createNotificationRouter = ({
         const userId = (context.user as RealUser).id;
         const { strategyId, enabled, userConfig } = input;
 
-        const strategy = strategyRegistry.getStrategy(strategyId);
+        const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyId });
         if (!strategy) {
-          throw notFound("Strategy", { id: strategyId });
+          throw notFound({ what: "Strategy", id: strategyId });
         }
 
         await strategyService.setUserPreference(userId, strategyId, {
@@ -1874,9 +1943,9 @@ export const createNotificationRouter = ({
         const userId = (context.user as RealUser).id;
         const { strategyId, returnUrl } = input;
 
-        const strategy = strategyRegistry.getStrategy(strategyId);
+        const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyId });
         if (!strategy) {
-          throw notFound("Strategy", { id: strategyId });
+          throw notFound({ what: "Strategy", id: strategyId });
         }
 
         if (!strategy.oauth) {
@@ -1908,10 +1977,11 @@ export const createNotificationRouter = ({
           defaultReturnUrl,
         });
 
-        // Call OAuth config functions with strategy config
-        const clientId = strategy.oauth.clientId(strategyConfig);
-        const authorizationUrl =
-          strategy.oauth.authorizationUrl(strategyConfig);
+        // Ask the channel for its credentials and endpoints (may be async).
+        const { clientId } = await strategy.oauth.client({ config: strategyConfig });
+        const { authorizationUrl } = await strategy.oauth.endpoints({
+          config: strategyConfig,
+        });
 
         // Build authorization URL
         const url = new URL(authorizationUrl);
@@ -1930,9 +2000,9 @@ export const createNotificationRouter = ({
         const userId = (context.user as RealUser).id;
         const { strategyId } = input;
 
-        const strategy = strategyRegistry.getStrategy(strategyId);
+        const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyId });
         if (!strategy) {
-          throw notFound("Strategy", { id: strategyId });
+          throw notFound({ what: "Strategy", id: strategyId });
         }
 
         // Clear OAuth tokens
@@ -1964,7 +2034,7 @@ export const createNotificationRouter = ({
           });
         }
         for (const channel of channels ?? []) {
-          if (!strategyRegistry.getStrategy(channel.strategyId)) {
+          if (!strategyRegistry.getStrategy({ qualifiedId: channel.strategyId })) {
             throw new ORPCError("BAD_REQUEST", {
               message: `Unknown delivery channel ${channel.strategyId}. Find ids with notification.getUserDeliveryChannels.`,
             });
@@ -2013,7 +2083,7 @@ export const createNotificationRouter = ({
       return identities.map((identity) => ({
         strategyId: identity.strategyQualifiedId,
         channelName: resolveOptionalText(
-          strategyRegistry.getStrategy(identity.strategyQualifiedId)?.label,
+          strategyRegistry.getStrategy({ qualifiedId: identity.strategyQualifiedId })?.label,
           ) ?? identity.strategyQualifiedId,
         externalUserId: identity.externalUserId,
         displayName: identity.displayName,
@@ -2059,7 +2129,7 @@ export const createNotificationRouter = ({
           strategyId: link.strategyId,
           channelName:
             resolveOptionalText(
-              strategyRegistry.getStrategy(link.strategyId)?.label,
+              strategyRegistry.getStrategy({ qualifiedId: link.strategyId })?.label,
             ) ?? link.strategyId,
           externalUserId: link.externalUserId,
           displayName: link.displayName ?? null,
@@ -2099,7 +2169,7 @@ export const createNotificationRouter = ({
           status: "claimed",
           channelName:
             resolveOptionalText(
-              strategyRegistry.getStrategy(link.strategyId)?.label,
+              strategyRegistry.getStrategy({ qualifiedId: link.strategyId })?.label,
             ) ?? link.strategyId,
         };
       },
@@ -2163,8 +2233,8 @@ export const createNotificationRouter = ({
       async ({ input, context }) => {
         const userId = (context.user as RealUser).id;
         const { strategyId, config } = input;
-        const strategy = strategyRegistry.getStrategy(strategyId);
-        if (!strategy) throw notFound("Strategy", { id: strategyId });
+        const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyId });
+        if (!strategy) throw notFound({ what: "Strategy", id: strategyId });
 
         const authClient = rpcApi.forPlugin(AuthApi);
         const user = await authClient.getUserById({ userId });
@@ -2206,7 +2276,7 @@ export const createNotificationRouter = ({
         const userId = (context.user as RealUser).id;
         const { strategyId } = input;
 
-        const strategy = strategyRegistry.getStrategy(strategyId);
+        const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyId });
         if (!strategy) {
           return { success: false, error: `Strategy not found: ${strategyId}` };
         }

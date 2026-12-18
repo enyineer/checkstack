@@ -96,7 +96,7 @@ import { readStreamActivity, sumSeverityBands } from "../storage";
 import { createImportantEventRecorder } from "../events/recorder";
 import { createDrainEngine } from "../drain/engine";
 import { createLogstreamService, type LogstreamService } from "../api/service";
-import { createPushTokenLookup } from "@checkstack/telemetry-backend";
+import { createPushTokenLookup } from "@checkstack/telemetry-backend-api";
 import { createIngestTokenCache } from "../api/token-cache";
 import { createIngestAuthenticator } from "./auth";
 import { LOGSTREAM_PUSH_SOURCE_TYPE_ID } from "./push/source-type";
@@ -649,14 +649,14 @@ function createInMemoryCacheManager(): CacheManager {
     return entry.value;
   };
   const provider: CacheProvider = {
-    get: async <T>(key: string) => live(key) as T | undefined,
-    set: async (key, value, ttlMs) => {
+    get: async <T>({ key }: { key: string }) => live(key) as T | undefined,
+    set: async ({ key, value, ttlMs }) => {
       store.set(key, { value, expiresAt: ttlMs ? Date.now() + ttlMs : 0 });
     },
-    delete: async (key) => {
+    delete: async ({ key }) => {
       store.delete(key);
     },
-    deleteByPrefix: async (prefix) => {
+    deleteByPrefix: async ({ prefix }) => {
       let removed = 0;
       for (const key of store.keys()) {
         if (key.startsWith(prefix)) {
@@ -666,7 +666,7 @@ function createInMemoryCacheManager(): CacheManager {
       }
       return removed;
     },
-    has: async (key) => live(key) !== undefined,
+    has: async ({ key }) => live(key) !== undefined,
   };
   return { getProvider: () => provider } as unknown as CacheManager;
 }

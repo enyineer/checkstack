@@ -64,18 +64,19 @@ const data = await response.json();
 
 > **Important:** Almost all backend-to-backend communication should use `rpcClient`. The `fetch` service is provided for edge cases and external integrations.
 
-### 3. `contractRegistry` - Live plugin contract map
+### 3. `hostServices.contractRegistry` - Live plugin contract map
 
-**Use for:** platform plugins that derive behaviour from every plugin's contract (for example `ai-backend` projecting procedures into AI tools) without importing any plugin's `*-common` package.
+**Use for:** platform plugins that derive behaviour from every plugin's contract (for example `ai-backend` projecting procedures into AI tools) without importing any plugin's `*-common` package. It is a [host service](#host-services), not part of `coreServices`.
 
 ```typescript
-import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
+import { createBackendPlugin } from "@checkstack/backend-api";
+import { hostServices } from "@checkstack/backend-api/host";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     env.registerInit({
-      deps: { contractRegistry: coreServices.contractRegistry },
+      deps: { contractRegistry: hostServices.contractRegistry },
       init: async ({ contractRegistry }) => {
         const sync = () => {
           for (const [pluginId, contract] of contractRegistry.getContracts()) {
@@ -95,7 +96,7 @@ export default createBackendPlugin({
 
 ## Core services reference
 
-Every key of `coreServices` is a dependency a backend plugin can request in `registerInit({ deps })`. The keys below are the complete set; the earlier sections cover the communication services in depth.
+Every key of `coreServices` is a dependency ANY backend plugin can request in `registerInit({ deps })`. The keys below are the complete set; the earlier sections cover the communication services in depth. Services that let their holder act beyond one plugin's own data live in [`hostServices`](#host-services) instead. A plugin registers a resolver for a team-scopable resource with `env.registerResource`, and a readiness probe with `env.registerReadinessCheck`; neither needs a service.
 
 | Key | Type | Use it for |
 |-----|------|------------|
@@ -105,21 +106,48 @@ Every key of `coreServices` is a dependency a backend plugin can request in `reg
 | `auth` | `AuthService` | Authenticate a request, check access rules and object access, list accessible object ids. |
 | `rpc` | `RpcService` | Register the plugin's router against its contract (`rpc.registerRouter`). |
 | `rpcClient` | `RpcClient` | Typed backend-to-backend calls as the trusted service. |
-| `rpcClientAs` | `(applicationId) => Promise<RpcClient>` | Typed calls as a specific application (service account), subject to full access-rule and team-scope enforcement. Used by automation `runAs`. |
+| `capabilities` | `CapabilityRegistryService` | Read-only list of every capability the loaded plugins registered (`getAll()`). |
 | `config` | `ConfigService` | Versioned, optionally secret plugin configuration (see [Config service](/checkstack/developer-guide/backend/config-service/)). |
-| `eventBus` | `EventBus` | Emit and subscribe to hooks across pods (see [Hooks and events](/checkstack/developer-guide/backend/plugins/#hooks-and-events)). |
+| `eventBus` | `EventBus` | Emit and subscribe to hooks across pods, bound to your plugin: `subscribe({ hook, listener, options? })`, `emit({ hook, payload, meta? })`, `emitLocal(...)`. Subscriptions are removed when the plugin is uninstalled (see [Hooks and events](/checkstack/developer-guide/backend/plugins/#hooks-and-events)). |
 | `signalService` | `SignalService` | Push realtime signals to connected browsers (see [Signals](/checkstack/developer-guide/backend/signals/)). |
-| `wsRegistry` | `WebSocketRouteRegistry` | Register a WebSocket route; the connection lives on the pod that accepted it. |
 | `queueManager` | `QueueManager` | Create queues (see [Queue system](/checkstack/developer-guide/backend/queue-system/)). Queue backends register on `queueBackendExtensionPoint`. |
 | `cacheManager` | `CacheManager` | The shared platform cache (see [Cache system](/checkstack/developer-guide/backend/cache-system/)). Cache backends register on `cacheBackendExtensionPoint`. |
-| `healthCheckRegistry`, `collectorRegistry` | read-only registries | Look up registered health-check strategies and collectors. Contribute through `healthCheckStrategyExtensionPoint` and `healthCheckCollectorExtensionPoint`. |
-| `resourceResolverRegistry` | `ResourceResolverRegistry` | Register a name/search resolver for each team-scopable resource type so Teams can render grants. |
-| `contractRegistry` | `ContractRegistry` | Live map of every plugin contract. |
-| `pluginInstallerRegistry`, `pluginArtifactStore` | installer registry, artifact store | Runtime plugin installation: per-source installers and the shared tarball store. |
-| `readinessRegistry` | `ReadinessRegistry` | Report readiness checks for the pod's `/ready` endpoint. |
+| `secrets`, `settings`, `verification`, `gitopsLock`, `platformInfo` | see their pages | Secret resolution, typed settings, verification codes, the GitOps lock and read-only platform facts. |
 | `advisoryLock` | `AdvisoryLockService` | Postgres session-level advisory locks with connection affinity. |
 | `rateLimiter` | `RateLimiterService` | Fixed-window rate limits shared by every pod: `take({ key, max, windowMs })` is one atomic Postgres upsert, so N concurrent callers on N pods get exactly `max` allowances. Keys are namespaced per plugin; windows up to one hour. Fails closed. See [Rate limiter](#rate-limiter). |
 | `instanceRuntime` | `InstanceRuntime` | The instance namespace; prefix any state on shared infrastructure with it (see [Parallel instances](/checkstack/developer-guide/architecture/parallel-instances/)). |
+
+## Host services
+
+`hostServices` (from `@checkstack/backend-api/host`) is the privileged half of the platform's services. Each member lets its holder act across plugins: read every contract, impersonate a user or an application, install plugin code, read the loaded access rules, or run the WebSocket server. They are NOT in `coreServices`, so an ordinary plugin never sees them in autocomplete, and the host refuses to resolve them for a runtime-installed plugin.
+
+| Key | Use it for |
+|-----|------------|
+| `contractRegistry` | The live map of every plugin contract (AI tool projection, API docs). |
+| `resourceResolverRegistry` | The registry behind `env.registerResource(...).provide({ resolver })`; the auth plugin and navigation read names and run searches through it. |
+| `pluginIntrospection` | Every loaded access rule, the anonymous-usable rule ids and the team-scopable resource kinds (the auth plugin, problem-gate validation). |
+| `rpcClientAs({ applicationId })`, `rpcClientAsUser({ userId })` | Typed calls as a specific application, or as a user that trusted infrastructure has already verified. Both run through the full access-rule and team-scope enforcement; whoever can name an id through them acts as that principal. |
+| `pluginInstallerRegistry`, `pluginArtifactStore` | Runtime plugin installation: per-source installers and the shared tarball store. |
+| `wsRegistry` | Register a WebSocket route; the connection lives on the pod that accepted it. |
+| `readinessRegistry` | The host's `/ready` registry. A plugin contributes through `env.registerReadinessCheck` instead. |
+| `eventBus` | The unbound host event bus (`subscribe` names the owning `pluginId`) behind every plugin's `coreServices.eventBus`. A plugin never needs it. |
+
+```ts
+import { hostServices } from "@checkstack/backend-api/host";
+
+env.registerInit({
+  deps: { rpcClientAsUser: hostServices.rpcClientAsUser },
+  init: async ({ rpcClientAsUser }) => {
+    // A chat-platform click was signed by the provider and mapped to a linked user:
+    const asUser = await rpcClientAsUser({ userId: "user-123" });
+  },
+});
+```
+
+> [!WARNING]
+> A domain plugin must not import `@checkstack/backend-api/host`. The guard `scripts/backend-api-surface.test.ts` fails the build when a domain package or a `plugins/*` package does. If a normal plugin needs one of these abilities, the platform plugin that owns the capability offers a narrow service or extension point instead (for example, the platform reacts to the plugin's event and performs the privileged call itself).
+
+The same entry point carries the host wiring that has no business in a plugin: instance runtime and advisory-lock construction, the scoped-database metrics, the settings plumbing, the outbound proxy and trust providers, encryption at rest and the plugin installer types. Script execution (`defaultEsmScriptRunner`, `defaultShellScriptRunner`, the sandbox policy) is a separate entry point, `@checkstack/backend-api/sandbox`.
 
 ## Complete Example: LDAP → Auth Backend
 

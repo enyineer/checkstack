@@ -27,5 +27,8 @@ export * from "./explain-access";
 export * from "./tour";
 export * from "./hooks";
 export * from "./account-linking";
+export * from "./client-flow";
+export * from "./strategy-kind";
 
 export { authStrategyRegistry } from "./config-registry";
+export * from "./slots";

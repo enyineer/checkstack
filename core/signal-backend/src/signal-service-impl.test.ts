@@ -32,9 +32,11 @@ describe("SignalServiceImpl", () => {
     emittedEvents = [];
 
     mockEventBus = {
-      emit: mock(async (hook, payload) => {
-        emittedEvents.push({ hook, payload });
-      }),
+      emit: mock(
+        async ({ hook, payload }: { hook: unknown; payload: unknown }) => {
+          emittedEvents.push({ hook, payload });
+        },
+      ),
       subscribe: mock(async () => {}),
       shutdown: mock(async () => {}),
     } as unknown as EventBus;
@@ -54,7 +56,7 @@ describe("SignalServiceImpl", () => {
     it("should emit broadcast signal to EventBus", async () => {
       const payload = { message: "Hello, World!" };
 
-      await signalService.broadcast(TEST_BROADCAST_SIGNAL, payload);
+      await signalService.broadcast({ signal: TEST_BROADCAST_SIGNAL, payload });
 
       expect(emittedEvents).toHaveLength(1);
       expect(emittedEvents[0].hook).toBe(SIGNAL_BROADCAST_HOOK);
@@ -72,8 +74,11 @@ describe("SignalServiceImpl", () => {
     });
 
     it("should log debug message when broadcasting", async () => {
-      await signalService.broadcast(TEST_BROADCAST_SIGNAL, {
-        message: "Test",
+      await signalService.broadcast({
+        signal: TEST_BROADCAST_SIGNAL,
+        payload: {
+          message: "Test",
+        },
       });
 
       expect(mockLogger.debug).toHaveBeenCalled();
@@ -81,8 +86,11 @@ describe("SignalServiceImpl", () => {
 
     it("should include ISO timestamp in signal message", async () => {
       const beforeTime = new Date().toISOString();
-      await signalService.broadcast(TEST_BROADCAST_SIGNAL, {
-        message: "Test",
+      await signalService.broadcast({
+        signal: TEST_BROADCAST_SIGNAL,
+        payload: {
+          message: "Test",
+        },
       });
       const afterTime = new Date().toISOString();
 
@@ -97,7 +105,11 @@ describe("SignalServiceImpl", () => {
       const userId = "user-123";
       const payload = { notification: "New message", count: 5 };
 
-      await signalService.sendToUser(TEST_USER_SIGNAL, userId, payload);
+      await signalService.sendToUser({
+        signal: TEST_USER_SIGNAL,
+        userId,
+        payload,
+      });
 
       expect(emittedEvents).toHaveLength(1);
       expect(emittedEvents[0].hook).toBe(SIGNAL_USER_HOOK);
@@ -117,9 +129,13 @@ describe("SignalServiceImpl", () => {
     });
 
     it("should log debug message with user and signal info", async () => {
-      await signalService.sendToUser(TEST_USER_SIGNAL, "user-456", {
-        notification: "Alert",
-        count: 1,
+      await signalService.sendToUser({
+        signal: TEST_USER_SIGNAL,
+        userId: "user-456",
+        payload: {
+          notification: "Alert",
+          count: 1,
+        },
       });
 
       expect(mockLogger.debug).toHaveBeenCalled();
@@ -131,7 +147,11 @@ describe("SignalServiceImpl", () => {
       const userIds = ["user-1", "user-2", "user-3"];
       const payload = { notification: "Broadcast to users", count: 10 };
 
-      await signalService.sendToUsers(TEST_USER_SIGNAL, userIds, payload);
+      await signalService.sendToUsers({
+        signal: TEST_USER_SIGNAL,
+        userIds,
+        payload,
+      });
 
       // Should emit one event per user
       expect(emittedEvents).toHaveLength(3);
@@ -144,18 +164,26 @@ describe("SignalServiceImpl", () => {
     });
 
     it("should handle empty user array", async () => {
-      await signalService.sendToUsers(TEST_USER_SIGNAL, [], {
-        notification: "Empty",
-        count: 0,
+      await signalService.sendToUsers({
+        signal: TEST_USER_SIGNAL,
+        userIds: [],
+        payload: {
+          notification: "Empty",
+          count: 0,
+        },
       });
 
       expect(emittedEvents).toHaveLength(0);
     });
 
     it("should handle single user in array", async () => {
-      await signalService.sendToUsers(TEST_USER_SIGNAL, ["single-user"], {
-        notification: "Single",
-        count: 1,
+      await signalService.sendToUsers({
+        signal: TEST_USER_SIGNAL,
+        userIds: ["single-user"],
+        payload: {
+          notification: "Single",
+          count: 1,
+        },
       });
 
       expect(emittedEvents).toHaveLength(1);
@@ -192,16 +220,23 @@ describe("resilience: a signal failure never fails the caller's committed write"
 
   it("broadcast resolves (does not throw) when the event bus emit fails, and logs a warning", async () => {
     await expect(
-      throwingService.broadcast(TEST_BROADCAST_SIGNAL, { message: "hi" }),
+      throwingService.broadcast({
+        signal: TEST_BROADCAST_SIGNAL,
+        payload: { message: "hi" },
+      }),
     ).resolves.toBeUndefined();
     expect(warnCalls).toBe(1);
   });
 
   it("sendToUser resolves when the event bus emit fails", async () => {
     await expect(
-      throwingService.sendToUser(TEST_USER_SIGNAL, "u1", {
-        notification: "n",
-        count: 1,
+      throwingService.sendToUser({
+        signal: TEST_USER_SIGNAL,
+        userId: "u1",
+        payload: {
+          notification: "n",
+          count: 1,
+        },
       }),
     ).resolves.toBeUndefined();
     expect(warnCalls).toBe(1);
@@ -209,9 +244,13 @@ describe("resilience: a signal failure never fails the caller's committed write"
 
   it("sendToUsers resolves when every per-user emit fails", async () => {
     await expect(
-      throwingService.sendToUsers(TEST_USER_SIGNAL, ["u1", "u2"], {
-        notification: "n",
-        count: 1,
+      throwingService.sendToUsers({
+        signal: TEST_USER_SIGNAL,
+        userIds: ["u1", "u2"],
+        payload: {
+          notification: "n",
+          count: 1,
+        },
       }),
     ).resolves.toBeUndefined();
     expect(warnCalls).toBe(2);
@@ -224,13 +263,13 @@ describe("resilience: a signal failure never fails the caller's committed write"
       }),
     });
     await expect(
-      throwingService.sendToAuthorizedUsers(
-        TEST_USER_SIGNAL,
-        ["u1"],
-        { notification: "n", count: 1 },
-        testPluginMetadata,
-        { qualifiedId: "test.thing.read" },
-      ),
+      throwingService.sendToAuthorizedUsers({
+        signal: TEST_USER_SIGNAL,
+        userIds: ["u1"],
+        payload: { notification: "n", count: 1 },
+        pluginMetadata: testPluginMetadata,
+        accessRule: { qualifiedId: "test.thing.read" },
+      }),
     ).resolves.toBeUndefined();
     expect(warnCalls).toBe(1);
   });
@@ -238,8 +277,8 @@ describe("resilience: a signal failure never fails the caller's committed write"
 
 describe("Signal Hooks", () => {
   it("should have correct hook IDs", () => {
-    expect(SIGNAL_BROADCAST_HOOK.id).toBe("signal.internal.broadcast");
-    expect(SIGNAL_USER_HOOK.id).toBe("signal.internal.user");
+    expect(SIGNAL_BROADCAST_HOOK.id).toBe("signal.broadcast.requested");
+    expect(SIGNAL_USER_HOOK.id).toBe("signal.user-signal.requested");
   });
 
   it("should have consistent hook structure", () => {

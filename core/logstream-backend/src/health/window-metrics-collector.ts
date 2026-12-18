@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
 /**
  * `window-metrics` collector: the primary way to assert on a log stream. It
@@ -11,9 +12,8 @@ import { defineCollectorResult } from "@checkstack/common";
  */
 
 import { field } from "@checkstack/common";
+import { Versioned } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
@@ -24,7 +24,7 @@ import {
   type CollectorStrategy,
   type CollectorRunContext,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultSchema,
@@ -36,7 +36,6 @@ import {
   type LogStreamHealthClient,
 } from "./strategy";
 import { buildWindowMetrics, type WindowMetricsResult } from "./window";
-
 
 export const WINDOW_METRICS_COLLECTOR_ID = "window-metrics";
 
@@ -335,22 +334,19 @@ export class WindowMetricsCollector
   }
 
   mergeResult(
-    existing: WindowMetricsAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<WindowMetricsResultShape>,
+    { existing, run: newRun }: { existing: WindowMetricsAggregatedResult | undefined; run: HealthCheckRunForAggregation<WindowMetricsResultShape> },
   ): WindowMetricsAggregatedResult {
     const m = newRun.metadata;
     return {
-      avgTotalCount: mergeAverage(existing?.avgTotalCount, m?.totalCount),
-      avgErrorCount: mergeAverage(existing?.avgErrorCount, m?.errorCount),
-      avgFatalCount: mergeAverage(existing?.avgFatalCount, m?.fatalCount),
-      avgWarnCount: mergeAverage(existing?.avgWarnCount, m?.warnCount),
+      avgTotalCount: mergeAverage({ existing: existing?.avgTotalCount, value: m?.totalCount }),
+      avgErrorCount: mergeAverage({ existing: existing?.avgErrorCount, value: m?.errorCount }),
+      avgFatalCount: mergeAverage({ existing: existing?.avgFatalCount, value: m?.fatalCount }),
+      avgWarnCount: mergeAverage({ existing: existing?.avgWarnCount, value: m?.warnCount }),
       avgErrorRatePerMinute: mergeAverage(
-        existing?.avgErrorRatePerMinute,
-        m?.errorRatePerMinute,
+        { existing: existing?.avgErrorRatePerMinute, value: m?.errorRatePerMinute },
       ),
       secondsSinceLastLog: mergeMinMax(
-        existing?.secondsSinceLastLog,
-        m?.secondsSinceLastLog,
+        { existing: existing?.secondsSinceLastLog, value: m?.secondsSinceLastLog },
       ),
     };
   }

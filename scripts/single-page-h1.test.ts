@@ -25,7 +25,10 @@ const OWN_TITLE_LAYOUTS: Record<string, string> = {
   "core/dashboards-frontend/src/components/DashboardWallView.tsx": "wall view, no shell",
   "core/triage-frontend/src/components/WallView.tsx": "wall view, no shell",
   "core/status-page-frontend/src/pages/PublicStatusPage.tsx": "public status page",
-  "core/status-page-frontend/src/pages/PublicEventDetailPage.tsx": "public event page",
+  "core/incident-frontend/src/status-page/IncidentDetailView.tsx":
+    "public incident detail page (contributed to the status page, no shell)",
+  "core/maintenance-frontend/src/status-page/MaintenanceDetailView.tsx":
+    "public maintenance detail page (contributed to the status page, no shell)",
 };
 
 function listTsx(dir: string, out: string[] = []): string[] {

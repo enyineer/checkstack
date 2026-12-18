@@ -11,9 +11,8 @@ import {
 } from "./sign-in-methods.logic";
 
 describe("planConnect", () => {
-  it("uses linkSocial for OAuth (and strategies with no client flow)", () => {
+  it("uses linkSocial for OAuth", () => {
     expect(planConnect({ clientFlow: { type: "oauth" }, supportsConnect: true })).toEqual({ kind: "oauth" });
-    expect(planConnect({ clientFlow: undefined, supportsConnect: true })).toEqual({ kind: "oauth" });
   });
 
   it("carries a link intent for redirect and form strategies", () => {
@@ -23,7 +22,7 @@ describe("planConnect", () => {
         supportsConnect: true,
       }),
     ).toEqual({ kind: "redirect", target: "/api/auth-saml/saml/login" });
-    const fields = [{ name: "username", label: "Username", type: "text" as const }];
+    const fields = [{ name: "username", label: "Username", type: "text" }];
     expect(
       planConnect({
         clientFlow: { type: "form", target: "/api/auth-ldap/ldap/login", fields },
@@ -32,9 +31,12 @@ describe("planConnect", () => {
     ).toEqual({ kind: "form", target: "/api/auth-ldap/ldap/login", fields });
   });
 
-  it("offers nothing for unsupported strategies or the password", () => {
+  it("offers nothing for unsupported strategies, custom flows or the password (no client flow)", () => {
     expect(planConnect({ clientFlow: { type: "oauth" }, supportsConnect: false })).toEqual({ kind: "unsupported" });
-    expect(planConnect({ clientFlow: { type: "credential" }, supportsConnect: true })).toEqual({ kind: "unsupported" });
+    expect(planConnect({ clientFlow: undefined, supportsConnect: false })).toEqual({ kind: "unsupported" });
+    expect(
+      planConnect({ clientFlow: { type: "custom", slot: "acme.passkey" }, supportsConnect: true }),
+    ).toEqual({ kind: "unsupported" });
   });
 });
 

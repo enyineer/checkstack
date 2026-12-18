@@ -9,7 +9,7 @@
  * problem kinds), so the hooks and the payload schema live in
  * `@checkstack/problems-common` and only the trigger wiring lives here.
  */
-import { entityRef } from "@checkstack/automation-common";
+import { entityRef, RUN_SUBJECT_KINDS } from "@checkstack/automation-common";
 import {
   PROBLEM_TRIGGER_EVENTS,
   ProblemTriggerPayloadSchema,
@@ -17,14 +17,14 @@ import {
   type ProblemTriggerEvent,
   type ProblemTriggerPayload,
 } from "@checkstack/problems-common";
-import { defineTrigger, type DefinedTrigger } from "./action-types";
+import { defineTrigger, type DefinedTrigger } from "@checkstack/automation-backend-api";
 
 /** Local trigger ids (`automation.<id>` once registered). */
 export const PROBLEM_TRIGGER_IDS: Readonly<Record<ProblemTriggerEvent, string>> = {
   opened: "problem_opened",
   recovered: "problem_recovered",
   flapping: "problem_flapping",
-  closed: "problem_closed",
+  resolved: "problem_resolved",
   escalated: "problem_escalated",
 };
 
@@ -35,7 +35,7 @@ export const PROBLEM_TRIGGER_IDS: Readonly<Record<ProblemTriggerEvent, string>> 
  * (no system) have no subject.
  */
 export const problemTriggerPayloadSchema = ProblemTriggerPayloadSchema.extend({
-  systemId: entityRef("catalog.system")
+  systemId: entityRef(RUN_SUBJECT_KINDS.system)
     .nullable()
     .describe("The catalog system the problem is about, null for platform problems."),
 });
@@ -49,14 +49,14 @@ const LABELS: Readonly<Record<ProblemTriggerEvent, { label: string; description:
   recovered: {
     label: "Problem recovered",
     description:
-      "Fires when a problem passes again and starts its recovery time. It may still fail again before it closes; use Problem closed for \"it is over\". Passes while the problem is flapping do not fire it.",
+      "Fires when a problem passes again and starts its recovery time. It may still fail again before it closes; use Problem resolved for \"it is over\". Passes while the problem is flapping do not fire it.",
   },
   flapping: {
     label: "Problem flapping",
     description: "Fires when a problem comes back soon after it closed and is now flapping.",
   },
-  closed: {
-    label: "Problem closed",
+  resolved: {
+    label: "Problem resolved",
     description:
       "Fires when a problem stayed healthy for its recovery time (or, after flapping, its stable time) and is over.",
   },
@@ -69,6 +69,10 @@ const LABELS: Readonly<Record<ProblemTriggerEvent, { label: string; description:
 function problemTrigger(event: ProblemTriggerEvent) {
   return defineTrigger<ProblemTriggerPayload>({
     id: PROBLEM_TRIGGER_IDS[event],
+    // `problem_closed` was renamed `problem_resolved` before 1.0; stored
+    // automations were rewritten by a migration, a GitOps file that still names
+    // the old id keeps resolving.
+    ...(event === "resolved" ? { aliases: ["problem_closed"] } : {}),
     label: LABELS[event].label,
     description: LABELS[event].description,
     category: "Problems",
@@ -79,8 +83,8 @@ function problemTrigger(event: ProblemTriggerEvent) {
     payloadSchema: problemTriggerPayloadSchema,
     hook: problemHooks[event],
     // Per problem: windows count per problem, and `wait_for_trigger` on
-    // Problem closed resumes for the same problem that opened the run.
-    contextKey: (payload) => payload.problemId,
+    // Problem resolved resumes for the same problem that opened the run.
+    contextKey: ({ payload }) => payload.problemId,
     contextKeyLabel: "problem",
   });
 }

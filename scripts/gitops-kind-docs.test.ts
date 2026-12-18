@@ -22,8 +22,10 @@ import { registerSloGitOpsKinds } from "../core/slo-backend/src/slo-gitops-kinds
 import { registerSatelliteGitOpsKinds } from "../core/satellite-backend/src/satellite-gitops-kinds";
 import { registerDependencyGitOpsKinds } from "../core/dependency-backend/src/dependency-gitops-kinds";
 import { registerAnomalyGitOpsKinds } from "../core/anomaly-backend/src/anomaly-gitops-kinds";
-import { CoreHealthCheckRegistry } from "../core/backend/src/services/health-check-registry";
-import { CoreCollectorRegistry } from "../core/backend/src/services/collector-registry";
+import {
+  StrategyRegistry,
+  CollectorRegistryStore,
+} from "../core/healthcheck-execution/src";
 import { HttpHealthCheckStrategy } from "../plugins/healthcheck-http-backend/src/strategy";
 import { RequestCollector } from "../plugins/healthcheck-http-backend/src/request-collector";
 import { pluginMetadata as healthcheckMetadata } from "../core/healthcheck-common/src";
@@ -98,10 +100,16 @@ function buildRegistry() {
     { ...systemEnvironmentsExtensionStatic, reconcile: async () => {} },
     catalogMetadata,
   );
-  const healthCheckRegistry = new CoreHealthCheckRegistry();
-  healthCheckRegistry.registerWithOwner(new HttpHealthCheckStrategy(), httpMetadata);
-  const collectorRegistry = new CoreCollectorRegistry();
-  collectorRegistry.registerWithOwner(new RequestCollector(), httpMetadata);
+  const healthCheckRegistry = new StrategyRegistry();
+  healthCheckRegistry.register({
+    strategy: new HttpHealthCheckStrategy(),
+    owner: httpMetadata,
+  });
+  const collectorRegistry = new CollectorRegistryStore();
+  collectorRegistry.register({
+    collector: new RequestCollector(),
+    owner: httpMetadata,
+  });
 
   const unused = () => {
     throw new Error("service is not available in the docs test");

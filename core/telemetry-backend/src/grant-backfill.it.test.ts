@@ -14,11 +14,7 @@ import {
 import { telemetryResourceTypes } from "@checkstack/telemetry-common";
 import * as schema from "./schema";
 import { telemetrySources } from "./schema";
-import {
-  createTelemetrySinkRegistry,
-  type RegisteredTelemetrySink,
-  type TelemetrySinkRegistry,
-} from "./extension-points";
+import { createTelemetrySinkRegistry, type RegisteredTelemetrySink, type TelemetrySinkRegistry } from "./extension-points";
 import {
   backfillPromotedSourceGrants,
   PROMOTED_GRANTS_BACKFILL_MARKER,

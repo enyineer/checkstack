@@ -36,7 +36,7 @@ export function createWriteSideEffectFakes() {
   const invalidateForMutation = mock(
     async (_args: { objectiveId: string; systemId: string }) => {},
   );
-  const broadcast = mock(async (_signal: unknown, _payload: unknown) => {});
+  const broadcast = mock(async (_args: { signal: unknown; payload: unknown }) => {});
   return {
     engine,
     reconcileObjective,

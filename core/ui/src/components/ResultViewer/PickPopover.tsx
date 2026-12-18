@@ -82,6 +82,7 @@ export function PickableValue({
     <Popover open={isOpen} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
         {trigger === "inline" ? (
+          // clickable-ok: inline trigger inside a treeitem that owns the keyboard (Enter opens the popover); a nested button would be a nested control
           <span
             data-pick-trigger=""
             data-open={isOpen ? "" : undefined}

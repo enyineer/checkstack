@@ -5,7 +5,8 @@
   "main": "src/index.ts",
   "checkstack": {
     "type": "backend",
-    "pluginId": "healthcheck-redis"
+    "pluginId": "healthcheck-redis",
+    "satellite": true
   },
   "scripts": {
     "typecheck": "tsgo -b",
@@ -16,16 +17,17 @@
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/healthcheck-backend-api": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
-    "ioredis": "^5.3.0"
+    "ioredis": "^5.3.0",
+    "zod": "^4.2.1"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@types/bun": "^1.0.0",
-    "typescript": "^5.0.0",
-    "zod": "^4.2.1"
+    "typescript": "^5.0.0"
   },
   "description": "Checkstack healthcheck-redis-backend plugin",
   "author": {

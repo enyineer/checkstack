@@ -1,3 +1,4 @@
+import { type ResourceResolverRegistry } from "@checkstack/backend-api/host";
 import {
   deriveResourceCapabilities,
   type AccessRule,
@@ -11,7 +12,6 @@ import {
 import type {
   RegisterResourceOptions,
   ResourceRegistration,
-  ResourceResolverRegistry,
   ResourceRuntime,
 } from "@checkstack/backend-api";
 
@@ -126,7 +126,14 @@ export function createResourceRegistrar({
           }
           // Merge so `resolver` and `links` may be provided separately.
           entry.runtime = { ...entry.runtime, ...runtime };
-          publish({ entry, target: resolverRegistry });
+          // Publish only what THIS call supplied: a part provided twice is a
+          // duplicate registration (the registries throw), not a replacement.
+          publish({
+            entry,
+            incoming: runtime,
+            owner: { pluginId },
+            target: resolverRegistry,
+          });
         },
         linksChanged: () =>
           registry().inheritance.linksChanged({ childType: resource.type }),
@@ -184,24 +191,36 @@ export function createResourceRegistrar({
 
 function publish({
   entry,
+  incoming,
+  owner,
   target,
 }: {
   entry: RegisteredResource;
+  /** What the current `provide()` call supplied. */
+  incoming: NonNullable<RegisteredResource["runtime"]>;
+  owner: { pluginId: string };
   target: ResourceResolverRegistry;
 }): void {
-  const { resource, options, runtime } = entry;
-  if (runtime?.resolver) {
-    target.register(resource.type, {
-      ...runtime.resolver,
-      readAccessRuleId: resource.rules.read.qualifiedId,
+  const { resource, options } = entry;
+  if (incoming.resolver) {
+    target.register({
+      resourceType: resource.type,
+      resolver: {
+        ...incoming.resolver,
+        readAccess: resource.rules.read,
+      },
+      owner,
     });
   }
-  if (options.inherits && runtime?.links) {
+  if (options.inherits && incoming.links) {
     target.inheritance.register({
-      childType: resource.type,
-      parentType: parentTypeOf({ parent: options.inherits.parent }),
-      kind: options.inherits.kind,
-      ...runtime.links,
+      edge: {
+        childType: resource.type,
+        parentType: parentTypeOf({ parent: options.inherits.parent }),
+        kind: options.inherits.kind,
+        ...incoming.links,
+      },
+      owner,
     });
   }
 }

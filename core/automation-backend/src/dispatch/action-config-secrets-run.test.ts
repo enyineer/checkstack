@@ -16,7 +16,7 @@ import {
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import { createActionRegistry } from "../action-registry";
-import { defineAction, type DefinedActionOf } from "../action-types";
+import { defineAction, type DefinedActionOf } from "@checkstack/automation-backend-api";
 import { prepareDefinitionSecrets } from "../action-config-secrets";
 import { runStepTest } from "../step-test";
 import { dispatchTrigger } from "./engine";

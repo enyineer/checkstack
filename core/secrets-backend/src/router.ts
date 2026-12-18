@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import {
   type Logger,
+  type OutboxExecutor,
   type RpcContext,
   configValidationError,
   implementContract, notFound } from "@checkstack/backend-api";
@@ -10,27 +11,29 @@ import {
   secretsAccess,
   secretsContract,
   type BackendConfigDto,
+  type SecretChangeKind,
   type SecretListItem,
   type SecretMetadata,
   type SecretUsage,
   type SecretsBackendConfigValues } from "@checkstack/secrets-common";
 import {
   extractErrorMessage,
+  resolveText,
+  runConnectionTest,
   isRuleGranted,
 } from "@checkstack/common";
-import { createFilterAccessibleIds } from "@checkstack/command-backend";
+import { createFilterAccessibleIds } from "@checkstack/command-backend-api";
+import { emitSecretPolicyUpdated } from "./secret-lifecycle";
 import type { SecretBackendRegistry } from "./secret-backend-registry";
 import {
   createSecretAdminService,
   type SecretWriteLifecycle,
 } from "./admin-service";
-import { isBackendWritable, type SecretBackend } from "./secret-backend";
+import type { SecretBackend } from "@checkstack/secrets-backend-api";
 import { parseBackendConfig } from "./backend-config-input";
 import type { SecretPolicyRecord, SecretPolicyStore } from "./policy-store";
-import {
-  aggregateSecretUsage,
-  type SecretReferenceContributor,
-} from "./secret-reference";
+import type { SecretReferenceContributor } from "@checkstack/secrets-backend-api";
+import { aggregateSecretUsage } from "./secret-reference";
 
 const os = implementContract(secretsContract);
 
@@ -154,10 +157,16 @@ export interface SecretsRouterDeps {
   getActiveBackendId: () => Promise<string>;
   /** Persist the active backend id. */
   setActiveBackendId: (id: string) => Promise<void>;
-  /** Notify consumers (e.g. gitops) that a secret changed. */
+  /** Notify consumers (e.g. gitops) that a secret changed (after commit). */
   emitChanged: (input: {
     name: string;
-    change: "created" | "rotated" | "deleted";
+    change: SecretChangeKind;
+  }) => Promise<void>;
+  /** Record the `core.resource.*` event through the write's transaction. */
+  recordLifecycle: (input: {
+    name: string;
+    change: SecretChangeKind;
+    tx?: OutboxExecutor;
   }) => Promise<void>;
   /** Logger for the admin service's short-secret warning. */
   logger?: Logger;
@@ -191,16 +200,17 @@ function parseConfigFor({
   backend: SecretBackend;
   config: Record<string, unknown>;
 }) {
-  if (!backend.config) {
+  const { connection } = backend;
+  if (!connection) {
     throw new ORPCError("BAD_REQUEST", {
       message: `Backend "${backend.id}" has nothing to configure.`,
     });
   }
-  const parsed = parseBackendConfig({ form: backend.config.form, config });
+  const parsed = parseBackendConfig({ form: connection.form, config });
   if (!parsed.ok) {
-    throw configValidationError({ what: `${backend.label} config`, issues: parsed.issues });
+    throw configValidationError({ what: `${resolveText(backend.label)} config`, issues: parsed.issues });
   }
-  return { backendConfig: backend.config, ...parsed };
+  return { connection, ...parsed };
 }
 
 export function createSecretsRouter({
@@ -208,6 +218,7 @@ export function createSecretsRouter({
   getActiveBackendId,
   setActiveBackendId,
   emitChanged,
+  recordLifecycle,
   logger,
   policyStore,
   lifecycle,
@@ -221,15 +232,14 @@ export function createSecretsRouter({
   const admin = createSecretAdminService({
     getActiveBackend: async () => backends.get(await getActiveBackendId()),
     onChanged: emitChanged,
+    recordLifecycle,
     logger,
     getLifecycle: () => lifecycle,
   });
 
   const activeBackendWritable = async (): Promise<boolean> => {
     const id = await getActiveBackendId();
-    return backends.has(id)
-      ? isBackendWritable({ backend: backends.get(id) })
-      : false;
+    return backends.has(id) ? backends.get(id).capabilities.write : false;
   };
 
   const usageFor = async ({
@@ -325,27 +335,40 @@ export function createSecretsRouter({
   const assertExists = async (name: string): Promise<void> => {
     const existing = await admin.list();
     if (!existing.some((m) => m.name === name)) {
-      throw notFound("Secret", { message: `Secret "${name}" does not exist.` });
+      throw notFound({
+        what: "Secret",
+        message: `Secret "${name}" does not exist.`,
+      });
     }
   };
 
   const updateSecretPolicy = os.updateSecretPolicy.handler(
-    async ({ input }) => {
+    async ({ input, context }) => {
       await assertExists(input.name);
       if (!policyStore) {
         throw new ORPCError("NOT_IMPLEMENTED", {
           message: "The secret policy store is not initialized.",
         });
       }
-      await policyStore.setRotateEveryDays({
-        name: input.name,
-        rotateEveryDays: input.rotateEveryDays,
+      // Row write and outbox event share ONE transaction.
+      await policyStore.transaction(async (tx) => {
+        await policyStore.setRotateEveryDays({
+          name: input.name,
+          rotateEveryDays: input.rotateEveryDays,
+          tx,
+        });
+        await emitSecretPolicyUpdated({
+          emitHook: context.emitHook,
+          name: input.name,
+          changedFields: ["rotateEveryDays"],
+          tx,
+        });
       });
       return { success: true };
     },
   );
 
-  const markSecretRotated = os.markSecretRotated.handler(async ({ input }) => {
+  const markSecretRotated = os.markSecretRotated.handler(async ({ input, context }) => {
     await assertExists(input.name);
     if (!policyStore) {
       throw new ORPCError("NOT_IMPLEMENTED", {
@@ -353,7 +376,15 @@ export function createSecretsRouter({
       });
     }
     const at = now();
-    await policyStore.recordRotation({ name: input.name, at });
+    await policyStore.transaction(async (tx) => {
+      await policyStore.recordRotation({ name: input.name, at, tx });
+      await emitSecretPolicyUpdated({
+        emitHook: context.emitHook,
+        name: input.name,
+        changedFields: ["rotatedAt"],
+        tx,
+      });
+    });
     return { rotatedAt: at };
   });
 
@@ -385,23 +416,26 @@ export function createSecretsRouter({
     // everyone, the values only to managers.
     const stored = new Map<string, SecretsBackendConfigValues | undefined>();
     for (const backend of backends.list()) {
-      if (backend.config) stored.set(backend.id, await backend.config.load());
+      if (backend.connection) stored.set(backend.id, await backend.connection.load());
     }
     const dto: BackendConfigDto = {
       activeBackend,
       backends: backends.list().map((backend) => ({
         id: backend.id,
-        label: backend.label,
-        ...(backend.description === undefined ? {} : { description: backend.description }),
-        writable: isBackendWritable({ backend }),
-        configured: backend.config === undefined || stored.get(backend.id) !== undefined,
-        ...(backend.config
-          ? { configSchema: backend.config.form.toJsonSchema() }
+        label: resolveText(backend.label),
+        ...(backend.description === undefined
+          ? {}
+          : { description: resolveText(backend.description) }),
+        ...(backend.icon === undefined ? {} : { icon: backend.icon }),
+        writable: backend.capabilities.write,
+        configured: backend.connection === undefined || stored.get(backend.id) !== undefined,
+        ...(backend.connection
+          ? { configSchema: backend.connection.form.toJsonSchema() }
           : {}),
       })),
       // Capability flag the UI uses to hide write controls for read-through
       // backends. False when the active backend is unresolved/read-only.
-      writable: active ? isBackendWritable({ backend: active }) : false,
+      writable: active ? active.capabilities.write : false,
     };
     // Connection values are manage-only: read-only callers get the backend
     // list + capability flags, never an address/mount/role.
@@ -438,12 +472,12 @@ export function createSecretsRouter({
     // Configure the target backend BEFORE switching to it, so we never
     // activate an unconfigured backend.
     if (input.config) {
-      const { backendConfig, values, clearSecrets } = parseConfigFor({
+      const { connection, values, clearSecrets } = parseConfigFor({
         backend: target,
         config: input.config,
       });
-      await backendConfig.configure({ values, clearSecrets });
-    } else if (target.config && !(await target.config.load())) {
+      await connection.configure({ values, clearSecrets });
+    } else if (target.connection && !(await target.connection.load())) {
       throw new ORPCError("BAD_REQUEST", {
         message: `Backend "${target.id}" is not configured yet. Send its config.`,
       });
@@ -458,32 +492,28 @@ export function createSecretsRouter({
       // Dry run of a draft: validate, then connect when the backend can.
       // Nothing is saved and the last check is not recorded.
       const backend = requireBackend(id);
-      const { backendConfig, values } = parseConfigFor({ backend, config: input.config });
-      if (!backendConfig.testDraft) {
-        return { ok: true, message: "The config is valid. Save it to test the connection." };
+      const { connection, values } = parseConfigFor({ backend, config: input.config });
+      const { testDraft } = connection;
+      if (!testDraft) {
+        return {
+          ok: true,
+          message: "The config is valid. Save it to test the connection.",
+        };
       }
-      try {
-        return await backendConfig.testDraft({ values });
-      } catch (error) {
-        return { ok: false, message: extractErrorMessage(error) };
-      }
+      return runConnectionTest({ test: () => testDraft.call(connection, { values }) });
     }
-    let result: { ok: boolean; message: string };
-    if (backends.has(id)) {
-      const backend = backends.get(id);
-      if (backend.test) {
-        try {
-          result = await backend.test();
-        } catch (error) {
-          result = { ok: false, message: extractErrorMessage(error) };
-        }
-      } else {
-        // A backend with no external connectivity (e.g. local) is always ok.
-        result = { ok: true, message: `Backend "${id}" requires no connectivity.` };
-      }
-    } else {
+    if (!backends.has(id)) {
       return { ok: false, message: `Backend "${id}" is not registered.` };
     }
+    const backend = backends.get(id);
+    const { test } = backend;
+    // A backend with no external connectivity (e.g. local) is always ok.
+    const result = await runConnectionTest({
+      test: () =>
+        test
+          ? test.call(backend)
+          : { ok: true, message: `Backend "${id}" requires no connectivity.` },
+    });
     try {
       await lastCheckStore?.save({
         backend: id,

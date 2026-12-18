@@ -1,4 +1,5 @@
 import type { ShutdownHook } from "@checkstack/backend-api";
+import type { CleanupHandler } from "@checkstack/backend-api";
 import { runWithTimeout, type ShutdownClock } from "./run-with-timeout";
 
 /** Default time budget of one plugin shutdown hook / cleanup handler. */
@@ -46,7 +47,7 @@ export async function runPluginShutdown({
 }: {
   initOrder: readonly string[];
   hooks: Map<string, ShutdownHook[]>;
-  cleanups: Map<string, Array<() => Promise<void>>>;
+  cleanups: Map<string, CleanupHandler[]>;
   defaultTimeoutMs?: number;
   /** Absolute epoch ms by which the whole phase must be over. */
   phaseDeadline?: number;
@@ -123,8 +124,10 @@ export async function runPluginShutdown({
     cleanups.delete(pluginId);
     for (const cleanup of pluginCleanups.toReversed()) {
       await runOne({
-        label: `Cleanup handler of ${pluginId}`,
-        run: () => cleanup(),
+        label: `Cleanup handler "${cleanup.name}" of ${pluginId}`,
+        run: async () => {
+          await cleanup.run({ reason: "shutdown" });
+        },
         timeoutMs: defaultTimeoutMs,
       });
     }

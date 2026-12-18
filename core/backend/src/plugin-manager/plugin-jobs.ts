@@ -231,7 +231,7 @@ export function createPluginJobs({
     if (activated) void activate();
     const queueOf = () => requireQueueManager().getQueue<T>(queue);
     return {
-      enqueue: (data, options) => queueOf().enqueue(data, options),
+      enqueue: ({ data, ...options }) => queueOf().enqueue({ data, options }),
       get queue(): Queue<T> {
         return queueOf();
       },
@@ -312,7 +312,7 @@ export function createPluginJobs({
         (jobId.startsWith(`${pluginId}-`) || jobId.startsWith(binding.queue)),
     );
     for (const jobId of orphans) {
-      await queue.cancelRecurring(jobId);
+      await queue.cancelRecurring({ jobId });
       logger.info(
         `Cancelled orphaned schedule '${jobId}' on queue '${binding.queue}': no job of plugin '${pluginId}' claims it any more.`,
       );
@@ -328,12 +328,12 @@ export function createPluginJobs({
   }) => {
     const queue = requireQueueManager().getQueue<unknown>(binding.queue);
     if (!binding.consuming) {
-      await queue.consume(consumerFor({ binding, logger }), {
+      await queue.consume({ consumer: consumerFor({ binding, logger }), options: {
         consumerGroup: binding.group,
         ...(binding.retries === undefined
           ? {}
           : { maxRetries: binding.retries }),
-      });
+      } });
       binding.consuming = true;
     }
     for (const entry of binding.jobs.values()) {
@@ -341,10 +341,9 @@ export function createPluginJobs({
       const definition = entry.definition;
       const payload: JobPayload = { job: definition.id };
       await queue.scheduleRecurring(
-        payload,
-        definition.cron === undefined
+        { data: payload, options: definition.cron === undefined
           ? { jobId: entry.jobId, intervalSeconds: definition.intervalSeconds }
-          : { jobId: entry.jobId, cronPattern: definition.cron },
+          : { jobId: entry.jobId, cronPattern: definition.cron } },
       );
       entry.scheduled = true;
     }
@@ -389,7 +388,7 @@ export function createPluginJobs({
       const queue = queueManager.getQueue<unknown>(binding.queue);
       for (const entry of binding.jobs.values()) {
         if (!entry.scheduled) continue;
-        await queue.cancelRecurring(entry.jobId);
+        await queue.cancelRecurring({ jobId: entry.jobId });
         entry.scheduled = false;
       }
     }

@@ -1,31 +1,8 @@
+import { SUBJECT_STATUS_EMOJI, createWebhookFetch, notificationStrategyExtensionPoint, omittedSubjectCount, postJson, stripUnsafeMarkdownLinks, toRichNotification, truncateText, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy, type RichNotification, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { z } from "zod";
 import { defineForm, field } from "@checkstack/common";
-import {
-  createBackendPlugin,
-  configString,
-  Versioned,
-  type NotificationStrategy,
-  type NotificationSendContext,
-  type NotificationDeliveryResult,
-  type NotificationPayload,
-  type NotificationDigestSendContext,
-  markdownToSlackMrkdwn,
-  secret,
-} from "@checkstack/backend-api";
-import {
-  notificationStrategyExtensionPoint,
-  postJson,
-  createWebhookFetch,
-  validateWebhookUrl,
-  type WebhookEgressOptions,
-  SUBJECT_STATUS_EMOJI,
-  escapeSlackText,
-  omittedSubjectCount,
-  stripUnsafeMarkdownLinks,
-  toRichNotification,
-  truncateText,
-  type RichNotification,
-} from "@checkstack/notification-backend";
+import { createBackendPlugin, configString, Versioned, secret } from "@checkstack/backend-api";
+import { escapeSlackText, markdownToSlackMrkdwn, slackMessageFormat } from "./format";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   slackInteractionHandler,
@@ -268,9 +245,9 @@ function bodyToMrkdwn({ markdown }: { markdown: string }): string {
   // authored `<!channel>` / `<@U123>` is literal text. 3. Only THEN convert
   // markdown, whose `[t](u)` -> `<u|t>` is the one place real angle brackets
   // are allowed to appear.
-  return markdownToSlackMrkdwn(
-    escapeSlackText({ text: stripUnsafeMarkdownLinks({ markdown }) }),
-  );
+  return markdownToSlackMrkdwn({
+    markdown: escapeSlackText({ text: stripUnsafeMarkdownLinks({ markdown }) }),
+  });
 }
 
 function subjectsMrkdwn({
@@ -602,6 +579,21 @@ function createSlackStrategy({
       version: 1,
       schema: slackConfigSchemaV1,
     }),
+
+    // Slack's own text format (mrkdwn), declared here, not named by the platform.
+    messageFormat: slackMessageFormat,
+
+    // What the channel can do: Block Kit digests, Acknowledge buttons (with
+    // the signing secret), team channels, thread replies (bot mode) and an
+    // inline image block. Every flag names something this strategy implements.
+    capabilities: {
+      digest: true,
+      interactions: true,
+      team: true,
+      threads: true,
+      images: true,
+      maxBodyLength: SLACK_LIMITS.sectionText,
+    },
 
     // User-config resolution - users enter their webhook URL
     contactResolution: { type: "user-config", field: "webhookUrl" },

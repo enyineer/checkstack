@@ -1,7 +1,7 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
+import { Versioned } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -11,7 +11,7 @@ import {
   aggregatedRate,
   aggregatedAverage,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -186,15 +186,13 @@ export class ContainerStatusCollector
   }
 
   mergeResult(
-    existing: ContainerStatusAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<ContainerStatusResult>,
+    { existing, run }: { existing: ContainerStatusAggregatedResult | undefined; run: HealthCheckRunForAggregation<ContainerStatusResult> },
   ): ContainerStatusAggregatedResult {
     const metadata = run.metadata;
     return {
-      runningRate: mergeRate(existing?.runningRate, metadata?.running ?? false),
+      runningRate: mergeRate({ existing: existing?.runningRate, success: metadata?.running ?? false }),
       avgRestartCount: mergeAverage(
-        existing?.avgRestartCount,
-        metadata?.restartCount,
+        { existing: existing?.avgRestartCount, value: metadata?.restartCount },
       ),
     };
   }

@@ -1,11 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  familyBaseName,
+  getFamily,
   rewriteWorkspaceVersions,
+  scaffoldFamily,
   scaffoldPluginSet,
   scaffoldSinglePackage,
   scaffoldStandaloneRoot,
   FULL_PLUGIN_TYPES,
+  type FamilyId,
   type PackageType,
   type PluginLayout,
   type VersionResolver,
@@ -63,6 +67,12 @@ export interface ScaffoldStandaloneWorkspaceOptions {
    */
   withBackendApi?: boolean;
   /**
+   * Start from a plugin family: `baseName` is the name the author typed and
+   * the family's prefix is added (`acme` becomes `healthcheck-acme`). The
+   * family decides the packages (`layout` and `withBackendApi` are ignored).
+   */
+  family?: FamilyId;
+  /**
    * Resolves concrete versions for the rendered `workspace:*` ranges.
    * `@checkstack/*` deps resolve from the registry; local trio siblings are
    * kept as `workspace:*` by the resolver.
@@ -87,13 +97,22 @@ export function localSiblingNames({
   packageScope,
   layout,
   withBackendApi = false,
+  family,
 }: {
   baseName: string;
   packageScope: string;
   layout: PluginLayout;
   withBackendApi?: boolean;
+  family?: FamilyId;
 }): Set<string> {
   const prefix = packageScope ? `@${packageScope}/` : "";
+  if (family !== undefined) {
+    const definition = getFamily({ id: family });
+    const base = familyBaseName({ family: definition, name: baseName });
+    return new Set(
+      definition.packageTypes.map((type) => `${prefix}${base}-${type}`),
+    );
+  }
   if (layout === "single") return new Set([`${prefix}${baseName}`]);
   return new Set(
     standalonePluginTypes({ withBackendApi }).map(
@@ -142,24 +161,45 @@ export async function scaffoldStandaloneWorkspace({
   packageScope,
   layout,
   withBackendApi = false,
+  family: familyId,
   resolveVersion,
   io,
 }: ScaffoldStandaloneWorkspaceOptions): Promise<ScaffoldStandaloneWorkspaceResult> {
   const createdFiles: string[] = [];
+  const family = familyId === undefined ? undefined : getFamily({ id: familyId });
+  // A family's plugin id carries its prefix: the root files and the packages agree on it.
+  const pluginBaseName = family
+    ? familyBaseName({ family, name: baseName })
+    : baseName;
 
   const root = scaffoldStandaloneRoot({
     rootDir,
-    baseName,
+    baseName: pluginBaseName,
     description,
     packageScope,
-    layout,
-    withBackendApi,
+    layout: family ? "packages" : layout,
+    withBackendApi: family ? false : withBackendApi,
+    family,
     io,
   });
   createdFiles.push(...root.createdFiles);
   await resolveRootVersions({ rootDir, resolveVersion });
 
   const packagesDir = path.join(rootDir, "packages");
+
+  if (family) {
+    const scaffolded = await scaffoldFamily({
+      mode: { kind: "standalone", targetDir: packagesDir },
+      family,
+      name: pluginBaseName,
+      description,
+      packageScope,
+      resolveVersion,
+      io,
+    });
+    createdFiles.push(...scaffolded.createdFiles);
+    return { rootDir, packagesDir, createdFiles };
+  }
 
   if (withBackendApi && layout === "single") {
     throw new Error(

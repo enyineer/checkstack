@@ -1,5 +1,6 @@
+import { hostServices } from "@checkstack/backend-api/host";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
-import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
 import { authRoutes } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
 import {
@@ -24,7 +25,7 @@ export default createBackendPlugin({
     env.registerInit({
       deps: {
         rpc: coreServices.rpc,
-        contractRegistry: coreServices.contractRegistry,
+        contractRegistry: hostServices.contractRegistry,
       },
       init: async ({ rpc, contractRegistry }) => {
         const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
@@ -37,7 +38,7 @@ export default createBackendPlugin({
           getBaseUrl: () => process.env.BASE_URL || "http://localhost:3000",
           keyPageUrl: KEY_PAGE_PATH,
         });
-        rpc.registerRouter(createApiDocsRouter({ service }), apiDocsContract);
+        rpc.registerRouter({ router: createApiDocsRouter({ service }), contract: apiDocsContract });
       },
     });
   },

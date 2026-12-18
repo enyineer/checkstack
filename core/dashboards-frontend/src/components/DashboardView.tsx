@@ -14,7 +14,7 @@ import {
   useBreadcrumbLabel,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, resolveText } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
   DASHBOARD_MAX_PANELS,
@@ -281,7 +281,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const panel: Panel = {
       id,
       type,
-      title: newPanelTitle ?? "",
+      title: newPanelTitle === undefined ? "" : resolveText(newPanelTitle),
       gridPos: { x: 0, y: 0, ...visualization.metadata.defaultSize },
       queries: [],
       options: { ...visualization.metadata.defaultOptions },

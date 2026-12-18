@@ -14,6 +14,7 @@ import {
   registryConfig,
 } from "./field";
 import { toJsonSchema } from "./schema-utils";
+import { defineMessages } from "./text";
 import { MAX_RESOURCE_ID_CHARS } from "./ids";
 import { getConfigMeta, getSecretId, isSecretSchema } from "./zod-config";
 
@@ -54,6 +55,34 @@ describe("field helpers serialize their hints into JSON Schema", () => {
       "x-templatable": true,
       "x-destination": true,
     });
+  });
+
+  it("serves message refs as resolved strings and records their keys in x-messages", () => {
+    const messages = defineMessages(
+      { pluginId: "demo" },
+      { host: "Host", hostHelp: "Where it connects", hostPlaceholder: "example.com" },
+    );
+    const schema = z.object({
+      host: field.text({
+        label: messages.host,
+        placeholder: messages.hostPlaceholder,
+        help: { summary: messages.hostHelp },
+        description: "Plain string",
+      }),
+    });
+    const host = props(schema).host;
+    expect(host).toMatchObject({
+      title: "Host",
+      description: "Plain string",
+      "x-placeholder": "example.com",
+      "x-help": { summary: "Where it connects" },
+      "x-messages": {
+        title: "demo.host",
+        placeholder: "demo.hostPlaceholder",
+        help: "demo.hostHelp",
+      },
+    });
+    expect(Object.keys((host["x-messages"] as Json) ?? {})).not.toContain("description");
   });
 
   it("keeps hints through .optional() and .default()", () => {

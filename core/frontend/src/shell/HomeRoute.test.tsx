@@ -20,7 +20,8 @@ import {
   type AccessApi,
   type HomeSectionContext,
 } from "@checkstack/frontend-api";
-import { PageLayout } from "@checkstack/ui";
+import { PageLayout, SectionCard } from "@checkstack/ui";
+import { disclosureContract } from "@checkstack/test-utils-frontend";
 import { HomeRoute } from "./HomeRoute";
 
 /**
@@ -179,26 +180,33 @@ describe("Home's title comes first", () => {
 // ─── Bands: collapse while red, hidden sections, Customize home ─────────────
 
 /** A lower-band section that shows its one-line row when collapsed. */
-const ReliabilitySection = ({ collapsed, expand }: HomeSectionContext) =>
-  collapsed ? (
-    <button type="button" onClick={expand}>
-      Reliability collapsed
-    </button>
-  ) : (
+const ReliabilitySection = ({ collapsed, setCollapsed }: HomeSectionContext) => (
+  <SectionCard
+    title="Reliability"
+    collapsible
+    collapsed={collapsed}
+    onCollapsedChange={setCollapsed}
+    summary="1 SLO at risk"
+  >
     <p>Reliability open</p>
-  );
+  </SectionCard>
+);
 
 const AnnouncementsSection = ({ collapsed }: HomeSectionContext) => (
   <p>{collapsed ? "Announcements collapsed" : "Announcements open"}</p>
 );
 
+/** Bumped by a test to re-report new attention data (a refetch). */
+const AttentionRevision = React.createContext(1);
+
 /** Stands in for triage: owns the title and reports the attention state. */
 let reportedRed = false;
 const TriageStandIn = () => {
   const report = useReportHomeAttention();
+  const revision = React.useContext(AttentionRevision);
   useEffect(() => {
     report({ red: reportedRed, loaded: true });
-  }, [report]);
+  }, [report, revision]);
   useReportHomeTopSettled(true);
   return (
     <PageLayout title="Home" maxWidth="5xl">
@@ -248,18 +256,24 @@ function registerBands() {
   );
 }
 
-function renderBands() {
+const bandsElement = ({ revision = 1 }: { revision?: number } = {}) => {
   const registry = new ApiRegistryBuilder()
     .register(accessApiRef, accessApi({ principal: guest }))
     .build();
-  return render(
+  return (
     <ApiProvider registry={registry}>
       <MemoryRouter>
-        <LayoutReporter />
-        <HomeRoute pluginsInitializing={false} />
+        <AttentionRevision.Provider value={revision}>
+          <LayoutReporter />
+          <HomeRoute pluginsInitializing={false} />
+        </AttentionRevision.Provider>
       </MemoryRouter>
-    </ApiProvider>,
+    </ApiProvider>
   );
+};
+
+function renderBands() {
+  return render(bandsElement());
 }
 
 describe("Home bands", () => {
@@ -283,10 +297,37 @@ describe("Home bands", () => {
     const view = renderBands();
     await view.findByText("verdict");
     expect(await view.findByText("Announcements collapsed")).toBeTruthy();
-    fireEvent.click(view.getByRole("button", { name: "Reliability collapsed" }));
+    const toggle = view.getByRole("button", { name: "Reliability" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
     expect(await view.findByText("Reliability open")).toBeTruthy();
     // The other section stays collapsed.
     expect(view.getByText("Announcements collapsed")).toBeTruthy();
+    // The header toggle folds it again (a real collapse path), keeping focus.
+    toggle.focus();
+    fireEvent.click(toggle);
+    expect(view.queryByText("Reliability open")).toBeNull();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it("keeps the user's fold choice when new attention data arrives", async () => {
+    reportedRed = false;
+    registerBands();
+    const view = renderBands();
+    await view.findByText("verdict");
+    // Not red: open. The user folds it; Home then turns green->red->green.
+    fireEvent.click(view.getByRole("button", { name: "Reliability" }));
+    expect(view.queryByText("Reliability open")).toBeNull();
+    reportedRed = false;
+    view.rerender(bandsElement({ revision: 2 }));
+    expect(view.queryByText("Reliability open")).toBeNull();
+    // Unfold under red, then a new answer arrives: still unfolded.
+    reportedRed = true;
+    fireEvent.click(view.getByRole("button", { name: "Reliability" }));
+    view.rerender(bandsElement({ revision: 3 }));
+    await view.findByText("verdict");
+    expect(view.getByText("Reliability open")).toBeTruthy();
   });
 
   it("does not render a section the user hid, and lists it in Customize home", async () => {
@@ -489,5 +530,20 @@ describe("Home's lower band waits for the top band's data", () => {
     const view = renderSettling({ settleTimeoutMs: 40 });
     await view.findByText("queue loading");
     expect(await view.findByText("lower section")).toBeTruthy();
+  });
+});
+
+describe("Home section fold toggle", () => {
+  beforeEach(() => {
+    reportedRed = true;
+    registerBands();
+  });
+  disclosureContract({
+    name: "Home lower-band section",
+    render: ({ revision }) => bandsElement({ revision }),
+    trigger: ({ container }) =>
+      container.querySelector<HTMLElement>(
+        "[data-home-section='reliability'] [aria-expanded]",
+      ) as HTMLElement,
   });
 });

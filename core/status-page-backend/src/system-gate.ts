@@ -1,12 +1,5 @@
 import { isRuleGranted } from "@checkstack/common";
-
-/**
- * The qualified `catalog.system` resource type and manage rule, written as
- * literals on purpose: status-page is a PLATFORM package and must not import a
- * domain package (`catalog-common`), see `dependencies.md`.
- */
-export const CATALOG_SYSTEM_TYPE = "catalog.system";
-const CATALOG_SYSTEM_MANAGE_RULE = "catalog.system.manage";
+import { statusPageParentResource } from "@checkstack/status-page-common";
 
 type Caller =
   | { type: "user" | "application"; id: string; accessRules?: string[] }
@@ -26,14 +19,18 @@ interface GateAuth {
 }
 
 /**
- * A status page inherits access through EVERY system its widgets show (changing
- * it needs the Editor role on all of them). So when an edit ADDS systems to a
- * page, a caller without the global `statuspage.page.manage` rule must be able
- * to manage each added system, otherwise they would lock themselves out of the
- * page they are editing. Returns the added systems the caller may not manage
- * (empty = allowed). Systems already on the page need no check, so a page whose
- * existing systems the caller cannot manage stays editable by its other
- * managers. Fails CLOSED on an auth error.
+ * A status page inherits access through EVERY resource its widgets show
+ * (changing it needs the Editor role on all of them). So when an edit ADDS
+ * resources of the page's parent type to a page, a caller without the global
+ * `statuspage.page.manage` rule must be able to manage each added one,
+ * otherwise they would lock themselves out of the page they are editing.
+ * Returns the added ids the caller may not manage (empty = allowed). Ids
+ * already on the page need no check, so a page whose existing resources the
+ * caller cannot manage stays editable by its other managers. Fails CLOSED on an
+ * auth error.
+ *
+ * The parent type and its manage rule are parameters (defaulting to the page's
+ * declared {@link statusPageParentResource}), so this module holds no literal.
  */
 export async function findUnmanageableAddedSystems({
   user,
@@ -41,12 +38,14 @@ export async function findUnmanageableAddedSystems({
   previousSystemIds,
   nextSystemIds,
   hasGlobalOverride,
+  parent = statusPageParentResource,
 }: {
   user: Caller;
   auth: GateAuth;
   previousSystemIds: Iterable<string>;
   nextSystemIds: Iterable<string>;
   hasGlobalOverride: boolean;
+  parent?: { resourceType: string; manageRule: string };
 }): Promise<string[]> {
   const before = new Set(previousSystemIds);
   const added = [...new Set(nextSystemIds)].filter((id) => !before.has(id));
@@ -58,12 +57,12 @@ export async function findUnmanageableAddedSystems({
       await auth.listAccessibleObjectIds({
         userId: user.id,
         userType: user.type,
-        objectType: CATALOG_SYSTEM_TYPE,
+        objectType: parent.resourceType,
         objectIds: added,
         action: "manage",
         hasGlobalAccess: isRuleGranted({
           granted: user.accessRules ?? [],
-          rule: CATALOG_SYSTEM_MANAGE_RULE,
+          rule: parent.manageRule,
         }),
       }),
     );

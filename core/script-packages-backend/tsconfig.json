@@ -11,7 +11,7 @@
       "path": "../backend-api"
     },
     {
-      "path": "../command-backend"
+      "path": "../command-backend-api"
     },
     {
       "path": "../common"
@@ -20,10 +20,16 @@
       "path": "../drizzle-helper"
     },
     {
+      "path": "../notification-backend-api"
+    },
+    {
       "path": "../notification-common"
     },
     {
       "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-backend-api"
     },
     {
       "path": "../problems-common"
@@ -39,6 +45,9 @@
     },
     {
       "path": "../secrets-common"
+    },
+    {
+      "path": "../storage-backend-api"
     },
     {
       "path": "../test-utils-backend"

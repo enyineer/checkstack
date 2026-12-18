@@ -12,9 +12,11 @@ import {
   tipsTourContribution,
   type TourContribution,
 } from "@checkstack/tips-common";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import { createTourRegistry } from "./tour-registry";
 
 const plugin = definePluginMetadata({ pluginId: "demo" });
+const tips = definePluginMetadata({ pluginId: "tips" });
 const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
 const gate: ProcedureWithMeta = {
   "~orpc": {
@@ -38,19 +40,26 @@ describe("tour registry", () => {
   it("starts empty and rejects a duplicate chapter id", () => {
     const registry = createTourRegistry();
     expect(registry.chapters()).toEqual([]);
-    registry.register(defineTourContribution({ chapters: [chapter] }));
+    registry.register({
+      owner: plugin,
+      contribution: defineTourContribution({ chapters: [chapter] }),
+    });
     expect(registry.get("demo.one")?.title).toBe("One");
     expect(() =>
-      registry.register(defineTourContribution({ chapters: [chapter] })),
-    ).toThrow(/already registered/);
+      registry.register({
+        owner: plugin,
+        contribution: defineTourContribution({ chapters: [chapter] }),
+      }),
+    ).toThrow(/Duplicate tips\.tourChapter "demo\.one"/);
   });
 
   it("assembles First steps from steps registered in any order, and drops it with none", () => {
     const registry = createTourRegistry();
-    registry.register(tipsTourContribution);
+    registry.register({ owner: tips, contribution: tipsTourContribution });
     expect(registry.get(firstStepsChapter.id)).toBeUndefined();
-    registry.register(
-      defineTourContribution({
+    registry.register({
+      owner: plugin,
+      contribution: defineTourContribution({
         steps: [
           defineTourStepContribution({
             chapter: firstStepsChapter.id,
@@ -59,9 +68,10 @@ describe("tour registry", () => {
           }),
         ],
       }),
-    );
-    registry.register(
-      defineTourContribution({
+    });
+    registry.register({
+      owner: plugin,
+      contribution: defineTourContribution({
         steps: [
           defineTourStepContribution({
             chapter: firstStepsChapter.id,
@@ -70,7 +80,7 @@ describe("tour registry", () => {
           }),
         ],
       }),
-    );
+    });
     expect(
       registry
         .get(firstStepsChapter.id)
@@ -85,12 +95,88 @@ describe("tour registry", () => {
       chapters: [],
       steps: [{ chapter: firstStepsChapter.id, order: 1, step: { id: "x" } }],
     } as unknown as TourContribution;
-    expect(() => registry.register(broken)).not.toThrow();
+    expect(() => registry.register({ owner: plugin, contribution: broken })).not.toThrow();
     expect(() =>
-      registry.register({ chapters: [] } as unknown as TourContribution),
+      registry.register({
+        owner: plugin,
+        contribution: { chapters: [] } as unknown as TourContribution,
+      }),
     ).not.toThrow();
     expect(warn).toHaveBeenCalled();
     expect(String(warn.mock.calls[0]?.[0])).toContain("tips.first-steps/x");
     warn.mockRestore();
+  });
+
+  it("rejects a chapter defined in another plugin's namespace", () => {
+    const registry = createTourRegistry();
+    expect(() =>
+      registry.register({
+        owner: definePluginMetadata({ pluginId: "intruder" }),
+        contribution: defineTourContribution({ chapters: [chapter] }),
+      }),
+    ).toThrow(/intruder.*demo/);
+    // The platform may register on behalf of a named plugin it cannot depend on.
+    expect(() =>
+      registry.register({
+        owner: tips,
+        contribution: defineTourContribution({ chapters: [chapter] }),
+        allowedNamespaces: ["demo"],
+      }),
+    ).not.toThrow();
+  });
+
+  it("drops an uninstalled plugin's chapters and steps, leaving others", () => {
+    const registry = createTourRegistry();
+    const gone = definePluginMetadata({ pluginId: "tour-uninstalled" });
+    const goneChapter = defineTourChapter({
+      plugin: gone,
+      key: "one",
+      title: "Gone",
+      promise: "p",
+      order: 2,
+      since: "1",
+      levels: [{ level: "view", gate, promise: "p", steps: [step("a"), step("b")] }],
+    });
+    registry.register({ owner: tips, contribution: tipsTourContribution });
+    registry.register({
+      owner: gone,
+      contribution: defineTourContribution({
+        chapters: [goneChapter],
+        steps: [
+          defineTourStepContribution({
+            chapter: firstStepsChapter.id,
+            order: 1,
+            step: { ...step("gone-step"), gate },
+          }),
+        ],
+      }),
+    });
+    registry.register({ owner: plugin, contribution: defineTourContribution({ chapters: [chapter] }) });
+    expect(registry.get(firstStepsChapter.id)).toBeDefined();
+
+    unregisterAllRegistriesByOwner({ pluginId: gone.pluginId });
+
+    expect(registry.get(goneChapter.id)).toBeUndefined();
+    expect(registry.get("demo.one")).toBeDefined();
+    // The only contributed step left with its plugin, so First steps vanishes.
+    expect(registry.get(firstStepsChapter.id)).toBeUndefined();
+  });
+
+  it("places a chapter next to its anchor whatever the numeric order says", () => {
+    const registry = createTourRegistry();
+    const other = definePluginMetadata({ pluginId: "other" });
+    const late = defineTourChapter({
+      plugin: other,
+      key: "late",
+      title: "Late",
+      promise: "p",
+      order: 99,
+      after: chapter.id,
+      since: "1",
+      levels: [{ level: "view", gate, promise: "p", steps: [step("a"), step("b")] }],
+    });
+    registry.register({ owner: other, contribution: defineTourContribution({ chapters: [late] }) });
+    registry.register({ owner: plugin, contribution: defineTourContribution({ chapters: [chapter] }) });
+    expect(registry.chapters().map((c) => c.id)).toEqual(["demo.one", "other.late"]);
   });
 });

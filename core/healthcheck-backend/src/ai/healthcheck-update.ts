@@ -16,7 +16,7 @@ import {
   type AiFieldDiff,
   type AiProposalPreview,
 } from "@checkstack/ai-common";
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import {
   validateHealthcheckDraft,
   type HealthcheckProposeInput,

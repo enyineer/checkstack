@@ -4,8 +4,9 @@
  * plugin does not stall the Vite dev server watching the repository, then
  * starts the backend. Explicit settings in the environment still win.
  */
+import { parseInstanceNamespace } from "@checkstack/backend-api/host";
 import path from "node:path";
-import { parseInstanceNamespace } from "@checkstack/backend-api";
+
 import {
   devStateEnvDefaults,
   devStatePaths,

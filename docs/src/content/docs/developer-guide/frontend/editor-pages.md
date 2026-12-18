@@ -29,12 +29,12 @@ export const fooRoutes = createRoutes("foo", {
 | Export | What it does |
 | --- | --- |
 | `useEditorSections({ prefix, sections, issues, initialExpanded? })` | Expanded state, the section being read, blocker counts per section and `jumpTo(anchor)`, which expands the section that holds the anchor and scrolls to it. |
-| `EditorBody` | The page body: the section index beside the editor column. `index` (the `indexProps` of `useEditorSections`) is required, so every editor shows the same section sidebar. |
+| `EditorBody` | The page body: the section index beside the editor column. `index` (the `indexProps` of `useEditorSections`) is required; the index shows from three sections (`shouldShowSectionIndex`), so a short editor, such as a one-section settings editor, gets the full width. |
 | `EditorSection` | One opaque section card. Collapsible, with a one-line `summary` when collapsed. Collapsed content stays mounted. |
-| `EditorSectionIndex` | The sticky index of sections with blocker counts, drawn by `EditorBody`. Shown from 1440px. |
+| `EditorSectionIndex` | The sticky index of sections with blocker counts, drawn by `EditorBody`. Shown from 1440px. It is a navigation column (`data-nav-column="editor-section-index"`): beside the sidebar it makes two, the most a page may show. |
 | `EditorSaveBar` | The sticky bar: what the save does, the blockers as jump links, Cancel, Discard and the one Save. |
 | `useSaveShortcut({ onSave })` | Ctrl or Cmd + S saves. |
-| `editorSaveState`, `issueCountsBySection`, `editorSectionAnchor` | The pure rules behind the components. |
+| `shouldShowSectionIndex({ sectionCount })`, `editorSaveState`, `issueCountsBySection`, `editorSectionAnchor` | The pure rules behind the components. |
 
 ```tsx
 import {

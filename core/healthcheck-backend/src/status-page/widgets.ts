@@ -14,7 +14,7 @@ import {
   defineWidgetType,
   type WidgetResolveContext,
   type StatusWidgetTypeExtensionPoint,
-} from "@checkstack/status-page-backend";
+} from "@checkstack/status-page-backend-api";
 import {
   HealthCheckApi,
   BannerConfigSchema,
@@ -49,14 +49,14 @@ async function envVisibleSystems(
   const envIds = ctx.publishedEnvironmentIds;
   if (!envIds || envIds.length === 0) return null;
   const key = `catalog.systemsInEnv:${[...envIds].toSorted().join(",")}`;
-  const ids = await ctx.cache(key, async () => {
+  const ids = await ctx.cache({ key, loader: async () => {
     const envs = await ctx.rpcClient
       .forPlugin(CatalogApi)
       .resolveEnvironments({ environmentIds: envIds });
     const set = new Set<string>();
     for (const env of envs) for (const s of env.systemIds) set.add(s);
     return [...set];
-  });
+  } });
   return new Set(ids);
 }
 
@@ -129,20 +129,20 @@ function uptimeToStatus(pct: number): PublicStatus {
 
 /** All systems' id -> name, fetched once per page resolve. */
 function systemNames(ctx: WidgetResolveContext): Promise<Map<string, string>> {
-  return ctx.cache("catalog.systemNames", async () => {
+  return ctx.cache({ key: "catalog.systemNames", loader: async () => {
     const { systems } = await ctx.rpcClient.forPlugin(CatalogApi).listSystems();
     return new Map(systems.map((s) => [s.id, s.name]));
-  });
+  } });
 }
 
 /** All catalog groups, fetched once per page resolve. */
 function allGroups(
   ctx: WidgetResolveContext,
 ): Promise<Array<{ id: string; name: string; systemIds: string[] }>> {
-  return ctx.cache("catalog.groups", async () => {
+  return ctx.cache({ key: "catalog.groups", loader: async () => {
     const groups = await ctx.rpcClient.forPlugin(CatalogApi).listGroups();
     return groups.map((g) => ({ id: g.id, name: g.name, systemIds: g.systemIds }));
-  });
+  } });
 }
 
 async function labelsFor(
@@ -287,7 +287,7 @@ async function systemPublicStatuses(
   ids: string[],
 ): Promise<Map<string, PublicStatus>> {
   const key = `healthcheck.publicStatuses:${[...ids].toSorted().join(",")}`;
-  const entries = await ctx.cache(key, async () => {
+  const entries = await ctx.cache({ key, loader: async () => {
     const [health, issues] = await Promise.all([
       measuredHealth(ctx, ids),
       triageIssues(ctx, ids),
@@ -303,7 +303,7 @@ async function systemPublicStatuses(
           }),
         ] as const,
     );
-  });
+  } });
   return new Map(entries);
 }
 
@@ -335,6 +335,9 @@ const banner = defineWidgetType({
   // Persisted page configs reference `statuspage.<id>`.
   idNamespace: statusPagePluginMetadata.pluginId,
   id: "banner",
+  // Rendered by healthcheck-frontend's lean public remote, which the public
+  // (custom-domain) bundle loads on demand.
+  rendererRemote: "@checkstack/healthcheck-frontend",
   label: "Status banner",
   description: "Overall status rolled up from the selected systems.",
   category: "Status",
@@ -349,7 +352,11 @@ const banner = defineWidgetType({
   assertBindingsReadable: assertSystems((c: BannerConfig) => ({
     systemIds: c.systemIds,
   })),
-  subscriptionCategory: "health",
+  subscriptionCategory: {
+    id: "health",
+    label: "Health & status changes",
+    defaultEnabled: false,
+  },
   resolveScopedSystems: async ({ config, ctx }) =>
     new Set(await bannerScopedIds(config, ctx)),
   async resolveScopedSystemsDetailed({ config, ctx }) {
@@ -372,6 +379,9 @@ const systemHealth = defineWidgetType({
   // Persisted page configs reference `statuspage.<id>`.
   idNamespace: statusPagePluginMetadata.pluginId,
   id: "systemHealth",
+  // Rendered by healthcheck-frontend's lean public remote, which the public
+  // (custom-domain) bundle loads on demand.
+  rendererRemote: "@checkstack/healthcheck-frontend",
   label: "System health",
   description: "A status row per selected system.",
   category: "Status",
@@ -386,7 +396,11 @@ const systemHealth = defineWidgetType({
   assertBindingsReadable: assertSystems((c: SystemHealthConfig) => ({
     systemIds: c.items.map((i) => i.systemId),
   })),
-  subscriptionCategory: "health",
+  subscriptionCategory: {
+    id: "health",
+    label: "Health & status changes",
+    defaultEnabled: false,
+  },
   async resolveScopedSystems({ config, ctx }) {
     const items = await systemHealthScopedItems(config, ctx);
     return new Set(items.map((i) => i.systemId));
@@ -457,6 +471,9 @@ const groupStatus = defineWidgetType({
   // Persisted page configs reference `statuspage.<id>`.
   idNamespace: statusPagePluginMetadata.pluginId,
   id: "groupStatus",
+  // Rendered by healthcheck-frontend's lean public remote, which the public
+  // (custom-domain) bundle loads on demand.
+  rendererRemote: "@checkstack/healthcheck-frontend",
   label: "Group status",
   description: "Rolled-up status of every system in a catalog group.",
   category: "Status",
@@ -469,7 +486,11 @@ const groupStatus = defineWidgetType({
   assertBindingsReadable: assertSystems((c: GroupStatusConfig) => ({
     groupIds: [c.groupId],
   })),
-  subscriptionCategory: "health",
+  subscriptionCategory: {
+    id: "health",
+    label: "Health & status changes",
+    defaultEnabled: false,
+  },
   resolveScopedSystems: async ({ config, ctx }) =>
     new Set(await groupStatusScopedIds(config, ctx)),
   async resolveScopedSystemsDetailed({ config, ctx }) {
@@ -501,6 +522,9 @@ const uptime = defineWidgetType({
   // Persisted page configs reference `statuspage.<id>`.
   idNamespace: statusPagePluginMetadata.pluginId,
   id: "uptime",
+  // Rendered by healthcheck-frontend's lean public remote, which the public
+  // (custom-domain) bundle loads on demand.
+  rendererRemote: "@checkstack/healthcheck-frontend",
   label: "Uptime history",
   description: "A daily uptime bar chart for one system.",
   category: "Status",
@@ -513,7 +537,11 @@ const uptime = defineWidgetType({
   assertBindingsReadable: assertSystems((c: UptimeConfig) => ({
     systemIds: [c.systemId],
   })),
-  subscriptionCategory: "health",
+  subscriptionCategory: {
+    id: "health",
+    label: "Health & status changes",
+    defaultEnabled: false,
+  },
   resolveScopedSystems: async ({ config, ctx }) =>
     new Set(await uptimeScopedIds(config, ctx)),
   async resolveScopedSystemsDetailed({ config: c, ctx }) {

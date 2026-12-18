@@ -16,13 +16,13 @@ import {
 } from "@checkstack/automation-common";
 import { createTriggerRegistry } from "../trigger-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
-import { defineArtifactType, defineTrigger } from "../action-types";
-import { defineEntityType } from "../entity/entity-type";
+import { defineArtifactType, defineTrigger } from "@checkstack/automation-backend-api";
+import { defineEntityType } from "@checkstack/automation-backend-api";
 import { createChangeDeriverRegistry } from "../entity/change-derivers";
-import { defineEntityTrigger, toTriggerDefinition } from "../entity/entity-triggers";
+import { defineEntityTrigger, toTriggerDefinition } from "@checkstack/automation-backend-api";
 import { createOutcomeRegistry } from "../outcomes/outcome-registry";
 import { compileOutcomes } from "../outcomes/outcome-compiler";
-import type { EventOutcomeSpec } from "../outcomes/outcome-types";
+import type { EventOutcomeSpec } from "@checkstack/automation-backend-api";
 import { HEALTH_OUTCOME_ID, healthOutcome } from "./outcome-test-fixtures";
 import { resolveRunSubject, resolveSetSubject, subjectOfArtifact } from "./run-subject";
 import { entityKind } from "@checkstack/common";

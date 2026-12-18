@@ -10,3 +10,9 @@ export {
   parseHealthEntityId,
   type ParsedHealthEntityId,
 } from "./health-entity-id";
+export * from "./health-check";
+export * from "./base-strategy-config";
+export * from "./collector-strategy";
+export * from "./collector-registry";
+export * from "./incremental-aggregation";
+export * from "./aggregated-result";

@@ -66,6 +66,17 @@ describe("classifyTestFile", () => {
     ).toBe("isolated");
   });
 
+  it("isolates a .ts test that loads the DOM through @checkstack/test-dom-setup", () => {
+    // Regression: `ownControl.test.ts` did this, ran in the shared process and
+    // replaced `fetch`/`Response` for ~100 later real-HTTP tests.
+    expect(
+      classifyTestFile({
+        file: "core/ui/src/components/ownControl.test.ts",
+        source: 'import "@checkstack/test-dom-setup";\n',
+      }),
+    ).toBe("isolated");
+  });
+
   it("isolates .tsx files and global polluters, keeps plain tests shared", () => {
     expect(classifyTestFile({ file: "a.test.tsx", source: "" })).toBe("isolated");
     expect(classifyTestFile({ file: "a.test.ts", source: 'mock.module("x", () => ({}));' })).toBe(

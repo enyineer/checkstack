@@ -9,7 +9,7 @@
  * unit-tested without rendering React.
  */
 
-import type { StatusOrNeutral } from "@checkstack/common";
+import type { ConnectionTestResult, StatusOrNeutral } from "@checkstack/common";
 
 export interface ConnectionStatusPresentation {
   label: string;
@@ -25,9 +25,9 @@ export interface ConnectionStatusPresentation {
 export function presentConnectionStatus({
   testResult,
 }: {
-  testResult: { success: boolean; message?: string } | undefined;
+  testResult: Pick<ConnectionTestResult, "ok" | "message"> | undefined;
 }): ConnectionStatusPresentation {
   if (!testResult) return { label: "Untested", status: "neutral" };
-  if (testResult.success) return { label: "Connected", status: "up" };
+  if (testResult.ok) return { label: "Connected", status: "up" };
   return { label: "Failed", status: "down" };
 }

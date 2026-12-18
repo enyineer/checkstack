@@ -3,11 +3,8 @@ import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import type { SourceBinding } from "@checkstack/telemetry-common";
-import {
-  createTelemetrySourceRegistry,
-  defineTelemetrySourceType,
-  type TelemetrySourceRegistry,
-} from "../extension-points";
+import { createTelemetrySourceRegistry, type TelemetrySourceRegistry } from "../extension-points";
+import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 import { invokePullHealthHooks } from "./pull-capability";
 
 interface HookCalls {

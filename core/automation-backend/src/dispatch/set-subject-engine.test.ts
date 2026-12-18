@@ -14,7 +14,7 @@ import {
 } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
-import { defineArtifactType, type ActionDefinition } from "../action-types";
+import { defineArtifactType, type ActionDefinition } from "@checkstack/automation-backend-api";
 import { createTriggerRegistry } from "../trigger-registry";
 import { definePluginMetadata } from "@checkstack/common";
 import { lookupOf, sampleCatalog } from "../outcomes/fake-target-providers";
@@ -23,8 +23,8 @@ import type { DispatchDeps } from "./types";
 import { dispatchTrigger } from "./engine";
 import { makeDispatchDeps, makeRecordingAction, testPlugin } from "./test-fixtures";
 import type { LoadedAutomation } from "./types";
-import { defineAction } from "../action-types";
-import { defineTrigger } from "../action-types";
+import { defineAction } from "@checkstack/automation-backend-api";
+import { defineTrigger } from "@checkstack/automation-backend-api";
 import { entityKind } from "@checkstack/common";
 
 const incidentArtifact = defineArtifactType({

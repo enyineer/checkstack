@@ -1,5 +1,6 @@
 import { ORPCError } from "@orpc/server";
-import type { CollectorRegistry, SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
 import { withDuplicateLock } from "./duplicate-lock";
 import {
   collectDuplicateKeys,

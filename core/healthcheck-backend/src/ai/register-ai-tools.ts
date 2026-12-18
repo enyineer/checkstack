@@ -1,4 +1,4 @@
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { createHealthcheckProposeTool } from "./healthcheck-propose";
 import { createHealthcheckUpdateTool } from "./healthcheck-update";
 import {

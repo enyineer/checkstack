@@ -26,27 +26,27 @@ describe.skipIf(!isIntegrationEnabled())("audience dispatch claims (real Postgre
     await testDb.dispose();
   });
 
-  it("claims per (resource type, key): a retried pair is not fresh, a different pair is", async () => {
+  it("claims per (sink, key): a retried pair is not fresh, a different pair is", async () => {
     const claims = createAudienceDispatchClaims({ db: testDb.db });
-    expect(await claims.claim({ resourceType: "a.type", idempotencyKey: "k" })).toBe(true);
-    expect(await claims.claim({ resourceType: "a.type", idempotencyKey: "k" })).toBe(false);
-    // A different sink (resource type) claims the same key on its own.
-    expect(await claims.claim({ resourceType: "b.type", idempotencyKey: "k" })).toBe(true);
+    expect(await claims.claim({ sinkId: "a.type", idempotencyKey: "k" })).toBe(true);
+    expect(await claims.claim({ sinkId: "a.type", idempotencyKey: "k" })).toBe(false);
+    // A different sink claims the same key on its own.
+    expect(await claims.claim({ sinkId: "b.type", idempotencyKey: "k" })).toBe(true);
     // A different key on the same sink claims on its own.
-    expect(await claims.claim({ resourceType: "a.type", idempotencyKey: "k2" })).toBe(true);
+    expect(await claims.claim({ sinkId: "a.type", idempotencyKey: "k2" })).toBe(true);
   });
 
   it("a released claim is claimable again, so a failed send is retried", async () => {
     const claims = createAudienceDispatchClaims({ db: testDb.db });
-    expect(await claims.claim({ resourceType: "c.type", idempotencyKey: "k" })).toBe(true);
-    await claims.release({ resourceType: "c.type", idempotencyKey: "k" });
-    expect(await claims.claim({ resourceType: "c.type", idempotencyKey: "k" })).toBe(true);
+    expect(await claims.claim({ sinkId: "c.type", idempotencyKey: "k" })).toBe(true);
+    await claims.release({ sinkId: "c.type", idempotencyKey: "k" });
+    expect(await claims.claim({ sinkId: "c.type", idempotencyKey: "k" })).toBe(true);
   });
 
   it("prune drops claims older than the window", async () => {
     const claims = createAudienceDispatchClaims({ db: testDb.db });
-    await claims.claim({ resourceType: "d.type", idempotencyKey: "k" });
+    await claims.claim({ sinkId: "d.type", idempotencyKey: "k" });
     await claims.prune({ before: new Date(Date.now() + 1000) });
-    expect(await claims.claim({ resourceType: "d.type", idempotencyKey: "k" })).toBe(true);
+    expect(await claims.claim({ sinkId: "d.type", idempotencyKey: "k" })).toBe(true);
   });
 });

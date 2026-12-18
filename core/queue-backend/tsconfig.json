@@ -11,19 +11,22 @@
       "path": "../backend-api"
     },
     {
-      "path": "../command-backend"
+      "path": "../command-backend-api"
     },
     {
       "path": "../common"
     },
     {
-      "path": "../notification-backend"
+      "path": "../notification-backend-api"
     },
     {
       "path": "../notification-common"
     },
     {
       "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-backend-api"
     },
     {
       "path": "../problems-common"

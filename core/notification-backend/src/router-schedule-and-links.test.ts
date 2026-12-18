@@ -59,7 +59,7 @@ function build() {
     signalService: {} as never,
     strategyRegistry: {
       getStrategies: () => strategies,
-      getStrategy: (id: string) => strategies.find((s) => s.qualifiedId === id),
+      getStrategy: ({ qualifiedId: id }: { qualifiedId: string }) => strategies.find((s) => s.qualifiedId === id),
     } as never,
     rpcApi: { forPlugin: () => ({}) } as never,
     logger,

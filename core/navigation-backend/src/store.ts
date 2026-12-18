@@ -75,32 +75,35 @@ export function createDbNavigationStore({
     },
 
     async star({ userId, key, target, label, limit }) {
-      return withScopedTransaction(db, async (tx): Promise<StarResult> => {
-        const existing = await tx
-          .select({
-            key: schema.userNavItem.key,
-            position: schema.userNavItem.position,
-          })
-          .from(schema.userNavItem)
-          .where(ownRows({ userId, kind: "star" }));
-        const plan = planStar({ existing, key, limit });
-        if (plan.action === "reject") return { ok: false, reason: "limit" };
-        const position = plan.action === "insert" ? plan.position : 0;
-        // Upsert so a concurrent star of the same key stays idempotent: the
-        // conflict path refreshes label/target and never moves the item.
-        const rows = await tx
-          .insert(schema.userNavItem)
-          .values({ userId, kind: "star", key, target, label, position })
-          .onConflictDoUpdate({
-            target: [
-              schema.userNavItem.userId,
-              schema.userNavItem.kind,
-              schema.userNavItem.key,
-            ],
-            set: { target, label },
-          })
-          .returning();
-        return { ok: true, row: rows[0] };
+      return withScopedTransaction({
+        db,
+        run: async (tx): Promise<StarResult> => {
+          const existing = await tx
+            .select({
+              key: schema.userNavItem.key,
+              position: schema.userNavItem.position,
+            })
+            .from(schema.userNavItem)
+            .where(ownRows({ userId, kind: "star" }));
+          const plan = planStar({ existing, key, limit });
+          if (plan.action === "reject") return { ok: false, reason: "limit" };
+          const position = plan.action === "insert" ? plan.position : 0;
+          // Upsert so a concurrent star of the same key stays idempotent: the
+          // conflict path refreshes label/target and never moves the item.
+          const rows = await tx
+            .insert(schema.userNavItem)
+            .values({ userId, kind: "star", key, target, label, position })
+            .onConflictDoUpdate({
+              target: [
+                schema.userNavItem.userId,
+                schema.userNavItem.kind,
+                schema.userNavItem.key,
+              ],
+              set: { target, label },
+            })
+            .returning();
+          return { ok: true, row: rows[0] };
+        },
       });
     },
 
@@ -116,60 +119,73 @@ export function createDbNavigationStore({
     },
 
     async reorderStarred({ userId, keys }) {
-      await withScopedTransaction(db, async (tx) => {
-        const owned = await tx
-          .select({
-            key: schema.userNavItem.key,
-            position: schema.userNavItem.position,
-          })
-          .from(schema.userNavItem)
-          .where(ownRows({ userId, kind: "star" }));
-        for (const change of planReorder({ owned, keys })) {
-          await tx
-            .update(schema.userNavItem)
-            .set({ position: change.position })
-            .where(
-              and(
-                ownRows({ userId, kind: "star" }),
-                eq(schema.userNavItem.key, change.key),
-              ),
-            );
-        }
+      await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const owned = await tx
+            .select({
+              key: schema.userNavItem.key,
+              position: schema.userNavItem.position,
+            })
+            .from(schema.userNavItem)
+            .where(ownRows({ userId, kind: "star" }));
+          for (const change of planReorder({ owned, keys })) {
+            await tx
+              .update(schema.userNavItem)
+              .set({ position: change.position })
+              .where(
+                and(
+                  ownRows({ userId, kind: "star" }),
+                  eq(schema.userNavItem.key, change.key),
+                ),
+              );
+          }
+        },
       });
     },
 
     async recordVisit({ userId, key, target, label, limit }) {
-      await withScopedTransaction(db, async (tx) => {
-        const now = new Date();
-        await tx
-          .insert(schema.userNavItem)
-          .values({ userId, kind: "recent", key, target, label, visitedAt: now })
-          .onConflictDoUpdate({
-            target: [
-              schema.userNavItem.userId,
-              schema.userNavItem.kind,
-              schema.userNavItem.key,
-            ],
-            set: { target, label, visitedAt: now },
-          });
-        const rows = await tx
-          .select({
-            key: schema.userNavItem.key,
-            visitedAt: schema.userNavItem.visitedAt,
-          })
-          .from(schema.userNavItem)
-          .where(ownRows({ userId, kind: "recent" }));
-        const prune = selectRecentToPrune({ rows, limit });
-        if (prune.length > 0) {
+      await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const now = new Date();
           await tx
-            .delete(schema.userNavItem)
-            .where(
-              and(
-                ownRows({ userId, kind: "recent" }),
-                inArray(schema.userNavItem.key, prune),
-              ),
-            );
-        }
+            .insert(schema.userNavItem)
+            .values({
+              userId,
+              kind: "recent",
+              key,
+              target,
+              label,
+              visitedAt: now,
+            })
+            .onConflictDoUpdate({
+              target: [
+                schema.userNavItem.userId,
+                schema.userNavItem.kind,
+                schema.userNavItem.key,
+              ],
+              set: { target, label, visitedAt: now },
+            });
+          const rows = await tx
+            .select({
+              key: schema.userNavItem.key,
+              visitedAt: schema.userNavItem.visitedAt,
+            })
+            .from(schema.userNavItem)
+            .where(ownRows({ userId, kind: "recent" }));
+          const prune = selectRecentToPrune({ rows, limit });
+          if (prune.length > 0) {
+            await tx
+              .delete(schema.userNavItem)
+              .where(
+                and(
+                  ownRows({ userId, kind: "recent" }),
+                  inArray(schema.userNavItem.key, prune),
+                ),
+              );
+          }
+        },
       });
     },
 
@@ -204,13 +220,16 @@ export function createDbNavigationStore({
     },
 
     async deleteUser({ userId }) {
-      await withScopedTransaction(db, async (tx) => {
-        await tx
-          .delete(schema.userNavItem)
-          .where(eq(schema.userNavItem.userId, userId));
-        await tx
-          .delete(schema.userNavPreference)
-          .where(eq(schema.userNavPreference.userId, userId));
+      await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          await tx
+            .delete(schema.userNavItem)
+            .where(eq(schema.userNavItem.userId, userId));
+          await tx
+            .delete(schema.userNavPreference)
+            .where(eq(schema.userNavPreference.userId, userId));
+        },
       });
     },
   };

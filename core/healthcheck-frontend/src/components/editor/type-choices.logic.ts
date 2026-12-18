@@ -3,11 +3,8 @@
  * full "More types" catalog, both built from what the strategies declare
  * (`templates`). See `type-choices.logic.test.ts`.
  */
-import {
-  STRATEGY_CATEGORY_META,
-  type HealthCheckStrategyDto,
-  type StrategyCategory,
-} from "@checkstack/healthcheck-common";
+import type { PluginIcon } from "@checkstack/common";
+import type { HealthCheckStrategyDto } from "@checkstack/healthcheck-common";
 
 export interface TypeChoice {
   /** Stable key: `<strategyId>` or `<strategyId>:<templateId>`. */
@@ -16,8 +13,13 @@ export interface TypeChoice {
   templateId?: string;
   label: string;
   description?: string;
-  icon?: string;
-  category: StrategyCategory;
+  icon?: PluginIcon;
+  /** Open category id (a well-known one or a plugin's own). */
+  category: string;
+  /** Resolved label of the category group, as the strategy declared it. */
+  categoryLabel: string;
+  /** Ascending sort position of the category group. */
+  categoryOrder: number;
   /** Position among the chips; absent = only under "More types". */
   featured?: number;
 }
@@ -28,10 +30,20 @@ export interface TypeChoice {
  */
 export function typeChoices({
   strategies,
+  keepStrategyId,
 }: {
   strategies: ReadonlyArray<HealthCheckStrategyDto>;
+  /**
+   * A deprecated strategy is no longer offered for NEW checks; the one named
+   * here (the strategy of the check being edited) stays selectable.
+   */
+  keepStrategyId?: string;
 }): TypeChoice[] {
-  return strategies.flatMap((strategy): TypeChoice[] => {
+  const offered = strategies.filter(
+    (strategy) =>
+      strategy.deprecated === undefined || strategy.id === keepStrategyId,
+  );
+  return offered.flatMap((strategy): TypeChoice[] => {
     const templates = strategy.templates ?? [];
     if (templates.length === 0) {
       return [
@@ -42,6 +54,8 @@ export function typeChoices({
           ...(strategy.description ? { description: strategy.description } : {}),
           ...(strategy.icon ? { icon: strategy.icon } : {}),
           category: strategy.category,
+          categoryLabel: strategy.categoryLabel,
+          categoryOrder: strategy.categoryOrder,
         },
       ];
     }
@@ -53,6 +67,8 @@ export function typeChoices({
       ...((template.description ?? strategy.description) ? { description: template.description ?? strategy.description } : {}),
       ...((template.icon ?? strategy.icon) ? { icon: template.icon ?? strategy.icon } : {}),
       category: strategy.category,
+      categoryLabel: strategy.categoryLabel,
+      categoryOrder: strategy.categoryOrder,
       ...(template.featured === undefined ? {} : { featured: template.featured }),
     }));
   });
@@ -72,7 +88,7 @@ export function groupedChoices({
 }: {
   choices: ReadonlyArray<TypeChoice>;
   query: string;
-}): Array<{ category: StrategyCategory; label: string; choices: TypeChoice[] }> {
+}): Array<{ category: string; label: string; choices: TypeChoice[] }> {
   const needle = query.trim().toLowerCase();
   const matching = choices.filter(
     (choice) =>
@@ -81,18 +97,28 @@ export function groupedChoices({
       (choice.description ?? "").toLowerCase().includes(needle) ||
       choice.strategyId.toLowerCase().includes(needle),
   );
-  const groups = new Map<StrategyCategory, TypeChoice[]>();
+  const groups = new Map<
+    string,
+    { label: string; order: number; choices: TypeChoice[] }
+  >();
   for (const choice of matching) {
-    groups.set(choice.category, [...(groups.get(choice.category) ?? []), choice]);
+    const group = groups.get(choice.category) ?? {
+      label: choice.categoryLabel,
+      order: choice.categoryOrder,
+      choices: [],
+    };
+    group.choices.push(choice);
+    groups.set(choice.category, group);
   }
   return [...groups.entries()]
     .toSorted(
-      ([a], [b]) => (STRATEGY_CATEGORY_META[a]?.sortOrder ?? 99) - (STRATEGY_CATEGORY_META[b]?.sortOrder ?? 99),
+      ([idA, a], [idB, b]) =>
+        a.order - b.order || a.label.localeCompare(b.label) || idA.localeCompare(idB),
     )
-    .map(([category, list]) => ({
+    .map(([category, group]) => ({
       category,
-      label: STRATEGY_CATEGORY_META[category]?.label ?? category,
-      choices: list.toSorted((a, b) => a.label.localeCompare(b.label)),
+      label: group.label,
+      choices: group.choices.toSorted((a, b) => a.label.localeCompare(b.label)),
     }));
 }
 

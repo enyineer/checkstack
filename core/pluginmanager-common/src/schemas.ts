@@ -16,6 +16,7 @@ export const compatibilityIssueSchema = z.object({
     "missing-dependency",
     "version-mismatch",
     "platform-version-mismatch",
+    "remote-name-collision",
   ]),
   dependency: z.string(),
   declared: z.string(),
@@ -54,6 +55,22 @@ export const uninstallPreviewSchema = z.object({
   pluginConfigCount: z.number().int().nonnegative(),
 });
 export type UninstallPreview = z.infer<typeof uninstallPreviewSchema>;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Install sources offered by the host's installer registry.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const installSourceSchema = z.object({
+  /** The `PluginSource.type` an installer handles (`npm`, or `<pluginId>.<id>`). */
+  id: z.string(),
+  label: z.string(),
+  description: z.string().optional(),
+  /** `form`: render `fields`; `upload`: upload a tarball, then use its artifact id. */
+  input: z.enum(["form", "upload"]),
+  /** JSON Schema of the user-facing fields (without `type`), for `input: "form"`. */
+  fields: z.record(z.string(), z.unknown()).optional(),
+});
+export type InstallSource = z.infer<typeof installSourceSchema>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Installed-plugin row returned from `list`.

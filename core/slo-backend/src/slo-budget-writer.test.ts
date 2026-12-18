@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
-import type { EntityHandle } from "@checkstack/automation-backend";
+import type { EntityHandle } from "@checkstack/automation-backend-api";
 import type { SloDowntimeEvent, SloObjective } from "@checkstack/slo-common";
 import { SloEngine, type SloBudgetWriter } from "./slo-engine";
 import type { SloService } from "./service";

@@ -73,19 +73,34 @@ The Queue system is built on a **factory pattern** that allows different backend
 The `QueuePlugin` interface defines how to create queue instances:
 
 ```typescript
-interface QueuePlugin<Config = unknown> {
-  id: string;                      // Unique plugin identifier (e.g., "memory", "redis")
-  label: string;                   // Human-readable name (sentence case)
-  description?: string;            // Optional description
-  icon?: LucideIconName;           // Optional icon
+interface QueuePlugin<Config = unknown> extends RegistryDefinition<Config, QueueCapabilities> {
+  id: string;                      // Persisted active-backend id (e.g., "memory", "bullmq"); never rename
+  label: Text;                     // Human-readable name (sentence case)
+  description?: Text;              // Optional description
+  icon?: IconName;                 // Optional icon
 
   config: Versioned<Config>;       // Schema, version and migrations
 
-  createQueue<T>(name: string, config: Config): Queue<T>;
+  /** Required: what the backend is. The platform decides from these, never from `id`. */
+  capabilities: QueueCapabilities;
+  /** `true` on the backend a fresh install starts on (at most one backend). */
+  isDefault?: boolean;
+
+  createQueue<T>(args: { name: string; config: Config; logger: Logger }): Queue<T>;
 }
+
+type QueueCapabilities = {
+  distributed: boolean; // jobs shared by every replica; false = one instance only
+  persistent: boolean;  // pending jobs survive a restart
+  recurring: boolean;   // scheduleRecurring is honoured
+  delay: boolean;       // startDelay is honoured
+  priority: boolean;    // priority orders jobs
+};
 ```
 
 All queue plugins must implement this interface to be compatible with the system.
+
+The platform never recognises a backend by its id. The settings page shows the "single-instance queue" warning for any backend whose `capabilities.distributed` is `false`, and a fresh install starts on the backend that declares `isDefault` (the in-memory one). A stored active backend id such as `"memory"` is persisted data and keeps resolving through the registry. At most one registered backend may declare `isDefault`, and its config schema must parse `{}` (every field has a default); a violation throws at registration, naming both plugins.
 
 #### Queue backend extension point
 
@@ -97,7 +112,7 @@ interface QueueBackendExtensionPoint {
 }
 ```
 
-Register from `init`, and declare `contributes: [queueBackendExtensionPoint]` on `registerInit` so the queue manager initializes after every backend has registered.
+Register from `init`, and declare `contributes: [queueBackendExtensionPoint]` on `registerInit` so the queue manager initializes after every backend has registered. The host enforces this: calling `env.getExtensionPoint(queueBackendExtensionPoint)` from a plugin that did not declare `contributes` fails the plugin's boot with a message naming the missing declaration, and the repo guard `scripts/extension-point-ordering.test.ts` catches the same mistake statically.
 
 #### QueueManager
 
@@ -110,11 +125,12 @@ interface QueueManager {
   
   // Active backend management
   getActivePlugin(): string;
-  setActiveBackend(pluginId: string, config: unknown): Promise<void>;
+  getActiveState(): QueueActiveState; // "active", or "unavailable" with the reason
+  setActiveBackend(args: { pluginId: string; config: unknown }): Promise<SwitchResult>;
+  testBackend(args: { pluginId: string; config: unknown }): Promise<ConnectionTestResult>;
   
   // Multi-instance coordination  
   startPolling(intervalMs?: number): void;
-  stopPolling(): void;
   
   // Monitoring and status
   getInFlightJobCount(): Promise<number>;
@@ -126,6 +142,8 @@ interface QueueManager {
 ```
 
 Applications use `QueueManager.getQueue()` to obtain queue references without knowing which backend is active. The returned queue is actually a `QueueProxy` that provides stable references across backend switches.
+
+**Uninstalling the active backend's plugin.** The manager listens to the owned `queue.backend` registry. When the plugin that contributed the ACTIVE backend is uninstalled, the manager stops the queues it built, drops them and reports `getActiveState()` as `unavailable` with the reason; it logs an error and every `enqueue` on a proxy fails with that reason instead of reaching a dead backend. It does not silently fall back to another backend (jobs would be lost without a trace). Stored consumers are kept, and when the plugin is installed again the manager rebuilds the queues from the stored config and re-applies them. `queue.getConfiguration` returns `status: "unavailable"` with the reason, which the settings page shows as an error.
 
 #### QueueProxy
 
@@ -149,36 +167,39 @@ The `Queue` interface is the primary interaction point:
 
 ```typescript
 interface Queue<T = unknown> {
-  enqueue(
-    data: T,
+  enqueue(args: {
+    data: T;
     options?: {
       priority?: number;
       startDelay?: number;  // Delay before job becomes available
       jobId?: string;       // For deduplication
-    }
-  ): Promise<string>;
+    };
+  }): Promise<string>;
 
-  consume(
-    consumer: QueueConsumer<T>,
-    options: ConsumeOptions
-  ): Promise<void>;
+  consume(args: {
+    consumer: QueueConsumer<T>;
+    options: ConsumeOptions;
+  }): Promise<void>;
 
-  // Recurring job management (native support)
-  scheduleRecurring(
-    jobId: string,
-    data: T,
-    intervalSeconds: number,
-    options?: { startDelay?: number }
-  ): Promise<void>;
-  cancelRecurring(jobId: string): Promise<void>;
+  // Recurring job management (native support): an interval OR a cron pattern
+  scheduleRecurring(args: {
+    data: T;
+    options: {
+      jobId: string;
+      startDelay?: number;
+      priority?: number;
+    } & ({ intervalSeconds: number } | { cronPattern: string });
+  }): Promise<string>;
+  cancelRecurring(args: { jobId: string }): Promise<void>;
   listRecurringJobs(): Promise<string[]>;
-  getRecurringJobDetails(jobId: string): Promise<RecurringJobDetails | undefined>;
+  getRecurringJobDetails(args: { jobId: string }): Promise<RecurringJobDetails | undefined>;
   
   // Monitoring
   getInFlightCount(): Promise<number>;
   stop(): Promise<void>;
   getStats(): Promise<QueueStats>;
-  testConnection(): Promise<void>;
+  // ok: false = the check completed and the backend is not usable
+  testConnection(): Promise<ConnectionTestOutcome>;
 }
 ```
 
@@ -231,7 +252,7 @@ Jobs are stored in priority order (higher priority first). When multiple jobs ar
 Jobs can be enqueued with a `startDelay` option (in seconds):
 
 ```typescript
-await queue.enqueue(data, { startDelay: 60 }); // Available in 60 seconds
+await queue.enqueue({ data, options: { startDelay: 60 } }); // Available in 60 seconds
 ```
 
 **Implementation:**
@@ -261,7 +282,7 @@ When a consumer throws an error:
 When enqueuing with a custom `jobId`:
 
 ```typescript
-await queue.enqueue(data, { jobId: 'healthcheck:system-123' });
+await queue.enqueue({ data, options: { jobId: 'healthcheck:system-123' } });
 ```
 
 **Behavior:**
@@ -419,7 +440,7 @@ register(env) {
         },
       });
       // Anywhere later (a router, a hook): enqueue typed work.
-      await exports.enqueue({ reportId: "r1" }, { startDelay: 5_000 });
+      await exports.enqueue({ data: { reportId: "r1" }, startDelay: 5_000 });
     },
   });
 }
@@ -521,10 +542,13 @@ export class RedisQueue<T> implements Queue<T> {
     });
   }
 
-  async enqueue(
-    data: T,
-    options?: { priority?: number; delaySeconds?: number; jobId?: string }
-  ): Promise<string> {
+  async enqueue({
+    data,
+    options,
+  }: {
+    data: T;
+    options?: { priority?: number; delaySeconds?: number; jobId?: string };
+  }): Promise<string> {
     const jobId = options?.jobId ?? crypto.randomUUID();
     const job: QueueJob<T> = {
       id: jobId,
@@ -557,7 +581,13 @@ export class RedisQueue<T> implements Queue<T> {
     return jobId;
   }
 
-  async consume(consumer: QueueConsumer<T>, options: ConsumeOptions): Promise<void> {
+  async consume({
+    consumer,
+    options,
+  }: {
+    consumer: QueueConsumer<T>;
+    options: ConsumeOptions;
+  }): Promise<void> {
     // Register consumer and start polling loop
     // Implementation details omitted for brevity
   }
@@ -581,16 +611,50 @@ export class RedisQueue<T> implements Queue<T> {
 Create the plugin class:
 
 ```typescript
-import { QueuePlugin } from '@checkstack/queue-api';
+import type {
+  CreateQueueArgs,
+  Queue,
+  QueueCapabilities,
+  QueuePlugin,
+} from '@checkstack/queue-api';
 
 export class RedisQueuePlugin implements QueuePlugin<RedisQueueConfig> {
+  // Persisted as the active-backend id: never rename it.
   id = 'redis';
   label = 'Redis queue';
   description = 'Production-ready queue backed by Redis';
   config = new Versioned({ version: 1, schema: redisConfigSchema });
+  // Declared, never inferred from the id: the settings page warns for a
+  // backend that is not distributed.
+  capabilities: QueueCapabilities = {
+    distributed: true,
+    persistent: true,
+    recurring: true,
+    delay: true,
+    priority: true,
+  };
 
-  createQueue<T>(name: string, config: RedisQueueConfig): Queue<T> {
+  createQueue<T>({ name, config }: CreateQueueArgs<RedisQueueConfig>): Queue<T> {
     return new RedisQueue<T>(name, config);
+  }
+}
+```
+
+#### Report the connection test as an outcome
+
+`Queue.testConnection()` answers with a `ConnectionTestOutcome` from `@checkstack/common`. The queue settings page runs it through the `queue.testConnection` RPC against the draft config before it is saved, and `setActiveBackend` refuses to switch when it fails. Return `ok: false` when the check completed and the backend is not usable; a thrown error is reported as a failed outcome too.
+
+```typescript
+async testConnection(): Promise<ConnectionTestOutcome> {
+  try {
+    await this.redis.ping();
+    return { ok: true, message: `Connected to Redis at ${this.config.host}.` };
+  } catch (error) {
+    return {
+      ok: false,
+      message: `Cannot reach Redis at ${this.config.host}.`,
+      details: extractErrorMessage(error),
+    };
   }
 }
 ```
@@ -666,13 +730,16 @@ describe('RedisQueue', () => {
     const queue = new RedisQueue('test', defaultConfig);
     const processed: number[] = [];
 
-    await queue.consume(async (job) => {
-      processed.push(job.data as number);
-    }, { consumerGroup: 'test-group' });
+    await queue.consume({
+      consumer: async (job) => {
+        processed.push(job.data as number);
+      },
+      options: { consumerGroup: 'test-group' },
+    });
 
-    await queue.enqueue(1, { priority: 5 });
-    await queue.enqueue(2, { priority: 10 });
-    await queue.enqueue(3, { priority: 1 });
+    await queue.enqueue({ data: 1, options: { priority: 5 } });
+    await queue.enqueue({ data: 2, options: { priority: 10 } });
+    await queue.enqueue({ data: 3, options: { priority: 1 } });
 
     await sleep(100);
     expect(processed).toEqual([2, 1, 3]); // Highest priority first
@@ -904,14 +971,14 @@ class RedisQueue<T> implements Queue<T> {
   // - queue:{queue}:processed:{group} → Set of job IDs processed by group
   // - queue:{queue}:consumers:{group} → List of consumer IDs
 
-  async enqueue(data, options) {
+  async enqueue({ data, options }) {
     // 1. Check for duplicate jobId
     // 2. Store job data as hash
     // 3. Add to pending or delayed sorted set
     // 4. Publish notification to consumers
   }
 
-  async consume(consumer, options) {
+  async consume({ consumer, options }) {
     // 1. Register consumer in group list
     // 2. Start polling loop with BLPOP or Pub/Sub
     // 3. Claim job atomically using Lua script
@@ -940,29 +1007,34 @@ async function scheduleHealthCheck(queueManager: QueueManager, configId: string,
   const jobId = `healthcheck:${configId}:${systemId}`;
   
   // Schedule as recurring job - the queue handles rescheduling automatically
-  await queue.scheduleRecurring(
-    jobId,
-    { configId, systemId },
-    intervalSeconds,
-    { startDelay: 0 } // Run immediately the first time
-  );
+  await queue.scheduleRecurring({
+    data: { configId, systemId },
+    options: {
+      jobId,
+      intervalSeconds,
+      startDelay: 0, // Run immediately the first time
+    },
+  });
 }
 
 // Consumer (work-queue mode - only one instance runs each check)
 const queue = queueManager.getQueue<HealthCheckData>('health-checks');
-await queue.consume(async (job) => {
-  const { configId, systemId } = job.data;
-  
-  // Execute health check
-  const result = await runHealthCheck(configId, systemId);
-  
-  // Store result
-  await saveHealthCheckResult(systemId, result);
-  
-  // No need to manually reschedule - scheduleRecurring handles this!
-}, {
-  consumerGroup: 'health-checks',  // Shared group = work queue
-  maxRetries: 0,                    // Don't retry (next interval will run anyway)
+await queue.consume({
+  consumer: async (job) => {
+    const { configId, systemId } = job.data;
+
+    // Execute health check
+    const result = await runHealthCheck(configId, systemId);
+
+    // Store result
+    await saveHealthCheckResult(systemId, result);
+
+    // No need to manually reschedule - scheduleRecurring handles this!
+  },
+  options: {
+    consumerGroup: 'health-checks',  // Shared group = work queue
+    maxRetries: 0,                    // Don't retry (next interval will run anyway)
+  },
 });
 ```
 
@@ -972,18 +1044,21 @@ await queue.consume(async (job) => {
 // Broadcast pattern - all instances must sync
 const queue = queueManager.getQueue<AccessRuleSyncData>('access-sync');
 
-await queue.consume(async (job) => {
-  const { userId, roles } = job.data;
-  
-  // Update local access cache
-  await accessCache.refresh(userId, roles);
-}, {
-  consumerGroup: `access-sync:${instanceId}`, // Unique per instance = broadcast
-  maxRetries: 3,
+await queue.consume({
+  consumer: async (job) => {
+    const { userId, roles } = job.data;
+
+    // Update local access cache
+    await accessCache.refresh(userId, roles);
+  },
+  options: {
+    consumerGroup: `access-sync:${instanceId}`, // Unique per instance = broadcast
+    maxRetries: 3,
+  },
 });
 
 // Trigger sync from one instance
-await queue.enqueue({ userId: '123', roles: ['admin', 'editor'] });
+await queue.enqueue({ data: { userId: '123', roles: ['admin', 'editor'] } });
 // All instances receive and process this
 ```
 
@@ -993,24 +1068,27 @@ await queue.enqueue({ userId: '123', roles: ['admin', 'editor'] });
 // High-priority work queue for user-triggered exports
 const queue = queueManager.getQueue<ExportJob>('exports');
 
-await queue.consume(async (job) => {
-  const { userId, systemIds, format } = job.data;
-  
-  // Generate export file
-  const filePath = await generateExport(systemIds, format);
-  
-  // Notify user
-  await sendExportReady(userId, filePath);
-}, {
-  consumerGroup: 'exports',  // Work queue - any instance can handle
-  maxRetries: 3,
+await queue.consume({
+  consumer: async (job) => {
+    const { userId, systemIds, format } = job.data;
+
+    // Generate export file
+    const filePath = await generateExport(systemIds, format);
+
+    // Notify user
+    await sendExportReady(userId, filePath);
+  },
+  options: {
+    consumerGroup: 'exports',  // Work queue - any instance can handle
+    maxRetries: 3,
+  },
 });
 
 // User triggers export (high priority)
-await queue.enqueue(
-  { userId, systemIds, format: 'csv' },
-  { priority: 100 } // Higher than routine tasks
-);
+await queue.enqueue({
+  data: { userId, systemIds, format: 'csv' },
+  options: { priority: 100 }, // Higher than routine tasks
+});
 ```
 
 ---
@@ -1038,37 +1116,43 @@ env.registerInit({
   init: async ({ database, rpc }) => {
     // Phase 2: Register routers and services
     // Do NOT set up queue consumers here
-    rpc.registerRouter(router, contract);
+    rpc.registerRouter({ router, contract });
   },
   afterPluginsReady: async ({ queueManager, signalService, emitHook }) => {
     // Phase 3: Set up queue consumers and schedule recurring jobs
     const queue = queueManager.getQueue<MyJobPayload>('my-queue');
 
     // Consumer has access to emitHook for integration events
-    await queue.consume(
-      async (job) => {
+    await queue.consume({
+      consumer: async (job) => {
         // Process job...
         const result = await processJob(job.data);
 
         // Emit integration event (only available in afterPluginsReady!)
-        await emitHook(myHooks.jobCompleted, {
-          jobId: job.id,
-          result,
+        await emitHook({
+          hook: myHooks.jobCompleted,
+          payload: { jobId: job.id, result },
         });
 
         // Send real-time signal
-        await signalService.broadcast(MY_JOB_COMPLETED, { jobId: job.id });
+        await signalService.broadcast({
+          signal: MY_JOB_COMPLETED,
+          payload: { jobId: job.id },
+        });
       },
-      {
+      options: {
         consumerGroup: 'my-worker',
         maxRetries: 3,
-      }
-    );
+      },
+    });
 
     // Schedule recurring job
-    await queue.scheduleRecurring({}, {
-      jobId: 'my-recurring-job',
-      intervalSeconds: 60,
+    await queue.scheduleRecurring({
+      data: {},
+      options: {
+        jobId: 'my-recurring-job',
+        intervalSeconds: 60,
+      },
     });
   },
 });

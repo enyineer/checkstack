@@ -4,6 +4,7 @@
  * schema), a code is consumed exactly once, and the sweep deletes only what is
  * expired. Gated behind `CHECKSTACK_IT=1`.
  */
+import { VERIFICATION_ISSUES_PER_SUBJECT_PER_HOUR, VERIFICATION_ISSUES_PER_USER_PER_HOUR } from "@checkstack/backend-api/host";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -15,8 +16,6 @@ import {
 } from "@checkstack/test-utils-backend";
 import { eq } from "drizzle-orm";
 import {
-  VERIFICATION_ISSUES_PER_SUBJECT_PER_HOUR,
-  VERIFICATION_ISSUES_PER_USER_PER_HOUR,
   type Logger,
 } from "@checkstack/backend-api";
 import * as schema from "../schema";

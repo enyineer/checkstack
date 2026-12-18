@@ -28,6 +28,7 @@ import {
 import { useEnabledStrategies } from "../hooks/useEnabledStrategies";
 import { SocialProviderButton } from "./SocialProviderButton";
 import { getAuthClientLazy } from "../lib/auth-client";
+import { oauthStrategies, splitStrategies } from "./sign-in-flow.logic";
 
 export const RegisterPage = () => {
   const [name, setName] = useState("");
@@ -93,12 +94,8 @@ export const RegisterPage = () => {
     });
   };
 
-  const credentialStrategy = strategies.find(
-    (s) => s.id === "credential" || s.clientFlow?.type === "credential",
-  );
-  const socialStrategies = strategies.filter(
-    (s) => !s.clientFlow || s.clientFlow.type === "oauth",
-  );
+  const { password: credentialStrategy } = splitStrategies({ strategies });
+  const socialStrategies = oauthStrategies({ strategies });
   const hasCredential = !!credentialStrategy;
   const hasSocial = socialStrategies.length > 0;
 
@@ -364,7 +361,7 @@ export const RegisterPage = () => {
                 {socialStrategies.map((strategy) => (
                   <SocialProviderButton
                     key={strategy.id}
-                    displayName={strategy.displayName}
+                    label={strategy.label}
                     icon={strategy.icon}
                     onClick={() => handleSocialRegister(strategy.id)}
                   />

@@ -28,7 +28,7 @@ import {
 
 import type { AutomationStore } from "../automation-store";
 import type { ChangeDeriverRegistry } from "../entity/change-derivers";
-import type { EntityTriggerPayloadResult } from "../entity/entity-triggers";
+import type { EntityTriggerPayloadResult } from "@checkstack/automation-backend-api";
 import { checkWaitUntil } from "./engine";
 import {
   resumeTriggerWait,
@@ -254,7 +254,7 @@ export function createDispatchQueueWorker(
     // The framework parses every job with this before the handler runs; a
     // malformed job is logged and moved to failed without retry.
     payload: DispatchJobSchema,
-    handler: async (job) => {
+    handler: async ({ data: job }) => {
       await handleDispatchJob({
         deps: args.deps,
         automationStore: args.automationStore,

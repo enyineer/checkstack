@@ -1,3 +1,4 @@
+import type { CleanupHandler } from "@checkstack/backend-api";
 import { describe, expect, it } from "bun:test";
 import type { ShutdownHook } from "@checkstack/backend-api";
 import { createShutdownCoordinator, parseShutdownTimeoutMs } from "./coordinator";
@@ -22,8 +23,8 @@ describe("runPluginShutdown", () => {
       ["b", [hook("b1"), hook("b2")]],
       ["c", [hook("c1")]],
     ]);
-    const cleanups = new Map<string, Array<() => Promise<void>>>([
-      ["b", [async () => void calls.push("b-cleanup")]],
+    const cleanups = new Map<string, CleanupHandler[]>([
+      ["b", [{ name: "b-cleanup", run: async () => void calls.push("b-cleanup") }]],
     ]);
 
     await runPluginShutdown({
@@ -36,6 +37,20 @@ describe("runPluginShutdown", () => {
     });
 
     expect(calls).toEqual(["c1", "b2", "b1", "b-cleanup", "a1"]);
+  });
+
+  it("tells a cleanup handler it runs because of a shutdown", async () => {
+    const reasons: string[] = [];
+    await runPluginShutdown({
+      initOrder: ["a"],
+      hooks: new Map(),
+      cleanups: new Map<string, CleanupHandler[]>([
+        ["a", [{ name: "r", run: async ({ reason }) => void reasons.push(reason) }]],
+      ]),
+      clock: createFakeClock(),
+      logger: silentLogger,
+    });
+    expect(reasons).toEqual(["shutdown"]);
   });
 
   it("runs plugins unknown to the init order first", async () => {
@@ -117,8 +132,8 @@ describe("runPluginShutdown", () => {
     const hooks = new Map<string, ShutdownHook[]>([
       ["a", [{ name: "a", run: async () => void count++ }]],
     ]);
-    const cleanups = new Map<string, Array<() => Promise<void>>>([
-      ["a", [async () => void count++]],
+    const cleanups = new Map<string, CleanupHandler[]>([
+      ["a", [{ name: "a", run: async () => void count++ }]],
     ]);
     const args = {
       initOrder: ["a"],
@@ -178,8 +193,8 @@ describe("runPluginShutdown phases", () => {
         ],
       ],
     ]);
-    const cleanups = new Map<string, Array<() => Promise<void>>>([
-      ["a", [async () => void calls.push("a-cleanup")]],
+    const cleanups = new Map<string, CleanupHandler[]>([
+      ["a", [{ name: "a-cleanup", run: async () => void calls.push("a-cleanup") }]],
     ]);
     const args = {
       initOrder: ["a", "b"],

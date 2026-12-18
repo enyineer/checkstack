@@ -1,62 +1,14 @@
-import { createExtensionPoint } from "@checkstack/backend-api";
+import { createOwnedRegistry } from "@checkstack/backend-api";
 import {
   extractErrorMessage,
+  resolveText,
   type AccessRule,
   type PluginMetadata,
 } from "@checkstack/common";
+import type {
+  SecretReferenceContributor,
+} from "@checkstack/secrets-backend-api";
 import type { SecretReference, SecretUsage } from "@checkstack/secrets-common";
-
-/**
- * A reference candidate as reported by its owning plugin. The aggregator adds
- * the contributor's `sourceId` / `kindLabel` and decides, per caller, whether
- * it is shown or only counted.
- */
-export type SecretReferenceCandidate = Omit<
-  SecretReference,
-  "sourceId" | "kindLabel"
->;
-
-/**
- * A plugin that stores `${{ secrets.NAME }}` references reports them here.
- * The secrets platform DEFINES this contract; each owning plugin (health
- * checks, automations, integrations, GitOps, telemetry) CONTRIBUTES an
- * implementation from its own `init` - the platform imports no domain plugin.
- *
- * `listReferences` MUST read shared storage (the plugin's own Postgres tables,
- * compute-on-read) so every pod answers the same, and MUST NOT include
- * platform-internal markers (inline credential refs). It returns EVERY
- * reference; the aggregator filters by the caller's read access on
- * `access.rule` (global rule OR team grant on the object id) and only counts
- * the rest, so a contributor cannot leak object names by forgetting a check.
- */
-export interface SecretReferenceContributor {
-  /** Stable source id, e.g. "healthcheck". */
-  sourceId: string;
-  /** Human label of the referencing kind, e.g. "Check". */
-  kindLabel: string;
-  /** The read rule guarding the referencing objects (by `objectId`). */
-  access: {
-    pluginMetadata: Pick<PluginMetadata, "pluginId">;
-    rule: Pick<AccessRule, "qualifiedId" | "resource" | "level">;
-  };
-  /** Every reference, optionally narrowed to `secretNames`. */
-  listReferences(input: {
-    secretNames?: readonly string[];
-  }): Promise<SecretReferenceCandidate[]>;
-}
-
-export interface SecretReferenceExtensionPoint {
-  register(contributor: SecretReferenceContributor): void;
-}
-
-/**
- * Report the `${{ secrets.NAME }}` references a plugin stores, so secret
- * usage can be listed and checked before deletion.
- */
-export const secretReferenceExtensionPoint =
-  createExtensionPoint<SecretReferenceExtensionPoint>(
-    "secrets.reference",
-  );
 
 /** Narrow object ids to the ones the CALLER may read (see command-backend). */
 export type FilterReadableIds = (params: {
@@ -134,7 +86,7 @@ export async function aggregateSecretUsage({
         references.push({
           ...candidate,
           sourceId: contributor.sourceId,
-          kindLabel: contributor.kindLabel,
+          kindLabel: resolveText(contributor.kindLabel),
         });
       } else {
         hiddenCounts[candidate.secretName] =
@@ -151,20 +103,43 @@ export async function aggregateSecretUsage({
   return { references, hiddenCounts, inaccessibleSources };
 }
 
-/** Registry of contributors (identical on every pod: every pod loads every plugin). */
+/**
+ * Registry of contributors (identical on every pod: every pod loads every
+ * plugin). Built on `createOwnedRegistry`: a second contributor with the same
+ * `sourceId` throws naming both plugins, a `sourceId` outside the contributing
+ * plugin's namespace is rejected (a plugin cannot report as another one), and
+ * an uninstalled plugin's source is removed.
+ *
+ * `sourceId` is a grouping key of the usage payload, never a stored id, and it
+ * is the contributing plugin's own id (`healthcheck`), so it is verified
+ * against the owner instead of being prefixed.
+ */
 export function createSecretReferenceRegistry() {
-  const contributors = new Map<string, SecretReferenceContributor>();
-  return {
-    register(contributor: SecretReferenceContributor): void {
-      if (contributors.has(contributor.sourceId)) {
+  const contributors = createOwnedRegistry<SecretReferenceContributor>({
+    name: "secrets.reference",
+    idMode: "global",
+    idOf: (contributor) => contributor.sourceId,
+    validate: ({ id, owner }) => {
+      if (id !== owner.pluginId && !id.startsWith(`${owner.pluginId}.`)) {
         throw new Error(
-          `Secret reference source "${contributor.sourceId}" is already registered.`,
+          `Plugin '${owner.pluginId}': secret reference source "${id}" must be "${owner.pluginId}" ` +
+            `or start with "${owner.pluginId}.". A plugin cannot report references as another plugin.`,
         );
       }
-      contributors.set(contributor.sourceId, contributor);
+    },
+  });
+  return {
+    register({
+      contributor,
+      owner,
+    }: {
+      contributor: SecretReferenceContributor;
+      owner: { pluginId: string };
+    }): void {
+      contributors.register({ owner, definition: contributor });
     },
     list(): SecretReferenceContributor[] {
-      return [...contributors.values()];
+      return contributors.list();
     },
   };
 }

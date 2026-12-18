@@ -11,6 +11,8 @@ interface CollapsedGroupTimelineProps {
   variant?: "bell" | "page";
   /** Shown under the list when the server capped the members it returned. */
   truncationNote?: string;
+  /** The id the thread's disclosure button points at with aria-controls. */
+  id?: string;
 }
 
 /**
@@ -23,6 +25,7 @@ export function CollapsedGroupTimeline({
   notifications,
   variant = "bell",
   truncationNote,
+  id,
 }: CollapsedGroupTimelineProps) {
   const older = notifications.slice(1);
   if (older.length === 0) return <></>;
@@ -31,6 +34,7 @@ export function CollapsedGroupTimeline({
 
   return (
     <div
+      id={id}
       className={`mt-2 border-t border-border pt-2 space-y-2 ${sizeClass}`}
     >
       {older.map((n) => (

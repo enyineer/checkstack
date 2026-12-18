@@ -8,7 +8,7 @@ import {
   collectSecretReferenceCandidates,
   type SecretReferenceCandidate,
   type SecretReferenceContributor,
-} from "@checkstack/secrets-backend";
+} from "@checkstack/secrets-backend-api";
 import type { RawConnectionConfig } from "./connection-store";
 
 /** PURE: map raw connection configs to secret reference candidates. */

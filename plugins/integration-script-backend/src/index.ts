@@ -1,8 +1,5 @@
 import { createBackendPlugin } from "@checkstack/backend-api";
-import {
-  automationActionExtensionPoint,
-  automationArtifactTypeExtensionPoint,
-} from "@checkstack/automation-backend";
+import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint } from "@checkstack/automation-backend-api";
 import {
   resolveResolutionRoot,
   resolveScriptPackagesDir,

@@ -18,7 +18,9 @@ Strategies focus on **how to connect**; collectors define **what to collect**.
 
 ## The connect pattern
 
-Every strategy extends `HealthCheckStrategyBase` from `@checkstack/backend-api`. The base class owns `createClient()`: it validates the stored config with `this.config.validate()` and only then calls your protected `connect()` with the parsed, typed config. You implement `connect()`, which:
+Every strategy extends `HealthCheckStrategyBase` from `@checkstack/healthcheck-backend-api`. The health-check contracts (strategies, collectors, the registries and the aggregation helpers) live in that package, not in `@checkstack/backend-api`, and nothing is re-exported: a strategy plugin lists `"@checkstack/healthcheck-backend-api": "workspace:*"` in its `package.json`. `Versioned`, `configString`, `configNumber`, `secret` and the `MAX_*` limits stay in `@checkstack/backend-api`.
+
+The base class owns `createClient({ config, signal })`: it validates the stored config with `this.config.validate()` and only then calls your protected `connect({ config, signal })` with the parsed, typed config. You implement `connect()`, which:
 
 1. Establishes a connection to the target service from the VALIDATED config
 2. Returns a `ConnectedClient<TClient>` with a close method
@@ -28,28 +30,34 @@ Do not override `createClient()`: that is how a strategy skips config validation
 The platform executor handles:
 - Calling `createClient()` and measuring connection latency
 - Passing the transport client to registered collectors (in parallel)
-- Ensuring `close()` is called in a `finally` block
+- Ensuring `close()` is called in a `finally` block and awaiting it inside a bounded teardown window (5 s, `CLIENT_CLOSE_TIMEOUT_MS`); a hung `close()` never stalls the run and never counts towards latency
 - Enforcing a hard timeout around the entire execution (the timer is cleared as soon as the run settles)
 - Aborting an optional `AbortSignal` when that hard timeout fires, and closing a client whose `createClient()` only resolves after the timeout
 
-`connect` receives that signal in its optional second argument. Honour it to tear down a socket, query, or session as soon as the run is abandoned; ignoring it is allowed, because the executor still calls `close()`:
+`connect` receives that signal next to the config, in the one typed object it takes. Honour it to tear down a socket, query, or session as soon as the run is abandoned; ignoring it is allowed, because the executor still calls `close()`:
 
 ```ts
-protected async connect(
-  config: MyConfig,
-  options?: HealthCheckClientOptions,
-): Promise<ConnectedClient<MyTransportClient>> {
+import type {
+  ConnectedClient,
+  HealthCheckConnectParams,
+} from "@checkstack/healthcheck-backend-api";
+
+protected async connect({
+  config,
+  signal,
+}: HealthCheckConnectParams<MyConfig>): Promise<ConnectedClient<MyTransportClient>> {
   const connection = await openConnection(config);
-  options?.signal?.addEventListener("abort", () => connection.destroy(), {
+  signal?.addEventListener("abort", () => connection.destroy(), {
     once: true,
   });
-  return { client: wrap(connection), close: () => connection.end() };
+  // close is async: the executor awaits it in a bounded teardown window.
+  return { client: wrap(connection), close: async () => connection.end() };
 }
 ```
 
 ### Why `createClient` receives `unknown`
 
-The public `createClient` takes `unknown` because strategies are stored in a heterogeneous registry, and TypeScript cannot guarantee a caller passes the specialized config type (function parameters are contravariant). The base class closes that gap at runtime: it validates before `connect` runs, so `connect` is the only place your code sees the config, and it is typed.
+The public `createClient({ config, signal })` takes the config as `unknown` because strategies are stored in a heterogeneous registry, and TypeScript cannot guarantee a caller passes the specialized config type (function parameters are contravariant). The base class closes that gap at runtime: it validates before `connect` runs, so `connect` is the only place your code sees the config, and it is typed.
 
 > [!NOTE]
 > At runtime the executor also migrates the stored (unversioned) config via
@@ -63,6 +71,7 @@ Each strategy plugin defines ONE transport ref with `defineTransportPlugin<TClie
 
 ```typescript
 // transport-client.ts
+import { z } from "zod";
 import { defineTransportPlugin, type TransportClient } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -77,6 +86,19 @@ A transport shared by several plugins (SSH, RCON, container) lives in its shared
 ### Class definition
 
 ```typescript
+import type {
+  AggregatedResultShape,
+  BaseStrategyConfig,
+  ConnectedClient,
+  HealthCheckConnectParams,
+  HealthCheckCreateClientParams,
+  HealthCheckMergeResultParams,
+  HealthCheckStrategy,
+  InferAggregatedResult,
+  StrategyTemplate,
+  VersionedAggregated,
+} from "@checkstack/healthcheck-backend-api";
+
 export abstract class HealthCheckStrategyBase<
   TConfig extends BaseStrategyConfig,
   TClient extends TransportClient<never, unknown>,
@@ -87,10 +109,13 @@ export abstract class HealthCheckStrategyBase<
   abstract label: Text;
   declare description?: Text;
   declare icon?: LucideIconName;
-  /** Strategy category for UI grouping in the picker */
+  /** Open category id for UI grouping in the picker (see below) */
   declare category?: string;
+  /** Label of `category` when it is not a well-known id */
+  declare categoryLabel?: Text;
   /** Optional Markdown operator setup guide shown above the config fields. */
-  declare setupInstructions?: string;
+  declare setupInstructions?: Text;
+  declare templates?: ReadonlyArray<StrategyTemplate>;
 
   /** Configuration schema with versioning */
   abstract config: Versioned<TConfig>;
@@ -102,24 +127,40 @@ export abstract class HealthCheckStrategyBase<
   abstract transport: TransportPluginRef<TClient>;
 
   /** Validates `config`, then calls `connect`. Do not override. */
-  createClient(
-    config: unknown,
-    options?: HealthCheckClientOptions,
-  ): Promise<ConnectedClient<TClient>>;
+  createClient({
+    config,
+    signal,
+  }: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>;
 
   /** Establish the connection from a VALIDATED config. */
   protected abstract connect(
-    config: TConfig,
-    options?: HealthCheckClientOptions,
+    params: HealthCheckConnectParams<TConfig>,
   ): Promise<ConnectedClient<TClient>>;
 
   /** Incrementally merge a new run into the aggregate inferred from `aggregatedResult` */
   abstract mergeResult(
-    existing: InferAggregatedResult<TAggregatedFields> | undefined,
-    run: HealthCheckRunForAggregation<TResult>,
+    params: HealthCheckMergeResultParams<
+      InferAggregatedResult<TAggregatedFields>,
+      TResult
+    >,
   ): InferAggregatedResult<TAggregatedFields>;
 }
 ```
+
+### Category, metadata and capabilities
+
+`category` is an open string id that groups the strategy in the picker. The well-known ids live in `StrategyCategory` of `@checkstack/healthcheck-common` (`networking`, `database`, ...) and carry a label and an order owned by the health-check plugin. Any other id is allowed: set `categoryLabel` (a `Text`) to name it, otherwise the label is derived from the id. The strategy DTO carries `category`, `categoryLabel` and `categoryOrder`; there is no closed enum. `setupInstructions` is a `Text` too, so it can be localized.
+
+A strategy is a `RegistryDefinition`, so it inherits the shared metadata (`docsUrl`, `order`, `deprecated`, `stability`, `since`, `keywords`, `capabilities`) and that metadata travels on the DTOs. A deprecated strategy is hidden from the new-check picker, while stored checks of that kind keep working. `capabilities` is typed for strategies:
+
+```ts
+capabilities = { satellite: true, egress: true };
+```
+
+- `satellite`: the strategy runs on a satellite agent (absent means `true`).
+- `egress`: the strategy probes outward over the network, so the egress policy applies (absent means `true`).
+
+A collector can require a capability with `requiresCapabilities`; see [Collector plugin development](/checkstack/developer-guide/backend/healthchecks/collectors/#requiring-strategy-capabilities).
 
 `label` is the type name people see in the editor, the health check list's **Type** column and the review summary ("runs an SSH check every minute"). Write it in sentence case and without "health check" (`"SSH"`, `"HTTP or HTTPS"`, `"TLS certificate"`); write `description` as a plain sentence of what the type does. Both are also served to AI agents.
 
@@ -136,7 +177,7 @@ template collector is registered and supports the strategy, that template ids
 are unique per strategy and that featured positions are unique.
 
 ```typescript
-import type { StrategyTemplate } from "@checkstack/backend-api";
+import type { StrategyTemplate } from "@checkstack/healthcheck-backend-api";
 
 export class HttpHealthCheckStrategy extends HealthCheckStrategyBase</* ... */> {
   templates: ReadonlyArray<StrategyTemplate> = [
@@ -152,7 +193,7 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase</* ... */> 
 }
 ```
 
-Pass `typeof myAggregatedFields` as the fourth generic: `mergeResult` is then checked against the fields `aggregatedResult` declares, so returning a field it does not declare is a compile error. Class fields that are optional use `declare` so a subclass can set them without the base overwriting them.
+Pass `typeof myAggregatedFields` as the fourth generic: `mergeResult({ existing, run })` is then checked against the fields `aggregatedResult` declares, so returning a field it does not declare is a compile error. Class fields that are optional use `declare` so a subclass can set them without the base overwriting them.
 
 ## Transport Clients
 
@@ -215,7 +256,9 @@ Where the phases are measured depends on the transport:
   transfer split from socket events.
 
 ```typescript
-protected async connect(config: MyConfig): Promise<ConnectedClient<TClient>> {
+protected async connect({
+  config,
+}: HealthCheckConnectParams<MyConfig>): Promise<ConnectedClient<TClient>> {
   const start = performance.now();
   const connection = await openConnection(config);
   const timings: TransportTimings = {
@@ -229,7 +272,7 @@ protected async connect(config: MyConfig): Promise<ConnectedClient<TClient>> {
       return result;
     },
   };
-  return { client, timings, close: () => connection.end() };
+  return { client, timings, close: async () => connection.end() };
 }
 ```
 
@@ -239,10 +282,11 @@ view from the legacy `connectionTimeMs`.
 
 ## Configuration Schema
 
-Define connection parameters by extending `baseStrategyConfigSchema`. This provides the required `timeout` field with a sensible default (30 seconds). Use `configNumber` for numeric fields and `configSecret({ id })` for credential fields (both from `@checkstack/backend-api`):
+Define connection parameters by extending `baseStrategyConfigSchema`. This provides the required `timeout` field with a sensible default (30 seconds). Use `configNumber` for numeric fields and `configSecret({ id })` for credential fields (`configNumber` from `@checkstack/backend-api`; `baseStrategyConfigSchema` from `@checkstack/healthcheck-backend-api`):
 
 ```typescript
-import { baseStrategyConfigSchema, configSecret, configNumber } from "@checkstack/backend-api";
+import { configNumber } from "@checkstack/backend-api";
+import { baseStrategyConfigSchema } from "@checkstack/healthcheck-backend-api";
 
 export const sshConfigSchema = baseStrategyConfigSchema.extend({
   host: z.string().describe("SSH server hostname"),
@@ -392,25 +436,26 @@ const sshAggregatedSchema = healthResultSchema({
 ```typescript
 import { Client } from "ssh2";
 import {
-  HealthCheckStrategyBase,
-  type HealthCheckRunForAggregation,
-  type HealthCheckClientOptions,
-  type ConnectedClient,
-  type InferAggregatedResult,
-  type TransportClient,
   Versioned,
+  configSecret,
+  defineTransportPlugin,
+  type TransportClient,
+} from "@checkstack/backend-api";
+import {
+  HealthCheckStrategyBase,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedRate,
   aggregatedCounter,
   baseStrategyConfigSchema,
-  configSecret,
-  defineTransportPlugin,
   mergeAverage,
   mergeRate,
   mergeCounter,
-  z,
-} from "@checkstack/backend-api";
+  type ConnectedClient,
+  type HealthCheckConnectParams,
+  type HealthCheckMergeResultParams,
+  type InferAggregatedResult,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
@@ -504,32 +549,43 @@ export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
    * Connect from the VALIDATED config. The base class's createClient has
    * already run this.config.validate() on the stored value.
    */
-  protected async connect(
-    config: SshConfig,
-    options?: HealthCheckClientOptions,
-  ): Promise<ConnectedClient<SshTransportClient>> {
+  protected async connect({
+    config,
+    signal,
+  }: HealthCheckConnectParams<SshConfig>): Promise<
+    ConnectedClient<SshTransportClient>
+  > {
     const connection = await openSsh(config);
-    options?.signal?.addEventListener("abort", () => connection.end(), {
+    signal?.addEventListener("abort", () => connection.end(), {
       once: true,
     });
     return {
       client: { exec: (command) => connection.exec(command) },
-      close: () => connection.end(),
+      close: async () => connection.end(),
     };
   }
 
-  mergeResult(
-    existing: SshAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<SshResult>,
-  ): SshAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: HealthCheckMergeResultParams<
+    SshAggregatedResult,
+    SshResult
+  >): SshAggregatedResult {
     const metadata = run.metadata;
     return {
-      avgConnectionTime: mergeAverage(
-        existing?.avgConnectionTime,
-        metadata?.connectionTimeMs,
-      ),
-      successRate: mergeRate(existing?.successRate, metadata?.connected ?? false),
-      errorCount: mergeCounter(existing?.errorCount, metadata?.error !== undefined),
+      avgConnectionTime: mergeAverage({
+        existing: existing?.avgConnectionTime,
+        value: metadata?.connectionTimeMs,
+      }),
+      successRate: mergeRate({
+        existing: existing?.successRate,
+        success: metadata?.connected ?? false,
+      }),
+      errorCount: mergeCounter({
+        existing: existing?.errorCount,
+        increment: metadata?.error !== undefined,
+      }),
     };
   }
 }
@@ -581,11 +637,8 @@ function openSsh(config: SshConfig): Promise<SshConnection> {
 Register strategies in your plugin's `init` phase:
 
 ```typescript
-import {
-  createBackendPlugin,
-  coreServices,
-  healthCheckStrategyExtensionPoint,
-} from "@checkstack/backend-api";
+import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import { healthCheckStrategyExtensionPoint } from "@checkstack/healthcheck-backend-api";
 import { SshHealthCheckStrategy } from "./strategy";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -607,9 +660,28 @@ export default createBackendPlugin({
 });
 ```
 
+`register()` returns `{ dispose() }`; call `dispose()` to withdraw the contribution again (stored checks of that kind then report a missing strategy until it is registered anew). The health-check plugin (`core/healthcheck-backend`) owns both extension points and the registries behind them.
+
 > [!IMPORTANT]
 > Strategy IDs are automatically qualified with the owning plugin ID.
-> A strategy with `id = "ssh"` registered by `healthcheck-ssh-backend` becomes `healthcheck-ssh-backend.ssh`.
+> A strategy with `id = "ssh"` registered by the `healthcheck-ssh` plugin becomes `healthcheck-ssh.ssh`.
+
+To read the registered strategies from another plugin, depend on the service ref the health-check plugin provides (the registry resolves qualified ids only):
+
+```ts
+import { healthcheckServices } from "@checkstack/healthcheck-backend-api";
+
+env.registerInit({
+  deps: { healthCheckRegistry: healthcheckServices.healthCheckRegistry },
+  init: async ({ healthCheckRegistry }) => {
+    const ssh = healthCheckRegistry.getStrategy("healthcheck-ssh.ssh");
+  },
+});
+```
+
+### Running on satellites
+
+A strategy plugin runs on a satellite agent when its `package.json` carries `"satellite": true` in the `checkstack` block. See [Satellite architecture](/checkstack/developer-guide/architecture/satellite/#how-the-agent-finds-plugins).
 
 ## Extending with Collectors
 
@@ -643,17 +715,19 @@ describe("SshHealthCheckStrategy", () => {
 
     const strategy = new SshHealthCheckStrategy(mockSshClient);
     const { client, close } = await strategy.createClient({
-      host: "test.example.com",
-      port: 22,
-      username: "testuser",
-      password: "testpass",
-      timeout: 10000,
+      config: {
+        host: "test.example.com",
+        port: 22,
+        username: "testuser",
+        password: "testpass",
+        timeout: 10000,
+      },
     });
 
     const result = await client.exec("echo hello");
     expect(result.stdout).toBe("hello");
 
-    close();
+    await close();
     expect(mockSshClient.connect).toHaveBeenCalled();
   });
 });

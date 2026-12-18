@@ -22,9 +22,18 @@
  * `changes === 0`, so both paths are safe to run on every boot and every sync.
  */
 import { eq } from "drizzle-orm";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import {
+  emitResourceLifecycle,
+  type EmitHookFn,
+  type Logger,
+  type SafeDatabase,
+} from "@checkstack/backend-api";
 
-import { AutomationDefinitionSchema } from "@checkstack/automation-common";
+import {
+  AutomationDefinitionSchema,
+  automationResourceTypes,
+  type AutomationDefinition,
+} from "@checkstack/automation-common";
 import * as schema from "../schema";
 import {
   CLEAR_SYSTEM_ACTION,
@@ -37,6 +46,7 @@ import {
   LEGACY_FLAPPING_EVENT,
   rewriteFlappingTriggers,
 } from "./flapping-to-window";
+import { rewriteMovedTriggerIds } from "./moved-trigger-ids";
 import {
   CANONICAL_KEY,
   REMOVED_ALIAS,
@@ -178,11 +188,40 @@ export const triggerEventIdAliasUpgrade: DefinitionUpgrade = {
   },
 };
 
+/**
+ * Trigger ids that moved to the plugin that owns their hook
+ * (`automation.numeric_state` -> `healthcheck.numeric_state`). Stored rows were
+ * rewritten by drizzle migration 0020; this keeps a GitOps file naming the old
+ * id from writing it back.
+ */
+export const movedTriggerIdUpgrade: DefinitionUpgrade = {
+  id: "moved-trigger-ids",
+  upgrade: (definition) => {
+    const outcome = rewriteMovedTriggerIds(definition);
+    return { definition: outcome.definition, changes: outcome.rewritten };
+  },
+  repositoryHint:
+    'The trigger "automation.numeric_state" is now "healthcheck.numeric_state": rename it in your repository file.',
+  example: {
+    before: {
+      name: "Slow checks",
+      triggers: [{ event: "automation.numeric_state", config: { field: "latencyMs", above: 500 } }],
+      actions: [],
+    },
+    after: {
+      name: "Slow checks",
+      triggers: [{ event: "healthcheck.numeric_state", config: { field: "latencyMs", above: 500 } }],
+      actions: [],
+    },
+  },
+};
+
 /** Every definition upgrade, oldest first. Append new ones at the end. */
 export const DEFINITION_UPGRADES: readonly DefinitionUpgrade[] = [
   flappingTriggerUpgrade,
   clearedWindowsReferenceUpgrade,
   triggerEventIdAliasUpgrade,
+  movedTriggerIdUpgrade,
 ];
 
 export interface AppliedUpgrade {
@@ -231,6 +270,9 @@ export function definitionUpgradeWarning({
   );
 }
 
+/** Rows rewritten per transaction (each batch records one outbox event). */
+const UPGRADE_BATCH_SIZE = 100;
+
 /**
  * Boot migration: apply {@link DEFINITION_UPGRADES} to every stored
  * automation. Idempotent, safe on every boot.
@@ -238,10 +280,13 @@ export function definitionUpgradeWarning({
 export async function runDefinitionUpgradeMigration({
   db,
   logger,
+  emitHook,
   upgrades = DEFINITION_UPGRADES,
 }: {
   db: Db;
   logger: Pick<Logger, "info">;
+  /** Announces the rewritten rows as updated automations. */
+  emitHook: EmitHookFn;
   upgrades?: readonly DefinitionUpgrade[];
 }): Promise<{ scanned: number; migrated: number }> {
   const rows = await db
@@ -253,7 +298,16 @@ export async function runDefinitionUpgradeMigration({
     })
     .from(schema.automations);
 
-  let migrated = 0;
+  // Decide every rewrite first (pure), then write them in batches: each batch
+  // is ONE transaction holding the row updates and the `updated` outbox event
+  // for exactly the ids it wrote.
+  const pending: Array<{
+    id: string;
+    name: string;
+    managedBy: string | null;
+    definition: AutomationDefinition;
+    applied: AppliedUpgrade[];
+  }> = [];
   for (const row of rows) {
     const outcome = applyDefinitionUpgrades(row.definition, upgrades);
     if (outcome.applied.length === 0) continue;
@@ -269,17 +323,43 @@ export async function runDefinitionUpgradeMigration({
       );
       continue;
     }
-    await db
-      .update(schema.automations)
-      .set({ definition: upgraded.data, updatedAt: new Date() })
-      .where(eq(schema.automations.id, row.id));
-    migrated += 1;
-    for (const entry of outcome.applied) {
-      logger.info(
-        `definition upgrade ${entry.id}: ${entry.changes} change(s) on automation ${row.id} (${row.name})${
-          entry.note ? `; ${entry.note}` : ""
-        }${row.managedBy ? `; managed by ${row.managedBy}: ${entry.repositoryHint}` : ""}`,
-      );
+    pending.push({
+      id: row.id,
+      name: row.name,
+      managedBy: row.managedBy,
+      definition: upgraded.data,
+      applied: outcome.applied,
+    });
+  }
+
+  let migrated = 0;
+  for (let start = 0; start < pending.length; start += UPGRADE_BATCH_SIZE) {
+    const batch = pending.slice(start, start + UPGRADE_BATCH_SIZE);
+    await db.transaction(async (tx) => {
+      for (const row of batch) {
+        await tx
+          .update(schema.automations)
+          .set({ definition: row.definition, updatedAt: new Date() })
+          .where(eq(schema.automations.id, row.id));
+      }
+      await emitResourceLifecycle({
+        emitHook,
+        event: "updated",
+        resourceType: automationResourceTypes.automation,
+        ids: batch.map((row) => row.id),
+        changedFields: ["definition"],
+        tx,
+      });
+    });
+    migrated += batch.length;
+    for (const row of batch) {
+      for (const entry of row.applied) {
+        logger.info(
+          `definition upgrade ${entry.id}: ${entry.changes} change(s) on automation ${row.id} (${row.name})${
+            entry.note ? `; ${entry.note}` : ""
+          }${row.managedBy ? `; managed by ${row.managedBy}: ${entry.repositoryHint}` : ""}`,
+        );
+      }
     }
   }
   return { scanned: rows.length, migrated };

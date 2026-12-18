@@ -113,7 +113,7 @@ export function testSourceEnvelope(result: TestSourceConfigResult) {
     message: result.ok
       ? counts
         ? `Collected ${counts} in the dry run`
-        : (result.message ?? "Connection ok")
-      : (result.message ?? "Connection failed"),
+        : result.message
+      : result.message,
   });
 }

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
 import { extract } from "tar";
-import { hostEnginesRange } from "@checkstack/common";
+import { PLUGIN_API_VERSION, hostEnginesRange } from "@checkstack/common";
 import { readHostRelease } from "../doctor/compat";
 import { outDirIsShipped, runPluginPack, SINGLE_PACKAGE_PACK_DIR } from "./plugin-pack";
 
@@ -58,7 +58,12 @@ function writePackage({
       license: "MIT",
       main: "src/index.ts",
       exports: { ".": { import: "./src/index.ts" } },
-      checkstack: { type, engines: HOST_ENGINES, ...checkstack },
+      checkstack: {
+        type,
+        engines: HOST_ENGINES,
+        apiVersion: PLUGIN_API_VERSION,
+        ...checkstack,
+      },
       scripts: { typecheck: MARK("typecheck"), lint: MARK("lint") },
     }),
   });
@@ -253,7 +258,11 @@ function writeSinglePackage({
         "./frontend": { import: "./src/frontend/index.tsx" },
       },
       files: ["src", "dist"],
-      checkstack: { type: "plugin", engines: HOST_ENGINES },
+      checkstack: {
+        type: "plugin",
+        engines: HOST_ENGINES,
+        apiVersion: PLUGIN_API_VERSION,
+      },
       scripts: {
         typecheck: MARK("typecheck"),
         lint: MARK("lint"),

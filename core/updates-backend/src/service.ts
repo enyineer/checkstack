@@ -1,5 +1,4 @@
 import type { PlatformInfo, SettingsService } from "@checkstack/backend-api";
-import { outboundProxySettings } from "@checkstack/outbound-proxy-common";
 import {
   updatesSettings,
   type UpdateCheckResult,
@@ -65,11 +64,11 @@ export function createUpdatesService({
   env: UpdatesEnv;
   platformInfo: PlatformInfo;
   isSecondaryInstance: boolean;
-  /** Build the external fetch for a proxy configuration. */
-  createFetch: (proxy: {
-    proxyUrl: string | undefined;
-    noProxy: string | undefined;
-  }) => JsonFetch;
+  /**
+   * The fetch for the releases call: the platform's outbound network service
+   * (proxy, trusted certificates, mirror rules), read per call.
+   */
+  createFetch: () => JsonFetch;
   listAdminUserIds: () => Promise<readonly string[]>;
   sendNotification: (notification: UpdateNotification) => Promise<void>;
   now?: () => Date;
@@ -78,11 +77,7 @@ export function createUpdatesService({
 
   async function runCheck(): Promise<UpdateCheckResult> {
     const value = await settings.get(updatesSettings);
-    const proxy = await settings.get(outboundProxySettings);
-    const fetch = createFetch({
-      proxyUrl: proxy.proxyUrl,
-      noProxy: proxy.noProxy,
-    });
+    const fetch = createFetch();
     const result = await performCheck({
       fetch,
       url: env.releasesUrl,
@@ -92,7 +87,10 @@ export function createUpdatesService({
     });
 
     const state = await settings.get(updatesStateSettings);
-    await settings.set(updatesStateSettings, { ...state, lastCheck: result });
+    await settings.set({
+      def: updatesStateSettings,
+      value: { ...state, lastCheck: result },
+    });
 
     if (
       result.outcome === "ok" &&
@@ -110,10 +108,13 @@ export function createUpdatesService({
         url: result.url,
         adminUserIds,
       });
-      await settings.set(updatesStateSettings, {
-        ...state,
-        lastCheck: result,
-        lastNotifiedVersion: result.latestVersion,
+      await settings.set({
+        def: updatesStateSettings,
+        value: {
+          ...state,
+          lastCheck: result,
+          lastNotifiedVersion: result.latestVersion,
+        },
       });
     }
 

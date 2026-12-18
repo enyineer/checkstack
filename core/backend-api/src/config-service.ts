@@ -83,10 +83,10 @@ export interface SettingsService {
   ): Promise<Partial<z.infer<T>>>;
 
   /** Store the whole value (a blank or absent secret keeps the stored one). */
-  set<T extends z.ZodObject>(
-    def: SettingsStoreDefinition<T>,
-    value: z.infer<T>,
-  ): Promise<void>;
+  set<T extends z.ZodObject>(args: {
+    def: SettingsStoreDefinition<T>;
+    value: z.infer<T>;
+  }): Promise<void>;
 
   /** Change the fields in `patch` and keep the rest. Returns the new value. */
   update<T extends z.ZodObject>(args: {

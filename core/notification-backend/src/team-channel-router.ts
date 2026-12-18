@@ -1,6 +1,10 @@
 import { ORPCError } from "@orpc/server";
 import { and, desc, eq } from "drizzle-orm";
-import { implementContract, notFound, type SafeDatabase } from "@checkstack/backend-api";
+import {
+  implementContract,
+  notFound,
+  type SafeDatabase,
+} from "@checkstack/backend-api";
 import {
   FOLLOW_EVERYTHING,
   refKey,
@@ -16,7 +20,7 @@ import {
   loadFollowGraph,
   loadLabels,
 } from "./follow-engine";
-import type { NotificationResourceAccessResolver } from "./resource-access";
+import type { NotificationResourceAccessResolver } from "@checkstack/notification-backend-api";
 import type { TeamChannelAuthClient, TeamChannelService } from "./team-channels";
 
 type NotificationImplementer = ReturnType<typeof implementContract<NotificationContract>>;
@@ -163,7 +167,8 @@ export function createTeamChannelHandlers({
           resourceKey: input.resourceKey,
         }));
       if (!readable) {
-        throw notFound("Resource", {
+        throw notFound({
+          what: "Resource",
           message: `The team cannot read ${input.targetTypeId}/${input.resourceKey}`,
         });
       }

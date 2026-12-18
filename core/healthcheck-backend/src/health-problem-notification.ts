@@ -10,7 +10,7 @@ import {
   type NotificationApi,
 } from "@checkstack/notification-common";
 import { severityImportance, type ProblemMessage } from "@checkstack/problems-common";
-import type { ProblemNotifyContext } from "@checkstack/problems-backend";
+import type { ProblemNotifyContext } from "@checkstack/problems-backend-api";
 import {
   createHealthcheckSubject,
   healthCheckTarget,

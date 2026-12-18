@@ -2,7 +2,7 @@ import {
   createRuleGatedAccessResolver,
   type NotificationResourceAccessResolver,
   type RuleGatedAuthClient,
-} from "@checkstack/backend-api";
+} from "@checkstack/notification-backend-api";
 import {
   scriptPackagesAccess,
   scriptPackagesTarget,

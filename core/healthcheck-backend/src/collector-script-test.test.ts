@@ -1,8 +1,6 @@
+import { type EsmScriptRunner, type ShellScriptRunner } from "@checkstack/backend-api/sandbox";
 import { describe, expect, test } from "bun:test";
-import type {
-  EsmScriptRunner,
-  ShellScriptRunner,
-} from "@checkstack/backend-api";
+
 import {
   buildCollectorContext,
   buildShellRunContextEnv,

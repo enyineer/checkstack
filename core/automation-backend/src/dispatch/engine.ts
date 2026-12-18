@@ -84,12 +84,7 @@ import type {
   TemplateContext,
 } from "@checkstack/template-engine";
 
-import {
-  lifecycleEntityOf,
-  type ActionRunScope,
-  type ArtifactLifecycle,
-  type RegisteredAction,
-} from "../action-types";
+import { actionErrorMessage, lifecycleEntityOf, type ActionRunScope, type ArtifactLifecycle, type RegisteredAction } from "@checkstack/automation-backend-api";
 import type { PersistedArtifact } from "../artifact-store";
 import {
   artifactRowOf,
@@ -121,6 +116,7 @@ import {
   buildInitialScope,
   extendVariables,
   localArtifactName,
+  migrateStoredArtifactData,
   resolveConsumedArtifacts,
   withRepeatContext,
   seedContextArtifacts,
@@ -366,6 +362,9 @@ export async function dispatchTrigger(
     triggerId: args.triggerId,
     triggerEventId: args.triggerEventId,
     triggerPayload: args.payload,
+    triggerPayloadVersion:
+      deps.registries.triggers.getTrigger(args.triggerEventId)?.payloadVersion ??
+      1,
     contextKey: args.contextKey,
     subject,
   });
@@ -1368,15 +1367,56 @@ async function executeProviderAction(
   }
 
   if (!result.success) {
-    const message = result.error ?? "action returned success=false";
+    const message =
+      actionErrorMessage({ error: result.error }) ??
+      "action returned success=false";
     await ctx.deps.runStore.updateStep(stepId, {
       status: "failed",
       errorMessage: message,
+      ...(typeof result.error === "object"
+        ? {
+            resultPayload: {
+              errorCode: result.error.code,
+              retryable: result.error.retryable,
+            },
+          }
+        : {}),
     });
     return { kind: "failed", error: message };
   }
 
+  // Every artifact the step produced: the primary one (`produces`) and any
+  // further ones (`alsoProduces`, returned in `artifacts`). Each is validated
+  // against its own type BEFORE it is recorded or exposed.
+  const produced: Array<{
+    typeId: string;
+    data: unknown;
+    key: string | undefined;
+  }> = [];
   if (registered.produces && result.artifact !== undefined) {
+    produced.push({
+      typeId: registered.produces,
+      data: result.artifact,
+      key: result.artifactKey,
+    });
+  }
+  for (const extra of result.artifacts ?? []) {
+    const typeId = `${registered.ownerPluginId}.${extra.type.id}`;
+    const declared =
+      typeId === registered.produces ||
+      (registered.alsoProduces ?? []).includes(typeId);
+    if (!declared) {
+      const message = `Action "${action.action}" returned an artifact of type ${typeId} it does not declare in produces / alsoProduces.`;
+      await ctx.deps.runStore.updateStep(stepId, {
+        status: "failed",
+        errorMessage: message,
+      });
+      return { kind: "failed", error: message };
+    }
+    produced.push({ typeId, data: extra.data, key: extra.key });
+  }
+
+  if (produced.length > 0) {
     // Producers MUST have an id (enforced by validate-definition). Guard
     // defensively so a malformed definition fails loud rather than via a
     // non-null assertion.
@@ -1388,56 +1428,63 @@ async function executeProviderAction(
       });
       return { kind: "failed", error: message };
     }
-    // Validate against the declared type's schema BEFORE recording or
-    // exposing it: an artifact its own type rejects is an action bug, and a
-    // later consumer must be able to trust the shape it reads.
-    const checked = checkProducedArtifact({
-      artifactTypes: ctx.deps.registries.artifactTypes,
-      actionId: registered.qualifiedId,
-      artifactType: registered.produces,
-      data: result.artifact,
-    });
-    if (!checked.ok) {
-      await ctx.deps.runStore.updateStep(stepId, {
-        status: "failed",
-        errorMessage: checked.error,
+    for (const item of produced) {
+      // An artifact its own type rejects is an action bug, and a later
+      // consumer must be able to trust the shape it reads.
+      const checked = checkProducedArtifact({
+        artifactTypes: ctx.deps.registries.artifactTypes,
+        actionId: registered.qualifiedId,
+        artifactType: item.typeId,
+        data: item.data,
       });
-      return { kind: "failed", error: checked.error };
-    }
-    const artifactType = ctx.deps.registries.artifactTypes.getArtifactType(
-      registered.produces,
-    );
-    const lifecycle = artifactType?.lifecycle;
-    const recorded = await ctx.deps.artifactStore.record({
-      automationId: ctx.run.automation.id,
-      runId: ctx.run.runId,
-      stepId,
-      actionId: action.id,
-      artifactType: registered.produces,
-      data: checked.data,
-      contextKey: ctx.run.contextKey,
-      key: resolveArtifactKey({
-        explicit: result.artifactKey,
-        scope: ctx.scope,
+      if (!checked.ok) {
+        await ctx.deps.runStore.updateStep(stepId, {
+          status: "failed",
+          errorMessage: checked.error,
+        });
+        return { kind: "failed", error: checked.error };
+      }
+      const artifactType = ctx.deps.registries.artifactTypes.getArtifactType(
+        item.typeId,
+      );
+      const lifecycle = artifactType?.lifecycle;
+      const recorded = await ctx.deps.artifactStore.record({
+        automationId: ctx.run.automation.id,
+        runId: ctx.run.runId,
+        stepId,
+        actionId: action.id,
+        artifactType: item.typeId,
+        data: checked.data,
+        schemaVersion: artifactType?.schema.version ?? 1,
         contextKey: ctx.run.contextKey,
-      }),
-      lifecycleEntity: lifecycleEntityOf({ lifecycle, data: checked.data }),
-    });
-    await closeIfEntityAlreadyDone({ ctx, lifecycle, artifact: recorded });
-    // The local artifact name is the registered type's own id
-    // (e.g. `integration-jira.issue` → `issue`).
-    bindArtifact({
-      scope: ctx.scope,
-      actionId: action.id,
-      localName: localArtifactName(ctx.deps, registered.produces),
-      data: result.artifact,
-      ref: { artifactId: recorded.id, automationId: recorded.automationId },
-    });
+        key: resolveArtifactKey({
+          explicit: item.key,
+          scope: ctx.scope,
+          contextKey: ctx.run.contextKey,
+        }),
+        lifecycleEntity: lifecycleEntityOf({ lifecycle, data: checked.data }),
+      });
+      await closeIfEntityAlreadyDone({ ctx, lifecycle, artifact: recorded });
+      // The local artifact name is the registered type's own id
+      // (e.g. `integration-jira.issue` → `issue`).
+      bindArtifact({
+        scope: ctx.scope,
+        actionId: action.id,
+        localName: localArtifactName(ctx.deps, item.typeId),
+        data: item.data,
+        ref: { artifactId: recorded.id, automationId: recorded.automationId },
+      });
+    }
   }
 
   await ctx.deps.runStore.updateStep(stepId, {
     status: "success",
-    resultPayload: { externalId: result.externalId },
+    resultPayload: {
+      externalId: result.externalId,
+      ...(result.externalUrl === undefined
+        ? {}
+        : { externalUrl: result.externalUrl }),
+    },
   });
   await checkpoint(ctx, path);
   return { kind: "ok" };
@@ -1799,8 +1846,7 @@ async function executeDelay(
 
   const queue = ctx.deps.queueManager.getQueue<DelayResumeJob>(DELAY_QUEUE_NAME);
   await queue.enqueue(
-    { runId: ctx.run.runId, waitLockId },
-    { startDelay: seconds, jobId: `${ctx.run.runId}:${waitLockId}` },
+    { data: { runId: ctx.run.runId, waitLockId }, options: { startDelay: seconds, jobId: `${ctx.run.runId}:${waitLockId}` } },
   );
 
   await ctx.deps.runStore.updateStep(stepId, {
@@ -2344,7 +2390,10 @@ async function executeFindArtifact(
       scope: ctx.scope,
       actionId: action.id,
       localName,
-      data: match.data,
+      data: await migrateStoredArtifactData({
+        artifactTypes: ctx.deps.registries.artifactTypes,
+        artifact: match,
+      }),
       ref: { artifactId: match.id, automationId: match.automationId },
     });
   } else {
@@ -2678,14 +2727,13 @@ async function executeWaitUntil(
       WAIT_TIMEOUT_QUEUE_NAME,
     );
     await queue.enqueue(
-      { runId: ctx.run.runId, waitLockId },
-      {
+      { data: { runId: ctx.run.runId, waitLockId }, options: {
         startDelay: Math.max(
           Math.ceil((timeoutAt.getTime() - Date.now()) / 1000),
           0,
         ),
         jobId: `${ctx.run.runId}:${waitLockId}:timeout`,
-      },
+      } },
     );
   }
 

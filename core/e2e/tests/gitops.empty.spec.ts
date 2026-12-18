@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 
 /**
@@ -14,6 +15,10 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * regardless of DB state: plugins register their kinds during startup, not as
  * data. All tests are read-only (no mutations); we still run serial.
  */
+/** A kind detail choice (a segmented control: the page's tab row is the section tabs). */
+const kindDetailTab = (page: Page, name: string) =>
+  page.getByRole("group", { name: "Kind details" }).getByRole("button", { name, exact: true });
+
 test.describe.configure({ mode: "serial" });
 
 test.describe("GitOps & kind registry", () => {
@@ -152,8 +157,8 @@ test.describe("GitOps & kind registry", () => {
     await expect(
       page.getByRole("heading", { name: "System", level: 3, exact: true }),
     ).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole("tab", { name: "Fields" })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Examples" })).toBeVisible();
+    await expect(kindDetailTab(page, "Fields")).toBeVisible();
+    await expect(kindDetailTab(page, "Examples")).toBeVisible();
   });
 
   test("a kind page shows its YAML example on the Examples tab", async ({ page }) => {
@@ -163,7 +168,7 @@ test.describe("GitOps & kind registry", () => {
       page.getByRole("heading", { name: "System", level: 3, exact: true }),
     ).toBeVisible({ timeout: 15_000 });
 
-    await page.getByRole("tab", { name: "Examples" }).click();
+    await kindDetailTab(page, "Examples").click();
     await expect(page).toHaveURL(/tab=examples/);
 
     // The minimal example is always rendered as a copyable YAML block.

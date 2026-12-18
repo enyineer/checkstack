@@ -1,18 +1,20 @@
+import { z } from "zod";
 import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
-  z,
+  configString,
+  MAX_HOSTNAME_CHARS,
+  MAX_TIMEOUT_MS,
+} from "@checkstack/backend-api";
+import {
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
   mergeAverage,
   VersionedAggregated,
   aggregatedAverage,
-  configString,
   type InferAggregatedResult,
-  MAX_HOSTNAME_CHARS,
-  MAX_TIMEOUT_MS,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultSchema,
@@ -295,17 +297,15 @@ export class PingCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: PingAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<PingResult>,
+    { existing, run }: { existing: PingAggregatedResult | undefined; run: HealthCheckRunForAggregation<PingResult> },
   ): PingAggregatedResult {
     const metadata = run.metadata;
 
     return {
       avgPacketLoss: mergeAverage(
-        existing?.avgPacketLoss,
-        metadata?.packetLoss,
+        { existing: existing?.avgPacketLoss, value: metadata?.packetLoss },
       ),
-      avgLatency: mergeAverage(existing?.avgLatency, metadata?.avgLatency),
+      avgLatency: mergeAverage({ existing: existing?.avgLatency, value: metadata?.avgLatency }),
     };
   }
 }

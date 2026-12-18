@@ -1,12 +1,10 @@
 import { describe, it, expect, mock } from "bun:test";
-import {
-  HEALTHCHECK_SIGNAL_SOURCE_ID,
-  type HealthcheckSignalStatuses,
-} from "@checkstack/healthcheck-common";
-import { createTriageChangeNotifier } from "@checkstack/triage-backend";
+import { type HealthcheckSignalStatuses } from "@checkstack/healthcheck-common";
+import { createTriageChangeNotifier } from "@checkstack/triage-backend-api";
 import {
   applyOpenProblems,
   createHealthcheckTriageSource,
+  HEALTHCHECK_TRIAGE_SOURCE_ID,
   deriveHealthcheckTriageDrafts,
   problemKeyOf,
 } from "./issue-source";
@@ -72,7 +70,7 @@ describe("deriveHealthcheckTriageDrafts", () => {
     ]);
     expect(drafts[0]).toMatchObject({
       systemId: "s1",
-      kind: "check",
+      kind: "healthcheck.check",
       href: "/health-checks/c1/systems/s1",
       accessRule: "healthcheck.healthcheck.manage",
     });
@@ -144,7 +142,7 @@ describe("createHealthcheckTriageSource", () => {
       sinceReader: noStreaks,
       notifier,
     });
-    expect(source.sourceId).toBe(HEALTHCHECK_SIGNAL_SOURCE_ID);
+    expect(source.sourceId).toBe(HEALTHCHECK_TRIAGE_SOURCE_ID);
     expect((await source.readAll()).map((d) => d.systemId)).toEqual(["s1"]);
     expect(readBulk).toHaveBeenCalledWith(["s1"]);
 
@@ -204,9 +202,11 @@ describe("a failing check always carries `since`", () => {
       ...failing,
       sinceReader: noStreaks,
       problems: () => ({
-        findActiveMany: async () => [
-          { href: "/problems/p1", openedAt: new Date("2026-06-01T07:00:00Z") },
-        ],
+        findActiveMany: async () =>
+          new Map([
+            ["only", { href: "/problems/p1", openedAt: new Date("2026-06-01T07:00:00Z") }],
+          ]),
+        dedupeKeyOf: () => "only",
       }) as never,
     });
     const [draft] = await source.readAll();
@@ -244,7 +244,10 @@ describe("a failing check links to its open problem", () => {
   it("links the drafts that have a problem, gated on the problem kind's rule, and leaves the others", () => {
     const [linked, plain] = applyOpenProblems({
       drafts: base,
-      problems: [{ href: "/problems/p1", openedAt: new Date("2026-06-01T07:00:00Z") }, null],
+      problems: new Map([
+        ["a", { href: "/problems/p1", openedAt: new Date("2026-06-01T07:00:00Z") }],
+      ]),
+      dedupeKeyOf: ({ draft }) => (draft === base[0] ? "a" : "b"),
     });
     expect(linked).toMatchObject({
       href: "/problems/p1",
@@ -256,7 +259,7 @@ describe("a failing check links to its open problem", () => {
   });
 
   it("looks every failing check up in ONE batched call", async () => {
-    const findActiveMany = mock(async () => [null, null]);
+    const findActiveMany = mock(async () => new Map());
     const source = createHealthcheckTriageSource({
       candidateSource: { getUnhealthyCandidateSystemIds: async () => ["s1"] },
       cache: {
@@ -265,7 +268,7 @@ describe("a failing check links to its open problem", () => {
         }),
       },
       sinceReader: noStreaks,
-      problems: () => ({ findActiveMany }) as never,
+      problems: () => ({ findActiveMany, dedupeKeyOf: () => "k" }) as never,
     });
     await source.readAll();
     expect(findActiveMany).toHaveBeenCalledTimes(1);

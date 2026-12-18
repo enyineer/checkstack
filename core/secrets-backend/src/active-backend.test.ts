@@ -1,24 +1,23 @@
 import { describe, it, expect } from "bun:test";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
 import { createActiveBackendStore } from "./active-backend";
-import type { SecretBackend } from "./secret-backend";
+import {
+  createFakeSecretBackend,
+  TEST_PLUGIN_ID,
+  testBackendId,
+} from "./testing/fake-backend";
 
-function fakeBackend(id: string, values: Record<string, string>): SecretBackend {
-  return {
-    id,
-    label: id,
-    get: async ({ name }) => values[name],
-    list: async () => [],
-  };
+function fakeBackend(localId: string, values: Record<string, string>) {
+  return createFakeSecretBackend({ localId, seed: values, write: localId === "local", isDefault: localId === "local" });
 }
 
 describe("createActiveBackendStore", () => {
   it("resolves through whichever backend is active, and re-routes on switch", async () => {
     const registry = createSecretBackendRegistry();
-    registry.register(fakeBackend("local", { db_pass: "local-value" }));
-    registry.register(fakeBackend("vault", { db_pass: "vault-value" }));
+    registry.register({ backend: fakeBackend("local", { db_pass: "local-value" }), owner: { pluginId: TEST_PLUGIN_ID } });
+    registry.register({ backend: fakeBackend("vault", { db_pass: "vault-value" }), owner: { pluginId: TEST_PLUGIN_ID } });
 
-    let active = "local";
+    let active = testBackendId("local");
     const store = createActiveBackendStore({
       backends: registry,
       getActiveBackendId: async () => active,
@@ -29,16 +28,16 @@ describe("createActiveBackendStore", () => {
     // Switch the active backend to vault — resolution re-routes with no
     // other change (the Phase-4 acceptance: active_backend=vault routes
     // resolution through Vault).
-    active = "vault";
+    active = testBackendId("vault");
     expect(await store.resolve("db_pass")).toBe("vault-value");
   });
 
   it("throws a clear error when the active backend lacks the secret", async () => {
     const registry = createSecretBackendRegistry();
-    registry.register(fakeBackend("vault", {}));
+    registry.register({ backend: fakeBackend("vault", {}), owner: { pluginId: TEST_PLUGIN_ID } });
     const store = createActiveBackendStore({
       backends: registry,
-      getActiveBackendId: async () => "vault",
+      getActiveBackendId: async () => testBackendId("vault"),
     });
     await expect(store.resolve("absent")).rejects.toThrow(
       "Secret not found: absent",
@@ -48,16 +47,17 @@ describe("createActiveBackendStore", () => {
   describe("resolveMany", () => {
     it("resolves the active backend id exactly once for the whole batch", async () => {
       const registry = createSecretBackendRegistry();
-      registry.register(
-        fakeBackend("local", { A: "a-val", B: "b-val", C: "c-val" }),
-      );
+      registry.register({
+        backend: fakeBackend("local", { A: "a-val", B: "b-val", C: "c-val" }),
+        owner: { pluginId: TEST_PLUGIN_ID },
+      });
 
       let idReads = 0;
       const store = createActiveBackendStore({
         backends: registry,
         getActiveBackendId: async () => {
           idReads++;
-          return "local";
+          return testBackendId("local");
         },
       });
 
@@ -75,22 +75,19 @@ describe("createActiveBackendStore", () => {
     it("de-dupes names and reads the active backend id once", async () => {
       const registry = createSecretBackendRegistry();
       let gets = 0;
-      registry.register({
-        id: "local",
-        label: "Local",
-        get: async ({ name }) => {
-          gets++;
-          return `val-${name}`;
-        },
-        list: async () => [],
-      });
+      const counting = fakeBackend("local", {});
+      counting.get = async ({ name }) => {
+        gets++;
+        return { value: `val-${name}` };
+      };
+      registry.register({ backend: counting, owner: { pluginId: TEST_PLUGIN_ID } });
 
       let idReads = 0;
       const store = createActiveBackendStore({
         backends: registry,
         getActiveBackendId: async () => {
           idReads++;
-          return "local";
+          return testBackendId("local");
         },
       });
 
@@ -107,14 +104,14 @@ describe("createActiveBackendStore", () => {
 
     it("returns an empty map (and reads no backend id) for empty input", async () => {
       const registry = createSecretBackendRegistry();
-      registry.register(fakeBackend("local", {}));
+      registry.register({ backend: fakeBackend("local", {}), owner: { pluginId: TEST_PLUGIN_ID } });
 
       let idReads = 0;
       const store = createActiveBackendStore({
         backends: registry,
         getActiveBackendId: async () => {
           idReads++;
-          return "local";
+          return testBackendId("local");
         },
       });
 
@@ -125,10 +122,10 @@ describe("createActiveBackendStore", () => {
 
     it("throws Secret not found on any absent name", async () => {
       const registry = createSecretBackendRegistry();
-      registry.register(fakeBackend("local", { A: "a-val" }));
+      registry.register({ backend: fakeBackend("local", { A: "a-val" }), owner: { pluginId: TEST_PLUGIN_ID } });
       const store = createActiveBackendStore({
         backends: registry,
-        getActiveBackendId: async () => "local",
+        getActiveBackendId: async () => testBackendId("local"),
       });
       await expect(store.resolveMany!(["A", "missing"])).rejects.toThrow(
         "Secret not found: missing",

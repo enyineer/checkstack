@@ -33,7 +33,7 @@ const v3Config = {
 };
 
 async function get({ oid, config }: { oid: string; config: Record<string, unknown> }) {
-  const connected = await new SnmpHealthCheckStrategy().createClient(config);
+  const connected = await new SnmpHealthCheckStrategy().createClient({ config: config });
   try {
     return await new SnmpCollector().execute({
       config: { oid },

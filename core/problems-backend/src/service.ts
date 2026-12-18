@@ -3,6 +3,7 @@ import { ORPCError } from "@orpc/server";
 import type { AuthService, AuthUser } from "@checkstack/backend-api";
 import {
   buildProblemScopeClauses,
+  canAssignResponder,
   canReadRef,
   clampRecoveryMs,
   scopeClausesAllow,
@@ -18,8 +19,12 @@ import {
   type ProblemKindInfo,
   type ProblemLinkType,
   type ProblemPage,
+  type ProblemSummary,
+  type SetProblemResponderOutput,
   plainProblemSummary,
+  summarizeSystemResponders,
 } from "@checkstack/problems-common";
+import { resolveText } from "@checkstack/common";
 import * as schema from "./schema";
 import { resolveGateFacts } from "./facts";
 import type {
@@ -28,7 +33,7 @@ import type {
   ProblemLinkHandle,
   ProblemLinkTypeRegistration,
   ProblemMuteHandle,
-} from "./extension-point";
+} from "@checkstack/problems-backend-api";
 import { muteLabel, type MuteRef } from "./lifecycle";
 import type { ProblemsRegistry } from "./registry";
 import {
@@ -37,6 +42,7 @@ import {
   rowWindows,
   type ApplyResult,
   type MuteLink,
+  type ProblemRow,
   type ProblemStore,
 } from "./store";
 
@@ -56,6 +62,8 @@ export interface ProblemsRuntime {
   scheduleDispatch(args: { problemId: string; seq: number }): Promise<void>;
   logger: { warn(message: string): void; debug(message: string): void };
   now(): Date;
+  /** Display names of users (an unknown user maps to null). */
+  userNames(args: { ids: string[] }): Promise<Map<string, string | null>>;
 }
 
 const MAX_EVENTS = 500;
@@ -77,7 +85,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
   const labels = {
     labelOf: (kindId: string) => {
       const kind = registry.kind(kindId)?.kind;
-      return kind ? { label: kind.label, icon: kind.icon } : undefined;
+      return kind ? { label: resolveText(kind.label), icon: kind.icon } : undefined;
     },
   };
 
@@ -106,7 +114,10 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
     for (const { muteKind, source } of registry.muteSources()) {
       const found = await source.mutedFor(args);
       if (!found) continue;
-      const label = muteLabel({ noun: source.noun, label: found.label });
+      const label = muteLabel({
+        noun: source.noun === undefined ? undefined : resolveText(source.noun),
+        label: found.label,
+      });
       const mute = { kind: muteKind, id: found.id, ...(label ? { label } : {}) };
       return {
         mute,
@@ -192,6 +203,29 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
     return resolveGateFacts({ auth: auth ?? runtime.auth, user, gates });
   };
 
+  /** Fill in the responder names of summaries (one lookup for the distinct ids). */
+  const withResponderNames = async <T extends ProblemSummary>({
+    runtime,
+    summaries,
+  }: {
+    runtime: ProblemsRuntime;
+    summaries: T[];
+  }): Promise<T[]> => {
+    const ids = [
+      ...new Set(summaries.flatMap((s) => (s.responderUserId ? [s.responderUserId] : []))),
+    ];
+    if (ids.length === 0) return summaries;
+    let names = new Map<string, string | null>();
+    try {
+      names = await runtime.userNames({ ids });
+    } catch (error) {
+      runtime.logger.warn(`[problems] resolving responder names failed: ${String(error)}`);
+    }
+    return summaries.map((s) =>
+      s.responderUserId ? { ...s, responderName: names.get(s.responderUserId) ?? null } : s,
+    );
+  };
+
   const clausesFor = (facts: ProblemGateFacts) =>
     buildProblemScopeClauses({
       kinds: registry.kinds().map((k) => ({ kindId: k.kind.kindId, gate: k.kind.gate })),
@@ -212,6 +246,42 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
     };
   };
 
+  /**
+   * The key and evidence of a stored problem as the API returns them: carried
+   * to the kind's CURRENT schema version when the kind is registered here (a
+   * row stored by an older release of the kind), otherwise as stored. A shape
+   * that no longer migrates is returned as stored rather than failing the page.
+   */
+  const readStoredShape = async ({
+    row,
+    runtime,
+  }: {
+    row: ProblemRow;
+    runtime: ProblemsRuntime;
+  }) => {
+    const kind = registry.kind(row.kindId)?.kind;
+    const raw = {
+      key: row.key,
+      evidenceAtOpen: row.evidenceAtOpen,
+      evidenceAtClose: row.evidenceAtClose,
+      evidenceLatest: row.evidenceLatest,
+    };
+    if (!kind) return raw;
+    try {
+      const evidence = (data: Record<string, unknown>) =>
+        kind.migrateEvidence({ version: row.evidenceVersion, data });
+      return {
+        key: row.keyVersion === kind.keyVersion ? row.key : await kind.readKey({ version: row.keyVersion, data: row.key }),
+        evidenceAtOpen: await evidence(row.evidenceAtOpen),
+        evidenceAtClose: row.evidenceAtClose === null ? null : await evidence(row.evidenceAtClose),
+        evidenceLatest: await evidence(row.evidenceLatest),
+      };
+    } catch (error) {
+      runtime.logger.warn(`[problems] could not migrate stored data of problem ${row.id}: ${String(error)}`);
+      return raw;
+    }
+  };
+
   return {
     attachRuntime(runtime: ProblemsRuntime) {
       resolveRuntime?.(runtime);
@@ -226,12 +296,13 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
       return {
         report: async (input) => {
           const runtime = await runtimeReady;
-          const key = kind.key.parse(input.key);
-          const evidence = kind.evidence.parse(input.evidence);
+          const key = kind.key.validate(input.key);
+          const evidence = kind.evidence.validate(input.evidence);
           const identity = {
             kindId: kind.kindId,
             dedupeKey: kind.dedupeKey(key),
             key,
+            keyVersion: kind.key.version,
             gateId: kind.gateId(key),
             systemId: kind.systemId(key),
             environmentId: kind.environmentId(key),
@@ -252,6 +323,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
               title: input.title,
               summary: plainProblemSummary({ summary: input.summary }),
               evidence,
+              evidenceVersion: kind.evidence.version,
               observedAt: input.observedAt,
               recoveryMs: clampRecoveryMs({
                 recoveryMs: input.recoveryMs ?? kind.recovery.defaultMs,
@@ -260,6 +332,10 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
               ...(input.alreadyOngoing === undefined ? {} : { alreadyOngoing: input.alreadyOngoing }),
             },
             kind: { clear: kind.recovery.clear, notifyOnDeescalate: kind.notifyOnDeescalate },
+            migrateEvidence: async ({ version, data }) => {
+              const migrated = await kind.evidence.migrateRecord({ version, data });
+              return migrated.data as Record<string, unknown>;
+            },
             ...(input.sourceEventId === undefined ? {} : { sourceEventId: input.sourceEventId }),
             mutedNow: resolved?.mute ?? null,
             muteLink: resolved?.link ?? null,
@@ -277,7 +353,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
         },
         findActive: async (rawKey) => {
           const runtime = await runtimeReady;
-          const key = kind.key.parse(rawKey);
+          const key = kind.key.validate(rawKey);
           const row = await runtime.store.findActive({
             kindId: kind.kindId,
             dedupeKey: kind.dedupeKey(key),
@@ -286,17 +362,22 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
         },
         findActiveMany: async (rawKeys) => {
           const runtime = await runtimeReady;
-          const dedupeKeys = rawKeys.map((rawKey) => kind.dedupeKey(kind.key.parse(rawKey)));
+          const dedupeKeys = rawKeys.map((rawKey) =>
+            kind.dedupeKey(kind.key.validate(rawKey)),
+          );
           const rows = await runtime.store.findActiveMany({
             kindId: kind.kindId,
             dedupeKeys: [...new Set(dedupeKeys)],
           });
           const byKey = new Map(rows.map((row) => [row.dedupeKey, row]));
-          return dedupeKeys.map((dedupeKey) => {
+          const found = new Map<string, ProblemSummary>();
+          for (const dedupeKey of dedupeKeys) {
             const row = byKey.get(dedupeKey);
-            return row ? rowToSummary({ row, labels }) : null;
-          });
+            if (row) found.set(dedupeKey, rowToSummary({ row, labels }));
+          }
+          return found;
         },
+        dedupeKeyOf: ({ key }) => kind.dedupeKey(kind.key.validate(key)),
       };
     },
 
@@ -403,7 +484,13 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
         limit: input.limit,
         offset: input.offset,
       });
-      return { problems: rows.map((row) => rowToSummary({ row, labels })), total };
+      return {
+        problems: await withResponderNames({
+          runtime,
+          summaries: rows.map((row) => rowToSummary({ row, labels })),
+        }),
+        total,
+      };
     },
 
     async listRecurringProblems({
@@ -487,12 +574,17 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
         runtime.store.links({ problemId: id }),
       ]);
       const windows = rowWindows(row);
+      const [summary, ...previousNamed] = await withResponderNames({
+        runtime,
+        summaries: [
+          rowToSummary({ row, labels }),
+          ...previous.map((p) => rowToSummary({ row: p, labels })),
+        ],
+      });
+      const stored = await readStoredShape({ row, runtime });
       return {
-        ...rowToSummary({ row, labels }),
-        key: row.key,
-        evidenceAtOpen: row.evidenceAtOpen,
-        evidenceAtClose: row.evidenceAtClose,
-        evidenceLatest: row.evidenceLatest,
+        ...summary!,
+        ...stored,
         recoveryMs: windows.recoveryMs,
         flapLookbackMs: windows.flapLookbackMs,
         stableMs: windows.stableMs,
@@ -506,14 +598,14 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
           note: event.note,
         })),
         eventsTruncated: events.truncated,
-        previousOccurrences: previous.map((p) => rowToSummary({ row: p, labels })),
+        previousOccurrences: previousNamed,
         links: links.flatMap((link) => {
           const type = registry.linkType(link.linkTypeId)?.linkType;
           if (!type || !canReadRef({ gate: type.gate, gateId: link.objectId, facts })) return [];
           return [
             {
               linkTypeId: link.linkTypeId,
-              linkTypeLabel: type.label,
+              linkTypeLabel: resolveText(type.label),
               objectId: link.objectId,
               label: link.label,
               href: type.href(link.objectId),
@@ -530,8 +622,8 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
         .map(({ kind }) => ({
           kindId: kind.kindId,
           ownerPluginId: kind.ownerPluginId,
-          label: kind.label,
-          description: kind.description,
+          label: resolveText(kind.label),
+          description: resolveText(kind.description),
           icon: kind.icon,
           recoveryDefaultMs: kind.recovery.defaultMs,
           clear: kind.recovery.clear,
@@ -566,7 +658,95 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
         offset: 0,
         extra: inArray(schema.problems.id, ids),
       });
-      return { problems: rows.map((row) => rowToSummary({ row, labels })), total };
+      return {
+        problems: await withResponderNames({
+          runtime,
+          summaries: rows.map((row) => rowToSummary({ row, labels })),
+        }),
+        total,
+      };
+    },
+
+    /**
+     * Set or clear the responder of a problem. The caller's assign-responders
+     * rule is enforced by the procedure; here the problem's kind read gate
+     * decides (not found and not readable look the same). The new responder
+     * must be an existing user.
+     */
+    async setProblemResponder({
+      user,
+      auth,
+      id,
+      userId,
+      onlyIfUnset,
+    }: {
+      user: AuthUser | undefined;
+      auth: Pick<AuthService, "resolveReadScope">;
+      id: string;
+      userId: string | null;
+      onlyIfUnset: boolean;
+    }): Promise<SetProblemResponderOutput> {
+      const runtime = await runtimeReady;
+      const facts = await factsFor({ runtime, user, auth, withLinkTypes: false });
+      const row = await runtime.store.getRow({ problemId: id });
+      if (
+        !row ||
+        !canAssignResponder({
+          kinds: registry.kinds().map((k) => k.kind),
+          facts,
+          row: { kindId: row.kindId, gateId: row.gateId },
+        })
+      ) {
+        throw new ORPCError("NOT_FOUND", { message: "Problem not found" });
+      }
+      let name: string | null = null;
+      if (userId !== null) {
+        const known = await runtime.userNames({ ids: [userId] });
+        name = known.get(userId) ?? null;
+        if (name === null) {
+          throw new ORPCError("BAD_REQUEST", { message: "The responder is not a known user." });
+        }
+      }
+      const result = await runtime.store.setResponder({
+        problemId: id,
+        userId,
+        onlyIfUnset,
+        note: () => (name === null ? "Responder cleared" : `Responder: ${name}`),
+        now: runtime.now(),
+      });
+      if (!result) throw new ORPCError("NOT_FOUND", { message: "Problem not found" });
+      return { status: result.change, responderUserId: result.responderUserId };
+    },
+
+    /**
+     * Home: who is handling each system's current problems (names resolved):
+     * the responder of the most severe problem plus how many other people
+     * handle the system's other problems.
+     */
+    async respondersOfSystems({
+      systemIds,
+    }: {
+      systemIds: string[];
+    }): Promise<Map<string, { userId: string; name: string; others: number }>> {
+      const runtime = await runtimeReady;
+      const rows = await runtime.store.responderRowsBySystem({ systemIds });
+      const summary = summarizeSystemResponders({ rows });
+      if (summary.size === 0) return new Map();
+      const names = await runtime.userNames({
+        ids: [...new Set([...summary.values()].map((s) => s.userId))],
+      });
+      const out = new Map<string, { userId: string; name: string; others: number }>();
+      for (const [systemId, { userId, others }] of summary) {
+        const name = names.get(userId);
+        if (name) out.set(systemId, { userId, name, others });
+      }
+      return out;
+    },
+
+    /** A deleted user is no longer anyone's responder. */
+    async clearResponderOf({ userId }: { userId: string }): Promise<number> {
+      const runtime = await runtimeReady;
+      return runtime.store.clearResponder({ userId });
     },
   };
 }

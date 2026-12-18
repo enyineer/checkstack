@@ -24,15 +24,15 @@ const memoryCache = (): CacheProvider & { store: Map<string, unknown> } => {
   const store = new Map<string, unknown>();
   return {
     store,
-    get: async <T>(key: string) => store.get(key) as T | undefined,
-    set: async <T>(key: string, value: T) => {
+    get: async <T>({ key }: { key: string }) => store.get(key) as T | undefined,
+    set: async <T>({ key, value }: { key: string; value: T; ttlMs?: number }) => {
       store.set(key, value);
     },
-    delete: async (key: string) => {
+    delete: async ({ key }: { key: string }) => {
       store.delete(key);
     },
     deleteByPrefix: async () => 0,
-    has: async (key: string) => store.has(key),
+    has: async ({ key }: { key: string }) => store.has(key),
   };
 };
 

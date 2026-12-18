@@ -22,8 +22,10 @@
  */
 import { countLabel, resolveText } from "@checkstack/common";
 import {
-  TARGET_DIMENSIONS,
+  isBuiltinTargetDimension,
   isSubjectTarget,
+  selectionDimensions,
+  selectionIds,
   type AutomationDefinition,
   type Target,
   type TargetDimension,
@@ -34,7 +36,7 @@ import { OUTCOME_AGGREGATE_INSTANCE_CAP } from "../dispatch/outcome-gate";
 import type { TriggerRegistry } from "../trigger-registry";
 import { collectOutcomeConditions, MAX_OUTCOME_CONDITION_INSTANCES } from "./outcome-conditions";
 import type { OutcomeRegistry } from "./outcome-registry";
-import type { TargetReader } from "./outcome-types";
+import type { TargetReader } from "@checkstack/automation-backend-api";
 import { resolveTarget, type TargetProviderLookup } from "./target-resolver";
 
 export interface TargetCheckIssue {
@@ -93,9 +95,11 @@ function idRefsOf(located: LocatedTarget): TargetIdRef[] {
     selection: TargetSelection | undefined,
     base: Array<string | number>,
   ) => {
-    for (const dimension of TARGET_DIMENSIONS) {
-      for (const [index, id] of (selection?.[dimension] ?? []).entries()) {
-        refs.push({ dimension, id, path: [...base, dimension, index] });
+    for (const dimension of selectionDimensions(selection)) {
+      const path =
+        isBuiltinTargetDimension(dimension) ? [...base, dimension] : [...base, "extra", dimension];
+      for (const [index, id] of selectionIds({ selection, dimension }).entries()) {
+        refs.push({ dimension, id, path: [...path, index] });
       }
     }
   };
@@ -104,7 +108,7 @@ function idRefsOf(located: LocatedTarget): TargetIdRef[] {
   return refs;
 }
 
-const NOUN: Record<TargetDimension, string> = {
+const NOUN: Record<string, string> = {
   systems: "system",
   groups: "group",
   environments: "environment",
@@ -112,10 +116,10 @@ const NOUN: Record<TargetDimension, string> = {
 };
 
 export const unreadableTargetMessage = (dimension: TargetDimension, id: string) =>
-  `You cannot read ${NOUN[dimension]} "${id}" (or, for a group, every system in it), so you cannot target it. Pick one you can see, or ask someone who can read it to make this change.`;
+  `You cannot read ${NOUN[dimension] ?? dimension} "${id}" (or, for a group, every system in it), so you cannot target it. Pick one you can see, or ask someone who can read it to make this change.`;
 
 export const unknownTargetMessage = (dimension: TargetDimension, id: string) =>
-  `Unknown ${NOUN[dimension]} "${id}". It may have been deleted; pick it again with searchTargetOptions.`;
+  `Unknown ${NOUN[dimension] ?? dimension} "${id}". It may have been deleted; pick it again with searchTargetOptions.`;
 
 /**
  * Every target id that does not exist or that the caller cannot read, one
@@ -144,7 +148,7 @@ export async function collectTargetReadabilityIssues({
 
   const unknown = new Map<TargetDimension, Set<string>>();
   const unreadable = new Map<TargetDimension, Set<string>>();
-  for (const dimension of TARGET_DIMENSIONS) {
+  for (const dimension of new Set(refs.map((r) => r.dimension))) {
     const ids = [
       ...new Set(refs.filter((r) => r.dimension === dimension).map((r) => r.id)),
     ];
@@ -279,7 +283,7 @@ export async function collectTargetWarnings({
         continue;
       }
       const volatile = VOLATILE_DIMENSIONS.some(
-        (dimension) => (located.target[dimension]?.length ?? 0) > 0,
+        (dimension) => selectionIds({ selection: located.target, dimension }).length > 0,
       );
       if (
         located.source === "trigger" &&

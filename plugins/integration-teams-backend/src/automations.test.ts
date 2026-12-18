@@ -130,7 +130,7 @@ const ctxBase = makeCtx(makeConnectionStore());
 
 describe("teamsMessageArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = teamsMessageArtifactType.schema.safeParse({
+    const ok = teamsMessageArtifactType.schema.safeValidate({
       messageId: "msg-1",
       teamId: "team-1",
       channelId: "ch-1",
@@ -139,7 +139,7 @@ describe("teamsMessageArtifactType", () => {
   });
 
   it("rejects when teamId is missing", () => {
-    const bad = teamsMessageArtifactType.schema.safeParse({
+    const bad = teamsMessageArtifactType.schema.safeValidate({
       messageId: "msg-1",
       channelId: "ch-1",
     });

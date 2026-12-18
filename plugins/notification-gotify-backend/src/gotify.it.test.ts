@@ -7,9 +7,10 @@
  * resolves that name to a public IP for the guard, and a `fetch` that connects
  * the name to the real server. The request still goes over real HTTP to Gotify.
  */
+import { type NotificationPayload } from "@checkstack/notification-backend-api";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { createMockLogger, describeItService, itServices } from "@checkstack/test-utils-backend";
-import type { Logger, NotificationPayload } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
 
 import { createGotifyStrategy } from "./index";
 

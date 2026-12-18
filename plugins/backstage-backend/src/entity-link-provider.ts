@@ -6,9 +6,14 @@ import type { RpcClient } from "@checkstack/backend-api";
 import type {
   EntityLinkProvider,
   EntityLinkResolution,
-} from "@checkstack/embed-backend";
+} from "@checkstack/embed-backend-api";
 
-import { buildEntityLinkResolution, canonicalEntityRef } from "./service";
+import {
+  SYSTEM_SUBJECT_TYPE,
+  buildEntityLinkResolution,
+  canonicalEntityRef,
+  toSystemSubjects,
+} from "./service";
 import type { BackstageLinkStore } from "./store";
 
 /**
@@ -122,7 +127,13 @@ async function resolveViewerSystems({
 }): Promise<EntityLinkResolution> {
   const { systems } = await userClient.forPlugin(CatalogApi).listSystems();
   const systemIds = await mySystemIds({ userClient, systems });
-  return { links: [], boundSystemIds: systemIds, readableSystemIds: systemIds };
+  return {
+    links: [],
+    subjects: toSystemSubjects({
+      boundSystemIds: systemIds,
+      readableSystemIds: systemIds,
+    }),
+  };
 }
 
 /**
@@ -176,10 +187,12 @@ async function resolveInstanceSystems({
   }
   return {
     links: [],
-    boundSystemIds: readableSystemIds.filter((id) => bound.has(id)),
-    readableSystemIds,
+    subjects: toSystemSubjects({
+      boundSystemIds: readableSystemIds.filter((id) => bound.has(id)),
+      readableSystemIds,
+      systemNames: Object.fromEntries(systems.map((system) => [system.id, system.name])),
+    }),
     ...(matched ? { environmentId: matched.id } : {}),
-    systemNames: Object.fromEntries(systems.map((system) => [system.id, system.name])),
   };
 }
 
@@ -190,10 +203,12 @@ export function createBackstageEntityLinkProvider({
 }): EntityLinkProvider {
   return {
     id: "backstage",
-    urlFor({ systemId }) {
-      return systemId === undefined
-        ? resolveRoute(catalogRoutes.routes.home)
-        : resolveRoute(catalogRoutes.routes.systemDetail, { systemId });
+    async openUrl({ subject }) {
+      const url =
+        subject?.type === SYSTEM_SUBJECT_TYPE
+          ? resolveRoute(catalogRoutes.routes.systemDetail, { systemId: subject.id })
+          : resolveRoute(catalogRoutes.routes.home);
+      return { url };
     },
     async resolve({ entityRefs, surface, scope, filter, userClient, rpcClient, environment }) {
       if (scope === "instance") {

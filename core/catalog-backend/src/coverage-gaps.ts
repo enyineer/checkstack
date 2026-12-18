@@ -1,4 +1,4 @@
-import type { TriageCoverageGap } from "@checkstack/triage-backend";
+import type { TriageCoverageGap } from "@checkstack/triage-backend-api";
 import { SYSTEM_OBJECT_TYPE, type TriageAuthClient } from "./triage-scope";
 
 /** The most ids `auth.getObjectOwners` takes per call. */
@@ -27,7 +27,7 @@ export async function listSystemIdsWithoutOwner({
  * Home's "without owner" gap: systems of the scope that no team owns (no
  * owner-team relation on the system). One batched relation read per 2000
  * systems, never one per system. Triage links it to the systems list filtered
- * to exactly these systems (`?coverage=no-owner`).
+ * to exactly these systems (`?coverage=catalog.no-owner`).
  */
 export function createNoOwnerCoverageGap({
   authClient,
@@ -35,7 +35,7 @@ export function createNoOwnerCoverageGap({
   authClient: Pick<TriageAuthClient, "getObjectOwners">;
 }): TriageCoverageGap {
   return {
-    id: "no-owner",
+    id: "catalog.no-owner",
     label: "without owner",
     order: 10,
     describe: async ({ systemIds }) => ({

@@ -8,7 +8,7 @@ import {
 import {
   defineWidgetType,
   type StatusWidgetTypeExtensionPoint,
-} from "@checkstack/status-page-backend";
+} from "@checkstack/status-page-backend-api";
 
 function iso(value: string | Date): string {
   return value instanceof Date ? value.toISOString() : String(value);

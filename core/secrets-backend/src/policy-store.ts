@@ -1,6 +1,13 @@
 import { eq } from "drizzle-orm";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import type {
+  SafeDatabase,
+  ScopedQueryRunner,
+  ScopedTransaction,
+} from "@checkstack/backend-api";
 import * as schema from "./schema";
+
+/** A transaction handle on the secrets plugin's schema. */
+export type SecretsTransaction = ScopedTransaction<typeof schema>;
 
 export interface SecretPolicyRecord {
   name: string;
@@ -20,11 +27,23 @@ export interface SecretPolicyStore {
   setRotateEveryDays(input: {
     name: string;
     rotateEveryDays: number | null;
+    /** Run on this transaction (so a lifecycle event commits with the row). */
+    tx?: SecretsTransaction;
   }): Promise<void>;
   /** Stamp Checkstack's rotation record. */
-  recordRotation(input: { name: string; at: Date }): Promise<void>;
+  recordRotation(input: {
+    name: string;
+    at: Date;
+    tx?: SecretsTransaction;
+  }): Promise<void>;
   /** Forget a deleted secret's policy. */
-  delete(input: { name: string }): Promise<void>;
+  delete(input: { name: string; tx?: SecretsTransaction }): Promise<void>;
+  /**
+   * Run `run` in ONE database transaction: the policy-row write and the
+   * `core.resource.*` outbox event are recorded through the same `tx`, so
+   * they commit or roll back together.
+   */
+  transaction<T>(run: (tx: SecretsTransaction) => Promise<T>): Promise<T>;
 }
 
 export function createSecretPolicyStore({
@@ -33,7 +52,12 @@ export function createSecretPolicyStore({
   db: SafeDatabase<typeof schema>;
 }): SecretPolicyStore {
   const t = schema.secretPolicy;
+  const runner = (tx?: SecretsTransaction): ScopedQueryRunner<typeof schema> =>
+    tx ?? db;
   return {
+    async transaction(run) {
+      return db.transaction((tx) => run(tx));
+    },
     async list() {
       return db
         .select({
@@ -55,9 +79,9 @@ export function createSecretPolicyStore({
         .limit(1);
       return rows[0];
     },
-    async setRotateEveryDays({ name, rotateEveryDays }) {
+    async setRotateEveryDays({ name, rotateEveryDays, tx }) {
       const now = new Date();
-      await db
+      await runner(tx)
         .insert(t)
         .values({ name, rotateEveryDays, updatedAt: now })
         .onConflictDoUpdate({
@@ -65,8 +89,8 @@ export function createSecretPolicyStore({
           set: { rotateEveryDays, updatedAt: now },
         });
     },
-    async recordRotation({ name, at }) {
-      await db
+    async recordRotation({ name, at, tx }) {
+      await runner(tx)
         .insert(t)
         .values({ name, rotatedAt: at, updatedAt: at })
         .onConflictDoUpdate({
@@ -74,8 +98,8 @@ export function createSecretPolicyStore({
           set: { rotatedAt: at, updatedAt: at },
         });
     },
-    async delete({ name }) {
-      await db.delete(t).where(eq(t.name, name));
+    async delete({ name, tx }) {
+      await runner(tx).delete(t).where(eq(t.name, name));
     },
   };
 }

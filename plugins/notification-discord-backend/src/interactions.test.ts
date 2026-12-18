@@ -1,6 +1,6 @@
+import { type NotificationInteractionRequest } from "@checkstack/notification-backend-api";
 import { describe, it, expect } from "bun:test";
 import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
-import type { NotificationInteractionRequest } from "@checkstack/backend-api";
 import {
   discordInteractionHandler,
   verifyDiscordSignature,

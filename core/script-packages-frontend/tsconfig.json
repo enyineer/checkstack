@@ -23,6 +23,9 @@
       "path": "../signal-frontend"
     },
     {
+      "path": "../storage-common"
+    },
+    {
       "path": "../test-utils-frontend"
     },
     {

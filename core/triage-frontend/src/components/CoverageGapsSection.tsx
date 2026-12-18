@@ -3,7 +3,6 @@ import { useGlobalScopeOptional, usePluginClient } from "@checkstack/frontend-ap
 import type { HomeSectionContext } from "@checkstack/frontend-api";
 import { TriageApi } from "@checkstack/triage-common";
 import {
-  CollapsedSectionRow,
   SectionCard,
   SectionCardAction,
   SectionCardList,
@@ -24,7 +23,7 @@ const TITLE = "Coverage gaps";
  */
 export const CoverageGapsSection: React.FC<HomeSectionContext> = ({
   collapsed,
-  expand,
+  setCollapsed,
 }) => {
   const client = usePluginClient(TriageApi);
   const { requested, isLoading: scopeLoading } = useHomeScope();
@@ -52,17 +51,15 @@ export const CoverageGapsSection: React.FC<HomeSectionContext> = ({
   if (read.state !== "ready") return null;
   const { items, partial } = read.data;
   if (items.length === 0 && !partial) return null;
-  if (collapsed) {
-    return (
-      <CollapsedSectionRow
-        title={TITLE}
-        summary={coverageGapsSummary({ items, partial })}
-        onExpand={expand}
-      />
-    );
-  }
   return (
-    <SectionCard title={TITLE} meta="Systems that lack an owner, checks or an alert route">
+    <SectionCard
+      title={TITLE}
+      meta="Systems that lack an owner, checks or an alert route"
+      collapsible
+      collapsed={collapsed}
+      onCollapsedChange={setCollapsed}
+      summary={coverageGapsSummary({ items, partial })}
+    >
       <SectionCardList>
         {items.map((gap) => (
           <SectionCardRow

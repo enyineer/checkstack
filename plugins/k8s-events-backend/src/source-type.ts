@@ -1,4 +1,4 @@
-import { defineTelemetrySourceType } from "@checkstack/telemetry-backend";
+import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 import { secret, Versioned } from "@checkstack/backend-api";
 import {
   K8S_EVENTS_TYPE_ID,
@@ -57,7 +57,7 @@ export const k8sEventsSourceType = defineTelemetrySourceType<K8sEventsConfig>({
         );
       }
       if (records.length > 0) {
-        await sink.emit("logs", records);
+        await sink.emit({ signal: "logs", records });
       }
     },
   },

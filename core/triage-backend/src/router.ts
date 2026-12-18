@@ -6,15 +6,20 @@ import {
   implementContract,
 } from "@checkstack/backend-api";
 import { isRuleGranted } from "@checkstack/common";
-import { triageAccess, triageContract } from "@checkstack/triage-common";
+import {
+  triageAccess,
+  triageContract,
+  triageHooks,
+  WALL_LINK_HOME_VIEW,
+} from "@checkstack/triage-common";
 import {
   resolveClientIp,
   trustedProxyHopsFromEnv,
-} from "@checkstack/auth-backend";
+} from "@checkstack/auth-backend-api";
 import type { HomePreferencesStore } from "./home-preferences-store";
-import { createGuestPrincipal } from "./gate";
+import { createGuestPrincipal } from "@checkstack/triage-backend-api";
 import { TriageInputError, type TriageService } from "./service";
-import type { TriageWallViewProvider } from "./extension-points";
+import type { TriageWallViewProvider } from "@checkstack/triage-backend-api";
 import { createCreatorIssueReader } from "./creator-issues";
 import {
   WallLinkLimitError,
@@ -122,6 +127,23 @@ export function createTriageRouter({
           systemId: input.systemId,
           note: input.note?.trim() || null,
         });
+        // Domain plugins (on-call) react to it; the ack is already stored, so
+        // a failing subscriber or emit never fails it.
+        try {
+          await context.emitHook({
+            hook: triageHooks.systemAcknowledged,
+            payload: {
+              systemId: input.systemId,
+              userId: user.id,
+              userName: acknowledgement.byName,
+              acknowledgedAt: acknowledgement.at,
+            },
+          });
+        } catch (error) {
+          context.logger.warn(
+            `[triage] emitting the acknowledge hook for ${input.systemId} failed: ${String(error)}`,
+          );
+        }
         return { acknowledgement };
       },
     ),
@@ -216,18 +238,19 @@ export function createTriageRouter({
     createWallLink: os.createWallLink.handler(async ({ input, context }) => {
       const user = realUserOf(context);
       const readable =
-        input.scope.kind === "systems"
+        input.view === WALL_LINK_HOME_VIEW && input.scope.kind === "systems"
           ? await service.readableSystemIds({ principal: user })
           : null;
       const verdict = authorizeWallLinkScope({
         principal: user,
+        view: input.view,
         scope: input.scope,
         readableSystemIds: readable,
       });
       if (!verdict.ok) {
         throw new ORPCError("FORBIDDEN", { message: verdict.problems.join(" ") });
       }
-      if (input.view !== "home") {
+      if (input.view !== WALL_LINK_HOME_VIEW) {
         // A non-Home view decides for itself who may freeze its target.
         const provider = wallViews?.(input.view);
         if (!provider) {
@@ -238,6 +261,7 @@ export function createTriageRouter({
         const allowed = await provider.authorizeCreate({
           principal: user,
           scope: input.scope,
+          environmentId: input.environmentId ?? null,
         });
         if (!allowed.ok) {
           throw new ORPCError("FORBIDDEN", { message: allowed.problems.join(" ") });
@@ -285,8 +309,8 @@ export function createTriageRouter({
         store: wallLinks,
         resolveCreatorView,
         readWall: (args) => service.getTrustedWall(args),
-        readView: async ({ scope, creator, linkName, now: at }) => {
-          const provider = wallViews?.(scope.kind);
+        readView: async ({ view, scope, creator, linkName, now: at }) => {
+          const provider = wallViews?.(view);
           return provider?.read({
             scope,
             creator: {

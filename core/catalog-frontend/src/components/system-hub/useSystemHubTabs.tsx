@@ -1,3 +1,4 @@
+import { resolveText } from "@checkstack/common";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSlotExtensions } from "@checkstack/frontend-api";
 import {
@@ -110,7 +111,7 @@ export function useSystemHubTabs({
           ? [
               {
                 id: extension.metadata.id,
-                label: extension.metadata.label,
+                label: resolveText(extension.metadata.label),
                 order: extension.metadata.order,
                 pinned: extension.metadata.pinned,
                 configurable: extension.metadata.configurable,
@@ -270,7 +271,8 @@ export function useSystemHubActions({
               {
                 id: extension.id,
                 placement: extension.metadata.placement,
-                priority: extension.metadata.priority,
+                order: extension.metadata.order ?? 0,
+                precedence: extension.metadata.precedence ?? 0,
                 group: extension.metadata.group,
                 state: states[extension.id],
               },

@@ -46,7 +46,9 @@ describe("SnmpHealthCheckStrategy", () => {
         type: SnmpType.Counter32,
         value: 12_345,
       });
-      const connected = await strategy.createClient({ host: "127.0.0.1" });
+      const connected = await strategy.createClient({
+        config: { host: "127.0.0.1" },
+      });
       const result = await connected.client.exec({ oid: "1.3.6.1.2.1.1.3.0" });
 
       expect(result.value).toBe(12_345);
@@ -62,7 +64,9 @@ describe("SnmpHealthCheckStrategy", () => {
         type: SnmpType.NoSuchInstance,
         value: null,
       });
-      const connected = await strategy.createClient({ host: "127.0.0.1" });
+      const connected = await strategy.createClient({
+        config: { host: "127.0.0.1" },
+      });
       const result = await connected.client.exec({ oid: "1.3.6.1.2.1.99" });
 
       expect(result.error).toBeUndefined();
@@ -73,7 +77,9 @@ describe("SnmpHealthCheckStrategy", () => {
 
     it("surfaces a genuine transport failure as `error`", async () => {
       const strategy = strategyWithError(new Error("Request timed out"));
-      const connected = await strategy.createClient({ host: "10.255.255.1" });
+      const connected = await strategy.createClient({
+        config: { host: "10.255.255.1" },
+      });
       const result = await connected.client.exec({ oid: "1.3.6.1.2.1.1.3.0" });
 
       expect(result.error).toBe("Request timed out");
@@ -86,7 +92,9 @@ describe("SnmpHealthCheckStrategy", () => {
         type: SnmpType.Integer,
         value: 1,
       });
-      const connected = await strategy.createClient({ host: "127.0.0.1" });
+      const connected = await strategy.createClient({
+        config: { host: "127.0.0.1" },
+      });
       connected.close();
       expect(close).toHaveBeenCalledTimes(1);
     });
@@ -119,7 +127,7 @@ describe("SnmpHealthCheckStrategy", () => {
       const rendered = renderHost("{{ environment.host }}", {
         host: "snmp.prod.internal",
       });
-      const connected = await strategy.createClient(rendered);
+      const connected = await strategy.createClient({ config: rendered });
       expect(connected.client).toBeDefined();
       connected.close();
     });
@@ -132,7 +140,7 @@ describe("SnmpHealthCheckStrategy", () => {
       // An env-less run resolves `{{ environment.host }}` to "" (strict:false).
       const rendered = renderHost("{{ environment.host }}", {});
       expect(rendered.host).toBe("");
-      await expect(strategy.createClient(rendered)).rejects.toThrow(
+      await expect(strategy.createClient({ config: rendered })).rejects.toThrow(
         /Rendered host is empty/,
       );
     });
@@ -165,8 +173,11 @@ describe("SnmpHealthCheckStrategy", () => {
         },
       ];
 
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.avgValue.avg).toBe(150);
       expect(aggregated.avgResponseTime.avg).toBe(20);

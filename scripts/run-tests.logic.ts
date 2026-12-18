@@ -89,7 +89,8 @@ const POLLUTES_SHARED_STATE =
 // `Headers` and `fetch`. A `.ts` test that loads the frontend test setup would
 // otherwise run in the shared pass and break every later file that spawns a
 // process or speaks HTTP (`new Response(stream).bytes` stops existing).
-const REGISTERS_DOM = /test-utils-frontend\/setup|GlobalRegistrator|@happy-dom\//;
+const REGISTERS_DOM =
+  /test-utils-frontend\/setup|@checkstack\/test-dom-setup|GlobalRegistrator|@happy-dom\//;
 
 // A test that boots every plugin through the registration capture harness runs
 // the plugins' init code, which installs process-wide singletons (e.g. the

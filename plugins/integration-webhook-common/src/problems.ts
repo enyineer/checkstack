@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { integrationAccess } from "@checkstack/integration-common";
 import { defineProblemKind } from "@checkstack/problems-common";
@@ -35,16 +36,17 @@ export function webhookEndpointOf({ url }: { url: string }): string | null {
  * no system, so this is an admin problem: readers of it are the integration
  * managers, and they receive it without a follow.
  */
-export const webhookDeliveryProblem = defineProblemKind(pluginMetadata, {
+export const webhookDeliveryProblem = defineProblemKind({
+  plugin: pluginMetadata,
   localId: "delivery-failing",
   label: "Webhook deliveries failing",
   description: "Webhook deliveries to an endpoint keep failing.",
   icon: "Webhook",
-  key: z.object({
+  key: new Versioned({ version: 1, schema: z.object({
     /** URL origin only (scheme, host, port). */
     endpoint: z.string(),
-  }),
-  evidence: z.object({
+  }) }),
+  evidence: new Versioned({ version: 1, schema: z.object({
     endpoint: z.string(),
     /** HTTP status of the last failed attempt, null for a network error or timeout. */
     lastStatus: z.number().int().nullable(),
@@ -55,7 +57,7 @@ export const webhookDeliveryProblem = defineProblemKind(pluginMetadata, {
     /** The automation and run of the last failed delivery. */
     automationId: z.string().nullable(),
     runId: z.string().nullable(),
-  }),
+  }) }),
   gate: { by: "rule", rule: integrationAccess.manage },
   gateId: (key) => key.endpoint,
   recovery: { defaultMs: 5 * 60_000 },

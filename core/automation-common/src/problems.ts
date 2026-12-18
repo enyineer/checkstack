@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, Versioned } from "@checkstack/common";
 import {
   createAlertTypeFactory,
   createCollapseKeyBuilder,
@@ -20,20 +20,21 @@ export const AUTOMATION_PROBLEM_KEY_MAX = 200;
  * change nothing). Readers of the automation see it; its managers hear about
  * it without a follow.
  */
-export const automationRunFailingProblem = defineProblemKind(pluginMetadata, {
+export const automationRunFailingProblem = defineProblemKind({
+  plugin: pluginMetadata,
   localId: "run-failing",
   label: "Automation failing",
   description: "The latest run of an automation failed.",
   icon: "Workflow",
-  key: z.object({ automationId: z.string() }),
-  evidence: z.object({
+  key: new Versioned({ version: 1, schema: z.object({ automationId: z.string() }) }),
+  evidence: new Versioned({ version: 1, schema: z.object({
     automationName: z.string(),
     runId: z.string(),
     /** The run's (masked) error, truncated. */
     error: z.string().nullable(),
     /** The trigger event that started the failing run. */
     triggerEventId: z.string().nullable(),
-  }),
+  }) }),
   gate: {
     by: "resource",
     resourceType: automationResourceTypes.automation,
@@ -51,23 +52,24 @@ export const automationRunFailingProblem = defineProblemKind(pluginMetadata, {
  * problem. Readers of the automation see it (on the system's page too when a
  * system is set).
  */
-export const automationProblem = defineProblemKind(pluginMetadata, {
+export const automationProblem = defineProblemKind({
+  plugin: pluginMetadata,
   localId: "problem",
   label: "Automation problem",
   description: "A problem an automation opened with the Open problem action.",
   icon: "CircleExclamationPoint",
-  key: z.object({
+  key: new Versioned({ version: 1, schema: z.object({
     automationId: z.string(),
     key: z.string().min(1).max(AUTOMATION_PROBLEM_KEY_MAX),
     systemId: z.string().nullable(),
     environmentId: z.string().nullable(),
-  }),
-  evidence: z.object({
+  }) }),
+  evidence: new Versioned({ version: 1, schema: z.object({
     automationName: z.string(),
     runId: z.string(),
     /** Free-form facts the step attached (rendered as a table). */
     facts: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
-  }),
+  }) }),
   gate: {
     by: "resource",
     resourceType: automationResourceTypes.automation,

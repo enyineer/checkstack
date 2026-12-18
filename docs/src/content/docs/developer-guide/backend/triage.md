@@ -10,7 +10,8 @@ Triage is the platform plugin that answers "what needs attention right now" acro
 | Package | Contents |
 | --- | --- |
 | `@checkstack/triage-common` | The RPC contract (`triageContract`, `TriageApi`), zod schemas, severity helpers, access rules, the `TRIAGE_ISSUES_CHANGED` signal and the AI result projection. |
-| `@checkstack/triage-backend` | The plugin, the three extension points, the aggregation rules, the per-source gate, acknowledgement/snooze storage and helpers for contributors (`withTriageNotify`, `filterAccessibleIds`, `createLinkedStreamTriageSource`, `signalToDraft`). |
+| `@checkstack/triage-backend-api` | The contract a contributing plugin imports: every extension point (issues, scopes, system directory, responders, tasks, timelines, wall views, coverage gaps, acknowledge), their definition types and the helpers for contributors (`withTriageNotify`, `filterAccessibleIds`, `createLinkedStreamTriageSource`, `signalToDraft`, `createTriageChangeNotifier`). |
+| `@checkstack/triage-backend` | The plugin only: the aggregation rules, the per-source gate wiring, acknowledgement/snooze storage and the registries behind the extension points. It exports nothing to import; contribute through `triage-backend-api`. |
 | `@checkstack/triage-frontend` | Home's first section ("Needs attention", a `HomeSectionSlot` filler at order 0, and the wall screen in kiosk mode), the Home sidebar badge (`IaBadgeSlot`), the live favicon source (`AppStatusSlot`), Settings > Organization > Wall links and the anonymous wall page (`/triage/wall`). |
 
 ## Contribute an issue source
@@ -22,20 +23,36 @@ import type { AccessRule } from "@checkstack/common";
 import type { TriageIssueDraft, TriageIssueKind } from "@checkstack/triage-common";
 
 interface TriageIssueSource {
-  /** Stable id, part of every issue id: `${sourceId}:${systemId}:${dedupeKey}`. */
+  /**
+   * Stable id QUALIFIED by your plugin (`slo.issues`); the registry checks the
+   * prefix. Part of every issue id (`${sourceId}:${systemId}:${dedupeKey}`) and
+   * of the stored acknowledgement fingerprints.
+   */
   sourceId: string;
-  /** Human title shown to a caller who cannot read the source (`sourceLabels`). */
-  title?: string;
-  /** The kind this source reports, from defineTriageIssueKind. */
-  kind: TriageIssueKindDefinition;
+  /** Human title shown to a caller who cannot read the source (`sourceLabels`). A `Text`. */
+  title?: Text;
+  /**
+   * The kinds this source reports, from defineTriageIssueKind. A draft without
+   * its own `kind` gets the first; a source with several sets `kind` on the rest.
+   */
+  kinds: readonly [TriageIssueKindDefinition, ...TriageIssueKindDefinition[]];
   /** Global read rule. Holders (and services) see everything the source reports. */
   accessRule: AccessRule;
   /** Team-grant type the gate checks. Defaults to the type derived from `accessRule`. */
   resourceType?: string;
   /** Read the current issues for ALL systems. */
   readAll(): Promise<TriageIssueDraft[]>;
-  /** Register triage's change listener (use `createTriageChangeNotifier`). */
-  subscribe?(listener: (args: { systemIds?: string[] }) => void): void;
+  /**
+   * Optional narrow read: the issues of ONLY these systems (must equal `readAll()`
+   * filtered). Triage uses it where it needs a few systems' own issues (the
+   * descriptor stored with an acknowledgement or snooze) instead of the global read.
+   */
+  readForSystems?(args: { systemIds: readonly string[] }): Promise<TriageIssueDraft[]>;
+  /**
+   * Register triage's change listener (use `createTriageChangeNotifier`).
+   * Returns the UNSUBSCRIBE; triage calls it when your plugin is uninstalled.
+   */
+  subscribe?(listener: (args: { systemIds?: string[] }) => void): () => void;
   /** Override the 15 s cache TTL. */
   cacheTtlMs?: number;
 }
@@ -43,24 +60,25 @@ interface TriageIssueSource {
 
 ### Issue kinds
 
-Triage names no domain kind. Each source declares its kind with `defineTriageIssueKind` from `@checkstack/triage-common`: the words Home and the verdict use, and how it relates to other kinds on the same system. Triage applies those relations generically.
+Triage names no domain kind. Each source declares its kinds with `defineTriageIssueKind` from `@checkstack/triage-common`: the words Home and the verdict use (`label`, `reason` and `primaryActionLabel` are `Text`), and how they relate to other kinds on the same system. Kind ids are qualified by the declaring plugin (`<pluginId>.<kind>`), including the ids in `demotes` and `absorbs`, which name other plugins' kinds. A reference to a kind no installed source declares simply never matches (triage logs it once at boot). Triage applies the relations generically.
 
 ```ts
 import { defineTriageIssueKind } from "@checkstack/triage-common";
 
 export const INCIDENT_TRIAGE_KIND = defineTriageIssueKind({
-  id: "incident",
+  id: "incident.incident",
   label: "Incident", // row label on Home
   reason: "Open incident", // the verdict reason when it drives a status
   primaryActionLabel: "Open incident", // the group's primary action links here
-  absorbs: ["check"], // check issues fold into the worst incident
+  absorbs: ["healthcheck.check"], // check issues fold into the worst incident
 });
 
 export const MAINTENANCE_TRIAGE_KIND = defineTriageIssueKind({
-  id: "maintenance",
+  id: "maintenance.maintenance",
   label: "Maintenance",
   reason: "Maintenance",
-  demotes: ["check"], // check issues are expected during a maintenance
+  demotes: ["healthcheck.check"], // check issues are expected during a maintenance
+  demotedStatus: "maintenance", // the status demoted issues stand for (omit for a neutral demotion)
 });
 ```
 
@@ -70,7 +88,7 @@ A draft carries the system, a stable `dedupeKey` (an incident id, a check `confi
 
 Give an issue ONE row per underlying condition and a title a person can read, never a raw field path. The anomaly source folds every anomalous metric of one check and environment into one issue ("Response time above normal", or "3 metrics unusual") with the detail "observed 412 ms vs normal 300 ms". Fill `since` from durable data (a check's failing streak, an anomaly's start) so it stays stable across polls; an issue without it reads "since now" on every read.
 
-`problemHref` is the page of the OPEN problem behind the issue (the problems platform opens one for a confirmed anomaly and a failing check). Resolve it with `findActiveMany` on your problem handle, one batched call per read, never one lookup per issue. Home's primary click target is `problemHref`, then the incident, then the system. There is no global "read problems" rule: a problem is readable per kind, so set `accessRule` to the rule the kind's gate names (the anomaly feed rule, the health status rule).
+`problemHref` is the page of the OPEN problem behind the issue (the problems platform opens one for a confirmed anomaly and a failing check). Resolve it with `findActiveMany` on your problem handle, one batched call per read, never one lookup per issue; it returns a `Map` keyed by the dedupe key, so look each draft up with the handle's `dedupeKeyOf({ key })`. Home's primary click target is `problemHref`, then the incident, then the system. There is no global "read problems" rule: a problem is readable per kind, so set `accessRule` to the rule the kind's gate names (the anomaly feed rule, the health status rule).
 
 ### Early signals
 
@@ -97,7 +115,7 @@ import {
   createTriageChangeNotifier,
   triageIssuesExtensionPoint,
   withTriageNotify,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 
 // in registerInit({ init: async ({ signalService: raw, ... }) => { ... } })
 const triageNotifier = createTriageChangeNotifier();
@@ -109,7 +127,6 @@ const signalService = withTriageNotify({
 
 env.getExtensionPoint(triageIssuesExtensionPoint).register(
   createIncidentTriageSource({ service, notifier: triageNotifier }),
-  pluginMetadata,
 );
 ```
 
@@ -134,15 +151,28 @@ Groups sort unacknowledged first, then by worst severity, issue count, oldest `s
 
 ## Scopes and the system directory
 
-Home offers `starred`, `teams` and `all`. `all` is built in; the other two come from `triageScopeExtensionPoint`:
+Home offers the scopes plugins contribute, plus the built-in `all`. A scope id is qualified by its plugin (`navigation.starred`, `catalog.teams`) and is what a user's saved Home preference stores; `getIssues` returns `availableScopes` (`{ id, label, order }`) and `scopeInfo` (`{ id, label, summary, emptyText? }`), so the frontend names no scope.
 
 ```ts
 interface TriageScopeProvider {
-  scope: "starred" | "teams";
-  /** System ids in the scope, or `null` when it does not apply to the principal. */
-  resolveSystemIds(args: { principal: AuthUser }): Promise<string[] | null>;
+  scope: string;            // qualified, verified against your plugin
+  label: Text;              // the switch label
+  summary: Text;            // "Showing systems owned by your teams"
+  emptyText?: Text;         // why it can be empty
+  order?: number;           // lower first (default 100); `all` is last
+  defaultCandidate?: boolean; // first candidate that resolves to a system is the default
+  aliases?: string[];       // retired ids (a bookmarked ?scope=teams still works)
+  describe?(args: { principal: AuthUser }): Promise<{ summary: string }>;
+  resolveSystemIds(args: { principal: AuthUser }): Promise<TriageScopeResolution>;
 }
+// { kind: "systems", systemIds } | { kind: "all" } | { kind: "unavailable" }
 
+env.getExtensionPoint(triageScopeExtensionPoint).register(provider);
+```
+
+The system directory has its own SINGLE-OWNER extension point, `triageSystemDirectoryExtensionPoint`: a second contributing plugin fails its boot, naming both. A deleted system is announced by the generic `coreHooks.resourceDeleted` hook, not by the directory.
+
+```ts
 interface TriageSystemDirectory {
   describeSystems(args: { systemIds: string[] }): Promise<
     Array<{ id: string; name: string; href: string | null; ownerTeam: { id: string; name: string } | null }>
@@ -153,9 +183,11 @@ interface TriageSystemDirectory {
   /** Systems the given teams own or edit (resolves a wall link's teams scope). */
   listSystemIdsForTeams?(args: { teamIds: string[] }): Promise<string[]>;
 }
+
+env.getExtensionPoint(triageSystemDirectoryExtensionPoint).register(directory);
 ```
 
-The catalog contributes the `teams` scope (systems the principal's teams own or edit, through auth's S2S `listObjectsForTeams`) and the directory (names, the system route, the owning team through `getObjectOwners`, and the readable-system count). The navigation plugin contributes `starred`: the systems the user starred in the sidebar (`catalog.system` resource targets of their `star` items, in star order). It returns `null` for non-user principals and `[]` for a user with no starred systems, so an empty Starred scope stays Starred instead of falling back to All. When no scope is requested, Home uses `teams` if it resolves to at least one system, otherwise `all`. Passing `systemId` or `systemIds` ignores the scope.
+The catalog contributes the `catalog.teams` scope (systems the principal's teams own or edit, through auth's S2S `listObjectsForTeams`; `unavailable` for a principal with no teams) and the directory (names, the system route, the owning team through `getObjectOwners`, and the readable-system count). The navigation plugin contributes `navigation.starred`: the systems the user starred in the sidebar (`catalog.system` resource targets of their `star` items, in star order). It is `unavailable` for non-user principals and an empty `systems` list for a user with no stars, so an empty Starred scope stays Starred instead of falling back to All. When no scope is requested, Home uses the first default candidate (the catalog's teams scope) that resolves to at least one system, otherwise `all`. Passing `systemId` or `systemIds` ignores the scope.
 
 `getIssues` also tells Home about the systems it does not list. `outsideScope: { down, degraded }` counts the systems that are Down or Degraded OUTSIDE the requested scope that the caller can read. It runs the same gated issues, readable-system filter, environment filter and group rules as the listed groups, so an unreadable system is never counted (`countOutsideScope`, pinned by `home-counts.test.ts` for a global-rule holder, a team-grant holder and a caller with neither). It is `null` for the `all` scope, for a system filter and for guests. Each group carries `ownerTeam` and `ownerSource` (`owner` for the owning team, `editor` when no team owns the system and an editor team stands in, `null` for no team); the catalog reads both in one batched `getObjectOwners({ fallbackToEditors: true })` call.
 
@@ -169,15 +201,15 @@ Other Home sections (reliability, recurring problems, coverage) need the same sy
 
 The catalog sets `systemsListHref` on its system directory (the Systems list path); the Systems page reads the link back with `parseCoverageGapParams` and `buildCoverageGapHref` from `@checkstack/triage-common`, so the format has one definition.
 
-Plugins contribute a gap through `homeCoverageGapExtensionPoint`. Registration is buffered by the platform, so load order does not matter; items are listed by `order` (default 100), then by `id`, and a duplicate `id` fails the contributing plugin's boot.
+Plugins contribute a gap through `triageCoverageGapExtensionPoint` (`register`). Registration is buffered by the platform, so load order does not matter; items are listed by `order` (default 100), then by `id`, and a duplicate `id` fails the contributing plugin's boot.
 
 ```ts
-import { homeCoverageGapExtensionPoint } from "@checkstack/triage-backend";
+import { triageCoverageGapExtensionPoint } from "@checkstack/triage-backend-api";
 
-env.getExtensionPoint(homeCoverageGapExtensionPoint).registerCoverageGap({
-  id: "no-owner",
-  label: "without owner", // follows the count: "2 without owner"
-  order: 10,
+env.getExtensionPoint(triageCoverageGapExtensionPoint).register({
+  id: "catalog.no-owner", // qualified by your plugin
+  label: "without owner", // a Text; follows the count: "2 without owner"
+  order: 10, // relative position: lower first, default 100, ties by id
   describe: async ({ systemIds }) => ({
     // systemIds is already the caller's scope, narrowed to what they may see.
     // Return the AFFECTED ids: Home counts them, the Systems list filters by them.
@@ -190,11 +222,13 @@ Keep `describe` to one set-based read per batch of ids, never one query per syst
 
 | Gap id | Contributed by | Counts systems of the scope that have... | Link |
 | --- | --- | --- | --- |
-| `no-owner` | catalog | no owner team (no owner relation on the system) | the Systems list, filtered |
-| `no-checks` | health checks | no enabled health-check assignment | the Systems list, filtered |
-| `no-alert-route` | notifications | nobody who would be told: no follow (not a mute) by a person, or by a team with a verified, enabled channel, on the system, a group above it (any depth) or on everything | the Systems list, filtered |
+| `catalog.no-owner` | catalog | no owner team (no owner relation on the system) | the Systems list, filtered |
+| `healthcheck.no-checks` | health checks | no enabled health-check assignment | the Systems list, filtered |
+| `notification.no-alert-route` | notifications | nobody who would be told: no follow (not a mute) by a person, or by a team with a verified, enabled channel, on the system, a group above it (any depth) or on everything | the Systems list, filtered |
 
 ## My tasks
+
+A task source declares the kinds it reports (`kinds: [{ id, label, actionLabel?, rank?, dueNoun? }]`, ids qualified by your plugin). Triage fills each task with the kind's `kindLabel`, `actionLabel`, `rank` (strip order) and `dueNoun` (a due countdown reads "Maintenance in 2 h"); a draft that names an undeclared kind is dropped and logged. The frontend keeps no table of task kinds.
 
 `triageTasksExtensionPoint` collects per-principal task sources. Unlike issue sources, a task source receives the principal and enforces its own access, usually with `filterAccessibleIds` and the manage rule:
 
@@ -244,7 +278,31 @@ When a source reports a change (`notifyChanged`), triage re-reads the global sou
 - **Acknowledge** (`acknowledgeSystem` / `unacknowledgeSystem`) is shared and per system. Acknowledging is acting on a problem, so it is an OPERATE action: the caller needs the `triage.issues.operate` rule (capability "Acknowledge problems", Responder level) and READ access to the system (`parent` mode on `catalog.system`). A team editor or owner of the system passes through the team grant. The rule replaces the former `triage.acknowledgement.manage`. It stores the system's GLOBAL issue fingerprint and clears itself when the system recovers or escalates (a new source or a worse severity).
 - **Snooze** (`snoozeSystem` / `unsnoozeSystem`) is personal, at most 7 days ahead, and also ends early on escalation. It only changes the caller's own Home, so it stays on the read rule (`triage.issues.read`), not on operate, and is decided per system like acknowledge (`parent` mode on `catalog.system`): the rule held globally or through a team grant on the system, plus read access to the system.
 
-Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes`). Expired or stale rows are also swept by a recurring queue job (`triage-state-sweep`, every 15 minutes, one pod per tick through `scheduleRecurring`; see `sweep.ts`). The sweep deletes expired snoozes and the acknowledgements of systems that recovered or escalated, but only when every source read succeeded, so a failing source never wipes an acknowledgement. A deleted user's snoozes are removed on `auth.userDeleted`. A deleted system's acknowledgement and snoozes are removed when the directory's `onSystemDeleted` listener fires; the catalog drives it from the system entity tombstone with a work-queue delivery, so it runs once per cluster.
+Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes`). Expired or stale rows are also swept by a recurring queue job (`triage-state-sweep`, every 15 minutes, one pod per tick through `scheduleRecurring`; see `sweep.ts`). The sweep deletes expired snoozes and the acknowledgements of systems that recovered or escalated, but only when every source read succeeded, so a failing source never wipes an acknowledgement. A deleted user's snoozes are removed on `auth.userDeleted`. A deleted system's acknowledgement and snoozes are removed by a `coreHooks.resourceDeleted` subscription (work-queue delivery, durable, once per cluster; `onHook` unsubscribes it when triage is uninstalled).
+
+### Acknowledge on behalf of a user
+
+`triageAcknowledgeExtensionPoint` hands a domain plugin `acknowledgeAs({ userId, systemId, note? })`. Triage runs it AS that user through its own `acknowledgeSystem` procedure, so the same authorization applies (a user who may not read the system is refused) and the acknowledge hook fires. The on-call plugin uses it when a page is acknowledged; it needs no host-level impersonation service. Call it from a handler or `afterPluginsReady`, never from `register`.
+
+### Acknowledge hook
+
+After an acknowledge is stored, `acknowledgeSystem` emits `triageHooks.systemAcknowledged` (id `triage.system.acknowledged`, from `@checkstack/triage-common`) once with `{ systemId, userId, userName, acknowledgedAt }` (ISO 8601). A domain plugin reacts by subscribing; triage knows none of them. An emit that fails is logged and never fails the acknowledge.
+
+```ts
+afterPluginsReady: async ({ onHook }) => {
+  onHook({
+    hook: triageHooks.systemAcknowledged,
+    listener: async ({ systemId, userId }) => {
+      // for example: acknowledge the open page of this system
+    },
+    options: { mode: "work-queue", workerGroup: "my-plugin-ack" },
+  });
+},
+```
+
+## Responders on Home
+
+`triageResponderExtensionPoint` takes a provider with `respondersOf({ systemIds })`, returning a `Map<systemId, Array<{ userId, name, others? }>>` of the people handling each system's current problems, most relevant first, plus an optional `priority` (lower first, default 100). Several providers are merged per system: providers in priority order, each one's own order inside, a user already named dropped. The first is the group's `responder` and every further distinct user counts as one of `others` (added to the first provider's own `others`). Home shows "Responder: <name>" under the owner team (it never replaces the team). A provider that throws names nobody; it is logged, not an error. Problems contributes a provider (see the problems developer guide).
 
 ## Home frontend
 
@@ -273,9 +331,9 @@ Plugins extend the table from the frontend through three slots of `@checkstack/t
 | Slot | Context | Renders |
 | --- | --- | --- |
 | `TriageSummarySlot` (`triage.home.summary`) | `{ scope, environmentId }` | Extra items in the verdict bar, after the counts. |
-| `TriageOwnerAssignSlot` (`triage.home.ownerAssign`) | `{ systemId, systemName, visibleSystemIds }` | The "Assign" link next to "No owner". The catalog fills it and renders it only for callers who may manage the system, resolving access once over `visibleSystemIds`. Mounted for ownerless rows only. |
-| `TriageGroupActionsSlot` (`triage.home.groupActions`) | `{ group }` (a `TriageGroup`) | Extra buttons in an expanded row, next to Acknowledge and Snooze. |
-| `TriageGroupDetailSlot` (`triage.home.groupDetail`) | `{ group }` | Extra content at the bottom of an expanded row. |
+| `TriageOwnerAssignSlot` (`triage.home.owner-assign`) | `{ systemId, systemName, visibleSystemIds }` | The "Assign" link next to "No owner". The catalog fills it and renders it only for callers who may manage the system, resolving access once over `visibleSystemIds`. Mounted for ownerless rows only. |
+| `TriageGroupActionsSlot` (`triage.home.group-actions`) | `{ group }` (a `TriageGroup`) | Extra buttons in an expanded row, next to Acknowledge and Snooze. |
+| `TriageGroupDetailSlot` (`triage.home.group-detail`) | `{ group }` | Extra content at the bottom of an expanded row. |
 
 The row slots are mounted only for expanded rows, and their context is memoized per group (the `group` object keeps its reference while unchanged), so a filler re-renders only when its group changes. Keep fillers lean: no per-row queries. To add PROBLEMS to the table, do not use a slot: contribute an issue source through `triageIssuesExtensionPoint` (above), or a task through `triageTasksExtensionPoint`.
 
@@ -358,7 +416,7 @@ The strips come from `triageTimelineExtensionPoint`, so triage still imports no 
 
 ```ts
 interface TriageTimelineProvider {
-  sourceId: string;
+  sourceId: string; // qualified, e.g. "healthcheck.timeline"
   /** Global read rule; a non-holder is gated per system like an issue source. */
   accessRule: AccessRule;
   resourceType?: string;
@@ -367,13 +425,13 @@ interface TriageTimelineProvider {
     window: { from: Date; to: Date; buckets: number };
     environmentId: string | null;
     now: Date;
-  }): Promise<Record<string, { buckets: Array<StatusKind | null>; nextMaintenanceAt?: string | null }>>;
+  }): Promise<Record<string, { buckets: Array<{ status: StatusKind | null; label?: string; explains?: boolean }>; nextMaintenanceAt?: string | null }>>;
 }
 
 env.getExtensionPoint(triageTimelineExtensionPoint).register(provider);
 ```
 
-Health checks contribute the run strip (from `getBulkSystemHeartbeat`, see [data management](/checkstack/developer-guide/backend/healthchecks/data-management/)); maintenances contribute the hatched windows and the next maintenance within 24 hours. Triage merges them per bucket: maintenance wins, otherwise the worst status, otherwise no data. A provider that fails marks the snapshot `incomplete` instead of failing the wall.
+Health checks contribute the run strip (from `getBulkSystemHeartbeat`, see [data management](/checkstack/developer-guide/backend/healthchecks/data-management/)); maintenances contribute the hatched windows and the next maintenance within 24 hours. Triage merges them per bucket: a bucket a provider flags `explains` (maintenance does, its hatch explains a dip other providers report) wins, otherwise the worst status, otherwise no data. A provider that fails marks the snapshot `incomplete` instead of failing the wall.
 
 ## Wall links
 
@@ -403,7 +461,11 @@ Authorization that a mode cannot express (the scope subset check, the creator re
 
 ### Non-Home views
 
-A wall link has a `view` (`home` or `dashboard`). Triage owns the token, expiry, limits, creator re-validation and the anonymous endpoint for every view, and imports no domain plugin. The `dashboard` view is contributed through `triageWallViewExtensionPoint`: a provider gives `authorizeCreate` (may this principal create a link for this scope) and `read` (the payload, or `unavailable` with a `revoke` decision). The anonymous endpoint answers `{ state: "view", view: { view, title, generatedAt, payload } }`. See [dashboard wall snapshots](/checkstack/developer-guide/backend/dashboard-wall-snapshots/).
+A wall link has a `view`: `home`, or the qualified id of a contributed view (`dashboards.dashboard`). Triage owns the token, expiry, limits, creator re-validation and the anonymous endpoint for every view, and imports no domain plugin. Contributed views register through `triageWallViewExtensionPoint`; the view owns the shape of its scope (the contract carries it as an open `{ kind, ... }` object) and its provider gives `authorizeCreate` (may this principal create a link for this scope and environment) and `read` (the payload, or `unavailable` with a `revoke` decision). The anonymous endpoint answers `{ state: "view", view: { view, title, generatedAt, payload } }`. See [dashboard wall snapshots](/checkstack/developer-guide/backend/dashboard-wall-snapshots/).
+
+## Persisted ids
+
+Every id a plugin contributes to triage is qualified `<pluginId>.<id>`: source ids, issue and task kinds, scopes, wall views, coverage gaps and timeline providers. The registries verify the prefix at registration, so a plugin cannot squat another plugin's id, and a duplicate throws naming both plugins. Three of them are stored: source ids inside the acknowledgement and snooze fingerprints, scope ids in the Home preferences, and wall-view ids on wall links. Migration `0006_qualify_persisted_ids.sql` rewrote the pre-1.0 values (for example `healthcheck` to `healthcheck.issues`, `teams` to `catalog.teams`, `dashboard` to `dashboards.dashboard`); it is idempotent. `scripts/triage-ids-qualified.test.ts` fails on an unqualified literal in a contributing plugin.
 
 ## State and scale
 

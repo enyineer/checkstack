@@ -241,6 +241,8 @@ Third-party plugins did not exist before 1.0, so there is no plugin migration li
 
 - **Access** The Packages section opens read-only with `script-packages.read` (nine getters relaxed from manage to read; the registry token is exposed only as `hasAuthToken`); every control that changes something still needs `script-packages.manage`.
 - **Ops** The script sandbox is a section of **Settings > Platform > Script packages** (`/settings/script-packages/sandbox`), not a separate sidebar entry.
+- **Ops** Package archives moved to the new [Storage](/checkstack/user-guide/guides/configure-storage/) settings (**Settings > Platform > Storage**). The "Storage backend" selector, migrate and cleanup controls and the `CHECKSTACK_SCRIPT_PACKAGES_S3_*` variables are gone from the Script packages page. Archives stored in Postgres, or in S3 while those variables are still set, are imported automatically at startup (the old data is left in place). To keep using S3 afterwards, set up the S3-compatible adapter in **Settings > Platform > Storage** and move the files.
+- **API** `getStorageConfig`, `listStorageBackends`, `setStorageBackend`, `migrateStorage`, `getStorageMigrationState`, `gcBlobs` and `getBlobGcState` were removed from `script-packages`; use the `storage` plugin (`getOverview`, `selectAdapter`, `startMove`, `runGc`).
 
 ### secrets
 
@@ -259,6 +261,10 @@ Third-party plugins did not exist before 1.0, so there is no plugin migration li
 - **Access** Status pages follow the systems their widgets show. Reading needs a role on any shown system, editing needs the Editor role on every shown system, and a page showing only private systems is hidden from callers without a team role. Saving a layout that adds a system you cannot manage is refused unless you hold the global page manage rule.
 - **Access** Publishing a page, custom domains and the subscriber list move to the new global `statuspage.publication.manage` rule ("Publish status pages"). Editing and unpublishing stay with `statuspage.page.manage`.
 - **API** Public reads bound `slug` (200) and subscription tokens (500); `publishedEnvironmentIds`, subscription `categories` and `systemIds` are capped (200 / 20 / 500).
+
+### storage
+
+- **Ops** New platform plugin. Small files default to Postgres; large files (speech models, engine downloads) never use Postgres and need an S3-compatible bucket or a folder chosen in **Settings > Platform > Storage**. With several instances and the local-folder adapter, mount the same shared volume on every instance: the page warns when instances cannot see each other.
 
 ### telemetry
 

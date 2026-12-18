@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useSlotExtensions } from "@checkstack/frontend-api";
 import {
+  orderChapters,
   TourChaptersSlot,
   resolveContributedChapters,
   sanitizeTourContribution,
@@ -34,8 +35,9 @@ export function useTourContributions(): TourContributions {
       steps.push(...safe.steps);
       Object.assign(stepDone, metadata.stepDone);
     }
-    const chapters = resolveContributedChapters({ chapters: defined, steps });
-    chapters.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+    const chapters = orderChapters({
+      chapters: resolveContributedChapters({ chapters: defined, steps }),
+    });
     return { chapters, stepDone };
   }, [extensions]);
 }

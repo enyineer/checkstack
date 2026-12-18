@@ -1,9 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
-import {
-  CHECKSTACK_API_VERSION,
-  type ReconcileContext,
-} from "@checkstack/gitops-common";
+import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
+import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import {
   SATELLITE_CONFIG_CHANGED,
   SATELLITE_STATUS_CHANGED,
@@ -80,7 +78,13 @@ function createFakeStore(): SatelliteLifecycleStore & {
 function world() {
   const store = createFakeStore();
   const effects: Effect[] = [];
-  const broadcast = async <T,>(signal: { id: string }, payload: T) => {
+  const broadcast = async <T,>({
+    signal,
+    payload,
+  }: {
+    signal: { id: string };
+    payload: T;
+  }) => {
     effects.push({ kind: "signal", id: signal.id, payload });
   };
   const lifecycle = createSatelliteLifecycle({

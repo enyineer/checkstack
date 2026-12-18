@@ -234,7 +234,7 @@ export function selectSidebarRoots<R extends { path: string; nav: NavLike }>({
     if (node.id !== IaNodes.home && all.length === 0) continue;
     roots.push({
       id: node.id,
-      label: node.label,
+      label: resolveText(node.label),
       landing: node.landing,
       children: all.filter((route) => !samePath(route.path, node.landing)),
     });
@@ -316,4 +316,83 @@ export function showSettingsEntry({
   if (loading) return true;
   const { pages: resolved } = buildSettingsRegistry({ pages, sections });
   return filterVisibleSettings({ pages: resolved, principal }).length > 0;
+}
+
+/** Whether `pathname` is `prefix` itself or sits under it (segment-aware). */
+export function isUnderPathPrefix({
+  pathname,
+  prefix,
+}: {
+  pathname: string;
+  prefix: string;
+}): boolean {
+  const base = trimTrailingSlash(prefix);
+  const path = trimTrailingSlash(pathname);
+  return path === base || path.startsWith(`${base}/`);
+}
+
+/**
+ * The sidebar mode (a `SidebarModeSlot` registration) that owns `pathname`,
+ * or undefined for the normal app sidebar. The longest matching prefix wins,
+ * so a nested mode would beat its parent. Pure.
+ */
+export function resolveSidebarMode<M extends { pathPrefix: string }>({
+  pathname,
+  modes,
+}: {
+  pathname: string;
+  modes: readonly M[];
+}): M | undefined {
+  let best: M | undefined;
+  for (const mode of modes) {
+    if (!isUnderPathPrefix({ pathname, prefix: mode.pathPrefix })) continue;
+    if (
+      best === undefined ||
+      trimTrailingSlash(mode.pathPrefix).length >
+        trimTrailingSlash(best.pathPrefix).length
+    ) {
+      best = mode;
+    }
+  }
+  return best;
+}
+
+/**
+ * The effective desktop presentation: a sidebar mode always renders docked
+ * (its list needs labels and has no flyout children), whatever the persisted
+ * docked / rail preference is. The preference itself is untouched, so the
+ * app sidebar comes back as the user left it. Pure.
+ */
+export function effectiveSidebarMode({
+  preference,
+  modeActive,
+}: {
+  preference: SidebarMode;
+  modeActive: boolean;
+}): SidebarMode {
+  return modeActive ? "docked" : preference;
+}
+
+/** Where "Back to app" goes when no earlier app location is known. */
+export const BACK_TO_APP_FALLBACK = "/";
+
+/**
+ * The location to remember for "Back to app": the current one while it is
+ * outside every sidebar mode, else the previously remembered one (else Home).
+ * `current` includes the search and hash so a filtered list is restored. Pure.
+ */
+export function nextBackTo({
+  pathname,
+  current,
+  previous,
+  modes,
+}: {
+  pathname: string;
+  /** `pathname + search + hash`. */
+  current: string;
+  previous: string | undefined;
+  modes: readonly { pathPrefix: string }[];
+}): string {
+  if (resolveSidebarMode({ pathname, modes }) === undefined) return current;
+  return previous ?? BACK_TO_APP_FALLBACK;
 }

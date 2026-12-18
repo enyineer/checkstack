@@ -70,9 +70,9 @@ export function withOutcomeLatchCleanup({
   };
   return {
     ...store,
-    async update(input) {
+    async update(input, options) {
       const before = await store.getById(input.id);
-      const updated = await store.update(input);
+      const updated = await store.update(input, options);
       if (updated.status === "disabled") {
         await cleanup(updated.id);
       } else if (before && input.definition !== undefined) {
@@ -86,13 +86,13 @@ export function withOutcomeLatchCleanup({
       }
       return updated;
     },
-    async toggle(id, enabled) {
-      const updated = await store.toggle(id, enabled);
+    async toggle(id, enabled, options) {
+      const updated = await store.toggle(id, enabled, options);
       if (!enabled) await cleanup(id);
       return updated;
     },
-    async delete(id) {
-      await store.delete(id);
+    async delete(id, options) {
+      await store.delete(id, options);
       await cleanup(id);
     },
   };

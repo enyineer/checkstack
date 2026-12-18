@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { describe, it, expect, beforeEach } from "bun:test";
 import {
   setupHealthCheckWorker,
@@ -27,14 +28,15 @@ import {
   createMockDb,
   createMockSignalService, createWorkerRegistrar } from "@checkstack/test-utils-backend";
 import {
-  type HealthCheckRegistry,
   Versioned,
   migrationChain,
+  configString,
+} from "@checkstack/backend-api";
+import {
+  type HealthCheckRegistry,
   VersionedAggregated,
   aggregatedCounter,
-  configString,
-  z,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { mock } from "bun:test";
 import { healthResultString } from "@checkstack/healthcheck-common";
 
@@ -60,7 +62,7 @@ const createMockRegistry = (): HealthCheckRegistry => ({
       client: {
         exec: mock(async () => ({})),
       },
-      close: mock(() => {}),
+      close: async () => mock(() => {})(),
     })),
     mergeResult: mock(() => ({})),
   })),
@@ -92,7 +94,6 @@ const createMockCatalogClient = () => ({
   listViews: mock(async () => []),
   createView: mock(async () => ({})),
 });
-
 
 describe("Queue-Based Health Check Executor", () => {
   describe("scheduleHealthCheck", () => {
@@ -238,9 +239,11 @@ describe("Queue-Based Health Check Executor", () => {
         | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
-        async (
-          handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
-        ) => {
+        async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
           capturedHandler = handler;
         },
       );
@@ -353,9 +356,11 @@ describe("Queue-Based Health Check Executor", () => {
         | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
-        async (
-          handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
-        ) => {
+        async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
           capturedHandler = handler;
         },
       );
@@ -366,7 +371,8 @@ describe("Queue-Based Health Check Executor", () => {
           return { problemId: null, href: null, state: null };
         },
         findActive: async () => null,
-        findActiveMany: async () => [],
+        findActiveMany: async () => new Map(),
+      dedupeKeyOf: () => "k",
         deleteForSubject: async () => 0,
       });
 
@@ -665,9 +671,11 @@ describe("Queue-Based Health Check Executor", () => {
         | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
-        async (
-          handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
-        ) => {
+        async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
           capturedHandler = handler;
         },
       );
@@ -757,11 +765,11 @@ describe("Queue-Based Health Check Executor", () => {
             version: 1,
             fields: { count: aggregatedCounter({}) },
           }),
-          createClient: mock(async (config: unknown) => {
+          createClient: mock(async ({ config }: { config: unknown }) => {
             capturedStrategyConfig = config;
             return {
               client: { exec: mock(async () => ({})) },
-              close: mock(() => {}),
+              close: async () => mock(() => {})(),
             };
           }),
           mergeResult: mock(() => ({})),
@@ -855,9 +863,11 @@ describe("Queue-Based Health Check Executor", () => {
         | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
-        async (
-          handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
-        ) => {
+        async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
           capturedHandler = handler;
         },
       );
@@ -1041,9 +1051,11 @@ describe("Queue-Based Health Check Executor", () => {
         | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
-        async (
-          handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
-        ) => {
+        async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
           capturedHandler = handler;
         },
       );
@@ -1439,9 +1451,11 @@ describe("Queue-Based Health Check Executor", () => {
         | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
-        async (
-          handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
-        ) => {
+        async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
           capturedHandler = handler;
         },
       );
@@ -1635,9 +1649,11 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
       | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
       | undefined;
     (queue.consume as any) = mock(
-      async (
-        handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
-      ) => {
+      async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
         capturedHandler = handler;
       },
     );
@@ -1835,7 +1851,11 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
       | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
       | undefined;
     (queue.consume as any) = mock(
-      async (handler: (job: { data: HealthCheckJobPayload }) => Promise<void>) => {
+      async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
         capturedHandler = handler;
       },
     );
@@ -2009,9 +2029,11 @@ describe("executeHealthCheckJob - run captures", () => {
       | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
       | undefined;
     (queue.consume as any) = mock(
-      async (
-        handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
-      ) => {
+      async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
         capturedHandler = handler;
       },
     );

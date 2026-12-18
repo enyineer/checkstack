@@ -24,9 +24,7 @@ const catalogClient = { getSystem: mock(async () => ({ name: "Payments API" })) 
 
 function harness({ mutedUserIds = [] as string[] } = {}) {
   const sent: Array<ReturnType<typeof buildAnomalyProblemDispatch>> = [];
-  const sim = createInMemoryProblems(metricAnomalyProblem, {
-    notify: async (context) => void sent.push(buildAnomalyProblemDispatch({ context, mutedUserIds })),
-  });
+  const sim = createInMemoryProblems({ kind: metricAnomalyProblem, notify: async (context) => void sent.push(buildAnomalyProblemDispatch({ context, mutedUserIds })) });
   const edge = (e: AnomalyProblemEdge, environmentId: string | null = "env-prod") =>
     sim.handle.report(
       anomalyProblemReport({

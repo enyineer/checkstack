@@ -62,9 +62,9 @@ function build({ storedRow }: { storedRow?: Record<string, unknown> } = {}) {
   const strategy = {
     id: "http",
     config: new Versioned({ version: 1, schema: strategySchema }),
-    createClient: mock(async (config: Record<string, unknown>) => {
+    createClient: mock(async ({ config }: { config: Record<string, unknown> }) => {
       seenConfigs.push(config);
-      return { client: { exec: async () => ({}) }, close: () => {} };
+      return { client: { exec: async () => ({}) }, close: async () => {} };
     }),
   };
   const collector = {
@@ -127,11 +127,7 @@ function build({ storedRow }: { storedRow?: Record<string, unknown> } = {}) {
       deps: { secrets: { internalSecrets, secretResolver } },
     },
   });
-  const context = createMockRpcContext({
-    user: admin,
-    healthCheckRegistry: registry as never,
-    collectorRegistry: collectorRegistry as never,
-  });
+  const context = createMockRpcContext({ user: admin });
   return { router, context, internalSecrets, seenConfigs };
 }
 

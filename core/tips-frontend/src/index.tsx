@@ -6,6 +6,7 @@ import {
   UserMenuItemsSlot,
   type HomeSectionContext,
 } from "@checkstack/frontend-api";
+import { defineTourChapters } from "@checkstack/tips-common";
 import { authContract } from "@checkstack/auth-common";
 import {
   TOUR_CHAPTER_PARAM,
@@ -56,8 +57,8 @@ export const tipsPlugin = createFrontendPlugin({
       },
     ],
   },
-  tour: { contribution: tipsTourContribution },
   extensions: [
+    defineTourChapters({ scope: ext, contribution: tipsTourContribution }),
     // The platform-owned "First steps" chapter; feature plugins add its steps.
     ext.headless({
       id: "shell.synchronizer",
@@ -150,7 +151,7 @@ export const tipsPlugin = createFrontendPlugin({
         authContract.getMyTeams,
         authContract.myAccessibleTypes,
       ],
-      metadata: { priority: 40 },
+      metadata: { order: 40 },
       component: HelpMenuItems,
     }),
   ],

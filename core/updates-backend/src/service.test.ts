@@ -1,5 +1,6 @@
+import { createSettingsService } from "@checkstack/backend-api/host";
 import { describe, expect, it } from "bun:test";
-import { createSettingsService, type ConfigService } from "@checkstack/backend-api";
+import { type ConfigService } from "@checkstack/backend-api";
 import { updatesSettings } from "@checkstack/updates-common";
 import { parseUpdatesEnv } from "./env";
 import { createUpdatesService, type UpdateNotification } from "./service";

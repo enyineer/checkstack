@@ -1,7 +1,8 @@
-import type { GitOpsProviderPreviewArgs, GitOpsProviderType } from "@checkstack/gitops-backend";
+import { pluginMetadata } from "@checkstack/backstage-common";
+import { qualifyId } from "@checkstack/common";
+import { type GitOpsProviderPreviewArgs, type GitOpsProviderType } from "@checkstack/gitops-backend-api";
 import {
   BACKSTAGE_ANNOTATION_SYSTEM_ID,
-  BACKSTAGE_IMPORT_SECRET_FIELDS,
   backstageCatalogEntitySchema,
   backstageCatalogUrlFromRef,
   backstageEntityCatalogUrl,
@@ -265,15 +266,27 @@ export async function previewBackstageImport(
   });
 }
 
-/** The `backstage` provider type, registered with GitOps by this plugin. */
+/** The local id of the import provider type (stored qualified, see below). */
+const IMPORT_PROVIDER_LOCAL_ID = "import";
+
+/**
+ * The id provider rows store for this type: the GitOps registry qualifies the
+ * local id with this plugin's id, so it is `backstage.import`.
+ */
+export const BACKSTAGE_IMPORT_PROVIDER_TYPE_ID = qualifyId({
+  pluginId: pluginMetadata.pluginId,
+  localId: IMPORT_PROVIDER_LOCAL_ID,
+});
+
+/** The Backstage import provider type, registered with GitOps by this plugin. */
 export function createBackstageImportProviderType(): GitOpsProviderType {
   return {
-    id: "backstage",
+    id: IMPORT_PROVIDER_LOCAL_ID,
     label: "Backstage",
+    icon: "Blocks",
     description:
       "Read a Backstage catalog and create systems for entities annotated checkstack.dev/import.",
     configForm: backstageImportProviderForm,
-    secretFields: BACKSTAGE_IMPORT_SECRET_FIELDS,
     scraper: createBackstageImportScraper(),
     preview: (options) => previewBackstageImport(options),
     // The deep link is built from the provider's configured Backstage base URL

@@ -1,7 +1,13 @@
+import { z } from "zod";
+import {
+  Versioned,
+  configString,
+  MAX_URL_CHARS,
+  MAX_IDENTIFIER_CHARS,
+} from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedRate,
@@ -9,17 +15,12 @@ import {
   mergeAverage,
   mergeRate,
   mergeCounter,
-  z,
-  configString,
   type ConnectedClient,
   type TransportTimings,
-  type HealthCheckClientOptions,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-  MAX_URL_CHARS,
-  MAX_IDENTIFIER_CHARS,
   type StrategyTemplate,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
@@ -199,24 +200,21 @@ export class ContainerHealthCheckStrategy
   });
 
   mergeResult(
-    existing: ContainerAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<ContainerResult>,
+    { existing, run }: { existing: ContainerAggregatedResult | undefined; run: HealthCheckRunForAggregation<ContainerResult> },
   ): ContainerAggregatedResult {
     const metadata = run.metadata;
     const avgConnectionTime = mergeAverage(
-      existing?.avgConnectionTime,
-      metadata?.connectionTimeMs,
+      { existing: existing?.avgConnectionTime, value: metadata?.connectionTimeMs },
     );
     const isSuccess = metadata?.connected ?? false;
-    const successRate = mergeRate(existing?.successRate, isSuccess);
+    const successRate = mergeRate({ existing: existing?.successRate, success: isSuccess });
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({ existing: existing?.errorCount, increment: hasError });
     return { avgConnectionTime, successRate, errorCount };
   }
 
   protected async connect(
-    validated: ContainerConfig,
-    options?: HealthCheckClientOptions,
+    { config: validated, signal }: { config: ContainerConfig; signal?: AbortSignal },
   ): Promise<ConnectedClient<ContainerTransportClient>> {
     // Post-render guards: `endpoint` and `container` are templatable strings, so
     // presence cannot be checked at store time. The executor has already
@@ -242,7 +240,7 @@ export class ContainerHealthCheckStrategy
       container: container.data,
       timeoutMs: validated.timeout,
       fetchImpl: this.fetchImpl,
-      ...(options?.signal ? { signal: options.signal } : {}),
+      ...(signal ? { signal: signal } : {}),
     });
 
     // Connectivity check: reaching the runtime API is the transport. A failure
@@ -266,7 +264,7 @@ export class ContainerHealthCheckStrategy
     return {
       client,
       timings,
-      close: () => {
+      close: async () => {
         // Stateless HTTP transport: nothing to close.
       },
     };

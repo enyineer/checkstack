@@ -1,11 +1,5 @@
-import type { NotificationDigest } from "@checkstack/backend-api";
-import {
-  DISCORD_NO_MENTIONS,
-  escapeDiscordText,
-  toRichDigest,
-  truncateText,
-  type RichDigestItem,
-} from "@checkstack/notification-backend";
+import { toRichDigest, truncateText, type NotificationDigest, type RichDigestItem } from "@checkstack/notification-backend-api";
+import { DISCORD_NO_MENTIONS, escapeDiscordText } from "./format";
 
 export interface DiscordDigestField {
   name: string;

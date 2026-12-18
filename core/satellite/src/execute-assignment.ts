@@ -3,12 +3,12 @@ import type {
   ResultMessage,
   SatelliteEnvironment,
 } from "@checkstack/satellite-common";
+import type { Logger } from "@checkstack/backend-api";
 import type {
   CollectorRunContext,
   HealthCheckRegistry,
   CollectorRegistry,
-  Logger,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { describeTransportFailure } from "@checkstack/backend-api";
 import { runHealthCheckCollection } from "@checkstack/healthcheck-execution";
 import { COLLECTOR_ERROR_KEY } from "@checkstack/healthcheck-common";

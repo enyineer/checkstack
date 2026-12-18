@@ -41,12 +41,17 @@ You only see problems about things you can read. Each kind decides what that mea
 Every notification about a problem links to its page, `/problems/<id>`. It shows:
 
 - **Status**: the current state in one sentence, how long it has lasted, the recovery time and, for a flapping problem, how often it came back.
+- **Responder**: who is handling it ("Ada is handling it"), or "Nobody is handling it yet". A person or on-call sets it; the timeline records every change. On Home the system's row shows it as "Responder: Ada" under the owner team.
 - **What happened**: what was known when it opened next to what is known now (or when it closed).
 - **Timeline**: every step, such as opened, passed again, came back and closed.
 - **Linked**: objects linked to it, such as an incident.
 
 With the right access, the header offers **Open incident** (a draft about the affected system, with the problem linked) and **Link to incident** (link it to an open incident). A linked problem's lifecycle shows on the incident timeline as internal updates.
 - **Earlier occurrences**: earlier problems of the same thing.
+
+## Responders
+
+A problem can have a **responder**: the one person handling it. Problems itself never picks one; a person or another plugin does, such as on-call, which sets the responder to the person who is on call and later to whoever acknowledges the page. The owning team stays as it is: Home shows both, the team as the owner and the person as "Responder: <name>". On the problem page, people with the **Assign problem responders** capability (Responder level) and read access to the problem see **Assign responder**, **Change responder** and **Clear responder** next to the name; everyone else sees the name only. When a system has several open problems, Home shows the responder of the most severe one (the longest-open on a tie) and adds "+N others" when other people handle its other problems. A deleted user stops being anyone's responder.
 
 ## On the system page
 
@@ -66,7 +71,7 @@ Five automation triggers follow every problem, whatever plugin opened it. In the
 | **Problem escalated** (`automation.problem_escalated`) | An open problem's severity rises, for example from warning to critical. |
 | **Problem flapping** (`automation.problem_flapping`) | A problem comes back soon after it closed. |
 | **Problem recovered** (`automation.problem_recovered`) | The source passes again and the recovery time starts. It can still fail again before it closes; passes while it is flapping do not fire it. |
-| **Problem closed** (`automation.problem_closed`) | The problem stayed healthy for its recovery time and is over. Use this one for "resolved". |
+| **Problem resolved** (`automation.problem_resolved`) | The problem stayed healthy for its recovery time and is over. It was called "Problem closed" (`automation.problem_closed`) before 1.0; saved automations were updated automatically. |
 
 They fire even while the problem's notifications are muted (a maintenance window, a suppressing incident). `trigger.payload` carries the problem: `problemId`, `kindId`, `kindLabel`, `title`, `summary`, `severity`, `state`, `systemId` (empty for platform problems), `environmentId`, `href` (the problem page), `openedAt`, `closedAt`, `flapCount`, `occurrence` and `note`. A run is about the problem's system, so a system target narrows the trigger to the systems you pick. Use a filter for the rest:
 

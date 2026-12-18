@@ -134,11 +134,14 @@ export class HeartbeatMonitor {
       // Broadcast the status-change signal once per offline edge from this pod.
       if (!this.broadcastedOffline.has(row.id)) {
         this.broadcastedOffline.add(row.id);
-        await this.signalService.broadcast(SATELLITE_STATUS_CHANGED, {
-          satelliteId: row.id,
-          status: "offline",
-          name: row.name,
-          region: row.region,
+        await this.signalService.broadcast({
+          signal: SATELLITE_STATUS_CHANGED,
+          payload: {
+            satelliteId: row.id,
+            status: "offline",
+            name: row.name,
+            region: row.region,
+          },
         });
       }
 

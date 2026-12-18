@@ -2,7 +2,11 @@ import { describe, expect, it } from "bun:test";
 import type { Logger } from "@checkstack/backend-api";
 import { foldBackstageEntityName } from "@checkstack/backstage-common";
 
-import { createBackstageImportProviderType } from "./import-provider";
+import { secretFieldNames } from "@checkstack/common";
+import {
+  BACKSTAGE_IMPORT_PROVIDER_TYPE_ID,
+  createBackstageImportProviderType,
+} from "./import-provider";
 
 const logger: Logger = {
   debug: () => {},
@@ -38,9 +42,10 @@ const NOT_IMPORTED = {
 describe("backstage import provider type", () => {
   it("is a GitOps provider type with the frozen secret field", () => {
     const type = createBackstageImportProviderType();
-    expect(type.id).toBe("backstage");
+    expect(type.id).toBe("import");
+    expect(BACKSTAGE_IMPORT_PROVIDER_TYPE_ID).toBe("backstage.import");
     expect(type.label).toBe("Backstage");
-    expect(type.secretFields).toEqual(["authToken"]);
+    expect(secretFieldNames(type.configForm.schema)).toEqual(["authToken"]);
   });
 
   it("reads the catalog and emits a System manifest per allow-listed entity", async () => {

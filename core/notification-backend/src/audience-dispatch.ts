@@ -7,18 +7,19 @@ import {
   type NotificationAffected,
   type NotificationAudienceEvent,
   type NotificationAudienceSink,
-} from "./audience";
+} from "@checkstack/notification-backend-api";
 
 /**
  * Claims of external-audience fan-outs, one per (sink, idempotency key) in
  * Postgres so the decision is the same on every pod. A sink is identified by
- * the `resourceType` it declares.
+ * its qualified id (the `resource_type` column predates sink ids and now holds
+ * them; claims are short-lived dedupe rows, pruned after the retry window).
  */
 export interface AudienceDispatchClaims {
   /** `true` for the first claim of (sink, key) on any pod, `false` after. */
-  claim(args: { resourceType: string; idempotencyKey: string }): Promise<boolean>;
+  claim(args: { sinkId: string; idempotencyKey: string }): Promise<boolean>;
   /** Drop the claim of a FAILED send so a later retry attempts it again. */
-  release(args: { resourceType: string; idempotencyKey: string }): Promise<void>;
+  release(args: { sinkId: string; idempotencyKey: string }): Promise<void>;
   /** Forget claims older than `before` (bounded table growth). */
   prune(args: { before: Date }): Promise<void>;
 }
@@ -29,20 +30,20 @@ export function createAudienceDispatchClaims({
   db: SafeDatabase<typeof schema>;
 }): AudienceDispatchClaims {
   return {
-    async claim({ resourceType, idempotencyKey }) {
+    async claim({ sinkId, idempotencyKey }) {
       const inserted = await db
         .insert(schema.notificationAudienceDispatches)
-        .values({ resourceType, idempotencyKey })
+        .values({ resourceType: sinkId, idempotencyKey })
         .onConflictDoNothing()
         .returning({ key: schema.notificationAudienceDispatches.idempotencyKey });
       return inserted.length > 0;
     },
-    async release({ resourceType, idempotencyKey }) {
+    async release({ sinkId, idempotencyKey }) {
       await db
         .delete(schema.notificationAudienceDispatches)
         .where(
           and(
-            eq(schema.notificationAudienceDispatches.resourceType, resourceType),
+            eq(schema.notificationAudienceDispatches.resourceType, sinkId),
             eq(schema.notificationAudienceDispatches.idempotencyKey, idempotencyKey),
           ),
         );
@@ -60,7 +61,7 @@ export interface AudienceDispatchResult {
   /** `true` when at least one sink was attempted (claimed, or key-less). */
   delivered: boolean;
   /**
-   * The resource types of the sinks whose send threw. Their claims were
+   * The qualified ids of the sinks whose send threw. Their claims were
    * released, so a caller that retries with the same key attempts them again
    * while the sinks that succeeded stay claimed.
    */
@@ -101,14 +102,11 @@ export async function deliverToAudienceSinksOnce({
       if (idempotencyKey !== undefined) {
         let fresh: boolean;
         try {
-          fresh = await claims.claim({
-            resourceType: sink.resourceType,
-            idempotencyKey,
-          });
+          fresh = await claims.claim({ sinkId: sink.id, idempotencyKey });
         } catch (error) {
           // Without the claim a retry could double-send: skip rather than risk it.
           logger.error(
-            `[audience] could not claim ${sink.resourceType}:${idempotencyKey}, skipping the sink: ${extractErrorMessage(error)}`,
+            `[audience] could not claim ${sink.id}:${idempotencyKey}, skipping the sink: ${extractErrorMessage(error)}`,
           );
           return;
         }
@@ -117,22 +115,24 @@ export async function deliverToAudienceSinksOnce({
       delivered = true;
       try {
         await sink.deliver({
-          ...event,
-          resourceIds: affectedResourceIds({ resourceType: sink.resourceType, affected }),
+          event: {
+            ...event,
+            resourceIds: affectedResourceIds({
+              resourceType: sink.resourceType,
+              affected,
+            }),
+          },
         });
       } catch (error) {
-        failed.push(sink.resourceType);
-        logger.error("[audience] sink delivery failed:", error);
+        failed.push(sink.id);
+        logger.error(`[audience] sink ${sink.id} delivery failed:`, error);
         if (idempotencyKey !== undefined) {
           // A failed send is not done: release so a retry attempts it again.
           try {
-            await claims.release({
-              resourceType: sink.resourceType,
-              idempotencyKey,
-            });
+            await claims.release({ sinkId: sink.id, idempotencyKey });
           } catch (releaseError) {
             logger.error(
-              `[audience] could not release ${sink.resourceType}:${idempotencyKey} after a failed send: ${extractErrorMessage(releaseError)}`,
+              `[audience] could not release ${sink.id}:${idempotencyKey} after a failed send: ${extractErrorMessage(releaseError)}`,
             );
           }
         }
@@ -150,20 +150,20 @@ export async function deliverToAudienceSinksOnce({
  * claimed and are not emailed twice.
  */
 export class AudienceSinkDeliveryError extends Error {
-  /** The resource types of the sinks that failed, sorted. */
-  readonly failedResourceTypes: string[];
+  /** The qualified ids of the sinks that failed, sorted. */
+  readonly failedSinkIds: string[];
   constructor({
-    failedResourceTypes,
+    failedSinkIds,
     idempotencyKey,
   }: {
-    failedResourceTypes: string[];
+    failedSinkIds: string[];
     idempotencyKey: string;
   }) {
-    const sorted = failedResourceTypes.toSorted();
+    const sorted = failedSinkIds.toSorted();
     super(
       `audience sink delivery failed for ${sorted.join(", ")} (idempotency key ${idempotencyKey}); retry to reach the remaining sinks`,
     );
     this.name = "AudienceSinkDeliveryError";
-    this.failedResourceTypes = sorted;
+    this.failedSinkIds = sorted;
   }
 }

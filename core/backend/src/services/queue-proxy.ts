@@ -1,10 +1,12 @@
+import type { ConnectionTestOutcome } from "@checkstack/common";
 import type {
   Queue,
   QueueConsumer,
   ConsumeOptions,
+  EnqueueOptions,
+  ScheduleRecurringOptions,
   QueueStats,
   RecurringJobDetails,
-  RecurringSchedule,
   ListJobsOptions,
   ListJobsResult,
 } from "@checkstack/queue-api";
@@ -29,6 +31,8 @@ export class QueueProxy<T = unknown> implements Queue<T> {
   private subscriptions = new Map<string, StoredSubscription<T>>();
   private pendingOperations: Promise<unknown>[] = [];
   private stopped = false;
+  /** Set while the backend is gone: why every operation fails. */
+  private detachedReason: string | undefined;
 
   constructor(private readonly name: string) {}
 
@@ -55,14 +59,30 @@ export class QueueProxy<T = unknown> implements Queue<T> {
     // Switch to new implementation
     this.delegate = newQueue;
     this.stopped = false;
+    this.detachedReason = undefined;
 
     // Re-apply all stored subscriptions
     for (const [group, { consumer, options }] of this.subscriptions) {
       rootLogger.debug(
         `Re-applying subscription for group '${group}' on queue '${this.name}'`,
       );
-      await this.delegate.consume(consumer, options);
+      await this.delegate.consume({ consumer, options });
     }
+  }
+
+  /**
+   * Stop and drop the delegate because its backend is gone (plugin
+   * uninstalled). Stored subscriptions are kept so a later `switchDelegate`
+   * re-applies them; until then every operation fails with `reason`.
+   */
+  async detach({ reason }: { reason: string }): Promise<void> {
+    const delegate = this.delegate;
+    this.detachedReason = reason;
+    this.delegate = undefined;
+    if (this.pendingOperations.length > 0) {
+      await Promise.allSettled(this.pendingOperations);
+    }
+    await delegate?.stop();
   }
 
   /**
@@ -73,6 +93,11 @@ export class QueueProxy<T = unknown> implements Queue<T> {
   }
 
   private ensureDelegate(): Queue<T> {
+    if (this.detachedReason !== undefined) {
+      throw new Error(
+        `Queue '${this.name}' is unavailable. ${this.detachedReason}`,
+      );
+    }
     if (!this.delegate) {
       throw new Error(
         `Queue '${this.name}' not initialized. Ensure QueueManager.loadConfiguration() has been called.`,
@@ -93,46 +118,47 @@ export class QueueProxy<T = unknown> implements Queue<T> {
     });
   }
 
-  async enqueue(
-    data: T,
-    options?: {
-      priority?: number;
-      startDelay?: number;
-      jobId?: string;
-    },
-  ): Promise<string> {
+  async enqueue({
+    data,
+    options,
+  }: {
+    data: T;
+    options?: EnqueueOptions;
+  }): Promise<string> {
     const delegate = this.ensureDelegate();
-    return this.trackOperation(delegate.enqueue(data, options));
+    return this.trackOperation(delegate.enqueue({ data, options }));
   }
 
-  async consume(
-    consumer: QueueConsumer<T>,
-    options: ConsumeOptions,
-  ): Promise<void> {
+  async consume({
+    consumer,
+    options,
+  }: {
+    consumer: QueueConsumer<T>;
+    options: ConsumeOptions;
+  }): Promise<void> {
     // Store subscription for replay after backend switch
     this.subscriptions.set(options.consumerGroup, { consumer, options });
 
     // If we have a delegate, apply immediately
     if (this.delegate && !this.stopped) {
-      await this.delegate.consume(consumer, options);
+      await this.delegate.consume({ consumer, options });
     }
   }
 
-  async scheduleRecurring(
-    data: T,
-    options: {
-      jobId: string;
-      startDelay?: number;
-      priority?: number;
-    } & RecurringSchedule,
-  ): Promise<string> {
+  async scheduleRecurring({
+    data,
+    options,
+  }: {
+    data: T;
+    options: ScheduleRecurringOptions;
+  }): Promise<string> {
     const delegate = this.ensureDelegate();
-    return this.trackOperation(delegate.scheduleRecurring(data, options));
+    return this.trackOperation(delegate.scheduleRecurring({ data, options }));
   }
 
-  async cancelRecurring(jobId: string): Promise<void> {
+  async cancelRecurring({ jobId }: { jobId: string }): Promise<void> {
     const delegate = this.ensureDelegate();
-    return this.trackOperation(delegate.cancelRecurring(jobId));
+    return this.trackOperation(delegate.cancelRecurring({ jobId }));
   }
 
   async listRecurringJobs(): Promise<string[]> {
@@ -140,11 +166,13 @@ export class QueueProxy<T = unknown> implements Queue<T> {
     return delegate.listRecurringJobs();
   }
 
-  async getRecurringJobDetails(
-    jobId: string,
-  ): Promise<RecurringJobDetails<T> | undefined> {
+  async getRecurringJobDetails({
+    jobId,
+  }: {
+    jobId: string;
+  }): Promise<RecurringJobDetails<T> | undefined> {
     const delegate = this.ensureDelegate();
-    return delegate.getRecurringJobDetails(jobId);
+    return delegate.getRecurringJobDetails({ jobId });
   }
 
   async getInFlightCount(): Promise<number> {
@@ -152,7 +180,7 @@ export class QueueProxy<T = unknown> implements Queue<T> {
     return delegate.getInFlightCount();
   }
 
-  async testConnection(): Promise<void> {
+  async testConnection(): Promise<ConnectionTestOutcome> {
     const delegate = this.ensureDelegate();
     return delegate.testConnection();
   }

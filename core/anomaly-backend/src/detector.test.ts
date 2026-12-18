@@ -6,7 +6,10 @@ import { processCheckCompleted } from "./detector";
 import * as schema from "./schema";
 import type { FieldBaseline, AnomalySettings } from "@checkstack/anomaly-common";
 import type { CacheProvider } from "@checkstack/cache-api";
-import type { CollectorRegistry, RegisteredCollector } from "@checkstack/backend-api";
+import type {
+  CollectorRegistry,
+  RegisteredCollector,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultSchema,
   healthResultNumber,
@@ -31,7 +34,7 @@ function createBaseline(overrides: Partial<FieldBaseline> = {}): FieldBaseline {
 
 function createMockCache(baselineMap: Map<string, FieldBaseline> = new Map()): CacheProvider {
   return {
-    get: mock(async (key: string) => baselineMap.get(key)) as CacheProvider["get"],
+    get: mock(async ({ key }: { key: string }) => baselineMap.get(key)) as CacheProvider["get"],
     set: mock(async () => {}),
     delete: mock(async () => {}),
     deleteByPrefix: mock(async () => 0),
@@ -52,11 +55,9 @@ function createMockCatalogClient() {
  */
 function createMockProblems() {
   const notifyFollowers = mock(async (_input: unknown) => ({ notifiedCount: 1 }));
-  const sim = createInMemoryProblems(metricAnomalyProblem, {
-    notify: async (context) => {
+  const sim = createInMemoryProblems({ kind: metricAnomalyProblem, notify: async (context) => {
       await notifyFollowers(buildAnomalyProblemDispatch({ context, mutedUserIds: [] }));
-    },
-  });
+    } });
   const report = mock(sim.handle.report);
   return { problems: { report }, report, notifyFollowers, sim };
 }
@@ -388,9 +389,9 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       entityWriter: {
         write: async ({ id, apply }) => {
           writes.push(id);
-          await apply();
+          await apply({ tx: db as never });
         },
-        remove: async ({ apply }) => apply(),
+        remove: async ({ apply }) => apply({ tx: db as never }),
       },
     });
     expect(db._insertCalls.length).toBe(1);
@@ -618,7 +619,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     expect(invalidateAnomalies).toHaveBeenCalledTimes(1);
     expect(broadcast).toHaveBeenCalledTimes(1);
     const broadcastArgs = (broadcast as Mock<(...args: unknown[]) => unknown>).mock.calls[0] as unknown[];
-    expect(broadcastArgs[1] as Record<string, unknown>).toMatchObject({
+    expect((broadcastArgs[0] as { payload: Record<string, unknown> }).payload).toMatchObject({
       systemId,
       anomalyId: "anomaly-transient",
       newState: "cleared",
@@ -710,8 +711,8 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     });
 
     expect(cache.get).toHaveBeenCalledTimes(2);
-    expect(cache.get).toHaveBeenCalledWith(path1);
-    expect(cache.get).toHaveBeenCalledWith(path2);
+    expect(cache.get).toHaveBeenCalledWith({ key: path1 });
+    expect(cache.get).toHaveBeenCalledWith({ key: path2 });
   });
 
   // ─── Cache miss → DB fallback ─────────────────────────────────────────
@@ -743,9 +744,9 @@ describe("Anomaly Detector — processCheckCompleted", () => {
 
     expect(cache.set).toHaveBeenCalledTimes(1);
     const setCalls = (cache.set as Mock<(...args: unknown[]) => unknown>).mock.calls;
-    const firstSetCall = setCalls[0] as unknown[];
-    expect(firstSetCall[0]).toContain("baseline:");
-    expect(firstSetCall[2]).toBe(1000 * 60 * 60); // 1 hour TTL
+    const firstSetCall = setCalls[0]![0] as { key: string; ttlMs: number };
+    expect(firstSetCall.key).toContain("baseline:");
+    expect(firstSetCall.ttlMs).toBe(1000 * 60 * 60); // 1 hour TTL
   });
 
   // ─── Schema-direction resolution (refactor-specific edge cases) ───────
@@ -852,7 +853,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       getCollector: mock(() => undefined),
       getCollectorsForPlugin: mock(() => []),
       getCollectors: mock(() => []),
-    } as unknown as import("@checkstack/backend-api").CollectorRegistry;
+    } as unknown as import("@checkstack/healthcheck-backend-api").CollectorRegistry;
 
     await processCheckCompleted({
       ...baseProps,
@@ -960,7 +961,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
 
     expect(broadcast).toHaveBeenCalledTimes(1);
     const broadcastArgs = (broadcast as Mock<(...args: unknown[]) => unknown>).mock.calls[0] as unknown[];
-    const broadcastPayload = broadcastArgs[1] as Record<string, unknown>;
+    const broadcastPayload = (broadcastArgs[0] as { payload: Record<string, unknown> }).payload;
     expect(broadcastPayload).toMatchObject({ systemId, newState: "suspicious" });
   });
 
@@ -995,7 +996,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
 
     expect(broadcast).toHaveBeenCalledTimes(1);
     const broadcastArgs = (broadcast as Mock<(...args: unknown[]) => unknown>).mock.calls[0] as unknown[];
-    const broadcastPayload = broadcastArgs[1] as Record<string, unknown>;
+    const broadcastPayload = (broadcastArgs[0] as { payload: Record<string, unknown> }).payload;
     expect(broadcastPayload).toMatchObject({ newState: "anomaly" });
   });
 
@@ -1030,7 +1031,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
 
     expect(broadcast).toHaveBeenCalledTimes(1);
     const broadcastArgs = (broadcast as Mock<(...args: unknown[]) => unknown>).mock.calls[0] as unknown[];
-    const broadcastPayload = broadcastArgs[1] as Record<string, unknown>;
+    const broadcastPayload = (broadcastArgs[0] as { payload: Record<string, unknown> }).payload;
     expect(broadcastPayload).toMatchObject({ newState: "recovered" });
   });
 
@@ -1274,15 +1275,15 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     // The cache lookup must carry the env segment, NOT the env-less `<none>`.
     const expectedKey = `baseline:${configurationId}:${systemId}:env-prod:collectors.http.request.responseTimeMs`;
     const envLessKey = `baseline:${configurationId}:${systemId}:<none>:collectors.http.request.responseTimeMs`;
-    expect(cache.get).toHaveBeenCalledWith(expectedKey);
-    expect(cache.get).not.toHaveBeenCalledWith(envLessKey);
+    expect(cache.get).toHaveBeenCalledWith({ key: expectedKey });
+    expect(cache.get).not.toHaveBeenCalledWith({ key: envLessKey });
     // After the DB hit, the env-scoped baseline is written back under the
     // same env-scoped key.
-    expect(cache.set).toHaveBeenCalledWith(
-      expectedKey,
-      expect.objectContaining({ mean: baseline.mean }),
-      expect.any(Number),
-    );
+    expect(cache.set).toHaveBeenCalledWith({
+      key: expectedKey,
+      value: expect.objectContaining({ mean: baseline.mean }),
+      ttlMs: expect.any(Number),
+    });
   });
 
   test("falls back to env-less (<none>) cache key when environmentId is null", async () => {
@@ -1305,8 +1306,8 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       problems: createMockProblems().problems,
     });
 
-    expect(cache.get).toHaveBeenCalledWith(envLessKey);
-    expect(cache.get).not.toHaveBeenCalledWith(envKey);
+    expect(cache.get).toHaveBeenCalledWith({ key: envLessKey });
+    expect(cache.get).not.toHaveBeenCalledWith({ key: envKey });
   });
 
   // ─── Per-(check, environment) anomaly ROWS (deferred #375 follow-up) ───

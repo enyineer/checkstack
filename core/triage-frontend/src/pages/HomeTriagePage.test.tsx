@@ -258,6 +258,52 @@ describe("Home triage queue", () => {
     expect(await view.findByText("All 2 systems you can see are up")).toBeTruthy();
   });
 
+  it("keeps a row the user closed closed after a failed read swaps the queue out and back", async () => {
+    // One system (<= 2 rows start expanded). The user closes it; switching the
+    // scope then fails once, which replaces the whole queue with the error
+    // frame. After Retry the queue is a NEW component: the user's choice must
+    // survive it (it used to reset, so the row re-opened and "could not be
+    // closed").
+    const one = makeIssuesOutput({
+      groups: [makeGroup()],
+      availableScopes: [
+        { id: "catalog.teams", label: "My teams", order: 20 },
+        { id: "all", label: "All", order: 1000 },
+      ],
+    });
+    let networkDown = false;
+    const view = await renderPlugin({
+      ui: home,
+      as: userPersona({ rules: [issuesRule] }),
+      overrides: [signedIn],
+      apis: [
+        problemsApi,
+        mockApi(TriageApi, {
+          getHomePreferences: async () => noPreferences,
+          setHomePreferences: async () => noPreferences,
+          getMyTasks: async () => noTasks,
+          getIssues: async ({ scope }) => {
+            if (networkDown) throw new Error("flaky network");
+            return { ...one, scope: scope ?? "all" };
+          },
+        }),
+      ],
+    });
+    const chevron = async () =>
+      view.findByRole("button", { name: /details of checkout-api/ });
+    expect((await chevron()).getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(await chevron());
+    expect((await chevron()).getAttribute("aria-expanded")).toBe("false");
+
+    networkDown = true;
+    fireEvent.click(view.getByRole("button", { name: "My teams" }));
+    const retry = await view.findByRole("button", { name: "Retry" });
+    expect(view.queryByRole("button", { name: /details of checkout-api/ })).toBeNull();
+    networkDown = false;
+    fireEvent.click(retry);
+    expect((await chevron()).getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("renders nothing and calls nothing for a caller who may not read the queue", async () => {
     const view = await renderPlugin({
       ui: home,

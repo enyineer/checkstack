@@ -9,7 +9,7 @@ import {
   registerHealthOutcomes,
   type HealthOutcomeDeps,
 } from "./automation-outcomes";
-import type { DefinedOutcome } from "@checkstack/automation-backend";
+import type { DefinedOutcome } from "@checkstack/automation-backend-api";
 import type { HealthEntityState } from "./health-entity";
 
 /** Narrow a registered outcome to its state shape (the health outcomes are all state outcomes). */

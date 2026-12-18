@@ -8,8 +8,7 @@ import {
   CardHeader,
   CardTitle,
   InstanceScopeBanner,
-  Tabs,
-  TabPanel,
+  SegmentedControl,
   formatBytes,
   formatNumber,
 } from "@checkstack/ui";
@@ -18,7 +17,6 @@ import {
   CheckCircle2,
   Database,
   HardDrive,
-  ListOrdered,
   Target,
 } from "lucide-react";
 import { HitRateHero, SupportingTile } from "./CacheRuntimeStats";
@@ -46,16 +44,8 @@ const formatHitRate = (
 };
 
 const SUB_TABS = [
-  {
-    id: "biggest",
-    label: "Biggest",
-    icon: <ListOrdered className="h-4 w-4" />,
-  },
-  {
-    id: "newest",
-    label: "Newest",
-    icon: <ListOrdered className="h-4 w-4" />,
-  },
+  { id: "biggest", label: "Biggest" },
+  { id: "newest", label: "Newest" },
 ] as const;
 
 /**
@@ -131,21 +121,14 @@ export const CacheRuntimePanel = () => {
           )}
 
           <div className="space-y-3">
-            <Tabs
-              items={SUB_TABS.map((t) => ({
-                id: t.id,
-                label: t.label,
-                icon: t.icon,
-              }))}
-              activeTab={sortBy}
-              onTabChange={(id) => setSortBy(id as SortBy)}
+            {/* A segmented control, not tabs: see the queue panel. */}
+            <SegmentedControl
+              ariaLabel="Sort entries"
+              options={SUB_TABS.map((t) => ({ value: t.id, label: t.label }))}
+              value={sortBy}
+              onValueChange={(id) => setSortBy(id as SortBy)}
             />
-            <TabPanel id="biggest" activeTab={sortBy}>
-              <CacheEntriesTable sortBy="biggest" />
-            </TabPanel>
-            <TabPanel id="newest" activeTab={sortBy}>
-              <CacheEntriesTable sortBy="newest" />
-            </TabPanel>
+            <CacheEntriesTable sortBy={sortBy} />
           </div>
         </CardContent>
       </Card>

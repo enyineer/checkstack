@@ -1,13 +1,18 @@
+import { notificationAudienceExtensionPoint } from "@checkstack/notification-backend-api";
 import {
   createBackendPlugin,
   coreServices,
+  coreHooks,
   publicHostResolverExtensionPoint,
   publicPathExtensionPoint,
   containsPattern,
   configRegistryValidatorExtensionPoint,
 } from "@checkstack/backend-api";
 import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
-import { statusPageHooks } from "./hooks";
+import {
+  statusPageHooks,
+  statusWidgetTypeExtensionPoint,
+} from "@checkstack/status-page-backend-api";
 import { inArray, ilike } from "drizzle-orm";
 import {
   pluginMetadata,
@@ -17,9 +22,8 @@ import {
   statusPageAccess,
   statusPageRoutes } from "@checkstack/status-page-common";
 import { foreignResourceType, resolveRoute } from "@checkstack/common";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
-import { notificationAudienceExtensionPoint } from "@checkstack/notification-backend";
-import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend-api";
 import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
 import { statusPages } from "./schema";
@@ -29,22 +33,16 @@ import { StatusPageService } from "./service";
 import { SubscriberService } from "./subscriber-service";
 import { createNotificationSubscriberMailer } from "./subscriber-mailer";
 import { systemTxtResolver } from "./custom-domain";
-import {
-  createWidgetTypeRegistry,
-  statusWidgetTypeExtensionPoint,
-} from "./widget-registry";
+import { createWidgetTypeRegistry } from "./widget-registry";
 import { registerContentWidgets } from "./content-widgets";
 import { createWidgetConfigValidator } from "./layout-validation";
 import { buildPublicHostApiPaths } from "./public-api-paths";
-import { CATALOG_SYSTEM_TYPE } from "./system-gate";
-import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
-import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend";
-import {
-  statusPageSystemDeletionExtensionPoint,
-  type StatusPageSystemDeletedListener,
-} from "./system-deletion";
+import { statusPageParentResource } from "@checkstack/status-page-common";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
+import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend-api";
 import { createStatusPageProposeTool } from "./ai/propose-tool";
 import { buildStatusPageGuidance } from "./ai/guidance";
+import { createResourceDeletedListener } from "./resource-deleted-listener";
 import { statusPageTourContribution } from "@checkstack/status-page-common";
 
 export default createBackendPlugin({
@@ -55,12 +53,13 @@ export default createBackendPlugin({
     // widgets show. Configuration kind: a role on ANY shown system reads the
     // page, changing it needs the Editor role on EVERY shown system, a page
     // that only shows private systems is hidden from global readers without
-    // a team role. The catalog system type is the one literal in
-    // `system-gate.ts`: this platform package must not import the catalog
-    // (dependencies.md).
-    const pageRegistration = env.registerResource(statusPageResource, {
+    // a team role. The parent type is the one declaration
+    // `statusPageParentResource` (status-page-common): this platform package
+    // must not import the catalog (dependencies.md).
+    const pageRegistration = env.registerResource({
+      resource: statusPageResource,
       inherits: {
-        parent: foreignResourceType({ qualified: CATALOG_SYSTEM_TYPE }),
+        parent: foreignResourceType({ qualified: statusPageParentResource.resourceType }),
         kind: "configuration",
       },
     });
@@ -71,23 +70,19 @@ export default createBackendPlugin({
     // the extension point during its own register/init.
     const registry = createWidgetTypeRegistry();
     registerContentWidgets(registry);
-    env.registerExtensionPoint(statusWidgetTypeExtensionPoint, ({ plugin }) => ({
-      register: (definition) => registry.register(definition, plugin),
-    }));
-
-    // Deleted catalog systems are contributed by the plugin that owns systems
-    // (buffered; connected to the subscriber service in init).
-    const systemDeletionSubscribers: Array<
-      (listener: StatusPageSystemDeletedListener) => void
-    > = [];
-    env.registerExtensionPoint(statusPageSystemDeletionExtensionPoint, () => ({
-      provideSystemDeletions: (subscribe) => {
-        systemDeletionSubscribers.push(subscribe);
-      },
-    }));
+    env.registerExtensionPoint({
+      ref: statusWidgetTypeExtensionPoint,
+      create: ({ plugin }) => ({
+      register: (definition) =>
+        registry.register({ definition, pluginMetadata: plugin }),
+    }),
+    });
 
     // Wired in afterPluginsReady (pod-local setup handle, not state).
     let emitHookRef: EmitHookFn | undefined;
+    let removeSystemReferencesRef:
+      | ((args: { systemId: string }) => Promise<void>)
+      | undefined;
 
     env.registerInit({
       schema,
@@ -116,7 +111,9 @@ export default createBackendPlugin({
         const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 
         usageMetrics.register({ kind: "size",
-            key: "status_pages",
+            name: "status_pages",
+            label: "Status pages",
+            description: "Number of status pages (bucketed).",
             collect: async () => {
               const [row] = await database
                 .select({ n: usageCount() })
@@ -133,12 +130,16 @@ export default createBackendPlugin({
         const service = new StatusPageService({
           onSystemReferencesChanged: async (change) => {
             // Bound after plugins are ready; a write before that is a no-op.
-            await emitHookRef?.(statusPageHooks.systemReferencesChanged, change);
+            await emitHookRef?.({
+              hook: statusPageHooks.systemReferencesChanged,
+              payload: change,
+            });
           },
           db,
           registry,
           rpcClient,
           logger,
+          getEmitHook: () => emitHookRef,
           txtResolver: systemTxtResolver,
           primaryHost,
           // "Which status pages show system X" index on the SHARED cache,
@@ -163,33 +164,31 @@ export default createBackendPlugin({
           registry,
           rpcClient,
         });
-        // A deleted system leaves every subscriber filter (contributed through
-        // `provideSystemDeletions`; see `removeSystemReferences` for why a
-        // subscriber that only watched it is removed, not widened).
-        for (const subscribe of systemDeletionSubscribers) {
-          subscribe(async ({ systemId }) => {
-            const { narrowed, removed } =
-              await subscriberService.removeSystemReferences({ systemId });
-            logger.debug(
-              `[status-page] deleted system ${systemId}: narrowed ${narrowed} and removed ${removed} subscriber filter(s)`,
-            );
-          });
-        }
+        // A deleted system leaves every subscriber filter (see
+        // `removeSystemReferences` for why a subscriber that only watched it is
+        // removed, not widened). Subscribed in afterPluginsReady.
+        removeSystemReferencesRef = async ({ systemId }) => {
+          const { narrowed, removed } =
+            await subscriberService.removeSystemReferences({ systemId });
+          logger.debug(
+            `[status-page] deleted system ${systemId}: narrowed ${narrowed} and removed ${removed} subscriber filter(s)`,
+          );
+        };
         const router = createStatusPageRouter({
           service,
           subscriberService,
           internalUrl,
         });
-        rpc.registerRouter(router, statusPageContract);
+        rpc.registerRouter({ router, contract: statusPageContract });
 
         // AI parity: agents build and edit pages through `statuspage.propose`
         // (validated against the live widget registry, confirmed on a card),
         // guided by the discover -> draft -> propose -> publish playbook.
         env.getExtensionPoint(aiToolExtensionPoint).register(
-          createStatusPageProposeTool({
+          { tool: createStatusPageProposeTool({
             registry,
             isSlugTaken: (args) => service.isSlugTaken(args),
-          }),
+          }) },
         );
         const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildStatusPageGuidance()) {
@@ -202,25 +201,22 @@ export default createBackendPlugin({
         // scoped AT SEND TIME to the systems each page currently surfaces
         // (the privacy boundary). The domain plugins stay unchanged; the
         // dependency flows status-page -> notification-backend (both platform).
-        env
-          .getExtensionPoint(notificationAudienceExtensionPoint)
-          .register(
-            {
-              resourceType: CATALOG_SYSTEM_TYPE,
-              deliver: async (audienceEvent) => {
-                await subscriberService.notifyForSystems({
-                  title: audienceEvent.title,
-                  body: audienceEvent.body,
-                  systemIds: audienceEvent.resourceIds,
-                  sourcePluginId: audienceEvent.sourcePluginId,
-                  ...(audienceEvent.originEnvironmentId
-                    ? { originEnvironmentId: audienceEvent.originEnvironmentId }
-                    : {}),
-                  ...(audienceEvent.link ? { link: audienceEvent.link } : {}),
-                });
-              },
-            },
-          );
+        env.getExtensionPoint(notificationAudienceExtensionPoint).register({
+          id: "subscribers",
+          resourceType: statusPageParentResource.resourceType,
+          deliver: async ({ event: audienceEvent }) => {
+            await subscriberService.notifyForSystems({
+              title: audienceEvent.title,
+              body: audienceEvent.body,
+              systemIds: audienceEvent.resourceIds,
+              sourcePluginId: audienceEvent.sourcePluginId,
+              ...(audienceEvent.originEnvironmentId
+                ? { originEnvironmentId: audienceEvent.originEnvironmentId }
+                : {}),
+              ...(audienceEvent.link ? { link: audienceEvent.link } : {}),
+            });
+          },
+        });
 
         // Contribute the public-host resolver so a published page with a
         // verified custom domain is served on that host. The platform locks the
@@ -231,35 +227,30 @@ export default createBackendPlugin({
         const allowedApiPaths = buildPublicHostApiPaths({
           pluginId: pluginMetadata.pluginId,
         });
-        env
-          .getExtensionPoint(publicHostResolverExtensionPoint)
-          .register(
-            {
-              resolve: async (host) => {
-                const found = await service.resolveByHost(host);
-                if (found) {
-                  return {
-                    pluginId: pluginMetadata.pluginId,
-                    bootstrap: { kind: "status-page", slug: found.slug },
-                    allowedApiPaths,
-                  };
-                }
-                // The host is a CONFIGURED custom domain that is not currently
-                // servable (unverified, unpublished, or non-public). Still claim
-                // it so the platform serves the lean public "not available"
-                // bundle instead of falling through to the admin SPA (whose
-                // cross-origin /api/config probe CORS-blocks). We leak nothing:
-                // no slug, only that this domain has no live status page.
-                const configured = await service.isConfiguredDomain(host);
-                if (!configured) return null;
-                return {
-                  pluginId: pluginMetadata.pluginId,
-                  bootstrap: { kind: "status-page", unavailable: true },
-                  allowedApiPaths,
-                };
-              },
-            },
-          );
+        env.getExtensionPoint(publicHostResolverExtensionPoint).register({
+          id: "custom-domains",
+          resolve: async ({ host }) => {
+            const found = await service.resolveByHost(host);
+            if (found) {
+              return {
+                bootstrap: { kind: "status-page", slug: found.slug },
+                allowedApiPaths,
+              };
+            }
+            // The host is a CONFIGURED custom domain that is not currently
+            // servable (unverified, unpublished, or non-public). Still claim
+            // it so the platform serves the lean public "not available"
+            // bundle instead of falling through to the admin SPA (whose
+            // cross-origin /api/config probe CORS-blocks). We leak nothing:
+            // no slug, only that this domain has no live status page.
+            const configured = await service.isConfiguredDomain(host);
+            if (!configured) return null;
+            return {
+              bootstrap: { kind: "status-page", unavailable: true },
+              allowedApiPaths,
+            };
+          },
+        });
 
         // Declare the same-origin public path prefix so the SPA serves
         // `/statuspage/view/:slug` via the lean public bundle (never booting the
@@ -276,21 +267,21 @@ export default createBackendPlugin({
         // and expose the page -> system links for team access inheritance.
         pageRegistration.provide({
           resolver: {
-            resolveNames: async (ids) => {
+            resolve: async ({ ids }) => {
               if (ids.length === 0) return new Map();
               const rows = await db
                 .select({ id: statusPages.id, title: statusPages.title })
                 .from(statusPages)
                 .where(inArray(statusPages.id, ids));
-              return new Map(rows.map((r) => [r.id, r.title]));
+              return new Map(rows.map((r) => [r.id, { id: r.id, name: r.title }]));
             },
-            search: async (query, limit) => {
+            search: async ({ query, limit }) => {
               const rows = await db
                 .select({ id: statusPages.id, name: statusPages.title })
                 .from(statusPages)
                 .where(ilike(statusPages.title, containsPattern(query)))
                 .limit(limit);
-              return rows;
+              return { items: rows };
             },
           },
           links: {
@@ -318,26 +309,26 @@ export default createBackendPlugin({
 
         logger.debug("✅ Status Pages backend initialized.");
       },
-      afterPluginsReady: async ({ emitHook }) => {
+      afterPluginsReady: async ({ emitHook, onHook }) => {
         emitHookRef = emitHook;
+        // Durable and cluster-wide: the catalog announces `core.resource.deleted`
+        // once, and exactly one pod runs this cleanup (retried on failure).
+        // Auto-unsubscribed when this plugin is uninstalled.
+        onHook({
+          hook: coreHooks.resourceDeleted,
+          listener: createResourceDeletedListener({
+            removeSystemReferences: async ({ systemId }) => {
+              await removeSystemReferencesRef?.({ systemId });
+            },
+          }),
+          options: {
+            mode: "work-queue",
+            workerGroup: "status-page-system-deleted",
+          },
+        });
       },
     });
   },
 });
 
-export {
-  statusWidgetTypeExtensionPoint,
-  defineWidgetType,
-  type StatusWidgetTypeExtensionPoint,
-  type WidgetTypeDefinition,
-  type WidgetTypeRegistration,
-  type WidgetTypeSpec,
-  type WidgetResolveContext,
-  type BoundResource,
-} from "./widget-registry";
-export { statusPageHooks } from "./hooks";
-export {
-  statusPageSystemDeletionExtensionPoint,
-  type StatusPageSystemDeletionExtensionPoint,
-  type StatusPageSystemDeletedListener,
-} from "./system-deletion";
+

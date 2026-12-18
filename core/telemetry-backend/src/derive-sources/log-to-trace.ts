@@ -26,7 +26,7 @@ import {
   type NormalizedSpan,
   type TelemetrySignal,
 } from "@checkstack/telemetry-common";
-import { defineTelemetrySourceType } from "../extension-points";
+import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 import { getLabelByPath, getNumberByPath } from "./attribute-path";
 
 /** OTel severity number at/above which a span is marked `error` (ERROR=17). */
@@ -217,7 +217,7 @@ export function createLogToTraceSourceType() {
             `telemetry log-to-trace: skipped ${skippedNoTrace} record(s) with no trace context`,
           );
         }
-        if (spans.length > 0) await sink.emit("traces", spans);
+        if (spans.length > 0) await sink.emit({ signal: "traces", records: spans });
       },
     },
   });

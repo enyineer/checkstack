@@ -18,8 +18,7 @@ import {
   Pagination,
   DataTable,
   type DataTableColumn,
-  Tabs,
-  TabPanel,
+  SegmentedControl,
   EmptyState,
   QueryErrorState,
   formatRelativeTime,
@@ -33,9 +32,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
-  Hourglass,
   Loader2,
-  PlayCircle,
 } from "lucide-react";
 
 const REFRESH_INTERVAL_MS = 5000;
@@ -352,18 +349,10 @@ const JobsTableBody = ({
 };
 
 const SUB_TABS = [
-  { id: "pending", label: "Pending", icon: <Hourglass className="h-4 w-4" /> },
-  { id: "active", label: "Active", icon: <PlayCircle className="h-4 w-4" /> },
-  {
-    id: "failed",
-    label: "Recent failed",
-    icon: <AlertTriangle className="h-4 w-4" />,
-  },
-  {
-    id: "completed",
-    label: "Recent completed",
-    icon: <CheckCircle2 className="h-4 w-4" />,
-  },
+  { id: "pending", label: "Pending" },
+  { id: "active", label: "Active" },
+  { id: "failed", label: "Recent failed" },
+  { id: "completed", label: "Recent completed" },
 ] as const;
 
 /**
@@ -438,27 +427,16 @@ export const QueueRuntimePanel = () => {
           )}
 
           <div className="space-y-3">
-            <Tabs
-              items={SUB_TABS.map((t) => ({
-                id: t.id,
-                label: t.label,
-                icon: t.icon,
-              }))}
-              activeTab={activeSubTab}
-              onTabChange={(id) => setActiveSubTab(id as JobStateDto)}
+            {/* A segmented control, not tabs: the page already has its own
+                section tabs (Queue / Cache), and a second tab row reads as a
+                second page level. */}
+            <SegmentedControl
+              ariaLabel="Job state"
+              options={SUB_TABS.map((t) => ({ value: t.id, label: t.label }))}
+              value={activeSubTab}
+              onValueChange={(id) => setActiveSubTab(id as JobStateDto)}
             />
-            <TabPanel id="pending" activeTab={activeSubTab}>
-              <JobsTable state="pending" />
-            </TabPanel>
-            <TabPanel id="active" activeTab={activeSubTab}>
-              <JobsTable state="active" />
-            </TabPanel>
-            <TabPanel id="failed" activeTab={activeSubTab}>
-              <JobsTable state="failed" />
-            </TabPanel>
-            <TabPanel id="completed" activeTab={activeSubTab}>
-              <JobsTable state="completed" />
-            </TabPanel>
+            <JobsTable state={activeSubTab} />
           </div>
         </CardContent>
       </Card>

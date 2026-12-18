@@ -64,7 +64,7 @@ export const MyTasksPanel: React.FC<{
             key={task.id}
             to={task.href ?? undefined}
             aria-label={
-              task.href ? `${task.title}: ${taskActionText({ kind: task.kind })}` : undefined
+              task.href ? `${task.title}: ${taskActionText({ task })}` : undefined
             }
             title={task.title}
             trailing={taskKindText({ task, now })}

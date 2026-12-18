@@ -10,9 +10,9 @@ describe("parseCoverageFilter", () => {
   it("reads the gap, scope and environment from the link Home builds", () => {
     expect(
       parseCoverageFilter({
-        params: new URLSearchParams("coverage=no-owner&scope=teams&environment=prod"),
+        params: new URLSearchParams("coverage=catalog.no-owner&scope=catalog.teams&environment=prod"),
       }),
-    ).toEqual({ gapId: "no-owner", scope: "teams", environmentId: "prod" });
+    ).toEqual({ gapId: "catalog.no-owner", scope: "catalog.teams", environmentId: "prod" });
   });
 
   it("has no filter without a coverage param", () => {
@@ -20,9 +20,9 @@ describe("parseCoverageFilter", () => {
     expect(parseCoverageFilter({ params: new URLSearchParams("coverage=") })).toBeUndefined();
   });
 
-  it("ignores an unknown scope instead of guessing one", () => {
-    expect(parseCoverageFilter({ params: new URLSearchParams("coverage=no-checks&scope=mine") })).toEqual({
-      gapId: "no-checks",
+  it("ignores an empty scope instead of guessing one (the server resolves any other id)", () => {
+    expect(parseCoverageFilter({ params: new URLSearchParams("coverage=healthcheck.no-checks&scope=") })).toEqual({
+      gapId: "healthcheck.no-checks",
       scope: undefined,
       environmentId: undefined,
     });
@@ -32,25 +32,25 @@ describe("parseCoverageFilter", () => {
 describe("withoutCoverageFilter", () => {
   it("removes the filter with its scope and environment and keeps the rest", () => {
     const next = withoutCoverageFilter({
-      params: new URLSearchParams("coverage=no-owner&scope=all&environment=e1&view=grouped&preview=s1"),
+      params: new URLSearchParams("coverage=catalog.no-owner&scope=all&environment=e1&view=grouped&preview=s1"),
     });
     expect(next.toString()).toBe("view=grouped&preview=s1");
   });
 
   it("does not mutate its input", () => {
-    const params = new URLSearchParams("coverage=no-owner");
+    const params = new URLSearchParams("coverage=catalog.no-owner");
     withoutCoverageFilter({ params });
-    expect(params.get("coverage")).toBe("no-owner");
+    expect(params.get("coverage")).toBe("catalog.no-owner");
   });
 });
 
 describe("coverageGapCopy", () => {
   it("words the three platform gaps with a chip and a fix", () => {
-    expect(coverageGapCopy({ gapId: "no-owner" }).chip).toBe("Without owner");
-    expect(coverageGapCopy({ gapId: "no-owner" }).explanation).toContain("Access tab");
-    expect(coverageGapCopy({ gapId: "no-checks" }).chip).toBe("Without checks");
-    expect(coverageGapCopy({ gapId: "no-checks" }).explanation).toContain("Checks tab");
-    expect(coverageGapCopy({ gapId: "no-alert-route" }).chip).toBe("Without alert route");
+    expect(coverageGapCopy({ gapId: "catalog.no-owner" }).chip).toBe("Without owner");
+    expect(coverageGapCopy({ gapId: "catalog.no-owner" }).explanation).toContain("Access tab");
+    expect(coverageGapCopy({ gapId: "healthcheck.no-checks" }).chip).toBe("Without checks");
+    expect(coverageGapCopy({ gapId: "healthcheck.no-checks" }).explanation).toContain("Checks tab");
+    expect(coverageGapCopy({ gapId: "notification.no-alert-route" }).chip).toBe("Without alert route");
   });
 
   it("falls back to a label made from the id for a gap another plugin contributes", () => {

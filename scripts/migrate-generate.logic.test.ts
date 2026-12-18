@@ -1,8 +1,13 @@
 import { describe, expect, it } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { findMigratablePackages } from "./migrate-generate.logic";
+import {
+  diffSnapshots,
+  findMigratablePackages,
+  restoreSnapshot,
+  snapshotDirs,
+} from "./migrate-generate.logic";
 
 function makePackage({
   root,
@@ -46,5 +51,40 @@ describe("findMigratablePackages", () => {
     });
     expect(packages.length).toBeGreaterThan(30);
     expect(missingScript).toEqual([]);
+  });
+});
+
+describe("dry-run snapshots (uncommitted migration files)", () => {
+  function setup() {
+    const root = mkdtempSync(path.join(tmpdir(), "dry-run-"));
+    mkdirSync(path.join(root, "core/x/drizzle/meta"), { recursive: true });
+    writeFileSync(path.join(root, "core/x/drizzle/0000_a.sql"), "CREATE TABLE a;");
+    // A NEW, untracked migration: the baseline, not a change.
+    writeFileSync(path.join(root, "core/x/drizzle/0001_new.sql"), "ALTER TABLE a;");
+    return root;
+  }
+
+  it("treats files already on disk as the baseline, whether or not git tracks them", () => {
+    const root = setup();
+    const before = snapshotDirs({ root, dirs: ["core/x/drizzle"] });
+    const after = snapshotDirs({ root, dirs: ["core/x/drizzle"] });
+    expect(diffSnapshots({ before, after })).toEqual({ created: [], modified: [], removed: [] });
+  });
+
+  it("reports what generating created or changed, and restores the folders exactly", () => {
+    const root = setup();
+    const before = snapshotDirs({ root, dirs: ["core/x/drizzle"] });
+    writeFileSync(path.join(root, "core/x/drizzle/0002_generated.sql"), "ALTER TABLE b;");
+    writeFileSync(path.join(root, "core/x/drizzle/0001_new.sql"), "CHANGED");
+    const after = snapshotDirs({ root, dirs: ["core/x/drizzle"] });
+    expect(diffSnapshots({ before, after })).toEqual({
+      created: ["core/x/drizzle/0002_generated.sql"],
+      modified: ["core/x/drizzle/0001_new.sql"],
+      removed: [],
+    });
+    restoreSnapshot({ root, before, after });
+    const restored = snapshotDirs({ root, dirs: ["core/x/drizzle"] });
+    expect(diffSnapshots({ before, after: restored })).toEqual({ created: [], modified: [], removed: [] });
+    expect(readFileSync(path.join(root, "core/x/drizzle/0001_new.sql"), "utf8")).toBe("ALTER TABLE a;");
   });
 });

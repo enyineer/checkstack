@@ -68,6 +68,8 @@ the automation's `runAs` service account, so it can never exceed that identity's
 permissions. Destructive tools are never offered (no human to confirm); mutating
 tools auto-apply through the service account's own client.
 
+The action spends tokens for nobody at a keyboard, so it is metered like chat: the connection's per-principal spend cap is checked before the run, the tokens of the tool loop and of the structured-output pass are written to the shared `ai_spend` ledger (also when the run fails), and every tool call counts against the per-principal tool budget, a breach of which ends the run. See [Every model call is metered](/checkstack/developer-guide/ai/chat/).
+
 - **Config**: `connectionId` (an OpenAI-compatible AI integration, chosen via a
   connection picker in the editor), optional `model` / `systemPrompt` /
   `maxSteps`, the `prompt`, and optional `outputFields` - an author-defined set
@@ -167,6 +169,18 @@ actions:
 The AI's output lives at `artifacts.<id>.analysis.data.<field>` (here
 `artifacts.analyze.analysis.data.actionable`); any condition, `choose`, or
 `stop` can read it.
+
+## Lifecycle announcements and hooks
+
+Every automation write (the RPC, the AI propose and update tools, the GitOps `Automation` kind, template instantiation, the boot migrations) goes through one write path that announces `core.resource.created`, `updated` or `deleted` for `automationResourceTypes.automation`. An enable or disable is an `updated` with `changedFields: ["status"]`, announced only when the status changed.
+
+Hooks of the plugin:
+
+| Hook | Visibility | Meaning |
+| --- | --- | --- |
+| `automation.run.changed` | public (`@checkstack/automation-backend-api`) | A run with a context key was created or changed status. |
+| `automation.entity.changed` | internal | A reactive entity changed; the engine routes it. Plugins use `onEntityChanged`, never this hook. |
+| `automation.target.membership-changed` | internal | The systems a target dimension selects changed (old id `automation.target.membershipChanged` is still drained). |
 
 ## Dispatch lifecycle
 

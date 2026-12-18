@@ -8,7 +8,7 @@ import {
   createPushTokenLookup,
   type PushTokenLookupResult,
   type PushTokenVerifier,
-} from "./push-tokens";
+} from "@checkstack/telemetry-backend-api";
 
 const kit = createSourceTokenKit({ prefix: "ckpush_" });
 
@@ -98,7 +98,7 @@ describe("createPushTokenLookup", () => {
 function memoryCache(): CachedScope {
   const store = new Map<string, { value: unknown; expiresAt: number }>();
   const provider = {
-    get: async <T>(key: string): Promise<T | undefined> => {
+    get: async <T>({ key }: { key: string }): Promise<T | undefined> => {
       const entry = store.get(key);
       if (!entry) return undefined;
       if (entry.expiresAt <= Date.now()) {
@@ -107,16 +107,24 @@ function memoryCache(): CachedScope {
       }
       return entry.value as T;
     },
-    set: async (key: string, value: unknown, ttlMs?: number) => {
+    set: async ({
+      key,
+      value,
+      ttlMs,
+    }: {
+      key: string;
+      value: unknown;
+      ttlMs?: number;
+    }) => {
       store.set(key, {
         value,
         expiresAt:
           ttlMs !== undefined ? Date.now() + ttlMs : Number.POSITIVE_INFINITY,
       });
     },
-    delete: async (key: string) => void store.delete(key),
+    delete: async ({ key }: { key: string }) => void store.delete(key),
     deleteByPrefix: async () => 0,
-    has: async (key: string) => store.has(key),
+    has: async ({ key }: { key: string }) => store.has(key),
   };
   return { provider } as unknown as CachedScope;
 }

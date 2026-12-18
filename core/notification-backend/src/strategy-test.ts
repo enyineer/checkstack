@@ -1,10 +1,11 @@
+import { type ErasedNotificationSendContext, type NotificationPayload } from "@checkstack/notification-backend-api";
 import { isSecretSchema } from "@checkstack/backend-api";
-import type {
-  ErasedNotificationSendContext,
-  Logger,
-  NotificationPayload,
-} from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import type { Logger } from "@checkstack/backend-api";
+import {
+  extractErrorMessage,
+  runConnectionTest,
+  type ConnectionTestOutcome,
+} from "@checkstack/common";
 import type { z } from "zod";
 
 /** The outcome of one delivery strategy test (the setup page's Test panel). */
@@ -22,7 +23,17 @@ export interface TestableStrategy {
   send(
     context: ErasedNotificationSendContext,
   ): Promise<{ success: boolean; error?: string }>;
+  /** Present for a channel that declares `capabilities.connectionTest`. */
+  capabilities?: { connectionTest: boolean };
+  testConnection?(args: {
+    config: unknown;
+    logger: Logger;
+    signal?: AbortSignal;
+  }): Promise<ConnectionTestOutcome>;
 }
+
+/** How long a strategy's no-send connection check may take before it counts as failed. */
+export const CONNECTION_TEST_TIMEOUT_MS = 15_000;
 
 /**
  * Fill every blank secret of a draft config with the stored value, the same
@@ -105,10 +116,14 @@ function maskSecrets({ text, values }: { text: string; values: string[] }): stri
 }
 
 /**
- * Deliver a test message to the caller through a strategy using a DRAFT admin
- * config (nothing is saved). A blank secret keeps its stored value. A
- * transport failure is `ok: false` with the strategy's error; a caller without
- * an address on the channel gets a message telling them how to add one.
+ * Test a strategy with a DRAFT admin config (nothing is saved). A blank secret
+ * keeps its stored value. When the channel declares a connection check
+ * (`capabilities.connectionTest`) it runs FIRST and needs no address: a failed
+ * check is returned as is and nothing is sent. Then a test message is
+ * delivered to the caller. A transport failure is `ok: false` with the
+ * strategy's error; a caller without an address on the channel gets a message
+ * telling them how to add one (after a passing connection check, that the
+ * connection works).
  */
 export async function testStrategyDraft({
   strategy,
@@ -157,7 +172,40 @@ export async function testStrategyDraft({
       details: `${where}${issue?.message ?? "Invalid configuration"}`,
     };
   }
+  const secretsOfCandidate = secretValues({ schema, config: candidate });
+  const check = strategy.capabilities?.connectionTest ? strategy.testConnection : undefined;
+  let connection: StrategyTestResult | undefined;
+  if (check) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CONNECTION_TEST_TIMEOUT_MS);
+    try {
+      connection = await runConnectionTest({
+        test: () =>
+          check.call(strategy, {
+            config: candidate,
+            logger,
+            signal: controller.signal,
+          }),
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    connection = {
+      ...connection,
+      message: maskSecrets({ text: connection.message, values: secretsOfCandidate }),
+      ...(connection.details === undefined
+        ? {}
+        : { details: maskSecrets({ text: connection.details, values: secretsOfCandidate }) }),
+    };
+    if (!connection.ok) return connection;
+  }
   if (!contact) {
+    if (connection) {
+      return {
+        ...connection,
+        message: `${connection.message} Add your address under Settings > Notifications > Your channels to also send a test message.`,
+      };
+    }
     return {
       ok: false,
       message: `You have no address on ${channelLabel} yet, so there is nowhere to send the test. Add yours under Settings > Notifications > Your channels, then test again.`,
@@ -165,7 +213,7 @@ export async function testStrategyDraft({
   }
 
   const started = now();
-  const secrets = secretValues({ schema, config: candidate });
+  const secrets = secretsOfCandidate;
   try {
     const result = await strategy.send({
       user,

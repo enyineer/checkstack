@@ -19,7 +19,7 @@
 import type { Logger, RpcClient } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import { subjectFromScope } from "@checkstack/automation-common";
-import type { AutomationHealthStateProvider as HealthStateProvider } from "../health-state-provider";
+import type { AutomationHealthStateProvider as HealthStateProvider } from "@checkstack/automation-backend-api";
 import {
   collectOutcomeConditions,
   OUTCOME_SCOPE_ROOT,
@@ -29,7 +29,7 @@ import {
   type OutcomeConditionDeps,
   type OutcomeConditionSnapshot,
 } from "../outcomes/outcome-conditions";
-import type { TargetReader } from "../outcomes/outcome-types";
+import type { TargetReader } from "@checkstack/automation-backend-api";
 import type { DispatchDeps, LoadedAutomation } from "./types";
 
 /**

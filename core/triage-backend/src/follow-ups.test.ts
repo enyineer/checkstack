@@ -28,7 +28,7 @@ describe("deriveFollowUpTasks", () => {
     });
     expect(tasks).toHaveLength(1);
     expect(tasks[0]).toMatchObject({
-      kind: "follow_up",
+      kind: "triage.follow-up",
       title: "Follow up on A",
       detail: "You acknowledged and snoozed it",
       dueAt: "2026-12-07T13:00:00Z",

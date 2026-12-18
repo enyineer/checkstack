@@ -1,15 +1,10 @@
+import { type ErasedNotificationSendContext, type NotificationContactResolution, type NotificationPayload, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
+import type { Logger } from "@checkstack/backend-api";
 import type {
-  ErasedNotificationSendContext,
-  Logger,
-  NotificationContactResolution,
-  NotificationPayload,
-  RegisteredNotificationStrategy,
-} from "@checkstack/backend-api";
-import type {
+  LinkCodeChannelListing,
   LinkCodeChannelProvider,
   LinkCodeDeliveryResult,
-} from "@checkstack/auth-backend";
-import type { LinkCodeChannel } from "@checkstack/auth-common";
+} from "@checkstack/auth-backend-api";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
 import type { ChannelIdentity } from "./interaction-stores";
 import { toUsableContact } from "./resolve-contact";
@@ -19,7 +14,7 @@ import type { StrategyService, UserPreferenceConfig } from "./strategy-service";
 /**
  * The notification side of auth's "Send me a code" (account linking): which
  * of a user's channels count as CONFIRMED, and delivery of the code to one.
- * Contributed through `linkCodeChannelExtensionPoint` (auth-backend), so the
+ * Contributed through `linkCodeChannelExtensionPoint` (auth-backend-api), so the
  * auth platform never imports notification code.
  *
  * A channel is confirmed when the account proved it before, never because
@@ -41,7 +36,9 @@ import type { StrategyService, UserPreferenceConfig } from "./strategy-service";
  */
 
 /** A confirmed channel plus what delivery needs (never sent to the browser). */
-export interface ConfirmedChannel extends LinkCodeChannel {
+export interface ConfirmedChannel
+  extends Pick<LinkCodeChannelListing, "id" | "kind" | "requiresVerifiedEmail"> {
+  label: string;
   strategyQualifiedId: string;
   contact: string;
 }
@@ -90,7 +87,9 @@ export function confirmedLinkCodeChannels({
           channels.push({
             id: `email:${strategy.qualifiedId}`,
             kind: "email",
-            // auth relabels email channels with the masked address.
+            // The channel is only the verified address: auth drops it without
+            // one and relabels it with the masked address.
+            requiresVerifiedEmail: true,
             label: strategy.displayName,
             strategyQualifiedId: strategy.qualifiedId,
             contact,
@@ -147,8 +146,9 @@ export function confirmedLinkCodeChannels({
         }
         break;
       }
-      case "auth-provider": {
-        // Derived from the account email: not a separately confirmed channel.
+      case "custom": {
+        // The channel resolves the contact itself: nothing here proves the
+        // person controls it, so it is not a separately confirmed channel.
         break;
       }
       default: {
@@ -212,27 +212,39 @@ export function createLinkCodeChannelProvider({
   };
 
   return {
+    id: "notification",
+
     async listChannels({ userId, verifiedEmail }) {
       const channels = await list({ userId, verifiedEmail });
-      return channels.map(({ id, kind, label }) => ({ id, kind, label }));
+      return channels.map(({ id, kind, label, requiresVerifiedEmail }) => ({
+        id,
+        kind,
+        label,
+        ...(requiresVerifiedEmail === undefined ? {} : { requiresVerifiedEmail }),
+      }));
     },
 
     async deliver({ userId, verifiedEmail, channelId, message }): Promise<LinkCodeDeliveryResult> {
       const channels = await list({ userId, verifiedEmail });
       const channel = channels.find((c) => c.id === channelId);
-      if (!channel) return { ok: false, error: "unknown-channel" };
+      if (!channel) return { ok: false, code: "unknown-channel" };
       const strategy = strategies().find(
         (s) => s.qualifiedId === channel.strategyQualifiedId,
       );
-      if (!strategy) return { ok: false, error: "unknown-channel" };
+      if (!strategy) return { ok: false, code: "unknown-channel" };
       const strategyConfig = await strategyService.getStrategyConfig({ strategy });
-      if (!strategyConfig) return { ok: false, error: "Channel is not configured" };
+      if (!strategyConfig) {
+        return { ok: false, code: "not-configured", message: "Channel is not configured" };
+      }
       const pref = await strategyService.getUserPreference(userId, strategy.qualifiedId);
       const payload: NotificationPayload = {
-        title: message.title,
-        body: message.body,
+        title: resolveText(message.title),
+        body: resolveText(message.body),
         importance: "warning",
-        action: message.action,
+        action: {
+          label: resolveText(message.action.label),
+          url: message.action.url,
+        },
         timestamp: new Date().toISOString(),
         type: "transactional",
         source: "Sign-in",
@@ -258,13 +270,21 @@ export function createLinkCodeChannelProvider({
         const result = await strategy.send(sendContext);
         return result.success
           ? { ok: true }
-          : { ok: false, error: result.error ?? "Delivery failed" };
+          : {
+              ok: false,
+              code: "delivery-failed",
+              message: result.error ?? "Delivery failed",
+            };
       } catch (error) {
         // Never log the message: it carries the code.
         logger.warn(
           `Link code delivery via ${strategy.qualifiedId} failed: ${extractErrorMessage(error)}`,
         );
-        return { ok: false, error: extractErrorMessage(error, "Delivery failed") };
+        return {
+          ok: false,
+          code: "delivery-failed",
+          message: extractErrorMessage(error, "Delivery failed"),
+        };
       }
     },
   };

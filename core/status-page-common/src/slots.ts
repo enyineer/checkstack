@@ -4,17 +4,15 @@ import {
   type ReactElement,
 } from "react";
 import type { z } from "zod";
-import type {
-  AccessRule,
-  PluginMetadata,
-  ResourceType,
-} from "@checkstack/common";
+import type { AccessRule, ResourceType, Text } from "@checkstack/common";
 import {
   createSlot,
-  createSlotExtension,
+  type ExtensionScope,
   type RpcApi,
+  type SlotOrdering,
 } from "@checkstack/frontend-api";
 import type { WidgetEditorPart } from "./widget-editor-parts";
+import { isWidgetNamespaceAliasAllowed } from "./widget-namespaces";
 
 /**
  * Props a status-page widget renderer receives. A renderer is a PURE, prop-only
@@ -28,7 +26,37 @@ import type { WidgetEditorPart } from "./widget-editor-parts";
 export interface StatusWidgetRendererProps<TDto = unknown> {
   data: TDto;
   label?: string;
+  /**
+   * Resolves a `#` mention inside authored markdown to a public href, or
+   * `undefined` to render it as plain text. Passed by the host as a PROP (not
+   * a context): a renderer ships in the owning plugin's lean public remote,
+   * which does not share React contexts with the status-page bundle that
+   * renders it. Absent on surfaces that resolve nothing (the builder preview).
+   */
+  resolveMention?: PublicMentionResolver;
+  /**
+   * Builds the href of the public detail page of an item (`{ kind, id }`), or
+   * `undefined` when detail linking is not available (the builder preview).
+   * A prop for the same reason as {@link resolveMention}.
+   */
+  buildDetailHref?: BuildDetailHref;
 }
+
+/** Resolves a `#` mention to a public href; `undefined` renders plain text. */
+export type PublicMentionResolver = (ref: {
+  type: string;
+  id: string;
+}) => string | undefined;
+
+/**
+ * Builds the public detail-page href of an item. `kind` is the detail kind the
+ * surfacing widget declared (`detailKind`). Plain hrefs, consumed as `<a href>`
+ * full navigations, so the routerless custom-domain bundle never crashes.
+ */
+export type BuildDetailHref = (args: {
+  kind: string;
+  id: string;
+}) => string | undefined;
 
 /**
  * Erase a typed renderer for the slot / renderer map. The returned component
@@ -45,17 +73,17 @@ export function statusWidgetRenderer<TDto>({
 }): (props: StatusWidgetRendererProps) => ReactElement | null {
   function ParsedStatusWidgetRenderer({
     data,
-    label,
+    ...rest
   }: StatusWidgetRendererProps): ReactElement | null {
     const parsed = dtoSchema.safeParse(data);
     if (!parsed.success) return null;
-    return createElement(component, { data: parsed.data, label });
+    return createElement(component, { ...rest, data: parsed.data });
   }
   return ParsedStatusWidgetRenderer;
 }
 
 /** Identifies which widget type a contributed renderer draws. */
-export interface StatusWidgetRendererMetadata {
+export interface StatusWidgetRendererMetadata extends SlotOrdering {
   /** The qualified widget-type id, e.g. `myplugin.latency` (matches the block type). */
   widgetTypeId: string;
   /**
@@ -70,7 +98,7 @@ export interface StatusWidgetRendererMetadata {
 /** A builder link to the page that manages a widget's content. */
 export interface StatusWidgetManageLink {
   /** Sentence-case link text, e.g. "Manage announcements". */
-  label: string;
+  label: Text;
   /** In-app path, e.g. `resolveRoute(announcementRoutes.routes.manage)`. */
   href: string;
 }
@@ -89,12 +117,12 @@ export interface StatusWidgetManageLink {
 export const StatusWidgetRendererSlot = createSlot<
   StatusWidgetRendererProps,
   StatusWidgetRendererMetadata
->("statuspage.widgetRenderer");
+>("statuspage.widget-renderer");
 
 /**
  * Declare a status-page widget renderer for one of your widget types. Pass the
  * LOCAL widget id (the same `id` you gave the backend `registerWidgetType`) plus
- * your plugin metadata; the qualified id (`${pluginId}.${id}`) is computed for
+ * your plugin's `extensionScope`; the qualified id (`${pluginId}.${id}`) is computed for
  * you, exactly like the backend registry — so the renderer always matches the
  * block type and there is no prefix to keep in sync by hand. Put the result in
  * your frontend plugin's `extensions: [...]`. Pass the widget's DTO schema (the
@@ -108,7 +136,7 @@ export const StatusWidgetRendererSlot = createSlot<
  *   metadata: pluginMetadata,
  *   extensions: [
  *     defineStatusWidgetRenderer({
- *       pluginMetadata,
+ *       scope: extensionScope(pluginMetadata),
  *       id: "latency", // -> resolves "myplugin.latency"
  *       dtoSchema: LatencyDtoSchema,
  *       component: LatencyRenderer, // React.FC<StatusWidgetRendererProps<LatencyDto>>
@@ -121,18 +149,42 @@ export const StatusWidgetRendererSlot = createSlot<
  * DTO) — that is what keeps a third-party widget unable to leak data.
  */
 export function defineStatusWidgetRenderer<TDto>(input: {
-  pluginMetadata: PluginMetadata;
+  /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+  scope: ExtensionScope;
   /** Local widget-type id, e.g. `latency` (qualified to `${pluginId}.latency`). */
   id: string;
+  /**
+   * The namespace the widget type is persisted under when it is NOT the
+   * plugin's own id: the same declared alias the backend registration uses
+   * (`idNamespace`, see `WIDGET_ID_NAMESPACE_ALIASES`). Throws for a plugin
+   * that is not on the alias list, so a plugin can neither squat nor shadow
+   * another namespace's widget renderer.
+   */
+  idNamespace?: string;
   /** The widget's public DTO schema; `component` receives its parsed value. */
   dtoSchema: z.ZodType<TDto>;
   component: ComponentType<StatusWidgetRendererProps<NoInfer<TDto>>>;
   /** Optional builder link to where the widget's content is managed. */
   manageLink?: StatusWidgetManageLink;
 }) {
-  const widgetTypeId = `${input.pluginMetadata.pluginId}.${input.id}`;
-  return createSlotExtension(StatusWidgetRendererSlot, {
-    id: `${widgetTypeId}.renderer`,
+  const namespace = input.idNamespace ?? input.scope.idPrefix;
+  if (
+    namespace !== input.scope.idPrefix &&
+    !isWidgetNamespaceAliasAllowed({
+      namespace,
+      pluginId: input.scope.idPrefix,
+    })
+  ) {
+    throw new Error(
+      `Plugin '${input.scope.idPrefix}' may not contribute a status-page widget renderer under the namespace '${namespace}': it is not on the declared alias list (WIDGET_ID_NAMESPACE_ALIASES).`,
+    );
+  }
+  const widgetTypeId = `${namespace}.${input.id}`;
+  return input.scope.slot(StatusWidgetRendererSlot, {
+    // `widget-renderer.` rather than a `.renderer` suffix: the scope refuses a
+    // local id that already starts with the plugin id, and a widget may share
+    // its plugin's name (maintenance's `maintenance` widget).
+    id: `widget-renderer.${input.id}`,
     component: statusWidgetRenderer({
       dtoSchema: input.dtoSchema,
       component: input.component,
@@ -189,7 +241,7 @@ export interface StatusPageScopeOptions {
 }
 
 /** Slot metadata: a loader for (part of) the builder's scope options. */
-export interface StatusPageScopeSourceMetadata {
+export interface StatusPageScopeSourceMetadata extends SlotOrdering {
   /**
    * Loads the options this contributor owns, as the signed-in user (scope
    * `rpcApi` to your own plugin with `rpcApi.forPlugin(MyApi)`), so the builder
@@ -249,7 +301,7 @@ export interface StatusWidgetEditorPartProps<T = Record<string, unknown>> {
 }
 
 /** Metadata of a {@link StatusWidgetEditorPartSlot} contribution. */
-export interface StatusWidgetEditorPartMetadata {
+export interface StatusWidgetEditorPartMetadata extends SlotOrdering {
   /** The part id (`WidgetEditorPart.id`). */
   partId: string;
   /** The config keys the part edits; the shared form skips them. */
@@ -265,7 +317,7 @@ export interface StatusWidgetEditorPartMetadata {
 export const StatusWidgetEditorPartSlot = createSlot<
   StatusWidgetEditorPartProps,
   StatusWidgetEditorPartMetadata
->("statuspage.widgetEditorPart");
+>("statuspage.widget-editor-part");
 
 /**
  * The part's slice of a block config: parsed with the part schema (defaults
@@ -305,17 +357,22 @@ export function editorPartValue<T extends Record<string, unknown>>({
  *
  * ```tsx
  * defineStatusWidgetEditorPart({
- *   id: "statuspage.event-feed-scope.editor",
+ *   scope: extensionScope(pluginMetadata),
+ *   id: "event-feed-scope.editor", // minted as "<pluginId>.event-feed-scope.editor"
  *   part: eventFeedScopeEditorPart,
  *   component: EventFeedScopeEditor,
  * });
  * ```
  */
 export function defineStatusWidgetEditorPart<T extends Record<string, unknown>>({
+  scope,
   id,
   part,
   component,
 }: {
+  /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+  scope: ExtensionScope;
+  /** Local extension id; the scope prefixes it with the plugin id. */
   id: string;
   part: WidgetEditorPart<T>;
   component: ComponentType<StatusWidgetEditorPartProps<NoInfer<T>>>;
@@ -327,7 +384,7 @@ export function defineStatusWidgetEditorPart<T extends Record<string, unknown>>(
       onChange: (next: T) => props.onChange(next),
     });
   }
-  return createSlotExtension(StatusWidgetEditorPartSlot, {
+  return scope.slot(StatusWidgetEditorPartSlot, {
     id,
     component: ParsedEditorPart,
     metadata: { partId: part.id, keys: part.keys },

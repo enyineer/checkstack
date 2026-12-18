@@ -34,6 +34,7 @@ export {
   render,
   screen,
   cleanup,
+  fireEvent,
   renderHook,
   act,
   waitFor,
@@ -89,3 +90,16 @@ export {
   renderProblemEvidence,
   type ProblemEvidenceRendererLike,
 } from "./problem-evidence";
+
+// The behavioural contract every disclosure (fold, "more options") must satisfy.
+export {
+  disclosureContract,
+  type DisclosureContractOptions,
+} from "./disclosure-contract";
+
+// "No two controls offer the same action inside one landmark" (names + hrefs).
+export {
+  expectNoDuplicateActions,
+  findDuplicateActions,
+  type DuplicateAction,
+} from "./duplicate-actions";

@@ -23,6 +23,7 @@ export const dependencyContract = {
   listSystemDependencies: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the dependencies of one system, upstream (what it depends on), downstream (what depends on it) or both. Find the system id with {{tool:catalog.listSystems}}.",
     },
@@ -62,6 +63,7 @@ export const dependencyContract = {
   listDependencies: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "dependency.list",
       description:
         "List all cross-system dependencies (the dependency graph) between catalog systems.",
@@ -81,6 +83,7 @@ export const dependencyContract = {
   getBulkWarnings: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get derived dependency warnings (for example an upstream system that is down) for several systems at once. System ids come from {{tool:catalog.listSystems}}.",
     },
@@ -111,6 +114,7 @@ export const dependencyContract = {
   getWarningsForSystem: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the derived dependency warning for one system, or null when none applies. Find the system id with {{tool:catalog.listSystems}}.",
     },

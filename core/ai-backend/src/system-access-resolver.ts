@@ -1,6 +1,6 @@
 import type { RpcClient } from "@checkstack/backend-api";
 import type { AccessRule } from "@checkstack/common";
-import type { AiSystemScopeRegistry } from "./system-scope";
+import { SYSTEM_SCOPE_KIND, type AiSystemScopeRegistry } from "./system-scope";
 import { AuthApi } from "@checkstack/auth-common";
 
 /**
@@ -72,6 +72,7 @@ export function createScopedSystemAccessResolver({
 }): ScopedSystemAccessResolver {
   return {
     ...createSystemAccessResolver(rpcClient),
-    systemAccessRule: ({ action }) => systemScope.ruleFor({ action }),
+    systemAccessRule: ({ action }) =>
+      systemScope.ruleFor({ kind: SYSTEM_SCOPE_KIND, action }),
   };
 }

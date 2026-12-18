@@ -3,14 +3,14 @@ import { outboundProxyAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
- * Capabilities of the outbound proxy. The setting is instance-wide and belongs
+ * Capabilities of outbound network access. The setting is instance-wide and belongs
  * to no resource, so the decision is an `admin` capability (never team-scoped).
  */
 export const outboundProxyCapabilities = defineCapabilities(pluginMetadata, {
   manage: {
-    title: "Manage the outbound proxy",
+    title: "Manage outbound network access",
     description:
-      "Configure the outbound proxy for calls to the public internet (update checks and usage reports).",
+      "Configure the outbound proxy, trusted certificates and download mirrors for this instance.",
     level: "admin",
     rules: [outboundProxyAccess.settings],
   },

@@ -19,7 +19,6 @@ import {
   SelectValue,
   SettingsPageLayout,
   StatusBadge,
-  Tabs,
   Toggle,
   cn,
   focusRing,
@@ -376,13 +375,16 @@ export function ApiDocsPage() {
         <QueryErrorState error={failure} resource="the API reference" onRetry={retry} />
       ) : (
         <div className="space-y-4">
-          <Tabs
-            items={[
-              { id: "overview", label: "Overview" },
-              { id: "endpoints", label: "Endpoints", count: { total: filtered.length } },
+          {/* A segmented control, not tabs: the page's section tabs are the
+              one tab row. */}
+          <SegmentedControl
+            ariaLabel="API reference view"
+            options={[
+              { value: "overview", label: "Overview" },
+              { value: "endpoints", label: `Endpoints (${filtered.length})` },
             ]}
-            activeTab={view}
-            onTabChange={(id) => setView(id as View)}
+            value={view}
+            onValueChange={(next) => setView(next)}
           />
 
           {view === "overview" && overview && (

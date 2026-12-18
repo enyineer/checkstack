@@ -3478,5 +3478,80 @@
     "operationType": "mutation",
     "userType": "user",
     "ai": "effect:mutate"
+  },
+  "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.createCallFlow": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.deleteCallFlow": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.getCall": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.getCallFlow": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.getProviderConfig": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.getVoiceStatus": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.listCallFlows": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.listProviders": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.previewAssistantText": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.setActiveProvider": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.setProviderConfig": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.testCall": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.updateCallFlow": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.getAssistantSettings": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.setAssistantSettings": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
   }
 }

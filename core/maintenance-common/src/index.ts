@@ -1,4 +1,5 @@
 export * from "./access";
+export * from "./hooks";
 export { maintenanceCapabilities } from "./capabilities";
 export {
   maintenanceContract,

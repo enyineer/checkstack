@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import type { RpcClient } from "@checkstack/backend-api";
-import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend";
+import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend-api";
 
 import {
   ANOMALIES_OVERVIEW_CAP,
@@ -60,7 +60,7 @@ function fakeRpc() {
 }
 
 const ctx = (systemIds: string[], rpcClient: RpcClient) => ({
-  context: { systemIds, rpcClient, userClient: rpcClient, systemNames: new Map(), environment: "production" },
+  context: { systemIds, rpcClient, userClient: rpcClient, systemNames: new Map(), locale: "en", environment: "production" },
 });
 
 describe("anomaly embed widgets", () => {
@@ -71,7 +71,7 @@ describe("anomaly embed widgets", () => {
 
   it("is empty and makes no call without systems", async () => {
     const { rpc, pageCalls, countCalls } = fakeRpc();
-    const empty = { context: { systemIds: [], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" } };
+    const empty = { context: { systemIds: [], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" } };
     expect(await widget("anomaly.activeOverview").resolve(empty)).toEqual({
       active: 0,
       anomalies: [],
@@ -136,7 +136,7 @@ describe("anomaly widgets read as the viewer, never with the service client", ()
       const service = counting([row("1", "a", 3), row("hidden", "b", 4)]);
       const viewer = counting([row("1", "a", 3)]);
       const dto = (await widget(id).resolve({
-        context: { systemIds: ["a", "b"], rpcClient: service.client, userClient: viewer.client, systemNames: new Map(), environment: "production" },
+        context: { systemIds: ["a", "b"], rpcClient: service.client, userClient: viewer.client, systemNames: new Map(), locale: "en", environment: "production" },
       })) as { active: number; anomalies: Array<{ system?: string }> };
       expect(dto.active).toBe(1);
       expect(dto.anomalies.map((a) => a.system)).toEqual(["Alpha"]);
@@ -147,7 +147,7 @@ describe("anomaly widgets read as the viewer, never with the service client", ()
       const denied = counting([], { deny: true });
       await expect(
         widget(id).resolve({
-          context: { systemIds: ["a"], rpcClient: denied.client, userClient: denied.client, systemNames: new Map(), environment: "production" },
+          context: { systemIds: ["a"], rpcClient: denied.client, userClient: denied.client, systemNames: new Map(), locale: "en", environment: "production" },
         }),
       ).rejects.toThrow("FORBIDDEN");
     });
@@ -161,7 +161,7 @@ describe("anomaly widgets read as the viewer, never with the service client", ()
         rpcClient: viewer.client,
         userClient: viewer.client,
         systemNames: new Map(),
-        environment: "production",
+        locale: "en", environment: "production",
         environmentId: "env-prod",
       },
     })) as { active: number };

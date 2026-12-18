@@ -154,6 +154,7 @@ describe("Stage-2 handleDispatchJob — trigger payload drift", () => {
     };
     const derivers = createChangeDeriverRegistry();
     derivers.register({
+      owner: { pluginId: "fake" },
       kind: "fake",
       derive: () => ["fake.opened"],
       triggerPayloads: new Map([

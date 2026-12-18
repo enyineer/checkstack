@@ -9,18 +9,20 @@ Every registry that plugins contribute to takes the same definition shape, every
 | --- | --- | --- |
 | Queue backends | `queue.backend` | `QueuePlugin` |
 | Cache backends | `cache.backend` | `CachePlugin` |
-| Health-check strategies | `healthcheck.strategy` | `HealthCheckStrategy` |
-| Health-check collectors | `healthcheck.collector` | `CollectorStrategy` |
-| Notification strategies | `notification.strategy` | `NotificationStrategy` |
+| Health-check strategies | `healthcheck.strategy` | `HealthCheckStrategy` (`@checkstack/healthcheck-backend-api`) |
+| Health-check collectors | `healthcheck.collector` | `CollectorStrategy` (`@checkstack/healthcheck-backend-api`) |
+| Notification strategies | `notification.strategy` | `NotificationStrategy` (`@checkstack/notification-backend-api`) |
 | Automation actions | `automation.action` | `ActionDefinition` (built with `defineAction`) |
 | Automation triggers | `automation.trigger` | `TriggerDefinition` (built with `defineTrigger`) |
 | Telemetry sources | `telemetry.source` | `TelemetrySourceTypeDefinition` |
 | Status-page widgets | `statuspage.widgetType` | `WidgetTypeRegistration` (built with `defineWidgetType`) |
 | Dashboard blocks | `dashboards.block` | a data source spec or widget spec plus an optional `snapshot` reader |
 | Integration providers | `integration.provider` | `IntegrationProvider` |
-| Auth strategies | `auth.strategy` | `AuthStrategy` |
+| Auth strategies | `auth.strategy` | `AuthStrategy` (`@checkstack/auth-backend-api`) |
+| Secret backends | `secrets.backend` | `SecretBackend` (`@checkstack/secrets-backend-api`) |
+| Storage adapters | `storage.adapter` | `StorageAdapter` (built with `defineStorageAdapter`) |
 
-Extension point ids follow `<owner>.<noun>`. They exist only in process: no table, setting or stored row names one, so an id can change without a data migration (a registered DEFINITION id is different; see below).
+Extension point ids follow `<owner>.<noun>`, with a camelCase noun (`statuspage.widgetType`, `oncall.scheduleProvider`), never kebab-case. They exist only in process: no table, setting or stored row names one, so an id can change without a data migration (a registered DEFINITION id is different; see below).
 
 ## The definition shape
 
@@ -31,29 +33,123 @@ interface RegistryDefinition<TConfig> {
   id: string; // unique within the owning registry
   label: Text; // sentence case, shown in the UI
   description?: Text;
-  icon?: LucideIconName;
+  icon?: PluginIcon;
   config: Versioned<TConfig>; // schema, version, migrations
+  // optional, additive metadata every registry understands:
+  docsUrl?: string;
+  category?: string; // open grouping id, never a closed enum (a strategy adds an optional categoryLabel)
+  order?: number; // THE ordering name: ascending, ties by label
+  deprecated?: { reason: Text; since?: string; replacedBy?: string };
+  stability?: "stable" | "beta" | "experimental";
+  since?: string;
+  keywords?: readonly Text[];
+  capabilities?: Readonly<Record<string, boolean | number | string>>;
 }
 ```
+
+Declare behaviour as a capability flag, never by testing the id: a queue backend says `capabilities: { distributed: true, persistent: true, ... }` and the UI reads the flag instead of comparing the id to `"memory"` (`QueuePlugin` and `CachePlugin` make `capabilities` required, and the in-process backend declares `isDefault`). Serve the shared fields on the wire with `toRegistryMetaDto({ definition, id })` (it resolves every `Text`) and sort pickers with `compareRegistryEntries`. A `deprecated` entry stays registered and keeps working; pickers stop offering it for new use and show the reason. Never invent `priority`, `rank` or `sortOrder`: the name is `order`.
 
 A queue backend, for example:
 
 ```ts
 export class BullMQPlugin implements QueuePlugin<BullMQConfig> {
-  id = "bullmq";
+  id = "bullmq"; // persisted as the active-backend id: never rename
   label = "BullMQ (Redis)";
   description = "Distributed queue on Redis.";
   config = new Versioned({ version: 1, schema: bullmqConfigSchema });
+  capabilities = { distributed: true, persistent: true, recurring: true, delay: true, priority: true };
+
+  createQueue<T>({ name, config, logger }: CreateQueueArgs<BullMQConfig>): Queue<T> {
+    return new BullMQQueue<T>(name, config);
+  }
 }
 ```
 
 - A registry's qualified id is derived from the contributing plugin (`<pluginId>.<id>`), never passed as an argument. Registered ids are persisted by stored rows, so changing one needs a data migration.
 - `config` is the single place for the schema, the version and the migrations. Bump the version and add a migration whenever the stored shape changes.
 - Mark secret fields with `secret()` (see [Secrets](/checkstack/developer-guide/backend/secrets/)).
-- The wire DTOs keep their field names (`displayName`, `connectionSchema`, `configSchema`) so API snapshots do not change; the DTO builders map `label` and `config` onto them.
-- Auth strategies keep a flat `configSchema`, `configVersion` and `migrations`; registration still runs the bounds audit and the migration chain check on them.
-- Every extension point takes `register(definition)`. The handle is bound to the calling plugin, so there is no `pluginMetadata` argument. A few handles register by kind (`usageMetricsExtensionPoint.register({ kind: "counter", ... })`) or carry a second operation that is not a registry entry (`entityKindExtensionPoint.registerKindExtension`, `triageScopeExtensionPoint.provideDirectory`).
+- The wire DTOs keep their field names (`connectionSchema`, `configSchema`) so API snapshots do not change; the DTO builders map `config` onto them. The auth strategy DTOs serve the shared registry metadata (`label`, `description`, `icon`, `order`, `category`, ...) like every other registry.
+- Auth strategies are registry definitions like the others: `label`, `config` (a `Versioned`) and the shared metadata, plus a declared `kind`. Registration runs the bounds audit; `Versioned` checks the migration chain at construction. Their ids are persisted unqualified for the four built-ins (`credential`, `github`, `ldap`, `saml`, each registrable only by its own plugin) and must be qualified for every new strategy.
+- Every extension point takes `register(definition)`, and `register()` returns `{ dispose() }` to withdraw the contribution again (the health-check strategy and collector points do). Registry classes for health checks (`StrategyRegistry`, `CollectorRegistryStore`, `createHealthCheckRegistries`) live in `core/healthcheck-execution`; the health-check plugin owns them, registers both extension points and provides the read side as `healthcheckServices.healthCheckRegistry` and `healthcheckServices.collectorRegistry`. These resolve qualified ids (`<pluginId>.<id>`) only. The handle is bound to the calling plugin, so there is no `pluginMetadata` argument. A few handles register by kind (`usageMetricsExtensionPoint.register({ kind: "counter", ... })`) or carry a second operation that is not a registry entry (`entityKindExtensionPoint.registerKindExtension`, `triageScopeExtensionPoint.provideDirectory`).
 - A data source or widget's wall-screen snapshot reader travels WITH its block: `dashboardBlockExtensionPoint.register({ ...spec, snapshot: reader })` registers once.
+
+## Icons: show your own logo
+
+`icon` is a `PluginIcon` from `@checkstack/common`: a lucide or built-in brand name (`"Webhook"`, `"Github"`) OR the plugin's own logo, so a third party never edits core to appear in a picker.
+
+```ts
+import type { PluginIcon } from "@checkstack/common";
+
+const byName: PluginIcon = "Webhook";
+const inline: PluginIcon = {
+  svg: '<svg viewBox="0 0 24 24"><path d="M3 3h18v18H3z" fill="currentColor"/></svg>',
+};
+const hosted: PluginIcon = { url: "https://cdn.example.com/acme.svg" };
+```
+
+- `{ svg }` is at most 16 KB and is reduced to a safe subset (`sanitizeSvg`: shapes, gradients, presentation attributes; no scripts, styles, `foreignObject`, event handlers or external references). It inherits `currentColor`, so a monochrome logo follows the theme. Markup that sanitizes to nothing is rejected when the contract validates it.
+- `{ url }` is at most 2 KB and must be `https://`, a same-origin absolute path (`/assets/...`), or a `data:image/png|webp|svg+xml` URI. It renders as an `<img>` (no alt text, no referrer, lazy).
+- Contracts validate with `pluginIconSchema`; the UI renders every form with the one `DynamicIcon` component of `@checkstack/ui`.
+- Route and settings-page icons (the shell's information architecture) stay a closed lucide name: a plugin cannot add a level-1 node.
+
+## Qualified ids and the owned registry
+
+Every registry is built on `createOwnedRegistry` (id-keyed) or `createOwnedList` (contributions without an id) from `@checkstack/backend-api`. It gives each registry the same guarantees:
+
+- **Qualified ids.** `idMode: "prefix"` stores `<pluginId>.<localId>` (the contributor never types the plugin id). `"verify"` takes an id the contributor already qualified and rejects one outside its own plugin id (the spoofing check; a plugin that keeps legacy ids declares them with `allowedNamespaces`). `"global"` is only for ids persisted unqualified before this rule (`memory`, `local`, `github`); new registries use `"prefix"` or `"verify"`. The queue and cache backend registries (`queue.backend`, `cache.backend`) stay `"global"`: the active backend id and its stored config row are keyed by `memory` / `bullmq` / `redis`, and the managers resolve them through the registry, never by comparing the id.
+- **Duplicates throw**, naming both plugins: `Duplicate healthcheck.strategy "a.http": plugin 'a' already registered it, so plugin 'b' cannot register it too.` There is no silent overwrite and no "keep the first".
+- **Uninstall removes contributions.** Every owned registry joins a process roster and the plugin manager calls `unregisterByOwner` on all of them when a plugin is uninstalled. The health-check strategy and collector registries are no exception: there is no health-check special case in the plugin manager. Use `onRemoved` for secondary state (derived access rules, caches, timers).
+
+```ts
+import { createOwnedRegistry } from "@checkstack/backend-api";
+
+const registry = createOwnedRegistry<MyDefinition>({
+  name: "my-plugin.thing", // the extension point id, unique repo-wide
+  idMode: "prefix",
+  validate: ({ definition, id }) => enforceConfigBounds({ label: id, schema: definition.config.schema }),
+});
+// in the extension point factory: ({ plugin }) => ({ register: (definition) => { registry.register({ owner: plugin, definition }); } })
+```
+
+`@checkstack/common` has the id helpers: `qualifyId`, `parseQualifiedId`, `isQualifiedBy`, `assertQualifiedBy`, `qualifiedIdSchema`. `scripts/registry-owned.test.ts` fails when a package owns an extension point without an owned registry.
+
+### Qualifying persisted ids later
+
+Changing a persisted id is a data migration. Generate a NEW migration (never edit an old one, see the migrations rules), then paste the output of `qualifyIdsSql` from `@checkstack/drizzle-helper` into it:
+
+```ts
+import { qualifyIdsSql } from "@checkstack/drizzle-helper";
+
+console.log(
+  qualifyIdsSql({
+    schema: "plugin_queue",
+    table: "settings",
+    column: "backend",
+    mapping: [{ from: "memory", to: "queue-memory.memory" }],
+  }),
+);
+```
+
+Keep reading the old id for one release only if stored rows outside the database (manifests, files) name it.
+
+## Connection tests
+
+Every contributor that can be checked before use (integration provider, auth strategy, secrets backend, telemetry source, storage adapter) returns `ConnectionTestOutcome` from `@checkstack/common` and the RPC serves `connectionTestResultSchema`:
+
+```ts
+interface ConnectionTestOutcome {
+  ok: boolean; // false = the check completed and the target is unusable
+  message: Text;
+  details?: string;
+  durationMs?: number; // measured by runConnectionTest when absent
+}
+```
+
+Wrap the call in `runConnectionTest({ test })`: it measures the duration and turns a throw into a failed result. An integration provider implements `testConnection({ config })`.
+
+## Config validators and older stored configs
+
+A `ConfigRegistryValidator` may implement `configOf({ typeId })` (use `versionedConfigOf`). The AI dry run then also accepts a config written in an older shape of the part when its migration chain carries it to the current schema.
 
 ## Translatable text
 
@@ -67,6 +163,7 @@ const messages = defineMessages(pluginMetadata, {
   httpDescription: "Check an HTTP endpoint.",
 });
 
+// healthCheckStrategyExtensionPoint comes from @checkstack/healthcheck-backend-api
 env.getExtensionPoint(healthCheckStrategyExtensionPoint).register({
   id: "http",
   label: messages.http,
@@ -93,7 +190,7 @@ This replaces the per-package "every field is described and bounded" test copies
 
 ## Single-owner extension points
 
-Use `createExtensionPoint` for a registry many plugins add to, for example script-packages' `blobStoreExtensionPoint` (`script-packages.blobStore`), where every storage backend registers and the configured one is selected by id. Use `createSingleOwnerExtensionPoint` for a slot where two contributors cannot coexist (the active backend of a kind, a default). The built-in plugins currently use only multi-contributor points; the example below is illustrative:
+Use `createExtensionPoint` for a registry many plugins add to, for example the storage platform's `storageAdapterExtensionPoint` (`storage.adapter`), where every adapter registers and the configured one is selected by id. Use `createSingleOwnerExtensionPoint` for a slot where two contributors cannot coexist (the active backend of a kind, a default). The built-in plugins currently use only multi-contributor points; the example below is illustrative:
 
 ```ts
 import { createSingleOwnerExtensionPoint } from "@checkstack/backend-api";
@@ -103,7 +200,7 @@ export interface DefaultExporterExtensionPoint {
 }
 
 export const defaultExporterExtensionPoint =
-  createSingleOwnerExtensionPoint<DefaultExporterExtensionPoint>("my-plugin.defaultExporter");
+  createSingleOwnerExtensionPoint<DefaultExporterExtensionPoint>({ id: "my-plugin.defaultExporter" });
 ```
 
 A second plugin asking for the handle fails its own boot:

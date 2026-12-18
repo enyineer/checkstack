@@ -41,22 +41,22 @@ describe.skipIf(!isIntegrationEnabled())(
       const created = await service.createStream({
         name: "Prod traces",
         environmentId: "env-prod",
-      });
+      }, { emitHook: async () => {} });
       expect(created.environmentId).toBe("env-prod");
       const moved = await service.updateStream({
         id: created.id,
         body: { environmentId: "env-stage" },
-      });
+      }, { emitHook: async () => {} });
       expect(moved.environmentId).toBe("env-stage");
       const kept = await service.updateStream({
         id: created.id,
         body: { name: "Renamed" },
-      });
+      }, { emitHook: async () => {} });
       expect(kept.environmentId).toBe("env-stage");
       const cleared = await service.updateStream({
         id: created.id,
         body: { environmentId: null },
-      });
+      }, { emitHook: async () => {} });
       expect(cleared.environmentId).toBeNull();
     });
 
@@ -64,9 +64,9 @@ describe.skipIf(!isIntegrationEnabled())(
       const prod = await service.createStream({
         name: "A prod",
         environmentId: "env-prod",
-      });
-      await service.createStream({ name: "B stage", environmentId: "env-stage" });
-      const shared = await service.createStream({ name: "C shared" });
+      }, { emitHook: async () => {} });
+      await service.createStream({ name: "B stage", environmentId: "env-stage" }, { emitHook: async () => {} });
+      const shared = await service.createStream({ name: "C shared" }, { emitHook: async () => {} });
       const inProd = await service.resolveStreamScope({
         environmentId: "env-prod",
       });
@@ -75,8 +75,8 @@ describe.skipIf(!isIntegrationEnabled())(
     });
 
     it("counts traces started in the window with error traces as problems", async () => {
-      const a = await service.createStream({ name: "A" });
-      const b = await service.createStream({ name: "B" });
+      const a = await service.createStream({ name: "A" }, { emitHook: async () => {} });
+      const b = await service.createStream({ name: "B" }, { emitHook: async () => {} });
       const row = (
         streamId: string,
         traceId: string,

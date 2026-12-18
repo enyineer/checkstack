@@ -1,6 +1,6 @@
 import path from "node:path";
 import { Versioned, toJsonSchema } from "../core/common/src/index.ts";
-import { vaultConfigForm } from "../core/secrets-backend-vault/src/vault-config-form.ts";
+import { vaultConfigForm } from "../plugins/secrets-backend-vault/src/vault-config-form.ts";
 import { captureRegistrations } from "../core/scripts/src/doctor/capture-registrations.ts";
 
 /**
@@ -62,8 +62,9 @@ export async function collectConnectorSchemas(): Promise<ConnectorSchema[]> {
       push({ out, key: `${base}:team.address`, value: team?.address });
       const personal = def.personal as Record<string, unknown> | undefined;
       push({ out, key: `${base}:personal.address`, value: personal?.address });
-    } else if (pluginId.startsWith("auth-") && "configSchema" in def) {
-      push({ out, key: `${base}:configSchema`, value: def.configSchema });
+    } else if (pluginId.startsWith("auth-") && "kind" in def && "config" in def) {
+      // A sign-in strategy; the key keeps its historical `:configSchema` name.
+      push({ out, key: `${base}:configSchema`, value: def.config });
     } else if (PROVIDER_PLUGINS.has(pluginId) && "getConnectionOptions" in def) {
       push({ out, key: `${base}:connection`, value: def.config });
     }

@@ -12,12 +12,24 @@
  *   change inside any `drizzle/` folder. Fix a failure by running
  *   `bun run --filter '<package>' generate` and committing the NEW migration;
  *   never edit an existing one (`.claude/rules/migrations.md`).
+ * - `--dry-run` (before you commit) answers the same question from DISK, not
+ *   from git: it snapshots every `drizzle/` folder (new, uncommitted migration
+ *   files included), runs the generators, fails when they created, changed or
+ *   removed any file, and ALWAYS restores the folders exactly as they were. Use
+ *   it while the migration you just generated is still untracked, where
+ *   `--check` reports it as a change.
  */
 import path from "node:path";
-import { findMigratablePackages } from "./migrate-generate.logic";
+import {
+  diffSnapshots,
+  findMigratablePackages,
+  restoreSnapshot,
+  snapshotDirs,
+} from "./migrate-generate.logic";
 
 const ROOT = path.join(import.meta.dir, "..");
 const check = process.argv.includes("--check");
+const dryRun = process.argv.includes("--dry-run");
 
 async function run({ cmd }: { cmd: string[] }): Promise<{ ok: boolean; out: string }> {
   const proc = Bun.spawn(cmd, { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
@@ -34,6 +46,9 @@ const problems: string[] = missingScript.map(
     `${pkg.name}: its "generate" script must be "checkstack-migrate-generate" (the one shared drizzle config).`,
 );
 
+const drizzleDirs = packages.map((pkg) => `${pkg.dir}/drizzle`);
+const before = dryRun ? snapshotDirs({ root: ROOT, dirs: drizzleDirs }) : undefined;
+
 for (const pkg of packages) {
   const result = await run({
     cmd: ["bun", "run", "--filter", pkg.name, "generate"],
@@ -43,6 +58,23 @@ for (const pkg of packages) {
     continue;
   }
   console.log(`${pkg.name}: ${/No schema changes/.test(result.out) ? "up to date" : "generated"}`);
+}
+
+if (dryRun && before) {
+  const after = snapshotDirs({ root: ROOT, dirs: drizzleDirs });
+  const { created, modified, removed } = diffSnapshots({ before, after });
+  restoreSnapshot({ root: ROOT, before, after });
+  if (created.length + modified.length + removed.length > 0) {
+    problems.push(
+      `a schema is ahead of its migrations (the generators would ${[
+        created.length > 0 ? `create ${created.join(", ")}` : "",
+        modified.length > 0 ? `change ${modified.join(", ")}` : "",
+        removed.length > 0 ? `remove ${removed.join(", ")}` : "",
+      ]
+        .filter(Boolean)
+        .join("; ")}). Run \`bun run --filter '<package>' generate\` and keep the NEW migration.`,
+    );
+  }
 }
 
 if (check) {

@@ -8,6 +8,16 @@ import type { RpcClient } from "@checkstack/backend-api";
 import { createBackstageEntityLinkProvider } from "./entity-link-provider";
 import type { BackstageLinkStore } from "./store";
 
+const boundIds = (r: { subjects: Array<{ id: string; bound: boolean }> }) =>
+  r.subjects.filter((s) => s.bound).map((s) => s.id);
+const readableIds = (r: { subjects: Array<{ id: string; readable: boolean }> }) =>
+  r.subjects.filter((s) => s.readable).map((s) => s.id);
+const namesOf = (r: { subjects: Array<{ id: string; name?: string }> }) =>
+  Object.fromEntries(
+    r.subjects.flatMap((s) => (s.name === undefined ? [] : [[s.id, s.name]])),
+  );
+
+
 /**
  * The Backstage entity-link provider. For a `home` surface it resolves "my
  * systems" from the viewer's Checkstack identity (teams/ownership/follows),
@@ -99,8 +109,8 @@ describe("createBackstageEntityLinkProvider home surface", () => {
       }),
       rpcClient: fakeUserClient({}),
     });
-    expect(resolution.boundSystemIds).toEqual(["sys-owned", "sys-followed"]);
-    expect(resolution.readableSystemIds).toEqual(["sys-owned", "sys-followed"]);
+    expect(boundIds(resolution)).toEqual(["sys-owned", "sys-followed"]);
+    expect(readableIds(resolution)).toEqual(["sys-owned", "sys-followed"]);
     expect(resolution.links).toEqual([]);
   });
 
@@ -116,7 +126,7 @@ describe("createBackstageEntityLinkProvider home surface", () => {
       }),
       rpcClient: fakeUserClient({}),
     });
-    expect(resolution.boundSystemIds).toEqual(["sys-group"]);
+    expect(boundIds(resolution)).toEqual(["sys-group"]);
   });
 
   it("never returns a system the viewer cannot read", async () => {
@@ -132,7 +142,7 @@ describe("createBackstageEntityLinkProvider home surface", () => {
       }),
       rpcClient: fakeUserClient({}),
     });
-    expect(resolution.boundSystemIds).toEqual([]);
+    expect(boundIds(resolution)).toEqual([]);
   });
 });
 
@@ -154,22 +164,22 @@ describe("createBackstageEntityLinkProvider instance scope", () => {
 
   it("global-rule holder: every system the catalog returns is readable and bound", async () => {
     const resolution = await resolve({ userClient: fakeUserClient({}) });
-    expect(resolution.readableSystemIds).toEqual(SYSTEMS.map((system) => system.id));
-    expect(resolution.boundSystemIds).toEqual(resolution.readableSystemIds);
+    expect(readableIds(resolution)).toEqual(SYSTEMS.map((system) => system.id));
+    expect(boundIds(resolution)).toEqual(readableIds(resolution));
   });
 
   it("team-grant holder: only the systems the catalog lets them read", async () => {
     const resolution = await resolve({
       userClient: fakeUserClient({ systems: [SYSTEMS[0]!] }),
     });
-    expect(resolution.readableSystemIds).toEqual(["sys-owned"]);
-    expect(resolution.boundSystemIds).toEqual(["sys-owned"]);
+    expect(readableIds(resolution)).toEqual(["sys-owned"]);
+    expect(boundIds(resolution)).toEqual(["sys-owned"]);
   });
 
   it("neither: nothing is readable", async () => {
     const resolution = await resolve({ userClient: fakeUserClient({ systems: [] }) });
-    expect(resolution.readableSystemIds).toEqual([]);
-    expect(resolution.boundSystemIds).toEqual([]);
+    expect(readableIds(resolution)).toEqual([]);
+    expect(boundIds(resolution)).toEqual([]);
   });
 
   it("a group filter narrows to the group's readable members only", async () => {
@@ -180,8 +190,8 @@ describe("createBackstageEntityLinkProvider instance scope", () => {
       }),
       filter: { groupId: "grp-1" },
     });
-    expect(resolution.boundSystemIds).toEqual(["sys-group"]);
-    expect(resolution.readableSystemIds).not.toContain("sys-other");
+    expect(boundIds(resolution)).toEqual(["sys-group"]);
+    expect(readableIds(resolution)).not.toContain("sys-other");
   });
 
   it("a group the viewer cannot see matches nothing", async () => {
@@ -189,8 +199,8 @@ describe("createBackstageEntityLinkProvider instance scope", () => {
       userClient: fakeUserClient({}),
       filter: { groupId: "missing" },
     });
-    expect(resolution.boundSystemIds).toEqual([]);
-    expect(resolution.readableSystemIds.length).toBe(SYSTEMS.length);
+    expect(boundIds(resolution)).toEqual([]);
+    expect(readableIds(resolution).length).toBe(SYSTEMS.length);
   });
 
   it("mineOnly narrows to the viewer's own systems", async () => {
@@ -201,14 +211,14 @@ describe("createBackstageEntityLinkProvider instance scope", () => {
       }),
       filter: { mineOnly: true },
     });
-    expect(resolution.boundSystemIds).toEqual(["sys-owned", "sys-followed"]);
+    expect(boundIds(resolution)).toEqual(["sys-owned", "sys-followed"]);
   });
 
   it("names the readable systems, and only those", async () => {
     const resolution = await resolve({
       userClient: fakeUserClient({ systems: [SYSTEMS[0]!] }),
     });
-    expect(resolution.systemNames).toEqual({ "sys-owned": "Owned" });
+    expect(namesOf(resolution)).toEqual({ "sys-owned": "Owned" });
   });
 
   describe("environment", () => {
@@ -223,9 +233,9 @@ describe("createBackstageEntityLinkProvider instance scope", () => {
         rpcClient: fakeUserClient({ environments }),
       });
       expect(resolution.environmentId).toBe("env-prod");
-      expect(resolution.boundSystemIds).toEqual(["sys-owned", "sys-other"]);
+      expect(boundIds(resolution)).toEqual(["sys-owned", "sys-other"]);
       // The readable set is untouched: it is the access decision.
-      expect(resolution.readableSystemIds).toEqual(SYSTEMS.map((system) => system.id));
+      expect(readableIds(resolution)).toEqual(SYSTEMS.map((system) => system.id));
     });
 
     it("never widens: a member system the viewer cannot read stays out", async () => {
@@ -233,8 +243,8 @@ describe("createBackstageEntityLinkProvider instance scope", () => {
         userClient: fakeUserClient({ systems: [SYSTEMS[0]!] }),
         rpcClient: fakeUserClient({ environments }),
       });
-      expect(resolution.boundSystemIds).toEqual(["sys-owned"]);
-      expect(resolution.boundSystemIds).not.toContain("sys-hidden");
+      expect(boundIds(resolution)).toEqual(["sys-owned"]);
+      expect(boundIds(resolution)).not.toContain("sys-hidden");
     });
 
     it("is not narrowed when the instance has no environment of that name", async () => {
@@ -244,7 +254,7 @@ describe("createBackstageEntityLinkProvider instance scope", () => {
         environment: "canary",
       });
       expect(resolution.environmentId).toBeUndefined();
-      expect(resolution.boundSystemIds).toEqual(SYSTEMS.map((system) => system.id));
+      expect(boundIds(resolution)).toEqual(SYSTEMS.map((system) => system.id));
     });
 
     it("combines with a group filter (the intersection)", async () => {
@@ -253,7 +263,7 @@ describe("createBackstageEntityLinkProvider instance scope", () => {
         rpcClient: fakeUserClient({ environments }),
         filter: { groupId: "grp-1" },
       });
-      expect(resolution.boundSystemIds).toEqual(["sys-other"]);
+      expect(boundIds(resolution)).toEqual(["sys-other"]);
     });
 
     it("reads the membership with the service client, not the viewer's (a team member may hold no environment rule)", async () => {

@@ -9,7 +9,7 @@ import { describe, expect, it } from "bun:test";
 import {
   deriveEntityTriggerEvents,
   parseEntityChange,
-} from "@checkstack/automation-backend";
+} from "@checkstack/automation-backend-api";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import { OFFLINE_THRESHOLD_MS } from "@checkstack/satellite-common";
 import type { EntityChanged } from "@checkstack/automation-common";

@@ -1,6 +1,7 @@
 import React from "react";
 import { cn, Tooltip } from "@checkstack/ui";
 import { toCapabilityBadges } from "../lib/capabilities";
+import { useCapabilityDescriptions } from "../lib/useCapabilityDescriptions";
 
 export interface CapabilityBadgesProps {
   /** The satellite's advertised capability ids. */
@@ -26,7 +27,8 @@ export const CapabilityBadges: React.FC<CapabilityBadgesProps> = ({
   showEmpty = true,
   className,
 }) => {
-  const badges = toCapabilityBadges(capabilities);
+  const described = useCapabilityDescriptions();
+  const badges = toCapabilityBadges({ capabilities, described });
 
   if (badges.length === 0) {
     if (!showEmpty) return null;

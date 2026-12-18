@@ -7,10 +7,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { toJsonSchema } from "@checkstack/backend-api";
 import type { RpcClient } from "@checkstack/backend-api";
-import {
-  deriveEntityTriggerEvents,
-  type EntityChanged,
-} from "@checkstack/automation-backend";
+import { deriveEntityTriggerEvents, type EntityChanged } from "@checkstack/automation-backend-api";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
@@ -19,7 +16,45 @@ import {
   incidentArtifactType,
   incidentTriggers,
 } from "./automations";
+import { incidentHooks, incidentResourceTypes } from "@checkstack/incident-common";
 import type { IncidentService } from "./service";
+
+/** The `{ id, payload }` of every hook an action emitted, in order. */
+function emittedHooks(emit: { mock: { calls: unknown[][] } }): Array<{
+  id: string;
+  payload: Record<string, unknown>;
+}> {
+  return emit.mock.calls.map((args) => {
+    const emitted = args[0] as {
+      hook: { id: string };
+      payload: Record<string, unknown>;
+    };
+    return { id: emitted.hook.id, payload: emitted.payload };
+  });
+}
+
+/** The transaction handle the stubbed service hands its `inTransaction` hook. */
+const TX = { execute: async () => {} };
+
+type HookOptions = {
+  inTransaction?: (args: {
+    tx: typeof TX;
+    incident: {
+      id: string;
+      status: "investigating" | "monitoring" | "resolved";
+      severity: "critical";
+      systemIds: string[];
+    };
+  }) => Promise<void>;
+};
+
+/** What the real service does last in a write: run the hook on its tx. */
+const runHook = async (
+  options: HookOptions | undefined,
+  incident: Parameters<NonNullable<HookOptions["inTransaction"]>>[0]["incident"],
+) => options?.inTransaction?.({ tx: TX, incident });
+
+const hookArg = expect.objectContaining({ inTransaction: expect.any(Function) });
 
 /** The trigger ids an `incident` change fires (as Stage-1 routing derives them). */
 const deriveIncidentTriggerEvents = (changed: EntityChanged) =>
@@ -108,6 +143,7 @@ describe("incident automation actions", () => {
         },
         undefined,
         expect.any(String),
+        hookArg,
       );
     });
 
@@ -253,6 +289,7 @@ describe("incident automation actions", () => {
         expect.anything(),
         undefined,
         mutateArg.id,
+        hookArg,
       );
     });
 
@@ -335,15 +372,20 @@ describe("incident automation actions", () => {
         config: { incidentId: "INC-1", message: "Fixed" } as never,
       });
       expect(result.success).toBe(true);
-      expect(service.resolveIncident).toHaveBeenCalledWith("INC-1", "Fixed");
+      expect(service.resolveIncident).toHaveBeenCalledWith(
+        "INC-1",
+        "Fixed",
+        undefined,
+        hookArg,
+      );
     });
 
     // SLO-1 regression: an automation-driven resolve mutates the incident WITHOUT
-    // going through the RPC router, so it must emit `incident.lifecycle.changed`
-    // itself — otherwise an override-bearing incident resolved by an automation
-    // never triggers SLO downtime reconciliation and its incident-sourced event
+    // going through the RPC router, so it must emit the lifecycle hooks itself
+    // - otherwise an override-bearing incident resolved by an automation never
+    // triggers SLO downtime reconciliation and its incident-sourced event
     // leaks open.
-    it("emits incident.lifecycle.changed on an automation resolve (SLO downtime reconcile)", async () => {
+    it("emits core.resource.updated and incident.incident.resolved on an automation resolve (SLO downtime reconcile)", async () => {
       const resolved = {
         id: "INC-1",
         status: "resolved",
@@ -352,7 +394,15 @@ describe("incident automation actions", () => {
       };
       const service = makeServiceStub({
         resolveIncident: mock(
-          async () => resolved,
+          async (
+            _id: string,
+            _message: string | undefined,
+            _userId: string | undefined,
+            options: HookOptions | undefined,
+          ) => {
+            await runHook(options, resolved as never);
+            return resolved;
+          },
         ) as unknown as IncidentService["resolveIncident"],
       });
       const emit = mock(async () => {});
@@ -366,27 +416,51 @@ describe("incident automation actions", () => {
         config: { incidentId: "INC-1", message: "Fixed" } as never,
       });
 
-      expect(emit).toHaveBeenCalledTimes(1);
-      const emitArgs = emit.mock.calls[0] as unknown[] | undefined;
-      const hook = emitArgs?.[0] as { id?: string } | undefined;
-      const payload = emitArgs?.[1] as
-        | { systemIds?: string[]; action?: string }
-        | undefined;
-      expect(hook?.id).toBe("incident.lifecycle.changed");
-      expect(payload?.action).toBe("resolved");
-      expect(payload?.systemIds).toEqual(["sys-1", "sys-2"]);
+      const emitted = emittedHooks(emit);
+      // Recorded through the resolve's own transaction.
+      expect(
+        (emit.mock.calls as unknown[][]).every(
+          (args) => (args[0] as { tx?: unknown }).tx === TX,
+        ),
+      ).toBe(true);
+      expect(emitted.map((h) => h.id)).toEqual([
+        "core.resource.updated",
+        "incident.incident.resolved",
+      ]);
+      expect(emitted[0]!.payload).toEqual({
+        resourceType: incidentResourceTypes.incident,
+        ids: ["INC-1"],
+        changedFields: ["status", "systemIds", "updates"],
+      });
+      expect(incidentHooks.resolved.payload.parse(emitted[1]!.payload)).toEqual({
+        incidentId: "INC-1",
+        systemIds: ["sys-1", "sys-2"],
+        status: "resolved",
+        severity: "critical",
+      });
     });
 
-    it("emits incident.lifecycle.changed on an automation update_status → resolved", async () => {
+    it("emits incident.incident.resolved on an automation update_status to resolved", async () => {
       const update = {
         id: "upd-3",
         incidentId: "INC-1",
         message: "Status changed to resolved",
         createdAt: new Date(),
       };
+      const getIncident = mock()
+        .mockResolvedValueOnce(DEFAULT_INCIDENT)
+        .mockResolvedValue({ ...DEFAULT_INCIDENT, status: "resolved" });
       const service = makeServiceStub({
+        getIncident: getIncident as unknown as IncidentService["getIncident"],
         addUpdate: mock(
-          async () => update,
+          async (
+            _input: unknown,
+            _userId: string | undefined,
+            options: HookOptions | undefined,
+          ) => {
+            await runHook(options, { ...DEFAULT_INCIDENT, status: "resolved" });
+            return update;
+          },
         ) as unknown as IncidentService["addUpdate"],
       });
       const emit = mock(async () => {});
@@ -400,12 +474,180 @@ describe("incident automation actions", () => {
         config: { incidentId: "INC-1", status: "resolved" } as never,
       });
 
-      expect(emit).toHaveBeenCalledTimes(1);
-      const payload = (emit.mock.calls[0] as unknown[] | undefined)?.[1] as
-        | { systemIds?: string[]; action?: string }
-        | undefined;
-      expect(payload?.action).toBe("resolved");
-      expect(payload?.systemIds).toEqual(["sys-1"]);
+      const emitted = emittedHooks(emit);
+      expect(emitted.map((h) => h.id)).toEqual([
+        "core.resource.updated",
+        "incident.incident.resolved",
+      ]);
+      expect(emitted[0]!.payload.changedFields).toEqual(["status", "updates"]);
+      expect(emitted[1]!.payload.systemIds).toEqual(["sys-1"]);
+    });
+
+    it("emits incident.incident.updated (updates, status) on an add_update that moves the status", async () => {
+      const getIncident = mock()
+        .mockResolvedValueOnce(DEFAULT_INCIDENT)
+        .mockResolvedValue({ ...DEFAULT_INCIDENT, status: "monitoring" });
+      const service = makeServiceStub({
+        getIncident: getIncident as unknown as IncidentService["getIncident"],
+        addUpdate: mock(
+          async (
+            _input: unknown,
+            _userId: string | undefined,
+            options: HookOptions | undefined,
+          ) => {
+            await runHook(options, { ...DEFAULT_INCIDENT, status: "monitoring" });
+            return { id: "upd-4" };
+          },
+        ) as unknown as IncidentService["addUpdate"],
+      });
+      const emit = mock(async () => {});
+      const eventBus = { emit } as unknown as Parameters<
+        typeof createIncidentActions
+      >[0]["eventBus"];
+      const addUpdateAction = createIncidentActions({ service, eventBus })[2];
+
+      await addUpdateAction.execute({
+        ...actionContext,
+        config: {
+          incidentId: "INC-1",
+          message: "Watching",
+          statusChange: "monitoring",
+        } as never,
+      });
+
+      const emitted = emittedHooks(emit);
+      expect(emitted.map((h) => h.id)).toEqual([
+        "core.resource.updated",
+        "incident.incident.updated",
+      ]);
+      expect(emitted[1]!.payload.changedFields).toEqual(["status", "updates"]);
+    });
+
+    it("emits core.resource.created and incident.incident.created on a created incident, and nothing when the dedupe reuses one", async () => {
+      const created = {
+        id: "INC-NEW",
+        status: "investigating",
+        severity: "critical",
+        systemIds: ["sys-1"],
+      };
+      const emit = mock(async () => {});
+      const eventBus = { emit } as unknown as Parameters<
+        typeof createIncidentActions
+      >[0]["eventBus"];
+      const config = {
+        title: "DB down",
+        severity: "critical",
+        systemIds: ["sys-1"],
+        suppressNotifications: false,
+      } as never;
+
+      const plain = makeServiceStub({
+        createIncident: mock(
+          async (
+            _input: unknown,
+            _userId: unknown,
+            _id: unknown,
+            options: HookOptions | undefined,
+          ) => {
+            await runHook(options, created as never);
+            return created;
+          },
+        ) as unknown as IncidentService["createIncident"],
+      });
+      await createIncidentActions({ service: plain, eventBus })[0].execute({
+        ...actionContext,
+        config,
+      });
+      expect(emittedHooks(emit).map((h) => h.id)).toEqual([
+        "core.resource.created",
+        "incident.incident.created",
+      ]);
+
+      emit.mockClear();
+      const reuse = makeServiceStub({
+        createIncidentDedupedForSystem: mock(async () => ({
+          incident: created,
+          reused: true,
+        })) as unknown as IncidentService["createIncidentDedupedForSystem"],
+      });
+      await createIncidentActions({ service: reuse, eventBus })[0].execute({
+        ...actionContext,
+        config: { ...(config as object), dedupe_open_for_system: true } as never,
+      });
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it("a dedupe that creates records the event through the create's tx (6th arg), a reuse never runs it", async () => {
+      const created = {
+        id: "INC-NEW",
+        status: "investigating" as const,
+        severity: "critical" as const,
+        systemIds: ["sys-1"],
+      };
+      const emit = mock(async () => {});
+      const eventBus = { emit } as unknown as Parameters<
+        typeof createIncidentActions
+      >[0]["eventBus"];
+      const dedupe = mock(
+        async (
+          _input: unknown,
+          _systemId: unknown,
+          _userId: unknown,
+          _newId: unknown,
+          _onCreate: unknown,
+          options: HookOptions | undefined,
+        ) => {
+          await runHook(options, created);
+          return { incident: created, reused: false };
+        },
+      );
+      const service = makeServiceStub({
+        createIncidentDedupedForSystem:
+          dedupe as unknown as IncidentService["createIncidentDedupedForSystem"],
+      });
+      await createIncidentActions({ service, eventBus })[0].execute({
+        ...actionContext,
+        config: {
+          title: "DB down",
+          severity: "critical",
+          systemIds: ["sys-1"],
+          suppressNotifications: false,
+          dedupe_open_for_system: true,
+        } as never,
+      });
+      expect(emittedHooks(emit).map((h) => h.id)).toEqual([
+        "core.resource.created",
+        "incident.incident.created",
+      ]);
+      expect(
+        (emit.mock.calls as unknown[][]).every(
+          (args) => (args[0] as { tx?: unknown }).tx === TX,
+        ),
+      ).toBe(true);
+    });
+
+    it("emits nothing when the write throws", async () => {
+      const service = makeServiceStub({
+        createIncident: mock(async () => {
+          throw new Error("db exploded");
+        }) as unknown as IncidentService["createIncident"],
+      });
+      const emit = mock(async () => {});
+      const eventBus = { emit } as unknown as Parameters<
+        typeof createIncidentActions
+      >[0]["eventBus"];
+      await expect(
+        createIncidentActions({ service, eventBus })[0].execute({
+          ...actionContext,
+          config: {
+            title: "DB down",
+            severity: "critical",
+            systemIds: ["sys-1"],
+            suppressNotifications: false,
+          } as never,
+        }),
+      ).rejects.toThrow();
+      expect(emit).not.toHaveBeenCalled();
     });
 
     // 6(b) regression: an action-driven resolve must route through the reactive
@@ -500,11 +742,15 @@ describe("incident automation actions", () => {
         } as never,
       });
       expect(result.success).toBe(true);
-      expect(service.addUpdate).toHaveBeenCalledWith({
-        incidentId: "INC-1",
-        message: "Investigating",
-        statusChange: "identified",
-      });
+      expect(service.addUpdate).toHaveBeenCalledWith(
+        {
+          incidentId: "INC-1",
+          message: "Investigating",
+          statusChange: "identified",
+        },
+        undefined,
+        hookArg,
+      );
     });
   });
 
@@ -528,11 +774,15 @@ describe("incident automation actions", () => {
         config: { incidentId: "INC-1", status: "monitoring" } as never,
       });
       expect(result.success).toBe(true);
-      expect(service.addUpdate).toHaveBeenCalledWith({
-        incidentId: "INC-1",
-        message: "Status changed to monitoring",
-        statusChange: "monitoring",
-      });
+      expect(service.addUpdate).toHaveBeenCalledWith(
+        {
+          incidentId: "INC-1",
+          message: "Status changed to monitoring",
+          statusChange: "monitoring",
+        },
+        undefined,
+        hookArg,
+      );
     });
   });
 
@@ -573,7 +823,12 @@ describe("incident automation actions", () => {
         },
       });
       expect(result.success).toBe(true);
-      expect(service.resolveIncident).toHaveBeenCalledWith("INC-9", "recovered");
+      expect(service.resolveIncident).toHaveBeenCalledWith(
+        "INC-9",
+        "recovered",
+        undefined,
+        hookArg,
+      );
     });
 
     it("incident.resolve config incidentId takes priority over the artifact", async () => {
@@ -596,6 +851,8 @@ describe("incident automation actions", () => {
       expect(service.resolveIncident).toHaveBeenCalledWith(
         "INC-CONFIG",
         undefined,
+        undefined,
+        hookArg,
       );
     });
 

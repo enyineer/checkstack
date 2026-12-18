@@ -219,3 +219,18 @@ export interface RpcApi {
 }
 
 export const rpcApiRef = createApiRef<RpcApi>("core.rpc");
+
+/**
+ * Api refs the host owns: no plugin may provide an implementation for one of
+ * them (the registry rejects the plugin). `accessApiRef` is deliberately NOT
+ * here: the host registers a placeholder for it and the platform auth plugin
+ * (first-party) supplies the real one.
+ */
+export const HOST_OWNED_API_REF_IDS: readonly string[] = [
+  loggerApiRef.id,
+  fetchApiRef.id,
+  rpcApiRef.id,
+];
+
+/** Id namespace reserved for the host's own refs; only first-party plugins may use it. */
+export const CORE_API_REF_NAMESPACE = "core.";

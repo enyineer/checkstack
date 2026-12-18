@@ -1,7 +1,8 @@
+import { hostServices } from "@checkstack/backend-api/host";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
-import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
-import { searchProviderExtensionPoint } from "@checkstack/command-backend";
-import { triageScopeExtensionPoint } from "@checkstack/triage-backend";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
+import { triageScopeExtensionPoint } from "@checkstack/triage-backend-api";
 import {
   findabilitySettings,
   findabilitySettingsPage,
@@ -34,7 +35,7 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         logger: coreServices.logger,
         settings: coreServices.settings,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
+        resourceResolverRegistry: hostServices.resourceResolverRegistry,
       },
       init: async ({
         database,
@@ -61,10 +62,11 @@ export default createBackendPlugin({
         });
         // The get / update procedures of the findability settings are served
         // by the platform; a saved change prunes to the new retention at once.
-        env.registerSettings(findabilitySettings, {
+        env.registerSettings({
+          definition: findabilitySettings,
           onChange: ({ value }) => findability.applySettings({ settings: value }),
         });
-        rpc.registerRouter(router, navigationContract);
+        rpc.registerRouter({ router, contract: navigationContract });
 
         // Settings > Platform > Findability (palette, findSettings).
         env.getExtensionPoint(searchProviderExtensionPoint).register({
@@ -101,11 +103,12 @@ export default createBackendPlugin({
         // Remove a deleted user's starred/recent items and preferences.
         // (Findability counters carry no user id, so there is nothing to
         // remove there.)
-        env.onUserDeleted(
-          async ({ userId }) => {
+        env.onUserDeleted({
+          handler: async ({ userId }) => {
             logger.debug(`Cleaning up navigation state for deleted user: ${userId}`);
             await store.deleteUser({ userId });
           },
+        }
         );
       },
     });

@@ -17,7 +17,7 @@ import {
   inflateActionConfigSecrets,
   redactActionConfigSecrets,
 } from "./action-config-secrets";
-import { REDACTED } from "./dry-run";
+import { REDACTED, actionErrorMessage } from "@checkstack/automation-backend-api";
 import { checkProducedArtifact } from "./dispatch/artifact-validation";
 
 export interface RunStepTestArgs {
@@ -248,7 +248,10 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
       dryRun: mode === "dryRun" ? maskDeep(result.dryRun) : undefined,
       error: result.success
         ? undefined
-        : maskText(result.error ?? "The action returned success=false."),
+        : maskText(
+            actionErrorMessage({ error: result.error }) ??
+              "The action returned success=false.",
+          ),
       message:
         mode === "dryRun"
           ? maskText(result.dryRun?.summary ?? "Dry run: nothing was changed.")

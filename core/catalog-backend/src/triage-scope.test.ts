@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
-import { createGuestPrincipal } from "@checkstack/triage-backend";
+import { createGuestPrincipal } from "@checkstack/triage-backend-api";
 import {
   createTeamsTriageScope,
   createTriageSystemDirectory,
@@ -33,12 +33,13 @@ describe("teams triage scope", () => {
   test("resolves the systems the principal's teams own or edit", async () => {
     const client = authClient();
     const scope = createTeamsTriageScope({ authClient: client });
-    expect(scope.scope).toBe("teams");
+    expect(scope.scope).toBe("catalog.teams");
+    expect(scope.aliases).toEqual(["teams"]);
     expect(
       await scope.resolveSystemIds({
         principal: { type: "user", id: "u", teamIds: ["t1"] },
       }),
-    ).toEqual(["s1", "s2"]);
+    ).toEqual({ kind: "systems", systemIds: ["s1", "s2"] });
     expect(client.listObjectsForTeams).toHaveBeenCalledWith({
       objectType: SYSTEM_OBJECT_TYPE,
       teamIds: ["t1"],
@@ -54,7 +55,9 @@ describe("teams triage scope", () => {
       { type: "user", id: "u" },
       { type: "service", pluginId: "x" },
     ] as AuthUser[]) {
-      expect(await scope.resolveSystemIds({ principal })).toBeNull();
+      expect(await scope.resolveSystemIds({ principal })).toEqual({
+        kind: "unavailable",
+      });
     }
     expect(client.listObjectsForTeams).not.toHaveBeenCalled();
   });

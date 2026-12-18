@@ -3,7 +3,7 @@ import { z } from "zod";
 import { toJsonSchema } from "@checkstack/backend-api";
 import {
   HealthCheckStrategyDtoSchema,
-  StrategyCategorySchema,
+  describeStrategyCategory,
 } from "@checkstack/healthcheck-common";
 import {
   DEFAULT_TRACE_STREAM_CONFIG,
@@ -47,8 +47,8 @@ describe("TraceStreamHealthStrategy DTO conformance", () => {
     storage: fakeStorage(null),
   });
 
-  it("declares a category that is a valid StrategyCategory enum value", () => {
-    expect(() => StrategyCategorySchema.parse(strategy.category)).not.toThrow();
+  it("declares a well-known category, so it groups under the platform label", () => {
+    expect(describeStrategyCategory({ category: strategy.category }).label).toBe("Observability");
   });
 
   it("assembles into a valid HealthCheckStrategyDto (getStrategies shape)", () => {
@@ -57,7 +57,9 @@ describe("TraceStreamHealthStrategy DTO conformance", () => {
       displayName: strategy.label,
       description: strategy.description,
       category: strategy.category,
-      setupInstructions: strategy.setupInstructions,
+      categoryLabel: describeStrategyCategory({ category: strategy.category }).label,
+      categoryOrder: describeStrategyCategory({ category: strategy.category }).sortOrder,
+      setupInstructions: strategy.setupInstructions === undefined ? undefined : String(strategy.setupInstructions),
       configSchema: z.toJSONSchema(strategy.config.schema) as Record<
         string,
         unknown
@@ -88,7 +90,7 @@ describe("TraceStreamHealthStrategy.createClient (config-error signal)", () => {
       storage: fakeStorage(null),
     });
     await expect(
-      strategy.createClient({ streamId: "gone" }),
+      strategy.createClient({ config: { streamId: "gone" } }),
     ).rejects.toThrow("Trace stream not found: gone");
   });
 
@@ -96,7 +98,7 @@ describe("TraceStreamHealthStrategy.createClient (config-error signal)", () => {
     const strategy = new TraceStreamHealthStrategy({
       storage: fakeStorage(sampleStream),
     });
-    const connected = await strategy.createClient({ streamId: "stream-1" });
+    const connected = await strategy.createClient({ config: { streamId: "stream-1" } });
     expect(connected.client.streamId).toBe("stream-1");
     expect(connected.client.reader.streamCreatedAt).toEqual(STREAM_CREATED);
     connected.close();

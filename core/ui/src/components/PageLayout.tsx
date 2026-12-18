@@ -10,6 +10,10 @@ import {
 import type { BreadcrumbItem } from "./Breadcrumb";
 import { cn } from "../utils";
 import { SHELL_FILL_HEIGHT_ATTR } from "../shell-scroll";
+import {
+  CreateActionOwnerContext,
+  useCreateActionScope,
+} from "./createActionOwner";
 
 interface PageLayoutProps {
   title: string;
@@ -17,6 +21,14 @@ interface PageLayoutProps {
   /** Rendered before the title (see `PageHeader`'s `leading`). */
   leading?: React.ReactNode;
   actions?: React.ReactNode;
+  /**
+   * The page's "Create X" header action. It sits after `actions` and is
+   * hidden while an {@link EmptyState} with `ownsCreateAction` (the list's
+   * "No X yet" state, which carries the same call to action) is on the page,
+   * and returns the moment the list has a row. Put EVERY create action of a
+   * list page here, never in `actions`, so the two can never both show.
+   */
+  createAction?: React.ReactNode;
   /** The page object's status (see `PageHeader`'s `status`). */
   status?: StatusKind;
   /** Muted facts line under the title (see `PageHeader`'s `meta`). */
@@ -64,6 +76,7 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
   subtitle,
   leading,
   actions,
+  createAction,
   status,
   meta,
   loading,
@@ -80,6 +93,22 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
   const isLoading =
     loading === true || (loading === undefined && allowed === false);
 
+  const createScope = useCreateActionScope();
+  const showCreateAction = createAction !== undefined && createScope.visible;
+  const headerActions =
+    actions !== undefined && actions !== null && actions !== false
+      ? showCreateAction
+        ? (
+            <>
+              {actions}
+              {createAction}
+            </>
+          )
+        : actions
+      : showCreateAction
+        ? createAction
+        : undefined;
+
   // One header for every state, so loading / denied / loaded pages can never
   // render it differently.
   const header = (
@@ -87,7 +116,7 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
       title={title}
       subtitle={subtitle}
       leading={leading}
-      actions={actions}
+      actions={headerActions}
       status={status}
       meta={meta}
       breadcrumbs={breadcrumbs}
@@ -137,7 +166,9 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
             fillHeight ? "flex min-h-0 flex-1 flex-col" : "space-y-6",
           )}
         >
-          {children}
+          <CreateActionOwnerContext.Provider value={createScope.value}>
+            {children}
+          </CreateActionOwnerContext.Provider>
         </div>
       </PageContent>
     </Page>

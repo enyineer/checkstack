@@ -9,14 +9,13 @@ import {
   signalToDraft,
   type TriageChangeNotifier,
   type TriageIssueSource,
-} from "@checkstack/triage-backend";
+} from "@checkstack/triage-backend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import type { HealthCheckStatus } from "@checkstack/healthcheck-common";
 import {
   dependencyAccess,
   deriveDependencySignals,
-  DEPENDENCY_SIGNAL_SOURCE_ID,
   type DependencyWarning,
 } from "@checkstack/dependency-common";
 import type { DependencyService } from "./services/dependency-service";
@@ -28,8 +27,11 @@ import type {
 /**
  * The triage issue kind this plugin reports.
  */
+/** The qualified id of this plugin's triage issue source. */
+export const DEPENDENCY_TRIAGE_SOURCE_ID = "dependency.issues";
+
 export const DEPENDENCY_TRIAGE_KIND = defineTriageIssueKind({
-  id: "dependency",
+  id: "dependency.dependency",
   label: "Dependency",
   reason: "Dependency problem",
 });
@@ -212,9 +214,9 @@ export function createDependencyTriageSource({
   }
 
   return {
-    sourceId: DEPENDENCY_SIGNAL_SOURCE_ID,
+    sourceId: DEPENDENCY_TRIAGE_SOURCE_ID,
     title: "Dependency problems",
-    kind: DEPENDENCY_TRIAGE_KIND,
+    kinds: [DEPENDENCY_TRIAGE_KIND],
     accessRule: dependencyAccess.dependency.read,
     readAll: async () =>
       deriveDependencyTriageDrafts({ warnings: await evaluateGlobalWarnings() }),

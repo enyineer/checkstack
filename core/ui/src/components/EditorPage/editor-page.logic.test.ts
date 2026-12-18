@@ -8,6 +8,7 @@ import {
   issueCountsBySection,
   sectionOfAnchor,
   shortenAtWord,
+  shouldShowSectionIndex,
 } from "./editor-page.logic";
 
 const sections = [
@@ -106,5 +107,15 @@ describe("shortenAtWord / anchorScrollBlock", () => {
   it("aligns tall elements to the top and centres fields", () => {
     expect(anchorScrollBlock({ elementHeight: 600, viewportHeight: 800 })).toBe("start");
     expect(anchorScrollBlock({ elementHeight: 40, viewportHeight: 800 })).toBe("center");
+  });
+});
+
+describe("shouldShowSectionIndex", () => {
+  it("hides the index below three sections and shows it from three", () => {
+    expect(shouldShowSectionIndex({ sectionCount: 0 })).toBe(false);
+    expect(shouldShowSectionIndex({ sectionCount: 1 })).toBe(false);
+    expect(shouldShowSectionIndex({ sectionCount: 2 })).toBe(false);
+    expect(shouldShowSectionIndex({ sectionCount: 3 })).toBe(true);
+    expect(shouldShowSectionIndex({ sectionCount: 8 })).toBe(true);
   });
 });

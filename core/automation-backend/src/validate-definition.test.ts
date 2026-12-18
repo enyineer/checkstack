@@ -6,7 +6,7 @@
  * trigger/action ids, and — the gap this module closes — invalid
  * provider-action config values + unknown config keys.
  */
-import { defineArtifactType } from "./action-types";
+import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
@@ -20,7 +20,7 @@ import {
   collectDefinitionIssues,
   type IntegrationConnectionLookup,
 } from "./validate-definition";
-import { defineAction, defineTrigger } from "./action-types";
+import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
 
 const meta = definePluginMetadata({ pluginId: "test" });
 

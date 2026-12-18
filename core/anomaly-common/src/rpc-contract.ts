@@ -161,6 +161,7 @@ export const anomalyContract = {
   getAnomalies: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       name: "anomaly.list",
       description:
         "List detected anomalies (statistical spikes and drift). All filters are optional: call with no arguments to list every anomaly, or narrow by systemId (a system id from {{tool:catalog.listSystems}}, never a system name), state (suspicious, anomaly or recovered), kind (spike or drift) and suppression (active, suppressed or all). Each result includes the anomaly id and its systemId. There is no per-anomaly explain call, so read the returned rows directly.",
@@ -202,6 +203,7 @@ export const anomalyContract = {
   listAnomaliesPage: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Page through detected anomalies (spikes and drift), newest first, with filters for systems, environment, states, kind, suppression and a start-time window. Pass the returned nextCursor to get the next page. System ids come from {{tool:catalog.listSystems}}; for a quick unpaged look use {{tool:anomaly.list}}.",
     },
@@ -221,6 +223,7 @@ export const anomalyContract = {
   getAnomalyCounts: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Count open anomalies: confirmed and active, suspicious, and suppressed. Optionally only for some systems (ids from {{tool:catalog.listSystems}}). Use it to answer how many anomalies are open without listing them.",
     },
@@ -244,6 +247,7 @@ export const anomalyContract = {
   listAnomalyRules: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List which health checks have anomaly detection settings, with a short settings summary, the systems that override them (exceptions) and how many anomalies are open per check, keyed by health check configuration id. Read a check's full settings with {{tool:anomaly.getAnomalyConfig}} and change them with {{tool:anomaly.updateAnomalyConfig}}.",
     },
@@ -264,6 +268,7 @@ export const anomalyContract = {
   getAnomalyBaselines: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the learned statistical baselines (mean, standard deviation, trend) for one health check configuration on one system. The system id comes from {{tool:catalog.listSystems}} and the configuration id from {{tool:healthcheck.getConfigurations}}.",
     },
@@ -293,6 +298,7 @@ export const anomalyContract = {
   getAnomalyConfig: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the anomaly detection settings of a health check configuration. Find the configuration id with {{tool:healthcheck.getConfigurations}}.",
     },
@@ -334,6 +340,7 @@ export const anomalyContract = {
   getAnomalyAssignmentConfig: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "Get the per-system anomaly settings override for one health check on one system, or null when the system uses the defaults. System ids come from {{tool:catalog.listSystems}}.",
     },
@@ -382,6 +389,7 @@ export const anomalyContract = {
   listAnomalyNotificationMutes: proc({
     ai: {
       effect: "read",
+      callAssistant: true,
       description:
         "List the anomaly notification mutes of the calling user, optionally for one system.",
     },

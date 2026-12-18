@@ -4,7 +4,7 @@ import {
   formatMetricUnitValue,
   type SeriesPoint,
 } from "@checkstack/ui";
-import type { HealthCheckDiagramSlotContext } from "../slots";
+import type { HealthCheckDiagramSlotContext } from "@checkstack/healthcheck-common";
 
 import type { AnomalyBaselineDto } from "@checkstack/anomaly-common";
 import {

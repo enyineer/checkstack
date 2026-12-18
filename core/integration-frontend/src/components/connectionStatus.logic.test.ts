@@ -11,14 +11,14 @@ describe("presentConnectionStatus", () => {
 
   it("maps a successful test to the up 'Connected' state", () => {
     expect(
-      presentConnectionStatus({ testResult: { success: true } }),
+      presentConnectionStatus({ testResult: { ok: true, message: "Connected" } }),
     ).toEqual({ label: "Connected", status: "up" });
   });
 
   it("maps a failed test to the down 'Failed' state", () => {
     expect(
       presentConnectionStatus({
-        testResult: { success: false, message: "nope" },
+        testResult: { ok: false, message: "nope" },
       }),
     ).toEqual({ label: "Failed", status: "down" });
   });

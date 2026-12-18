@@ -23,18 +23,45 @@ export const TARGET_IDS_MAX = 200;
 /** Longest id a target may reference. */
 const TARGET_ID_MAX_LENGTH = 200;
 
-/** The dimensions a target selects systems by. */
+/**
+ * The four dimensions the catalog contributes under their historical short ids.
+ * They are persisted in every stored target, so they stay as written; every
+ * other dimension is a plugin-contributed registry entry whose id is qualified
+ * (`<pluginId>.<id>`) and whose ids live under `extra` in a target.
+ */
+export const BUILTIN_TARGET_DIMENSIONS = [
+  "systems",
+  "groups",
+  "environments",
+  "teams",
+] as const;
+
+export type BuiltinTargetDimension = (typeof BUILTIN_TARGET_DIMENSIONS)[number];
+
+/**
+ * The id of a target dimension: one of {@link BUILTIN_TARGET_DIMENSIONS}, or a
+ * qualified id a plugin registered with `automationTargetProviderExtensionPoint`.
+ */
 export const TargetDimensionSchema = z
-  .enum(["systems", "groups", "environments", "teams"])
+  .string()
+  .min(1)
+  .max(100)
   .describe(
-    "How a target selects systems: by system, by group membership, by environment, or by owning team.",
+    "How a target selects systems: by system, group, environment or owning team, or by a dimension a plugin contributes (qualified id).",
   );
 
-export type TargetDimension = z.infer<typeof TargetDimensionSchema>;
+export type TargetDimension = string;
 
-/** Every target dimension, in display order. */
-export const TARGET_DIMENSIONS: ReadonlyArray<TargetDimension> =
-  TargetDimensionSchema.options;
+/** Every built-in target dimension, in display order. */
+export const TARGET_DIMENSIONS: ReadonlyArray<BuiltinTargetDimension> =
+  BUILTIN_TARGET_DIMENSIONS;
+
+/** True for one of the four built-in dimension ids. */
+export function isBuiltinTargetDimension(
+  dimension: string,
+): dimension is BuiltinTargetDimension {
+  return (BUILTIN_TARGET_DIMENSIONS as readonly string[]).includes(dimension);
+}
 
 const TargetIdListSchema = z
   .array(z.string().min(1).max(TARGET_ID_MAX_LENGTH))
@@ -54,23 +81,57 @@ export const TargetSelectionSchema = z.object({
   teams: TargetIdListSchema.optional().describe(
     "Team ids; the systems a team owns or edits (directly or through a group) are included.",
   ),
+  extra: z
+    .record(TargetDimensionSchema, TargetIdListSchema)
+    .optional()
+    .describe(
+      "Ids of plugin-contributed dimensions, keyed by the dimension's qualified id (for example oncall.schedules). Every extra dimension is a union, like systems and groups.",
+    ),
 });
 
 export type TargetSelection = z.infer<typeof TargetSelectionSchema>;
 
+/** The ids a selection lists for one dimension (built-in or `extra`). */
+export function selectionIds({
+  selection,
+  dimension,
+}: {
+  selection: TargetSelection | undefined;
+  dimension: TargetDimension;
+}): string[] {
+  if (!selection) return [];
+  return (
+    (isBuiltinTargetDimension(dimension)
+      ? selection[dimension]
+      : selection.extra?.[dimension]) ?? []
+  );
+}
+
+/** The dimensions a selection lists at least one id for, built-ins first. */
+export function selectionDimensions(
+  selection: TargetSelection | undefined,
+): TargetDimension[] {
+  if (!selection) return [];
+  return [
+    ...TARGET_DIMENSIONS.filter(
+      (dimension) => (selection[dimension]?.length ?? 0) > 0,
+    ),
+    ...Object.entries(selection.extra ?? {})
+      .filter(([, ids]) => ids.length > 0)
+      .map(([dimension]) => dimension),
+  ];
+}
+
 /** True when a selection lists at least one id in any dimension. */
 export function hasAnyTargetId(selection: TargetSelection | undefined): boolean {
-  if (!selection) return false;
-  return TARGET_DIMENSIONS.some(
-    (dimension) => (selection[dimension]?.length ?? 0) > 0,
-  );
+  return selectionDimensions(selection).length > 0;
 }
 
 /** The editor's name for a `{ subject: true }` target. */
 export const SUBJECT_TARGET_LABEL = "This run's system";
 
 /** Include dimensions a `{ subject: true }` target may NOT list (environments stay a scope). */
-export const SUBJECT_EXCLUSIVE_DIMENSIONS: ReadonlyArray<TargetDimension> = [
+export const SUBJECT_EXCLUSIVE_DIMENSIONS: ReadonlyArray<BuiltinTargetDimension> = [
   "systems",
   "groups",
   "teams",
@@ -108,9 +169,12 @@ export const TargetSchema = TargetSelectionSchema.extend({
   .refine(
     (target) =>
       target.subject !== true ||
-      SUBJECT_EXCLUSIVE_DIMENSIONS.every(
+      (SUBJECT_EXCLUSIVE_DIMENSIONS.every(
         (dimension) => (target[dimension]?.length ?? 0) === 0,
-      ),
+      ) &&
+        selectionDimensions(target).every((dimension) =>
+          dimension === "environments" ? true : false,
+        )),
     { message: SUBJECT_TARGET_MIXED_MESSAGE, path: ["subject"] },
   );
 

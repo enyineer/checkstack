@@ -26,10 +26,13 @@ export function createSettingsService({
     return { ...def.default, ...stored } as z.infer<T>;
   };
 
-  const set = async <T extends z.ZodObject>(
-    def: SettingsStoreDefinition<T>,
-    value: z.infer<T>,
-  ): Promise<void> => {
+  const set = async <T extends z.ZodObject>({
+    def,
+    value,
+  }: {
+    def: SettingsStoreDefinition<T>;
+    value: z.infer<T>;
+  }): Promise<void> => {
     const validated = def.config.validate(value);
     await config.set({ id: def.id, config: def.config, data: validated });
   };
@@ -57,7 +60,7 @@ export function createSettingsService({
       const next = { ...current, ...patch } as z.infer<
         typeof def.schema
       >;
-      await set(def, next);
+      await set({ def, value: next });
       return next;
     },
     async reset(def) {

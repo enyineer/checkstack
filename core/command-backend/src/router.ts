@@ -10,7 +10,12 @@ import {
   filterByAccessRules,
   type SearchResult,
 } from "@checkstack/command-common";
-import { getSearchProviders } from "./registry";
+import type { CommandRegistry } from "./registry";
+import {
+  createFilterAccessibleIds,
+  type SearchContext,
+  type SearchPrincipal,
+} from "@checkstack/command-backend-api";
 import {
   collectGateResourceTypes,
   findVisibleSettings,
@@ -23,7 +28,6 @@ import type {
   ResolvedSettingsPage,
   GatePrincipal,
 } from "@checkstack/common";
-import { createFilterAccessibleIds } from "./search-access";
 
 /**
  * Creates the command router using contract-based implementation.
@@ -221,11 +225,59 @@ async function probeTeamManager({
   }
 }
 
+/** Per-provider budget before its `signal` aborts. */
+const PROVIDER_TIMEOUT_MS = 5000;
+/** Results the palette shows per provider. */
+const PROVIDER_RESULT_LIMIT = 50;
+/** English-only in 1.0. */
+const DEFAULT_LOCALE = "en";
+
+function searchPrincipalOf({ context }: { context: RpcContext }): SearchPrincipal {
+  const user = context.user;
+  if (!user) return { kind: "anonymous" };
+  return { kind: user.type, id: "id" in user ? user.id : user.type };
+}
+
+/** Run one provider; a failure or timeout yields no results, never a failed palette. */
+async function runProvider({
+  provider,
+  query,
+  base,
+  logger,
+  onlyCommands,
+}: {
+  provider: ReturnType<CommandRegistry["list"]>[number];
+  query: string;
+  base: Omit<SearchContext, "signal">;
+  logger: Logger;
+  onlyCommands?: boolean;
+}): Promise<SearchResult[]> {
+  try {
+    const results = await provider.search({
+      query,
+      context: { ...base, signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS) },
+    });
+    const filtered = onlyCommands
+      ? results.filter((r) => r.type === "command")
+      : results;
+    return filtered
+      .toSorted((a, b) => (b.score ?? 0) - (a.score ?? 0))
+      .slice(0, onlyCommands ? undefined : PROVIDER_RESULT_LIMIT);
+  } catch (error) {
+    logger.error(
+      `Search provider ${provider.id} failed: ${extractErrorMessage(error)}`,
+    );
+    return [];
+  }
+}
+
 export const createCommandRouter = ({
   logger,
+  registry,
   isTeamManager,
 }: {
   logger: Logger;
+  registry: CommandRegistry;
   isTeamManager: IsTeamManager;
 }) => {
   /**
@@ -234,33 +286,27 @@ export const createCommandRouter = ({
    * and returned in priority order.
    */
   const search = os.search.handler(async ({ input, context }) => {
-    const providers = getSearchProviders();
+    const providers = registry.list();
     const query = input.query.toLowerCase().trim();
 
     // Get user access rules for filtering (the Anonymous role's for guests)
     const userAccessRules = await resolveCallerRules(context);
-    const filterAccessibleIds = createFilterAccessibleIds({
-      user: context.user,
-      auth: context.auth,
-    });
+    const base = {
+      principal: searchPrincipalOf({ context }),
+      locale: DEFAULT_LOCALE,
+      limit: PROVIDER_RESULT_LIMIT,
+      userAccessRules,
+      filterAccessibleIds: createFilterAccessibleIds({
+        user: context.user,
+        auth: context.auth,
+      }),
+    };
 
     // Execute all provider searches in parallel
     const providerResults = await Promise.all(
-      providers.map(async (provider) => {
-        try {
-          const results = await provider.search(query, {
-            userAccessRules,
-            filterAccessibleIds,
-          });
-          return results;
-        } catch (error) {
-          // Log but don't fail - one failing provider shouldn't break search
-          logger.error(
-            `Search provider ${provider.id} failed: ${extractErrorMessage(error)}`,
-          );
-          return [];
-        }
-      })
+      providers.map((provider) =>
+        runProvider({ provider, query, base, logger }),
+      ),
     );
 
     // Settings pages/sections/fields the caller can open (gate-filtered here,
@@ -305,33 +351,24 @@ export const createCommandRouter = ({
    * Returns commands filtered by user access rules.
    */
   const getCommands = os.getCommands.handler(async ({ context }) => {
-    const providers = getSearchProviders();
+    const providers = registry.list();
     const userAccessRules = await resolveCallerRules(context);
-    const filterAccessibleIds = createFilterAccessibleIds({
-      user: context.user,
-      auth: context.auth,
-    });
+    const base = {
+      principal: searchPrincipalOf({ context }),
+      locale: DEFAULT_LOCALE,
+      limit: PROVIDER_RESULT_LIMIT,
+      userAccessRules,
+      filterAccessibleIds: createFilterAccessibleIds({
+        user: context.user,
+        auth: context.auth,
+      }),
+    };
 
-    // Get all results with empty query (commands return all when query is empty)
+    // Empty query = return all items; only commands feed this endpoint.
     const providerResults = await Promise.all(
-      providers.map(async (provider) => {
-        try {
-          // Empty query = return all items
-          const results = await provider.search("", {
-            userAccessRules,
-            filterAccessibleIds,
-          });
-          // Filter to only commands for this endpoint
-          return results.filter(
-            (r): r is SearchResult & { type: "command" } => r.type === "command"
-          );
-        } catch (error) {
-          logger.error(
-            `Search provider ${provider.id} failed: ${extractErrorMessage(error)}`,
-          );
-          return [];
-        }
-      })
+      providers.map((provider) =>
+        runProvider({ provider, query: "", base, logger, onlyCommands: true }),
+      ),
     );
 
     const allCommands = providerResults.flat();

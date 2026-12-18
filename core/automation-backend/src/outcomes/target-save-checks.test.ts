@@ -6,7 +6,7 @@ import { entityKind } from "@checkstack/common";
 
 import { lookupOf, sampleCatalog, fakeReader } from "./fake-target-providers";
 import { createOutcomeRegistry } from "./outcome-registry";
-import type { AutomationTargetProvider, TargetReader } from "./outcome-types";
+import type { AutomationTargetProvider, TargetReader } from "@checkstack/automation-backend-api";
 import { createCallerTargetReader } from "./target-reader";
 import {
   collectTargetReadabilityIssues,
@@ -63,7 +63,7 @@ const providers = lookupOf(Object.values(catalog).map((p) => principalAware(p)))
 const readerFor = createCallerTargetReader({
   rpcClient: clientFor("service"),
   rpcClientAs: async () => clientFor("app-global"),
-  rpcClientAsUser: async (userId) => clientFor(userId as Principal),
+  rpcClientAsUser: async ({ userId }) => clientFor(userId as Principal),
 });
 
 const user = (id: Principal): AuthUser =>

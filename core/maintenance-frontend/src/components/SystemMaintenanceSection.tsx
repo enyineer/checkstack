@@ -20,7 +20,7 @@ import {
   ListEmptyState,
   LoadingSpinner,
   QueryBoundary,
-  Card,
+  ClickableCard,
   DataTable,
   type DataTableColumn,
 } from "@checkstack/ui";
@@ -186,9 +186,10 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
           />
         }
         renderMobileCard={(maintenance) => (
-          <Card
-            className="relative cursor-pointer overflow-hidden p-3"
-            onClick={() => openMaintenance(maintenance)}
+          <ClickableCard
+            label={`Open ${maintenance.title}`}
+            className="relative overflow-hidden rounded-lg border border-border bg-card p-3 text-card-foreground"
+            onActivate={() => openMaintenance(maintenance)}
           >
             <div className="flex items-start justify-between gap-2">
               <p className="min-w-0 truncate font-medium text-foreground">
@@ -221,7 +222,7 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
                 </span>
               </div>
             </div>
-          </Card>
+          </ClickableCard>
         )}
       />
         )}

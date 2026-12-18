@@ -66,8 +66,8 @@ const RecordGroup: React.FC<{
     </header>
     <ul className="divide-y divide-border">
       {group.records.map((record) => (
-        <li key={record.id} className="px-4 py-2">
-          <details>
+        <li key={record.id} className="flex items-start gap-3 px-4 py-2">
+          <details className="min-w-0 flex-1">
             <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <span className="font-medium text-foreground">{record.typeLabel}</span>
               <time
@@ -77,12 +77,6 @@ const RecordGroup: React.FC<{
               >
                 {formatDistanceToNow(record.createdAt, { addSuffix: true })}
               </time>
-              <Link
-                to={record.runHref}
-                className="ml-auto text-xs text-link hover:underline"
-              >
-                Open run
-              </Link>
             </summary>
             <div className="mt-2">
               <ArtifactDataView
@@ -91,6 +85,14 @@ const RecordGroup: React.FC<{
               />
             </div>
           </details>
+          {/* A link must not live inside <summary> (an interactive element in
+              the disclosure's own control); it sits beside the details. */}
+          <Link
+            to={record.runHref}
+            className="shrink-0 text-xs leading-5 text-link hover:underline"
+          >
+            Open run
+          </Link>
         </li>
       ))}
     </ul>

@@ -1,7 +1,6 @@
+import { createWebhookFetch, postJson, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { describe, it, expect, mock, setDefaultTimeout } from "bun:test";
 import { DEFAULT_EGRESS_DENY_CIDRS, type Logger } from "@checkstack/backend-api";
-import { createWebhookFetch, validateWebhookUrl } from "./egress";
-import { postJson } from "./post-json";
 
 // These spin real local HTTP servers per test; see post-json.test.ts.
 setDefaultTimeout(30_000);

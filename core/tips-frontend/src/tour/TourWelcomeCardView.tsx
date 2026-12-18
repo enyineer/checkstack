@@ -18,8 +18,13 @@ export function TourWelcomeCardView({
   onShow,
   onFullTour,
   onNotNow,
+  collapsed,
+  onCollapsedChange,
 }: {
   chapters: readonly ChapterCardData[];
+  /** Fold the card to its header (Home's red state). Needs `onCollapsedChange`. */
+  collapsed?: boolean;
+  onCollapsedChange?: (collapsed: boolean) => void;
   onShow: (props: { chapterId: string }) => void;
   onFullTour: () => void;
   onNotNow: () => void;
@@ -28,6 +33,10 @@ export function TourWelcomeCardView({
     <SectionCard
       title="Welcome to Checkstack"
       icon={<Compass />}
+      collapsible={onCollapsedChange !== undefined}
+      collapsed={collapsed}
+      onCollapsedChange={onCollapsedChange}
+      summary={`${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"} to try`}
       footer={
         <>
           <SectionCardAction onClick={onNotNow}>Not now</SectionCardAction>

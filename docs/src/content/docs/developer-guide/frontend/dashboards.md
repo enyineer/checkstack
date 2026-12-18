@@ -104,6 +104,7 @@ export const fooDataSourceSpec = defineDashboardDataSourceSpec<FooQuery>({
   description: "Queue depth and message age",
   produces: ["timeseries"],
   querySchema: FooQuerySchema,
+  queryVersion: 1, // bump with a migration step when FooQuerySchema changes shape
   requiredFields: ["queueId"],
   ai: {
     useFor: "Backlog of a message queue over time.",
@@ -116,6 +117,27 @@ export const fooDataSourceSpec = defineDashboardDataSourceSpec<FooQuery>({
 
 `ai.exampleQuery` is typed as `FooQuery`, so an example naming a field the query does not have does not compile.
 
+### Stored queries are versioned
+
+A panel stores the query document your data source defined, so changing `querySchema` can break saved dashboards. Every stored query carries the version it was written at in a reserved `$v` key (an unstamped document, written before versioning, is version 1), and every write stamps the spec's current `queryVersion`. To change the shape, bump `queryVersion` and add a synchronous step to `queryMigrations`:
+
+```ts
+import { migrationChain } from "@checkstack/common";
+
+export const fooDataSourceSpec = defineDashboardDataSourceSpec<FooQuery>({
+  // ...
+  queryVersion: 2,
+  queryMigrations: migrationChain<Record<string, unknown>>().step({
+    fromVersion: 1,
+    toVersion: 2,
+    description: "Rename metric to measure",
+    migrate: ({ metric, ...rest }) => ({ ...rest, measure: metric }),
+  }),
+});
+```
+
+The browser, the wall-screen reader and AI draft validation all migrate a stored query forward before `querySchema` parses it. A document newer than the spec (after a rollback) is parsed as is. Visualization options work the same way with `optionsVersion` / `optionsMigrations` on `defineVisualizationSpec`. `defineDashboardDataSourceSpec` fails at module load when `queryVersion` is above 1 and the chain does not reach it.
+
 Put the result of `defineDashboardDataSource` in your frontend plugin's `extensions`:
 
 ```ts
@@ -124,6 +146,7 @@ import { fooDataSourceSpec, type FooQuery } from "@checkstack/foo-common";
 
 // Pass `FooQuery` explicitly: a schema with .default()s does not infer it.
 export const fooDataSource = defineDashboardDataSource<FooQuery>({
+  scope: extensionScope(pluginMetadata), // mints "<pluginId>.<id>.dataSource"
   spec: fooDataSourceSpec,
   icon: ListOrdered,
   defaultQuery: () => ({ queueId: "", metric: "depth" }),
@@ -179,7 +202,7 @@ import { defineDashboardVisualization } from "@checkstack/dashboards-common";
 import { Network } from "lucide-react";
 
 export const topologyVisualization = defineDashboardVisualization({
-  pluginMetadata,
+  scope: extensionScope(pluginMetadata),
   id: "topology", // panel type "foo.topology"
   label: "Topology",
   description: "Queues and consumers as a graph",
@@ -243,18 +266,25 @@ import { fooSnapshotReader } from "./dashboard-snapshot-readers";
 init: async () => {
   const blocks = env.getExtensionPoint(dashboardBlockExtensionPoint);
   // A data source and its wall-screen snapshot reader register in ONE call.
-  blocks.register({ ...fooDataSourceSpec, snapshot: fooSnapshotReader });
+  blocks.register({ kind: "dataSource", ...fooDataSourceSpec, snapshot: fooSnapshotReader });
   // A widget registers the same way (the snapshot reader is optional).
+  // `defineDashboardWidgetSpec` qualifies the id: "foo.dashboard.queues".
   blocks.register({
-    widgetId: "foo.dashboard.queues",
-    title: "Queues",
-    description: "Backlog of every queue",
-    defaultSize: { w: 24, h: 6 },
+    kind: "widget",
+    ...defineDashboardWidgetSpec({
+      pluginMetadata,
+      id: "dashboard.queues",
+      title: "Queues",
+      description: "Backlog of every queue",
+      defaultSize: { w: 24, h: 6 },
+    }),
   });
 }
 ```
 
 The snapshot reader is typed with the data source's query (`DashboardSnapshotReader<FooQuery>`), so it must accept the spec's query type. The registry parses each stored panel query with `querySchema` (defaults applied) before calling the reader, so the reader never sees an unparsed query.
+
+`kind` names what the block is; the host never guesses it from a property. Block ids are checked against the PLUGIN THAT REGISTERS them: `foo` cannot register `healthcheck.status` even though the spec helper only takes the metadata you pass. A plugin that keeps ids from before it owned the namespace declares them with `aliasNamespaces: ["old"]` on the block.
 
 Registration rejects a spec whose example query does not parse or leaves a required field empty, or that recommends an unknown visualization. Test your spec with `checkDataSourceSpec({ spec })` from `@checkstack/dashboards-common`. Write `howToFill` with `{{tool:...}}` placeholders; they are rendered to the tool names clients call.
 
@@ -308,3 +338,19 @@ createDashboard: proc({
 ## Export format
 
 `toDashboardExport` produces a portable document (`schemaVersion: 1`, title, description, tags, panels, settings) with no system or owner ids. `DashboardExportSchema` validates it on import.
+
+## Starter templates
+
+The dashboards plugin owns the starter templates ("Blank", "Service overview") but names no data source. Plugins contribute the panels of a template through `DashboardTemplatePanelsSlot`; a panel whose data source is not installed is dropped when a dashboard is created.
+
+```ts
+import { DashboardTemplatePanelsSlot } from "@checkstack/dashboards-common";
+
+// in the frontend plugin's `extensions`
+ext.metadata(DashboardTemplatePanelsSlot, {
+  id: "dashboard.template.overview",
+  metadata: { templateId: "overview", panels: [statusPanel, latencyPanel] },
+});
+```
+
+The AI building-blocks tool builds its example panel from the first registered time series data source's own `ai.exampleQuery`, so it names no plugin either.

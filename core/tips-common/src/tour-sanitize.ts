@@ -1,5 +1,6 @@
 import type { ProcedureWithMeta } from "@checkstack/common";
 import {
+  brandTourContribution,
   gatesOf,
   type TourChapterDef,
   type TourContribution,
@@ -66,7 +67,7 @@ export function sanitizeTourContribution({
   };
   if (typeof contribution !== "object" || contribution === null) {
     warn("the contribution is not an object");
-    return { chapters: [], steps: [], exempt: [] };
+    return brandTourContribution({ chapters: [], steps: [], exempt: [] });
   }
   const chapters: TourChapterDef[] = [];
   for (const chapter of contribution.chapters ?? []) {
@@ -86,5 +87,9 @@ export function sanitizeTourContribution({
       steps.push(entry);
     }
   }
-  return { chapters, steps, exempt: contribution.exempt ?? [] };
+  return brandTourContribution({
+    chapters,
+    steps,
+    exempt: contribution.exempt ?? [],
+  });
 }

@@ -102,6 +102,8 @@ bun run create myplugin --single --location plugins --yes
 bun install
 ```
 
+To start from a working example of a kind of plugin (a health-check strategy, a notification channel, a storage adapter, a widget), pass `--family <id>`; see [Start from a plugin family](/checkstack/developer-guide/getting-started/plugin-families/).
+
 Omit the flags to be prompted. Pass `--kind backend|frontend|common|backend-api|node|react` for a single package of one kind (`backend-api` is the contract package other plugins' backends depend on; `--with-backend-api` adds it to a full plugin or a backend), and `--location core` for a platform package. The scaffold passes `lint`, `typecheck`, `test` and `doctor` as generated.
 
 ### Implement

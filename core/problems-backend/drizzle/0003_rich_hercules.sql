@@ -1,0 +1,2 @@
+ALTER TABLE "problems" ADD COLUMN "responder_user_id" text;--> statement-breakpoint
+CREATE INDEX "problems_responder_idx" ON "problems" USING btree ("responder_user_id") WHERE responder_user_id IS NOT NULL;

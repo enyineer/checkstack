@@ -19,7 +19,7 @@ import { Versioned } from "@checkstack/backend-api";
 
 import { z } from "zod";
 import { TOKEN_PREFIX, pluginMetadata } from "@checkstack/logstream-common";
-import { defineTelemetrySourceType } from "@checkstack/telemetry-backend";
+import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 
 /**
  * The push source type's LOCAL id. Qualified with the plugin id it becomes

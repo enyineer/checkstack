@@ -10,6 +10,8 @@ import {
   TARGET_IDS_MAX,
   TargetSchema,
   hasAnyTargetId,
+  selectionDimensions,
+  selectionIds,
 } from "./target-schema";
 
 describe("TargetSchema", () => {
@@ -165,5 +167,31 @@ describe("discovery inputs", () => {
         outcomeId: "healthcheck.system_becomes_unhealthy",
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("plugin-contributed target dimensions", () => {
+  const target = { extra: { "oncall.schedules": ["sch-1", "sch-2"] } };
+
+  it("accepts ids of a contributed dimension under extra", () => {
+    expect(TargetSchema.safeParse(target).success).toBe(true);
+    expect(hasAnyTargetId(target)).toBe(true);
+  });
+
+  it("reads ids and dimensions uniformly across built-in and contributed ones", () => {
+    const mixed = { groups: ["g1"], extra: { "oncall.schedules": ["sch-1"] } };
+    expect(selectionDimensions(mixed)).toEqual(["groups", "oncall.schedules"]);
+    expect(selectionIds({ selection: mixed, dimension: "groups" })).toEqual(["g1"]);
+    expect(selectionIds({ selection: mixed, dimension: "oncall.schedules" })).toEqual(["sch-1"]);
+    expect(selectionIds({ selection: mixed, dimension: "teams" })).toEqual([]);
+  });
+
+  it("does not let this run's system mix with a contributed dimension", () => {
+    expect(TargetSchema.safeParse({ subject: true, ...target }).success).toBe(false);
+    expect(TargetSchema.safeParse({ subject: true, environments: ["e1"] }).success).toBe(true);
+  });
+
+  it("an empty extra list selects nothing", () => {
+    expect(hasAnyTargetId({ extra: { "oncall.schedules": [] } })).toBe(false);
   });
 });

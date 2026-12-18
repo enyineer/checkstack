@@ -27,7 +27,7 @@ export class {{pluginNamePascal}}Service {
       .where(eq({{pluginNameCamel}}Items.id, id));
 
     if (!item) {
-      throw notFound("Item");
+      throw notFound({ what: "Item" });
     }
 
     return item;
@@ -61,7 +61,7 @@ export class {{pluginNamePascal}}Service {
       .returning();
 
     if (!item) {
-      throw notFound("Item");
+      throw notFound({ what: "Item" });
     }
 
     return item;

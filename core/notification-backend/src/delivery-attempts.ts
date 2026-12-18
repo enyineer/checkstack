@@ -1,10 +1,10 @@
+import {
+  type ErasedNotificationSendContext,
+  type NotificationDeliveryResult,
+  type NotificationFailureKind,
+} from "@checkstack/notification-backend-api";
 import { extractErrorMessage } from "@checkstack/common";
-import type {
-  Logger,
-  NotificationDeliveryResult,
-  ErasedNotificationSendContext,
-  SafeDatabase,
-} from "@checkstack/backend-api";
+import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
 
 /**
@@ -118,6 +118,7 @@ export interface DispatchAttemptHookSink {
     notificationId: string;
     strategyQualifiedId: string;
     errorMessage: string;
+    failure?: NotificationFailureKind;
     durationMs: number;
     timestamp: string;
   }) => Promise<void>;
@@ -171,10 +172,12 @@ export const dispatchWithAttempt = async ({
   const settle = async ({
     status,
     errorMessage,
+    failure,
     durationMs,
   }: {
     status: "success" | "failure";
     errorMessage: string | null;
+    failure?: NotificationFailureKind;
     durationMs: number;
   }): Promise<void> => {
     if (notificationId === undefined) return;
@@ -205,6 +208,7 @@ export const dispatchWithAttempt = async ({
             notificationId,
             strategyQualifiedId: strategy.qualifiedId,
             errorMessage: failureReason(errorMessage),
+            ...(failure ? { failure } : {}),
             durationMs,
             timestamp,
           }));
@@ -229,6 +233,7 @@ export const dispatchWithAttempt = async ({
         : {
             status: "failure",
             errorMessage: failureReason(result.error),
+            failure: result.failure,
             durationMs,
           },
     );

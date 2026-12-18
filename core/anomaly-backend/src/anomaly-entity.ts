@@ -15,19 +15,29 @@
  * {@link AnomalyEntityWriter}: a row insert or update via `handle.mutate`
  * (snapshot prev, run the durable write, diff, append transitions, emit
  * `ENTITY_CHANGED`) and the deletion of a cleared suspicion via
- * `handle.remove`. `read` resolves from the shared `anomalies` table, so it
+ * `handle.remove`. The writer also owns the `anomaly.anomaly.detected|cleared`
+ * outbox hooks: it runs the table write in ONE transaction, derives the
+ * transition from the row's state before and after the write, and records the
+ * hook through that same transaction (see {@link createAnomalyEntityWriter}). `read` resolves from the shared `anomalies` table, so it
  * returns the same answer on every pod (state-and-scale).
  */
 import { z } from "zod";
 import { inArray } from "drizzle-orm";
 import { entityKind } from "@checkstack/common";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type {
+  EmitHookFn,
+  Logger,
+  SafeDatabase,
+  ScopedQueryRunner,
+} from "@checkstack/backend-api";
+import { anomalyHooks } from "@checkstack/anomaly-common";
 import {
   defineEntityType,
   type EntityHandle,
   type EntityRead,
-} from "@checkstack/automation-backend";
+} from "@checkstack/automation-backend-api";
 import * as schema from "./schema";
+import { anomalyHookOf } from "./anomaly-hooks";
 
 /** Entity kind id of one anomaly row. */
 export const ANOMALY_ENTITY_KIND = entityKind("anomaly");
@@ -89,15 +99,19 @@ export function toAnomalyEntityState(row: AnomalyRow): AnomalyEntityState {
 export async function readAnomalyEntityStates({
   db,
   ids,
+  lock = false,
 }: {
-  db: SafeDatabase<typeof schema>;
+  db: ScopedQueryRunner<typeof schema>;
   ids: ReadonlyArray<string>;
+  /** Lock the rows (`FOR UPDATE`) so a concurrent writer serializes behind this transaction. */
+  lock?: boolean;
 }): Promise<Record<string, AnomalyEntityState>> {
   if (ids.length === 0) return {};
-  const rows = await db
+  const query = db
     .select()
     .from(schema.anomalies)
     .where(inArray(schema.anomalies.id, [...new Set(ids)]));
+  const rows = await (lock ? query.for("update") : query);
   const out: Record<string, AnomalyEntityState> = {};
   for (const row of rows) out[row.id] = toAnomalyEntityState(row);
   return out;
@@ -112,30 +126,66 @@ export function createAnomalyEntityRead({
 }
 
 /**
+ * The handle a table write runs on: inside the writer's transaction (so the
+ * write and the hook it announces commit together), or the plain db for the
+ * direct writer. Run EVERY statement of `apply` on it, never on the outer db.
+ */
+export type AnomalyWriteRunner = ScopedQueryRunner<typeof schema>;
+
+/**
  * Routes the anomaly writes that change the reactive state through the
- * entity. `apply` performs the plugin's real table write.
+ * entity. `apply` performs the plugin's real table write on the given `tx`.
  */
 export interface AnomalyEntityWriter {
   /** An insert or update of row `id`. */
-  write(input: { id: string; apply: () => Promise<void> }): Promise<void>;
+  write(input: {
+    id: string;
+    apply: (args: { tx: AnomalyWriteRunner }) => Promise<void>;
+  }): Promise<void>;
   /** The deletion of row `id` (a cleared suspicion). */
-  remove(input: { id: string; apply: () => Promise<void> }): Promise<void>;
+  remove(input: {
+    id: string;
+    apply: (args: { tx: AnomalyWriteRunner }) => Promise<void>;
+  }): Promise<void>;
 }
 
-/** No entity bound (tests, standalone use): run the write directly. */
-export const directAnomalyEntityWriter: AnomalyEntityWriter = {
-  write: ({ apply }) => apply(),
-  remove: ({ apply }) => apply(),
-};
+/**
+ * No entity bound (tests, standalone use): run the write directly on `db`,
+ * with no transaction and no hooks.
+ */
+export function createDirectAnomalyEntityWriter({
+  db,
+}: {
+  db: AnomalyWriteRunner;
+}): AnomalyEntityWriter {
+  return {
+    write: ({ apply }) => apply({ tx: db }),
+    remove: ({ apply }) => apply({ tx: db }),
+  };
+}
+
+/** The writer plus the late binding of the hook emitter (ready after init). */
+export interface BoundAnomalyEntityWriter extends AnomalyEntityWriter {
+  /** Bind the hook emitter once plugins are ready; before it, writes announce no hooks. */
+  bindEmitHook(emitHook: EmitHookFn): void;
+}
 
 /**
  * Build the writer over a bound `anomaly` entity handle.
  *
- * Failure handling: a failure BEFORE the durable write committed propagates
- * (the detector's own error path runs); a failure AFTER it (reading the new
- * view, appending transitions, emitting) is logged and swallowed, because the
- * `anomalies` table is the source of truth and reactivity must never break
- * detection.
+ * Atomic hooks: each write runs in ONE `db.transaction`. Inside it the writer
+ * reads the row's state (locked `FOR UPDATE`), runs `apply` on the `tx`, reads
+ * the state again, derives `anomaly.anomaly.detected|cleared` from the two
+ * snapshots with {@link anomalyHookOf} and records the outbox hook through the
+ * same `tx`. The write and its hook therefore commit or roll back together,
+ * there is exactly one emission per transition, and a failing emit fails the
+ * write (it is not swallowed).
+ *
+ * Failure handling of the ENTITY bookkeeping: a failure BEFORE the durable
+ * write committed propagates (the detector's own error path runs); a failure
+ * AFTER it (appending transitions, emitting `ENTITY_CHANGED`) is logged and
+ * swallowed, because the `anomalies` table is the source of truth and
+ * reactivity must never break detection.
  */
 export function createAnomalyEntityWriter({
   getHandle,
@@ -145,7 +195,57 @@ export function createAnomalyEntityWriter({
   getHandle: () => EntityHandle<AnomalyEntityState> | undefined;
   db: SafeDatabase<typeof schema>;
   logger: Pick<Logger, "warn">;
-}): AnomalyEntityWriter {
+}): BoundAnomalyEntityWriter {
+  let emitHook: EmitHookFn | undefined;
+
+  /**
+   * The table write plus its hook, in one transaction. Resolves with the row's
+   * state after the write (undefined when the row is gone).
+   */
+  const writeAtomically = async ({
+    id,
+    apply,
+    needsNext,
+  }: {
+    id: string;
+    apply: (args: { tx: AnomalyWriteRunner }) => Promise<void>;
+    needsNext: boolean;
+  }): Promise<AnomalyEntityState | undefined> =>
+    db.transaction(async (tx) => {
+      const announce = emitHook;
+      const before = announce
+        ? await readAnomalyEntityStates({ db: tx, ids: [id], lock: true })
+        : {};
+      const prev = before[id];
+      await apply({ tx });
+      const after =
+        announce || needsNext
+          ? await readAnomalyEntityStates({ db: tx, ids: [id] })
+          : {};
+      const next = after[id];
+      if (announce) {
+        const hook = anomalyHookOf({
+          change: {
+            id,
+            prev: prev ?? null,
+            next: next ?? null,
+            occurredAt: new Date().toISOString(),
+          },
+        });
+        if (hook) {
+          await announce({
+            hook:
+              hook.event === "detected"
+                ? anomalyHooks.detected
+                : anomalyHooks.cleared,
+            payload: hook.payload,
+            tx,
+          });
+        }
+      }
+      return next;
+    });
+
   const guard = async ({
     id,
     run,
@@ -168,19 +268,23 @@ export function createAnomalyEntityWriter({
   };
 
   return {
+    bindEmitHook: (fn) => {
+      emitHook = fn;
+    },
     write: async ({ id, apply }) => {
       const handle = getHandle();
-      if (!handle) return apply();
+      if (!handle) {
+        await writeAtomically({ id, apply, needsNext: false });
+        return;
+      }
       await guard({
         id,
         run: async (markWritten) => {
           await handle.mutate({
             id,
             apply: async () => {
-              await apply();
+              const state = await writeAtomically({ id, apply, needsNext: true });
               markWritten();
-              const states = await readAnomalyEntityStates({ db, ids: [id] });
-              const state = states[id];
               if (!state) {
                 throw new Error(`Anomaly ${id} does not exist after its write`);
               }
@@ -192,14 +296,17 @@ export function createAnomalyEntityWriter({
     },
     remove: async ({ id, apply }) => {
       const handle = getHandle();
-      if (!handle) return apply();
+      if (!handle) {
+        await writeAtomically({ id, apply, needsNext: false });
+        return;
+      }
       await guard({
         id,
         run: async (markWritten) => {
           await handle.remove({
             id,
             apply: async () => {
-              await apply();
+              await writeAtomically({ id, apply, needsNext: false });
               markWritten();
             },
           });

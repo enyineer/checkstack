@@ -24,6 +24,8 @@ const httpStrategy: HealthCheckStrategyDto = {
   id: "healthcheck-http.http",
   displayName: "HTTP",
   category: "networking",
+  categoryLabel: "Networking",
+  categoryOrder: 0,
   configSchema: {
     type: "object",
     properties: {

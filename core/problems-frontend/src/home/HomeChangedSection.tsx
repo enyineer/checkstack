@@ -7,7 +7,6 @@ import {
 import { ProblemsApi, problemsRoutes } from "@checkstack/problems-common";
 import { resolveRoute, type StatusKind } from "@checkstack/common";
 import {
-  CollapsedSectionRow,
   SectionCard,
   SectionCardAction,
   SectionCardBlock,
@@ -44,7 +43,7 @@ const KIND_STATUS: Record<ChangedKind, StatusKind> = {
  */
 export const HomeChangedSection: React.FC<HomeSectionContext> = ({
   collapsed,
-  expand,
+  setCollapsed,
 }) => {
   const client = usePluginClient(ProblemsApi);
   const lastVisit = useHomeLastVisit();
@@ -89,18 +88,16 @@ export const HomeChangedSection: React.FC<HomeSectionContext> = ({
   }
   if (read.state !== "ready" || groups.length === 0) return null;
 
-  if (collapsed) {
-    return (
-      <CollapsedSectionRow
-        title={TITLE}
-        summary={changedSummary({ groups })}
-        onExpand={expand}
-      />
-    );
-  }
-
   return (
-    <SectionCard title={TITLE} data-testid="home-changed" meta={range.label}>
+    <SectionCard
+      title={TITLE}
+      data-testid="home-changed"
+      meta={range.label}
+      collapsible
+      collapsed={collapsed}
+      onCollapsedChange={setCollapsed}
+      summary={changedSummary({ groups })}
+    >
       {groups.map((group) => (
         <SectionCardBlock key={group.kind} heading={group.label} count={group.count}>
           <SectionCardList>

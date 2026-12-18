@@ -121,7 +121,7 @@ const apis = ({ objectives = [], recurring = [], windows = {}, systemIds = ["s1"
 const settle = () => new Promise((resolve) => setTimeout(resolve, 80));
 const mount = ({ collapsed = false } = {}) => (
   <div data-testid="host">
-    <HomeReliabilitySection collapsed={collapsed} expand={() => {}} />
+    <HomeReliabilitySection collapsed={collapsed} setCollapsed={() => {}} />
   </div>
 );
 

@@ -1,0 +1,20 @@
+import { createFrontendPlugin, extensionScope } from "@checkstack/frontend-api";
+import { pluginMetadata, WIDGET_ID, {{localNameCamel}}WidgetSpec } from "{{commonImport}}";
+import { {{localNamePascal}}Widget } from "./components/{{localNamePascal}}Widget";
+
+const ext = extensionScope(pluginMetadata);
+
+export default createFrontendPlugin({
+  metadata: pluginMetadata,
+  extensions: [
+    // The id is LOCAL (the scope adds the plugin id) and doubles as the widget
+    // id stored in saved dashboards, so it must match the spec the backend registers.
+    ext.dashboardWidget({
+      id: WIDGET_ID,
+      title: {{localNameCamel}}WidgetSpec.title,
+      description: {{localNameCamel}}WidgetSpec.description,
+      defaultSize: {{localNameCamel}}WidgetSpec.defaultSize,
+      component: {{localNamePascal}}Widget,
+    }),
+  ],
+});

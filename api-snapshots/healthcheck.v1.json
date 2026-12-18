@@ -3372,6 +3372,27 @@
             "allowMultiple": {
               "type": "boolean"
             },
+            "capabilities": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "maxLength": 100,
+                "type": "string"
+              },
+              "type": "object"
+            },
             "configSchema": {
               "additionalProperties": {},
               "propertyNames": {
@@ -3382,8 +3403,23 @@
             "displayName": {
               "type": "string"
             },
+            "docsUrl": {
+              "maxLength": 500,
+              "type": "string"
+            },
             "id": {
               "type": "string"
+            },
+            "keywords": {
+              "items": {
+                "maxLength": 100,
+                "type": "string"
+              },
+              "maxItems": 50,
+              "type": "array"
+            },
+            "order": {
+              "type": "number"
             },
             "result": {
               "additionalProperties": false,
@@ -3712,6 +3748,18 @@
                 "type": "string"
               },
               "type": "object"
+            },
+            "since": {
+              "maxLength": 50,
+              "type": "string"
+            },
+            "stability": {
+              "enum": [
+                "stable",
+                "beta",
+                "experimental"
+              ],
+              "type": "string"
             }
           },
           "required": [
@@ -6271,26 +6319,35 @@
               },
               "type": "object"
             },
+            "capabilities": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "maxLength": 100,
+                "type": "string"
+              },
+              "type": "object"
+            },
             "category": {
-              "enum": [
-                "networking",
-                "database",
-                "infrastructure",
-                "containerization",
-                "storage",
-                "application",
-                "messaging",
-                "email",
-                "cloud",
-                "integration",
-                "ai",
-                "security",
-                "iot",
-                "gaming",
-                "observability",
-                "other"
-              ],
               "type": "string"
+            },
+            "categoryLabel": {
+              "type": "string"
+            },
+            "categoryOrder": {
+              "type": "number"
             },
             "configSchema": {
               "additionalProperties": {},
@@ -6302,11 +6359,57 @@
             "displayName": {
               "type": "string"
             },
-            "icon": {
+            "docsUrl": {
+              "maxLength": 500,
               "type": "string"
+            },
+            "icon": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "svg": {
+                      "maxLength": 16384,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "svg"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "url": {
+                      "maxLength": 2048,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ],
+                  "type": "object"
+                }
+              ]
             },
             "id": {
               "type": "string"
+            },
+            "keywords": {
+              "items": {
+                "maxLength": 100,
+                "type": "string"
+              },
+              "maxItems": 50,
+              "type": "array"
+            },
+            "order": {
+              "type": "number"
             },
             "resultSchema": {
               "additionalProperties": {},
@@ -6316,6 +6419,18 @@
               "type": "object"
             },
             "setupInstructions": {
+              "type": "string"
+            },
+            "since": {
+              "maxLength": 50,
+              "type": "string"
+            },
+            "stability": {
+              "enum": [
+                "stable",
+                "beta",
+                "experimental"
+              ],
               "type": "string"
             },
             "templates": {
@@ -6355,7 +6470,38 @@
                     "type": "number"
                   },
                   "icon": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "maxLength": 100,
+                        "type": "string"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "svg": {
+                            "maxLength": 16384,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "svg"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "url": {
+                            "maxLength": 2048,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "url"
+                        ],
+                        "type": "object"
+                      }
+                    ]
                   },
                   "id": {
                     "type": "string"
@@ -6378,6 +6524,8 @@
             "id",
             "displayName",
             "category",
+            "categoryLabel",
+            "categoryOrder",
             "configSchema"
           ],
           "type": "object"

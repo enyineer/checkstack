@@ -3,8 +3,8 @@ import type { AuthUser } from "@checkstack/backend-api";
 import type { TriageAckStore } from "./ack-store";
 import { createTriageRegistry } from "./registry";
 import { createTriageService } from "./service";
-import { createGuestPrincipal, type SystemAccessResolver } from "./gate";
-import type { TriageCoverageGap } from "./extension-points";
+import { createGuestPrincipal, type SystemAccessResolver } from "@checkstack/triage-backend-api";
+import type { TriageCoverageGap } from "@checkstack/triage-backend-api";
 
 /**
  * Behavioural pin of the handler-enforced gate of `getScopeSystemIds` and
@@ -13,6 +13,7 @@ import type { TriageCoverageGap } from "./extension-points";
  * each get exactly the systems they may see problems for, and every coverage
  * contributor is only ever handed that set.
  */
+import { resolution, testScope } from "./kinds.test-utils";
 const meta = { pluginId: "test" };
 const ALL = ["s1", "s2", "s3", "s4"];
 
@@ -37,8 +38,7 @@ function setup({
   const resolver: SystemAccessResolver = {
     accessibleSystemIds: async ({ systemIds }) => systemIds.filter((id) => grants.includes(id)),
   };
-  registry.setDirectory(
-    {
+  registry.setDirectory({ directory: {
       systemsListHref: "/systems",
       describeSystems: async ({ systemIds }) =>
         systemIds.map((id) => ({ id, name: id, href: null, ownerTeam: null })),
@@ -54,22 +54,15 @@ function setup({
       listSystemIdsInEnvironment: async ({ environmentId }) =>
         environmentId === "prod" ? ["s1", "s3"] : [],
       ...directoryExtras,
-    },
-    meta,
-  );
-  registry.addScope(
-    {
-      scope: "teams",
+    }, owner: meta });
+  registry.addScope({ provider: testScope({
+      scope: "test.teams",
+      defaultCandidate: true,
       resolveSystemIds: async ({ principal }) =>
-        principal.type === "user" && principal.teamIds?.length ? ["s1", "s3"] : null,
-    },
-    meta,
-  );
-  registry.addScope(
-    { scope: "starred", resolveSystemIds: async () => ["s2", "s4"] },
-    meta,
-  );
-  for (const gap of gaps) registry.addCoverageGap(gap, meta);
+        resolution(principal.type === "user" && principal.teamIds?.length ? ["s1", "s3"] : null),
+    }), owner: meta });
+  registry.addScope({ provider: testScope({ scope: "test.starred", resolveSystemIds: async () => resolution(["s2", "s4"]) }), owner: meta });
+  for (const gap of gaps) registry.addCoverageGap({ gap: gap, owner: meta });
   const warn = mock((_: string) => {});
   const service = createTriageService({
     registry,
@@ -110,21 +103,21 @@ describe("getScopeSystemIds", () => {
     const { service } = setup();
     // teams = s1, s3; the team member has a grant on s1 only.
     expect(
-      (await service.getScopeSystemIds({ principal: teamMember, scope: "teams" })).systemIds,
+      (await service.getScopeSystemIds({ principal: teamMember, scope: "test.teams" })).systemIds,
     ).toEqual(["s1"]);
     expect(
-      (await service.getScopeSystemIds({ principal: globalHolder, scope: "teams" })).systemIds.toSorted(),
+      (await service.getScopeSystemIds({ principal: globalHolder, scope: "test.teams" })).systemIds.toSorted(),
     ).toEqual(["s1", "s3"]);
     // starred = s2, s4: the team member reads s2 only.
     expect(
-      (await service.getScopeSystemIds({ principal: teamMember, scope: "starred" })).systemIds,
+      (await service.getScopeSystemIds({ principal: teamMember, scope: "test.starred" })).systemIds,
     ).toEqual(["s2"]);
   });
 
   it("a requested scope that does not apply to the caller is empty, not All", async () => {
     const { service } = setup();
-    expect(await service.getScopeSystemIds({ principal: neither, scope: "teams" })).toEqual({ systemIds: [] });
-    expect(await service.getScopeSystemIds({ principal: service$, scope: "teams" })).toEqual({ systemIds: [] });
+    expect(await service.getScopeSystemIds({ principal: neither, scope: "test.teams" })).toEqual({ systemIds: [] });
+    expect(await service.getScopeSystemIds({ principal: service$, scope: "test.teams" })).toEqual({ systemIds: [] });
   });
 
   it("with no scope given, uses My teams when the caller has a team and All otherwise", async () => {
@@ -186,10 +179,10 @@ describe("getCoverageGaps", () => {
   it("calls every contributor once with exactly the caller's scope systems", async () => {
     const calls: Array<{ id: string; systemIds: string[] }> = [];
     const { service } = setup({
-      gaps: [gap({ id: "a", count: 2, calls }), gap({ id: "b", count: 1, calls })],
+      gaps: [gap({ id: "test.a", count: 2, calls }), gap({ id: "test.b", count: 1, calls })],
     });
     await service.getCoverageGaps({ principal: teamMember, scope: "all" });
-    expect(calls.map((c) => c.id).toSorted()).toEqual(["a", "b"]);
+    expect(calls.map((c) => c.id).toSorted()).toEqual(["test.a", "test.b"]);
     for (const call of calls) expect(call.systemIds.toSorted()).toEqual(["s1", "s2"]);
 
     calls.length = 0;
@@ -199,7 +192,7 @@ describe("getCoverageGaps", () => {
 
   it("never calls a contributor for a caller who sees no system", async () => {
     const calls: Array<{ id: string; systemIds: string[] }> = [];
-    const { service } = setup({ gaps: [gap({ id: "a", count: 5, calls })] });
+    const { service } = setup({ gaps: [gap({ id: "test.a", count: 5, calls })] });
     expect(await service.getCoverageGaps({ principal: neither, scope: "all" })).toEqual({
       items: [],
       partial: false,
@@ -210,38 +203,38 @@ describe("getCoverageGaps", () => {
   it("omits zero counts and orders by order then id", async () => {
     const { service } = setup({
       gaps: [
-        gap({ id: "zeta", count: 4, order: 10 }),
-        gap({ id: "none", count: 0, order: 1 }),
-        gap({ id: "beta", count: 2 }),
-        gap({ id: "alpha", count: 3 }),
+        gap({ id: "test.zeta", count: 4, order: 10 }),
+        gap({ id: "test.none", count: 0, order: 1 }),
+        gap({ id: "test.beta", count: 2 }),
+        gap({ id: "test.alpha", count: 3 }),
       ],
     });
     const result = await service.getCoverageGaps({ principal: globalHolder, scope: "all" });
     expect(result.items.map((i) => [i.id, i.count, i.label, i.href])).toEqual([
-      ["zeta", 4, "without zeta", "/systems?coverage=zeta&scope=all"],
-      ["alpha", 3, "without alpha", "/systems?coverage=alpha&scope=all"],
-      ["beta", 2, "without beta", "/systems?coverage=beta&scope=all"],
+      ["test.zeta", 4, "without test.zeta", "/systems?coverage=test.zeta&scope=all"],
+      ["test.alpha", 3, "without test.alpha", "/systems?coverage=test.alpha&scope=all"],
+      ["test.beta", 2, "without test.beta", "/systems?coverage=test.beta&scope=all"],
     ]);
     expect(result.partial).toBe(false);
   });
 
   it("is independent of registration order", async () => {
-    const gaps = [gap({ id: "a", count: 1 }), gap({ id: "b", count: 2 }), gap({ id: "c", count: 3, order: 5 })];
+    const gaps = [gap({ id: "test.a", count: 1 }), gap({ id: "test.b", count: 2 }), gap({ id: "test.c", count: 3, order: 5 })];
     const forward = await setup({ gaps }).service.getCoverageGaps({ principal: globalHolder, scope: "all" });
     const backward = await setup({ gaps: gaps.toReversed() }).service.getCoverageGaps({
       principal: globalHolder,
       scope: "all",
     });
     expect(backward).toEqual(forward);
-    expect(forward.items.map((i) => i.id)).toEqual(["c", "a", "b"]);
+    expect(forward.items.map((i) => i.id)).toEqual(["test.c", "test.a", "test.b"]);
   });
 
   it("isolates a failing contributor: the others are returned and the result is partial", async () => {
     const { service, warn } = setup({
       gaps: [
-        gap({ id: "ok", count: 2 }),
+        gap({ id: "test.ok", count: 2 }),
         {
-          id: "broken",
+          id: "test.broken",
           label: "without broken",
           describe: async () => {
             throw new Error("db down");
@@ -250,7 +243,7 @@ describe("getCoverageGaps", () => {
       ],
     });
     const result = await service.getCoverageGaps({ principal: globalHolder, scope: "all" });
-    expect(result.items.map((i) => i.id)).toEqual(["ok"]);
+    expect(result.items.map((i) => i.id)).toEqual(["test.ok"]);
     expect(result.partial).toBe(true);
     expect(warn.mock.calls.some(([message]) => message.includes("broken") && message.includes("db down"))).toBe(
       true,
@@ -258,15 +251,15 @@ describe("getCoverageGaps", () => {
   });
 
   it("rejects a second contribution with the same id", () => {
-    const { registry } = setup({ gaps: [gap({ id: "a", count: 1 })] });
-    expect(() => registry.addCoverageGap(gap({ id: "a", count: 1 }), meta)).toThrow("already registered");
+    const { registry } = setup({ gaps: [gap({ id: "test.a", count: 1 })] });
+    expect(() => registry.addCoverageGap({ gap: gap({ id: "test.a", count: 1 }), owner: meta })).toThrow(/Duplicate triage\.coverageGap "test.a"/);
   });
 });
 
 describe("getCoverageGapSystems", () => {
   /** A gap that marks every system but s3 as affected, recording what it was handed. */
   const gapFor = (calls: string[][] = []): TriageCoverageGap => ({
-    id: "no-x",
+    id: "test.no-x",
     label: "without x",
     describe: async ({ systemIds }) => {
       calls.push(systemIds);
@@ -276,14 +269,14 @@ describe("getCoverageGapSystems", () => {
 
   it("a global holder gets the affected systems of every readable system", async () => {
     const { service } = setup({ gaps: [gapFor()] });
-    const result = await service.getCoverageGapSystems({ principal: globalHolder, gapId: "no-x", scope: "all" });
+    const result = await service.getCoverageGapSystems({ principal: globalHolder, gapId: "test.no-x", scope: "all" });
     expect(result?.systemIds.toSorted()).toEqual(["s1", "s2", "s4"]);
   });
 
   it("a team-grant holder is handed, and so gets, only the systems a grant covers", async () => {
     const calls: string[][] = [];
     const { service } = setup({ gaps: [gapFor(calls)] });
-    const result = await service.getCoverageGapSystems({ principal: teamMember, gapId: "no-x", scope: "all" });
+    const result = await service.getCoverageGapSystems({ principal: teamMember, gapId: "test.no-x", scope: "all" });
     expect(result?.systemIds.toSorted()).toEqual(["s1", "s2"]);
     expect(calls.map((ids) => ids.toSorted())).toEqual([["s1", "s2"]]);
   });
@@ -291,7 +284,7 @@ describe("getCoverageGapSystems", () => {
   it("a caller with neither the rule nor a grant gets an empty list and no contributor call", async () => {
     const calls: string[][] = [];
     const { service } = setup({ gaps: [gapFor(calls)] });
-    expect(await service.getCoverageGapSystems({ principal: neither, gapId: "no-x", scope: "all" })).toEqual({
+    expect(await service.getCoverageGapSystems({ principal: neither, gapId: "test.no-x", scope: "all" })).toEqual({
       systemIds: [],
     });
     expect(calls).toEqual([]);
@@ -301,7 +294,7 @@ describe("getCoverageGapSystems", () => {
     const calls: string[][] = [];
     const { service } = setup({ gaps: [gapFor(calls)] });
     const guest = createGuestPrincipal({ accessRules: ["triage.issues.read"] });
-    expect(await service.getCoverageGapSystems({ principal: guest, gapId: "no-x", scope: "all" })).toEqual({
+    expect(await service.getCoverageGapSystems({ principal: guest, gapId: "test.no-x", scope: "all" })).toEqual({
       systemIds: [],
     });
     expect(calls).toEqual([]);
@@ -309,20 +302,20 @@ describe("getCoverageGapSystems", () => {
 
   it("a service caller reads every system", async () => {
     const { service } = setup({ gaps: [gapFor()] });
-    const result = await service.getCoverageGapSystems({ principal: service$, gapId: "no-x", scope: "all" });
+    const result = await service.getCoverageGapSystems({ principal: service$, gapId: "test.no-x", scope: "all" });
     expect(result?.systemIds.toSorted()).toEqual(["s1", "s2", "s4"]);
   });
 
   it("is narrowed by scope and environment exactly like the count", async () => {
     const { service } = setup({ gaps: [gapFor()] });
     expect(
-      (await service.getCoverageGapSystems({ principal: globalHolder, gapId: "no-x", scope: "teams" }))?.systemIds,
+      (await service.getCoverageGapSystems({ principal: globalHolder, gapId: "test.no-x", scope: "test.teams" }))?.systemIds,
     ).toEqual(["s1"]);
     expect(
       (
         await service.getCoverageGapSystems({
           principal: globalHolder,
-          gapId: "no-x",
+          gapId: "test.no-x",
           scope: "all",
           environmentId: "prod",
         })
@@ -333,7 +326,7 @@ describe("getCoverageGapSystems", () => {
   it("agrees with the count getCoverageGaps shows for the same scope", async () => {
     const { service } = setup({ gaps: [gapFor()] });
     for (const principal of [globalHolder, teamMember]) {
-      const list = await service.getCoverageGapSystems({ principal, gapId: "no-x", scope: "all" });
+      const list = await service.getCoverageGapSystems({ principal, gapId: "test.no-x", scope: "all" });
       const counted = await service.getCoverageGaps({ principal, scope: "all" });
       expect(counted.items.map((item) => item.count)).toEqual([list?.systemIds.length ?? -1]);
     }
@@ -341,14 +334,14 @@ describe("getCoverageGapSystems", () => {
 
   it("returns null for a gap id nobody registered", async () => {
     const { service } = setup({ gaps: [gapFor()] });
-    expect(await service.getCoverageGapSystems({ principal: globalHolder, gapId: "nope", scope: "all" })).toBeNull();
+    expect(await service.getCoverageGapSystems({ principal: globalHolder, gapId: "test.nope", scope: "all" })).toBeNull();
   });
 
   it("surfaces a failing contributor instead of an empty list", async () => {
     const { service } = setup({
       gaps: [
         {
-          id: "no-x",
+          id: "test.no-x",
           label: "without x",
           describe: async () => {
             throw new Error("db down");
@@ -357,7 +350,7 @@ describe("getCoverageGapSystems", () => {
       ],
     });
     await expect(
-      service.getCoverageGapSystems({ principal: globalHolder, gapId: "no-x", scope: "all" }),
+      service.getCoverageGapSystems({ principal: globalHolder, gapId: "test.no-x", scope: "all" }),
     ).rejects.toThrow("db down");
   });
 });

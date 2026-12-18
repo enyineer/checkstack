@@ -14,15 +14,15 @@ import {
  *   closes after its recovery time unless it fails again. Passes while the
  *   problem is flapping do not fire it.
  * - `flapping`: a closed problem came back soon after closing.
- * - `closed`: the problem stayed healthy for its recovery (or stable) time
- *   and is over. Use this for "it is resolved".
+ * - `resolved`: the problem stayed healthy for its recovery (or stable) time
+ *   and is over ("it is resolved"; the timeline event is still `closed`).
  * - `escalated`: the severity rose (e.g. warning to critical).
  */
 export const PROBLEM_TRIGGER_EVENTS = [
   "opened",
   "recovered",
   "flapping",
-  "closed",
+  "resolved",
   "escalated",
 ] as const;
 
@@ -57,8 +57,29 @@ export const ProblemTriggerPayloadSchema = z.object({
 });
 export type ProblemTriggerPayload = z.infer<typeof ProblemTriggerPayloadSchema>;
 
+/**
+ * The hook id's event segment is past tense: the trigger event `flapping`
+ * (kept: it is the persisted trigger id) is announced as `flapped`.
+ */
+const HOOK_EVENT_SEGMENT: Record<ProblemTriggerEvent, string> = {
+  opened: "opened",
+  recovered: "recovered",
+  flapping: "flapped",
+  resolved: "resolved",
+  escalated: "escalated",
+};
+
 function problemHook(event: ProblemTriggerEvent): Hook<ProblemTriggerPayload> {
-  return defineHook({ id: `problems.problem.${event}`, payload: ProblemTriggerPayloadSchema });
+  return defineHook({
+    id: `problems.problem.${HOOK_EVENT_SEGMENT[event]}`,
+    version: 1,
+    // A renamed hook keeps its original id: queued deliveries drain through it
+    // and the delivery queue stays pinned to the oldest id.
+    ...(event === "flapping" ? { legacyIds: ["problems.problem.flapping"] } : {}),
+    ...(event === "resolved" ? { legacyIds: ["problems.problem.closed"] } : {}),
+    description: `A problem's \`${event}\` lifecycle moment (delivered at least once). Subscribers ignore event values they do not know.`,
+    payload: ProblemTriggerPayloadSchema,
+  });
 }
 
 /**
@@ -70,7 +91,7 @@ export const problemHooks: Readonly<Record<ProblemTriggerEvent, Hook<ProblemTrig
   opened: problemHook("opened"),
   recovered: problemHook("recovered"),
   flapping: problemHook("flapping"),
-  closed: problemHook("closed"),
+  resolved: problemHook("resolved"),
   escalated: problemHook("escalated"),
 };
 
@@ -95,7 +116,7 @@ export function problemTriggerEventOf({
       return "flapping";
     }
     case "closed": {
-      return "closed";
+      return "resolved";
     }
     case "escalated": {
       return "escalated";

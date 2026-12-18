@@ -1,10 +1,8 @@
 import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
-import {
-  CHECKSTACK_API_VERSION,
-  type ReconcileContext,
-} from "@checkstack/gitops-common";
+import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
+import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import {
   SLO_STATUS_CHANGED,
   sloAccess,
@@ -81,6 +79,7 @@ function harness() {
     systemId === SYSTEM_ID ? [ASSIGNED_CHECK] : [],
   );
   const writes = createSloObjectiveWrites({
+    emitHook: async () => {},
     service,
     engine: fakes.engine,
     cache: fakes.cache,
@@ -133,7 +132,7 @@ function recordedEffects(fakes: ReturnType<typeof createWriteSideEffectFakes>) {
   return {
     reconciled: fakes.reconcileObjective.mock.calls.map(([a]) => a.objective.systemId),
     invalidated: fakes.invalidateForMutation.mock.calls.map(([a]) => a.systemId),
-    broadcasts: fakes.broadcast.mock.calls.map(([signal, payload]) => ({
+    broadcasts: fakes.broadcast.mock.calls.map(([{ signal, payload }]) => ({
       signal,
       payload,
     })),

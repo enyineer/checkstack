@@ -1,21 +1,27 @@
 import { lazy, Suspense } from "react";
 import { Settings, type LucideIcon } from "lucide-react";
-import type { IconName, BrandIconName } from "@checkstack/common";
+import { useMemo } from "react";
+import {
+  sanitizeSvg,
+  type BrandIconName,
+  type PluginIcon,
+} from "@checkstack/common";
 import { brandIcons } from "./BrandIcon";
 
 // Re-export the icon-name types for convenience.
-export type { IconName, LucideIconName } from "@checkstack/common";
+export type { IconName, LucideIconName, PluginIcon } from "@checkstack/common";
 
 /**
  * Props for the DynamicIcon component
  */
 export interface DynamicIconProps {
   /**
-   * Icon name. Lucide names are PascalCase (e.g. 'CircleExclamationPoint', 'HeartPulse');
-   * the few brand names lucide v1 dropped ('Github', 'Gitlab') resolve to
-   * vendored marks.
+   * A {@link PluginIcon}: a lucide name (PascalCase, e.g. 'HeartPulse'), a
+   * built-in brand name ('Github', 'Gitlab'), or a plugin-supplied logo as
+   * `{ svg }` (sanitized, inline, inherits `currentColor`) or `{ url }`
+   * (rendered as an `<img>`).
    */
-  name?: IconName;
+  name?: PluginIcon;
   /** CSS class name to apply to the icon */
   className?: string;
   /** Fallback icon if name is not provided */
@@ -33,14 +39,29 @@ function isBrandIcon(name: string): name is BrandIconName {
   return Object.prototype.hasOwnProperty.call(brandIcons, name);
 }
 
+/** Inline plugin-supplied SVG, re-sanitized here (the DTO is untrusted input). */
+function InlineSvgIcon({ svg, className }: { svg: string; className: string }) {
+  const safe = useMemo(() => sanitizeSvg({ svg }), [svg]);
+  if (safe === undefined) return <span aria-hidden className={className} />;
+  return (
+    <span
+      aria-hidden
+      className={`${className} inline-flex shrink-0 items-center justify-center [&>svg]:size-full`}
+      // `safe` is the output of the allow-list sanitizer, never the raw input.
+      dangerouslySetInnerHTML={{ __html: safe }}
+    />
+  );
+}
+
 /**
- * Dynamically renders an icon by name. Lucide icons are code-split into a single
+ * Dynamically renders a {@link PluginIcon}: a name, or a plugin-supplied `{ svg }` / `{ url }` logo. Lucide icons are code-split into a single
  * on-demand chunk; vendored brand icons render synchronously. Falls back to the
  * Settings icon if no name is provided.
  *
  * @example
  * <DynamicIcon name="CircleExclamationPoint" />
  * <DynamicIcon name="Github" className="h-6 w-6" />
+ * <DynamicIcon name={{ svg: "<svg viewBox=\"0 0 24 24\"><path d=\"M0 0h24v24H0z\"/></svg>" }} />
  */
 export function DynamicIcon({
   name,
@@ -49,6 +70,22 @@ export function DynamicIcon({
 }: DynamicIconProps) {
   if (!name) {
     return <FallbackIcon className={className} />;
+  }
+
+  if (typeof name === "object") {
+    if ("svg" in name) {
+      return <InlineSvgIcon svg={name.svg} className={className} />;
+    }
+    return (
+      <img
+        src={name.url}
+        alt=""
+        aria-hidden
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        className={`${className} shrink-0 object-contain`}
+      />
+    );
   }
 
   // Brand marks lucide v1 removed - render the vendored component synchronously.

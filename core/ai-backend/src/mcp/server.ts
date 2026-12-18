@@ -16,11 +16,12 @@ import {
   type McpWriteToolsPolicy,
 } from "@checkstack/auth-common";
 import { hashToolArgs } from "../propose-apply/args-hash";
-import { ToolValidationError } from "../propose-apply/validation-error";
-import type { ToolValidationIssue } from "../propose-apply/validation-error";
+import { ToolValidationError } from "@checkstack/ai-backend-api";
+import type { ToolValidationIssue } from "@checkstack/ai-backend-api";
 import type { AiToolResolver } from "../resolver";
 import { principalSatisfiesRules } from "../resolver";
-import type { AiToolRegistry, RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
+import type { AiToolRegistry } from "../tool-registry";
 import type { ToolExecutionResult } from "../tool-executor";
 import { validateToolInput } from "../tool-input";
 import { shapeResultForModel } from "../tool-executor";

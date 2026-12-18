@@ -64,7 +64,7 @@ describe("oRPC router registration + mounting wiring", () => {
     const rpcService = await pluginManager
       .getRegistry()
       .get(coreServices.rpc, { pluginId: "auth" });
-    rpcService.registerRouter(authRouter, contract);
+    rpcService.registerRouter({ router: authRouter, contract });
 
     // The contract MUST land in the shared registry the API route handler
     // (and OpenAPI generation) consumes, keyed by the plugin id —
@@ -80,7 +80,10 @@ describe("oRPC router registration + mounting wiring", () => {
     const rpcService = await pluginManager
       .getRegistry()
       .get(coreServices.rpc, { pluginId: "auth" });
-    rpcService.registerRouter(authRouter, { accessRules: {} });
+    rpcService.registerRouter({
+      router: authRouter,
+      contract: { accessRules: {} },
+    });
     pluginManager.registerCorePluginMetadata({ pluginId: "auth" });
 
     // At least one (manual) plugin is required for loadPlugins to proceed

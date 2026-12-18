@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { catalogSystemTarget } from "@checkstack/catalog-common";
 import {
@@ -27,13 +28,14 @@ export const TraceErrorSpikeEvidenceSchema = z.object({
  * the problem closes once no spike was seen for 15 min (`clear: "quiet"`).
  * Gated on the stream (a stream links to many systems).
  */
-export const traceErrorSpikeProblem = defineProblemKind(pluginMetadata, {
+export const traceErrorSpikeProblem = defineProblemKind({
+  plugin: pluginMetadata,
   localId: "error-spike",
   label: "Trace error spike",
   description: "A trace stream recorded far more error spans in one minute than usual.",
   icon: "Waypoints",
-  key: z.object({ streamId: z.string(), environmentId: z.string().nullable() }),
-  evidence: TraceErrorSpikeEvidenceSchema,
+  key: new Versioned({ version: 1, schema: z.object({ streamId: z.string(), environmentId: z.string().nullable() }) }),
+  evidence: new Versioned({ version: 1, schema: TraceErrorSpikeEvidenceSchema }),
   gate: {
     by: "resource",
     resourceType: tracestreamResource.type,

@@ -526,6 +526,11 @@
                   "additionalProperties": false,
                   "properties": {
                     "data": {},
+                    "dtoVersion": {
+                      "maximum": 9007199254740991,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -616,6 +621,32 @@
                 },
                 "type": "array"
               },
+              "subscriptionCategories": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "defaultEnabled": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "maxLength": 200,
+                      "minLength": 3,
+                      "pattern": "^[^.\\s]+\\.\\S+$",
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label",
+                    "defaultEnabled"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
               "theme": {
                 "additionalProperties": false,
                 "properties": {
@@ -653,6 +684,7 @@
               "rendererRemotes",
               "emailSubscriptionsEnabled",
               "subscribableSystems",
+              "subscriptionCategories",
               "generatedAt"
             ],
             "type": "object"
@@ -936,11 +968,9 @@
                   "anyOf": [
                     {
                       "items": {
-                        "enum": [
-                          "incident",
-                          "maintenance",
-                          "health"
-                        ],
+                        "maxLength": 200,
+                        "minLength": 3,
+                        "pattern": "^[^.\\s]+\\.\\S+$",
                         "type": "string"
                       },
                       "type": "array"
@@ -1154,12 +1184,8 @@
               "additionalProperties": false,
               "properties": {
                 "binding": {
-                  "enum": [
-                    "none",
-                    "system",
-                    "systems",
-                    "group"
-                  ],
+                  "maxLength": 64,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "category": {
@@ -1217,6 +1243,29 @@
                     "type": "object"
                   },
                   "type": "array"
+                },
+                "subscriptionCategory": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "defaultEnabled": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "maxLength": 200,
+                      "minLength": 3,
+                      "pattern": "^[^.\\s]+\\.\\S+$",
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label",
+                    "defaultEnabled"
+                  ],
+                  "type": "object"
                 }
               },
               "required": [
@@ -1267,6 +1316,11 @@
                   "additionalProperties": false,
                   "properties": {
                     "data": {},
+                    "dtoVersion": {
+                      "maximum": 9007199254740991,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -1826,6 +1880,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "detailKind": {
+                  "type": "string"
+                },
                 "id": {
                   "type": "string"
                 },
@@ -1835,7 +1892,8 @@
               },
               "required": [
                 "type",
-                "id"
+                "id",
+                "detailKind"
               ],
               "type": "object"
             },
@@ -2100,11 +2158,9 @@
         "properties": {
           "categories": {
             "items": {
-              "enum": [
-                "incident",
-                "maintenance",
-                "health"
-              ],
+              "maxLength": 200,
+              "minLength": 3,
+              "pattern": "^[^.\\s]+\\.\\S+$",
               "type": "string"
             },
             "maxItems": 20,

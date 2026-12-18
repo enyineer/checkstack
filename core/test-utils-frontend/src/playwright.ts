@@ -213,6 +213,7 @@ export const test = baseTest.extend<{ persona: DevPersona | undefined }>({
 
 export { expect } from "@playwright/test";
 export type { Page, Locator, BrowserContext } from "@playwright/test";
+export { findDuplicateActions, type DuplicateAction } from "./duplicate-actions";
 export { DEV_PERSONAS, type DevPersona } from "@checkstack/common";
 
 // ---------------------------------------------------------------------------

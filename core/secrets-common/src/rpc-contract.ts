@@ -1,4 +1,4 @@
-import { createClientDefinition, proc,
+import { connectionTestResultSchema, createClientDefinition, proc,
   ResourceIdSchema,
 } from "@checkstack/common";
 import { z } from "zod";
@@ -12,7 +12,6 @@ import {
   backendConfigDtoSchema,
   setBackendConfigInputSchema,
   testBackendInputSchema,
-  testBackendResultSchema,
 } from "./backend-config";
 
 /**
@@ -364,7 +363,7 @@ export const secretsContract = {
     instanceAccess: { by: "global" },
   })
     .input(testBackendInputSchema)
-    .output(testBackendResultSchema),
+    .output(connectionTestResultSchema),
 };
 
 /** Type-safe client definition for `forPlugin` usage. */

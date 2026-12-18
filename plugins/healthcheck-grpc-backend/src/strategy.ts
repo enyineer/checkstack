@@ -1,8 +1,17 @@
+import { z } from "zod";
 import * as grpc from "@grpc/grpc-js";
+import {
+  Versioned,
+  configString,
+  MAX_HOSTNAME_CHARS,
+  MAX_IDENTIFIER_CHARS,
+  migrationChain,
+  resolveOutboundCaIf,
+  withTrustCheckstackCertificates,
+} from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
-  Versioned,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedRate,
@@ -10,17 +19,12 @@ import {
   mergeAverage,
   mergeRate,
   mergeCounter,
-  z,
-  configString,
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-  MAX_HOSTNAME_CHARS,
-  MAX_IDENTIFIER_CHARS,
-  migrationChain,
   type StrategyTemplate,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
@@ -75,6 +79,13 @@ export const grpcConfigSchema = baseStrategyConfigSchema.extend({
       "Connect with TLS (encrypted)",
     )
     .meta({ title: "Use TLS" }),
+  trustCheckstackCertificates: z
+    .boolean()
+    .default(true)
+    .describe(
+      "Also trust the certificates added under Settings > Outbound network > Trusted certificates (only applies when TLS is on). The system root certificates stay trusted.",
+    )
+    .meta({ title: "Trust Checkstack's certificates" }),
 });
 
 export type GrpcConfig = z.infer<typeof grpcConfigSchema>;
@@ -194,8 +205,24 @@ export interface GrpcHealthClient {
     port: number;
     service: string;
     useTls: boolean;
+    /** Trusted CA list (system roots + Trusted certificates) for TLS. */
+    ca?: string[];
     timeout: number;
   }): Promise<{ status: GrpcHealthStatusType }>;
+}
+
+/** gRPC channel credentials: insecure, TLS with default roots, or with `ca`. */
+export function buildGrpcCredentials({
+  useTls,
+  ca,
+}: {
+  useTls: boolean;
+  ca?: string[] | undefined;
+}): grpc.ChannelCredentials {
+  if (!useTls) return grpc.credentials.createInsecure();
+  return ca === undefined
+    ? grpc.credentials.createSsl()
+    : grpc.credentials.createSsl(Buffer.from(ca.join("\n")));
 }
 
 // Default client using @grpc/grpc-js
@@ -203,9 +230,10 @@ const defaultGrpcClient: GrpcHealthClient = {
   check(options) {
     return new Promise((resolve, reject) => {
       const address = `${options.host}:${options.port}`;
-      const credentials = options.useTls
-        ? grpc.credentials.createSsl()
-        : grpc.credentials.createInsecure();
+      const credentials = buildGrpcCredentials({
+        useTls: options.useTls,
+        ca: options.ca,
+      });
 
       const client = new grpc.Client(address, credentials);
 
@@ -307,7 +335,7 @@ export class GrpcHealthCheckStrategy extends HealthCheckStrategyBase<
   }
 
   config: Versioned<GrpcConfig> = new Versioned({
-    version: 2, // Bumped for createClient pattern
+    version: 3, // v3 adds trustCheckstackCertificates
     schema: grpcConfigSchema,
     migrations: migrationChain<z.input<typeof grpcConfigSchema>>()
       .step({
@@ -315,6 +343,14 @@ export class GrpcHealthCheckStrategy extends HealthCheckStrategyBase<
         toVersion: 2,
         description: "Migrate to createClient pattern (no config changes)",
         migrate: (data) => data,
+      })
+      .step({
+        fromVersion: 2,
+        toVersion: 3,
+        description:
+          "Add trustCheckstackCertificates (enabled for existing checks)",
+        // IDEMPOTENT: an explicit choice is kept; only a missing field is set.
+        migrate: (data) => withTrustCheckstackCertificates(data),
       }),
   });
 
@@ -336,29 +372,27 @@ export class GrpcHealthCheckStrategy extends HealthCheckStrategyBase<
   });
 
   mergeResult(
-    existing: GrpcAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<GrpcResult>,
+    { existing, run }: { existing: GrpcAggregatedResult | undefined; run: HealthCheckRunForAggregation<GrpcResult> },
   ): GrpcAggregatedResult {
     const metadata = run.metadata;
 
     const avgResponseTime = mergeAverage(
-      existing?.avgResponseTime,
-      metadata?.responseTimeMs,
+      { existing: existing?.avgResponseTime, value: metadata?.responseTimeMs },
     );
 
     const isSuccess = metadata?.status === "SERVING";
-    const successRate = mergeRate(existing?.successRate, isSuccess);
+    const successRate = mergeRate({ existing: existing?.successRate, success: isSuccess });
 
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({ existing: existing?.errorCount, increment: hasError });
 
-    const servingCount = mergeCounter(existing?.servingCount, isSuccess);
+    const servingCount = mergeCounter({ existing: existing?.servingCount, increment: isSuccess });
 
     return { avgResponseTime, successRate, errorCount, servingCount };
   }
 
   protected async connect(
-    validatedConfig: GrpcConfig,
+    { config: validatedConfig }: { config: GrpcConfig },
   ): Promise<ConnectedClient<GrpcTransportClient>> {
     // Post-render guard: `host` is a templatable string, so `.min(1)` cannot run
     // at store time. The executor has already rendered `{{ environment.* }}`
@@ -388,6 +422,16 @@ export class GrpcHealthCheckStrategy extends HealthCheckStrategyBase<
             port: validatedConfig.port,
             service: request.service,
             useTls: validatedConfig.useTls,
+            // Read per RPC (never cached) so a certificate added in the UI
+            // applies without a restart.
+            ...(validatedConfig.useTls
+              ? await (async () => {
+                  const ca = await resolveOutboundCaIf({
+                    trust: validatedConfig.trustCheckstackCertificates,
+                  });
+                  return ca === undefined ? {} : { ca };
+                })()
+              : {}),
             timeout: validatedConfig.timeout,
           });
           timings.processingMs = Math.max(
@@ -411,7 +455,7 @@ export class GrpcHealthCheckStrategy extends HealthCheckStrategyBase<
     return {
       client,
       timings,
-      close: () => {
+      close: async () => {
         // gRPC client is per-request, nothing to close
       },
     };

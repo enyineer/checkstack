@@ -1,5 +1,5 @@
 import { extractErrorMessage } from "@checkstack/common";
-import { BlobIntegrityError } from "./blob-hash";
+import { BlobIntegrityError, BlobUnavailableError } from "./blob-hash";
 
 /**
  * Reconcile with one bounded self-heal for a stale manifest.
@@ -7,10 +7,12 @@ import { BlobIntegrityError } from "./blob-hash";
  * A {@link BlobIntegrityError} means the manifest's recorded `blobSha256`
  * disagrees with the blob the store holds (e.g. a manifest stamped by an
  * older installer that hashed a rebuilt archive instead of the stored one).
- * The mismatched blob is NEVER accepted. Instead `reinstall` re-resolves from
- * the registry and re-stamps the manifest from the stored blobs, and the
- * reconcile is retried once against the fresh state. Any other error, or a
- * second integrity failure, propagates to the caller.
+ * A {@link BlobUnavailableError} means the storage no longer holds the archive
+ * at all (removed by clean-up, or left behind in a replaced store). The
+ * mismatched blob is NEVER accepted. Instead `reinstall` re-resolves from the
+ * registry, re-publishes what is missing and re-stamps the manifest from the
+ * stored blobs, and the reconcile is retried once against the fresh state. Any
+ * other error, or a second failure, propagates to the caller.
  */
 export async function reconcileWithSelfHeal({
   reconcile,
@@ -25,7 +27,12 @@ export async function reconcileWithSelfHeal({
   try {
     await reconcile();
   } catch (error) {
-    if (!(error instanceof BlobIntegrityError)) throw error;
+    if (
+      !(error instanceof BlobIntegrityError) &&
+      !(error instanceof BlobUnavailableError)
+    ) {
+      throw error;
+    }
     logger?.warn(
       `Script-package manifest is stale (${extractErrorMessage(error)}); ` +
         `re-installing to refresh it.`,

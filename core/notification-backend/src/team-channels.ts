@@ -1,19 +1,10 @@
+import { resolveNotificationInstructions } from "@checkstack/notification-backend-api";
+import { buildDigestPlainPayload, type ErasedNotificationSendContext, type NotificationDigest, type NotificationPayload, type NotificationStrategyRegistry, type RegisteredNotificationStrategy, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
-import {
-  toJsonSchema,
-  type ConfigService,
-  type ErasedNotificationSendContext,
-  type Logger,
-  type NotificationDigest,
-  type NotificationPayload,
-  type NotificationStrategyRegistry,
-  type RegisteredNotificationStrategy,
-  type SafeDatabase,
-  type VerificationService,
-} from "@checkstack/backend-api";
+import { toJsonSchema, type ConfigService, type Logger, type SafeDatabase, type VerificationService } from "@checkstack/backend-api";
 import {
   extractErrorMessage,
   resolveOptionalText,
@@ -37,7 +28,9 @@ import {
 } from "@checkstack/notification-common";
 import * as schema from "./schema";
 import type { StrategyService } from "./strategy-service";
-import type { NotificationResourceAccessResolver } from "./resource-access";
+import { prepareAckParams } from "./ack-params";
+import { publicBaseUrl } from "./public-base-url";
+import type { NotificationResourceAccessResolver } from "@checkstack/notification-backend-api";
 import {
   filterByAlertTypeRules,
   filterTeamRecipientsByReadAccess,
@@ -49,13 +42,11 @@ import {
   teamChannelCallerOf,
   type TeamChannelVerdict,
 } from "./team-channel-access";
-import { validateWebhookUrl } from "./egress";
 import { decideDelivery, type QuietHoursSettings, type ChannelDeliveryPrefs } from "./delivery-schedule";
 import type { DigestStore, HeldItem } from "./delivery-stores";
 import { INTERACTION_ACTION_TTL_MS, type InteractionStore } from "./interaction-stores";
 import type { AcknowledgeActionRegistry } from "./acknowledge-actions";
 import type { DigestDeliveryOutcome, FanOutAcknowledge } from "./external-delivery";
-import { buildDigestPlainPayload } from "./rich-digest";
 
 /** The auth S2S procedures team channels need (a trusted service client). */
 export type TeamChannelAuthClient = Pick<
@@ -439,7 +430,10 @@ export function createTeamChannelService({
           description: resolveOptionalText(strategy.description),
           icon: strategy.icon,
           addressSchema: toJsonSchema(team.address.schema),
-          instructions: team.instructions,
+          instructions: resolveNotificationInstructions({
+            instructions: team.instructions,
+            publicBaseUrl: publicBaseUrl({ env: process.env }),
+          }),
           supportsSearch: listable.get(strategy.qualifiedId) === true,
         },
       ];
@@ -481,7 +475,13 @@ export function createTeamChannelService({
     return options.flatMap((option) => {
       const address = z.record(z.string(), z.unknown()).safeParse(option.address);
       return address.success
-        ? [{ address: address.data, label: option.label, description: option.description }]
+        ? [
+            {
+              address: address.data,
+              label: resolveText(option.label),
+              description: resolveOptionalText(option.description),
+            },
+          ]
         : [];
     });
   };
@@ -506,7 +506,7 @@ export function createTeamChannelService({
     if (name.trim().length === 0) {
       issues.push({ path: "name", message: "Give the channel a name, e.g. #payments-alerts." });
     }
-    const registered = strategyRegistry.getStrategy(strategyQualifiedId);
+    const registered = strategyRegistry.getStrategy({ qualifiedId: strategyQualifiedId });
     const strategies = await availableStrategies();
     const available = strategies.some(
       (s) => s.qualifiedId === strategyQualifiedId,
@@ -595,7 +595,7 @@ export function createTeamChannelService({
 
   /** Fingerprint of a channel's current full address. */
   const fingerprintOf = async (row: { id: string; strategyQualifiedId: string }) => {
-    const strategy = strategyRegistry.getStrategy(row.strategyQualifiedId);
+    const strategy = strategyRegistry.getStrategy({ qualifiedId: row.strategyQualifiedId });
     if (!strategy) return "";
     return addressFingerprint(await addressOf({ strategy, channelId: row.id }));
   };
@@ -637,7 +637,7 @@ export function createTeamChannelService({
     const pendingBy = new Map(pending.map((p) => [p.userId, p.count]));
     return Promise.all(
       rows.map(async (row) => {
-        const strategy = strategyRegistry.getStrategy(row.strategyQualifiedId);
+        const strategy = strategyRegistry.getStrategy({ qualifiedId: row.strategyQualifiedId });
         let destination = "(unavailable)";
         if (strategy?.team) {
           try {
@@ -680,7 +680,7 @@ export function createTeamChannelService({
   ): Promise<{ allowed: true } | { allowed: false; retryAfterMs: number }> => {
     const key = `team-channel-sends:${teamId}`;
     const nowMs = now().getTime();
-    const stored = await cacheScope.provider.get<{ count: number; windowStart: number }>(key);
+    const stored = await cacheScope.provider.get<{ count: number; windowStart: number }>({ key });
     const window =
       !stored || nowMs - stored.windowStart >= SEND_WINDOW_MS
         ? { count: 0, windowStart: nowMs }
@@ -692,9 +692,7 @@ export function createTeamChannelService({
       };
     }
     await cacheScope.provider.set(
-      key,
-      { count: window.count + 1, windowStart: window.windowStart },
-      Math.max(1000, window.windowStart + SEND_WINDOW_MS - nowMs),
+      { key, value: { count: window.count + 1, windowStart: window.windowStart }, ttlMs: Math.max(1000, window.windowStart + SEND_WINDOW_MS - nowMs) },
     );
     return { allowed: true };
   };
@@ -709,7 +707,7 @@ export function createTeamChannelService({
     teamName: string;
     payload: NotificationPayload;
   }) => {
-    const strategy = strategyRegistry.getStrategy(row.strategyQualifiedId);
+    const strategy = strategyRegistry.getStrategy({ qualifiedId: row.strategyQualifiedId });
     if (!strategy?.team) throw new Error("The channel's strategy no longer serves teams.");
     const meta = await strategyService.getStrategyMeta(strategy.qualifiedId);
     if (!meta.enabled) throw new Error(`${resolveText(strategy.label)} is disabled.`);
@@ -768,7 +766,7 @@ export function createTeamChannelService({
         teamName,
         payload: {
           title: `Verify this channel for ${teamName}`,
-          body: issued.message,
+          body: resolveText(issued.message),
           importance: "info",
           type: "notification.team-channel-verification",
         },
@@ -872,7 +870,7 @@ export function createTeamChannelService({
     strategyQualifiedId: string;
     address: Record<string, unknown>;
   }): Promise<Record<string, unknown>> => {
-    const strategy = strategyRegistry.getStrategy(strategyQualifiedId);
+    const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyQualifiedId });
     if (!strategy?.team) return address;
     let current: unknown;
     try {
@@ -1040,8 +1038,10 @@ export function createTeamChannelService({
   }): Promise<{ handles: Map<string, string>; label?: string }> => {
     const handles = new Map<string, string>();
     const action = acknowledgeActions.get(acknowledge.actionId);
-    const params = action?.paramsSchema.safeParse(acknowledge.params);
-    if (!action || !params?.success) {
+    const params = action
+      ? prepareAckParams({ action, params: acknowledge.params })
+      : undefined;
+    if (!action || !params?.ok) {
       logger.warn(
         `[team-channels] Ignoring acknowledge button: ${action ? "invalid params" : `unknown action ${acknowledge.actionId}`}`,
       );
@@ -1055,7 +1055,7 @@ export function createTeamChannelService({
       byStrategy.set(row.strategyQualifiedId, list);
     }
     for (const [strategyQualifiedId, rows] of byStrategy) {
-      const strategy = strategyRegistry.getStrategy(strategyQualifiedId);
+      const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyQualifiedId });
       if (!strategy?.interactions) continue;
       try {
         const strategyConfig = await strategyService.getStrategyConfig({ strategy });
@@ -1064,7 +1064,8 @@ export function createTeamChannelService({
         }
         const created = await interactions.createActions({
           actionId: acknowledge.actionId,
-          params: params.data as Record<string, unknown>,
+          params: params.params,
+          paramsVersion: params.paramsVersion,
           strategyQualifiedId,
           recipients: rows.map((row) => ({
             userId: teamChannelRecipient(row.id),
@@ -1082,7 +1083,10 @@ export function createTeamChannelService({
         );
       }
     }
-    return { handles, label: action.label };
+    return {
+      handles,
+      label: action.label === undefined ? undefined : resolveText(action.label),
+    };
   };
 
   /**
@@ -1202,6 +1206,7 @@ export function createTeamChannelService({
     const decision = decideDelivery({
       now: now(),
       importance: payload.importance,
+      urgency: "normal",
       ...deliverySettingsOfRow(row),
     });
     if (decision.kind === "hold") {
@@ -1340,7 +1345,7 @@ export function createTeamChannelService({
     if (!row.enabled || row.verifiedAt === null) {
       return { outcome: "dropped", reason: "team channel off or unverified" };
     }
-    const strategy = strategyRegistry.getStrategy(row.strategyQualifiedId);
+    const strategy = strategyRegistry.getStrategy({ qualifiedId: row.strategyQualifiedId });
     if (!strategy?.team) return { outcome: "dropped", reason: "channel no longer serves teams" };
     const meta = await strategyService.getStrategyMeta(strategy.qualifiedId);
     if (!meta.enabled) return { outcome: "dropped", reason: "channel disabled" };

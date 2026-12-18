@@ -18,7 +18,7 @@ import {
   type RawCapabilityEntry,
 } from "@checkstack/ai-common";
 import { z } from "zod";
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 /**
  * A fully-derived health-check catalog entry that ALSO carries its full config

@@ -1,5 +1,5 @@
+import { type NotificationInteractionRequest } from "@checkstack/notification-backend-api";
 import { describe, it, expect } from "bun:test";
-import type { NotificationInteractionRequest } from "@checkstack/backend-api";
 import {
   slackInteractionHandler,
   computeSlackSignature,

@@ -1,11 +1,6 @@
 import type { z } from "zod";
-import {
-  CHECKSTACK_API_VERSION,
-  toGitOpsSpec,
-  type EntityKindDefinition,
-  type EntityKindRegistry,
-  type ReconcileContext,
-} from "@checkstack/gitops-common";
+import { CHECKSTACK_API_VERSION, toGitOpsSpec } from "@checkstack/gitops-common";
+import { type EntityKindDefinition, type GitOpsKindExtensionPoint, type ReconcileContext } from "@checkstack/gitops-backend-api";
 import {
   BurnRateThresholdsSchema,
   sloObjectiveForm,
@@ -204,7 +199,7 @@ export function registerSloGitOpsKinds({
   kindRegistry,
   ...deps
 }: SloGitOpsKindsDeps & {
-  kindRegistry: EntityKindRegistry;
+  kindRegistry: GitOpsKindExtensionPoint;
 }): void {
   kindRegistry.register(buildSloKind(deps));
 }

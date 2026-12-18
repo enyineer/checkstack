@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { defineAccessRule } from "@checkstack/common";
+import { defineAccessRule, Versioned } from "@checkstack/common";
 import { defineProblemKind } from "@checkstack/problems-common";
 import { applyReport, type LifecycleReport, type ProblemRecord } from "./lifecycle";
 import { rowToRecord, rowToSummary } from "./store";
@@ -79,6 +79,7 @@ describe("backfilled problems (the condition predates tracking)", () => {
       kindId: "healthcheck.check-failing",
       dedupeKey: "k",
       key: {},
+      keyVersion: 1,
       gateId: "sys-1",
       systemId: "sys-1",
       environmentId: null,
@@ -95,11 +96,13 @@ describe("backfilled problems (the condition predates tracking)", () => {
       flapCount: 0,
       flapStartedAt: null,
       occurrence: 1,
+      responderUserId: null,
       recoveryMs: 2 * MIN,
       flapLookbackMs: null,
       evidenceAtOpen: {},
       evidenceAtClose: null,
       evidenceLatest: {},
+      evidenceVersion: 1,
       observedAt: T0,
       mutedByKind: null,
       mutedById: null,
@@ -118,13 +121,14 @@ describe("backfilled problems (the condition predates tracking)", () => {
 
   it("the kind handle passes alreadyOngoing through (in-memory harness, same lifecycle)", async () => {
     const meta = { pluginId: "fakehealth" };
-    const fakeKind = defineProblemKind(meta, {
+    const fakeKind = defineProblemKind({
+      plugin: meta,
       localId: "failing",
       label: "Check failing",
       description: "A check fails.",
       icon: "HeartPulse",
-      key: z.object({ checkId: z.string() }),
-      evidence: z.object({}),
+      key: new Versioned({ version: 1, schema: z.object({ checkId: z.string() }) }),
+      evidence: new Versioned({ version: 1, schema: z.object({}) }),
       gate: {
         by: "rule",
         rule: defineAccessRule(meta, { resource: "check", level: "read", description: "Read" }),
@@ -132,7 +136,7 @@ describe("backfilled problems (the condition predates tracking)", () => {
       gateId: (key) => key.checkId,
       recovery: { defaultMs: 2 * MIN },
     });
-    const sim = createInMemoryProblems(fakeKind);
+    const sim = createInMemoryProblems({ kind: fakeKind });
     const base = { severity: "error" as const, title: "Check failing", evidence: {}, condition: "bad" as const };
     await sim.handle.report({ ...base, key: { checkId: "old" }, observedAt: sim.date(), alreadyOngoing: true });
     await sim.handle.report({ ...base, key: { checkId: "new" }, observedAt: sim.date() });

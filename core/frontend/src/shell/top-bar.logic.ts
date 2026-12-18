@@ -7,7 +7,7 @@ const POSITION_ORDER: Record<TopBarActionsMetadata["position"], number> = {
 
 /**
  * Top bar actions left to right: the notifications group, then the account
- * group; by priority (lower first) within a group. Pure; stable.
+ * group; by order (lower first) within a group. Pure; stable.
  */
 export function sortTopBarActions<
   T extends { metadata?: TopBarActionsMetadata },
@@ -17,6 +17,6 @@ export function sortTopBarActions<
   return actions.toSorted(
     (a, b) =>
       rank(a) - rank(b) ||
-      (a.metadata?.priority ?? 0) - (b.metadata?.priority ?? 0),
+      (a.metadata?.order ?? 0) - (b.metadata?.order ?? 0),
   );
 }

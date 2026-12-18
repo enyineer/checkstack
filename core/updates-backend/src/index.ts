@@ -1,12 +1,8 @@
-import {
-  createBackendPlugin,
-  coreServices,
-  createExternalFetch,
-  notificationResourceAccessExtensionPoint,
-} from "@checkstack/backend-api";
+import { notificationFollowExtensionPoint, notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
+import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
+import { outboundNetworkRef } from "@checkstack/outbound-proxy-backend-api";
 import { NotificationApi } from "@checkstack/notification-common";
-import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
 import {
   UPDATES_MANAGE_RULE_ID,
   UPDATES_PLATFORM_SCOPE,
@@ -34,10 +30,11 @@ export default createBackendPlugin({
     env.registerCapabilities(Object.values(updatesCapabilities));
 
     // Settings definitions: the update check (with its own get/update
-    // procedures) and the internal state store. The outbound proxy settings
-    // are owned by the outbound-proxy plugin and only read here.
-    env.registerSettings(updatesSettings);
-    env.registerSettings(updatesStateSettings);
+    // procedures) and the internal state store. The outbound network
+    // settings are owned by the outbound-proxy plugin; the check reaches the
+    // internet through its service.
+    env.registerSettings({ definition: updatesSettings });
+    env.registerSettings({ definition: updatesStateSettings });
 
     env.registerInit({
       clients: { notification: NotificationApi, auth: AuthApi },
@@ -47,6 +44,7 @@ export default createBackendPlugin({
         logger: coreServices.logger,
         platformInfo: coreServices.platformInfo,
         instanceRuntime: coreServices.instanceRuntime,
+        network: outboundNetworkRef,
       },
       init: async ({
         clients: { notification, auth },
@@ -55,6 +53,7 @@ export default createBackendPlugin({
         logger,
         platformInfo,
         instanceRuntime,
+        network,
       }) => {
         const updatesEnv = parseUpdatesEnv({ env: process.env });
         for (const name of updatesEnv.ignored) {
@@ -76,14 +75,13 @@ export default createBackendPlugin({
           platformInfo,
           // A secondary (preview) instance never runs the daily check.
           isSecondaryInstance: !instanceRuntime.isDefault,
-          createFetch: ({ proxyUrl, noProxy }) =>
-            createExternalFetch({
-              proxyUrl,
-              noProxy,
+          createFetch: () =>
+            network.externalFetch({
               userAgent: updateCheckUserAgent({
                 version: platformInfo.releaseVersion,
               }),
               timeoutMs: RELEASES_TIMEOUT_MS,
+              useMirrors: true,
             }),
           listAdminUserIds: () =>
             auth.listUsersWithAccessRule({ accessRule: UPDATES_MANAGE_RULE_ID }),
@@ -118,7 +116,7 @@ export default createBackendPlugin({
           },
         });
 
-        rpc.registerRouter(createUpdatesRouter({ service }), updatesContract);
+        rpc.registerRouter({ router: createUpdatesRouter({ service }), contract: updatesContract });
 
         // One check per cluster per day. A failure is logged and retried by
         // the queue before the next day's run.

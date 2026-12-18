@@ -8,6 +8,16 @@ import {
   type BackstageLinkRow,
 } from "./service";
 
+const boundIds = (r: { subjects: Array<{ id: string; bound: boolean }> }) =>
+  r.subjects.filter((s) => s.bound).map((s) => s.id);
+const readableIds = (r: { subjects: Array<{ id: string; readable: boolean }> }) =>
+  r.subjects.filter((s) => s.readable).map((s) => s.id);
+const namesOf = (r: { subjects: Array<{ id: string; name?: string }> }) =>
+  Object.fromEntries(
+    r.subjects.flatMap((s) => (s.name === undefined ? [] : [[s.id, s.name]])),
+  );
+
+
 function row(overrides: Partial<BackstageLinkRow>): BackstageLinkRow {
   return {
     entityRef: "component:default/payments-api",
@@ -63,8 +73,8 @@ describe("buildEntityLinkResolution", () => {
       storedLinks: [row({})],
       systems: [{ id: "sys_1", name: "Payments API" }],
     });
-    expect(resolution.boundSystemIds).toEqual(["sys_1"]);
-    expect(resolution.readableSystemIds).toEqual(["sys_1"]);
+    expect(boundIds(resolution)).toEqual(["sys_1"]);
+    expect(readableIds(resolution)).toEqual(["sys_1"]);
     const annotation = resolution.links.find((l) => l.provenance === "annotation");
     expect(annotation).toMatchObject({
       entityRef: "component:default/payments-api",
@@ -79,8 +89,8 @@ describe("buildEntityLinkResolution", () => {
       storedLinks: [row({})],
       systems: [],
     });
-    expect(resolution.boundSystemIds).toEqual(["sys_1"]);
-    expect(resolution.readableSystemIds).toEqual([]);
+    expect(boundIds(resolution)).toEqual(["sys_1"]);
+    expect(readableIds(resolution)).toEqual([]);
     expect(resolution.links).toEqual([]);
   });
 

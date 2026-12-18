@@ -10,7 +10,7 @@
  * `incidentId` — the dispatch engine uses it to scope artifact lookups
  * and to match `wait_for_trigger` waits against the same incident.
  */
-import { defineArtifactType, entityRefArray } from "@checkstack/automation-backend";
+import { defineArtifactType, entityRefArray } from "@checkstack/automation-backend-api";
 import { z } from "zod";
 import {
   configBoolean,
@@ -20,24 +20,14 @@ import {
   type AuthUser,
   type EventBus,
 } from "@checkstack/backend-api";
-import type { ProblemLinkHandle } from "@checkstack/problems-backend";
+import type { ProblemLinkHandle } from "@checkstack/problems-backend-api";
 import { extractErrorMessage, field } from "@checkstack/common";
 import {
   catalogResourceTypes,
   CatalogApi,
 } from "@checkstack/catalog-common";
-import type {
-  DefinedAction,
-  EntityChangeOf,
-  EntityHandle,
-} from "@checkstack/automation-backend";
-import {
-  defineAction,
-  defineEntityTrigger,
-  dryRunPlan,
-  dryRunProblems,
-  readConsumedArtifact,
-} from "@checkstack/automation-backend";
+import type { DefinedAction, EntityChangeOf, EntityHandle } from "@checkstack/automation-backend-api";
+import { defineAction, defineEntityTrigger, dryRunPlan, dryRunProblems, readConsumedArtifact } from "@checkstack/automation-backend-api";
 import {
   INCIDENT_SEVERITIES,
   INCIDENT_SEVERITY_OPTION_LABELS,
@@ -45,12 +35,11 @@ import {
   INCIDENT_STATUSES,
   IncidentSeverityEnum,
   IncidentStatusEnum,
-  type IncidentLifecycleAction,
   incidentResourceTypes,
 } from "@checkstack/incident-common";
 
 import type { IncidentService } from "./service";
-import { emitIncidentLifecycleChanged } from "./hooks";
+import { announceInTransaction, emitHookOf } from "./hooks";
 import { linkProblemsToIncident } from "./problems";
 import {
   incidentChangeToPayload,
@@ -119,7 +108,7 @@ export const incidentCreatedTrigger = defineEntityTrigger({
   icon: "CircleExclamationPoint",
   payloadSchema: incidentCreatedPayloadSchema,
   toPayload: incidentChangeToPayload,
-  contextKey: (p) => p.incidentId,
+  contextKey: ({ payload: p }) => p.incidentId,
   when: (changed) => changed.prev === null && changed.next !== null,
 });
 
@@ -135,7 +124,7 @@ export const incidentUpdatedTrigger = defineEntityTrigger({
   icon: "CircleExclamationPoint",
   payloadSchema: incidentUpdatedPayloadSchema,
   toPayload: incidentChangeToPayload,
-  contextKey: (p) => p.incidentId,
+  contextKey: ({ payload: p }) => p.incidentId,
   when: (changed) =>
     changed.prev !== null && changed.next !== null && !becameResolved(changed),
 });
@@ -149,7 +138,7 @@ export const incidentResolvedTrigger = defineEntityTrigger({
   icon: "CircleCheck",
   payloadSchema: incidentResolvedPayloadSchema,
   toPayload: incidentChangeToPayload,
-  contextKey: (p) => p.incidentId,
+  contextKey: ({ payload: p }) => p.incidentId,
   when: (changed) =>
     changed.prev !== null && changed.next !== null && becameResolved(changed),
 });
@@ -220,19 +209,21 @@ const incidentCreateConfigSchema = z.object({
     },
   }),
   systemIds: withConfigMeta(
-    z
-      .array(
-        configString({
-          "x-resource": { type: catalogResourceTypes.system, action: "read" },
-        }).max(200).describe("An affected system"),
-      )
-      .min(1)
-      .max(500),
     {
-      "x-help": {
-        summary: "The systems the incident is about. Add at least one.",
-        details:
-          "Each row is one system: pick it or use a template such as {{ trigger.payload.systemId }}. A single row cannot hold a list of ids.",
+      schema: z
+        .array(
+          configString({
+            "x-resource": { type: catalogResourceTypes.system, action: "read" },
+          }).max(200).describe("An affected system"),
+        )
+        .min(1)
+        .max(500),
+      meta: {
+        "x-help": {
+          summary: "The systems the incident is about. Add at least one.",
+          details:
+            "Each row is one system: pick it or use a template such as {{ trigger.payload.systemId }}. A single row cannot hold a list of ids.",
+        },
       },
     },
   )
@@ -285,25 +276,27 @@ const incidentCreateConfigSchema = z.object({
    * only into ONE internal update, and the public title stays system-level.
    */
   fromProblemIds: withConfigMeta(
-    z
-      .array(
-        configString({
-          "x-help": {
-            summary: "The id of a problem to link to the incident.",
-            example: "0d9c3f5e-7a51-4f0c-9a43-2f1b8f6e2c11",
-          },
-        })
-          .max(200)
-          .describe("A problem id (UUID) to link"),
-      )
-      .max(20)
-      .optional(),
     {
-      "x-help": {
-        summary:
-          "Problems this incident is opened from. They are linked to it and listed in an internal update.",
-        details:
-          "Each row is one problem id: a template from the event or an id from the problems read tools. The service account the automation runs as must be able to read every problem, or the step fails before anything is created. Problem and check names appear only in the internal update, so keep the title and the first message about the affected systems. When an open incident is reused, the problems are linked to it instead. Empty rows are ignored.",
+      schema: z
+        .array(
+          configString({
+            "x-help": {
+              summary: "The id of a problem to link to the incident.",
+              example: "0d9c3f5e-7a51-4f0c-9a43-2f1b8f6e2c11",
+            },
+          })
+            .max(200)
+            .describe("A problem id (UUID) to link"),
+        )
+        .max(20)
+        .optional(),
+      meta: {
+        "x-help": {
+          summary:
+            "Problems this incident is opened from. They are linked to it and listed in an internal update.",
+          details:
+            "Each row is one problem id: a template from the event or an id from the problems read tools. The service account the automation runs as must be able to read every problem, or the step fails before anything is created. Problem and check names appear only in the internal update, so keep the title and the first message about the affected systems. When an open incident is reused, the problems are linked to it instead. Empty rows are ignored.",
+        },
       },
     },
   )
@@ -518,8 +511,8 @@ export interface IncidentActionDeps {
    */
   getIncidentEntity?: () => EntityHandle<IncidentEntityState> | undefined;
   /**
-   * Distributed event bus used to emit `incident.lifecycle.changed` after an
-   * automation-driven lifecycle mutation. Automations mutate incidents WITHOUT
+   * Distributed event bus used to emit the `incident.incident.*` and
+   * `core.resource.*` lifecycle hooks after an automation-driven mutation. Automations mutate incidents WITHOUT
    * going through the RPC router, so without this an automation resolving an
    * override-bearing incident would never notify SLO downtime reconciliation and
    * the incident-sourced downtime event would leak open. Undefined in tests.
@@ -551,6 +544,7 @@ export function createIncidentActions(
     resolveRunPrincipal,
     onTimelineChanged,
   } = deps;
+  const emitHook = emitHookOf({ eventBus });
 
   /**
    * Link the authorized problems to the incident the step created or reused,
@@ -576,12 +570,37 @@ export function createIncidentActions(
       actor: authorized.actor,
       verb: reused ? "linked" : "opened",
       userId: undefined,
+      // The internal timeline entry is an update of the incident, recorded in
+      // that write's transaction.
+      inTransaction: announceInTransaction({
+        emitHook,
+        event: "updated",
+        extra: ["updates"],
+      }),
     });
     if (linked > 0) {
       await onTimelineChanged?.({ incidentId: incident.id, systemIds: incident.systemIds });
     }
     return linked;
   };
+
+  /**
+   * The hook an automation's timeline write (an update with or without a
+   * status change) runs in its own transaction: an `updated` of the incident
+   * with `updates` (and `status` when it moved), or `resolved` on a transition
+   * to resolved.
+   */
+  const timelineWriteHook = ({
+    before,
+  }: {
+    before: Awaited<ReturnType<typeof service.getIncident>>;
+  }) =>
+    announceInTransaction({
+      emitHook,
+      event: "updated",
+      before,
+      extra: ["updates"],
+    });
 
   const createAction = defineAction({
     id: "create",
@@ -706,6 +725,14 @@ export function createIncidentActions(
               });
               return created;
             },
+            // Only a real create runs this; a REUSE writes nothing and so
+            // records nothing.
+            {
+              inTransaction: announceInTransaction({
+                emitHook,
+                event: "created",
+              }),
+            },
           );
         if (reused) {
           logger.info(
@@ -713,16 +740,6 @@ export function createIncidentActions(
           );
         } else {
           logger.info(`Automation created incident ${incident.id}`);
-          // Only a real create is a lifecycle mutation; a REUSE changed nothing,
-          // so SLO already reconciled it at its original creation.
-          await emitIncidentLifecycleChanged({
-            eventBus,
-            payload: {
-              incidentId: incident.id,
-              systemIds: incident.systemIds,
-              action: "created",
-            },
-          });
         }
         await linkStepProblems({ authorized, incident, problemIds, reused });
         return {
@@ -744,19 +761,21 @@ export function createIncidentActions(
         incidentId: newId,
         opts: { runId },
         apply: async () => {
-          incident = await service.createIncident(createInput, undefined, newId);
+          incident = await service.createIncident(
+            createInput,
+            undefined,
+            newId,
+            {
+              inTransaction: announceInTransaction({
+                emitHook,
+                event: "created",
+              }),
+            },
+          );
           return toIncidentEntityState(incident);
         },
       });
       logger.info(`Automation created incident ${incident.id}`);
-      await emitIncidentLifecycleChanged({
-        eventBus,
-        payload: {
-          incidentId: incident.id,
-          systemIds: incident.systemIds,
-          action: "created",
-        },
-      });
       await linkStepProblems({ authorized, incident, problemIds, reused: false });
       return {
         success: true,
@@ -813,7 +832,8 @@ export function createIncidentActions(
       }
       // Guard existence BEFORE the driven write so `apply` never throws on a
       // missing incident (a graceful action failure, not a run error).
-      if (!(await service.getIncident(incidentId))) {
+      const before = await service.getIncident(incidentId);
+      if (!before) {
         return {
           success: false,
           error: `Incident ${incidentId} not found`,
@@ -835,9 +855,14 @@ export function createIncidentActions(
         incidentId,
         opts: { runId },
         apply: async () => {
+          // A resolve clears any active health override, so SLO must close the
+          // incident-forced downtime: the event is recorded in the resolve's
+          // own transaction (a resolve always writes a timeline entry).
           const resolved = await service.resolveIncident(
             incidentId,
             config.message,
+            undefined,
+            { inTransaction: timelineWriteHook({ before }) },
           );
           if (!resolved) {
             throw new Error(`Incident ${incidentId} not found`);
@@ -854,16 +879,6 @@ export function createIncidentActions(
         };
       }
       logger.info(`Automation resolved incident ${incident.id}`);
-      // A resolve clears any active health override, so SLO must close the
-      // incident-forced downtime — the defect this notifier fixes.
-      await emitIncidentLifecycleChanged({
-        eventBus,
-        payload: {
-          incidentId: incident.id,
-          systemIds: incident.systemIds,
-          action: "resolved",
-        },
-      });
       return {
         success: true,
         externalId: incident.id,
@@ -917,25 +932,33 @@ export function createIncidentActions(
       // the status to resolved the deriver fires `incident.resolved`; any other
       // status change fires `incident.updated`; an update with no status change
       // is a no-op diff (no event). `opts.runId` masks run-resolved secrets.
+      const before = await service.getIncident(incidentId);
       const captured: {
         update: Awaited<ReturnType<typeof service.addUpdate>> | null;
-        systemIds: string[];
-      } = { update: null, systemIds: [] };
+        incident: Awaited<ReturnType<typeof service.getIncident>>;
+      } = { update: null, incident: undefined };
       await writeIncidentEntity({
         handle: getIncidentEntity?.(),
         incidentId,
         opts: { runId },
         apply: async () => {
-          captured.update = await service.addUpdate({
-            incidentId,
-            message: config.message,
-            statusChange: config.statusChange,
-          });
+          // Only a status-changing update is a lifecycle mutation SLO cares
+          // about; a change to resolved clears any override. The event is
+          // recorded in the update's own transaction.
+          captured.update = await service.addUpdate(
+            {
+              incidentId,
+              message: config.message,
+              statusChange: config.statusChange,
+            },
+            undefined,
+            { inTransaction: timelineWriteHook({ before }) },
+          );
           const incident = await service.getIncident(incidentId);
           if (!incident) {
             throw new Error(`Incident ${incidentId} not found`);
           }
-          captured.systemIds = incident.systemIds;
+          captured.incident = incident;
           return toIncidentEntityState(incident);
         },
       });
@@ -949,20 +972,6 @@ export function createIncidentActions(
       logger.info(
         `Automation added update ${update.id} to incident ${incidentId}`,
       );
-      // Only a status-changing update is a lifecycle mutation SLO cares about; a
-      // comment-only update changes no health-relevant state. A change to
-      // resolved clears any override, so SLO must reconcile.
-      if (config.statusChange) {
-        await emitIncidentLifecycleChanged({
-          eventBus,
-          payload: {
-            incidentId,
-            systemIds: captured.systemIds,
-            action:
-              config.statusChange === "resolved" ? "resolved" : "updated",
-          },
-        });
-      }
       return {
         success: true,
         externalId: update.id,
@@ -1012,25 +1021,33 @@ export function createIncidentActions(
       // `ENTITY_CHANGED` (waking any `wait_until`), and fires `incident.resolved`
       // (→ resolved) or `incident.updated`. `apply` performs the REAL write +
       // re-reads post-write state. `opts.runId` masks run-resolved secrets.
+      const before = await service.getIncident(incidentId);
       const captured: {
         update: Awaited<ReturnType<typeof service.addUpdate>> | null;
-        systemIds: string[];
-      } = { update: null, systemIds: [] };
+        incident: Awaited<ReturnType<typeof service.getIncident>>;
+      } = { update: null, incident: undefined };
       await writeIncidentEntity({
         handle: getIncidentEntity?.(),
         incidentId,
         opts: { runId },
         apply: async () => {
-          captured.update = await service.addUpdate({
-            incidentId,
-            message: planStatusMessage({ config }),
-            statusChange: config.status,
-          });
+          // A status flip is a lifecycle mutation; a flip to resolved clears
+          // any override, so SLO must reconcile. Recorded in the update's own
+          // transaction.
+          captured.update = await service.addUpdate(
+            {
+              incidentId,
+              message: planStatusMessage({ config }),
+              statusChange: config.status,
+            },
+            undefined,
+            { inTransaction: timelineWriteHook({ before }) },
+          );
           const incident = await service.getIncident(incidentId);
           if (!incident) {
             throw new Error(`Incident ${incidentId} not found`);
           }
-          captured.systemIds = incident.systemIds;
+          captured.incident = incident;
           return toIncidentEntityState(incident);
         },
       });
@@ -1044,18 +1061,6 @@ export function createIncidentActions(
       logger.info(
         `Automation set incident ${incidentId} status → ${config.status}`,
       );
-      // A status flip is a lifecycle mutation; a flip to resolved clears any
-      // override, so SLO must reconcile the affected systems' downtime.
-      const action: IncidentLifecycleAction =
-        config.status === "resolved" ? "resolved" : "updated";
-      await emitIncidentLifecycleChanged({
-        eventBus,
-        payload: {
-          incidentId,
-          systemIds: captured.systemIds,
-          action,
-        },
-      });
       return {
         success: true,
         externalId: update.id,

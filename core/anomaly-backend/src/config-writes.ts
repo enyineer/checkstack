@@ -58,7 +58,7 @@ export function createAnomalyConfigWriter(deps: AnomalyConfigWriterDeps) {
       input,
       output,
       broadcast: signalService
-        ? (signal, payload) => signalService.broadcast(signal, payload)
+        ? ({ signal, payload }) => signalService.broadcast({ signal, payload })
         : undefined,
       auth: undefined,
       logger,

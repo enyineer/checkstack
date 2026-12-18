@@ -1,3 +1,4 @@
+import { resolveNotificationInstructions } from "@checkstack/notification-backend-api";
 import { describe, expect, it, mock } from "bun:test";
 import type { Logger } from "@checkstack/backend-api";
 import { backstageStrategy, createBackstageStrategy, type BackstageConfig } from "./index";
@@ -58,7 +59,7 @@ describe("backstage team destination", () => {
   });
 
   it("explains where the code arrives", () => {
-    expect(team.instructions?.length ?? 0).toBeGreaterThan(20);
+    expect(resolveNotificationInstructions({ instructions: team.instructions, publicBaseUrl: undefined })?.length ?? 0).toBeGreaterThan(20);
   });
 
   it("sends a team alert to the group entity", async () => {

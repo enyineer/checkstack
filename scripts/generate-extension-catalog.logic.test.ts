@@ -243,9 +243,11 @@ describe("rendering", () => {
   const { entries } = extractCatalog({ files: [slotsFile, pointsFile] });
   const pages = renderCatalogPages({ entries });
 
-  test("one page per plugin plus an index, grouped by kind", () => {
+  test("one page per plugin plus an index and the per-kind listings, grouped by kind", () => {
     expect([...pages.keys()].toSorted()).toEqual([
       CATALOG_INDEX_PAGE,
+      `${CATALOG_PAGE_DIR}/all-extension-points.md`,
+      `${CATALOG_PAGE_DIR}/all-slots.md`,
       `${CATALOG_PAGE_DIR}/demo.md`,
     ]);
     const demo = pages.get(`${CATALOG_PAGE_DIR}/demo.md`) ?? "";
@@ -258,12 +260,62 @@ describe("rendering", () => {
     expect(demo).toContain("Defined in: `core/demo-common/src/slots.ts`");
   });
 
-  test("the index lists every id under a link to its plugin page", () => {
+  test("the index links the plugin page and the listings; the listings carry every id", () => {
     const index = pages.get(CATALOG_INDEX_PAGE) ?? "";
     expect(index).toContain(
       "[demo](/checkstack/developer-guide/reference/extension-catalog/demo/)",
     );
-    expect(index).toContain("`@checkstack/demo-backend`");
+    const listings = [
+      pages.get(`${CATALOG_PAGE_DIR}/all-slots.md`) ?? "",
+      pages.get(`${CATALOG_PAGE_DIR}/all-extension-points.md`) ?? "",
+    ].join("\n");
+    expect(listings).toContain("`@checkstack/demo-backend`");
+    for (const entry of entries) expect(listings).toContain(`\`${entry.id}\``);
+  });
+
+  describe("a catalog that outgrows the page budget", () => {
+    const manyEntries = Array.from({ length: 30 }, (_, index) => ({
+      ...entries.find((entry) => entry.kind === "slot")!,
+      id: `demo.slot-${String(index).padStart(2, "0")}`,
+      name: `Slot${index}Slot`,
+    }));
+    const budget = 6 * 1024;
+    const split = renderCatalogPages({ entries: manyEntries, maxBytes: budget });
+
+    test("every page stays within the budget and nothing is dropped", () => {
+      const big = [...split.entries()].filter(
+        ([, content]) => new TextEncoder().encode(content).length > budget,
+      );
+      expect(big.map(([path]) => path)).toEqual([]);
+      expect(split.has(`${CATALOG_PAGE_DIR}/demo-part-2.md`)).toBe(true);
+      const onPluginPages = [...split.entries()]
+        .filter(([path]) => /\/demo(?:-part-\d+)?\.md$/.test(path))
+        .map(([, content]) => content)
+        .join("\n");
+      for (const entry of manyEntries) {
+        expect(onPluginPages).toContain(`### \`${entry.id}\``);
+      }
+    });
+
+    test("every internal catalog link points at a generated page", () => {
+      const known = new Set(
+        [...split.keys()].map((path) =>
+          `/checkstack/${path.replace(/\.md$/, "")}/`,
+        ),
+      );
+      const links = [...split.values()].flatMap((content) =>
+        [...content.matchAll(/\]\((\/checkstack\/developer-guide\/reference\/extension-catalog[^)]*)\)/g)].map(
+          (match) => match[1]!,
+        ),
+      );
+      expect(links.length).toBeGreaterThan(0);
+      const broken = links.filter(
+        (link) =>
+          link !== "/checkstack/developer-guide/reference/extension-catalog/" &&
+          !known.has(link),
+      );
+      expect(broken).toEqual([]);
+    });
   });
 
   test("no timestamps, and the output is stable across runs", () => {

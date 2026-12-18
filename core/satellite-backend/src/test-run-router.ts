@@ -1,4 +1,5 @@
-import { decrypt, encrypt } from "@checkstack/backend-api";
+
+import { decrypt, encrypt } from "@checkstack/backend-api/host";
 import type { CacheProvider } from "@checkstack/cache-api";
 import {
   TestRunMessageSchema,
@@ -174,12 +175,12 @@ export function createSatelliteTestRunRouter({
         satelliteId,
         sealed: sealer.seal(full),
       };
-      await cache.set(requestKey(correlationId), stored, timeoutMs);
+      await cache.set({ key: requestKey(correlationId), value: stored, ttlMs: timeoutMs });
       try {
         await emitRequest({ correlationId, satelliteId });
         const deadline = now() + timeoutMs;
         while (now() < deadline) {
-          const raw = await cache.get<unknown>(resultKey(correlationId));
+          const raw = await cache.get<unknown>({ key: resultKey(correlationId) });
           if (raw !== undefined) {
             const envelope = StoredResultSchema.safeParse(raw);
             const answer = envelope.success
@@ -206,15 +207,15 @@ export function createSatelliteTestRunRouter({
         throw new SatelliteTestRunTimeoutError(satelliteId, timeoutMs);
       } finally {
         await Promise.all([
-          cache.delete(requestKey(correlationId)),
-          cache.delete(resultKey(correlationId)),
+          cache.delete({ key: requestKey(correlationId) }),
+          cache.delete({ key: resultKey(correlationId) }),
         ]);
       }
     },
 
     async deliver({ correlationId, satelliteId, isConnectedHere, send }) {
       if (!isConnectedHere(satelliteId)) return false;
-      const raw = await cache.get<unknown>(requestKey(correlationId));
+      const raw = await cache.get<unknown>({ key: requestKey(correlationId) });
       if (raw === undefined) return false;
       const envelope = StoredRequestSchema.safeParse(raw);
       // The cached request must be for the satellite the hook names.
@@ -228,7 +229,7 @@ export function createSatelliteTestRunRouter({
       });
       if (!message || message.correlationId !== correlationId) return false;
       // Take it out so the message (and any secret in it) is sent once.
-      await cache.delete(requestKey(correlationId));
+      await cache.delete({ key: requestKey(correlationId) });
       prune();
       pending.set(correlationId, {
         satelliteId,
@@ -246,7 +247,7 @@ export function createSatelliteTestRunRouter({
       const stored: z.infer<typeof StoredResultSchema> = {
         sealed: sealer.seal(message),
       };
-      await cache.set(resultKey(message.correlationId), stored, PENDING_GRACE_MS);
+      await cache.set({ key: resultKey(message.correlationId), value: stored, ttlMs: PENDING_GRACE_MS });
       return true;
     },
   };

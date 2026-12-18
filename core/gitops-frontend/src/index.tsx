@@ -1,4 +1,5 @@
-import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { createFrontendPlugin, extensionScope } from "@checkstack/frontend-api";
+import { defineTourChapters } from "@checkstack/tips-common";
 import {
   pluginMetadata,
   gitopsKindRegistrySection,
@@ -7,6 +8,8 @@ import {
 } from "@checkstack/gitops-common";
 import { gitopsTourContribution } from "@checkstack/gitops-common";
 import { gitopsSyncFailingEvidence } from "./problem-evidence";
+
+const ext = extensionScope(pluginMetadata);
 
 const loadGitOpsPage = () =>
   import("./pages/GitOpsPage").then((m) => ({ default: m.GitOpsPage }));
@@ -43,8 +46,10 @@ export const gitopsPlugin = createFrontendPlugin({
       },
     ],
   },
-  tour: { contribution: gitopsTourContribution },
-  extensions: [gitopsSyncFailingEvidence],
+  extensions: [
+    defineTourChapters({ scope: ext, contribution: gitopsTourContribution }),
+    gitopsSyncFailingEvidence,
+  ],
 });
 
 // Public API for other frontend plugins

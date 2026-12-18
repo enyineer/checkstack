@@ -50,7 +50,7 @@ const contract = {
 };
 
 function contextWith() {
-  const broadcastSignal = mock((_signal: unknown, _payload: unknown) =>
+  const broadcastSignal = mock((_args: { signal: unknown; payload: unknown }) =>
     Promise.resolve(),
   );
   const context: RpcContext = {
@@ -83,7 +83,7 @@ describe("meta.emits: the framework broadcasts after a successful call", () => {
     const { context, broadcastSignal } = contextWith();
     await call(buildRename(() => ({ ok: true })), { id: "w1" }, { context });
     expect(broadcastSignal.mock.calls).toEqual([
-      [ITEM_CHANGED, { id: "w1" }],
+      [{ signal: ITEM_CHANGED, payload: { id: "w1" } }],
     ]);
   });
 
@@ -95,7 +95,7 @@ describe("meta.emits: the framework broadcasts after a successful call", () => {
       { context },
     );
     expect(broadcastSignal.mock.calls).toEqual([
-      [ITEM_REMOVED, { id: "w2", reason: "stale" }],
+      [{ signal: ITEM_REMOVED, payload: { id: "w2", reason: "stale" } }],
     ]);
   });
 
@@ -116,7 +116,7 @@ describe("meta.emits: the framework broadcasts after a successful call", () => {
 
   it("never fails a committed call when the broadcast throws", async () => {
     const { context } = contextWith();
-    context.broadcastSignal = mock((_signal: unknown, _payload: unknown) =>
+    context.broadcastSignal = mock((_args: { signal: unknown; payload: unknown }) =>
       Promise.reject(new Error("bus down")),
     );
     const result = await call(

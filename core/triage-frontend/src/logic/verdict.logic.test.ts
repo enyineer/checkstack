@@ -117,24 +117,15 @@ describe("updatedAgoText", () => {
 
 describe("scopeSentence", () => {
   const base = { systemCount: 14, environmentName: undefined };
-  it("names the teams, the count and the environment", () => {
+  it("uses the scope provider's summary, then the count and the environment", () => {
     expect(
-      scopeSentence({ ...base, scope: "teams", teamNames: ["Payments", "Checkout"], environmentName: "Production" }),
-    ).toBe("Showing systems owned by Payments, Checkout (14) · Production");
+      scopeSentence({ ...base, summary: "Showing systems owned by your teams", environmentName: "Production" }),
+    ).toBe("Showing systems owned by your teams (14) · Production");
   });
-  it("shortens a long team list", () => {
+  it("leaves out an unknown count", () => {
     expect(
-      scopeSentence({ ...base, scope: "teams", teamNames: ["A", "B", "C", "D", "E"] }),
-    ).toBe("Showing systems owned by A, B, C and 2 more (14)");
-  });
-  it("falls back while the teams are unknown, and leaves out an unknown count", () => {
-    expect(
-      scopeSentence({ ...base, scope: "teams", teamNames: undefined, systemCount: null }),
-    ).toBe("Showing systems owned by your teams");
-  });
-  it("has starred and all variants", () => {
-    expect(scopeSentence({ ...base, scope: "starred", teamNames: [] })).toBe("Showing your starred systems (14)");
-    expect(scopeSentence({ ...base, scope: "all", teamNames: [] })).toBe("Showing all systems (14)");
+      scopeSentence({ ...base, summary: "Showing all systems", systemCount: null }),
+    ).toBe("Showing all systems");
   });
 });
 

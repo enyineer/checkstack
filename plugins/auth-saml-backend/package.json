@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@authenio/samlify-node-xmllint": "2.0.0",
-    "@checkstack/auth-backend": "workspace:*",
+    "@checkstack/auth-backend-api": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",

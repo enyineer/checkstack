@@ -10,7 +10,7 @@ import {
 import { Card, CardContent, CardHeader } from "./Card";
 import { Button } from "./Button";
 import { Toggle } from "./Toggle";
-import { DynamicIcon, type IconName } from "./DynamicIcon";
+import { DynamicIcon, type PluginIcon } from "./DynamicIcon";
 import { Badge, type BadgeProps } from "./Badge";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
 import { DropdownMenuItem, MenuCloseContext } from "./Menu";
@@ -23,7 +23,7 @@ import { cn } from "../utils";
  */
 export interface ActionCardMenuItem {
   label: string;
-  icon?: IconName;
+  icon?: PluginIcon;
   onClick: () => void;
   /** `destructive` tints the item red (e.g. Delete). Defaults to neutral. */
   variant?: "default" | "destructive";
@@ -39,7 +39,7 @@ export interface ActionCardProps {
   /** Plugin/category label rendered as a subdued badge. */
   category?: string;
   /** Icon (PascalCase) shown to the left of the title - lucide or brand. */
-  icon?: IconName;
+  icon?: PluginIcon;
   /** Toggle for the action's `enabled` flag. Omit to hide the toggle. */
   enabled?: boolean;
   onEnabledChange?: (enabled: boolean) => void;
@@ -162,6 +162,9 @@ export const ActionCard: React.FC<ActionCardProps> = ({
     onExpandedChange?.(next);
   };
   const hasErrors = errors !== undefined && errors.length > 0;
+  // ONE value for the toggle's state AND its label: an action with no
+  // `enabled` flag is on, so the toggle shows on and offers "Disable".
+  const isEnabled = enabled ?? true;
 
   return (
     <Card
@@ -243,9 +246,9 @@ export const ActionCard: React.FC<ActionCardProps> = ({
         </button>
         {onEnabledChange && (
           <Toggle
-            checked={enabled ?? true}
+            checked={isEnabled}
             onCheckedChange={onEnabledChange}
-            aria-label={enabled ? "Disable action" : "Enable action"}
+            aria-label={isEnabled ? "Disable action" : "Enable action"}
           />
         )}
         {actions && actions.length > 0 && (

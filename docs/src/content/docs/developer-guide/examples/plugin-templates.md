@@ -74,7 +74,7 @@ export const myFeatureResource = defineResource(pluginMetadata, "myfeature", {
 export const myFeatureAccess = myFeatureResource.rules;
 export const myFeatureResourceTypes = { myfeature: myFeatureResource.type };
 
-// Backend: env.registerResource(myFeatureResource);
+// Backend: env.registerResource({ resource: myFeatureResource });
 ```
 
 ---
@@ -167,7 +167,7 @@ export interface WidgetContributor {
   describe(args: { itemId: string }): Promise<string>;
 }
 export const widgetExtensionPoint =
-  createExtensionPoint<WidgetExtensionPoint>("widget.contributors");
+  createExtensionPoint<WidgetExtensionPoint>({ id: "widget.contributors" });
 export const widgetHooks = {
   itemCreated: defineHook({ id: "widget.item.created", payload: z.object({ itemId: z.string() }) }),
 } as const;
