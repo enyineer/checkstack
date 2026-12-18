@@ -13,8 +13,7 @@
   },
   "checkstack": {
     "type": "backend",
-    "pluginId": "storage-postgres",
-    "engines": "^0.149.0"
+    "pluginId": "storage-postgres"
   },
   "scripts": {
     "dev": "checkstack-dev",

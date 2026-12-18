@@ -12,8 +12,7 @@
     }
   },
   "checkstack": {
-    "type": "common",
-    "engines": "^0.149.0"
+    "type": "common"
   },
   "scripts": {
     "pack": "checkstack-scripts plugin-pack",

@@ -16,7 +16,6 @@
   },
   "checkstack": {
     "type": "backend",
-    "engines": "^0.149.0",
     "bundle": [
       "@checkstack/storage-common",
       "@checkstack/storage-backend-api",

@@ -15,8 +15,7 @@
     "dist"
   ],
   "checkstack": {
-    "type": "frontend",
-    "engines": "^0.149.0"
+    "type": "frontend"
   },
   "scripts": {
     "dev": "checkstack-dev",

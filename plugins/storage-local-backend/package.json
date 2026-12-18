@@ -13,8 +13,7 @@
   },
   "checkstack": {
     "type": "backend",
-    "pluginId": "storage-local",
-    "engines": "^0.149.0"
+    "pluginId": "storage-local"
   },
   "scripts": {
     "dev": "checkstack-dev",

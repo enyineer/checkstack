@@ -13,8 +13,7 @@
   },
   "checkstack": {
     "type": "backend",
-    "pluginId": "storage-s3",
-    "engines": "^0.149.0"
+    "pluginId": "storage-s3"
   },
   "scripts": {
     "dev": "checkstack-dev",

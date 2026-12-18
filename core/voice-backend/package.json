@@ -19,7 +19,6 @@
   },
   "checkstack": {
     "type": "backend",
-    "engines": "^0.149.0",
     "bundle": [
       "@checkstack/voice-common",
       "@checkstack/voice-backend-api",

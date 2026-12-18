@@ -14,8 +14,7 @@
   },
   "checkstack": {
     "type": "frontend",
-    "pluginId": "storage",
-    "engines": "^0.149.0"
+    "pluginId": "storage"
   },
   "scripts": {
     "pack": "checkstack-scripts plugin-pack",

@@ -12,8 +12,7 @@
     }
   },
   "checkstack": {
-    "type": "backend-api",
-    "engines": "^0.149.0"
+    "type": "backend-api"
   },
   "scripts": {
     "pack": "checkstack-scripts plugin-pack",

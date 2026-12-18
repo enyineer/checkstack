@@ -8,8 +8,7 @@
   "main": "src/index.ts",
   "checkstack": {
     "type": "backend",
-    "pluginId": "voice-twilio",
-    "engines": "^0.149.0"
+    "pluginId": "voice-twilio"
   },
   "scripts": {
     "dev": "checkstack-dev",
