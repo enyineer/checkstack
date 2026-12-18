@@ -118,7 +118,7 @@ describe.skipIf(!isIntegrationEnabled())("no-alert-route coverage gap (Postgres)
   it("is a gap-contribution of triage: counts only the given systems and links the routing settings page", async () => {
     await follow({ user: "u1", ref: [SYSTEM, "s1"] });
     const gap = createNoAlertRouteCoverageGap({ db: testDb.db });
-    expect(gap.id).toBe("no-alert-route");
+    expect(gap.id).toBe("notification.no-alert-route");
     const principal = { type: "service", pluginId: "triage" } as const;
     const result = await gap.describe({ systemIds: ["s1", "s2", "s3"], principal });
     expect(result.systemIds).toHaveLength(2);

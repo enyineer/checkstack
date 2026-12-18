@@ -421,8 +421,8 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       // --- Install the bundle via the Plugin Manager UI ---
       await page.goto("/settings/plugins/install");
       await expect(page.getByRole("heading", { name: "Install plugin" })).toBeVisible();
-      await page.getByRole("tab", { name: "Tarball Upload" }).click();
-      await page.locator("#tarball-file").setInputFiles(bundleTarball);
+      await page.getByRole("tab", { name: "Tarball upload" }).click();
+      await page.locator("#source-upload-file").setInputFiles(bundleTarball);
       await page.getByRole("button", { name: /Upload & preview/i }).click();
 
       // Typed-confirmation modal: type the primary package name, then Install.

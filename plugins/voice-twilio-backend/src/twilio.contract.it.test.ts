@@ -24,11 +24,30 @@ import {
   expect,
   it,
 } from "bun:test";
-import { dirname, resolve } from "node:path";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { coreServices, type ContractRouter } from "@checkstack/backend-api";
+import {
+  coreServices,
+  Versioned,
+  type ContractRouter,
+} from "@checkstack/backend-api";
+import { z } from "zod";
+import {
+  createHeadlessStorageService,
+  storageSchema,
+} from "@checkstack/storage-backend";
+import { pluginMetadata as storageMetadata } from "@checkstack/storage-common";
+import { storageServiceRef } from "@checkstack/storage-backend-api";
+import {
+  LOCAL_ADAPTER_ID,
+  localStorageAdapter,
+} from "@checkstack/storage-local-backend";
+import { pluginMetadata as voiceMetadata } from "@checkstack/voice-common";
 import {
   callRouter,
+  createMemoryConfig,
   createTestPlugin,
   isIntegrationEnabled,
   provideService,
@@ -51,6 +70,7 @@ import {
   type FlowGraph,
 } from "@checkstack/voice-common";
 import voiceBackend from "@checkstack/voice-backend";
+import { pluginMetadata, TWILIO_PROVIDER_ID } from "./plugin-metadata";
 import { createTwilioVoiceProvider } from "./provider";
 import { createTwilioRestClient } from "./rest";
 import * as schema from "./schema";
@@ -74,6 +94,64 @@ const voiceMigrations = resolve(
   "voice-backend",
   "drizzle",
 );
+
+const storageMigrations = resolve(
+  here,
+  "..",
+  "..",
+  "..",
+  "core",
+  "storage-backend",
+  "drizzle",
+);
+
+/**
+ * The storage platform the voice plugin boots against: the REAL storage service
+ * (object index in Postgres, streaming service, adapter registry) over the
+ * platform's own local-folder adapter on a temporary directory. Nothing is
+ * stubbed, so voice registering or using a namespace wrongly fails here.
+ */
+async function createRealStorage() {
+  const storageDb = await withTestDb({
+    schema: storageSchema,
+    migrationsFolder: storageMigrations,
+  });
+  const directory = await mkdtemp(join(tmpdir(), "twilio-it-storage-"));
+  const config = createMemoryConfig();
+  // Both size classes on the folder adapter, folder set (the Storage page's saved state).
+  await config.set({
+    id: "selection",
+    config: new Versioned({
+      version: 1,
+      schema: z.object({
+        small: z.string().nullable(),
+        large: z.string().nullable(),
+      }),
+    }),
+    data: { small: LOCAL_ADAPTER_ID, large: LOCAL_ADAPTER_ID },
+  });
+  await config.set({
+    id: `adapter.${LOCAL_ADAPTER_ID}`,
+    config: localStorageAdapter.config,
+    data: { directory },
+  });
+  const headless = createHeadlessStorageService({
+    db: storageDb.db,
+    config,
+    adapters: [localStorageAdapter],
+    owner: { pluginId: voiceMetadata.pluginId },
+  });
+  return {
+    storage: headless.storage,
+    pluginId: storageMetadata.pluginId,
+    async dispose() {
+      await headless.close();
+      await storageDb.dispose();
+      await rm(directory, { recursive: true, force: true });
+    },
+  };
+}
+let realStorage: Awaited<ReturnType<typeof createRealStorage>> | undefined;
 
 const admin = userPrincipal({
   id: "admin",
@@ -259,6 +337,7 @@ describe.skipIf(!isIntegrationEnabled())(
   "Twilio provider through the voice platform (shared Postgres)",
   () => {
     beforeAll(async () => {
+      realStorage = await createRealStorage();
       voiceDb = await withTestDb({
         schema: {},
         migrationsFolder: voiceMigrations,
@@ -280,6 +359,7 @@ describe.skipIf(!isIntegrationEnabled())(
         database: voiceDb.db,
         services: [
           provideService(coreServices.cacheManager, cacheStub),
+          provideService(storageServiceRef, realStorage.storage),
           provideService(directAcknowledgeServiceRef, {
             acknowledge: async (args) => {
               acknowledged.push(args);
@@ -300,7 +380,12 @@ describe.skipIf(!isIntegrationEnabled())(
         (entry) => entry.ref.id === voiceProviderHostRef.id,
       )!.impl as VoiceProviderHost;
 
-      voice.extensionPointHandle({ ref: voiceProviderExtensionPoint }).register(
+      voice
+        .extensionPointHandle({
+          ref: voiceProviderExtensionPoint,
+          contributor: pluginMetadata,
+        })
+        .register(
         createTwilioVoiceProvider({
           store: createTwilioCallStore({ db: twilioDb.db }),
           rest: createTwilioRestClient({ apiBase: stub.url }),
@@ -321,12 +406,12 @@ describe.skipIf(!isIntegrationEnabled())(
       const router = voice.routerAt<ContractRouter<typeof voiceContract>>();
       await callRouter({
         procedure: router.setProviderConfig,
-        input: { providerId: "twilio", config: { ...TEST_CONFIG } },
+        input: { providerId: TWILIO_PROVIDER_ID, config: { ...TEST_CONFIG } },
         as: admin,
       });
       await callRouter({
         procedure: router.setActiveProvider,
-        input: { providerId: "twilio" },
+        input: { providerId: TWILIO_PROVIDER_ID },
         as: admin,
       });
       // The AI plugin contributes the call assistant; the administrator chooses its connection.
@@ -343,6 +428,7 @@ describe.skipIf(!isIntegrationEnabled())(
       stub?.stop();
       await voiceDb?.dispose();
       await twilioDb?.dispose();
+      await realStorage?.dispose();
     });
     beforeEach(async () => {
       await voiceDb.pool.query("TRUNCATE call_flows, call_records");

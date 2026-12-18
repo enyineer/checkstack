@@ -20,6 +20,15 @@
       "path": "../../core/notification-backend-api"
     },
     {
+      "path": "../../core/storage-backend"
+    },
+    {
+      "path": "../../core/storage-backend-api"
+    },
+    {
+      "path": "../../core/storage-common"
+    },
+    {
       "path": "../../core/test-utils-backend"
     },
     {
@@ -30,6 +39,9 @@
     },
     {
       "path": "../../core/voice-common"
+    },
+    {
+      "path": "../storage-local-backend"
     }
   ]
 }

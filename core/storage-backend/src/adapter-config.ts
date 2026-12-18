@@ -123,9 +123,18 @@ export class AdapterConfigError extends Error {
 export function createAdapterConfigStore({
   config,
   registry,
+  readLegacyIds = false,
 }: {
   config: ConfigService;
   registry: AdapterRegistry;
+  /**
+   * Resolve settings still saved under a bare adapter id (`local`) as the
+   * qualified adapter (`storage-local.local`) when READING, without writing
+   * anything. The running app renames them once at start (`migrateLegacyIds`);
+   * a read-only process that can run before that (the speech prefetch
+   * init-container on an upgrade) sets this instead.
+   */
+  readLegacyIds?: boolean;
 }): AdapterConfigStore {
   const requireAdapter = ({ adapterId }: { adapterId: string }) => {
     const adapter = registry.get(adapterId);
@@ -137,14 +146,31 @@ export function createAdapterConfigStore({
     return adapter;
   };
 
+  const readAdapterSettings = async ({
+    adapterId,
+    adapter,
+  }: {
+    adapterId: string;
+    adapter: ReturnType<typeof requireAdapter>;
+  }) => {
+    const saved = await config.get({
+      id: adapterConfigId({ adapterId }),
+      config: adapter.config,
+    });
+    if (saved !== undefined || !readLegacyIds) return saved;
+    const legacy = legacyIdOf({ adapterId });
+    if (legacy === undefined) return;
+    return config.get({
+      id: adapterConfigId({ adapterId: legacy }),
+      config: adapter.config,
+    });
+  };
+
   const load: AdapterConfigStore["load"] = ({ adapterId }) => {
     const adapter = requireAdapter({ adapterId });
     // Read through the ADAPTER's own Versioned: a row saved at an older
     // settings version is migrated by the adapter's chain.
-    return config.get({
-      id: adapterConfigId({ adapterId }),
-      config: adapter.config,
-    });
+    return readAdapterSettings({ adapterId, adapter });
   };
 
   const resolve: AdapterConfigStore["resolve"] = async ({ adapterId }) => {
@@ -165,6 +191,23 @@ export function createAdapterConfigStore({
       large: null,
     };
 
+  /** A bare id names the one installed adapter whose local id it is; anything else stays as saved. */
+  const qualify = (chosen: string | null) => {
+    if (chosen === null || registry.get(chosen)) return chosen;
+    const matches = registry
+      .list()
+      .filter((adapter) => legacyIdOf({ adapterId: adapter.id }) === chosen);
+    const [only] = matches;
+    return matches.length === 1 && only !== undefined ? only.id : chosen;
+  };
+
+  /** The raw choice, or (reading legacy ids) the one adapter a bare id names. */
+  const readEffectiveSelection = async () => {
+    const selection = await readSelection();
+    if (!readLegacyIds) return selection;
+    return { small: qualify(selection.small), large: qualify(selection.large) };
+  };
+
   /**
    * A stored selection, or the adapter that declares `defaultFor` this class
    * (no adapter id is special: the Postgres adapter declares it for `small`).
@@ -174,7 +217,7 @@ export function createAdapterConfigStore({
   }: {
     sizeClass: StorageSizeClass;
   }): Promise<{ adapterId: string | null; isDefault: boolean }> => {
-    const selection = await readSelection();
+    const selection = await readEffectiveSelection();
     const chosen = selection[sizeClass];
     if (chosen) return { adapterId: chosen, isDefault: false };
     const declared = registry.defaultFor({ sizeClass });

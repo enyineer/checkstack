@@ -225,6 +225,30 @@ describe("qualifying adapter ids in saved settings (data written before ids were
     });
   });
 
+  it("reads legacy ids without writing when asked to (a read-only process that runs before the rename)", async () => {
+    const { registry, config } = setup();
+    const configs = createAdapterConfigStore({
+      config,
+      registry,
+      readLegacyIds: true,
+    });
+    config.data.set("adapter.local", { label: "disk" });
+    config.data.set("selection", { small: null, large: "local" });
+    expect(await configs.classSelection({ sizeClass: "large" })).toMatchObject({
+      adapterId: LOCAL,
+      state: "ready",
+    });
+    expect(await configs.load({ adapterId: LOCAL })).toEqual({ label: "disk" });
+    // Nothing was renamed or rewritten.
+    expect(config.data.get("selection")).toEqual({ small: null, large: "local" });
+    expect(config.data.has("adapter.local")).toBe(true);
+    // The default reader (the running app) does not guess.
+    const strict = createAdapterConfigStore({ config, registry });
+    expect(await strict.classSelection({ sizeClass: "large" })).toMatchObject({
+      state: "missing-adapter",
+    });
+  });
+
   it("is idempotent and changes nothing on a fresh install", async () => {
     const { config, configs } = setup();
     expect(await configs.migrateLegacyIds()).toEqual({

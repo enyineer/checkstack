@@ -84,6 +84,9 @@ const entry: SpeechLibraryEntry = {
       sources: {
         "linux-x64": { url: UPSTREAM, sha256: SHA, size: MODEL.byteLength },
         "linux-arm64": { url: UPSTREAM, sha256: SHA, size: MODEL.byteLength },
+        // So the suite also runs on a developer's Mac.
+        "darwin-x64": { url: UPSTREAM, sha256: SHA, size: MODEL.byteLength },
+        "darwin-arm64": { url: UPSTREAM, sha256: SHA, size: MODEL.byteLength },
       },
     },
   ],
@@ -174,6 +177,8 @@ describe.skipIf(!isIntegrationEnabled())(
         },
       });
       // Large-file storage: a local folder, as the admin configured it on the Storage page.
+      // Saved under the BARE adapter id (`local`), as before ids were qualified: the init container
+      // can run before the upgraded app renames these rows, and must still find the folder.
       await putConfig({
         pluginId: "storage",
         configId: "selection",
@@ -249,7 +254,7 @@ describe.skipIf(!isIntegrationEnabled())(
         "SELECT namespace, sha256, adapter_id FROM storage_object",
       );
       expect(indexed.rows).toEqual([
-        { namespace: "voice-speech", sha256: SHA, adapter_id: "local" },
+        { namespace: "voice-speech", sha256: SHA, adapter_id: "storage-local.local" },
       ]);
       expect(
         (await readdir(storageDir, { recursive: true })).length,

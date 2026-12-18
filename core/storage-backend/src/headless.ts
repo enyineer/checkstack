@@ -55,7 +55,11 @@ export function createHeadlessStorageService({
   }
   const namespaces = createNamespaceRegistry();
   const pool = createConnectionPool();
-  const configs = createAdapterConfigStore({ config, registry });
+  const configs = createAdapterConfigStore({
+    config,
+    registry,
+    readLegacyIds: true,
+  });
   const core = createStorageService({
     namespaces,
     configs,
