@@ -76,3 +76,29 @@ export function describeItService(service: ItServiceName, name: string, fn: () =
 export function describeItInProcess(name: string, fn: () => void): void {
   describe.skipIf(!isProtocolItEnabled())(`[in-process] ${name}`, fn);
 }
+
+/**
+ * `describe` for a suite that needs a HEAVY compose service which is not part
+ * of the default stack (a compose profile), such as the k3s cluster for the
+ * Kubernetes health check. Runs only in the protocol lane AND when the named
+ * env flag is truthy, so `bun run test:it:protocols` stays green on a machine
+ * or CI job that did not start the service.
+ *
+ * ```ts
+ * describeItOptIn({ flag: "CHECKSTACK_IT_KUBERNETES", name: "k3s", fn: () => { ... } });
+ * ```
+ */
+export function describeItOptIn({
+  flag,
+  name,
+  fn,
+}: {
+  flag: string;
+  name: string;
+  fn: () => void;
+}): void {
+  describe.skipIf(!isProtocolItEnabled() || !truthy(process.env[flag]))(
+    `[opt-in ${flag}] ${name}`,
+    fn,
+  );
+}

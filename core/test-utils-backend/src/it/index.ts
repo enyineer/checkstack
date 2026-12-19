@@ -9,6 +9,7 @@ export {
 export {
   describeIt,
   describeItInProcess,
+  describeItOptIn,
   describeItService,
   isItEnabled,
   isItServiceEnabled,

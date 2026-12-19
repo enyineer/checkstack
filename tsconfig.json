@@ -595,6 +595,9 @@
       "path": "./plugins/healthcheck-jenkins-backend"
     },
     {
+      "path": "./plugins/healthcheck-kubernetes-backend"
+    },
+    {
       "path": "./plugins/healthcheck-mysql-backend"
     },
     {

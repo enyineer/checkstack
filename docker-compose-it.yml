@@ -346,3 +346,41 @@ services:
       timeout: 3s
       retries: 30
       start_period: 3s
+
+  # A real single-node Kubernetes (k3s) for the Kubernetes health check. It is
+  # HEAVY (privileged, ~1 GB, ~30-60 s to boot), so it sits behind the
+  # `kubernetes` compose profile and is NOT started by `it:up`:
+  #
+  #   docker compose -f docker-compose-it.yml --profile kubernetes up -d --wait k3s
+  #   CHECKSTACK_IT_KUBERNETES=1 bun run test:it:protocols plugins/healthcheck-kubernetes
+  #
+  # The unit tests run the same collectors against recorded API responses.
+  # k3s writes its admin kubeconfig to test-fixtures/it/k3s/ (git-ignored); the
+  # IT test reads it from there and rewrites the server to the published port.
+  k3s:
+    profiles: ["kubernetes"]
+    image: rancher/k3s:v1.31.4-k3s1
+    command:
+      - server
+      - --disable=traefik
+      - --disable=servicelb
+      - --disable=metrics-server
+      - --disable-network-policy
+      - --tls-san=127.0.0.1
+      - --write-kubeconfig-mode=644
+    privileged: true
+    environment:
+      K3S_KUBECONFIG_OUTPUT: /output/kubeconfig.yaml
+    tmpfs:
+      - /run
+      - /var/run
+    volumes:
+      - ./test-fixtures/it/k3s:/output
+    ports:
+      - "25643:6443"
+    healthcheck:
+      test: ["CMD", "kubectl", "get", "--raw", "/readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s

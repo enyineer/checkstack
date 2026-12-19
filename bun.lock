@@ -4646,6 +4646,25 @@
         "typescript": "^5.0.0",
       },
     },
+    "plugins/healthcheck-kubernetes-backend": {
+      "name": "@checkstack/healthcheck-kubernetes-backend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/healthcheck-backend-api": "workspace:*",
+        "@checkstack/healthcheck-common": "workspace:*",
+        "yaml": "^2.8.3",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "plugins/healthcheck-mysql-backend": {
       "name": "@checkstack/healthcheck-mysql-backend",
       "version": "0.6.3",
@@ -5888,6 +5907,8 @@
     "@checkstack/healthcheck-http-backend": ["@checkstack/healthcheck-http-backend@workspace:plugins/healthcheck-http-backend"],
 
     "@checkstack/healthcheck-jenkins-backend": ["@checkstack/healthcheck-jenkins-backend@workspace:plugins/healthcheck-jenkins-backend"],
+
+    "@checkstack/healthcheck-kubernetes-backend": ["@checkstack/healthcheck-kubernetes-backend@workspace:plugins/healthcheck-kubernetes-backend"],
 
     "@checkstack/healthcheck-mysql-backend": ["@checkstack/healthcheck-mysql-backend@workspace:plugins/healthcheck-mysql-backend"],
 
