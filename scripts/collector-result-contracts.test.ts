@@ -24,6 +24,10 @@ import { patternOccurrenceResultContract } from "../core/logstream-backend/src/h
 import { windowMetricsResultContract } from "../core/logstream-backend/src/health/window-metrics-collector.ts";
 import { metricWindowResultContract } from "../core/metricstream-backend/src/health/metric-window-collector.ts";
 import { lookupResultContract } from "../plugins/healthcheck-dns-backend/src/lookup-collector.ts";
+import { consistencyResultContract } from "../plugins/healthcheck-dns-backend/src/consistency-collector.ts";
+import { snmpInterfacesResultContract } from "../plugins/healthcheck-snmp-backend/src/snmp-interfaces-collector.ts";
+import { snmpTableResultContract } from "../plugins/healthcheck-snmp-backend/src/snmp-table-collectors.ts";
+import { expiryResultContract } from "../plugins/healthcheck-domain-backend/src/expiry-collector.ts";
 import { grpcHealthResultContract } from "../plugins/healthcheck-grpc-backend/src/health-collector.ts";
 import { requestResultContract } from "../plugins/healthcheck-http-backend/src/request-collector.ts";
 import { queryResultContract as mysqlQueryResultContract } from "../plugins/healthcheck-mysql-backend/src/query-collector.ts";
@@ -63,6 +67,10 @@ const CONTRACTS: Record<string, CollectorResultContract<unknown, string>> = {
   "core/logstream-backend/src/health/window-metrics-collector.ts": windowMetricsResultContract,
   "core/metricstream-backend/src/health/metric-window-collector.ts": metricWindowResultContract,
   "plugins/healthcheck-dns-backend/src/lookup-collector.ts": lookupResultContract,
+  "plugins/healthcheck-dns-backend/src/consistency-collector.ts": consistencyResultContract,
+  "plugins/healthcheck-snmp-backend/src/snmp-interfaces-collector.ts": snmpInterfacesResultContract,
+  "plugins/healthcheck-snmp-backend/src/snmp-table-collectors.ts": snmpTableResultContract,
+  "plugins/healthcheck-domain-backend/src/expiry-collector.ts": expiryResultContract,
   "plugins/healthcheck-grpc-backend/src/health-collector.ts": grpcHealthResultContract,
   "plugins/healthcheck-http-backend/src/request-collector.ts": requestResultContract,
   "plugins/healthcheck-mysql-backend/src/query-collector.ts": mysqlQueryResultContract,

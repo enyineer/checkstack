@@ -4572,6 +4572,25 @@
         "typescript": "^5.0.0",
       },
     },
+    "plugins/healthcheck-domain-backend": {
+      "name": "@checkstack/healthcheck-domain-backend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/cache-api": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/healthcheck-backend-api": "workspace:*",
+        "@checkstack/healthcheck-common": "workspace:*",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "plugins/healthcheck-grpc-backend": {
       "name": "@checkstack/healthcheck-grpc-backend",
       "version": "0.4.14",
@@ -5857,6 +5876,8 @@
     "@checkstack/healthcheck-container-common": ["@checkstack/healthcheck-container-common@workspace:plugins/healthcheck-container-common"],
 
     "@checkstack/healthcheck-dns-backend": ["@checkstack/healthcheck-dns-backend@workspace:plugins/healthcheck-dns-backend"],
+
+    "@checkstack/healthcheck-domain-backend": ["@checkstack/healthcheck-domain-backend@workspace:plugins/healthcheck-domain-backend"],
 
     "@checkstack/healthcheck-execution": ["@checkstack/healthcheck-execution@workspace:core/healthcheck-execution"],
 

@@ -26,7 +26,7 @@ import {
 } from "./transport-client";
 
 /** What the multi-OID and walk collectors expose to rules. */
-const tableResultContract = defineCollectorResult({
+export const snmpTableResultContract = defineCollectorResult({
   schema: snmpTableResultSchema,
   assertable: {
     entryCount: { label: "OIDs returned", kind: "number" },
@@ -96,7 +96,7 @@ export class SnmpMultiCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: multiConfigSchema });
   result = new Versioned({ version: 1, schema: snmpTableResultSchema });
-  resultContract = tableResultContract;
+  resultContract = snmpTableResultContract;
   aggregatedResult = createSnmpTableAggregatedResult();
 
   async execute({
@@ -208,7 +208,7 @@ export class SnmpWalkCollector implements CollectorStrategy<
 
   config = new Versioned({ version: 1, schema: walkConfigSchema });
   result = new Versioned({ version: 1, schema: snmpTableResultSchema });
-  resultContract = tableResultContract;
+  resultContract = snmpTableResultContract;
   aggregatedResult = createSnmpTableAggregatedResult();
 
   async execute({

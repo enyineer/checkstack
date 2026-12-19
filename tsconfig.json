@@ -583,6 +583,9 @@
       "path": "./plugins/healthcheck-dns-backend"
     },
     {
+      "path": "./plugins/healthcheck-domain-backend"
+    },
+    {
       "path": "./plugins/healthcheck-grpc-backend"
     },
     {
