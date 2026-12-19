@@ -6,6 +6,7 @@ import { SatelliteClient } from "./satellite-client";
 import { SatelliteSandboxPolicyCache } from "./sandbox-policy-cache";
 import { Scheduler } from "./scheduler";
 import { loadStrategies } from "./strategy-loader";
+import { collectStrategyReadiness } from "./strategy-readiness";
 import { executeAssignment } from "./execute-assignment";
 import { handleTestRun } from "./test-run";
 import { SatelliteScriptPackages } from "./satellite-script-packages";
@@ -130,6 +131,12 @@ const client = new SatelliteClient({
   version: VERSION,
   logger,
   ...(telemetryEnabled ? { capabilities } : {}),
+  // What this host can run (e.g. whether it has a browser), reported with every
+  // authenticate/heartbeat. NOT a capability: it never turns telemetry on.
+  strategyReadiness: () =>
+    collectStrategyReadiness({
+      strategies: healthCheckRegistry.getStrategiesWithMeta(),
+    }),
   onAssignments: (assignments: SatelliteAssignment[]) => {
     scheduler.updateAssignments(assignments);
   },

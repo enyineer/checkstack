@@ -28,6 +28,8 @@ import {
 } from "@checkstack/common";
 import { OFFLINE_THRESHOLD_MS } from "@checkstack/satellite-common";
 import { CapabilityExplainer } from "./CapabilityExplainer";
+import { StrategyReadinessList } from "./StrategyReadinessList";
+import { unreadyStrategies } from "../lib/strategy-readiness";
 import {
   OFFLINE_THRESHOLD_MAX,
   OFFLINE_THRESHOLD_MIN,
@@ -217,6 +219,21 @@ export const EditSatelliteDialog: React.FC<Props> = ({
               </p>
               <CapabilityExplainer capabilities={satellite.capabilities} />
             </div>
+
+            {unreadyStrategies({
+              strategyReadiness: satellite.strategyReadiness,
+            }).length > 0 && (
+              <div className="grid gap-2 rounded-lg border bg-card p-3">
+                <p className="text-sm font-medium">Check types this satellite cannot run</p>
+                <p className="text-xs text-muted-foreground">
+                  Reported by the satellite agent. Checks of these types cannot
+                  be assigned to it until the host is fixed.
+                </p>
+                <StrategyReadinessList
+                  strategyReadiness={satellite.strategyReadiness}
+                />
+              </div>
+            )}
 
             <FormError>{saveError}</FormError>
           </div>

@@ -13,6 +13,42 @@ export const SatelliteStatusSchema = z.enum(["online", "offline"]);
 export type SatelliteStatus = z.infer<typeof SatelliteStatusSchema>;
 
 /**
+ * Whether one strategy can run on a satellite, as that satellite reports it
+ * (the strategy's own `readiness()`, evaluated on the satellite host). Reported
+ * for the strategies that declare a readiness only; absent means "no
+ * declaration" (the strategy needs nothing the host may lack).
+ */
+export const SatelliteStrategyReadinessSchema = z.discriminatedUnion("ready", [
+  z.object({ ready: z.literal(true), label: z.string().max(200).optional() }),
+  z.object({
+    ready: z.literal(false),
+    reason: z.string().max(1000),
+    /** The strategy's display name ("Browser"), so a UI never shows its raw id. */
+    label: z.string().max(200).optional(),
+  }),
+]);
+
+export type SatelliteStrategyReadiness = z.infer<
+  typeof SatelliteStrategyReadinessSchema
+>;
+
+/**
+ * Per-strategy readiness keyed by qualified strategy id
+ * (`healthcheck-browser.browser`). Separate from `capabilities` on purpose:
+ * advertising a capability switches the satellite's telemetry client on, a
+ * readiness report must not.
+ */
+export const SatelliteStrategyReadinessMapSchema = z
+  .record(z.string().max(200), SatelliteStrategyReadinessSchema)
+  .refine((map) => Object.keys(map).length <= 500, {
+    message: "At most 500 strategies can report a readiness",
+  });
+
+export type SatelliteStrategyReadinessMap = z.infer<
+  typeof SatelliteStrategyReadinessMapSchema
+>;
+
+/**
  * Full satellite record as stored in the database.
  * tokenHash is intentionally excluded from the schema —
  * it should never leave the backend.
@@ -28,6 +64,13 @@ export const SatelliteSchema = z.object({
    * older records / version-skewed agents surface as "no capabilities".
    */
   capabilities: z.array(z.string()).default([]),
+  /**
+   * What each strategy that declares a readiness reported on the last
+   * connect/heartbeat (see {@link SatelliteStrategyReadinessMapSchema}). Empty
+   * for a satellite that never reported (an older agent): "unknown", not
+   * "ready".
+   */
+  strategyReadiness: SatelliteStrategyReadinessMapSchema.default({}),
   lastHeartbeatAt: z.date().optional(),
   /**
    * This satellite's own offline tolerance, in milliseconds. Absent means the

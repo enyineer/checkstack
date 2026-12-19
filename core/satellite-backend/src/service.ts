@@ -1,9 +1,10 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { satellites } from "./schema";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   SatelliteClientIdSchema,
+  type SatelliteStrategyReadinessMap,
   type SatelliteWithStatus,
 } from "@checkstack/satellite-common";
 import {
@@ -93,6 +94,7 @@ export class SatelliteService {
       region: row.region,
       tags: row.tags,
       capabilities: row.capabilities,
+      strategyReadiness: row.strategyReadiness ?? {},
       lastHeartbeatAt: row.lastHeartbeatAt ?? undefined,
       offlineThresholdMs: row.offlineThresholdMs ?? undefined,
       version: row.version ?? undefined,
@@ -283,6 +285,55 @@ export class SatelliteService {
   }
 
   /**
+   * Persist what the satellite reported about the strategies it can run (see
+   * `satellites.strategy_readiness`). Written on connect and on every heartbeat
+   * that carries a report, so the statement is a no-op while nothing changed
+   * (`IS DISTINCT FROM`): a heartbeat then costs no row rewrite.
+   */
+  async updateStrategyReadiness(
+    id: string,
+    strategyReadiness: SatelliteStrategyReadinessMap,
+  ): Promise<void> {
+    await this.db
+      .update(satellites)
+      .set({ strategyReadiness })
+      .where(
+        and(
+          eq(satellites.id, id),
+          sql`${satellites.strategyReadiness} IS DISTINCT FROM ${JSON.stringify(strategyReadiness)}::jsonb`,
+        ),
+      );
+  }
+
+  /**
+   * The reported strategy readiness of the given satellites (unknown ids are
+   * omitted). Read from Postgres so every pod answers alike.
+   */
+  async getStrategyReadiness(
+    satelliteIds: readonly string[],
+  ): Promise<
+    { id: string; name: string; strategyReadiness: SatelliteStrategyReadinessMap }[]
+  > {
+    const valid = satelliteIds.filter(
+      (id) => SatelliteClientIdSchema.safeParse(id).success,
+    );
+    if (valid.length === 0) return [];
+    const rows = await this.db
+      .select({
+        id: satellites.id,
+        name: satellites.name,
+        strategyReadiness: satellites.strategyReadiness,
+      })
+      .from(satellites)
+      .where(inArray(satellites.id, valid));
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      strategyReadiness: row.strategyReadiness ?? {},
+    }));
+  }
+
+  /**
    * Get IDs of all satellites currently considered online.
    */
   async getOnlineSatelliteIds(): Promise<string[]> {
@@ -463,6 +514,7 @@ export class SatelliteService {
       region: row.region,
       tags: row.tags,
       capabilities: row.capabilities,
+      strategyReadiness: row.strategyReadiness ?? {},
       lastHeartbeatAt: row.lastHeartbeatAt ?? undefined,
       offlineThresholdMs: row.offlineThresholdMs ?? undefined,
       version: row.version ?? undefined,

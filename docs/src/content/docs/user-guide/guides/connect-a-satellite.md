@@ -132,6 +132,8 @@ The point of the satellite is to run checks from its location. Execution is a pe
 
 Only network strategies can run remotely (HTTP, TCP, ping, DNS, and similar). A check that must run on the core server does not offer a satellite.
 
+A satellite tells Checkstack which check types its host cannot run, for example Browser checks on a satellite that runs from the normal image. Checkstack then refuses to assign a check of that type to it: saving fails with a message naming the satellite and why (for example "Satellite "Paris": Browser unavailable ... run the satellite from the checkstack-satellite-browser image"). The satellite's **Edit** dialog lists the check types it cannot run. A satellite that has not reported yet (an older agent, or one that never connected) is not refused.
+
 The next run executes on the satellite. The result returns through the WebSocket and lands in the check history alongside core-executed runs. The run's page (open a run from the system's **Checks** tab) shows which satellite produced it.
 
 ## Telemetry forwarding and scraping

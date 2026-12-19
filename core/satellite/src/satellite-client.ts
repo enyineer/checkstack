@@ -15,9 +15,10 @@ import type {
   TelemetryAckMessage,
   TestRunMessage,
   TestResultMessage,
+  SatelliteStrategyReadinessMap,
 } from "@checkstack/satellite-common";
 
-import { countLabel } from "@checkstack/common";
+import { countLabel, extractErrorMessage } from "@checkstack/common";
 import { ResultBuffer } from "./result-buffer";
 import { capabilityPayloadVersion } from "./capability-payload-version";
 
@@ -53,6 +54,14 @@ interface SatelliteClientConfig {
    * surface them in the UI. Omitted from the wire when empty/undefined.
    */
   capabilities?: string[];
+  /**
+   * What this host can run, per strategy (see `collectStrategyReadiness`). Sent
+   * in every `authenticate` and `heartbeat`. Independent of `capabilities`: it
+   * never switches the telemetry client on. Evaluated at send time, so a host
+   * that gains or loses a browser converges on the next heartbeat. A throwing
+   * resolver omits the field (the core keeps what it has).
+   */
+  strategyReadiness?: () => Promise<SatelliteStrategyReadinessMap>;
   /**
    * Called when the socket has authenticated (connection is usable). Used to
    * resume the telemetry sender's credit window. Distinct from `onAssignments`,
@@ -323,15 +332,7 @@ export class SatelliteClient {
 
       this.ws.addEventListener("open", () => {
         this.config.logger?.info("WebSocket connection established");
-        this.sendMessage({
-          type: "authenticate",
-          clientId: this.config.clientId,
-          token: this.config.token,
-          protocolVersion: SATELLITE_PROTOCOL_VERSION,
-          ...(this.config.capabilities && this.config.capabilities.length > 0
-            ? { capabilities: this.config.capabilities }
-            : {}),
-        });
+        void this.sendAuthenticate();
       });
 
       this.ws.addEventListener("message", (event) => {
@@ -589,18 +590,54 @@ export class SatelliteClient {
     return Math.round(capped + jitter);
   }
 
+  /** The readiness report for a message, or nothing when it cannot be built. */
+  private async readinessFields(): Promise<{
+    strategyReadiness?: SatelliteStrategyReadinessMap;
+  }> {
+    if (!this.config.strategyReadiness) return {};
+    try {
+      return { strategyReadiness: await this.config.strategyReadiness() };
+    } catch (error) {
+      this.config.logger?.warn(
+        `Could not read strategy readiness: ${extractErrorMessage(error)}`,
+      );
+      return {};
+    }
+  }
+
+  private async sendAuthenticate(): Promise<void> {
+    const readiness = await this.readinessFields();
+    this.sendMessage({
+      type: "authenticate",
+      clientId: this.config.clientId,
+      token: this.config.token,
+      protocolVersion: SATELLITE_PROTOCOL_VERSION,
+      ...(this.config.capabilities && this.config.capabilities.length > 0
+        ? { capabilities: this.config.capabilities }
+        : {}),
+      ...readiness,
+    });
+  }
+
+  private async sendHeartbeat(): Promise<void> {
+    const readiness = await this.readinessFields();
+    if (!this.connected || this.ws?.readyState !== WebSocket.OPEN) return;
+    this.sendMessage({
+      type: "heartbeat",
+      version: this.config.version,
+      uptimeSeconds: Math.round((Date.now() - this.startTime) / 1000),
+      ...(this.config.capabilities && this.config.capabilities.length > 0
+        ? { capabilities: this.config.capabilities }
+        : {}),
+      ...readiness,
+    });
+  }
+
   private startHeartbeat(): void {
     this.stopHeartbeat();
     this.heartbeatTimer = setInterval(() => {
       if (this.connected && this.ws?.readyState === WebSocket.OPEN) {
-        this.sendMessage({
-          type: "heartbeat",
-          version: this.config.version,
-          uptimeSeconds: Math.round((Date.now() - this.startTime) / 1000),
-          ...(this.config.capabilities && this.config.capabilities.length > 0
-            ? { capabilities: this.config.capabilities }
-            : {}),
-        });
+        void this.sendHeartbeat();
       }
     }, HEARTBEAT_INTERVAL_MS);
   }

@@ -23,6 +23,7 @@ const MOCK_SATELLITE: SatelliteWithStatus = {
   region: "eu-west-1",
   tags: {},
   capabilities: [],
+  strategyReadiness: {},
   status: "online",
   createdAt: new Date(),
 };

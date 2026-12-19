@@ -21,6 +21,7 @@ import type { SignalService } from "@checkstack/signal-common";
 import type { QueueManager } from "@checkstack/queue-api";
 import {
   extractErrorMessage,
+  resolveText,
   type InferClient,
 } from "@checkstack/common";
 import type { CatalogApi } from "@checkstack/catalog-common";
@@ -39,6 +40,10 @@ import {
 } from "./config-change-log";
 import { buildSecretChanges } from "./config-secret-diff";
 import { runWithDuplicateGuard } from "./duplicate-guard";
+import {
+  assertSatellitesCanRun,
+  type SatelliteReadinessReader,
+} from "./satellite-readiness-guard";
 import { reconcileHealthCheckJobs } from "./schedule-reconciler";
 import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
 import {
@@ -80,6 +85,13 @@ export interface HealthCheckMutationDeps {
    * downtime that a removed/paused check was holding open). Optional for tests.
    */
   recomputeSystemRollupHealth?: (systemId: string) => Promise<void>;
+  /**
+   * What the satellites report they can run (the satellite plugin's S2S read of
+   * its durable per-satellite readiness). With it, assigning a check to a
+   * satellite that reported it cannot run the strategy is refused. Optional for
+   * tests and a core without the satellite plugin.
+   */
+  readSatellites?: SatelliteReadinessReader;
   logger: Logger;
 }
 
@@ -134,8 +146,24 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
     getEmitHook,
     signalService,
     recomputeSystemRollupHealth,
+    readSatellites,
     logger,
   } = deps;
+
+  /** Refuses satellites that reported they cannot run the strategy. */
+  const assertSatellitesReady = ({
+    strategyId,
+    satelliteIds,
+  }: {
+    strategyId: string;
+    satelliteIds: readonly string[] | undefined;
+  }) =>
+    assertSatellitesCanRun({
+      strategyId,
+      strategyLabel: resolveText(registry.getStrategy(strategyId)?.label ?? strategyId),
+      satelliteIds,
+      readSatellites,
+    });
 
   /** Best-effort change-log row (a failed log write never fails the mutation). */
   const logChange = async ({
@@ -661,6 +689,15 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       onlyWhenChanged?: boolean;
     }): Promise<{ changed: boolean }> {
       const { systemId, configurationId } = assignment;
+      if (assignment.satelliteIds && assignment.satelliteIds.length > 0) {
+        const stored = await service.getConfiguration(configurationId);
+        if (stored) {
+          await assertSatellitesReady({
+            strategyId: stored.strategyId,
+            satelliteIds: assignment.satelliteIds,
+          });
+        }
+      }
       const readSnapshot = async ({ executor }: { executor?: Tx } = {}) => {
         const rows = await service.getSystemAssociations(systemId, executor);
         return rows.find((row) => row.configurationId === configurationId);
@@ -717,6 +754,10 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       assertCreatable({
         strategyId: input.configuration.strategyId,
         collectors: input.configuration.collectors,
+      });
+      await assertSatellitesReady({
+        strategyId: input.configuration.strategyId,
+        satelliteIds: input.satelliteIds,
       });
       const configuration = await guarded({
         strategyConfig: input.configuration.config,

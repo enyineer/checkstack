@@ -9,6 +9,7 @@ import { KeyRound, MapPin, Pencil, Trash} from "lucide-react";
 import { GitOpsSourceBadge } from "@checkstack/gitops-frontend";
 import type { ProvenanceLock } from "@checkstack/gitops-frontend";
 import { SatelliteStatusBadge } from "./SatelliteStatusBadge";
+import { StrategyReadinessList } from "./StrategyReadinessList";
 import { CapabilityBadges } from "./CapabilityBadges";
 
 export interface SatelliteMobileCardProps {
@@ -81,6 +82,11 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
           showEmpty={false}
         />
       )}
+
+      <StrategyReadinessList
+        strategyReadiness={satellite.strategyReadiness}
+        className="mt-3"
+      />
 
       {onEdit && onRotate && onDelete && (
       <RowActions className="mt-3">

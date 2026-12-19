@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { sandboxPolicySchema, TransportStageIdSchema } from "@checkstack/common";
+import { SatelliteStrategyReadinessMapSchema } from "./schemas";
 
 /**
  * The version of ONE capability payload (`telemetry_batch`, `capability_status`,
@@ -163,6 +164,13 @@ const AuthenticateMessageSchema = z.object({
    */
   capabilities: z.array(z.string()).optional(),
   /**
+   * Per-strategy readiness (can this host run the strategy, and why not).
+   * Independent of `capabilities` so reporting it never turns the telemetry
+   * client on. Optional for version-skew safety: an older agent omits it and
+   * the core keeps what it has.
+   */
+  strategyReadiness: SatelliteStrategyReadinessMapSchema.optional(),
+  /**
    * The satellite protocol version this agent speaks (see
    * `SATELLITE_PROTOCOL_VERSION`). Optional: an older agent omits it and counts
    * as the baseline.
@@ -181,6 +189,8 @@ const HeartbeatMessageSchema = z.object({
    * version-skew safety.
    */
   capabilities: z.array(z.string()).optional(),
+  /** Re-reported readiness (see {@link AuthenticateMessageSchema}). */
+  strategyReadiness: SatelliteStrategyReadinessMapSchema.optional(),
 });
 
 // =============================================================================

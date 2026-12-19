@@ -419,6 +419,22 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
           }
         }
 
+        // Persist the per-strategy readiness the agent reported (same
+        // best-effort rule). Separate from capabilities on purpose.
+        if (parsed.strategyReadiness !== undefined) {
+          try {
+            await this.service.updateStrategyReadiness(
+              satellite.id,
+              parsed.strategyReadiness,
+            );
+          } catch (error) {
+            this.logger.error(
+              `Failed to persist strategy readiness for ${satellite.name}:`,
+              error,
+            );
+          }
+        }
+
         // Drive the `connected` edge into the reactive entity (best-effort —
         // never block the auth handshake on a mirror failure). `apply` sets
         // `lastHeartbeatAt = now` so the computed status reads `online`, and
@@ -496,6 +512,13 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
               lastHeartbeatAt: new Date(),
               connectionId,
             });
+          }
+          // Re-reported readiness converges without a reconnect too.
+          if (parsed.strategyReadiness !== undefined) {
+            await this.service.updateStrategyReadiness(
+              authenticatedSatellite.id,
+              parsed.strategyReadiness,
+            );
           }
           // Re-advertised capabilities converge without a reconnect.
           if (parsed.capabilities !== undefined) {

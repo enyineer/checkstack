@@ -121,6 +121,7 @@ import { createHealthcheckHubContributor } from "./system-hub/contributor";
 import { satelliteCheckBridgeExtensionPoint } from "@checkstack/satellite-backend-api";
 import { satelliteHooks } from "@checkstack/satellite-common";
 import { createSatelliteCheckBridge } from "./satellite-bridge";
+import type { SatelliteReadinessReader } from "./satellite-readiness-guard";
 import { createAutomationHealthStateProvider } from "./automation-health-state";
 import { CatalogApi, catalogSystemResource } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
@@ -505,6 +506,18 @@ export default createBackendPlugin({
           secrets: configSecrets,
         });
 
+        // What satellites report they can run, read over the satellite plugin's
+        // S2S RPC (Postgres-backed, so every pod answers alike).
+        const readSatelliteReadiness: SatelliteReadinessReader = async (
+          satelliteIds,
+        ) => {
+          const { satellites } =
+            await satelliteClient.getSatelliteStrategyReadiness({
+              satelliteIds: [...satelliteIds],
+            });
+          return satellites;
+        };
+
         // ─── GitOps Entity Kind Registration ───────────────────────────────
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
         registerHealthcheckGitOpsKinds({
@@ -519,6 +532,7 @@ export default createBackendPlugin({
           getEmitHook: () => storedEmitHook,
           getSignalService: () => signalService,
           recomputeSystemRollupHealth: recomputeRollup,
+          readSatellites: readSatelliteReadiness,
         });
 
         // Contribute one triage issue per failing check (and environment) to
@@ -628,6 +642,7 @@ export default createBackendPlugin({
           });
 
         const healthCheckRouter = createHealthCheckRouter({
+          readSatellites: readSatelliteReadiness,
           database: database as SafeDatabase<typeof schema>,
           heartbeatReader,
           registry: healthCheckRegistry,
