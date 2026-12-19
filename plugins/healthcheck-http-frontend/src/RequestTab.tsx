@@ -7,6 +7,7 @@ import {
   AlertTitle,
   Button,
   Disclosure,
+  DurationInput,
   Input,
   Label,
   Select,
@@ -41,13 +42,6 @@ const ids = (prefix: string) => ({
 
 const messagesAt = (issues: readonly FieldIssue[], key: string): string[] =>
   issues.filter((issue) => issue.path[0] === key).map((issue) => issue.message);
-
-/** A number field that stores nothing when emptied. */
-function parseOptionalInt(text: string): number | undefined | "invalid" {
-  if (text.trim() === "") return undefined;
-  const value = Number(text);
-  return Number.isInteger(value) ? value : "invalid";
-}
 
 /**
  * The Request tab: name, method and URL (a pasted `curl ...` in the URL becomes
@@ -201,21 +195,16 @@ export const RequestTab: React.FC<{
       </section>
 
       <div className="space-y-1">
-        <Label htmlFor={fieldIds.delay}>Wait before sending (ms)</Label>
-        <Input
+        <Label htmlFor={fieldIds.delay}>Wait before sending</Label>
+        <DurationInput
           id={fieldIds.delay}
-          type="number"
-          min={0}
-          max={60_000}
-          inputMode="numeric"
-          className="w-40"
-          placeholder="0"
-          value={step.delayBeforeMs ?? ""}
+          storedAs="ms"
+          presets={["1s", "5s", "30s"]}
+          max="60s"
+          value={step.delayBeforeMs}
           disabled={disabled}
           invalid={messagesAt(issues, "delayBeforeMs").length > 0}
-          onChange={(event) => {
-            const value = parseOptionalInt(event.target.value);
-            if (value === "invalid") return;
+          onChange={(value) => {
             const { delayBeforeMs: _drop, ...rest } = step;
             onChange(value === undefined ? rest : { ...rest, delayBeforeMs: value });
           }}
@@ -259,23 +248,20 @@ export const RequestTab: React.FC<{
               ))}
           </div>
           <div className="space-y-1">
-            <Label htmlFor={fieldIds.timeout}>Request timeout (ms)</Label>
-            <Input
+            <Label htmlFor={fieldIds.timeout}>Request timeout</Label>
+            <DurationInput
               id={fieldIds.timeout}
-              type="number"
-              min={100}
-              inputMode="numeric"
-              placeholder="Rest of the flow timeout"
-              value={step.timeout ?? ""}
+              storedAs="ms"
+              presets={["5s", "10s", "30s"]}
+              value={step.timeout}
               disabled={disabled}
               invalid={messagesAt(issues, "timeout").length > 0}
-              onChange={(event) => {
-                const value = parseOptionalInt(event.target.value);
-                if (value === "invalid") return;
+              onChange={(value) => {
                 const { timeout: _drop, ...rest } = step;
                 onChange(value === undefined ? rest : { ...rest, timeout: value });
               }}
             />
+            <p className="text-xs text-muted-foreground">Empty uses the rest of the flow timeout.</p>
             {messagesAt(issues, "timeout").map((message) => (
               <p key={message} className="text-xs text-destructive" role="alert">
                 {message}

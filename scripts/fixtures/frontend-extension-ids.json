@@ -282,6 +282,11 @@
       "healthcheck.tour"
     ]
   },
+  "healthcheck-http": {
+    "core.forms.field-renderer": [
+      "healthcheck-http.field-renderer.steps"
+    ]
+  },
   "healthcheck-push": {
     "healthcheck.editor.assignment-section": [
       "healthcheck-push.editor.push-endpoints"
