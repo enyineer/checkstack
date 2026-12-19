@@ -30,7 +30,7 @@ export function OutputRows({
   className?: string;
 }): React.ReactElement | null {
   const nodeTypes = useFlowNodeTypes();
-  const rows = outputRows({ graph, node, issues, nodeTypes });
+  const rows = outputRows({ graph, node, issues, locale, nodeTypes });
   if (rows.length === 0) {
     return (
       <p className={cn("text-sm text-muted-foreground", className)}>
@@ -41,7 +41,7 @@ export function OutputRows({
   return (
     <ul
       className={cn("space-y-2", className)}
-      aria-label={`Outputs of ${nodeLabelOf({ graph, id: node.id, nodeTypes })}`}
+      aria-label={`Outputs of ${nodeLabelOf({ graph, id: node.id, locale, nodeTypes })}`}
     >
       {rows.map((row) => (
         <li

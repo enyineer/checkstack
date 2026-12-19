@@ -56,8 +56,10 @@ import {
   type TestPlugin,
 } from "@checkstack/test-utils-backend";
 import {
+  defaultCallFlowGraph,
   voiceAccess,
   voiceResourceTypes,
+  VOICE_NODE_TYPES,
   type FlowGraph,
 } from "@checkstack/voice-common";
 import voiceBackend from "./index";
@@ -527,22 +529,57 @@ describe.skipIf(!isIntegrationEnabled())(
         });
       });
 
-      it("a declined call or an unanswered prompt acknowledges nothing", async () => {
+      it("an escalate key, a decline card or an unanswered prompt acknowledges nothing", async () => {
+        // Default flow: 1 acknowledges, 2 escalates (a terminal card), no answer hangs up.
         await useFakeProvider({ script: "2" });
         await strategy!.send(
           sendContext({ notificationId: "n-2", ackActionId: "handle-2" }),
         );
         await placeQueuedCalls();
-        // A key the step does not know ends an unanswered prompt as a timeout (a blank script would keep the stored one).
+        // A key the step does not know is told so and asked again, then the call hangs up (a blank script would keep the stored one).
         await useFakeProvider({ script: "x" });
         await strategy!.send(
           sendContext({ notificationId: "n-3", ackActionId: "handle-3" }),
         );
         await placeQueuedCalls();
+        // An explicit Decline card: key 2 declines instead of escalating.
+        const graph = defaultCallFlowGraph();
+        await flows.create({
+          input: {
+            name: "With decline",
+            graph: {
+              ...graph,
+              nodes: [
+                ...graph.nodes.filter((node) => node.id !== "escalate"),
+                {
+                  id: "decline",
+                  type: VOICE_NODE_TYPES.action,
+                  action: "decline",
+                  confirm: { en: "No problem." },
+                },
+              ],
+              edges: graph.edges.map((edge) =>
+                edge.from.nodeId === "alert" && edge.from.port === "2"
+                  ? { ...edge, to: "decline" }
+                  : edge,
+              ),
+            },
+            isDefault: true,
+          },
+        });
+        await useFakeProvider({ script: "2" });
+        await strategy!.send(
+          sendContext({ notificationId: "n-4", ackActionId: "handle-4" }),
+        );
+        await placeQueuedCalls();
         const { rows } = await testDb.pool.query(
           "SELECT outcome FROM call_records ORDER BY created_at",
         );
-        expect(rows.map((row) => row.outcome)).toEqual(["decline", "timeout"]);
+        expect(rows.map((row) => row.outcome)).toEqual([
+          "escalate",
+          "hangup",
+          "decline",
+        ]);
         expect(acknowledged).toEqual([]);
       });
     });

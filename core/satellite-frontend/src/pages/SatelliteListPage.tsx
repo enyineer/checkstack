@@ -34,7 +34,6 @@ import {
   SettingsSection,
   formatRelativeTime,
   QueryBoundary,
-  IdText,
 } from "@checkstack/ui";
 import { Plus, Satellite, Trash, MapPin, KeyRound, Pencil } from "lucide-react";
 import { SatelliteStatusBadge } from "../components/SatelliteStatusBadge";
@@ -109,7 +108,7 @@ const SatelliteListPageContent: React.FC = () => {
       id: "name",
       header: "Name",
       sortValue: (sat) => sat.name,
-      searchValue: (sat) => `${sat.name} ${sat.id}`,
+      searchValue: (sat) => sat.name,
       cell: (sat) => {
         const lock = getLock({ kind: "Satellite", entityId: sat.id });
         return (
@@ -119,9 +118,6 @@ const SatelliteListPageContent: React.FC = () => {
             )}
             <div>
               <p className="font-medium text-foreground">{sat.name}</p>
-              <p className="text-xs text-muted-foreground">
-                <IdText value={sat.id} />
-              </p>
             </div>
           </div>
         );
@@ -133,9 +129,12 @@ const SatelliteListPageContent: React.FC = () => {
       sortValue: (sat) => sat.region,
       searchValue: (sat) => sat.region,
       cell: (sat) => (
-        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <MapPin className="h-3.5 w-3.5" />
-          {sat.region}
+        <div
+          className="flex max-w-[16rem] items-center gap-1.5 whitespace-nowrap text-sm text-muted-foreground"
+          title={sat.region}
+        >
+          <MapPin className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">{sat.region}</span>
         </div>
       ),
     },

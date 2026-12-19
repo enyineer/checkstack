@@ -1,5 +1,5 @@
 import React from "react";
-import { RowActions, RowAction, formatRelativeTime, IdText} from "@checkstack/ui";
+import { RowActions, RowAction, formatRelativeTime } from "@checkstack/ui";
 import {
   satelliteTarget,
   type SatelliteWithStatus,
@@ -22,7 +22,7 @@ export interface SatelliteMobileCardProps {
 
 /**
  * Mobile roster card (Porcelain: a flat card): a name-led hierarchy with the
- * id demoted to mono, the status as a glyph + word, and labeled micro-stats
+ * status as a glyph + word (never the id: ids are not row content), and labeled micro-stats
  * (region, version, last seen). The ghost
  * action row keeps its titles, aria-labels, handlers, and GitOps lock disabling
  * verbatim.
@@ -47,9 +47,6 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
             <p className="truncate text-sm font-semibold text-foreground">
               {satellite.name}
             </p>
-            <p className="truncate text-xs text-muted-foreground">
-              <IdText value={satellite.id} />
-            </p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -64,9 +61,12 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1">
-          <MapPin className="h-3 w-3" />
-          {satellite.region}
+        <span
+          className="flex min-w-0 max-w-full items-center gap-1 whitespace-nowrap"
+          title={satellite.region}
+        >
+          <MapPin className="h-3 w-3 shrink-0" />
+          <span className="truncate">{satellite.region}</span>
         </span>
         <span className="tabular-nums font-mono">
           {satellite.version ?? "—"}

@@ -18,3 +18,11 @@ export const RequestId: Story = {
     </p>
   ),
 };
+
+export const Key: Story = {
+  render: () => (
+    <p className="text-sm">
+      Storage namespace <IdText value="healthcheck" kind="key" />
+    </p>
+  ),
+};

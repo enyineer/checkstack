@@ -1,4 +1,4 @@
-import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { test, expect, findUuids } from "@checkstack/test-utils-frontend/playwright";
 
 /**
  * Satellites read/create UI (route `/settings/satellites`).
@@ -136,5 +136,22 @@ test.describe("satellites", () => {
     await expect(satelliteName(page, SATELLITE_NAME)).toBeVisible({
       timeout: 30_000,
     });
+  });
+
+  test("a satellite row shows its name and region, never its id, and the region stays on one line", async ({
+    page,
+  }) => {
+    await page.goto("/settings/satellites", { waitUntil: "load", timeout: 30_000 });
+    const name = satelliteName(page, SATELLITE_NAME);
+    await expect(name).toBeVisible({ timeout: 30_000 });
+    const row = page.getByRole("row").filter({ hasText: SATELLITE_NAME });
+    // The generic id-leak scan exempts <IdText>, so check the row's text
+    // directly: a UUID here is the id shown as a subtitle under the name.
+    expect(findUuids({ text: (await row.textContent()) ?? "" })).toEqual([]);
+    expect(await row.locator("[data-id-display]").count()).toBe(0);
+    // The region is one line: its cell is no taller than a one-line cell.
+    const region = row.getByText(SATELLITE_REGION, { exact: true });
+    const box = (await region.boundingBox())!;
+    expect(box.height).toBeLessThan(24);
   });
 });

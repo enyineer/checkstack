@@ -131,6 +131,17 @@ describe("FlowNodeCard", () => {
     ).toBeTruthy();
   });
 
+  it("an output row keeps its label on one line and truncates a long target, which stays readable in the tooltip", () => {
+    const graph = flow();
+    const view = renderCard({ graph, id: "alert" });
+    const row = view.getByTestId("port-alert-1");
+    const [label, target] = [...row.querySelectorAll("span")];
+    expect(label!.className).toContain("shrink-0");
+    expect(label!.className).toContain("whitespace-nowrap");
+    expect(target!.className).toContain("truncate");
+    expect(target!.getAttribute("title")).toBe("Acknowledge");
+  });
+
   it("a card is opaque, so the canvas never shows through its text", () => {
     const view = renderCard({ id: "alert" });
     expect(view.getByTestId("flow-node-alert").className).toContain("bg-card");

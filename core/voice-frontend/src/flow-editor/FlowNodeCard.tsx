@@ -47,7 +47,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
   if (!node) return null;
 
   const title = nodeTitle({ node, catalog: nodeTypes.catalog });
-  const label = nodeLabelOf({ graph, id: node.id, nodeTypes });
+  const label = nodeLabelOf({ graph, id: node.id, locale, nodeTypes });
   const nodeIssues = issues.get(node.id) ?? [];
   const isEntry = graph.entryNodeId === node.id;
   const connecting = pending !== undefined && !readOnly;
@@ -93,7 +93,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-sm font-medium">{title}</span>
             <span className="font-mono text-xs text-muted-foreground">
-              <IdText value={node.id} />
+              <IdText value={node.id} kind="key" />
             </span>
             {isEntry && (
               <span className="inline-flex items-center gap-0.5 rounded border border-border bg-surface-inset px-1 text-xs">
@@ -148,6 +148,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
               graph,
               nodeId: node.id,
               port: port.port,
+              locale,
               nodeTypes,
             });
             const rowLabel = `${port.label} of ${label}: ${goesTo === "Not connected" ? "not connected" : `goes to ${goesTo}`}`;
@@ -161,8 +162,13 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
               >
                 {readOnly ? (
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-1.5 text-xs">
-                    <span>{port.label}</span>
-                    <span className="truncate text-muted-foreground">
+                    <span className="shrink-0 whitespace-nowrap">
+                      {port.label}
+                    </span>
+                    <span
+                      className="truncate text-muted-foreground"
+                      title={goesTo}
+                    >
                       {goesTo}
                     </span>
                   </div>
@@ -182,8 +188,11 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
                       issue && "text-destructive",
                     )}
                   >
-                    <span>{port.label}</span>
+                    <span className="shrink-0 whitespace-nowrap">
+                      {port.label}
+                    </span>
                     <span
+                      title={goesTo}
                       className={cn(
                         "truncate",
                         issue ? "text-destructive" : "text-muted-foreground",

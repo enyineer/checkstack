@@ -84,7 +84,7 @@ export function NodeInspector({
   const Editor = nodeTypes.editors.get(node.type)?.component;
   const ports: FlowPort[] = outputPortsOf({ node, catalog: nodeTypes.catalog });
   const idPrefix = `vc-${node.id}`;
-  const nodeLabel = nodeLabelOf({ graph, id: node.id, nodeTypes });
+  const nodeLabel = nodeLabelOf({ graph, id: node.id, locale, nodeTypes });
   const [draftId, setDraftId] = React.useState(node.id);
   React.useEffect(() => setDraftId(node.id), [node.id]);
   const ownIssues = issues.filter((issue) => issue.port === undefined);

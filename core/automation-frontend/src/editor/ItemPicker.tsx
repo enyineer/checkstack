@@ -127,7 +127,7 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({
                   >
                     <span className="flex items-center gap-2">
                       <span className="font-medium">{item.label}</span>
-                      <IdText value={item.id} className="text-muted-foreground" />
+                      <IdText value={item.id} kind="key" className="text-muted-foreground" />
                     </span>
                     {item.description && (
                       <span className="text-xs text-muted-foreground">

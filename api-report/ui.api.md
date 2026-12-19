@@ -1047,7 +1047,7 @@ const IdText: React.FC<IdTextProps>
 
 ### IdTextProps
 ```ts
-interface IdTextProps { value: string; className?: string; }
+interface IdTextProps { value: string; kind?: "quote" | "key"; className?: string; }
 ```
 
 ### Input

@@ -262,12 +262,12 @@ function DesktopEditor({
       );
       setPending(undefined);
       announce(
-        `Added ${nodeLabelOf({ graph: added, id: node.id, nodeTypes })} and connected ${pending.port} of ${nodeLabelOf({ graph, id: pending.nodeId, nodeTypes })} to it.`,
+        `Added ${nodeLabelOf({ graph: added, id: node.id, locale, nodeTypes })} and connected ${pending.port} of ${nodeLabelOf({ graph, id: pending.nodeId, locale, nodeTypes })} to it.`,
       );
     } else {
       onChange(added);
       announce(
-        `Added ${nodeLabelOf({ graph: added, id: node.id, nodeTypes })}.`,
+        `Added ${nodeLabelOf({ graph: added, id: node.id, locale, nodeTypes })}.`,
       );
     }
     select(node.id);
@@ -517,7 +517,7 @@ function PhoneEditor({
         onClose={() => setSheetId(undefined)}
         title={
           sheetNode
-            ? `Edit ${nodeLabelOf({ graph, id: sheetNode.id, nodeTypes })}`
+            ? `Edit ${nodeLabelOf({ graph, id: sheetNode.id, locale, nodeTypes })}`
             : "Edit node"
         }
       >
@@ -589,10 +589,10 @@ export function FlowEditor({
       setPending(undefined);
       setSelectedId(pending?.nodeId);
       setMessage(
-        `Connected ${pending?.port ?? ""} of ${pending ? nodeLabelOf({ graph, id: pending.nodeId, nodeTypes }) : ""} to ${nodeLabelOf({ graph, id: nodeId, nodeTypes })}.`,
+        `Connected ${pending?.port ?? ""} of ${pending ? nodeLabelOf({ graph, id: pending.nodeId, locale, nodeTypes }) : ""} to ${nodeLabelOf({ graph, id: nodeId, locale, nodeTypes })}.`,
       );
     },
-    [graph, onChange, pending, nodeTypes],
+    [graph, locale, onChange, pending, nodeTypes],
   );
 
   const context = React.useMemo<FlowEditorContextValue>(

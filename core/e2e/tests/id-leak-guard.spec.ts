@@ -38,3 +38,13 @@ test("ignores an exempted id, hidden text and input values", async ({ page }) =>
     </main>`);
   expect(await findIdLeaks({ page })).toEqual([]);
 });
+
+test("flags a UUID inside a key-kind IdText but not a quoted one", async ({ page }) => {
+  await page.setContent(`
+    <main>
+      <p>Request id: <code data-id-display="quote">${EXEMPT}</code></p>
+      <p>Namespace <code data-id-display="key">${LEAKED}</code></p>
+    </main>`);
+  const leaks = await findIdLeaks({ page });
+  expect(leaks.map((leak) => leak.id)).toEqual([LEAKED]);
+});

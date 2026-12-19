@@ -98,7 +98,10 @@ test("builds a branching flow on the canvas: tap to connect, drag to connect, a 
   const problems = page.getByRole("list", { name: "Problems in this flow" });
   await expect(problems.getByRole("alert").first()).toBeVisible();
   await selectNode({ page, id: "alert" });
-  await page.getByRole("button", { name: "Delete Ask for a key 1" }).click();
+  // Two key questions share a title, so each is named by what it says.
+  await page
+    .getByRole("button", { name: /^Delete Ask for a key "Checkstack alert/ })
+    .click();
   await expect(page.getByTestId("flow-node-alert")).toHaveCount(0);
   // The default call's Hang up card was only reachable from the deleted node: delete it too.
   await selectNode({ page, id: "hangup" });

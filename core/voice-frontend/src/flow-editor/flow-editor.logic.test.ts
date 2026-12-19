@@ -4,6 +4,7 @@ import {
   defaultCallFlowGraph,
   validateCallFlow,
   paletteItemsOf,
+  VOICE_NODE_TYPES,
   type FlowGraph,
 } from "@checkstack/voice-common";
 import { testNodeTypes } from "./test-support";
@@ -11,9 +12,11 @@ import {
   applyDestination,
   currentChoice,
   decodeChoice,
+  edgeLabelOf,
   encodeChoice,
   issuesByNode,
   moveNode,
+  nodeLabelOf,
   nodeOptions,
   outputRows,
   pendingMessage,
@@ -94,6 +97,7 @@ describe("tap to connect", () => {
       pendingMessage({
         graph: flow(),
         pending: { nodeId: "alert", port: "1" },
+        locale: "en",
         nodeTypes,
       }),
     ).toContain('"Press 1" of Ask for a key');
@@ -206,6 +210,7 @@ describe("output rows and issues", () => {
       graph,
       node: graph.nodes[0]!,
       issues: errors,
+      locale: "en",
       nodeTypes,
     });
     expect(rows.map((r) => [r.port, r.destinationLabel])).toEqual([
@@ -273,5 +278,128 @@ describe("canvas elements", () => {
     expect(
       moveNode({ graph: moved, id: "escalate", position: { x: 1, y: 2 } }),
     ).toEqual(moved);
+  });
+});
+
+describe("nodeLabelOf", () => {
+  const locale = "en";
+  const labelOf = ({ graph, id }: { graph: FlowGraph; id: string }) =>
+    nodeLabelOf({ graph, id, locale, nodeTypes });
+  const say = ({
+    id,
+    text,
+  }: {
+    id: string;
+    text?: string;
+  }): FlowGraph["nodes"][number] => ({
+    id,
+    type: VOICE_NODE_TYPES.say,
+    source: "fixed",
+    text: text === undefined ? {} : { en: text },
+  });
+  const graphOf = ({ nodes }: { nodes: FlowGraph["nodes"] }): FlowGraph => ({
+    entryNodeId: nodes[0]!.id,
+    nodes,
+    edges: [],
+  });
+
+  it("uses the title of a card whose title is unique", () => {
+    const graph = flow();
+    expect(labelOf({ graph, id: "alert" })).toBe("Ask for a key");
+    expect(labelOf({ graph, id: "acknowledge" })).toBe("Acknowledge");
+    expect(labelOf({ graph, id: "hangup" })).toBe("Hang up");
+  });
+
+  it("tells two say cards apart by what they say, never by a number", () => {
+    const graph = graphOf({
+      nodes: [
+        say({ id: "summary", text: "Summary of the incident" }),
+        say({ id: "unanswered", text: "We could not reach you." }),
+      ],
+    });
+    expect(labelOf({ graph, id: "unanswered" })).toBe(
+      'Say "We could not reach you."',
+    );
+    expect(labelOf({ graph, id: "summary" })).toBe(
+      'Say "Summary of the incident"',
+    );
+  });
+
+  it("cuts a long text to about 30 characters with an ellipsis", () => {
+    const graph = graphOf({
+      nodes: [
+        say({
+          id: "a",
+          text: "Please stay on the line while we connect your call to the engineer",
+        }),
+        say({ id: "b", text: "Short" }),
+      ],
+    });
+    expect(labelOf({ graph, id: "a" })).toBe(
+      'Say "Please stay on the line while…"',
+    );
+    expect(labelOf({ graph, id: "b" })).toBe('Say "Short"');
+  });
+
+  it("falls back to a number when a card has no text and shares its title", () => {
+    const graph = graphOf({ nodes: [say({ id: "a" }), say({ id: "b" })] });
+    expect(labelOf({ graph, id: "a" })).toBe("Say 1");
+    expect(labelOf({ graph, id: "b" })).toBe("Say 2");
+  });
+
+  it("numbers duplicates that say the same text and never shows an id", () => {
+    const graph = graphOf({
+      nodes: [
+        say({ id: "n-1", text: "Hello" }),
+        say({ id: "n-2", text: "Hello" }),
+        say({ id: "n-3", text: "Goodbye" }),
+      ],
+    });
+    expect(labelOf({ graph, id: "n-1" })).toBe('Say "Hello" 1');
+    expect(labelOf({ graph, id: "n-2" })).toBe('Say "Hello" 2');
+    expect(labelOf({ graph, id: "n-3" })).toBe('Say "Goodbye"');
+    for (const id of ["n-1", "n-2", "n-3"]) {
+      expect(labelOf({ graph, id })).not.toContain(id);
+    }
+  });
+
+  it("reads the same in the output rows, the edge label and the destination picker", () => {
+    const graph: FlowGraph = {
+      entryNodeId: "alert",
+      nodes: [
+        ...flow().nodes.filter((node) => node.id !== "hangup"),
+        say({ id: "unanswered", text: "We could not reach you." }),
+        say({ id: "summary", text: "Summary" }),
+      ],
+      edges: [
+        { from: { nodeId: "alert", port: "no-answer" }, to: "unanswered" },
+      ],
+    };
+    const target = 'Say "We could not reach you."';
+    const rows = outputRows({
+      graph,
+      node: graph.nodes.find((node) => node.id === "alert")!,
+      issues: [],
+      locale,
+      nodeTypes,
+    });
+    expect(rows.find((row) => row.port === "no-answer")?.destinationLabel).toBe(
+      target,
+    );
+    expect(
+      edgeLabelOf({
+        graph,
+        source: "alert",
+        port: "no-answer",
+        target: "unanswered",
+        locale,
+        nodeTypes,
+      }),
+    ).toContain(target);
+    expect(
+      nodeOptions({ graph, locale, nodeTypes }).find(
+        (option) => option.id === "unanswered",
+      )?.label,
+    ).toStartWith(target);
   });
 });

@@ -84,7 +84,7 @@ export function FlowOutline({
                       {nodeTitle({ node, catalog: nodeTypes.catalog })}
                     </span>
                     <span className="font-mono text-xs text-muted-foreground">
-                      <IdText value={id} />
+                      <IdText value={id} kind="key" />
                     </span>
                     {graph.entryNodeId === id && (
                       <span className="inline-flex items-center gap-0.5 rounded border border-border bg-surface-inset px-1 text-xs">
@@ -106,7 +106,7 @@ export function FlowOutline({
                 <Button
                   variant="secondary"
                   size="sm"
-                  aria-label={`Edit ${nodeLabelOf({ graph, id, nodeTypes })}`}
+                  aria-label={`Edit ${nodeLabelOf({ graph, id, locale, nodeTypes })}`}
                   onClick={() => onEdit({ nodeId: id })}
                 >
                   <Pencil className="mr-1 h-3.5 w-3.5" aria-hidden />

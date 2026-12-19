@@ -7,6 +7,8 @@ import {
   freePosition,
   newFlowNode,
   nodeTitle,
+  FALLBACK_LOCALE,
+  configOf,
   outlineOrder,
   outputPortsOf,
   paletteItemOf,
@@ -89,27 +91,68 @@ export interface NodeOption {
   label: string;
 }
 
+/** How many characters of a card's text a label quotes. */
+const LABEL_EXCERPT_MAX = 30;
+
+/** The first text a node says, in the locale (its first filled-in text field), or "". */
+function nodeTextOf({
+  node,
+  locale,
+  nodeTypes,
+}: {
+  node: FlowNode;
+  locale: string;
+  nodeTypes: FlowNodeTypes;
+}): string {
+  const info = nodeTypes.catalog.get({ type: node.type });
+  const config = configOf({ node });
+  for (const { field } of info?.textFields ?? []) {
+    const texts = config[field];
+    if (typeof texts !== "object" || texts === null) continue;
+    const text =
+      (texts as Record<string, unknown>)[locale] ??
+      (texts as Record<string, unknown>)[FALLBACK_LOCALE];
+    if (typeof text === "string" && text.trim() !== "") return text.trim();
+  }
+  return "";
+}
+
 /**
- * What a person calls a node: its title ("Ask for a key"), numbered when
- * another node has the same title ("Say 2"). Never its id: ids are bookkeeping.
+ * What a person calls a node, the same everywhere (output rows, canvas cards,
+ * outline, inspector, edge announcements): its title ("Ask for a key") when no
+ * other card shares it; else what it says (`Say "We could not reach you."`,
+ * cut to about 30 characters); and a number only when cards still look alike
+ * (`Say 2`). Never its id: ids are bookkeeping.
  */
 export function nodeLabelOf({
   graph,
   id,
+  locale,
   nodeTypes,
 }: {
   graph: FlowGraph;
   id: string;
+  locale: string;
   nodeTypes: FlowNodeTypes;
 }): string {
   const node = graph.nodes.find((candidate) => candidate.id === id);
   if (!node) return "Unknown node";
-  const title = nodeTitle({ node, catalog: nodeTypes.catalog });
-  const same = graph.nodes.filter(
-    (candidate) =>
-      nodeTitle({ node: candidate, catalog: nodeTypes.catalog }) === title,
+  const titleOf = (candidate: FlowNode) =>
+    nodeTitle({ node: candidate, catalog: nodeTypes.catalog });
+  const title = titleOf(node);
+  const sameTitle = graph.nodes.filter(
+    (candidate) => titleOf(candidate) === title,
   );
-  return same.length > 1 ? `${title} ${same.indexOf(node) + 1}` : title;
+  if (sameTitle.length === 1) return title;
+  const quoted = (candidate: FlowNode) => {
+    const text = nodeTextOf({ node: candidate, locale, nodeTypes });
+    return text === ""
+      ? title
+      : `${title} "${truncate({ text, max: LABEL_EXCERPT_MAX })}"`;
+  };
+  const label = quoted(node);
+  const same = sameTitle.filter((candidate) => quoted(candidate) === label);
+  return same.length > 1 ? `${label} ${same.indexOf(node) + 1}` : label;
 }
 
 /** A connection in words for assistive technology: "Press 1 of Ask for a key to Acknowledge". */
@@ -118,12 +161,14 @@ export function edgeLabelOf({
   source,
   port,
   target,
+  locale,
   nodeTypes,
 }: {
   graph: FlowGraph;
   source: string;
   port: string;
   target: string;
+  locale: string;
   nodeTypes: FlowNodeTypes;
 }): string {
   const node = graph.nodes.find((candidate) => candidate.id === source);
@@ -132,7 +177,7 @@ export function edgeLabelOf({
         (candidate) => candidate.port === port,
       )?.label
     : undefined;
-  return `${portLabel ?? "Output"} of ${nodeLabelOf({ graph, id: source, nodeTypes })} to ${nodeLabelOf({ graph, id: target, nodeTypes })}`;
+  return `${portLabel ?? "Output"} of ${nodeLabelOf({ graph, id: source, locale, nodeTypes })} to ${nodeLabelOf({ graph, id: target, locale, nodeTypes })}`;
 }
 
 /** The nodes an output can lead to, labelled so two nodes of one kind are told apart. */
@@ -148,18 +193,23 @@ export function nodeOptions({
   return outlineOrder({ graph, catalog: nodeTypes.catalog }).flatMap((id) => {
     const node = graph.nodes.find((candidate) => candidate.id === id);
     if (!node) return [];
-    const summary = nodeSummary({ node, locale, nodeTypes });
+    const label = nodeLabelOf({ graph, id, locale, nodeTypes });
+    // A label that already quotes the card says enough; a plain title gets a hint.
+    const summary =
+      label === nodeTitle({ node, catalog: nodeTypes.catalog })
+        ? nodeSummary({ node, locale, nodeTypes })
+        : "";
     return [
       {
         id,
-        label: `${nodeLabelOf({ graph, id, nodeTypes })}${summary ? ` - ${truncate({ text: summary, max: 36 })}` : ""}`,
+        label: `${label}${summary ? ` - ${truncate({ text: summary, max: 36 })}` : ""}`,
       },
     ];
   });
 }
 
 export function truncate({ text, max }: { text: string; max: number }): string {
-  return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}...`;
+  return text.length <= max ? text : `${text.slice(0, max).trimEnd()}…`;
 }
 
 /**
@@ -248,16 +298,18 @@ export function destinationLabelOf({
   graph,
   nodeId,
   port,
+  locale,
   nodeTypes,
 }: {
   graph: FlowGraph;
   nodeId: string;
   port: string;
+  locale: string;
   nodeTypes: FlowNodeTypes;
 }): string {
   const destination = currentChoice({ graph, nodeId, port });
   return destination.kind === "node"
-    ? nodeLabelOf({ graph, id: destination.id, nodeTypes })
+    ? nodeLabelOf({ graph, id: destination.id, locale, nodeTypes })
     : "Not connected";
 }
 
@@ -273,11 +325,13 @@ export function outputRows({
   graph,
   node,
   issues,
+  locale,
   nodeTypes,
 }: {
   graph: FlowGraph;
   node: FlowNode;
   issues: readonly FlowIssue[];
+  locale: string;
   nodeTypes: FlowNodeTypes;
 }): OutputRow[] {
   return outputPortsOf({ node, catalog: nodeTypes.catalog }).map((port) => {
@@ -297,6 +351,7 @@ export function outputRows({
         graph,
         nodeId: node.id,
         port: port.port,
+        locale,
         nodeTypes,
       }),
       ...(issue ? { issue } : {}),
@@ -406,10 +461,12 @@ export function tapHangup({
 export function pendingMessage({
   graph,
   pending,
+  locale,
   nodeTypes,
 }: {
   graph: FlowGraph;
   pending: PendingConnection;
+  locale: string;
   nodeTypes: FlowNodeTypes;
 }): string {
   const node = graph.nodes.find((candidate) => candidate.id === pending.nodeId);
@@ -418,7 +475,7 @@ export function pendingMessage({
         (port) => port.port === pending.port,
       )?.label
     : undefined;
-  return `Choose where "${label ?? pending.port}" of ${nodeLabelOf({ graph, id: pending.nodeId, nodeTypes })} goes: select a node, or add a Hang up node.`;
+  return `Choose where "${label ?? pending.port}" of ${nodeLabelOf({ graph, id: pending.nodeId, locale, nodeTypes })} goes: select a node, or add a Hang up node.`;
 }
 
 // ---------------------------------------------------------------------------

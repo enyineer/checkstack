@@ -37,7 +37,7 @@ export const UsageSection: React.FC<UsageSectionProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <h3 className="text-base font-bold">{namespace.title}</h3>
-            <IdText value={namespace.id} className="text-xs text-muted-foreground" />
+            <IdText value={namespace.id} kind="key" className="text-xs text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
               {namespace.description}
             </p>

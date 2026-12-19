@@ -257,7 +257,20 @@ import { IdText } from "@checkstack/ui";
 <p>Quote this request id when you contact support: <IdText value={requestId} /></p>
 ```
 
-The id goes in a `value` prop, which the lint rule does not read, and the element carries `data-id-display`, which the E2E guard exempts. If neither component fits, disable the rule with a reason: `// eslint-disable-next-line checkstack/no-raw-id-display -- <why this id is shown>`.
+The id goes in a `value` prop, which the lint rule does not read, and the element carries `data-id-display`, which the E2E guard exempts.
+
+`IdText` takes a `kind`. The default, `"quote"`, is an identifier the user reads or quotes. Use `kind="key"` for a human-readable key that is never a UUID (a storage namespace, an automation catalogue id, a flow node id): the E2E guard still flags a UUID inside a `key`, and the lint rule allows it beside a name.
+
+An id is never row content. `<IdText value={x.id} />` (the record's own `id` or `uuid`) standing alone under a name in the same row is flagged as a subtitle, because that is how the satellites list once showed a UUID under every satellite name, and `IdText` is otherwise exempt from both guards:
+
+```tsx
+<div>
+  <p>{sat.name}</p>
+  <p><IdText value={sat.id} /></p>   {/* flagged: an id is not a subtitle */}
+</div>
+```
+
+Show the id only in a detail view or behind an explicit copy action. A page that lists records also asserts in its E2E spec that the row text holds no UUID (`findUuids`), since the generic scan cannot see inside `IdText`. If neither component fits, disable the rule with a reason: `// eslint-disable-next-line checkstack/no-raw-id-display -- <why this id is shown>`.
 
 ## Related pages
 

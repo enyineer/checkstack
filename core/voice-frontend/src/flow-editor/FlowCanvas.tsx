@@ -3,7 +3,6 @@ import {
   Background,
   Controls,
   MiniMap,
-  Panel,
   ReactFlow,
   applyNodeChanges,
   useReactFlow,
@@ -15,7 +14,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import type { FlowGraph } from "@checkstack/voice-common";
 import { connect, disconnect, removeNode } from "@checkstack/voice-common";
-import { Button, usePerformance } from "@checkstack/ui";
+import { Button, cn, usePerformance } from "@checkstack/ui";
 import { EdgeFocusContext, type FocusedEdge } from "./EdgeFocusContext";
 import { FlowNodeCard, type FlowCanvasNodeType } from "./FlowNodeCard";
 import { RoutedEdge, type RoutedEdgeType } from "./RoutedEdge";
@@ -25,6 +24,7 @@ import {
   routeFlowEdges,
   type MeasuredNode,
 } from "./flow-routing";
+import { useFlowEditor } from "./FlowEditorContext";
 import { useFlowNodeTypes } from "./node-types";
 import {
   edgeLabelOf,
@@ -100,6 +100,7 @@ export function FlowCanvas({
 }): React.ReactElement {
   const { isLowPower } = usePerformance();
   const flowTypes = useFlowNodeTypes();
+  const { locale } = useFlowEditor();
   const { fitView } = useReactFlow();
   const [nodes, setNodes] = React.useState<FlowCanvasNodeType[]>(() =>
     toCanvasNodes({ graph, selectedId }),
@@ -138,6 +139,7 @@ export function FlowCanvas({
             source: edge.source,
             port: edge.sourceHandle,
             target: edge.target,
+            locale,
             nodeTypes: flowTypes,
           }),
           selected: edge.id === selectedEdgeId,
@@ -150,7 +152,7 @@ export function FlowCanvas({
           },
         };
       }),
-    [graph, selectedId, routes, focusId, selectedEdgeId, flowTypes],
+    [graph, selectedId, routes, focusId, selectedEdgeId, flowTypes, locale],
   );
   const focused = React.useMemo((): FocusedEdge | undefined => {
     const edge = graph.edges.find(
@@ -210,113 +212,105 @@ export function FlowCanvas({
   return (
     <div
       data-testid="flow-canvas"
-      className={
+      className={cn(
+        "flex flex-col",
         className ??
-        "h-[620px] overflow-hidden rounded-lg border border-border bg-surface-inset"
-      }
+          "h-[620px] overflow-hidden rounded-lg border border-border bg-surface-inset",
+      )}
     >
-      <EdgeFocusContext.Provider value={focused}>
-        <ReactFlow<FlowCanvasNodeType, RoutedEdgeType>
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          onEdgeMouseEnter={(_event, edge) => setHoveredEdgeId(edge.id)}
-          onEdgeMouseLeave={() => setHoveredEdgeId(undefined)}
-          onEdgeClick={(_event, edge) => {
-            if (!readOnly) setSelectedEdgeId(edge.id);
-          }}
-          onNodesChange={onNodesChange}
-          onConnect={onConnect}
-          onNodeClick={(_event, node) => {
-            if (pending) onTapNode({ nodeId: node.id });
-          }}
-          onNodesDelete={(deleted) => {
-            let next = graph;
-            for (const node of deleted)
-              next = removeNode({ graph: next, id: node.id });
-            onGraphChange(next);
-            onSelect(next.nodes[0]?.id);
-          }}
-          onEdgesDelete={(deleted) => {
-            let next = graph;
-            for (const edge of deleted) {
-              if (edge.sourceHandle)
-                next = disconnect({
-                  graph: next,
-                  nodeId: edge.source,
-                  port: edge.sourceHandle,
-                });
-            }
-            onGraphChange(next);
-          }}
-          onPaneClick={() => {
-            setSelectedEdgeId(undefined);
-            if (pending) onCancelPending();
-            else onSelect();
-          }}
-          nodesDraggable={!readOnly}
-          nodesConnectable={!readOnly}
-          elementsSelectable={!readOnly}
-          deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
-          panOnDrag
-          zoomOnPinch
-          fitView
-          fitViewOptions={FIT_VIEW_OPTIONS}
-          minZoom={0.2}
-          maxZoom={1.5}
-          proOptions={{ hideAttribution: true }}
+      {/* The hint sits ABOVE the canvas, in the flow, never over it: an overlay
+          covered the nodes' "Connect here" buttons while an output waited for
+          its target (a click there hit the overlay's Cancel button). */}
+      {pending && !readOnly && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="flow-pending-banner"
+          className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border-strong bg-card px-3 py-2 text-sm"
         >
-          <Background gap={20} size={1} className="!bg-background" />
-          <Controls
-            showInteractive={false}
-            className="!bg-card !border-border !shadow-float [&>button]:!bg-card [&>button]:!border-border [&>button]:!text-foreground [&>button:hover]:!bg-muted"
-          />
-          {/* The minimap is decoration: skipped on low power devices. */}
-          {!isLowPower && !readOnly && (
-            <MiniMap
-              className="!bg-card !border-border !shadow-float"
-              nodeColor="hsl(var(--muted-foreground))"
-              maskColor="hsl(var(--foreground) / 0.12)"
-              style={{ width: 120, height: 80 }}
-              pannable
-              zoomable
+          <span>
+            {pendingMessage({ graph, pending, locale, nodeTypes: flowTypes })}
+          </span>
+          <Button size="sm" variant="secondary" onClick={onAddHangup}>
+            Add hang up node
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onCancelPending}>
+            Cancel
+          </Button>
+        </div>
+      )}
+      <div className="min-h-0 flex-1">
+        <EdgeFocusContext.Provider value={focused}>
+          <ReactFlow<FlowCanvasNodeType, RoutedEdgeType>
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            onEdgeMouseEnter={(_event, edge) => setHoveredEdgeId(edge.id)}
+            onEdgeMouseLeave={() => setHoveredEdgeId(undefined)}
+            onEdgeClick={(_event, edge) => {
+              if (!readOnly) setSelectedEdgeId(edge.id);
+            }}
+            onNodesChange={onNodesChange}
+            onConnect={onConnect}
+            onNodeClick={(_event, node) => {
+              if (pending) onTapNode({ nodeId: node.id });
+            }}
+            onNodesDelete={(deleted) => {
+              let next = graph;
+              for (const node of deleted)
+                next = removeNode({ graph: next, id: node.id });
+              onGraphChange(next);
+              onSelect(next.nodes[0]?.id);
+            }}
+            onEdgesDelete={(deleted) => {
+              let next = graph;
+              for (const edge of deleted) {
+                if (edge.sourceHandle)
+                  next = disconnect({
+                    graph: next,
+                    nodeId: edge.source,
+                    port: edge.sourceHandle,
+                  });
+              }
+              onGraphChange(next);
+            }}
+            onPaneClick={() => {
+              setSelectedEdgeId(undefined);
+              if (pending) onCancelPending();
+              else onSelect();
+            }}
+            nodesDraggable={!readOnly}
+            nodesConnectable={!readOnly}
+            elementsSelectable={!readOnly}
+            deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
+            panOnDrag
+            zoomOnPinch
+            fitView
+            fitViewOptions={FIT_VIEW_OPTIONS}
+            minZoom={0.2}
+            maxZoom={1.5}
+            proOptions={{ hideAttribution: true }}
+          >
+            <Background gap={20} size={1} className="!bg-background" />
+            <Controls
+              showInteractive={false}
+              className="!bg-card !border-border !shadow-float [&>button]:!bg-card [&>button]:!border-border [&>button]:!text-foreground [&>button:hover]:!bg-muted"
             />
-          )}
-          {pending && !readOnly && (
-            <Panel position="top-center" className="pointer-events-none">
-              {/* The hint floats over the canvas: only its buttons take clicks,
-                  so a node (and its "Connect here" button) under the text stays
-                  reachable while an output waits for its target. */}
-              <div
-                role="status"
-                aria-live="polite"
-                className="pointer-events-none flex flex-wrap items-center gap-2 rounded-md border border-border-strong bg-card px-3 py-2 text-sm shadow-float"
-              >
-                <span>
-                  {pendingMessage({ graph, pending, nodeTypes: flowTypes })}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="pointer-events-auto"
-                  onClick={onAddHangup}
-                >
-                  Add hang up node
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="pointer-events-auto"
-                  onClick={onCancelPending}
-                >
-                  Cancel
-                </Button>
-              </div>
-            </Panel>
-          )}
-        </ReactFlow>
-      </EdgeFocusContext.Provider>
+            {/* The minimap is decoration: skipped on low power devices. */}
+            {!isLowPower && !readOnly && (
+              <MiniMap
+                className="!bg-card !border-border !shadow-float"
+                nodeColor="hsl(var(--muted-foreground))"
+                maskColor="hsl(var(--foreground) / 0.12)"
+                style={{ width: 120, height: 80 }}
+                pannable
+                zoomable
+              />
+            )}
+          </ReactFlow>
+        </EdgeFocusContext.Provider>
+      </div>
     </div>
   );
 }

@@ -59,6 +59,7 @@ import {
 import {
   voiceAccess,
   voiceContract,
+  defaultCallFlowGraph,
   type FlowGraph,
 } from "@checkstack/voice-common";
 import voiceBackend from "@checkstack/voice-backend";
@@ -402,6 +403,15 @@ describe.skipIf(!isIntegrationEnabled())(
       behaviour = { press: ["1"] };
     });
 
+    async function useFlow({ graph }: { graph: FlowGraph }) {
+      const router = voice.routerAt<ContractRouter<typeof voiceContract>>();
+      await callRouter({
+        procedure: router.createCallFlow,
+        input: { name: "Assistant call", graph, isDefault: true },
+        as: admin,
+      });
+    }
+
     it("places the call, serves the TwiML across two pods and acknowledges on key 1", async () => {
       expect(await deliver({ notificationId: "n-1" })).toMatchObject({
         success: true,
@@ -448,17 +458,40 @@ describe.skipIf(!isIntegrationEnabled())(
       ).toBe(true);
     });
 
-    it("an unanswered prompt repeats, then ends as a timeout without acknowledging", async () => {
+    it("an unanswered prompt repeats, then the no-answer output hangs up without acknowledging", async () => {
       behaviour = { press: [] };
       await deliver({ notificationId: "n-2" });
       const [call] = await records();
-      expect(call).toMatchObject({ status: "completed", outcome: "timeout" });
+      expect(call).toMatchObject({ status: "completed", outcome: "hangup" });
       expect(acknowledged).toEqual([]);
     });
 
-    it("pressing 2 declines; a wrong key is told so and asked again", async () => {
+    it("pressing 2 escalates (a terminal card); a wrong key is told so and asked again", async () => {
       behaviour = { press: ["7", "2"] };
       await deliver({ notificationId: "n-3" });
+      const [call] = await records();
+      expect(call).toMatchObject({ outcome: "escalate", digits: ["7", "2"] });
+      expect(acknowledged).toEqual([]);
+    });
+
+    it("a flow with a Decline card on key 2 records a decline", async () => {
+      const graph = defaultCallFlowGraph();
+      await useFlow({
+        graph: {
+          ...graph,
+          nodes: [
+            ...graph.nodes.filter((node) => node.id !== "escalate"),
+            { id: "decline", type: "voice.action", action: "decline" },
+          ],
+          edges: graph.edges.map((edge) =>
+            edge.from.nodeId === "alert" && edge.from.port === "2"
+              ? { ...edge, to: "decline" }
+              : edge,
+          ),
+        },
+      });
+      behaviour = { press: ["7", "2"] };
+      await deliver({ notificationId: "n-3b" });
       const [call] = await records();
       expect(call).toMatchObject({ outcome: "decline", digits: ["7", "2"] });
       expect(acknowledged).toEqual([]);
@@ -584,23 +617,16 @@ describe.skipIf(!isIntegrationEnabled())(
             type: "voice.action",
             action: "decline",
           },
+          { id: "bye", type: "voice.hangup" },
         ],
         edges: [
           { from: { nodeId: "ask", port: "intent:acknowledge" }, to: "ack" },
           { from: { nodeId: "ask", port: "intent:decline" }, to: "decline" },
           { from: { nodeId: "ask", port: "1" }, to: "ack" },
           { from: { nodeId: "ask", port: "not-understood" }, to: "ask" },
+          { from: { nodeId: "ask", port: "no-answer" }, to: "bye" },
         ],
       };
-
-      async function useFlow({ graph }: { graph: FlowGraph }) {
-        const router = voice.routerAt<ContractRouter<typeof voiceContract>>();
-        await callRouter({
-          procedure: router.createCallFlow,
-          input: { name: "Assistant call", graph, isDefault: true },
-          as: admin,
-        });
-      }
 
       it("an answer no phrase matches goes webhook -> platform -> assistant -> action, and acknowledges", async () => {
         await useFlow({ graph: listenFlow });
@@ -673,7 +699,7 @@ describe.skipIf(!isIntegrationEnabled())(
         assistantReply = async () => ({ kind: "action", action: "hangup" });
         await deliver({ notificationId: "n-a4" });
         const [call] = await records();
-        expect(call).toMatchObject({ outcome: "timeout" });
+        expect(call).toMatchObject({ outcome: "hangup" });
         expect(acknowledged).toEqual([]);
       });
 
@@ -686,7 +712,7 @@ describe.skipIf(!isIntegrationEnabled())(
         await deliver({ notificationId: "n-a5" });
         expect((await records())[0]).toMatchObject({
           status: "completed",
-          outcome: "timeout",
+          outcome: "hangup",
         });
         expect(acknowledged).toEqual([]);
       });
@@ -707,7 +733,7 @@ describe.skipIf(!isIntegrationEnabled())(
           });
           await deliver({ notificationId: "n-a6" });
           expect(assistantCalls).toHaveLength(0);
-          expect((await records())[0]).toMatchObject({ outcome: "timeout" });
+          expect((await records())[0]).toMatchObject({ outcome: "hangup" });
           expect(acknowledged).toEqual([]);
         } finally {
           await callRouter({

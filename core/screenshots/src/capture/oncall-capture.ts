@@ -249,6 +249,27 @@ const SHOTS: readonly OncallShot[] = [
     },
   },
   {
+    name: "10b-call-flow-tidied",
+    route: (refs) => `/settings/voice/builder/${refs.flowId(FLOW)}`,
+    ready: async (page) => {
+      await waitVisible(page.getByTestId("flow-editor"));
+      await waitVisible(page.getByTestId("flow-node-ask"));
+    },
+    variants: ["light", "dark"],
+    clip: '[data-testid="flow-canvas"]',
+    frame: async (page) => {
+      await page.getByRole("button", { name: "Tidy up", exact: true }).click();
+      await page.waitForTimeout(600);
+      await page
+        .getByTestId("flow-canvas")
+        .evaluate((el) => el.scrollIntoView({ block: "center" }));
+      const fit = page.getByRole("button", { name: "Fit view", exact: true });
+      await fit.click();
+      await page.waitForTimeout(600);
+      await zoomToFill(page);
+    },
+  },
+  {
     name: "11b-speech-library",
     route: () => "/settings/voice",
     ready: async (page) => {
@@ -391,6 +412,36 @@ async function resolveRefs({
  * in 4 min". Seeded far out (the paging sweep must not escalate a page behind
  * a shot); it is only pulled in right before the frames that show it.
  */
+/**
+ * The live seeded world keeps opening pages after the seed: the SLO evaluation
+ * breaches the checkout objective about a minute in and pages for it. Shots
+ * taken before that disagree with the ones after (a page the light shot never
+ * showed appears in the dark one). Wait for it, then let the count settle.
+ */
+async function waitForPagesToSettle({
+  databaseUrl,
+}: {
+  databaseUrl: string;
+}): Promise<void> {
+  const pool = new pg.Pool({ connectionString: databaseUrl, max: 1 });
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  try {
+    for (let attempt = 0; attempt < 144; attempt++) {
+      const { rows } = await pool.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM plugin_oncall.pages WHERE title LIKE 'SLO breached%'`,
+      );
+      if ((rows[0]?.n ?? 0) > 0) {
+        console.log(`  the SLO page opened after ${attempt * 5}s`);
+        break;
+      }
+      await sleep(5000);
+    }
+    await sleep(10_000);
+  } finally {
+    await pool.end();
+  }
+}
+
 async function pullInEscalationTimers({
   databaseUrl,
 }: {
@@ -455,6 +506,7 @@ export async function captureOncall({
   const only = process.env.SHOTS_ONLY?.split(",").map((name) => name.trim());
   const { client } = await signInSession();
   const refs = await resolveRefs({ client });
+  await waitForPagesToSettle({ databaseUrl });
   await pullInEscalationTimers({ databaseUrl });
 
   const browser: Browser = await chromium.launch();

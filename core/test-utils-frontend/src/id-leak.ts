@@ -95,8 +95,10 @@ function collectLeaks({ pattern }: { pattern: string }): IdLeak[] {
 
   const isExempt = (element: Element): boolean =>
     SKIP_TAGS.has(element.tagName) ||
+    // `data-id-display="key"` marks a human-readable key that must never be a
+    // UUID, so it is NOT exempt.
     element.closest(
-      "[data-id-display], .cm-editor, .monaco-editor, [contenteditable='true']",
+      "[data-id-display]:not([data-id-display='key']), .cm-editor, .monaco-editor, [contenteditable='true']",
     ) !== null;
 
   const report = ({
@@ -134,7 +136,12 @@ function collectLeaks({ pattern }: { pattern: string }): IdLeak[] {
     "[title], [aria-label], [placeholder]",
   )) {
     if (isExempt(element) && !SKIP_TAGS.has(element.tagName)) continue;
-    if (element.closest("[data-id-display]") || !isVisible(element)) continue;
+    if (
+      element.closest("[data-id-display]:not([data-id-display='key'])") ||
+      !isVisible(element)
+    ) {
+      continue;
+    }
     for (const attribute of ["title", "aria-label", "placeholder"]) {
       const value = element.getAttribute(attribute);
       if (value) report({ text: value, where: attribute, element });

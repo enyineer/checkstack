@@ -53,11 +53,21 @@ export const ScheduleTimeline: React.FC<{
       className="overflow-x-auto rounded-md border border-border bg-card"
       data-testid="schedule-timeline"
     >
-      <div className="min-w-[44rem] p-3">
-        <div className="relative ml-28 h-5 text-xs text-muted-foreground">
+      <div
+        className="min-w-[52rem] p-3"
+        data-testid="schedule-timeline-content"
+      >
+        {/* The header and every row end in the same 3rem gutter: the last
+            (partial) day's label starts near the grid's end and extends into it,
+            so it is never clipped. */}
+        <div
+          className="relative ml-28 mr-12 h-5 text-xs text-muted-foreground"
+          data-testid="schedule-timeline-header"
+        >
           {marks.map((mark) => (
             <span
               key={mark.leftPercent}
+              data-testid="timeline-day-label"
               className={`absolute top-0 whitespace-nowrap ${mark.weekStart ? "font-medium text-foreground" : ""}`}
               style={{ left: `${mark.leftPercent}%` }}
             >
@@ -96,6 +106,11 @@ export const ScheduleTimeline: React.FC<{
                   ))}
                 </ul>
               </div>
+              <div
+                aria-hidden="true"
+                className="w-12 shrink-0"
+                data-testid={`schedule-timeline-gutter`}
+              />
             </div>
           ))}
         </div>

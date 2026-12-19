@@ -308,6 +308,7 @@ export async function seedOncall({
         targets: [
           { kind: "schedule", id: primary.id },
           { kind: "schedule", id: secondary.id },
+          { kind: "user", id: u("hannah") },
         ],
         callFlowId: flows.criticalFlowId,
       },

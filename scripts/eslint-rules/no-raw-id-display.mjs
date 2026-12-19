@@ -139,6 +139,9 @@ function isIdExpr(node) {
   );
 }
 
+/** The record's own primary key. */
+const RECORD_PK = new Set(["id", "uuid"]);
+
 function isNameish(node) {
   const n = strip(node);
   if (!n) return false;
@@ -229,6 +232,43 @@ function isDisplayProp(name) {
   return DISPLAY_PROPS.has(name) || DISPLAY_PROP_SUFFIX.test(name);
 }
 
+/** Children that render something (not whitespace-only text). */
+function meaningfulChildren({ element }) {
+  return element.children.filter(
+    (child) =>
+      !(child.type === "JSXText" && child.value.trim() === "") &&
+      !(
+        child.type === "JSXExpressionContainer" &&
+        child.expression.type === "JSXEmptyExpression"
+      ),
+  );
+}
+
+
+/**
+ * `<div><p>{name}</p><p><IdText value={x.id} /></p></div>`: the id sits
+ * alone in a (wrapped) line AFTER a sibling element that holds the name.
+ * A labelled id inline in a sentence ("Request id: <IdText/>") has text
+ * beside it and is not a subtitle.
+ */
+function isSubtitle({ node }) {
+  let current = node;
+  while (
+    current.parent?.type === "JSXElement" &&
+    current.parent.openingElement.name.type === "JSXIdentifier" &&
+    /^[a-z]/.test(current.parent.openingElement.name.name) &&
+    meaningfulChildren({ element: current.parent }).length === 1
+  ) {
+    current = current.parent;
+  }
+  const container = current.parent;
+  if (container?.type !== "JSXElement") return false;
+  const siblings = meaningfulChildren({ element: container });
+  const index = siblings.indexOf(current);
+  return index > 0 && siblings.slice(0, index).some((s) => s.type !== "JSXText");
+}
+
+
 /** @type {import("eslint").Rule.RuleModule} */
 export const noRawIdDisplay = {
   meta: {
@@ -243,6 +283,8 @@ export const noRawIdDisplay = {
         "`{{expr}}` is a record id and would be shown to the user as text. Resolve and show the record's name (placeholder while loading, 'Unknown <thing>' when missing), never the id. For legitimate id display use <IdText value={...} /> from @checkstack/ui.",
       idAsHeading:
         "`<{{component}}>` is the whole heading: an id or key is content, never a title. Show the record's display name as the heading and the id as small secondary text.",
+      idSubtitle:
+        "`<{{component}}>` with the id `{{expr}}` puts a record id under its name as a subtitle. A UUID is never row content: show it only in the record's detail view (or an explicit copy action). If the value is a human-readable key (a slug, never a UUID), say so with kind=\"key\".",
       idFallback:
         "Fallback to a raw id: `{{expr}}` shows the id when the name is missing. Show a neutral placeholder or 'Unknown <thing>' instead.",
     },
@@ -303,9 +345,37 @@ export const noRawIdDisplay = {
       }
     }
 
+    function checkIdSubtitle({ node }) {
+      const name = node.openingElement.name;
+      // `CopyableValue` is an explicit, labelled copy action: not a subtitle.
+      if (name.type !== "JSXIdentifier" || name.name !== "IdText") return;
+      const attrs = node.openingElement.attributes;
+      const kind = attrs.find(
+        (a) => a.type === "JSXAttribute" && a.name.name === "kind",
+      );
+      if (kind?.value?.type === "Literal" && kind.value.value === "key") return;
+      const value = attrs.find(
+        (a) => a.type === "JSXAttribute" && a.name.name === "value",
+      );
+      if (value?.value?.type !== "JSXExpressionContainer") return;
+      // Only the record's OWN primary key (`x.id`, `uuid`): a labelled trace
+      // or client id is content, a bare `.id` under a name is a row subtitle.
+      if (!RECORD_PK.has(leafName(value.value.expression) ?? "")) return;
+      if (!isSubtitle({ node })) return;
+      context.report({
+        node,
+        messageId: "idSubtitle",
+        data: {
+          component: name.name,
+          expr: source.getText(value.value.expression),
+        },
+      });
+    }
+
     return {
       JSXElement(node) {
         checkHeading({ node });
+        checkIdSubtitle({ node });
       },
       JSXExpressionContainer(node) {
         const parent = node.parent;

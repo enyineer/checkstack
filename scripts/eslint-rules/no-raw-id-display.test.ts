@@ -43,12 +43,28 @@ ruleTester.run("no-raw-id-display", noRawIdDisplay, {
     { code: `const A = () => <FormError>{errors.systemId}</FormError>;` },
     // Words that merely end in "id".
     { code: `const A = () => <span>{valid}{paid}{grid}</span>;` },
-    // An id as small secondary text beside a real title.
-    { code: `const A = () => <div><h3>{ns.title}</h3><IdText value={ns.id} /></div>;` },
+    // A human-readable key (never a UUID) may sit beside a real title.
+    { code: `const A = () => <div><h3>{ns.title}</h3><IdText value={ns.id} kind="key" /></div>;` },
+    // A labelled id inline in a sentence is not a row subtitle.
+    { code: `const A = () => <p>Request id: <IdText value={request.id} /></p>;` },
+    // A labelled trace id under a label is content, not the record's key.
+    { code: `const A = () => <div><span>Trace id</span><IdText value={event.traceId} /></div>;` },
+    { code: `const A = () => <div><span>Trace id</span><CopyableValue value={event.id} /></div>;` },
+    // A quoted id that is the only content of its row (no name above it).
+    { code: `const A = () => <div><IdText value={job.id} /></div>;` },
     // A heading with text around the IdText is not "the id is the title".
     { code: `const A = () => <h3>Request <IdText value={req.id} /></h3>;` },
   ],
   invalid: [
+    // The satellites list bug: a record's UUID as the subtitle under its name.
+    {
+      code: `const A = () => <div><p>{sat.name}</p><p className="text-xs"><IdText value={sat.id} /></p></div>;`,
+      errors: [{ messageId: "idSubtitle" }],
+    },
+    {
+      code: `const A = () => <div><span>{sat.name}</span><IdText value={sat.id} /></div>;`,
+      errors: [{ messageId: "idSubtitle" }],
+    },
     // A technical key (the generated system name) shown as text.
     {
       code: `const A = () => <span className="font-mono">{entry.systemKey}</span>;`,

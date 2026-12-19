@@ -37,6 +37,13 @@ When "Create a team per owner group" is on, **Apply sync** creates one team per 
 
 The sync is provenance-tracked: a team the import created is marked as managed by the Backstage import. It never removes a member a person added by hand, only members the import itself added. A team the import manages that no group maps to any more is reported as an orphan.
 
+Earlier builds created a team per owner group on every sync, leaving several same-name teams. One bound team per group is now enforced by a unique index, and migration `0004_dedupe_synced_teams` cleans up what is left. Teams are matched by name (trimmed, case-insensitive) against the names of the teams the import manages. In each name, the oldest team is kept and a newer one is deleted only when nothing refers to it: no members, managers or application memberships, no access grants or owned resources, no team notification channels or follows, no call flow and no escalation target. A duplicate that is in use is kept and the migration logs it with a notice. The binding of a deleted team moves to the kept team, so the next sync adopts it. A team whose name no managed team owns is never touched.
+
+```sql
+-- migration 0004 (excerpt): the oldest team of a name is the keeper
+row_number() OVER (PARTITION BY lower(btrim("name")) ORDER BY "created_at", "id") AS rn
+```
+
 `backstage.previewTeamSync` is the dry run: it reads the catalog groups and the managed teams and returns the create, update, add and remove plan. Each entry names how its target team was chosen (the admin's group-to-team map, an existing team with the group's name, the fallback team, or a new team), and lists the group members it could not resolve to a Checkstack user. `backstage.applyTeamSync` applies the plan (create the teams, add and remove the members a sync would); it never removes a manually added member, it reports orphan teams rather than deleting them, and it returns the unresolved members so the admin sees who has no Checkstack account yet. Every apply writes one identity audit entry (`team-sync-applied`) with the acting admin. The import sync worker also runs the sync after each catalog sync through the `gitops.sync.providerCompleted` hook, so the teams stay in step without an admin acting; that automatic apply writes the same `team-sync-applied` entry with the `service:backstage` actor, so a catalog sync never changes membership without an audit trail.
 
 ## Link a Backstage user to a Checkstack account
