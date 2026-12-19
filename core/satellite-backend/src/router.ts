@@ -92,5 +92,11 @@ export function createSatelliteRouter(props: {
       );
       return { satelliteIds };
     }),
+
+    getSatelliteStrategyReadiness: os.getSatelliteStrategyReadiness.handler(
+      async ({ input }) => ({
+        satellites: await service.getStrategyReadiness(input.satelliteIds),
+      }),
+    ),
   });
 }

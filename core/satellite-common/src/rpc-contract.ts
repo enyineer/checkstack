@@ -7,6 +7,7 @@ import { emitsSignal } from "@checkstack/signal-common";
 import { SATELLITE_CONFIG_CHANGED } from "./signals";
 import {
   SatelliteWithStatusSchema,
+  SatelliteStrategyReadinessMapSchema,
   CreateSatelliteSchema,
   OfflineThresholdMsSchema,
   SatelliteNameSchema,
@@ -201,6 +202,35 @@ export const satelliteContract = {
     userType: "service",
     access: [],
   }).output(z.object({ satelliteIds: z.array(z.string()) })),
+
+  /**
+   * Which of the given satellites report they cannot run a strategy, read from
+   * the durable per-satellite readiness (Postgres, so every pod answers the
+   * same). Used by healthcheck-backend to refuse assigning a check to a
+   * satellite that cannot run it.
+   */
+  getSatelliteStrategyReadiness: proc({
+    docs: {
+      summary: "Read what each given satellite reports it can run (service only)",
+      description:
+        "Backend-to-backend read of the per-strategy readiness satellites report on connect and heartbeat.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(z.object({ satelliteIds: z.array(z.string().max(100)).max(1000) }))
+    .output(
+      z.object({
+        satellites: z.array(
+          z.object({
+            id: z.string(),
+            name: z.string(),
+            strategyReadiness: SatelliteStrategyReadinessMapSchema,
+          }),
+        ),
+      }),
+    ),
 };
 
 // Export client definition for type-safe forPlugin usage

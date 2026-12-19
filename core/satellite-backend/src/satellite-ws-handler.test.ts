@@ -21,6 +21,7 @@ const MOCK_SATELLITE: SatelliteWithStatus = {
   region: "eu-west-1",
   tags: {},
   capabilities: [],
+  strategyReadiness: {},
   status: "online",
   createdAt: new Date(),
 };
@@ -51,6 +52,7 @@ function createMockService(
     }),
     updateHeartbeat: mock(async () => {}),
     updateCapabilities: mock(async () => {}),
+    updateStrategyReadiness: mock(async () => {}),
   } as unknown as SatelliteService;
 }
 
@@ -870,6 +872,70 @@ describe("SatelliteWsHandler", () => {
       expect(msg.type).toBe("sandbox_policy");
       expect(msg.policy.network.mode).toBe("allowlist");
       expect(msg.policy.network.allow).toEqual(["10.0.0.1"]);
+    });
+  });
+
+  describe("strategy readiness reporting", () => {
+    const report = {
+      "healthcheck-browser.browser": {
+        ready: false,
+        reason: "Browser unavailable: no browser",
+      },
+    };
+
+    it("persists the readiness an agent reports on authenticate, without any capability", async () => {
+      const h = new SatelliteWsHandler(service, configRelay, resultHandler, logger);
+      const ws = createMockWs();
+      const { onMessage } = h.onConnection(ws);
+      await onMessage(
+        JSON.stringify({
+          type: "authenticate",
+          clientId: "sat-1",
+          token: "csat_valid-token",
+          strategyReadiness: report,
+        }),
+      );
+      expect(service.updateStrategyReadiness).toHaveBeenCalledWith("sat-1", report);
+      // Reporting readiness is not advertising a capability.
+      expect(service.updateCapabilities).not.toHaveBeenCalled();
+    });
+
+    it("re-persists the readiness a heartbeat carries, so a change converges without a reconnect", async () => {
+      const h = new SatelliteWsHandler(service, configRelay, resultHandler, logger);
+      const ws = createMockWs();
+      const { onMessage } = h.onConnection(ws);
+      await onMessage(
+        JSON.stringify({
+          type: "authenticate",
+          clientId: "sat-1",
+          token: "csat_valid-token",
+        }),
+      );
+      expect(service.updateStrategyReadiness).not.toHaveBeenCalled();
+      await onMessage(
+        JSON.stringify({
+          type: "heartbeat",
+          version: "1.0.0",
+          uptimeSeconds: 5,
+          strategyReadiness: { "healthcheck-browser.browser": { ready: true } },
+        }),
+      );
+      expect(service.updateStrategyReadiness).toHaveBeenCalledWith("sat-1", {
+        "healthcheck-browser.browser": { ready: true },
+      });
+    });
+
+    it("an older agent that reports nothing leaves the stored readiness untouched", async () => {
+      const h = new SatelliteWsHandler(service, configRelay, resultHandler, logger);
+      const ws = createMockWs();
+      const { onMessage } = h.onConnection(ws);
+      await onMessage(
+        JSON.stringify({ type: "authenticate", clientId: "sat-1", token: "csat_valid-token" }),
+      );
+      await onMessage(
+        JSON.stringify({ type: "heartbeat", version: "1.0.0", uptimeSeconds: 5 }),
+      );
+      expect(service.updateStrategyReadiness).not.toHaveBeenCalled();
     });
   });
 

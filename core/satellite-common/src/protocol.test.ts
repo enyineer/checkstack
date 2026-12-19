@@ -419,4 +419,36 @@ describe("test_run / test_result messages", () => {
     });
     expect(failed.type).toBe("test_result");
   });
+
+  test("authenticate and heartbeat carry an optional strategyReadiness map", () => {
+    const strategyReadiness = {
+      "healthcheck-browser.browser": { ready: false, reason: "no browser" },
+      "healthcheck-http.http": { ready: true },
+    } as const;
+    const auth = SatelliteToCoreMessageSchema.parse({
+      type: "authenticate",
+      clientId: "c1",
+      token: "csat_x",
+      strategyReadiness,
+    });
+    const beat = SatelliteToCoreMessageSchema.parse({
+      type: "heartbeat",
+      version: "1.0.0",
+      uptimeSeconds: 1,
+      strategyReadiness,
+    });
+    if (auth.type === "authenticate") expect(auth.strategyReadiness).toEqual(strategyReadiness);
+    if (beat.type === "heartbeat") expect(beat.strategyReadiness).toEqual(strategyReadiness);
+  });
+
+  test("a not-ready strategy must say why", () => {
+    expect(() =>
+      SatelliteToCoreMessageSchema.parse({
+        type: "heartbeat",
+        version: "1.0.0",
+        uptimeSeconds: 1,
+        strategyReadiness: { "x.y": { ready: false } },
+      }),
+    ).toThrow();
+  });
 });

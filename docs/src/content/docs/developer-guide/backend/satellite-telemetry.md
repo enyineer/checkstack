@@ -209,6 +209,25 @@ separate vocabulary from the wire kinds above: the capability is stored on the
 satellite row and tells the core what the agent can do, while the kind
 (`telemetry.pull`) routes an envelope to a handler.
 
+### Strategy readiness (not a capability)
+
+A satellite also reports whether it can run the health-check strategies that declare a `readiness()` (today, the browser strategy: does this host have Chromium and the kernel sandbox it needs). It sends `strategyReadiness` on `authenticate` and re-sends it on every `heartbeat`, a map from the qualified strategy id to a verdict:
+
+```json
+{
+  "type": "heartbeat",
+  "version": "1.0.0",
+  "uptimeSeconds": 3600,
+  "strategyReadiness": {
+    "healthcheck-browser.browser": { "ready": false, "reason": "Browser unavailable: this node has no browser. Run the satellite from the checkstack-satellite-browser image.", "label": "Browser" }
+  }
+}
+```
+
+This is deliberately NOT a capability: advertising a capability switches the agent's telemetry client on, a readiness report must not. Only strategies that declare a readiness are listed; a strategy with none needs nothing the host may lack. The field is optional, so an older agent that omits it leaves the stored report as it was ("unknown", never "ready").
+
+The core persists the report in `satellites.strategy_readiness` (Postgres, so every pod answers the same; a heartbeat that repeats the report writes nothing) and serves it as `strategyReadiness` on `satellite.listSatellites` / `getSatellite`. healthcheck-backend reads it through the service-only `satellite.getSatelliteStrategyReadiness` and refuses, with a `BAD_REQUEST` naming the satellite and the reason, to assign a check to a satellite that reported its strategy as not ready (API, GitOps and "Test now" alike). A satellite that never reported is not refused.
+
 `authenticate` and `authenticated` also announce the protocol version
 (`SATELLITE_PROTOCOL_VERSION` from `@checkstack/satellite-common`, optional; a peer
 that omits it counts as the baseline, 1). It is bumped only for a change older

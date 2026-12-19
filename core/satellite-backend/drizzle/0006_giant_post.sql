@@ -1,0 +1,1 @@
+ALTER TABLE "satellites" ADD COLUMN "strategy_readiness" jsonb DEFAULT '{}'::jsonb NOT NULL;

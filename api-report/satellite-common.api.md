@@ -92,7 +92,7 @@ type Satellite = z.infer<typeof SatelliteSchema>;
 
 ### SatelliteApi
 ```ts
-const SatelliteApi: ClientDefinition<{ listSatellites: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ satellites: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; lastHeartbeatAt: z.ZodOptional<z.ZodDate>; offlineThresholdMs: z.ZodOptional<z ...[len=4905 sha1=f261983e196b]
+const SatelliteApi: ClientDefinition<{ listSatellites: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ satellites: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUni ...[len=7152 sha1=563fe97e76d3]
 ```
 
 ### SatelliteAssignment
@@ -152,7 +152,7 @@ const SatelliteRunTimingsSchema: z.ZodObject<{ dnsMs: z.ZodOptional<z.ZodNumber>
 
 ### SatelliteSchema
 ```ts
-const SatelliteSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; lastHeartbeatAt: z.ZodOptional<z.ZodDate>; offlineThresholdMs: z.ZodOptional<z.ZodNumber>; version: z.ZodOptional<z.ZodString>; createdAt: z.ZodDate; }, z.core.$strip>
+const SatelliteSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUnion<[z.ZodObject<{ ready: z.ZodLiteral<true>; label: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ ready: z.ZodLiteral<false>; reason: z.ZodString; label: z.ZodOptional<z.ZodString>; }, z.core.$strip>], "ready">>>; lastHeartbeatAt: z.ZodOptional<z.ZodDate>; offlineThresholdMs: z.ZodOptional<z.ZodNumber>; version: z.ZodOptional<z.ZodString>; createdAt: z.ZodDate; }, z.core.$strip>
 ```
 
 ### SatelliteStatus
@@ -165,6 +165,26 @@ type SatelliteStatus = z.infer<typeof SatelliteStatusSchema>;
 const SatelliteStatusSchema: z.ZodEnum<{ offline: "offline"; online: "online"; }>
 ```
 
+### SatelliteStrategyReadiness
+```ts
+type SatelliteStrategyReadiness = z.infer<typeof SatelliteStrategyReadinessSchema>;
+```
+
+### SatelliteStrategyReadinessMap
+```ts
+type SatelliteStrategyReadinessMap = z.infer<typeof SatelliteStrategyReadinessMapSchema>;
+```
+
+### SatelliteStrategyReadinessMapSchema
+```ts
+const SatelliteStrategyReadinessMapSchema: z.ZodRecord<z.ZodString, z.ZodDiscriminatedUnion<[z.ZodObject<{ ready: z.ZodLiteral<true>; label: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ ready: z.ZodLiteral<false>; reason: z.ZodString; label: z.ZodOptional<z.ZodString>; }, z.core.$strip>], "ready">>
+```
+
+### SatelliteStrategyReadinessSchema
+```ts
+const SatelliteStrategyReadinessSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ ready: z.ZodLiteral<true>; label: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ ready: z.ZodLiteral<false>; reason: z.ZodString; label: z.ZodOptional<z.ZodString>; }, z.core.$strip>], "ready">
+```
+
 ### SatelliteToCoreMessage
 ```ts
 type SatelliteToCoreMessage = z.infer<typeof SatelliteToCoreMessageSchema>;
@@ -172,7 +192,7 @@ type SatelliteToCoreMessage = z.infer<typeof SatelliteToCoreMessageSchema>;
 
 ### SatelliteToCoreMessageSchema
 ```ts
-const SatelliteToCoreMessageSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"authenticate">; clientId: z.ZodString; token: z.ZodString; capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>; protocolVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"heartbeat">; version: z.ZodString; uptimeSeconds: z.ZodNumber; capabilities: z.ZodOptional<z.Z ...[len=4587 sha1=a53035d143d3]
+const SatelliteToCoreMessageSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"authenticate">; clientId: z.ZodString; token: z.ZodString; capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUnion<[z.ZodObject<{ ready: z.ZodLiteral<true>; label: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{  ...[len=5203 sha1=052a6c492e51]
 ```
 
 ### SatelliteWithStatus
@@ -182,7 +202,7 @@ type SatelliteWithStatus = z.infer<typeof SatelliteWithStatusSchema>;
 
 ### SatelliteWithStatusSchema
 ```ts
-const SatelliteWithStatusSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; lastHeartbeatAt: z.ZodOptional<z.ZodDate>; offlineThresholdMs: z.ZodOptional<z.ZodNumber>; version: z.ZodOptional<z.ZodString>; createdAt: z.ZodDate; status: z.ZodEnum<{ offline: "offline"; online: "online"; }>; }, z.core.$strip>
+const SatelliteWithStatusSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUnion<[z.ZodObject<{ ready: z.ZodLiteral<true>; label: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ ready: z.ZodLiteral<false>; reason: z.ZodString; label: z.ZodOptional<z.ZodString>; }, z.core.$strip>], "ready">>>; lastHeartbeatAt: z.ZodOptional<z.ZodDate>; offlineThresholdMs: z.ZodOptional<z.ZodNumber>; version: z.ZodOptional<z.ZodString>; createdAt: z.ZodDate; status: z.ZodEnum<{ offline: "offline"; online: "online"; }>; }, z.core.$strip>
 ```
 
 ### ScriptPackageSyncStateMessage
@@ -292,7 +312,7 @@ const satelliteCollapseKey: (entityIds_0: string, ...entityIds: string[]) => str
 
 ### satelliteContract
 ```ts
-const satelliteContract: { listSatellites: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ satellites: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; lastHeartbeatAt: z.ZodOptional<z.ZodDate>; offlineThresholdMs: z.ZodOptional<z.ZodNumber>; ...[len=4892 sha1=9af2d2b224b6]
+const satelliteContract: { listSatellites: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ satellites: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUnion<[z.ZodObj ...[len=7139 sha1=be2b6a83bf1e]
 ```
 
 ### satelliteHooks

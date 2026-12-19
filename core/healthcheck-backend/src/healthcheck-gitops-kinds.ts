@@ -42,6 +42,7 @@ import {
   createHealthCheckMutations,
   type MutationActor,
 } from "./config-mutations";
+import type { SatelliteReadinessReader } from "./satellite-readiness-guard";
 import {
   healthcheckKindDocs,
   systemHealthchecksExtensionDocs,
@@ -75,6 +76,8 @@ interface HealthcheckGitOpsKindsDeps {
   getSignalService?: () => SignalService | undefined;
   /** Recompute one system's rollup `health` entity (SLO downtimes). */
   recomputeSystemRollupHealth?: (systemId: string) => Promise<void>;
+  /** What satellites report they can run; refuses an assignment they cannot run. */
+  readSatellites?: SatelliteReadinessReader;
 }
 
 /** The change-log actor of every GitOps write. */
@@ -103,6 +106,7 @@ function gitOpsMutations({
     getEmitHook: () => deps.getEmitHook?.(),
     signalService: deps.getSignalService?.(),
     recomputeSystemRollupHealth: deps.recomputeSystemRollupHealth,
+    readSatellites: deps.readSatellites,
     logger,
   });
 }

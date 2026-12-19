@@ -1,5 +1,9 @@
 import type { HeartbeatReader } from "./heartbeat";
 import { readStrategyReadiness } from "./strategy-readiness";
+import {
+  assertSatellitesCanRun,
+  type SatelliteReadinessReader,
+} from "./satellite-readiness-guard";
 import { ORPCError } from "@orpc/server";
 import {
   toJsonSchema,
@@ -244,6 +248,12 @@ export const createHealthCheckRouter = (opts: {
    * against the SAME in-memory service; production never passes it.
    */
   service?: HealthCheckService;
+  /**
+   * What satellites report they can run (see `SatelliteReadinessReader`). With
+   * it, an assignment or a "Test now" aimed at a satellite that reported it
+   * cannot run the strategy is refused with a clear BAD_REQUEST.
+   */
+  readSatellites?: SatelliteReadinessReader;
   testNow?: {
     deps: Omit<TestNowDeps, "registry" | "collectorRegistry" | "logger">;
     rateLimiter: TestNowRateLimiter;
@@ -291,6 +301,7 @@ export const createHealthCheckRouter = (opts: {
     getEmitHook,
     signalService,
     recomputeSystemRollupHealth,
+    readSatellites: opts.readSatellites,
     logger,
   });
 
@@ -1183,6 +1194,15 @@ export const createHealthCheckRouter = (opts: {
         }
       }
 
+      await assertSatellitesCanRun({
+        strategyId: input.strategyId,
+        strategyLabel:
+          resolveText(
+            opts.registry.getStrategy(input.strategyId)?.label ?? input.strategyId,
+          ),
+        satelliteIds: input.satelliteId ? [input.satelliteId] : undefined,
+        readSatellites: opts.readSatellites,
+      });
       try {
         return await runTestNow({
           draft: {

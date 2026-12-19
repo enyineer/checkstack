@@ -25,6 +25,24 @@ export const satellites = pgTable("satellites", {
    * and assignment gating. Empty for a satellite that never advertised any.
    */
   capabilities: jsonb("capabilities").$type<string[]>().default([]).notNull(),
+  /**
+   * What each strategy that declares a readiness last reported (qualified
+   * strategy id to `{ ready }` / `{ ready: false, reason }`), e.g. whether this
+   * host has a browser. Deliberately NOT part of `capabilities`: advertising a
+   * capability switches the agent's telemetry client on. Durable here (not pod
+   * memory) so every pod answers the assignment check the same way. Empty
+   * until the agent reports (an older agent never does: unknown, not ready).
+   */
+  strategyReadiness: jsonb("strategy_readiness")
+    .$type<
+      Record<
+        string,
+        | { ready: true; label?: string }
+        | { ready: false; reason: string; label?: string }
+      >
+    >()
+    .default({})
+    .notNull(),
   /** Bcrypt hash of the satellite's API token */
   tokenHash: text("token_hash").notNull(),
   /**

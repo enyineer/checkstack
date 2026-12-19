@@ -19,7 +19,7 @@ Browser unavailable: this node has no browser. Run Checkstack from the checkstac
 (or the satellite from checkstack-satellite-browser), or set CHECKSTACK_BROWSER_EXECUTABLE to a Chromium binary.
 ```
 
-To pin a browser check to a satellite, run the satellite from the `-browser` image and assign the check to that location. A satellite on the normal image reports "Browser unavailable" for it.
+To pin a browser check to a satellite, run the satellite from the `-browser` image and assign the check to that location. A satellite reports whether its host can run browsers (a Chromium and the kernel sandbox) when it connects and with every heartbeat, so Checkstack refuses to assign a browser check to a satellite on the normal image, with a message that names the satellite and what it lacks. Reporting this does not switch on any telemetry feature of the satellite.
 
 ## Container settings
 
@@ -32,6 +32,8 @@ docker run -d --name checkstack \
   --device /dev/net/tun \
   ghcr.io/enyineer/checkstack-browser:latest
 ```
+
+On a host with AppArmor (Ubuntu, Debian), Docker's default AppArmor profile denies the mounts the sandbox makes. If runs fail with `bwrap: ... Permission denied`, add `--security-opt apparmor=unconfined` (or a profile that permits them). On Ubuntu 24.04 also allow unprivileged user namespaces for containers: `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 
 On Kubernetes, use the same seccomp profile and `procMount: Unmasked` as for scripts, and expose `/dev/net/tun`. Extract the seccomp profile from the image with `docker run --rm <image> print-seccomp`.
 
@@ -103,3 +105,14 @@ Per run the sandbox allows up to 4096 processes and threads, 16384 open files an
 | --- | --- |
 | `CHECKSTACK_BROWSER_MAX_CONCURRENCY` | Browsers per node (1 to 32, default 2) |
 | `CHECKSTACK_BROWSER_EXECUTABLE` | Chromium binary (set by the images) |
+
+## Keeping the Chromium pin current
+
+The `-browser` images pin the Debian `chromium` package (`CHROMIUM_VERSION` in `Dockerfile.browser` and `Dockerfile.satellite.browser`). Debian removes superseded builds, so a stale pin both ships an unpatched browser and eventually breaks the image build. The daily **Chromium Pin** workflow compares the pin with Debian's archive (the `trixie`, `trixie-updates` and `trixie-security` suites, `amd64` and `arm64`) and opens a pull request with the new pin and a changeset. Run the same check yourself:
+
+```bash
+bun run scripts/check-chromium-pin.ts          # exits 1 when the pin is stale
+bun run scripts/check-chromium-pin.ts --write  # updates both Dockerfiles and adds the changeset
+```
+
+The pull request runs the **Browser image** CI job, which builds the satellite image and runs a browser check on it before the new pin can merge.

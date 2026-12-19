@@ -196,7 +196,12 @@ describe.skipIf(!lane)("browser worker inside the kernel sandbox", () => {
         },
       },
     });
-    expect(outcome.kind).toBe("died");
+    // The worker stops itself at its budget and reports a failed flow ("final");
+    // the host's kill at budget + 3 s is only the backstop for a worker that
+    // hangs ("died"). Either way the run must not outlive its budget and must
+    // leave no browser process behind, which is what this test pins.
+    expect(["final", "died"]).toContain(outcome.kind);
+    if (outcome.kind === "final") expect(outcome.final.passed).toBe(false);
     await Bun.sleep(1500);
     expect(browserProcesses()).toBeLessThanOrEqual(before);
   });

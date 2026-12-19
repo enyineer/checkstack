@@ -49,6 +49,7 @@ const stubService = (initial?: SatelliteWithStatus | undefined) => {
         region: props.region,
         tags: props.tags,
         capabilities: [],
+        strategyReadiness: {},
         createdAt: new Date(),
         status: "offline",
       };
@@ -158,6 +159,7 @@ describe("buildSatelliteKind", () => {
       region: "eu-west-1",
       tags: {},
       capabilities: [],
+      strategyReadiness: {},
       createdAt: new Date(),
       status: "online",
     };
@@ -190,6 +192,7 @@ describe("buildSatelliteKind", () => {
       region: "eu-west-1",
       tags: {},
       capabilities: [],
+      strategyReadiness: {},
       createdAt: new Date(),
       status: "online",
     };
@@ -214,6 +217,7 @@ describe("buildSatelliteKind", () => {
       region: "eu-west-1",
       tags: {},
       capabilities: [],
+      strategyReadiness: {},
       createdAt: new Date(),
       status: "online",
     };
@@ -249,6 +253,7 @@ describe("buildSatelliteKind", () => {
       region: "eu-west-1",
       tags: {},
       capabilities: [],
+      strategyReadiness: {},
       createdAt: new Date(),
       status: "offline",
     });
