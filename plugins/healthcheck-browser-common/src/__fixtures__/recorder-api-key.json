@@ -28,7 +28,7 @@
     },
     {
       "type": "change",
-      "value": "sk_example_NOT_A_REAL_KEY_00000",
+      "value": "sk_example_NOT_A_REAL_KEY_000000",
       "selectors": [
         [
           "[data-testid=\"api-key-input\"]"

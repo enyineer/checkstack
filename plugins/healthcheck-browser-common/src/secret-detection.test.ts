@@ -8,7 +8,7 @@ import {
 
 describe("looksLikeToken", () => {
   const tokens = [
-    "sk_example_NOT_A_REAL_KEY_00000",
+    "sk_example_NOT_A_REAL_KEY_000000",
     "ghp_16C7e42F292c6912E7710c838347Ae178B4a",
     "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
     "AKIAIOSFODNN7EXAMPLE",
@@ -55,7 +55,7 @@ describe("looksLikePasswordField", () => {
 describe("detectSensitiveFill", () => {
   it("returns the reason", () => {
     expect(detectSensitiveFill({ value: "x", hints: ["Password"] })).toBe("password-field");
-    expect(detectSensitiveFill({ value: "sk_example_NOT_A_REAL_KEY_00000", hints: ["Notes"] })).toBe("token-like-value");
+    expect(detectSensitiveFill({ value: "sk_example_NOT_A_REAL_KEY_000000", hints: ["Notes"] })).toBe("token-like-value");
     expect(detectSensitiveFill({ value: "hello", hints: ["Search"] })).toBeUndefined();
   });
   it("never flags a value that already references a secret", () => {

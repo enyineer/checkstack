@@ -191,7 +191,7 @@ describe("import: tolerant of odd recordings", () => {
           steps: [
             {
               type: "change",
-              value: "sk_example_NOT_A_REAL_KEY_00000",
+              value: "sk_example_NOT_A_REAL_KEY_000000",
               selectors: [["#notes"]],
             },
             { type: "change", value: "just some notes", selectors: [["#notes2"]] },
