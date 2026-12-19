@@ -8,7 +8,9 @@
  */
 import { z } from "zod";
 import {
+  RULE_ID_MAX,
   RuleExpectedTypeSchema,
+  RuleMatchModeSchema,
   RuleOperatorSchema,
   RuleSeveritySchema,
   defineFieldKind,
@@ -118,6 +120,12 @@ export type StepAssertionField = (typeof STEP_ASSERTION_FIELDS)[number];
 
 /** A step assertion: the standard assertion operators on one step's response. */
 export const stepAssertionSchema = z.object({
+  id: z
+    .string()
+    .min(1)
+    .max(RULE_ID_MAX)
+    .optional()
+    .describe("Stable rule id the step editor keeps while you edit. Omit for a new rule."),
   field: z
     .enum(STEP_ASSERTION_FIELDS)
     .describe(
@@ -133,6 +141,18 @@ export const stepAssertionSchema = z.object({
   ),
   value: stepValueSchema.optional(),
   expectedType: RuleExpectedTypeSchema.optional(),
+  match: RuleMatchModeSchema.optional(),
+  index: z
+    .number()
+    .int()
+    .min(0)
+    .max(100_000)
+    .optional()
+    .describe("Item index for match: index."),
+  optional: z
+    .boolean()
+    .optional()
+    .describe("Skip the rule instead of failing when the field is not present."),
   severity: RuleSeveritySchema.optional(),
 });
 export type StepAssertion = z.infer<typeof stepAssertionSchema>;
