@@ -574,6 +574,9 @@
       "path": "./plugins/gitops-gitlab-backend"
     },
     {
+      "path": "./plugins/healthcheck-browser-common"
+    },
+    {
       "path": "./plugins/healthcheck-container-backend"
     },
     {
