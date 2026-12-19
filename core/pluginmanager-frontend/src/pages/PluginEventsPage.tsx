@@ -10,7 +10,9 @@ import {
   LoadingSpinner,
   QueryBoundary,
   StatusBadge,
+  DateTimeText,
   formatDateTime,
+  IdText,
 } from "@checkstack/ui";
 import {
   usePluginClient,
@@ -64,7 +66,7 @@ const PluginEventsPageContent: React.FC = () => {
       cellClassName: "font-mono text-xs text-muted-foreground tabular-nums",
       sortValue: (e) => new Date(e.createdAt).getTime(),
       searchValue: (e) => formatDateTime(e.createdAt),
-      cell: (e) => formatDateTime(e.createdAt),
+      cell: (e) => <DateTimeText value={e.createdAt} mode="datetime" />,
     },
     {
       id: "plugin",
@@ -177,7 +179,7 @@ const PluginEventsPageContent: React.FC = () => {
                 {formatDateTime(e.createdAt)}
               </div>
               <div className="mt-1 text-xs text-muted-foreground">
-                Instance: {e.instanceId}
+                Instance: <IdText value={e.instanceId} />
               </div>
               {e.error && (
                 <div className="mt-2 rounded border border-border bg-surface-inset px-2 py-1 text-xs text-status-down-text break-words">

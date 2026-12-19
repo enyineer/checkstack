@@ -22,7 +22,6 @@ const graph = (text: string): FlowGraph => ({
       id: "ack",
       type: "voice.action",
       action: "acknowledge",
-      endPorts: ["done"],
     },
   ],
   edges: [
@@ -108,19 +107,13 @@ describe("seeded default flow", () => {
     const match = /SET "graph" = '(\{.*\})'::jsonb/s.exec(sql);
     expect(match).not.toBeNull();
     const seeded: FlowGraph = JSON.parse(match![1]!.replaceAll("''", "'"));
-    // Migration 0003 predates qualified node type ids; the one after it renames them.
-    const qualified: FlowGraph = {
-      ...seeded,
-      nodes: seeded.nodes.map((node) => ({
-        ...node,
-        type: `voice.${node.type}`,
-      })),
-    };
-    expect(qualified).toEqual(
-      JSON.parse(JSON.stringify(defaultCallFlowGraph())),
-    );
-    expect((await validateFlowGraph({ graph: qualified, nodes })).valid).toBe(
-      true,
-    );
+    // Migration 0003 predates qualified node type ids (0007), end ports (0008)
+    // and the terminal outcome cards (0009), which rewrite stored flows: this
+    // only pins what was seeded. The built-in default has since changed.
+    expect(seeded.nodes.map((node) => node.id)).toEqual([
+      "alert",
+      "acknowledge",
+      "decline",
+    ]);
   });
 });

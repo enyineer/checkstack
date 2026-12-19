@@ -107,8 +107,11 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
           ref={contentRef}
           className={cn(
             "flow-root space-y-6",
-            heightMode === "fixed" &&
-              "h-full overflow-y-auto overscroll-contain",
+            // Wide content (a table) scrolls sideways instead of being cut off
+            // at the panel edge.
+            heightMode === "fixed"
+              ? "h-full overflow-auto overscroll-contain"
+              : "overflow-x-auto",
           )}
         >
           {body}

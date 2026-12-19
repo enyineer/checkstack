@@ -72,7 +72,7 @@ function useRunEnvelope({
       at: new Date(run.timestamp).toISOString(),
       location: { ...(run.sourceId ? { id: run.sourceId } : {}), label: run.sourceLabel ?? "Local" },
       ...(run.environmentId
-        ? { environment: { id: run.environmentId, label: environmentName ?? run.environmentId } }
+        ? { environment: { id: run.environmentId, label: environmentName ?? "Unknown environment" } }
         : {}),
       collectors: collectorInfosForRun({
         result: run.result,

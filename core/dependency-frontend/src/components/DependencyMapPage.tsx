@@ -45,13 +45,7 @@ import {
   useIsMobile,
   cn,
 } from "@checkstack/ui";
-import {
-  Maximize2,
-  RefreshCw,
-  Trash,
-  Network,
-  Crosshair,
-} from "lucide-react";
+import { Maximize2, RefreshCw, Trash, Network, Crosshair } from "lucide-react";
 import type { ImpactType } from "@checkstack/dependency-common";
 import { DependencyEdgeForm } from "./DependencyEdgeForm";
 import type { ScopeCell } from "./HealthCheckRulesEditor";
@@ -142,7 +136,9 @@ function DependencyMapContent() {
   // failed read) the map uses the automatic layout.
   const posData = useMemo(
     () =>
-      positionsRead.state === "loading" ? undefined : (savedPosData ?? { positions: [] }),
+      positionsRead.state === "loading"
+        ? undefined
+        : (savedPosData ?? { positions: [] }),
     [positionsRead.state, savedPosData],
   );
   const posLoading = isAuthenticated && positionsRead.state === "loading";
@@ -206,13 +202,14 @@ function DependencyMapContent() {
   const createMutation = depClient.createDependency.useMutation({
     toast: { ok: "Dependency created" },
     onError: (error) => {
-      const message =
-        extractErrorMessage(error, "Failed to create dependency");
+      const message = extractErrorMessage(error, "Failed to create dependency");
 
       // Check for cycle error and resolve names
       if (message.includes("circular chain")) {
         const ids = message.match(UUID_REGEX) ?? [];
-        const names = ids.map((id) => systemNameMap.get(id) ?? id.slice(0, 8));
+        const names = ids.map(
+          (id) => systemNameMap.get(id) ?? "Unknown system",
+        );
         toast.error(`Circular dependency: ${names.join(" → ")}`);
       } else {
         toast.error(message);
@@ -247,9 +244,7 @@ function DependencyMapContent() {
       // needs the Editor role on the source AND the target. Bail out before
       // firing a request the backend is guaranteed to reject.
       if (!canManageSystem(connection.source)) {
-        toast.error(
-          "You can only add dependencies from systems you manage.",
-        );
+        toast.error("You can only add dependencies from systems you manage.");
         return;
       }
       if (!canManageSystem(connection.target)) {
@@ -398,13 +393,15 @@ function DependencyMapContent() {
           target: dep.targetSystemId,
           type: "dependency" as const,
           animated: dep.transitive,
+          // React Flow's default label reads out both ids: say it in names.
+          ariaLabel: `${systemNameMap.get(dep.sourceSystemId) ?? "Unknown system"} depends on ${systemNameMap.get(dep.targetSystemId) ?? "Unknown system"}`,
           data: edgeData,
         };
       },
     );
 
     setEdges(newEdges);
-  }, [depsData, setEdges]);
+  }, [depsData, setEdges, systemNameMap]);
 
   // Track node position changes for saving
 
@@ -593,252 +590,279 @@ function DependencyMapContent() {
           </span>
         )}
       </div>
-    <div className="flex-1 min-h-0 rounded-lg border border-border overflow-hidden bg-surface-inset">
-      <ReactFlow<SystemNode, DependencyEdge>
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={handleNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
-        onEdgeClick={(_event, edge) => {
-          const dep = depsData?.dependencies.find((d) => d.id === edge.id);
-          if (dep) {
-            setSelectedEdge({
-              id: dep.id,
-              sourceSystemId: dep.sourceSystemId,
-              targetSystemId: dep.targetSystemId,
-              impactType: dep.impactType,
-              transitive: dep.transitive,
-              healthCheckRules:
-                dep.healthCheckRules?.map((r) => ({
-                  healthCheckId: r.healthCheckId,
-                  environmentId: r.environmentId,
-                  overrideImpactType: r.overrideImpactType,
-                })) ?? [],
-            });
-          }
-        }}
-        onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
-        onPaneClick={() => {
-          setSelectedEdge(undefined);
-          setSelectedNodeId(undefined);
-        }}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        fitView
-        fitViewOptions={FIT_VIEW_OPTIONS}
-        minZoom={0.2}
-        maxZoom={2}
-        proOptions={{ hideAttribution: true }}
-        defaultEdgeOptions={{
-          type: "dependency",
-        }}
-      >
-        <Background gap={20} size={1} className="!bg-background" />
-        <Controls
-          showInteractive={false}
-          className="!bg-card !border-border !shadow-float [&>button]:!bg-card [&>button]:!border-border [&>button]:!text-foreground [&>button:hover]:!bg-muted"
-        />
-        {/* No minimap on a phone: it would cover half the canvas. */}
-        {!isMobile && (
-        <MiniMap
-          className="!bg-card !border-border !shadow-float"
-          nodeColor={(n) => {
-            const data = n.data as SystemNodeData;
-            const status = data.derivedState ?? data.status ?? "operational";
-            if (status === "down") return "hsl(var(--status-down))";
-            if (status === "degraded") return "hsl(var(--status-degraded))";
-            return "hsl(var(--status-up))";
+      <div className="flex-1 min-h-0 rounded-lg border border-border overflow-hidden bg-surface-inset">
+        <ReactFlow<SystemNode, DependencyEdge>
+          nodes={nodes}
+          edges={edges}
+          onNodesChange={handleNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnect}
+          onEdgeClick={(_event, edge) => {
+            const dep = depsData?.dependencies.find((d) => d.id === edge.id);
+            if (dep) {
+              setSelectedEdge({
+                id: dep.id,
+                sourceSystemId: dep.sourceSystemId,
+                targetSystemId: dep.targetSystemId,
+                impactType: dep.impactType,
+                transitive: dep.transitive,
+                healthCheckRules:
+                  dep.healthCheckRules?.map((r) => ({
+                    healthCheckId: r.healthCheckId,
+                    environmentId: r.environmentId,
+                    overrideImpactType: r.overrideImpactType,
+                  })) ?? [],
+              });
+            }
           }}
-          maskColor="hsl(var(--foreground) / 0.12)"
-        />
-        )}
+          onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
+          onPaneClick={() => {
+            setSelectedEdge(undefined);
+            setSelectedNodeId(undefined);
+          }}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          fitView
+          fitViewOptions={FIT_VIEW_OPTIONS}
+          minZoom={0.2}
+          maxZoom={2}
+          proOptions={{ hideAttribution: true }}
+          defaultEdgeOptions={{
+            type: "dependency",
+          }}
+        >
+          <Background gap={20} size={1} className="!bg-background" />
+          <Controls
+            showInteractive={false}
+            className="!bg-card !border-border !shadow-float [&>button]:!bg-card [&>button]:!border-border [&>button]:!text-foreground [&>button:hover]:!bg-muted"
+          />
+          {/* No minimap on a phone: it would cover half the canvas. */}
+          {!isMobile && (
+            <MiniMap
+              className="!bg-card !border-border !shadow-float"
+              nodeColor={(n) => {
+                const data = n.data as SystemNodeData;
+                const status =
+                  data.derivedState ?? data.status ?? "operational";
+                if (status === "down") return "hsl(var(--status-down))";
+                if (status === "degraded") return "hsl(var(--status-degraded))";
+                return "hsl(var(--status-up))";
+              }}
+              maskColor="hsl(var(--foreground) / 0.12)"
+            />
+          )}
 
-
-        {/* Bottom-left legend */}
-        <Panel position="bottom-left">
-          <div
-            className={cn(
-              "border border-border rounded-lg p-3 shadow-float max-w-[calc(100vw-2rem)] sm:max-w-64 bg-card",
-            )}
-          >
-            {/* Collapsed by default on every width: open it covered the
-                bottom-left nodes of the map (UX re-check N8). */}
-            <details className="group/legend">
-            <summary className="text-xs font-semibold text-muted-foreground cursor-pointer select-none group-open/legend:mb-2">
-              Legend
-            </summary>
-
-            {/* Direction legend */}
-            <div className="space-y-1.5 mb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-sm bg-muted-foreground/40 border-2 border-background shrink-0" />
-                <span className="text-xs text-muted-foreground">
-                  Used by (incoming)
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-sm bg-link border-2 border-background shrink-0" />
-                <span className="text-xs text-muted-foreground">
-                  Depends on (outgoing)
-                </span>
-              </div>
-            </div>
-
-            {/* Impact legend */}
-            <p className="text-xs font-semibold text-muted-foreground mb-2">
-              Impact
-            </p>
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2">
-                <div className={cn("w-6 h-0.5", impactLegendSwatch.informational)} />
-                <span className="text-xs text-muted-foreground">
-                  Informational
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className={cn("w-6 h-0.5", impactLegendSwatch.degraded)} />
-                <span className="text-xs text-muted-foreground">Degraded</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className={cn("w-6 h-0.5", impactLegendSwatch.critical)} />
-                <span className="text-xs text-muted-foreground">Critical</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-[1px] border-t border-dashed border-muted-foreground/50" />
-                <span className="text-xs text-muted-foreground">Multi-hop</span>
-              </div>
-            </div>
-            <details className="mt-2.5 group">
-              <summary className="text-xs text-muted-foreground cursor-pointer select-none hover:text-foreground transition-colors">
-                How multi-hop works
-              </summary>
-              <div className="mt-2 space-y-2 text-xs text-muted-foreground leading-relaxed">
-                <p>
-                  A <strong className="text-foreground">multi-hop</strong> edge
-                  looks through its target's own dependencies. A{" "}
-                  <strong className="text-foreground">single-hop</strong> edge
-                  only reacts to its direct target's status.
-                </p>
-                <div className="space-y-1 font-mono text-[11px]">
-                  <p className="text-destructive">
-                    A ⟶<sup>multi</sup> B ⟶ C<sub>down</sub> → A warned
-                  </p>
-                  <p className="text-status-up-text">
-                    A ⟶<sup>single</sup> B ⟶ C<sub>down</sub> → A safe
-                  </p>
-                </div>
-                <p>
-                  B is operational in both cases. Multi-hop sees through B to
-                  C's failure; single-hop only sees B directly.
-                </p>
-              </div>
-            </details>
-            </details>
-          </div>
-        </Panel>
-
-        {/* Edge editor panel */}
-        {selectedEdge && (() => {
-          const edgeSourceLocked = getSystemLock({
-            kind: "System",
-            entityId: selectedEdge.sourceSystemId,
-          }).isLocked;
-          return (
-          <Panel position="top-left">
+          {/* Bottom-left legend */}
+          <Panel position="bottom-left">
             <div
               className={cn(
-                "border border-border rounded-lg shadow-float p-4 w-[calc(100vw-2rem)] sm:w-72 space-y-3 bg-card",
+                "border border-border rounded-lg p-3 shadow-float max-w-[calc(100vw-2rem)] sm:max-w-64 bg-card",
               )}
             >
-              <div className="space-y-1">
-                <p className="text-sm font-semibold text-foreground">
-                  {edgeSourceLocked ? "Dependency (GitOps)" : "Edit dependency"}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {systemNameMap.get(selectedEdge.sourceSystemId) ??
-                    selectedEdge.sourceSystemId}
-                  {" → "}
-                  {systemNameMap.get(selectedEdge.targetSystemId) ??
-                    selectedEdge.targetSystemId}
-                </p>
-                {edgeSourceLocked && (
-                  <p className="text-xs text-warning">
-                    The source system is managed by GitOps. Edit the
-                    dependency in its YAML.
-                  </p>
-                )}
-              </div>
-              <DependencyEdgeForm
-                impactType={selectedEdge.impactType}
-                onImpactTypeChange={(impactType) =>
-                  setSelectedEdge({ ...selectedEdge, impactType })
-                }
-                transitive={selectedEdge.transitive}
-                onTransitiveChange={(transitive) =>
-                  setSelectedEdge({ ...selectedEdge, transitive })
-                }
-                targetSystemId={selectedEdge.targetSystemId}
-                healthCheckRules={selectedEdge.healthCheckRules}
-                onHealthCheckRulesChange={(rules) =>
-                  setSelectedEdge({ ...selectedEdge, healthCheckRules: rules })
-                }
-                compact
-              />
-              <div className="flex gap-2 justify-between">
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  onClick={() =>
-                    deleteMutation.mutate({
-                      id: selectedEdge.id,
-                      systemId: selectedEdge.sourceSystemId,
-                    })
-                  }
-                  disabled={deleteMutation.isPending || edgeSourceLocked}
-                  title={edgeSourceLocked ? "Managed by GitOps" : undefined}
-                >
-                  <Trash className="h-3.5 w-3.5 mr-1" />
-                  Delete
-                </Button>
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSelectedEdge(undefined)}
-                  >
-                    {edgeSourceLocked ? "Close" : "Cancel"}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() =>
-                      updateMutation.mutate({
-                        id: selectedEdge.id,
-                        systemId: selectedEdge.sourceSystemId,
-                        impactType: selectedEdge.impactType,
-                        transitive: selectedEdge.transitive,
-                        healthCheckRules:
-                          selectedEdge.healthCheckRules.length > 0
-                            ? selectedEdge.healthCheckRules
-                            : [],
-                      })
-                    }
-                    disabled={updateMutation.isPending || edgeSourceLocked}
-                    title={edgeSourceLocked ? "Managed by GitOps" : undefined}
-                  >
-                    {updateMutation.isPending ? "Saving..." : "Save"}
-                  </Button>
+              {/* Collapsed by default on every width: open it covered the
+                bottom-left nodes of the map (UX re-check N8). */}
+              <details className="group/legend">
+                <summary className="text-xs font-semibold text-muted-foreground cursor-pointer select-none group-open/legend:mb-2">
+                  Legend
+                </summary>
+
+                {/* Direction legend */}
+                <div className="space-y-1.5 mb-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-sm bg-muted-foreground/40 border-2 border-background shrink-0" />
+                    <span className="text-xs text-muted-foreground">
+                      Used by (incoming)
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-sm bg-link border-2 border-background shrink-0" />
+                    <span className="text-xs text-muted-foreground">
+                      Depends on (outgoing)
+                    </span>
+                  </div>
                 </div>
-              </div>
+
+                {/* Impact legend */}
+                <p className="text-xs font-semibold text-muted-foreground mb-2">
+                  Impact
+                </p>
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={cn(
+                        "w-6 h-0.5",
+                        impactLegendSwatch.informational,
+                      )}
+                    />
+                    <span className="text-xs text-muted-foreground">
+                      Informational
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={cn("w-6 h-0.5", impactLegendSwatch.degraded)}
+                    />
+                    <span className="text-xs text-muted-foreground">
+                      Degraded
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={cn("w-6 h-0.5", impactLegendSwatch.critical)}
+                    />
+                    <span className="text-xs text-muted-foreground">
+                      Critical
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-[1px] border-t border-dashed border-muted-foreground/50" />
+                    <span className="text-xs text-muted-foreground">
+                      Multi-hop
+                    </span>
+                  </div>
+                </div>
+                <details className="mt-2.5 group">
+                  <summary className="text-xs text-muted-foreground cursor-pointer select-none hover:text-foreground transition-colors">
+                    How multi-hop works
+                  </summary>
+                  <div className="mt-2 space-y-2 text-xs text-muted-foreground leading-relaxed">
+                    <p>
+                      A <strong className="text-foreground">multi-hop</strong>{" "}
+                      edge looks through its target's own dependencies. A{" "}
+                      <strong className="text-foreground">single-hop</strong>{" "}
+                      edge only reacts to its direct target's status.
+                    </p>
+                    <div className="space-y-1 font-mono text-[11px]">
+                      <p className="text-destructive">
+                        A ⟶<sup>multi</sup> B ⟶ C<sub>down</sub> → A warned
+                      </p>
+                      <p className="text-status-up-text">
+                        A ⟶<sup>single</sup> B ⟶ C<sub>down</sub> → A safe
+                      </p>
+                    </div>
+                    <p>
+                      B is operational in both cases. Multi-hop sees through B
+                      to C's failure; single-hop only sees B directly.
+                    </p>
+                  </div>
+                </details>
+              </details>
             </div>
           </Panel>
-          );
-        })()}
-      </ReactFlow>
-    </div>
+
+          {/* Edge editor panel */}
+          {selectedEdge &&
+            (() => {
+              const edgeSourceLocked = getSystemLock({
+                kind: "System",
+                entityId: selectedEdge.sourceSystemId,
+              }).isLocked;
+              return (
+                <Panel position="top-left">
+                  <div
+                    className={cn(
+                      "border border-border rounded-lg shadow-float p-4 w-[calc(100vw-2rem)] sm:w-72 space-y-3 bg-card",
+                    )}
+                  >
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-foreground">
+                        {edgeSourceLocked
+                          ? "Dependency (GitOps)"
+                          : "Edit dependency"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {systemNameMap.get(selectedEdge.sourceSystemId) ??
+                          "Unknown system"}
+                        {" → "}
+                        {systemNameMap.get(selectedEdge.targetSystemId) ??
+                          "Unknown system"}
+                      </p>
+                      {edgeSourceLocked && (
+                        <p className="text-xs text-warning">
+                          The source system is managed by GitOps. Edit the
+                          dependency in its YAML.
+                        </p>
+                      )}
+                    </div>
+                    <DependencyEdgeForm
+                      impactType={selectedEdge.impactType}
+                      onImpactTypeChange={(impactType) =>
+                        setSelectedEdge({ ...selectedEdge, impactType })
+                      }
+                      transitive={selectedEdge.transitive}
+                      onTransitiveChange={(transitive) =>
+                        setSelectedEdge({ ...selectedEdge, transitive })
+                      }
+                      targetSystemId={selectedEdge.targetSystemId}
+                      healthCheckRules={selectedEdge.healthCheckRules}
+                      onHealthCheckRulesChange={(rules) =>
+                        setSelectedEdge({
+                          ...selectedEdge,
+                          healthCheckRules: rules,
+                        })
+                      }
+                      compact
+                    />
+                    <div className="flex gap-2 justify-between">
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={() =>
+                          deleteMutation.mutate({
+                            id: selectedEdge.id,
+                            systemId: selectedEdge.sourceSystemId,
+                          })
+                        }
+                        disabled={deleteMutation.isPending || edgeSourceLocked}
+                        title={
+                          edgeSourceLocked ? "Managed by GitOps" : undefined
+                        }
+                      >
+                        <Trash className="h-3.5 w-3.5 mr-1" />
+                        Delete
+                      </Button>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setSelectedEdge(undefined)}
+                        >
+                          {edgeSourceLocked ? "Close" : "Cancel"}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() =>
+                            updateMutation.mutate({
+                              id: selectedEdge.id,
+                              systemId: selectedEdge.sourceSystemId,
+                              impactType: selectedEdge.impactType,
+                              transitive: selectedEdge.transitive,
+                              healthCheckRules:
+                                selectedEdge.healthCheckRules.length > 0
+                                  ? selectedEdge.healthCheckRules
+                                  : [],
+                            })
+                          }
+                          disabled={
+                            updateMutation.isPending || edgeSourceLocked
+                          }
+                          title={
+                            edgeSourceLocked ? "Managed by GitOps" : undefined
+                          }
+                        >
+                          {updateMutation.isPending ? "Saving..." : "Save"}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </Panel>
+              );
+            })()}
+        </ReactFlow>
+      </div>
     </div>
   );
 }

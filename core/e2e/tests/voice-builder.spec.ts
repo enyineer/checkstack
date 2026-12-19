@@ -46,10 +46,10 @@ test("creates a call flow from the default call and lists it", async ({
   await openNewFlow({ page });
 
   await page.locator("#vc-name").fill(FLOW_NAME);
-  // The starting flow is the default call: a key question and two decisions.
+  // The starting flow is the default call: a key question and two outcome cards (acknowledge, escalate).
   await expect(page.getByTestId("flow-node-alert")).toBeVisible();
   await expect(page.getByTestId("flow-node-acknowledge")).toBeVisible();
-  await expect(page.getByTestId("flow-node-decline")).toBeVisible();
+  await expect(page.getByTestId("flow-node-escalate")).toBeVisible();
   const prompt = page.locator("#vc-alert-prompt");
   await prompt.fill(
     `E2E ${NS}: {{problem.title}} on {{system.name}}. Press 1 to acknowledge.`,
@@ -72,12 +72,12 @@ test("deleting a node leaves its connections as problems on the outputs, not as 
   await openNewFlow({ page });
 
   await page
-    .getByTestId("flow-node-decline")
-    .getByText("decline", { exact: true })
+    .getByTestId("flow-node-escalate")
+    .getByText("escalate", { exact: true })
     .first()
     .click();
-  await page.getByRole("button", { name: "Delete node decline" }).click();
-  await expect(page.getByTestId("flow-node-decline")).toHaveCount(0);
+  await page.getByRole("button", { name: "Delete Escalate" }).click();
+  await expect(page.getByTestId("flow-node-escalate")).toHaveCount(0);
 
   // Key 2 led there: it is now an unconnected output, pinned on its node, and listed.
   const problems = page.getByRole("list", { name: "Problems in this flow" });
@@ -95,7 +95,7 @@ test("shows the validation error for an unconnected output, pinned on the node, 
 
   // Disconnect key 9 in the inspector (the alert node is selected at the start).
   await page
-    .getByRole("combobox", { name: "Press 9 of alert: where it goes" })
+    .getByRole("combobox", { name: "Press 9 of Ask for a key: where it goes" })
     .click();
   await page.getByRole("option", { name: "Not connected" }).click();
 

@@ -12,6 +12,7 @@ import { StatusBadge, cn, focusRing } from "@checkstack/ui";
 import { formatTimestamp, formatValue } from "../lib/format";
 import { TableOptionsSchema, parseOptions } from "../lib/viz-options";
 import { PanelMessage } from "../components/option-fields";
+import { tableDensity } from "./table-density.logic";
 
 export const StatusChip: React.FC<{ raw: TableCell }> = ({ raw }) => {
   const status = toDashboardStatus(typeof raw === "string" ? raw : null);
@@ -59,7 +60,7 @@ function compareCells(a: TableCell, b: TableCell): number {
 }
 
 /** Sortable table of table frames (time series become one row per series). */
-export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw }) => {
+export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw, width }) => {
   const options = parseOptions({ schema: TableOptionsSchema, options: raw });
   const table = useMemo(
     () => framesToTable({ frames, reducer: options.reducer }),
@@ -71,13 +72,15 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw })
     return table.rows.toSorted((a, b) => sort.dir * compareCells(a[sort.key] ?? null, b[sort.key] ?? null));
   }, [table.rows, sort]);
 
+  const compact = tableDensity({ width, columnCount: table.columns.length }) === "compact";
+
   if (table.rows.length === 0) {
     return <PanelMessage icon={<Table2 className="h-6 w-6" />} title="No rows" />;
   }
 
   return (
     <div className="h-full w-full overflow-auto">
-      <table className="w-full border-collapse text-sm">
+      <table className={cn("w-full border-collapse", compact ? "text-xs" : "text-sm")}>
         {options.showHeader && (
           // shell-sticky-ok: pins to the panel's own overflow-auto scrollport
           <thead className="sticky top-0 z-10 bg-card">
@@ -91,7 +94,8 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw })
                       active ? (sort.dir === -1 ? "descending" : "ascending") : undefined
                     }
                     className={cn(
-                      "select-none border-b border-border px-2 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground",
+                      "select-none border-b border-border py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground",
+                      compact ? "px-1.5" : "px-2",
                       c.type === "number" ? "text-right" : "text-left",
                     )}
                   >
@@ -132,7 +136,8 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw })
                 <td
                   key={c.key}
                   className={cn(
-                    "max-w-xs truncate px-2 py-1.5",
+                    "truncate py-1.5",
+                    compact ? "max-w-32 px-1.5" : "max-w-xs px-2",
                     c.type === "number" && "text-right tabular-nums",
                   )}
                 >

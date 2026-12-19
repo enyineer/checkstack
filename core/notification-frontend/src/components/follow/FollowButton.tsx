@@ -257,7 +257,7 @@ function FollowButtonInner(props: FollowButtonProps) {
                           disabled={pending || reason !== undefined}
                           onCheckedChange={(checked: boolean) => toggle({ entry: t, on: checked })}
                         />
-                        <span className="truncate">{titleOf.get(t.alertTypeId) ?? t.alertTypeId}</span>
+                        <span className="truncate">{titleOf.get(t.alertTypeId) ?? "Unknown alert type"}</span>
                       </label>
                       {t.via && (
                         <span className="max-w-28 shrink-0 truncate text-xs text-muted-foreground">
@@ -270,7 +270,7 @@ function FollowButtonInner(props: FollowButtonProps) {
                           variant="ghost"
                           className="h-6 shrink-0 px-1.5 text-xs"
                           aria-expanded={showDetails}
-                          aria-label={`Choose what about ${titleOf.get(t.alertTypeId) ?? t.alertTypeId}`}
+                          aria-label={`Choose what about ${titleOf.get(t.alertTypeId) ?? "Unknown alert type"}`}
                           onClick={() =>
                             setExpanded(expanded === t.alertTypeId ? undefined : t.alertTypeId)
                           }

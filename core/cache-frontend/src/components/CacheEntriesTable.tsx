@@ -99,7 +99,7 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
       cellClassName: "whitespace-nowrap",
       sortValue: (entry) => entry.key,
       cell: (entry) => (
-        <span className={KEY_CHIP} title={entry.key}>
+        <span className={KEY_CHIP} title={entry.key} data-id-display="">
           {truncateMiddle(entry.key)}
         </span>
       ),
@@ -159,7 +159,7 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
           const ttlTone = classifyTtlUrgency({ expiresAt: entry.expiresAt });
           return (
             <div className="rounded-lg border border-border bg-card p-3">
-              <div className="break-all" title={entry.key}>
+              <div className="break-all" title={entry.key} data-id-display="">
                 <span className={KEY_CHIP}>{truncateMiddle(entry.key)}</span>
               </div>
               <div className="mt-3 flex items-center gap-6">

@@ -40,13 +40,11 @@ const GRAPH: FlowGraph = {
       type: "voice.action",
       action: "acknowledge",
       confirm: { en: "Acknowledged." },
-      endPorts: ["done"],
     },
     {
       id: "decline",
       type: "voice.action",
       action: "decline",
-      endPorts: ["done"],
     },
   ],
   edges: [
@@ -86,13 +84,11 @@ function listenGraph({
           { id: "acknowledge", label: "Acknowledge", phrases: { en: phrases } },
         ],
         maxRetries,
-        endPorts: ["no-answer", "not-understood"],
       },
       {
         id: "ack",
         type: "voice.action",
         action: "acknowledge",
-        endPorts: ["done"],
       },
     ],
     edges: [

@@ -25,7 +25,7 @@ const READER = () => userPersona({ rules: [triageAccess.issues.qualifiedId] });
 
 const issues = (overrides: Partial<GetIssuesOutput> = {}): GetIssuesOutput => ({
   groups: [],
-  healthy: { count: 3 },
+  healthy: { count: 3, noData: 0 },
   totals: { issues: 0, systems: 0, folded: 0 },
   snoozed: 0,
   scope: "all",
@@ -97,7 +97,7 @@ describe("DashboardSystemHealthSection reads", () => {
       apis: [
         triage(async () =>
           issues({
-            healthy: { count: null },
+            healthy: { count: null, noData: 0 },
             failedSources: ["slo"],
             sourceLabels: { slo: "SLOs" },
           }),

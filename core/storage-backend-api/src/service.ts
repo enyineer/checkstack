@@ -15,6 +15,12 @@ export interface StorageNamespaceDefinition {
   id: string;
   /** `small`: the Postgres adapter may hold it. `large`: it never lives in Postgres. */
   sizeClass: StorageSizeClass;
+  /**
+   * What people call the feature ("Script packages", "Voice speech"), shown as
+   * the title on the Storage page. Omitted: the id is humanized as a fallback
+   * (never shown raw as a title), but declare it, a good name is not a guess.
+   */
+  title?: Text;
   /** One line: what the feature keeps here (shown on the Storage page). */
   description: Text;
   /**

@@ -199,7 +199,7 @@ function ScheduleEditorForm({
   );
   const externalName =
     providerSchedules?.find((s) => s.id === schedule?.externalScheduleId)
-      ?.name ?? schedule?.externalScheduleId;
+      ?.name ?? (schedule ? "Unknown schedule" : undefined);
 
   const [now] = useState(() => new Date());
   const [baseline] = useState<ScheduleDraft>(() =>

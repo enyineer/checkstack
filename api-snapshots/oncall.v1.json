@@ -697,6 +697,8 @@
                         "escalated",
                         "skipped_level",
                         "acknowledged",
+                        "declined",
+                        "escalate_requested",
                         "resolved",
                         "expired",
                         "responder_assigned",
@@ -1211,6 +1213,43 @@
                 "maxLength": 100,
                 "type": "string"
               },
+              "people": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "anyOf": [
+                        {
+                          "maxLength": 200,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "userId": {
+                      "anyOf": [
+                        {
+                          "maxLength": 255,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "userId",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 1000,
+                "type": "array"
+              },
               "repeatCount": {
                 "maximum": 10,
                 "minimum": 0,
@@ -1225,7 +1264,8 @@
               "repeatCount",
               "levels",
               "createdAt",
-              "updatedAt"
+              "updatedAt",
+              "people"
             ],
             "type": "object"
           },

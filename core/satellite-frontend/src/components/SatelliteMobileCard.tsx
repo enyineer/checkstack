@@ -1,5 +1,5 @@
 import React from "react";
-import { RowActions, RowAction, formatRelativeTime } from "@checkstack/ui";
+import { RowActions, RowAction, formatRelativeTime, IdText} from "@checkstack/ui";
 import {
   satelliteTarget,
   type SatelliteWithStatus,
@@ -47,8 +47,8 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
             <p className="truncate text-sm font-semibold text-foreground">
               {satellite.name}
             </p>
-            <p className="truncate text-xs text-muted-foreground font-mono">
-              {satellite.id}
+            <p className="truncate text-xs text-muted-foreground">
+              <IdText value={satellite.id} />
             </p>
           </div>
         </div>

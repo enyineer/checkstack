@@ -78,7 +78,7 @@ export function ChatAccountsSection() {
                     {account.displayName ? `: ${account.displayName}` : ""}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {account.externalUserId} - linked{" "}
+                    Linked{" "}
                     {formatDateTime(account.linkedAt)}
                   </p>
                 </div>
@@ -168,7 +168,7 @@ function ChatLinkConfirmDialog() {
   if (!requestId) return null;
   const pending = request?.status === "pending" ? request : undefined;
   if (clicker && pending) {
-    const chatAccount = pending.displayName ?? pending.externalUserId;
+    const chatAccount = pending.displayName ?? "an unnamed chat account";
     return (
       <Dialog
         open
@@ -260,7 +260,7 @@ function ChatLinkConfirmDialog() {
             <div className="rounded-md border border-border bg-surface-inset p-3 text-sm">
               <p className="font-medium">{pending.channelName}</p>
               <p className="text-muted-foreground">
-                {pending.displayName ?? pending.externalUserId}
+                {pending.displayName ?? "an unnamed chat account"}
               </p>
             </div>
             <div className="space-y-1.5">

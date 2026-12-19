@@ -510,6 +510,16 @@ const DateTimePicker: React.FC<DateTimePickerProps>
 interface DateTimePickerProps { value: Date | undefined; onChange: (date: Date | undefined) => void; minDate?: Date; maxDate?: Date; disabled?: boolean; className?: string; }
 ```
 
+### DateTimeText
+```ts
+function DateTimeText({ value, mode, className, }: DateTimeTextProps): React.ReactElement | null
+```
+
+### DateTimeTextProps
+```ts
+interface DateTimeTextProps { value: DateInput | null | undefined; mode?: "relative" | "datetime" | "date"; className?: string; }
+```
+
 ### DeltaDirection
 ```ts
 type DeltaDirection = "up" | "down" | "flat";
@@ -1028,6 +1038,16 @@ interface HoverFlyoutProps { label: string; trigger: React.ReactNode; heading?: 
 ### IconName
 ```ts
 type IconName = LucideIconName | BrandIconName;
+```
+
+### IdText
+```ts
+const IdText: React.FC<IdTextProps>
+```
+
+### IdTextProps
+```ts
+interface IdTextProps { value: string; className?: string; }
 ```
 
 ### Input
@@ -3583,6 +3603,11 @@ const shouldBlockNavigation: ({ isDirty, currentPathname, nextPathname, }: { isD
 ### shouldInitForKey
 ```ts
 function shouldInitForKey({ value, key, initialisedKey, }: { value: unknown; key: string | number | null | undefined; initialisedKey: string | number | null | undefined; }): boolean
+```
+
+### shouldRevealIssues
+```ts
+function shouldRevealIssues({ dirty, attempted, }: { dirty: boolean; attempted: boolean; }): boolean
 ```
 
 ### shouldSeedOnOpen

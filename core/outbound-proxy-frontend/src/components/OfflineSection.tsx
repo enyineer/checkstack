@@ -74,7 +74,7 @@ export function OfflineSection({
               className="rounded-md border border-border bg-card p-3 text-sm"
             >
               <p className="font-medium">
-                {artifact.title ?? artifact.id}{" "}
+                {artifact.title ?? "Untitled artifact"}{" "}
                 <span className="font-normal text-muted-foreground">
                   ({artifact.owner}, {artifact.license},{" "}
                   {Math.round(artifact.size / 1024 / 1024)} MB)

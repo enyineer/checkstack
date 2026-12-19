@@ -518,7 +518,13 @@ function ListenForm({
   );
 }
 
-function ActionForm({
+const ACTION_SUMMARIES: Record<ActionConfig["action"], string> = {
+  acknowledge: "Takes the page and ends the call",
+  escalate: "Sends the page to the next level and ends the call",
+  decline: "Records the decline and ends the call",
+};
+
+export function ActionForm({
   node,
   idPrefix,
   locale,
@@ -539,6 +545,7 @@ function ActionForm({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="acknowledge">Acknowledge</SelectItem>
+            <SelectItem value="escalate">Escalate</SelectItem>
             <SelectItem value="decline">Decline</SelectItem>
           </SelectContent>
         </Select>
@@ -550,7 +557,7 @@ function ActionForm({
         locale={locale}
         rows={2}
         onChange={(confirm) => onChange({ ...node, confirm })}
-        hint="Spoken right after the decision is recorded."
+        hint="Spoken right after the decision is recorded. The call ends after it."
       />
     </>
   );
@@ -669,10 +676,7 @@ export const builtInFlowNodeEditors = [
     id: "action",
     component: ActionForm,
     summary: ({ node, locale }) =>
-      pick({ text: node.confirm, locale }) ||
-      (node.action === "acknowledge"
-        ? "Records the acknowledgement"
-        : "Records the decline"),
+      pick({ text: node.confirm, locale }) || ACTION_SUMMARIES[node.action],
   }),
   defineFlowNodeEditor<HangupConfig>({
     scope,

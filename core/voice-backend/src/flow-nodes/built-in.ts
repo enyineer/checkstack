@@ -17,7 +17,6 @@ import {
   DEFAULT_COMPOSE_MAX_WORDS,
   DEFAULT_TRANSCRIBE_BUDGET_SECONDS,
   FALLBACK_LOCALE,
-  PORT_DONE,
   PORT_INVALID,
   PORT_NEXT,
   PORT_NOT_UNDERSTOOD,
@@ -117,18 +116,17 @@ const actionNodeType = defineFlowNodeType({
     const confirm = ctx.render({ text: config.confirm });
     return { action: config.action, ...(confirm ? { confirm } : {}) };
   },
-  // Record the decision (reported when the call ends), say the confirmation, then continue.
+  // Say the confirmation and end the call with the decision (an outcome card is terminal).
   enter: ({ node }) => ({
-    kind: "leave",
-    port: PORT_DONE,
+    kind: "end",
     commands: sayCommand({ text: node.confirm }),
     outcome: node.action,
   }),
   describe: ({ node }) => ({
     kind: "Records",
     text: node.confirm
-      ? `Records: ${node.action}. Says "${node.confirm}"`
-      : `Records: ${node.action}`,
+      ? `Ends the call: ${node.action}. Says "${node.confirm}"`
+      : `Ends the call: ${node.action}`,
   }),
 });
 

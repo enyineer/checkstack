@@ -64,7 +64,7 @@ const output: GetIssuesOutput = {
       fingerprint: "abc",
     },
   ],
-  healthy: { count: 4 },
+  healthy: { count: 4, noData: 0 },
   totals: { issues: 1, systems: 1, folded: 3 },
   snoozed: 0,
   scope: "all",

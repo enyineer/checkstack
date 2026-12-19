@@ -39,20 +39,17 @@ const listenGraph = (mode: "keywords" | "assistant"): FlowGraph => ({
         { id: "decline", label: "Decline", phrases: { en: ["no"] } },
       ],
       maxRetries: 1,
-      endPorts: ["no-answer"],
     },
     {
       id: "ack",
       type: "voice.action",
       action: "acknowledge",
       confirm: { en: "Thanks." },
-      endPorts: ["done"],
     },
     {
       id: "decline",
       type: "voice.action",
       action: "decline",
-      endPorts: ["done"],
     },
   ],
   edges: [

@@ -8,6 +8,7 @@ import {
   AlertIcon,
   AlertTitle,
   Badge,
+  IdText,
 } from "@checkstack/ui";
 import { visibilitySummary } from "../storage.logic";
 
@@ -26,7 +27,7 @@ export const VisibilitySection: React.FC<VisibilitySectionProps> = ({
       const summary = visibilitySummary({ visibility: entry });
       const name =
         adapters.find((adapter) => adapter.id === entry.adapterId)
-          ?.displayName ?? entry.adapterId;
+          ?.displayName ?? "Unknown adapter";
       return (
         <div
           key={entry.adapterId}
@@ -45,7 +46,7 @@ export const VisibilitySection: React.FC<VisibilitySectionProps> = ({
                   <ul className="mt-2 list-disc pl-5">
                     {summary.blind.map((pod) => (
                       <li key={pod.podId}>
-                        {pod.podId}
+                        <IdText value={pod.podId} />
                         {pod.thisPod ? " (this instance)" : ""} cannot see{" "}
                         {pod.missing.join(", ")}
                       </li>
@@ -71,7 +72,7 @@ export const VisibilitySection: React.FC<VisibilitySectionProps> = ({
                 key={pod.podId}
                 className="flex items-center gap-1.5 rounded border border-border bg-surface-inset px-2 py-1"
               >
-                {pod.podId}
+                <IdText value={pod.podId} />
                 {pod.thisPod && <Badge variant="outline">this instance</Badge>}
                 <Badge
                   variant={

@@ -10,6 +10,7 @@ import {
   anyInstalling,
   defaultVariantChoice,
   groupEntries,
+  SETUP_LABEL,
   SpeechLibraryView,
   type LibraryHandlers,
 } from "./SpeechLibrarySection";
@@ -789,5 +790,14 @@ describe("model voices and the preview", () => {
         /2 CPU cores \(4 recommended\), 1200 MB RAM on each server that speaks/,
       ),
     ).toBeTruthy();
+  });
+});
+
+describe("SETUP_LABEL", () => {
+  it("describes where an engine runs and never claims install state", () => {
+    expect(SETUP_LABEL.install).toBe("Runs on your servers");
+    for (const label of Object.values(SETUP_LABEL)) {
+      expect(label.toLowerCase()).not.toContain("installed");
+    }
   });
 });

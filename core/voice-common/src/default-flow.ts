@@ -19,7 +19,7 @@ export function defaultCallFlowGraph(): FlowGraph {
         id: "alert",
         type: VOICE_NODE_TYPES.keypress,
         prompt: {
-          en: "Checkstack alert: {{problem.title}} on {{system.name}}. Press 1 to acknowledge, press 2 to decline, press 9 to repeat.",
+          en: "Checkstack alert: {{problem.title}} on {{system.name}}. Press 1 to acknowledge, press 2 to escalate to the next person, press 9 to repeat.",
         },
         keys: ["1", "2", "9"],
         timeoutSeconds: 8,
@@ -30,21 +30,21 @@ export function defaultCallFlowGraph(): FlowGraph {
         type: VOICE_NODE_TYPES.action,
         action: "acknowledge",
         confirm: { en: "Acknowledged. Thank you." },
-        endPorts: ["done"],
       },
       {
-        id: "decline",
+        id: "escalate",
         type: VOICE_NODE_TYPES.action,
-        action: "decline",
-        confirm: { en: "Declined." },
-        endPorts: ["done"],
+        action: "escalate",
+        confirm: { en: "Escalating to the next person. Thank you." },
       },
+      // Not answering ends the call here; outcome cards end it themselves.
+      { id: "hangup", type: VOICE_NODE_TYPES.hangup },
     ],
     edges: [
       { from: { nodeId: "alert", port: "1" }, to: "acknowledge" },
-      { from: { nodeId: "alert", port: "2" }, to: "decline" },
+      { from: { nodeId: "alert", port: "2" }, to: "escalate" },
       { from: { nodeId: "alert", port: "9" }, to: "alert" },
-      { from: { nodeId: "alert", port: "no-answer" }, to: "alert" },
+      { from: { nodeId: "alert", port: "no-answer" }, to: "hangup" },
       { from: { nodeId: "alert", port: "invalid" }, to: "alert" },
     ],
   };

@@ -335,7 +335,7 @@ export function EnvironmentsTab(
             resourceType={catalogResourceTypes.environment}
             resources={selectedVisible.map((id) => ({
               id,
-              name: environments.find((e) => e.id === id)?.name ?? id,
+              name: environments.find((e) => e.id === id)?.name ?? "Unknown environment",
             }))}
             onDone={clearSelection}
           />

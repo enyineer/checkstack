@@ -113,14 +113,15 @@ test.describe("integrations & connections", () => {
       page.getByRole("heading", { name: "New Webex connection" }),
     ).toBeVisible({ timeout: 30_000 });
 
-    // Save is never disabled: the save bar lists what blocks it instead.
+    // An untouched form shows no blockers yet.
     const blockers = page.getByRole("status").filter({ hasText: "Fix before saving:" });
+    await expect(page.getByText("Fix before saving:")).toBeHidden();
+
+    // Save is never disabled: pressing Create with blockers lists what blocks
+    // it, jumps to the first one (the name) and creates nothing.
+    await page.getByRole("button", { name: "Create connection" }).click();
     await expect(blockers).toContainText("Enter a connection name");
     await expect(blockers).toContainText(/Bot access token/);
-
-    // Pressing Create with blockers jumps to the first one (the name) and
-    // creates nothing.
-    await page.getByRole("button", { name: "Create connection" }).click();
     await expect(page.locator("#ic-name")).toBeFocused();
     await expect(page).toHaveURL(/\/new$/);
 

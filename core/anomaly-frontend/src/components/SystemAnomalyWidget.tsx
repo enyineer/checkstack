@@ -507,7 +507,7 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
               environmentLabel={
                 anomaly.environmentId
                   ? (envNameById.get(anomaly.environmentId) ??
-                    anomaly.environmentId)
+                    "Unknown environment")
                   : undefined
               }
               isMuted={isSystemMuted || mutedFields.has(anomaly.fieldPath)}

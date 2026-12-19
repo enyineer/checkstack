@@ -53,6 +53,7 @@ import {
   cn,
   formatBytes,
   formatDateTime,
+  IdText,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -494,10 +495,10 @@ const SettingsContent: React.FC = () => {
                           rel="noreferrer"
                           className="hover:underline"
                         >
-                          {a.title || a.advisoryId}
+                          {a.title || <IdText value={a.advisoryId} />}
                         </a>
                       ) : (
-                        a.title || a.advisoryId
+                        a.title || <IdText value={a.advisoryId} />
                       )}
                     </span>
                   </span>
@@ -792,8 +793,8 @@ const SettingsContent: React.FC = () => {
                   <SurfaceList>
                     {satellites.map((s) => (
                       <SurfaceListRow key={s.satelliteId}>
-                        <span className="truncate font-mono text-sm">
-                          {s.satelliteId}
+                        <span className="truncate text-sm">
+                          {s.satelliteName ?? "Unknown satellite"}
                         </span>
                         <StatusBadge
                           size="sm"

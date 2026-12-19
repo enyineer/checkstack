@@ -72,7 +72,7 @@ export const MilestoneFeed: React.FC<MilestoneFeedProps> = ({
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-medium">{label}</div>
                       <div className="text-xs text-muted-foreground">
-                        {milestone.systemName ?? milestone.systemId}
+                        {milestone.systemName ?? "Unknown system"}
                         <span className="mx-1">·</span>
                         {formatDistanceToNow(new Date(milestone.unlockedAt), {
                           addSuffix: true,

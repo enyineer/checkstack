@@ -142,7 +142,7 @@ const KNOWN_AUDIO_FORMATS: readonly ["pcm_s16le_8k", "g711_ulaw_8k"]
 
 ### KNOWN_CALL_OUTCOMES
 ```ts
-const KNOWN_CALL_OUTCOMES: readonly ["acknowledge", "decline", "timeout", "hangup"]
+const KNOWN_CALL_OUTCOMES: readonly ["acknowledge", "escalate", "decline", "timeout", "hangup"]
 ```
 
 ### KNOWN_SPEECH_ARTIFACT_KINDS

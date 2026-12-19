@@ -66,12 +66,7 @@ export async function previewCallScript({
       return {
         port: port.port,
         label: port.label,
-        goesTo:
-          target === undefined
-            ? node.endPorts.includes(port.port)
-              ? "hangs up"
-              : "(not connected)"
-            : `goes to ${target}`,
+        goesTo: target === undefined ? "(not connected)" : `goes to ${target}`,
       };
     });
     const line =

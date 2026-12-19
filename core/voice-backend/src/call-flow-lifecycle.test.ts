@@ -14,7 +14,7 @@ const TYPE = voiceResourceTypes.callFlow;
 
 const graph: FlowGraph = {
   entryNodeId: "ack",
-  nodes: [{ id: "ack", type: "voice.action", action: "acknowledge", endPorts: ["done"] }],
+  nodes: [{ id: "ack", type: "voice.action", action: "acknowledge" }],
   edges: [],
 };
 

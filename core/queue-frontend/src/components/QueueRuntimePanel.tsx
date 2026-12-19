@@ -23,6 +23,7 @@ import {
   QueryErrorState,
   formatRelativeTime,
   QueryBoundary,
+  IdText,
 } from "@checkstack/ui";
 import { CountTile } from "./CountTile";
 import { JobStatePill } from "./JobStatePill";
@@ -138,7 +139,7 @@ const JobsTableBody = ({
       header: "Job ID",
       width: "140px",
       cellClassName: "font-mono text-xs whitespace-nowrap",
-      cell: (job) => <span title={job.id}>{truncateMiddle(job.id)}</span>,
+      cell: (job) => <IdText value={truncateMiddle(job.id)} />,
     },
     {
       id: "queue",
@@ -271,11 +272,8 @@ const JobsTableBody = ({
           >
             <div>
               <div className="flex items-start justify-between gap-2">
-                <span
-                  className="font-mono text-xs whitespace-nowrap"
-                  title={job.id}
-                >
-                  {truncateMiddle(job.id)}
+                <span className="whitespace-nowrap">
+                  <IdText value={truncateMiddle(job.id)} />
                 </span>
                 <div className="flex shrink-0 items-center gap-2">
                   {showState && (

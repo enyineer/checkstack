@@ -101,3 +101,33 @@ describe("ScriptPackagesSettingsPage: no false all-clear", () => {
     expect(view.queryByText(/No packages yet/)).toBeNull();
   });
 });
+
+describe("ScriptPackagesSettingsPage: satellite sync rows", () => {
+  const SAT_ID = "6f1c2a0e-1111-4222-8333-444455556666";
+  const GONE_ID = "9a8b7c6d-1111-4222-8333-444455557777";
+  const row = (satelliteId: string, satelliteName: string | null) => ({
+    satelliteId,
+    satelliteName,
+    lockfileHash: null,
+    status: "ready" as const,
+    errorMessage: null,
+    syncedAt: null,
+  });
+
+  it("names the satellite and falls back to 'Unknown satellite', never the id", async () => {
+    const api = mockApi(ScriptPackagesApi, {
+      listPackages: async () => ({ items: [] }),
+      getAuditState: failing,
+      listSatelliteSyncState: async () => ({
+        items: [row(SAT_ID, "Frankfurt"), row(GONE_ID, null)],
+      }),
+    });
+    const view = await renderPage({ rules: [READ], api });
+    // Rows live in a collapsed accordion: open it.
+    (await view.findByText("Satellite sync")).click();
+    expect(await view.findByText("Frankfurt")).toBeTruthy();
+    expect(view.queryByText("Unknown satellite")).not.toBeNull();
+    expect(view.container.textContent).not.toContain(SAT_ID);
+    expect(view.container.textContent).not.toContain(GONE_ID);
+  });
+});

@@ -69,7 +69,7 @@ export const DowntimeTimeline: React.FC<DowntimeTimelineProps> = ({
                   >
                     {isSelf
                       ? "Self"
-                      : `Upstream: ${event.upstreamSystemName ?? event.upstreamSystemId}`}
+                      : `Upstream: ${event.upstreamSystemName ?? "Unknown system"}`}
                   </Badge>
                   {isOngoing && (
                     <Badge variant="destructive">Ongoing</Badge>

@@ -45,6 +45,8 @@ interface CheckStatusEntry {
 export type HealthMatrix = Record<
   string,
   {
+    /** The system's overall status (an active incident can force it Down). */
+    status?: SystemHealthStatus;
     checkStatuses: CheckStatusEntry[];
     environments: Record<string, { checkStatuses: CheckStatusEntry[] }>;
   }
@@ -136,4 +138,69 @@ export function countFailingChecks({
     if (rollup.kind === "down") failing += 1;
   }
   return failing;
+}
+
+/** What is failing, from the one bulk matrix: the Monitors landing and the index agree. */
+export interface FailingSummary {
+  /** Checks that are Down on at least one system (paused ones left out). */
+  failingChecks: number;
+  /**
+   * Systems that are Down although none of their checks is (an active incident
+   * forces the whole system Down), so they never show up as a failing check.
+   */
+  systemsDownWithoutCheck: number;
+}
+
+/**
+ * The single source of "what is failing" for the Health checks index and the
+ * Monitors landing card. Both used to count per-check rollups only (and the
+ * landing forgot the paused checks), so a system the platform showed as Down
+ * read "No checks failing" on Monitors.
+ */
+export function summarizeFailing({
+  matrix,
+  environmentId,
+  pausedIds,
+}: {
+  matrix: HealthMatrix;
+  environmentId: string | undefined;
+  pausedIds?: ReadonlySet<string>;
+}): FailingSummary {
+  const rollups = rollupByCheck({ matrix, environmentId });
+  let systemsDownWithoutCheck = 0;
+  for (const system of Object.values(matrix)) {
+    if (system.status !== "unhealthy") continue;
+    const entries = environmentId
+      ? (system.environments[environmentId]?.checkStatuses ?? [])
+      : system.checkStatuses;
+    const hasFailingCheck = entries.some(
+      (entry) =>
+        entry.status === "unhealthy" && !pausedIds?.has(entry.configurationId),
+    );
+    if (!hasFailingCheck) systemsDownWithoutCheck += 1;
+  }
+  return {
+    failingChecks: countFailingChecks({ rollups, pausedIds }),
+    systemsDownWithoutCheck,
+  };
+}
+
+/** The sentence for a failing summary, or undefined when nothing fails. */
+export function failingSummaryText({
+  summary,
+}: {
+  summary: FailingSummary;
+}): string | undefined {
+  const parts: string[] = [];
+  if (summary.failingChecks > 0) {
+    parts.push(
+      `${summary.failingChecks} ${summary.failingChecks === 1 ? "check" : "checks"} failing`,
+    );
+  }
+  if (summary.systemsDownWithoutCheck > 0) {
+    parts.push(
+      `${summary.systemsDownWithoutCheck} ${summary.systemsDownWithoutCheck === 1 ? "system" : "systems"} down`,
+    );
+  }
+  return parts.length === 0 ? undefined : parts.join(", ");
 }

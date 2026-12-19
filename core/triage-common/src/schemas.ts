@@ -305,7 +305,15 @@ export const GetIssuesOutputSchema = z.object({
    * told honestly: the size of the scope is unknown, or a source failed so its
    * problems may be missing.
    */
-  healthy: z.object({ count: z.number().int().nullable() }),
+  healthy: z.object({
+    count: z.number().int().nullable(),
+    /**
+     * Systems in scope with no issue whose status nothing measures (no health
+     * check assigned). They are NOT in `count`: no data is never "Up". `null`
+     * when it cannot be told (a coverage source failed).
+     */
+    noData: z.number().int().nullable(),
+  }),
   totals: z.object({
     issues: z.number().int(),
     systems: z.number().int(),

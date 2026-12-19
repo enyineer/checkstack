@@ -74,6 +74,8 @@ export type CallEvent = z.infer<typeof CallEventSchema>;
 /** How a finished call ended, from the interpreter's point of view. */
 export const CALL_OUTCOMES = [
   "acknowledge",
+  /** The caller asked to send the page on to the next escalation level. */
+  "escalate",
   "decline",
   "timeout",
   "hangup",

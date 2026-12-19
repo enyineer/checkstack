@@ -676,6 +676,40 @@ export function createTriageService({
     return earlySignalsResult({ systemIds: [...systems], href });
   };
 
+  /**
+   * The ids of the systems in scope that nothing measures (a gap flagged
+   * `unmeasured`), or `null` when one of those reads failed: a failed read must
+   * not turn into "everything is measured".
+   */
+  const unmeasuredSystemIds = async ({
+    principal,
+    scope,
+    environmentId,
+    filterIds,
+  }: {
+    principal: AuthUser;
+    scope?: TriageScope;
+    environmentId?: string | null;
+    filterIds?: string[];
+  }): Promise<string[] | null> => {
+    const gaps = registry.coverageGaps.filter((gap) => gap.unmeasured);
+    if (gaps.length === 0) return [];
+    const systemIds =
+      filterIds ?? (await scopeSystemIds({ principal, scope, environmentId }));
+    if (systemIds.length === 0) return [];
+    try {
+      const found = await Promise.all(
+        gaps.map((gap) => gap.describe({ systemIds, principal })),
+      );
+      return [...new Set(found.flatMap((entry) => entry.systemIds))];
+    } catch (error) {
+      logger.warn(
+        `[triage] unmeasured systems unavailable: ${extractErrorMessage(error)}`,
+      );
+      return null;
+    }
+  };
+
   const getIssues: TriageService["getIssues"] = async ({
     principal,
     input,
@@ -804,12 +838,30 @@ export function createTriageService({
     // readable systems (no directory to tell which systems the caller reads).
     const cannotAttributeHidden =
       !readable && !scoped.systemIds && hiddenProblemSystems.size > 0;
+    // "No data" is NOT "Up": a system with no issue whose status nothing
+    // measures (the gaps that declare `unmeasured`, i.e. no health check) is
+    // counted apart. Unknown (null) when an unmeasured-gap read failed.
+    const noDataIds = await unmeasuredSystemIds({
+      principal,
+      scope: input.scope,
+      environmentId: input.environmentId,
+      filterIds: filterIds?.filter((id) => !readable || readable.has(id)),
+    });
+    const withProblem = new Set([...inScope.keys(), ...hiddenProblemSystems]);
+    const noData =
+      noDataIds === null
+        ? null
+        : noDataIds.filter((id) => !withProblem.has(id)).length;
     const healthyCount =
       scopeSize === null ||
+      noData === null ||
       collected.failedSources.length > 0 ||
       cannotAttributeHidden
         ? null
-        : Math.max(0, scopeSize - inScope.size - hiddenProblemSystems.size);
+        : Math.max(
+            0,
+            scopeSize - inScope.size - hiddenProblemSystems.size - noData,
+          );
 
     // Systems Down or Degraded OUTSIDE the requested scope, through the same
     // gated issues, read filter, environment filter and group rules as the
@@ -856,7 +908,7 @@ export function createTriageService({
       : built.groups;
     return {
       groups,
-      healthy: { count: healthyCount },
+      healthy: { count: healthyCount, noData },
       totals: {
         issues: groups.reduce((sum, g) => sum + g.issues.length, 0),
         systems: groups.length,

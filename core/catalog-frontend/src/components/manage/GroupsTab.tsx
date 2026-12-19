@@ -395,7 +395,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
             resourceType={catalogResourceTypes.group}
             resources={selectedVisible.map((id) => ({
               id,
-              name: groups.find((g) => g.id === id)?.name ?? id,
+              name: groups.find((g) => g.id === id)?.name ?? "Unknown group",
             }))}
             onDone={clearSelection}
           />

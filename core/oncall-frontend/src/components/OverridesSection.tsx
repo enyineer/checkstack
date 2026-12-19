@@ -86,7 +86,7 @@ export const OverridesSection: React.FC<{
     add.mutate({ scheduleId, userId, start: from, end: to });
   };
   const issue = attempted ? overrideIssue({ userId, start, end }) : null;
-  const nameOf = (id: string) => names.get(id) ?? id;
+  const nameOf = (id: string) => names.get(id) ?? "Unknown person";
 
   if (!add.allowed && !add.accessLoading && overrides.length === 0) {
     return (

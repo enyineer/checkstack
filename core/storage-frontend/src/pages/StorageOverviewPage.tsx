@@ -117,7 +117,7 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
   const onCleanUp = async ({ namespace }: { namespace: NamespaceInfo }) => {
     setNotice(undefined);
     const confirmed = await confirm({
-      title: `Clean up ${namespace.id}`,
+      title: "Clean up unused files",
       description:
         "Delete stored files that this feature no longer uses and that are older than the grace period (24 hours by default). This cannot be undone.",
       confirmLabel: "Delete unused files",

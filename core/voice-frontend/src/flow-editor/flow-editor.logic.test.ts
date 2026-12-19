@@ -17,7 +17,7 @@ import {
   nodeOptions,
   outputRows,
   pendingMessage,
-  tapEnd,
+  tapHangup,
   tapNode,
   tapPort,
   toCanvasEdges,
@@ -34,12 +34,12 @@ describe("tap to connect", () => {
   it("selects an output, then connects it to the next node tapped", () => {
     const pending = tapPort({ pending: undefined, nodeId: "alert", port: "9" });
     expect(pending).toEqual({ nodeId: "alert", port: "9" });
-    const result = tapNode({ graph: flow(), pending, nodeId: "decline" });
+    const result = tapNode({ graph: flow(), pending, nodeId: "escalate" });
     expect(result.connected).toBe(true);
     expect(result.pending).toBeUndefined();
     expect(
       currentChoice({ graph: result.graph, nodeId: "alert", port: "9" }),
-    ).toEqual({ kind: "node", id: "decline" });
+    ).toEqual({ kind: "node", id: "escalate" });
   });
 
   it("tapping the selected output again cancels, tapping another output moves the selection", () => {
@@ -55,7 +55,7 @@ describe("tap to connect", () => {
 
   it("tapping a node with no output selected changes nothing", () => {
     const graph = flow();
-    expect(tapNode({ graph, pending: undefined, nodeId: "decline" })).toEqual({
+    expect(tapNode({ graph, pending: undefined, nodeId: "escalate" })).toEqual({
       graph,
       pending: undefined,
       connected: false,
@@ -73,14 +73,18 @@ describe("tap to connect", () => {
     ).toEqual({ kind: "node", id: "alert" });
   });
 
-  it("hangs up at the selected output", () => {
-    const result = tapEnd({
+  it("adds a Hang up node at the selected output and connects it", () => {
+    const result = tapHangup({
       graph: flow(),
       pending: { nodeId: "alert", port: "9" },
+      nodeTypes,
     });
+    expect(result.createdId).toBeDefined();
+    const created = result.graph.nodes.find((n) => n.id === result.createdId);
+    expect(created?.type).toBe("voice.hangup");
     expect(
       currentChoice({ graph: result.graph, nodeId: "alert", port: "9" }),
-    ).toEqual({ kind: "end" });
+    ).toEqual({ kind: "node", id: result.createdId! });
     expect(result.pending).toBeUndefined();
     expect(validateCallFlow({ graph: result.graph, catalog }).valid).toBe(true);
   });
@@ -92,7 +96,7 @@ describe("tap to connect", () => {
         pending: { nodeId: "alert", port: "1" },
         nodeTypes,
       }),
-    ).toContain('"Press 1" of alert');
+    ).toContain('"Press 1" of Ask for a key');
   });
 });
 
@@ -100,7 +104,7 @@ describe("destination choices", () => {
   it("round-trip through the picker value", () => {
     const choices: DestinationChoice[] = [
       { kind: "node", id: "a:b" },
-      { kind: "end" },
+      { kind: "hangup" },
       { kind: "none" },
       { kind: "new", item: "voice.action#decline" },
     ];
@@ -114,23 +118,27 @@ describe("destination choices", () => {
       graph,
       nodeId: "alert",
       port: "9",
-      choice: { kind: "node", id: "decline" },
+      choice: { kind: "node", id: "escalate" },
       nodeTypes,
     }).graph;
     expect(currentChoice({ graph, nodeId: "alert", port: "9" })).toEqual({
       kind: "node",
-      id: "decline",
+      id: "escalate",
     });
     graph = applyDestination({
       graph,
       nodeId: "alert",
       port: "9",
-      choice: { kind: "end" },
+      choice: { kind: "hangup" },
       nodeTypes,
     }).graph;
+    // Several outputs may share one Hang up node: connect another output to the one just added.
+    const hangupId = graph.nodes.at(-1)!.id;
     expect(currentChoice({ graph, nodeId: "alert", port: "9" })).toEqual({
-      kind: "end",
+      kind: "node",
+      id: hangupId,
     });
+    expect(graph.nodes.at(-1)?.type).toBe("voice.hangup");
     graph = applyDestination({
       graph,
       nodeId: "alert",
@@ -162,7 +170,8 @@ describe("destination choices", () => {
     expect(options.map((o) => o.id)).toEqual([
       "alert",
       "acknowledge",
-      "decline",
+      "escalate",
+      "hangup",
     ]);
     expect(options[1]?.label).toContain("Acknowledge");
   });
@@ -200,11 +209,11 @@ describe("output rows and issues", () => {
       nodeTypes,
     });
     expect(rows.map((r) => [r.port, r.destinationLabel])).toEqual([
-      ["1", "acknowledge"],
-      ["2", "decline"],
+      ["1", "Acknowledge"],
+      ["2", "Escalate"],
       ["9", "Not connected"],
-      ["no-answer", "alert"],
-      ["invalid", "alert"],
+      ["no-answer", "Hang up"],
+      ["invalid", "Ask for a key"],
     ]);
     expect(rows.find((r) => r.port === "9")?.issue?.code).toBe(
       "unconnected-output",
@@ -224,13 +233,10 @@ describe("canvas elements", () => {
     ).toEqual([
       ["alert", true],
       ["acknowledge", false],
-      ["decline", false],
+      ["escalate", false],
+      ["hangup", false],
     ]);
-    const edges = toCanvasEdges({
-      graph,
-      selectedId: undefined,
-      isLowPower: false,
-    });
+    const edges = toCanvasEdges({ graph, selectedId: undefined });
     expect(edges).toHaveLength(5);
     expect(edges.find((e) => e.id === "alert#1")).toMatchObject({
       source: "alert",
@@ -239,35 +245,33 @@ describe("canvas elements", () => {
     });
   });
 
-  it("animates the edges of the selected node, but never on a low power device", () => {
+  it("marks the edges of the selected node as related, and draws every edge as a routed edge", () => {
     const graph = flow();
+    const all = toCanvasEdges({ graph, selectedId: "alert" });
+    expect(all.every((e) => e.type === "routed")).toBe(true);
+    expect(all.filter((e) => e.data.related)).toHaveLength(5);
     expect(
-      toCanvasEdges({ graph, selectedId: "alert", isLowPower: false }).every(
-        (e) => e.animated,
-      ),
-    ).toBe(true);
-    expect(
-      toCanvasEdges({ graph, selectedId: "decline", isLowPower: false }).filter(
-        (e) => e.animated,
+      toCanvasEdges({ graph, selectedId: "escalate" }).filter(
+        (e) => e.data.related,
       ),
     ).toHaveLength(1);
     expect(
-      toCanvasEdges({ graph, selectedId: "alert", isLowPower: true }).some(
-        (e) => e.animated,
+      toCanvasEdges({ graph, selectedId: undefined }).some(
+        (e) => e.data.related,
       ),
     ).toBe(false);
   });
 
   it("moving a node rewrites only that node, and only when it changed", () => {
     const graph = flow();
-    const moved = moveNode({ graph, id: "decline", position: { x: 1, y: 2 } });
-    expect(moved.nodes.find((n) => n.id === "decline")?.position).toEqual({
+    const moved = moveNode({ graph, id: "escalate", position: { x: 1, y: 2 } });
+    expect(moved.nodes.find((n) => n.id === "escalate")?.position).toEqual({
       x: 1,
       y: 2,
     });
     expect(moved.nodes[0]).toBe(graph.nodes[0]!);
     expect(
-      moveNode({ graph: moved, id: "decline", position: { x: 1, y: 2 } }),
+      moveNode({ graph: moved, id: "escalate", position: { x: 1, y: 2 } }),
     ).toEqual(moved);
   });
 });

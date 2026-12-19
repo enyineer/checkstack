@@ -16,6 +16,7 @@ import { NotificationApi } from "@checkstack/notification-common";
 import { ProblemsApi, problemHooks } from "@checkstack/problems-common";
 import { incidentHooks } from "@checkstack/incident-common";
 import { triageHooks } from "@checkstack/triage-common";
+import { voiceHooks } from "@checkstack/voice-backend-api";
 import { emitAttachmentsChanged, emitUserRemoved } from "./lifecycle";
 import { type EmitHookFn, type Hook } from "@checkstack/backend-api";
 import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
@@ -764,6 +765,21 @@ export default createBackendPlugin({
             await paging.acknowledgeForSystem({ systemId, userId });
           },
           options: { mode: "work-queue", workerGroup: "oncall-triage-ack" },
+        });
+
+        // A phone call of a page notification ended on a Decline or an Escalate
+        // card: record it on the page and, for Escalate, move the page on at
+        // once. Once per cluster; the paging service makes the move itself
+        // exactly-once.
+        onHook({
+          hook: voiceHooks.callFinished,
+          listener: async ({ notificationId, outcome }) => {
+            if (!notificationId) return;
+            await paging.handleCallFinished({
+              call: { notificationId, outcome },
+            });
+          },
+          options: { mode: "work-queue", workerGroup: "oncall-call-finished" },
         });
 
         // Schedules and policies the first migration created from "on call"

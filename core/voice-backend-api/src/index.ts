@@ -524,6 +524,7 @@ export interface CallResponder {
 /** How a finished call ended, as the platform reports it today. */
 export const KNOWN_CALL_OUTCOMES = [
   "acknowledge",
+  "escalate",
   "decline",
   "timeout",
   "hangup",

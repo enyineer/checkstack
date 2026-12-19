@@ -17,10 +17,12 @@ import {
   SegmentedControl,
   StatusPill,
   useConfirm,
+  DateTimeText,
   formatDateTime,
   LoadingSpinner,
   QueryBoundary,
   QueryErrorState,
+  IdText,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -140,7 +142,7 @@ export const LinkRequestsTab: React.FC = () => {
       cell: (r) => (
         <div className="flex min-w-0 flex-col">
           <span className="text-sm font-medium">
-            {r.providerId}: {r.accountId}
+            <IdText value={`${r.providerId}: ${r.accountId}`} />
           </span>
           <span className="text-xs text-muted-foreground">
             asserts {r.assertedEmail}
@@ -171,9 +173,11 @@ export const LinkRequestsTab: React.FC = () => {
           <StatusPill status={STATUS_PILL[r.status].status} size="sm">
             {r.expired ? "Expired" : STATUS_PILL[r.status].label}
           </StatusPill>
-          <span className="text-xs text-muted-foreground">
-            {formatDateTime(r.updatedAt)}
-          </span>
+          <DateTimeText
+            value={r.updatedAt}
+            mode="datetime"
+            className="text-xs text-muted-foreground"
+          />
         </div>
       ),
     },
@@ -187,12 +191,12 @@ export const LinkRequestsTab: React.FC = () => {
           <RowActions>
             <RowAction
               icon={Check}
-              label={`Approve ${r.providerId} sign-in for ${r.targetUserEmail}`}
+              label={`Approve sign-in for ${r.targetUserEmail}`}
               onClick={() => void decide({ ids: [r.id], decision: "approve" })}
             />
             <RowAction
               icon={X}
-              label={`Deny ${r.providerId} sign-in for ${r.targetUserEmail}`}
+              label={`Deny sign-in for ${r.targetUserEmail}`}
               tone="destructive"
               onClick={() => void decide({ ids: [r.id], decision: "deny" })}
             />
@@ -317,7 +321,7 @@ export const LinkRequestsTab: React.FC = () => {
                 >
                   <span>
                     <span className="font-medium">
-                      {event.actorName ?? event.actorId}
+                      {event.actorName ?? "Unknown user"}
                     </span>{" "}
                     {AUDIT_LABEL[event.action].toLowerCase()}
                     {event.targetUserName ? ` for ${event.targetUserName}` : ""}

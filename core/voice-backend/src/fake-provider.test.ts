@@ -87,18 +87,18 @@ describe("fake voice provider", () => {
     expect(call.outcome).toBe("acknowledge");
   });
 
-  it("presses the scripted keys one per prompt (9 repeats, then 2 declines)", async () => {
+  it("presses the scripted keys one per prompt (9 repeats, then 2 escalates)", async () => {
     const { call, provider } = await place({ script: "9, 2" });
-    expect(call.outcome).toBe("decline");
+    expect(call.outcome).toBe("escalate");
     expect(call.digits).toEqual(["9", "2"]);
     expect(
       provider.calls[0]?.commands.filter((c) => c.includes('"gather"')),
     ).toHaveLength(2);
   });
 
-  it("times out when nobody presses anything", async () => {
+  it("hangs up when nobody presses anything (no answer leads to Hang up)", async () => {
     const { call } = await place({ script: "" });
-    expect(call.outcome).toBe("timeout");
+    expect(call.outcome).toBe("hangup");
   });
 
   it("reports no_answer when it is told not to answer", async () => {

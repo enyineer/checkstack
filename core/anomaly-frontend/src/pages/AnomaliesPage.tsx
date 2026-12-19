@@ -145,7 +145,7 @@ const AnomaliesPageContent: React.FC = () => {
       {systemId && (
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">System</span>
-          <span className="font-mono">{systemName ?? systemId}</span>
+          <span className="font-mono">{systemName ?? "Unknown system"}</span>
           <Button
             variant="ghost"
             size="sm"

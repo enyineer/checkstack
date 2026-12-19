@@ -79,7 +79,7 @@ export function CheckItemCard({
         secretEnv: entry.config.secretEnv,
       })
     : undefined;
-  const label = collectorDef?.displayName ?? entry.collectorId;
+  const label = collectorDef?.displayName ?? "Unknown check item";
 
   const fields =
     collectorDef?.configSchema && scriptContext ? (

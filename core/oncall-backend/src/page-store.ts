@@ -30,8 +30,10 @@ export interface NewPageEvent {
   userId?: string | null;
   channel?: string | null;
   detail?: string | null;
+  notificationId?: string | null;
   at?: Date;
 }
+
 
 /**
  * Durable page state. Every transition is a conditional UPDATE (`WHERE status`
@@ -393,8 +395,108 @@ export class PageStore {
         userId: event.userId ?? null,
         channel: event.channel ?? null,
         detail: event.detail ?? null,
+        notificationId: event.notificationId ?? null,
       })),
     );
+  }
+
+  /** The `notified` event of a platform notification: which page, position and person it paged. */
+  async findNotified({
+    notificationId,
+  }: {
+    notificationId: string;
+  }): Promise<
+    | { pageId: string; level: number; cycle: number; userId: string }
+    | undefined
+  > {
+    const [row] = await this.db
+      .select()
+      .from(schema.pageEvents)
+      .where(
+        and(
+          eq(schema.pageEvents.notificationId, notificationId),
+          eq(schema.pageEvents.type, "notified"),
+        ),
+      )
+      .limit(1);
+    if (!row || row.level === null || row.cycle === null || !row.userId) {
+      return undefined;
+    }
+    return {
+      pageId: row.pageId,
+      level: row.level,
+      cycle: row.cycle,
+      userId: row.userId,
+    };
+  }
+
+  /**
+   * Record what a phone call of a notification reported. At most one event of a
+   * type per notification (unique index), so a redelivered outcome returns
+   * `false` and records nothing.
+   */
+  async recordCallEvent({
+    pageId,
+    event,
+  }: {
+    pageId: string;
+    event: NewPageEvent & {
+      type: "declined" | "escalate_requested";
+      notificationId: string;
+    };
+  }): Promise<boolean> {
+    const rows = await this.db
+      .insert(schema.pageEvents)
+      .values({
+        id: crypto.randomUUID(),
+        pageId,
+        at: event.at ?? new Date(),
+        type: event.type,
+        level: event.level ?? null,
+        cycle: event.cycle ?? null,
+        userId: event.userId ?? null,
+        channel: event.channel ?? null,
+        detail: event.detail ?? null,
+        notificationId: event.notificationId,
+      })
+      .onConflictDoNothing()
+      .returning({ id: schema.pageEvents.id });
+    return rows.length > 0;
+  }
+
+  /**
+   * Claim the right to move an open page on NOW, ahead of its timer: a single
+   * conditional UPDATE that brings the timer to `now` for the exact position
+   * the caller saw. Of any number of racing callers (and the timer itself, which
+   * has already passed `next_escalation_at`) exactly one gets the row; the rest
+   * get `undefined` and do nothing. If the winner dies before it escalates, the
+   * timer is overdue and the sweep escalates the page.
+   */
+  async claimEarlyEscalation({
+    id,
+    level,
+    cycle,
+    now,
+  }: {
+    id: string;
+    level: number;
+    cycle: number;
+    now: Date;
+  }): Promise<PageRow | undefined> {
+    const [row] = await this.db
+      .update(schema.pages)
+      .set({ nextEscalationAt: now, updatedAt: now })
+      .where(
+        and(
+          eq(schema.pages.id, id),
+          eq(schema.pages.status, "open"),
+          eq(schema.pages.currentLevel, level),
+          eq(schema.pages.cycle, cycle),
+          sql`${schema.pages.nextEscalationAt} > ${now}`,
+        ),
+      )
+      .returning();
+    return row;
   }
 
   async listEvents({ pageId }: { pageId: string }): Promise<PageEventRow[]> {

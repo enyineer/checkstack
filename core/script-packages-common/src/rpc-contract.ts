@@ -18,7 +18,7 @@ import {
   PackageSpecSchema,
   PackageVersionSchema,
   RegistryConfigSchema,
-  SatelliteSyncStateSchema,
+  SatelliteSyncRowSchema,
   SearchPackagesInputSchema,
   SearchPackagesOutputSchema,
   SetRegistryConfigInputSchema,
@@ -251,7 +251,7 @@ export const scriptPackagesContract = {
     },
     userType: "authenticated",
     access: [scriptPackagesAccess.read],
-  }).output(z.object({ items: z.array(SatelliteSyncStateSchema) })),
+  }).output(z.object({ items: z.array(SatelliteSyncRowSchema) })),
 
   /**
    * Persist a satellite's reconcile state. Called by satellite-backend

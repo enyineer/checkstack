@@ -13,7 +13,7 @@ import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 import {
   oncallAccess,
   oncallRoutes,
-  type EscalationPolicy,
+  type EscalationPolicyDetail,
   type EscalationTargetKind,
   type PolicyWarning,
 } from "@checkstack/oncall-common";
@@ -126,7 +126,7 @@ function PolicyEditorForm({
   policy,
 }: {
   mode: Mode;
-  policy?: EscalationPolicy;
+  policy?: EscalationPolicyDetail;
 }) {
   const navigate = useNavigate();
   const client = usePluginClient(OncallApi);
@@ -149,12 +149,31 @@ function PolicyEditorForm({
   const teams = readyData(authClient.getTeams.useGatedQuery());
   const voiceClient = usePluginClient(VoiceApi);
   const flowsRead = voiceClient.listCallFlows.useGatedQuery({});
-  const [userNames, setUserNames] = useState<Map<string, string>>(new Map());
+  // People saved on the policy arrive named from the server (one lookup for
+  // all of them); people picked in this session are remembered on top.
+  const [pickedNames, setPickedNames] = useState<Map<string, string>>(
+    new Map(),
+  );
+  const savedNames = useMemo(
+    () => new Map((policy?.people ?? []).map((p) => [p.userId, p.name])),
+    [policy],
+  );
+  // Never the raw id: while a list loads or when it cannot be read, a neutral
+  // wording stands in.
   const targetName = (kind: EscalationTargetKind, id: string): string => {
-    if (kind === "schedule")
-      return schedules?.find((s) => s.id === id)?.name ?? id;
-    if (kind === "team") return teams?.find((t) => t.id === id)?.name ?? id;
-    return userNames.get(id) ?? id;
+    if (kind === "schedule") {
+      return (
+        schedules?.find((s) => s.id === id)?.name ??
+        (schedules ? "Unknown schedule" : "Loading...")
+      );
+    }
+    if (kind === "team") {
+      return (
+        teams?.find((t) => t.id === id)?.name ??
+        (teams ? "Unknown team" : "Loading...")
+      );
+    }
+    return pickedNames.get(id) ?? savedNames.get(id) ?? "Unknown person";
   };
 
   const [touched, setTouched] = useState(false);
@@ -392,7 +411,7 @@ function PolicyEditorForm({
                 flowsFailed={flowsRead.state === "error"}
                 nameOf={targetName}
                 onNamePicked={(id, name) =>
-                  setUserNames((previous) => new Map(previous).set(id, name))
+                  setPickedNames((previous) => new Map(previous).set(id, name))
                 }
                 onChange={(patch) => setLevel(level.key, patch)}
                 onRemove={() =>
@@ -421,7 +440,7 @@ function PolicyEditorForm({
                 <ul className="list-disc pl-5">
                   {shownWarnings.map((warning) => (
                     <li key={warning.userId}>
-                      {warning.name ?? warning.userId}
+                      {warning.name ?? "Unknown person"}
                     </li>
                   ))}
                 </ul>

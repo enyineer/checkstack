@@ -76,14 +76,14 @@ describe("applyCallEvent", () => {
     expect(again.acknowledged).toBe(false);
   });
 
-  it("derives decline from key 2", () => {
+  it("derives escalate from key 2 of the default flow", () => {
     const { call, last } = play({
       events: [
         ev({ type: "answered" }),
         ev({ type: "digits", stepId: "alert", digits: "2" }),
       ],
     });
-    expect(call.outcome).toBe("decline");
+    expect(call.outcome).toBe("escalate");
     expect(last.acknowledged).toBe(false);
   });
 
@@ -182,7 +182,6 @@ const listenFlow = await compileCallFlow({
           id: "ack",
           type: "voice.action",
           action: "acknowledge",
-          endPorts: ["done"],
         },
         { id: "bye", type: "voice.hangup" },
       ],

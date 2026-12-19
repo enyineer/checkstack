@@ -3,13 +3,14 @@ import {
   connect,
   destinationOf,
   disconnect,
-  endAt,
+  END_CALL_NODE_TYPE,
   freePosition,
   newFlowNode,
   nodeTitle,
   outlineOrder,
   outputPortsOf,
   paletteItemOf,
+  paletteItemsOf,
   type FlowGraph,
   type FlowIssue,
   type FlowNode,
@@ -17,6 +18,8 @@ import {
   type PaletteItem,
 } from "@checkstack/voice-common";
 import { nodeSummary, type FlowNodeTypes } from "./node-types";
+import { edgeIdOf } from "./flow-routing";
+import type { RoutedEdgeData } from "./RoutedEdge";
 
 // ---------------------------------------------------------------------------
 // Where an output goes: one vocabulary for the canvas panel, the node
@@ -25,9 +28,20 @@ import { nodeSummary, type FlowNodeTypes } from "./node-types";
 
 export type DestinationChoice =
   | { kind: "node"; id: string }
-  | { kind: "end" }
+  | { kind: "hangup" }
   | { kind: "none" }
   | { kind: "new"; item: string };
+
+/** The palette item that ends a call without recording a decision (the Hang up node). */
+export function hangupItemOf({
+  nodeTypes,
+}: {
+  nodeTypes: FlowNodeTypes;
+}): PaletteItem | undefined {
+  return paletteItemsOf({ catalog: nodeTypes.catalog }).find(
+    (item) => item.type === END_CALL_NODE_TYPE,
+  );
+}
 
 export function encodeChoice({
   choice,
@@ -52,7 +66,7 @@ export function decodeChoice({ value }: { value: string }): DestinationChoice {
     return { kind: "node", id: value.slice("node:".length) };
   if (value.startsWith("new:"))
     return { kind: "new", item: value.slice("new:".length) };
-  return value === "end" ? { kind: "end" } : { kind: "none" };
+  return value === "hangup" ? { kind: "hangup" } : { kind: "none" };
 }
 
 /** The value of the picker for an output: where it goes now. */
@@ -67,14 +81,58 @@ export function currentChoice({
 }): DestinationChoice {
   const destination = destinationOf({ graph, nodeId, port });
   if (destination === undefined) return { kind: "none" };
-  return destination === "end"
-    ? { kind: "end" }
-    : { kind: "node", id: destination };
+  return { kind: "node", id: destination };
 }
 
 export interface NodeOption {
   id: string;
   label: string;
+}
+
+/**
+ * What a person calls a node: its title ("Ask for a key"), numbered when
+ * another node has the same title ("Say 2"). Never its id: ids are bookkeeping.
+ */
+export function nodeLabelOf({
+  graph,
+  id,
+  nodeTypes,
+}: {
+  graph: FlowGraph;
+  id: string;
+  nodeTypes: FlowNodeTypes;
+}): string {
+  const node = graph.nodes.find((candidate) => candidate.id === id);
+  if (!node) return "Unknown node";
+  const title = nodeTitle({ node, catalog: nodeTypes.catalog });
+  const same = graph.nodes.filter(
+    (candidate) =>
+      nodeTitle({ node: candidate, catalog: nodeTypes.catalog }) === title,
+  );
+  return same.length > 1 ? `${title} ${same.indexOf(node) + 1}` : title;
+}
+
+/** A connection in words for assistive technology: "Press 1 of Ask for a key to Acknowledge". */
+export function edgeLabelOf({
+  graph,
+  source,
+  port,
+  target,
+  nodeTypes,
+}: {
+  graph: FlowGraph;
+  source: string;
+  port: string;
+  target: string;
+  nodeTypes: FlowNodeTypes;
+}): string {
+  const node = graph.nodes.find((candidate) => candidate.id === source);
+  const portLabel = node
+    ? outputPortsOf({ node, catalog: nodeTypes.catalog }).find(
+        (candidate) => candidate.port === port,
+      )?.label
+    : undefined;
+  return `${portLabel ?? "Output"} of ${nodeLabelOf({ graph, id: source, nodeTypes })} to ${nodeLabelOf({ graph, id: target, nodeTypes })}`;
 }
 
 /** The nodes an output can lead to, labelled so two nodes of one kind are told apart. */
@@ -94,7 +152,7 @@ export function nodeOptions({
     return [
       {
         id,
-        label: `${id}: ${nodeTitle({ node, catalog: nodeTypes.catalog })}${summary ? ` - ${truncate({ text: summary, max: 36 })}` : ""}`,
+        label: `${nodeLabelOf({ graph, id, nodeTypes })}${summary ? ` - ${truncate({ text: summary, max: 36 })}` : ""}`,
       },
     ];
   });
@@ -126,8 +184,17 @@ export function applyDestination({
     case "node": {
       return { graph: connect({ graph, nodeId, port, to: choice.id }) };
     }
-    case "end": {
-      return { graph: endAt({ graph, nodeId, port }) };
+    case "hangup": {
+      // Ending a call is a node like any other: a new Hang up node, connected, placed beside the source.
+      const item = hangupItemOf({ nodeTypes });
+      if (!item) return { graph };
+      return applyDestination({
+        graph,
+        nodeId,
+        port,
+        choice: { kind: "new", item: item.key },
+        nodeTypes,
+      });
     }
     case "none": {
       return { graph: disconnect({ graph, nodeId, port }) };
@@ -176,22 +243,22 @@ export function createNode({
   };
 }
 
-/** Where an output goes in words: a node id, "Hang up" or "Not connected". */
+/** Where an output goes in words: the target node's label or "Not connected". */
 export function destinationLabelOf({
   graph,
   nodeId,
   port,
+  nodeTypes,
 }: {
   graph: FlowGraph;
   nodeId: string;
   port: string;
+  nodeTypes: FlowNodeTypes;
 }): string {
   const destination = currentChoice({ graph, nodeId, port });
   return destination.kind === "node"
-    ? destination.id
-    : destination.kind === "end"
-      ? "Hang up"
-      : "Not connected";
+    ? nodeLabelOf({ graph, id: destination.id, nodeTypes })
+    : "Not connected";
 }
 
 /** One output row of a node as the editors show it. */
@@ -230,6 +297,7 @@ export function outputRows({
         graph,
         nodeId: node.id,
         port: port.port,
+        nodeTypes,
       }),
       ...(issue ? { issue } : {}),
     };
@@ -305,18 +373,32 @@ export function tapNode({
   };
 }
 
-/** Hang up at the selected output instead of connecting it to a node. */
-export function tapEnd({
+/** Add a Hang up node and connect the selected output to it. */
+export function tapHangup({
   graph,
   pending,
+  nodeTypes,
 }: {
   graph: FlowGraph;
   pending: PendingConnection | undefined;
-}): { graph: FlowGraph; pending: PendingConnection | undefined } {
+  nodeTypes: FlowNodeTypes;
+}): {
+  graph: FlowGraph;
+  pending: PendingConnection | undefined;
+  createdId?: string;
+} {
   if (!pending) return { graph, pending };
+  const result = applyDestination({
+    graph,
+    nodeId: pending.nodeId,
+    port: pending.port,
+    choice: { kind: "hangup" },
+    nodeTypes,
+  });
   return {
-    graph: endAt({ graph, nodeId: pending.nodeId, port: pending.port }),
+    graph: result.graph,
     pending: undefined,
+    ...(result.createdId ? { createdId: result.createdId } : {}),
   };
 }
 
@@ -336,7 +418,7 @@ export function pendingMessage({
         (port) => port.port === pending.port,
       )?.label
     : undefined;
-  return `Choose where "${label ?? pending.port}" of ${pending.nodeId} goes: select a node, or hang up here.`;
+  return `Choose where "${label ?? pending.port}" of ${nodeLabelOf({ graph, id: pending.nodeId, nodeTypes })} goes: select a node, or add a Hang up node.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -356,10 +438,10 @@ export interface FlowCanvasEdge {
   source: string;
   sourceHandle: string;
   target: string;
-  type: "smoothstep";
-  animated: boolean;
+  type: "routed";
   selected: boolean;
-  className?: string;
+  /** Filled in by the canvas once the cards are measured and the edges routed. */
+  data: RoutedEdgeData;
 }
 
 /** One canvas node per flow node; its id is the flow node id. */
@@ -379,29 +461,32 @@ export function toCanvasNodes({
   }));
 }
 
-/** One canvas edge per connection. Edges of the selected node animate unless the device is low power. */
+/**
+ * One canvas edge per connection. Edges of the selected node read stronger;
+ * the canvas adds the routed points and the hover or selection state.
+ */
 export function toCanvasEdges({
   graph,
   selectedId,
-  isLowPower,
 }: {
   graph: FlowGraph;
   selectedId: string | undefined;
-  isLowPower: boolean;
 }): FlowCanvasEdge[] {
-  return graph.edges.map((edge) => {
-    const touchesSelected =
-      edge.from.nodeId === selectedId || edge.to === selectedId;
-    return {
-      id: `${edge.from.nodeId}#${edge.from.port}`,
-      source: edge.from.nodeId,
-      sourceHandle: edge.from.port,
-      target: edge.to,
-      type: "smoothstep",
-      animated: !isLowPower && touchesSelected,
-      selected: false,
-    };
-  });
+  return graph.edges.map((edge) => ({
+    id: edgeIdOf({ nodeId: edge.from.nodeId, port: edge.from.port }),
+    source: edge.from.nodeId,
+    sourceHandle: edge.from.port,
+    target: edge.to,
+    type: "routed",
+    selected: false,
+    data: {
+      points: [],
+      loopBack: false,
+      active: false,
+      dimmed: false,
+      related: edge.from.nodeId === selectedId || edge.to === selectedId,
+    },
+  }));
 }
 
 /** A node's position after a drag: only a changed position rewrites the graph. */

@@ -12,6 +12,7 @@ import {
   RowActions,
   type DataTableColumn,
   QueryBoundary,
+  IdText,
 } from "@checkstack/ui";
 import { Plug, Trash} from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -35,7 +36,7 @@ export const OAuthClientsCard: React.FC = () => {
   });
   const requestDelete = async (client: OAuthClientSummary) => {
     const confirmed = await confirm({
-      title: `Delete ${client.name ?? client.clientId}?`,
+      title: `Delete ${client.name ?? "Unnamed client"}?`,
       description: `Every user connected through this client (${client.connectedUsers}) loses access immediately, and the registration is removed. This cannot be undone.`,
       confirmLabel: "Delete client",
       variant: "danger",
@@ -47,7 +48,7 @@ export const OAuthClientsCard: React.FC = () => {
     {
       id: "client",
       header: "Client",
-      sortValue: (c) => c.name ?? c.clientId,
+      sortValue: (c) => c.name ?? "Unnamed client",
       searchValue: (c) => `${c.name ?? ""} ${c.clientId}`,
       cell: (c) => (
         <div className="flex min-w-0 flex-col">
@@ -59,7 +60,7 @@ export const OAuthClientsCard: React.FC = () => {
             {c.disabled && <Badge variant="secondary">Disabled</Badge>}
           </span>
           <span className="truncate font-mono text-xs text-muted-foreground">
-            {c.clientId}
+            <IdText value={c.clientId} />
           </span>
         </div>
       ),
@@ -91,7 +92,7 @@ export const OAuthClientsCard: React.FC = () => {
         <RowActions>
           <RowAction
             icon={Trash}
-            label={`Delete ${c.name ?? c.clientId}`}
+            label={`Delete ${c.name ?? "Unnamed client"}`}
             tone="destructive"
             onClick={() => void requestDelete(c)}
           />

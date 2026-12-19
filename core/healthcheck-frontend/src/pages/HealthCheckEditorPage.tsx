@@ -448,7 +448,7 @@ const HealthCheckEditorPageContent = () => {
       setForm(withDerivedName(change.draft));
       if (previous.strategyId && (change.strategyChanged || change.removedItems.length > 0)) {
         const removed = change.removedItems
-          .map((entry) => collectorDefs.find((def) => def.id === entry.collectorId)?.displayName ?? entry.collectorId)
+          .map((entry) => collectorDefs.find((def) => def.id === entry.collectorId)?.displayName ?? "Unknown check item")
           .join(", ");
         setTypeUndo({
           previous,
@@ -567,7 +567,7 @@ const HealthCheckEditorPageContent = () => {
                 collectors: draft.collectors,
                 collectorLabel: (entry) =>
                   availableCollectors.find((def) => def.id === entry.collectorId)?.displayName ??
-                  entry.collectorId,
+                  "Unknown check item",
               }).skipped,
             }),
           );
@@ -962,7 +962,7 @@ const HealthCheckEditorPageContent = () => {
       : (choices.find((choice) => choice.strategyId === draft.strategyId)?.key ?? draft.strategyId)
     : undefined;
   const itemLabel = (entry: CollectorConfigEntry) =>
-    availableCollectors.find((def) => def.id === entry.collectorId)?.displayName ?? entry.collectorId;
+    availableCollectors.find((def) => def.id === entry.collectorId)?.displayName ?? "Unknown check item";
   const ruleCount = draft.collectors.reduce((sum, entry) => sum + (entry.assertions?.length ?? 0), 0);
   const assignedNames = rowViews.map((view) => view.row.systemName);
   const liveTest = testRun
@@ -989,7 +989,7 @@ const HealthCheckEditorPageContent = () => {
     ? [
         ...describeHealthCheckDraft({
           name: draft.name || "Unnamed check",
-          strategyLabel: typeLabel ?? draft.strategyId ?? "",
+          strategyLabel: typeLabel ?? "",
           intervalSeconds: draft.intervalSeconds,
           collectors: draft.collectors,
           collectorInfo: (collectorId) => {
@@ -1125,7 +1125,7 @@ const HealthCheckEditorPageContent = () => {
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {routeConfigId && (
-            <FollowButton target={healthCheckTarget} resourceKey={routeConfigId} label={draft.name || routeConfigId} />
+            <FollowButton target={healthCheckTarget} resourceKey={routeConfigId} label={draft.name || "Unnamed check"} />
           )}
           {routeConfigId && savedConfig && canManageConfigInstance && configPlaneReader && !isLocked && (
             <Button variant="secondary" onClick={() => void togglePaused()} title="Applies now, not with Save">
@@ -1244,7 +1244,7 @@ const HealthCheckEditorPageContent = () => {
                 issueCount={issueCounts.what}
                 summary={
                   typePicked
-                    ? `${typeLabel ?? draft.strategyId}: ${draft.name || "unnamed"}, ${draft.collectors.length} check item${draft.collectors.length === 1 ? "" : "s"}`
+                    ? `${typeLabel ?? "Unknown type"}: ${draft.name || "unnamed"}, ${draft.collectors.length} check item${draft.collectors.length === 1 ? "" : "s"}`
                     : "Choose what to check"
                 }
               >
@@ -1275,7 +1275,7 @@ const HealthCheckEditorPageContent = () => {
                 ) : (
                   <p className="text-sm">
                     <span className="text-muted-foreground">Type: </span>
-                    <span className="font-medium">{typeLabel ?? draft.strategyId}</span>
+                    <span className="font-medium">{typeLabel ?? "Unknown type"}</span>
                     {strategy?.description && <span className="text-muted-foreground"> - {strategy.description}</span>}
                   </p>
                 )}

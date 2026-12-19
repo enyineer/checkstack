@@ -1,7 +1,7 @@
 import React, { useId, useMemo, useState } from "react";
 import { ScrollText } from "lucide-react";
 import type { LogEntry, VisualizationProps } from "@checkstack/dashboards-common";
-import { StatusGlyph, cn, statusKindStyles, getDisplayIntlZone } from "@checkstack/ui";
+import { StatusGlyph, cn, statusKindStyles, getDisplayIntlZone, IdText} from "@checkstack/ui";
 import { LOG_LEVEL_STATUS } from "../lib/palette";
 import { LogsOptionsSchema, parseOptions } from "../lib/viz-options";
 import { PanelMessage } from "../components/option-fields";
@@ -52,7 +52,7 @@ const LogRow: React.FC<{ entry: LogEntry; showTime: boolean; wrap: boolean }> = 
           {entry.traceId && (
             <p>
               <span className="text-muted-foreground">trace_id </span>
-              {entry.traceId}
+              <IdText value={entry.traceId} />
             </p>
           )}
           {attributes.map(([k, v]) => (

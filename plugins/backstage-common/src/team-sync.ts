@@ -41,6 +41,11 @@ export const checkstackTeamSchema = z.object({
   name: z.string().min(1).max(200),
   /** True when the Backstage import created (and therefore manages) the team. */
   managedByBackstage: z.boolean(),
+  /**
+   * The Backstage group ref a managed team is bound to: the stable external key
+   * the sync matches on first (a rename on either side never forks a duplicate).
+   */
+  groupRef: backstageEntityRefSchema.optional(),
   members: z.array(checkstackTeamMembershipSchema),
 });
 export type CheckstackTeam = z.infer<typeof checkstackTeamSchema>;
@@ -111,6 +116,11 @@ export interface TeamSyncOptions {
   groupTeamMap?: Record<string, string>;
 }
 
+/** Team names compare trimmed and case-insensitively: "Platform" and "platform " are one team. */
+function nameKey(name: string): string {
+  return name.trim().toLowerCase();
+}
+
 /**
  * Plan a team sync without writing anything. For every group it names the team
  * to create or update, the members to add and the members to remove (only ones
@@ -128,7 +138,21 @@ export function planTeamSync({
   options: TeamSyncOptions;
 }): TeamSyncPlan {
   const teamsById = new Map(teams.map((team) => [team.id, team]));
-  const teamsByName = new Map(teams.map((team) => [team.name, team]));
+  // A managed team wins a name clash with an unmanaged one.
+  const teamsByName = new Map<string, CheckstackTeam>();
+  for (const team of teams) {
+    const key = nameKey(team.name);
+    const current = teamsByName.get(key);
+    if (current === undefined || (!current.managedByBackstage && team.managedByBackstage)) {
+      teamsByName.set(key, team);
+    }
+  }
+  const teamsByGroupRef = new Map<string, CheckstackTeam>();
+  for (const team of teams) {
+    if (team.groupRef !== undefined && !teamsByGroupRef.has(team.groupRef)) {
+      teamsByGroupRef.set(team.groupRef, team);
+    }
+  }
   const mapping = options.groupTeamMap ?? {};
   const targetedTeamIds = new Set<string>();
 
@@ -139,7 +163,12 @@ export function planTeamSync({
     let mappingSource: TeamSyncPlanEntry["mappingSource"] =
       existing === undefined ? "new" : "map";
     if (existing === undefined && options.createTeamPerGroup) {
-      existing = teamsByName.get(group.teamName);
+      // The stable key first: the team this exact group already created.
+      existing = teamsByGroupRef.get(group.groupRef);
+      if (existing !== undefined) mappingSource = "name";
+    }
+    if (existing === undefined && options.createTeamPerGroup) {
+      existing = teamsByName.get(nameKey(group.teamName));
       if (existing !== undefined) mappingSource = "name";
     }
     if (existing === undefined && !options.createTeamPerGroup && options.fallbackTeamId !== undefined) {

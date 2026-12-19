@@ -35,6 +35,7 @@ import {
   type Page,
   type PlaywrightTestConfig,
 } from "@playwright/test";
+import { describeIdLeaks, findIdLeaks, type IdLeak } from "./id-leak";
 import {
   DEV_PERSONAS,
   DEV_PERSONA_COOKIE,
@@ -197,12 +198,37 @@ export async function asPersona({
  * });
  * ```
  */
-export const test = baseTest.extend<{ persona: DevPersona | undefined }>({
+export const test = baseTest.extend<{
+  persona: DevPersona | undefined;
+  idLeakGuard: boolean;
+  idLeakScan: void;
+}>({
   // No persona by default: the context is left as it is, so the dev server's
   // own persona (`checkstack-dev --as`, admin unless set) applies, and a suite
   // that signs in for real (the platform's e2e against a production build) is
   // not touched. Opt in per describe block with `test.use({ persona })`.
   persona: [undefined, { option: true }],
+  // Opt a spec out with `test.use({ idLeakGuard: false })` ONLY when the page
+  // under test must show raw ids (and say why next to it).
+  idLeakGuard: [true, { option: true }],
+  // After every test, scan each open page's visible text for raw ids (UUIDs)
+  // and fail the test when one shows. See `id-leak.ts`.
+  idLeakScan: [
+    async ({ context, idLeakGuard }, provide, testInfo) => {
+      await provide();
+      if (!idLeakGuard || testInfo.status !== testInfo.expectedStatus) return;
+      const leaks: IdLeak[] = [];
+      for (const page of context.pages()) {
+        try {
+          leaks.push(...(await findIdLeaks({ page })));
+        } catch {
+          // A page that navigated or closed mid-scan has nothing left to check.
+        }
+      }
+      if (leaks.length > 0) throw new Error(describeIdLeaks({ leaks }));
+    },
+    { auto: true },
+  ],
   // Playwright's fixture callback is named `provide` (not `use`) so the
   // react-hooks lint rule does not mistake it for a React hook.
   context: async ({ context, persona, baseURL }, provide) => {
@@ -213,6 +239,12 @@ export const test = baseTest.extend<{ persona: DevPersona | undefined }>({
 
 export { expect } from "@playwright/test";
 export type { Page, Locator, BrowserContext } from "@playwright/test";
+export {
+  findIdLeaks,
+  findUuids,
+  describeIdLeaks,
+  type IdLeak,
+} from "./id-leak";
 export { findDuplicateActions, type DuplicateAction } from "./duplicate-actions";
 export { DEV_PERSONAS, type DevPersona } from "@checkstack/common";
 

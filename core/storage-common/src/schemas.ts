@@ -116,6 +116,8 @@ export type NamespaceGcState = z.infer<typeof NamespaceGcStateSchema>;
 /** One feature's namespace with what it stores. */
 export const NamespaceInfoSchema = z.object({
   id: StorageNamespaceIdSchema,
+  /** The feature's display name (declared at registration, else the humanized id). */
+  title: z.string().min(1).max(200),
   sizeClass: StorageSizeClassSchema,
   description: z.string().max(500),
   /** The adapter new objects of this namespace go to, or null when its class has none. */
@@ -227,3 +229,14 @@ export const GcSummarySchema = z.object({
   bytesReclaimed: z.number().nonnegative(),
 });
 export type GcSummary = z.infer<typeof GcSummarySchema>;
+
+/**
+ * A readable title for a namespace id when its registration declares none:
+ * `script-packages` becomes "Script packages". The id stays visible as small
+ * secondary text; it is never the title.
+ */
+export function humanizeNamespaceId({ id }: { id: string }): string {
+  const words = id.split("-").filter((word) => word !== "");
+  const text = words.join(" ");
+  return text === "" ? id : text.charAt(0).toUpperCase() + text.slice(1);
+}

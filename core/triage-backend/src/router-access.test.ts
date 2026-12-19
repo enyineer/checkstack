@@ -18,7 +18,7 @@ const statuses = { s1: "down", s2: "degraded" } as const;
 
 const issues: GetIssuesOutput = {
   groups: [],
-  healthy: { count: 0 },
+  healthy: { count: 0, noData: 0 },
   totals: { issues: 0, systems: 0, folded: 0 },
   snoozed: 0,
   scope: "all",

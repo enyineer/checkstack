@@ -60,7 +60,6 @@ describe("withComposed", () => {
           type: "voice.say",
           source: "fixed",
           text: { en: "Fixed" },
-          endPorts: ["next"],
         },
       ],
     };

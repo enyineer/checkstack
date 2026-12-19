@@ -171,7 +171,7 @@ describe("Home triage queue", () => {
           getHomePreferences: async () => noPreferences,
           getMyTasks: async () => noTasks,
           getIssues: async () =>
-            makeIssuesOutput({ groups: [], healthy: { count: 3 } }),
+            makeIssuesOutput({ groups: [], healthy: { count: 3, noData: 0 } }),
         }),
       ],
     });
@@ -192,7 +192,7 @@ describe("Home triage queue", () => {
           getIssues: async () =>
             makeIssuesOutput({
               groups: [],
-              healthy: { count: 12 },
+              healthy: { count: 12, noData: 0 },
               inaccessibleSources: ["anomaly"],
               failedSources: ["traces"],
               sourceLabels: { anomaly: "Anomalies", traces: "Traces" },
@@ -221,7 +221,7 @@ describe("Home triage queue", () => {
           getHomePreferences: async () => noPreferences,
           getMyTasks: async () => noTasks,
           getIssues: async () =>
-            makeIssuesOutput({ groups: [makeGroup()], healthy: { count: 11 } }),
+            makeIssuesOutput({ groups: [makeGroup()], healthy: { count: 11, noData: 0 } }),
         }),
       ],
     });
@@ -249,7 +249,7 @@ describe("Home triage queue", () => {
           getIssues: async () => {
             calls += 1;
             if (calls === 1) throw new Error("boom");
-            return makeIssuesOutput({ groups: [], healthy: { count: 2 } });
+            return makeIssuesOutput({ groups: [], healthy: { count: 2, noData: 0 } });
           },
         }),
       ],

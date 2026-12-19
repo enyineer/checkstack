@@ -103,7 +103,7 @@ export const VOICE_NODE_PORTS = {
       kind: "not-understood",
     },
   ],
-  action: [{ source: "fixed", port: PORT_DONE, label: "Done", kind: "done" }],
+  action: [],
   hangup: [],
 } as const satisfies Record<VoiceNodeTypeName, readonly PortDeclaration[]>;
 
@@ -264,17 +264,22 @@ export const PauseConfigSchema = z.object({
 });
 export type PauseConfig = z.infer<typeof PauseConfigSchema>;
 
-export const ACTION_KINDS = ["acknowledge", "decline"] as const;
+export const ACTION_KINDS = ["acknowledge", "escalate", "decline"] as const;
 export const ActionKindSchema = z.enum(ACTION_KINDS);
 export type ActionKind = z.infer<typeof ActionKindSchema>;
 
 /**
- * Record the callee's decision. The outcome is reported when the call ends;
- * the node's `done` output may still lead to a closing text before it does.
+ * An outcome card: it records the callee's decision and ENDS the call after an
+ * optional short confirmation. It has no outputs; what the decision does is the
+ * meaning of the card, not a setting of it:
+ * - `acknowledge`: takes the page (the escalation stops);
+ * - `escalate`: moves the page to its next escalation level right away
+ *   (the people still being reached at the current level may still acknowledge);
+ * - `decline`: only records that the callee declined; the level's timer decides.
  */
 export const ActionConfigSchema = z.object({
   action: ActionKindSchema,
-  /** Spoken right after the decision is recorded. */
+  /** Spoken right after the decision is recorded, before the call ends. */
   confirm: LocalizedOptionalSchema.optional(),
 });
 export type ActionConfig = z.infer<typeof ActionConfigSchema>;
@@ -481,9 +486,9 @@ export const VOICE_NODE_STATIC = {
   },
   action: {
     label: "Action",
-    description: "Record the decision of the caller.",
+    description: "Record the decision of the caller and end the call.",
     icon: "CircleCheck",
-    category: "decide",
+    category: "end",
     order: 50,
     asksCaller: false,
     recordsOutcome: { field: "action" },
@@ -497,7 +502,8 @@ export const VOICE_NODE_STATIC = {
       {
         key: "acknowledge",
         label: "Acknowledge",
-        description: "Record that the caller takes the problem.",
+        description:
+          "The caller takes the problem. The escalation stops. Ends the call.",
         idBase: "acknowledge",
         icon: "CircleCheck",
         config: {
@@ -507,9 +513,25 @@ export const VOICE_NODE_STATIC = {
         matchFields: ["action"],
       },
       {
+        key: "escalate",
+        label: "Escalate",
+        description:
+          "Send the page on to the next escalation level right away. Ends the call.",
+        idBase: "escalate",
+        icon: "ArrowUpRight",
+        config: {
+          action: "escalate",
+          confirm: {
+            [FALLBACK_LOCALE]: "Escalating to the next person. Thank you.",
+          },
+        },
+        matchFields: ["action"],
+      },
+      {
         key: "decline",
         label: "Decline",
-        description: "Record that the caller cannot take the problem.",
+        description:
+          "The caller cannot take it. Only recorded: the level's timer decides when the page moves on. Ends the call.",
         idBase: "decline",
         icon: "CircleX",
         config: {
@@ -533,6 +555,13 @@ export const VOICE_NODE_STATIC = {
     variants: [],
   },
 } as const;
+
+/**
+ * The node type that just ends the call (an optional goodbye, no decision
+ * recorded). The editor's "Add hang up node" creates one; the generic editor
+ * code names it through this constant, never by its type id.
+ */
+export const END_CALL_NODE_TYPE = VOICE_NODE_TYPES.hangup;
 
 export const VOICE_NODE_CONFIG_SCHEMAS = {
   say: SayConfigSchema,

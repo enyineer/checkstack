@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router";
 import { AlertTriangle } from "lucide-react";
-import type { StatusOrNeutral } from "@checkstack/common";
+import { STATUS_WORD, type StatusOrNeutral } from "@checkstack/common";
 import {
   ExtensionSlot,
   HomeVerdictWarningSlot,
@@ -157,6 +157,15 @@ export const HomeVerdictBar: React.FC<HomeVerdictBarProps> = (props) => {
               <span>{VERDICT_WORDS.up}</span>
             </span>
           ))}
+        {counts.noData !== null && counts.noData > 0 && (
+          <span className={cn(ITEM_CLASSES, "border-transparent text-muted-foreground")}>
+            <BucketMark status="nodata" />
+            <span className="font-semibold tabular-nums text-foreground">
+              {counts.noData}
+            </span>
+            <span>{STATUS_WORD.nodata}</span>
+          </span>
+        )}
         {counts.acknowledged > 0 && (
           <span className="shrink-0 px-1 text-sm text-muted-foreground">
             {counts.acknowledged} acknowledged

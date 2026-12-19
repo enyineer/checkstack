@@ -31,7 +31,6 @@ const graph: FlowGraph = {
       type: "voice.say",
       source: "fixed",
       text: { en: "Hello" },
-      endPorts: ["next"],
     },
   ],
 };

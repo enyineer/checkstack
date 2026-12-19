@@ -17,9 +17,10 @@ import {
   SelectTrigger,
   SelectValue,
   cn,
+  IdText,
 } from "@checkstack/ui";
 import { OutputRows } from "./OutputRows";
-import type { DestinationChoice } from "./flow-editor.logic";
+import { nodeLabelOf, type DestinationChoice } from "./flow-editor.logic";
 import { nodeIconName, nodeSummary, useFlowNodeTypes } from "./node-types";
 
 /**
@@ -83,7 +84,7 @@ export function FlowOutline({
                       {nodeTitle({ node, catalog: nodeTypes.catalog })}
                     </span>
                     <span className="font-mono text-xs text-muted-foreground">
-                      {id}
+                      <IdText value={id} />
                     </span>
                     {graph.entryNodeId === id && (
                       <span className="inline-flex items-center gap-0.5 rounded border border-border bg-surface-inset px-1 text-xs">
@@ -105,7 +106,7 @@ export function FlowOutline({
                 <Button
                   variant="secondary"
                   size="sm"
-                  aria-label={`Edit node ${id}`}
+                  aria-label={`Edit ${nodeLabelOf({ graph, id, nodeTypes })}`}
                   onClick={() => onEdit({ nodeId: id })}
                 >
                   <Pencil className="mr-1 h-3.5 w-3.5" aria-hidden />

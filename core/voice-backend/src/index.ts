@@ -468,6 +468,7 @@ export default createBackendPlugin({
         storage.registerNamespace({
           id: TTS_CLIPS_NAMESPACE,
           sizeClass: "small",
+          title: "Voice: prompt clips",
           description:
             "Prepared speech of call prompts (a few words each), shared with every server.",
           listReferenced: () => clips.referencedSha256(),

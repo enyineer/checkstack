@@ -31,6 +31,7 @@ import {
   useConfirm,
   Spinner,
   type LucideIconName,
+  DateTimeText,
   formatDate,
 } from "@checkstack/ui";
 import {
@@ -180,7 +181,7 @@ export const ProviderConnectionsPage = () => {
       header: "Created",
       sortValue: (conn) => new Date(conn.createdAt).getTime(),
       cellClassName: "text-xs text-muted-foreground",
-      cell: (conn) => formatDate(conn.createdAt),
+      cell: (conn) => <DateTimeText value={conn.createdAt} mode="date" />,
     },
     {
       id: "status",
@@ -238,7 +239,7 @@ export const ProviderConnectionsPage = () => {
         <EmptyState
           icon={<Settings2 className="h-12 w-12" />}
           title="Provider not found"
-          description={`No provider found with ID: ${providerId}`}
+          description={"No such provider is installed."}
         />
       </SettingsPageLayout>
     );

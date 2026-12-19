@@ -35,6 +35,9 @@
       "path": "../problems-common"
     },
     {
+      "path": "../satellite-common"
+    },
+    {
       "path": "../script-packages-common"
     },
     {

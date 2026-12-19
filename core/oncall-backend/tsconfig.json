@@ -66,6 +66,9 @@
     },
     {
       "path": "../triage-common"
+    },
+    {
+      "path": "../voice-backend-api"
     }
   ]
 }

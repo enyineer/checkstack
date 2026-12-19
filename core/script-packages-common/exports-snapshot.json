@@ -44,6 +44,8 @@
       "SDK_TYPES_PATH_PREFIX": "const",
       "SandboxPolicyChangedPayloadSchema": "const",
       "SandboxPolicyFormValue": "type",
+      "SatelliteSyncRow": "type",
+      "SatelliteSyncRowSchema": "const",
       "SatelliteSyncState": "type",
       "SatelliteSyncStateSchema": "const",
       "ScopedRegistrySchema": "const",

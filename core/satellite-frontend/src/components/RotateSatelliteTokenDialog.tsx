@@ -16,6 +16,7 @@ import {
   Input,
   Label,
   useToast,
+  IdText,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import { Copy, AlertTriangle, RefreshCw } from "lucide-react";
@@ -154,7 +155,10 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
                 aria-labelledby="rotated-env-label"
                 className="rounded-md bg-surface-inset p-3 text-xs font-mono overflow-x-auto"
               >
-                {`CHECKSTACK_CORE_URL=<your-core-url>\nCHECKSTACK_SATELLITE_CLIENT_ID=${credentials.clientId}\nCHECKSTACK_SATELLITE_TOKEN=${credentials.token}`}
+                <IdText
+                  className="whitespace-pre"
+                  value={`CHECKSTACK_CORE_URL=<your-core-url>\nCHECKSTACK_SATELLITE_CLIENT_ID=${credentials.clientId}\nCHECKSTACK_SATELLITE_TOKEN=${credentials.token}`}
+                />
               </pre>
             </div>
           </div>

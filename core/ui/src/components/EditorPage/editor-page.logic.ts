@@ -74,6 +74,21 @@ export function editorSaveState({
   return dirty ? { label: saveLabel, enabled: true } : { label: "No changes", enabled: false };
 }
 
+/**
+ * Whether the save bar lists what blocks the save. An untouched form must not
+ * open with "Fix before saving": the blockers appear once the person has edited
+ * something or tried to save (Save always explains what to fix).
+ */
+export function shouldRevealIssues({
+  dirty,
+  attempted,
+}: {
+  dirty: boolean;
+  attempted: boolean;
+}): boolean {
+  return dirty || attempted;
+}
+
 /** Ctrl or Cmd + S. */
 export function isSaveShortcut({
   key,

@@ -282,7 +282,7 @@ export function MetricsSignalsTab({
                 <StreamMetricChart
                   key={streamId}
                   streamId={streamId}
-                  streamName={streamNames.get(streamId) ?? streamId}
+                  streamName={streamNames.get(streamId) ?? "Unknown stream"}
                   metricName={selected.name}
                   from={from}
                   to={to}

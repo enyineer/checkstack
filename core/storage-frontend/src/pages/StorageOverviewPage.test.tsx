@@ -107,6 +107,7 @@ const overview = (
   namespaces: [
     {
       id: "script-packages",
+      title: "Script packages",
       sizeClass: "small",
       description: "Script package archives",
       activeAdapterId: "postgres",
@@ -200,6 +201,7 @@ describe("Settings > Storage", () => {
         namespaces: [
           {
             id: "models",
+            title: "Models",
             sizeClass: "large",
             description: "Speech models",
             activeAdapterId: "local",
@@ -245,9 +247,9 @@ describe("Settings > Storage", () => {
         "2 of 2 instances cannot see the files of the others.",
       ),
     ).toBeTruthy();
-    expect(
-      view.getByText(/pod-a \(this instance\) cannot see pod-b/),
-    ).toBeTruthy();
+    expect(view.container.textContent).toMatch(
+      /pod-a \(this instance\) cannot see pod-b/,
+    );
   });
 
   it("shows success when every instance sees the folder", async () => {

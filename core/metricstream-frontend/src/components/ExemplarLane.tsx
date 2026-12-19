@@ -72,8 +72,8 @@ export function ExemplarLane({
                 key={`${ex.traceId}-${ex.ts.getTime()}`}
                 type="button"
                 onClick={() => onSelect(ex.traceId)}
-                title={`${formatNumber(ex.value)} · ${formatRelativeTime(ex.ts)} · View trace ${ex.traceId.slice(0, 8)}…`}
-                aria-label={`Open trace ${ex.traceId} sampled ${formatRelativeTime(ex.ts)}`}
+                title={`${formatNumber(ex.value)} · ${formatRelativeTime(ex.ts)} · View trace`}
+                aria-label={`Open the trace sampled ${formatRelativeTime(ex.ts)}`}
                 className={cn(
                   "absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px]",
                   "border border-[hsl(var(--background))] bg-link",

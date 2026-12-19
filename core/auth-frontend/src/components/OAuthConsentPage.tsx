@@ -30,6 +30,7 @@ import {
   AlertDescription,
   Badge,
   LoadingSpinner,
+  IdText,
 } from "@checkstack/ui";
 
 /**
@@ -184,12 +185,12 @@ export const OAuthConsentPage = () => {
           <CardTitle as="h1" className="text-2xl font-bold">Authorize access</CardTitle>
           <CardDescription>
             <span className="font-medium text-foreground">
-              {clientName ?? clientId}
+              {clientName ?? "An unnamed application"}
             </span>{" "}
             is requesting access to your Checkstack account.
             {clientName && (
               <span className="block pt-1 text-xs">
-                Client ID: <code>{clientId}</code>
+                Client ID: <IdText value={clientId} />
               </span>
             )}
           </CardDescription>

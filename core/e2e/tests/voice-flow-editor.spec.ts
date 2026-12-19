@@ -5,7 +5,7 @@ import type { Locator, Page } from "@playwright/test";
  * The call flow editor, end to end, on the real app.
  *
  * Desktop: build a flow on the canvas - add a key question, connect key 1 to
- * acknowledge by tapping (select the output, then the node), key 2 to decline
+ * acknowledge by tapping (select the output, then the node), key 2 to escalate
  * by DRAGGING the connection, "no answer" back to the question (a loop that the
  * question's retry limit ends), save, and find the flow again.
  *
@@ -88,7 +88,7 @@ test("builds a branching flow on the canvas: tap to connect, drag to connect, a 
   await page
     .locator("#vc-ask-prompt")
     .fill(
-      `E2E ${NS}: {{problem.title}} on {{system.name}}. Press 1 to acknowledge, 2 to decline.`,
+      `E2E ${NS}: {{problem.title}} on {{system.name}}. Press 1 to acknowledge, 2 to escalate.`,
     );
   await page.getByRole("button", { name: "Key 2", exact: true }).click();
   await expect(page.getByTestId("port-ask-2")).toBeVisible();
@@ -98,8 +98,12 @@ test("builds a branching flow on the canvas: tap to connect, drag to connect, a 
   const problems = page.getByRole("list", { name: "Problems in this flow" });
   await expect(problems.getByRole("alert").first()).toBeVisible();
   await selectNode({ page, id: "alert" });
-  await page.getByRole("button", { name: "Delete node alert" }).click();
+  await page.getByRole("button", { name: "Delete Ask for a key 1" }).click();
   await expect(page.getByTestId("flow-node-alert")).toHaveCount(0);
+  // The default call's Hang up card was only reachable from the deleted node: delete it too.
+  await selectNode({ page, id: "hangup" });
+  await page.getByRole("button", { name: /^Delete Hang up/ }).click();
+  await expect(page.getByTestId("flow-node-hangup")).toHaveCount(0);
 
   // Everything on screen before connecting: the canvas mid-window (the sticky save bar covers the bottom edge) and fitted.
   await page
@@ -116,21 +120,21 @@ test("builds a branching flow on the canvas: tap to connect, drag to connect, a 
     "true",
   );
   await expect(
-    page.getByText(/Choose where "Press 1" of ask goes/),
+    page.getByText(/Choose where "Press 1" of Ask for a key goes/),
   ).toBeVisible();
   await page
     .getByRole("button", {
-      name: "Connect here: send the selected output to acknowledge",
+      name: "Connect here: send the selected output to Acknowledge",
     })
     .click();
-  await expect(page.getByTestId("port-ask-1")).toContainText("acknowledge");
+  await expect(page.getByTestId("port-ask-1")).toContainText("Acknowledge");
 
-  // Connect key 2 -> decline by DRAGGING from its handle to the node's input.
+  // Connect key 2 -> escalate by DRAGGING from its handle to the node's input.
   const handle = page.locator(
     '.react-flow__handle[data-nodeid="ask"][data-handleid="2"]',
   );
   const target = page.locator(
-    '.react-flow__handle[data-nodeid="decline"].target',
+    '.react-flow__handle[data-nodeid="escalate"].target',
   );
   const from = await centerOf({ locator: handle });
   const to = await centerOf({ locator: target });
@@ -139,21 +143,21 @@ test("builds a branching flow on the canvas: tap to connect, drag to connect, a 
   await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 8 });
   await page.mouse.move(to.x, to.y, { steps: 8 });
   await page.mouse.up();
-  await expect(page.getByTestId("port-ask-2")).toContainText("decline");
+  await expect(page.getByTestId("port-ask-2")).toContainText("Escalate");
 
   // "No answer" and "Other key" go back to the question: a loop the retry limit ends.
   await selectNode({ page, id: "ask" });
   for (const label of ["No answer", "Other key"]) {
     await page
-      .getByRole("combobox", { name: `${label} of ask: where it goes` })
+      .getByRole("combobox", { name: `${label} of Ask for a key: where it goes` })
       .click();
-    await page.getByRole("option", { name: /^ask: Ask for a key/ }).click();
+    await page.getByRole("option", { name: /^Ask for a key/ }).click();
   }
-  await expect(page.getByTestId("port-ask-no-answer")).toContainText("ask");
+  await expect(page.getByTestId("port-ask-no-answer")).toContainText("Ask for a key");
   await expect(page.getByLabel("Ask again at most")).toHaveValue("2");
   await expect(problems).toContainText("No problems found.");
   // Tidy up: the question first, its answers to the right.
-  await page.getByRole("button", { name: "Auto layout" }).click();
+  await page.getByRole("button", { name: "Tidy up" }).click();
   await page.getByRole("button", { name: "Fit view", exact: true }).click();
   await page.waitForTimeout(600);
   await shot({ page, name: "flow-editor-desktop-branching" });
@@ -172,10 +176,10 @@ test("builds a branching flow on the canvas: tap to connect, drag to connect, a 
     .click();
   await expect(page.getByTestId("flow-node-ask")).toBeVisible({ timeout: NAV });
   await expect(page.getByTestId("flow-node-acknowledge")).toBeVisible();
-  await expect(page.getByTestId("flow-node-decline")).toBeVisible();
-  await expect(page.getByTestId("port-ask-1")).toContainText("acknowledge");
-  await expect(page.getByTestId("port-ask-2")).toContainText("decline");
-  await expect(page.getByTestId("port-ask-no-answer")).toContainText("ask");
+  await expect(page.getByTestId("flow-node-escalate")).toBeVisible();
+  await expect(page.getByTestId("port-ask-1")).toContainText("Acknowledge");
+  await expect(page.getByTestId("port-ask-2")).toContainText("Escalate");
+  await expect(page.getByTestId("port-ask-no-answer")).toContainText("Ask for a key");
 });
 
 test("desktop: the inspector shows the node's settings, and a problem is pinned on the node and its output", async ({
@@ -187,13 +191,13 @@ test("desktop: the inspector shows the node's settings, and a problem is pinned 
   });
   await expect(page.getByTestId("flow-canvas")).toBeVisible({ timeout: NAV });
   await expect(page.getByTestId("node-inspector")).toBeVisible();
-  await page.getByRole("button", { name: "Auto layout" }).click();
+  await page.getByRole("button", { name: "Tidy up" }).click();
   await page.getByRole("button", { name: "Fit view", exact: true }).click();
   await shot({ page, name: "flow-editor-desktop-inspector" });
 
   // Take key 9 away from its destination: the output turns red and the summary says why.
   await page
-    .getByRole("combobox", { name: "Press 9 of alert: where it goes" })
+    .getByRole("combobox", { name: "Press 9 of Ask for a key: where it goes" })
     .click();
   await page.getByRole("option", { name: "Not connected" }).click();
   await expect(page.getByTestId("flow-node-issues-alert")).toBeVisible();
@@ -230,18 +234,18 @@ test("phone: an outline with a picker per output, a bottom sheet, an overview, a
   await shot({ page, name: "flow-editor-phone-outline" });
   await page.setViewportSize({ width: 375, height: 812 });
 
-  // Send key 9 to "decline" with its picker instead of repeating the question.
+  // Send key 9 to "escalate" with its picker instead of repeating the question.
   await page
-    .getByRole("combobox", { name: "Press 9 of alert: where it goes" })
+    .getByRole("combobox", { name: "Press 9 of Ask for a key: where it goes" })
     .click();
-  await page.getByRole("option", { name: /^decline: Decline/ }).click();
+  await page.getByRole("option", { name: /^Escalate/ }).click();
   await expect(
-    page.getByRole("combobox", { name: "Press 9 of alert: where it goes" }),
-  ).toContainText("decline");
+    page.getByRole("combobox", { name: "Press 9 of Ask for a key: where it goes" }),
+  ).toContainText("Escalate");
 
   // "New node..." from an output creates the node and connects it.
   await page
-    .getByRole("combobox", { name: "Done of acknowledge: where it goes" })
+    .getByRole("combobox", { name: "No answer of Ask for a key: where it goes" })
     .click();
   await page.getByRole("option", { name: "New: Say" }).click();
   const sheet = page.getByTestId("node-sheet");
@@ -255,14 +259,25 @@ test("phone: an outline with a picker per output, a bottom sheet, an overview, a
   });
   await sheet.getByRole("button", { name: "Close" }).click();
   await expect(sheet).toHaveCount(0);
+  // The default call's own Hang up card lost its only way in: delete it.
+  await page
+    .getByTestId("outline-node-hangup")
+    .getByRole("button", { name: /Edit/ })
+    .click();
+  await sheet.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByTestId("outline-node-hangup")).toHaveCount(0);
   // The new node is the last one in the flow: its own output must go somewhere.
   await expect(
     page.getByRole("list", { name: "Problems in this flow" }),
   ).toContainText('"Then" of "say" is not connected');
   await page
-    .getByRole("combobox", { name: "Then of say: where it goes" })
+    .getByRole("combobox", { name: "Then of Say: where it goes" })
     .click();
-  await page.getByRole("option", { name: "Hang up here" }).click();
+  await page.getByRole("option", { name: "Add hang up node here" }).click();
+  // The new Hang up card opens in the sheet; close it to see the whole flow.
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toHaveCount(0);
   await expect(page.getByText("No problems found.")).toBeVisible();
 
   // The read-only overview of the whole flow.

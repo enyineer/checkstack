@@ -3,6 +3,7 @@ import { resolveText } from "@checkstack/common";
 import type { RegisteredStorageAdapter } from "@checkstack/storage-backend-api";
 import {
   STORAGE_SIZE_CLASSES,
+  humanizeNamespaceId,
   type AdapterInfo,
   type NamespaceInfo,
   type StorageOverview,
@@ -87,6 +88,10 @@ export async function buildOverview({
       const rows = usage.filter((row) => row.namespace === definition.id);
       return {
         id: definition.id,
+        title:
+          definition.title === undefined
+            ? humanizeNamespaceId({ id: definition.id })
+            : resolveText(definition.title),
         sizeClass: definition.sizeClass,
         description: resolveText(definition.description),
         activeAdapterId: activeByClass.get(definition.sizeClass) ?? null,

@@ -160,6 +160,28 @@ describe("groupTimeline", () => {
   });
 });
 
+describe("describeEvent acknowledgement wording", () => {
+  const ack = (detail: string | null) =>
+    describeEvent({
+      event: ev("x", 0, { type: "acknowledged", user: alice, detail }),
+    });
+  it("words every via value the same way as the pages list", () => {
+    expect(ack("voice")).toBe("Alice acknowledged on a phone call");
+    expect(ack("ui")).toBe("Alice acknowledged in Checkstack");
+    expect(ack("notification")).toBe("Alice acknowledged from a notification");
+    expect(ack("triage")).toBe("Alice acknowledged from Home");
+    expect(ack("automation")).toBe("Alice acknowledged by an automation");
+    expect(ack("external")).toBe(
+      "Alice acknowledged from the external incident system",
+    );
+  });
+  it("falls back safely for unknown or missing values", () => {
+    expect(ack(null)).toBe("Alice acknowledged");
+    expect(ack("")).toBe("Alice acknowledged");
+    expect(ack("carrier-pigeon")).toBe("Alice acknowledged");
+  });
+});
+
 describe("describeEvent", () => {
   it("words every standalone event type", () => {
     const text = (type: PageTimelineEvent["type"], patch = {}) =>
@@ -170,12 +192,32 @@ describe("describeEvent", () => {
     );
     expect(text("skipped_level", { level: 0 })).toContain("nobody is on call");
     expect(
-      text("acknowledged", { user: alice, detail: "from a notification" }),
+      text("acknowledged", { user: alice, detail: "notification" }),
     ).toBe("Alice acknowledged from a notification");
     expect(text("resolved")).toBe("Page resolved");
     expect(text("expired")).toContain("expired");
     expect(text("responder_assigned", { user: alice })).toBe(
       "Alice became the responder",
+    );
+  });
+
+  it("words answers given on a phone call and what they caused, never the raw values", () => {
+    const text = (type: PageTimelineEvent["type"], patch = {}) =>
+      describeEvent({ event: ev("x", 0, { type, ...patch }) });
+    expect(text("declined", { user: alice, channel: "Phone call" })).toBe(
+      "Alice declined on a phone call",
+    );
+    expect(text("escalate_requested", { user: alice })).toBe(
+      "Alice asked to escalate on a phone call",
+    );
+    expect(
+      text("escalated", { level: 1, cycle: 0, detail: "requested", user: alice }),
+    ).toBe("Escalated to level 2: Alice asked on a phone call");
+    expect(text("expired", { detail: "requested", user: alice })).toBe(
+      "Alice asked to escalate at the last level: the page expired",
+    );
+    expect(text("expired")).toBe(
+      "Nobody answered after the last level: the page expired",
     );
   });
 });

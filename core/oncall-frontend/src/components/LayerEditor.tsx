@@ -68,7 +68,7 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
   onRemove,
 }) => {
   const prefix = `layer-${layer.key}`;
-  const nameOf = (userId: string): string => names.get(userId) ?? userId;
+  const nameOf = (userId: string): string => names.get(userId) ?? "Unknown person";
   const movePerson = (from: number, to: number) => {
     const next = [...layer.participants];
     const [moved] = next.splice(from, 1);

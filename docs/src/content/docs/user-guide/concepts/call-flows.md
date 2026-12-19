@@ -3,7 +3,7 @@ title: Call flows and the call builder
 description: Change what a phone call says and what each key press does, for everyone or for your team, with the call builder.
 ---
 
-When Checkstack calls you about a problem, a **call flow** decides what you hear and what each key does. The default flow says "Checkstack alert: *problem* on *system*. Press 1 to acknowledge, press 2 to decline, press 9 to repeat." The **call builder** lets people with permission change that script, and teams can have their own.
+When Checkstack calls you about a problem, a **call flow** decides what you hear and what each key does. The default flow says "Checkstack alert: *problem* on *system*. Press 1 to acknowledge, press 2 to escalate to the next person, press 9 to repeat." The **call builder** lets people with permission change that script, and teams can have their own.
 
 Voice calls are one notification channel. You receive them like any other channel (chat, email), after you save your number under **Settings > Personal > Notifications**. Pressing the acknowledge key acknowledges in Checkstack exactly like the **Acknowledge** button in chat.
 
@@ -44,12 +44,26 @@ A flow is a **graph**: boxes called **nodes** (a text to say, a question, a deci
 | Ask for a key | Speaks a prompt and waits for one key press (0-9, `*`, `#`). You choose which keys it offers. | One per key, No answer, Other key |
 | Listen | Speaks a prompt and listens for a spoken answer. Keys keep working as a fallback. | One per spoken answer, one per key, No answer, Not understood |
 | Pause | Waits 1 to 10 seconds. | Then |
-| Acknowledge, Decline | Records the decision. It can say a short confirmation ("Acknowledged. Thank you.") first. | Done |
+| Acknowledge, Escalate, Decline | The **outcome cards**. Each records the caller's decision, can say a short confirmation ("Acknowledged. Thank you.") and then **ends the call**. They have no outputs; see [What the outcome cards do](#what-the-outcome-cards-do). | None: the call ends |
 | Hang up | Optionally says goodbye, then ends the call. | None: the call ends |
 
 Plugins can add node types of their own (for example a lookup or a menu). They show up in the **Add** bar next to the ones above, have outputs you connect the same way, and are edited with a form made for them. If the plugin that provides a node type is removed, flows that use it keep the node and the builder marks it ("not installed") until you delete it or install the plugin again. Such a flow cannot be saved, and a call that would use it speaks the built-in default instead.
 
-An output can lead to any node, including the question it came from. Instead of a node an output can **hang up here**: the call ends there (as a timeout for "No answer").
+An output can lead to any node, including the question it came from. A call only ends at a **Hang up** node: to end the call from an output, connect it to a Hang up node. Several outputs can share one Hang up node, so a flow usually has a single one at the end.
+
+### What the outcome cards do
+
+What a decision does is the meaning of its card, not a setting, so a flow shows it by which card an output leads to:
+
+- **Acknowledge** takes the page. The escalation stops and you become the responder.
+- **Escalate** sends the page on to the next escalation level right away, without waiting for the level's timer. Anyone else still being reached at the current level can still acknowledge. At the last level the policy's usual end applies: the chain starts again if the policy repeats, otherwise the page expires and the team that owns the system is told.
+- **Decline** only records that you declined. Nothing else happens: the level's timer decides when the page moves on, as if nobody had answered.
+- **Hang up** ends the call without a decision (the call counts as unanswered).
+
+If two people press Escalate at the same moment, the page moves on once. A press that arrives after somebody acknowledged, or after the page already moved past that level, changes nothing. The page timeline shows "declined on a phone call", "asked to escalate on a phone call" and "Escalated to level 2: *name* asked on a phone call".
+
+> [!NOTE]
+> The default flow now offers Acknowledge on 1 and Escalate on 2. Flows saved earlier are not replaced. If an outcome card of an older flow led on to a confirmation and a Hang up, that text moved into the card and the extra cards were removed. An outcome card that led on to a question or to an assistant-written text now ends the call after its own confirmation.
 
 ### Loops and retry limits
 
@@ -60,10 +74,10 @@ Pointing "No answer" or "Other key" back at the question asks it again. Every qu
 On a **tablet or desktop** the flow is a canvas with a panel beside it for the selected node. There are three ways to connect an output, and all of them make the same edit:
 
 - **Drag** from the dot on the right of an output to the node it should go to.
-- **Select, then choose**: click an output (or focus it and press Enter), then click the target node or its **Connect here** button. A bar on the canvas also offers **Hang up here** and **Cancel**. Escape cancels.
-- **The panel**: under **Where each output goes**, pick a node, **Hang up here**, **Not connected** or **New node...** for every output.
+- **Select, then choose**: click an output (or focus it and press Enter), then click the target node or its **Connect here** button. A bar on the canvas also offers **Add hang up node** (a new Hang up node, connected to the selected output) and **Cancel**. Escape cancels.
+- **The panel**: under **Where each output goes**, pick a node, **Add hang up node here**, **Not connected** or **New node...** for every output.
 
-Use **Auto layout** to tidy the canvas, **Fit view** to see everything, and the **Add** buttons to add a node. If an output is selected when you add a node, the new node is connected to it. Delete a node from its panel (or with the Delete key); its connections go with it. The small map in the corner is left out on devices that save power.
+Connections run at right angles around the nodes and never share a lane; one that goes back to an earlier node (a repeat or an "ask again") is dashed and loops around the outside. Hover or click a connection to follow it. The single input of a node is the square at the top left, apart from the outputs. Use **Tidy up** to arrange the nodes left to right (**Undo tidy up** brings the old layout back), **Fit view** to see everything, and the **Add** buttons to add a node. If an output is selected when you add a node, the new node is connected to it. Delete a node from its panel (or with the Delete key); its connections go with it. The small map in the corner is left out on devices that save power.
 
 On a **phone** (narrower than 768 pixels) there is nothing to drag. The flow is an **outline**: a card per node in the order of the call, each output a row such as "Press 1" with a picker for where it goes (including **New node...**). **Edit** opens the node's settings in a sheet that rises from the bottom. **Overview** shows the whole flow as a read-only picture you can pinch to zoom.
 
@@ -112,7 +126,7 @@ Spoken answers need speech recognition, which an administrator enables once. Unt
 
 The builder validates as you type. A problem is shown on the node, on the exact output, and in the list under the canvas (select one to jump to its node). Save stays blocked until the list is empty:
 
-- **Not connected**: every output must lead to a node or hang up on purpose.
+- **Not connected**: every output must lead to a node. To end the call, connect the output to a Hang up node.
 - **Never reached**: every node must be reachable from the first node.
 - **Loop without a limit**: a loop must pass through a question or a listen node.
 - A caller must be able to acknowledge: an Acknowledge node must be reachable.

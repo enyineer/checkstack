@@ -54,7 +54,7 @@ export const SETUP_LABEL: Record<
   SpeechLibraryEntryStatus["meta"]["setup"],
   string
 > = {
-  install: "Installed on your servers",
+  install: "Runs on your servers",
   "self-hosted": "Your own server",
   cloud: "Cloud",
   "provider-native": "Call provider",
@@ -1003,7 +1003,7 @@ function DefaultPicker({
               <span className="font-medium">{code}</span>
               <span className="min-w-0 break-words">
                 {library.entries.find((entry) => entry.meta.id === entryId)
-                  ?.meta.name ?? entryId}
+                  ?.meta.name ?? "Unknown speech provider"}
               </span>
               <Button
                 variant="ghost"
@@ -1253,7 +1253,7 @@ export function SpeechLibrarySection(): React.ReactElement {
         onUninstall: async ({ entryId }) => {
           const name =
             status.data.entries.find((entry) => entry.meta.id === entryId)?.meta
-              .name ?? entryId;
+              .name ?? "Unknown speech provider";
           const ok = await confirm({
             title: "Remove speech provider",
             description: `Remove ${name}? Every server deletes its local copy. Calls that use it fall back to another engine.`,

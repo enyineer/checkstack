@@ -240,7 +240,7 @@ export function SourceEditPage() {
         <EmptyState
           icon={<Cable className="h-8 w-8" />}
           title="This source's type is not installed"
-          description={`The plugin that provides "${source.sourceTypeId}" is not installed, so this source cannot be edited. Reinstall it, or delete the source from the Sources list.`}
+          description={`The plugin that provides this source type is not installed, so this source cannot be edited. Reinstall it, or delete the source from the Sources list.`}
         />
       </PageLayout>
     );

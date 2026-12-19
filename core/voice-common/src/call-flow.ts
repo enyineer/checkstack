@@ -96,17 +96,16 @@ export type NodePosition = z.infer<typeof NodePositionSchema>;
 export const FlowNodeTypeIdSchema = qualifiedIdSchema;
 
 /**
- * The fields every node has, whatever its type. `endPorts` lists output ports
- * the author deliberately left unconnected: the call ends there (as a timeout
- * for `no-answer`, otherwise a hang up) instead of being reported as a missing
- * connection. `configVersion` is the version of the node type's config schema
- * the node was saved at (absent: 1); the node type migrates older ones.
+ * The fields every node has, whatever its type. A call only ends at a Hang up
+ * node (or at an output left unconnected in a flow that skipped validation,
+ * which hangs up as a safety net). `configVersion` is the version of the node
+ * type's config schema the node was saved at (absent: 1); the node type
+ * migrates older ones.
  */
 const nodeEnvelope = {
   id: NodeIdSchema,
   type: FlowNodeTypeIdSchema,
   position: NodePositionSchema.optional(),
-  endPorts: z.array(PortSchema).max(40).optional(),
   configVersion: z.number().int().min(1).max(1000).optional(),
 };
 
@@ -194,15 +193,14 @@ export type ComposeRequest = z.infer<typeof ComposeRequestSchema>;
 
 /**
  * A compiled node: the node type's compiled fields beside the envelope below.
- * `routes` says where each output port leads, `endPorts` which ones end the
- * call. The compiled fields themselves are the node type's own (and are read
+ * `routes` says where each output port leads (an unconnected port ends the
+ * call). The compiled fields themselves are the node type's own (and are read
  * back by its `enter`/`onEvent`).
  */
 export const CompiledFlowNodeSchema = z.looseObject({
   id: NodeIdSchema,
   type: FlowNodeTypeIdSchema,
   routes: z.record(PortSchema, NodeIdSchema).default({}),
-  endPorts: z.array(PortSchema).default([]),
   compose: ComposeRequestSchema.optional(),
 });
 export type CompiledFlowNode = z.infer<typeof CompiledFlowNodeSchema>;

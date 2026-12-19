@@ -8,6 +8,7 @@ The Porcelain redesign comes with a set of automated guards so the UI stays flat
 | Guard | Command | CI job |
 |---|---|---|
 | Porcelain visual rules | `bun run lint` (rule `checkstack/porcelain-visual-rules`) | Lint |
+| No raw ids in the UI | `bun run lint` (rule `checkstack/no-raw-id-display`) and the E2E id-leak guard | Lint, E2E |
 | Story coverage | `bun run check:story-coverage` | Repository checks |
 | Storybook render and accessibility | `bun run storybook:test` in `core/ui` | Storybook |
 | Docs UI locations | `bun run check:docs-ui-paths` | Repository checks |
@@ -214,6 +215,49 @@ and the test personas use. It fails when the evaluator throws for a
 procedure, admits a guest to a signed-in-only procedure, refuses an admin, or
 plans a team-fact request for a guest (who holds no team grants). Fix the procedure's contract metadata
 (`userType`, `access`, `instanceAccess`) or the evaluator, never the persona.
+
+## No raw ids in the UI
+
+A record's id (a UUID) is never what a user should read. Two guards keep ids out of the UI where a name or title belongs.
+
+**Static: `checkstack/no-raw-id-display`.** The rule checks `.tsx` files in every `*-frontend` package and in `@checkstack/ui`. It flags an id-shaped expression (`x.id`, `teamId`, `x.someId`, `ids.join(", ")`, a template literal containing one) in a display position: a JSX text child, a text prop (`label`, `title`, `placeholder`, `description`, `tooltip`, `aria-label`, ...) or a `label`/`title`/`description` property of an object literal. It also flags any fallback that ends in an id, wherever it is written:
+
+```tsx
+const label = person.name ?? person.id;        // flagged
+const label = names.get(userId) ?? userId;     // flagged
+<span>{team.id}</span>                         // flagged
+<Badge label={`Team ${teamId}`} />             // flagged
+<Row key={team.id} value={team.id} />          // fine: key and value are not text
+```
+
+`key`, `value`, `id`, `htmlFor`, `href`/`to`, `data-*`, query keys, function arguments and comparisons are never flagged.
+
+**Runtime: the E2E id-leak guard.** Every Playwright test that imports `test` from `@checkstack/test-utils-frontend/playwright` runs an automatic check after the test body. It scans the visible text of each open page, plus `title`, `aria-label` and `placeholder` attributes, for UUIDs and fails the test with the id and the element path. Opt a spec out with `test.use({ idLeakGuard: false })` only when the page under test must show raw ids.
+
+### Showing a missing record
+
+Resolve the name, batched once per list (never one query per row). While names load, show a neutral placeholder. When the record is gone, say so in words, and never fall back to the id:
+
+```tsx
+// `names` is a Map<string, string> built from ONE batched query for the list.
+const label = namesLoading
+  ? "Loading..."
+  : (names.get(target.userId) ?? "Unknown person");
+```
+
+Use the existing wording: "Unknown system", "Unknown person", "Deleted system" for a record that was removed.
+
+### Showing an identifier on purpose
+
+Some identifiers are the content: a request or trace id to quote in a bug report, an OAuth client id, a plugin id in developer tooling. Render them with `IdText` (or `CopyableValue` when the user will copy the value) from `@checkstack/ui`:
+
+```tsx
+import { IdText } from "@checkstack/ui";
+
+<p>Quote this request id when you contact support: <IdText value={requestId} /></p>
+```
+
+The id goes in a `value` prop, which the lint rule does not read, and the element carries `data-id-display`, which the E2E guard exempts. If neither component fits, disable the rule with a reason: `// eslint-disable-next-line checkstack/no-raw-id-display -- <why this id is shown>`.
 
 ## Related pages
 

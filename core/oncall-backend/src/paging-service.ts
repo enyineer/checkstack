@@ -2,9 +2,11 @@ import type { Hook } from "@checkstack/common";
 import { resolveRoute } from "@checkstack/common";
 import {
   ACKNOWLEDGE_PAGE_ACTION_ID,
+  ESCALATION_REASON_REQUESTED,
   isBefore,
   oncallRoutes,
   pageAcknowledgedHook,
+  pageDeclinedHook,
   pageEscalatedHook,
   pageExpiredHook,
   pageNotificationKey,
@@ -150,6 +152,25 @@ export type OpenPageResult =
   | { kind: "unknown"; reason: string }
   | { kind: "no-policy" };
 
+/** Why a page moves on: the level's timer ran out, or somebody asked for it in a phone call. */
+export type EscalationReason = "timeout" | "requested";
+
+/** What a finished phone call of a page notification reports. */
+export interface FinishedCall {
+  /** The platform notification the call belongs to. */
+  notificationId: string;
+  /** How the call ended: `acknowledge`, `decline`, or anything else (no answer, hung up). */
+  outcome: string | null;
+  at?: Date;
+}
+
+export type CallFinishedResult =
+  | "ignored"
+  | "recorded"
+  | "stale"
+  | "escalated"
+  | "expired";
+
 export type PageAnswer = "done" | "already" | "closed" | "not-found";
 
 const SYSTEM_SUBJECT_KIND = "catalog.system";
@@ -273,10 +294,16 @@ export class PagingService {
     pageId,
     level,
     cycle,
+    reason = "timeout",
+    requestedBy = null,
   }: {
     pageId: string;
     level: number;
     cycle: number;
+    /** Why the page is moving on to this position (an escalation only). */
+    reason?: EscalationReason;
+    /** Who asked for it, when `reason` is `requested`. */
+    requestedBy?: string | null;
   }): Promise<"sent" | "expired" | "noop"> {
     const { store } = this.deps;
     const page = await store.getPage({ id: pageId });
@@ -297,7 +324,7 @@ export class PagingService {
     const plan = planFrom({ chain: resolved.chain, from: { level, cycle } });
     await this.recordSkipped({ page, plan });
     if (plan.kind === "expire") {
-      await this.expirePage({ page });
+      await this.expirePage({ page, reason, requestedBy });
       return "expired";
     }
     const isEscalation = plan.level > 0 || plan.cycle > 0;
@@ -352,10 +379,13 @@ export class PagingService {
           type: "escalated",
           level: plan.level,
           cycle: plan.cycle,
+          userId: reason === "requested" ? requestedBy : null,
           detail:
-            plan.cycle > 0 && plan.level === 0
-              ? `Nobody answered; the chain starts again (pass ${plan.cycle + 1})`
-              : `Nobody answered; escalated to level ${plan.level + 1}`,
+            reason === "requested"
+              ? ESCALATION_REASON_REQUESTED
+              : plan.cycle > 0 && plan.level === 0
+                ? `Nobody answered; the chain starts again (pass ${plan.cycle + 1})`
+                : `Nobody answered; escalated to level ${plan.level + 1}`,
         });
       }
       for (const entry of notified) {
@@ -364,6 +394,7 @@ export class PagingService {
           level: plan.level,
           cycle: plan.cycle,
           userId: entry.userId,
+          notificationId: entry.notificationId,
         });
         for (const delivery of entry.deliveries) {
           events.push({
@@ -395,6 +426,7 @@ export class PagingService {
         level: plan.level,
         cycle: plan.cycle,
         userIds: plan.userIds,
+        reason,
       });
     }
     if (!isEscalation && page.problemId && plan.userIds[0]) {
@@ -426,6 +458,27 @@ export class PagingService {
   }): Promise<"escalated" | "expired" | "noop"> {
     const page = await this.deps.store.getPage({ id: pageId });
     if (!page) return "noop";
+    return this.moveOn({ page, level, cycle, reason: "timeout" });
+  }
+
+  /**
+   * Move the page on from `(level, cycle)`: the next level, the next pass, or
+   * expiry. A stale position (the page is already elsewhere) is a no-op. Shared
+   * by the level timer and by an early escalation after declines.
+   */
+  private async moveOn({
+    page,
+    level,
+    cycle,
+    reason,
+    requestedBy = null,
+  }: {
+    page: PageRow;
+    level: number;
+    cycle: number;
+    reason: EscalationReason;
+    requestedBy?: string | null;
+  }): Promise<"escalated" | "expired" | "noop"> {
     const resolved = await this.deps.resolveOnCall({
       systemId: page.systemId,
       at: this.now(),
@@ -442,16 +495,18 @@ export class PagingService {
     if (result.kind !== "escalate") return "noop";
     if (result.plan.kind === "expire") {
       await this.recordSkipped({ page, plan: result.plan });
-      await this.expirePage({ page });
+      await this.expirePage({ page, reason, requestedBy });
       return "expired";
     }
     // Plan from the position right after the page's own: the notify step
     // skips (and records) levels that reach nobody, and a timer that fires
     // again finds the page already moved (a stale timer is a no-op).
     await this.runNotifyStep({
-      pageId,
+      pageId: page.id,
       level: page.currentLevel + 1,
       cycle: page.cycle,
+      reason,
+      requestedBy,
     });
     return "escalated";
   }
@@ -671,6 +726,93 @@ export class PagingService {
     return acknowledged;
   }
 
+  /**
+   * A phone call of a page notification ended with the answer the callee gave
+   * (the outcome card the call reached):
+   * - `decline` is only recorded on the timeline: the level's timer decides;
+   * - `escalate` is recorded and moves the page to its next level at once (the
+   *   policy's usual end applies at the last level: the chain repeats, or the
+   *   page expires). People still being reached at the current level may still
+   *   acknowledge: the page stays open and acknowledging works for anyone paged;
+   * - anything else (acknowledge is handled by the acknowledge handle, no
+   *   answer and hang up change nothing) is ignored.
+   *
+   * Cluster safe: any pod may handle it. The record is unique per notification
+   * (a redelivery adds nothing) and the move is claimed with one conditional
+   * UPDATE on the position the page was at, so simultaneous presses escalate
+   * the page exactly once; an answer for a page somebody already acknowledged,
+   * or that closed, does nothing.
+   */
+  async handleCallFinished({
+    call,
+  }: {
+    call: FinishedCall;
+  }): Promise<CallFinishedResult> {
+    if (call.outcome !== "decline" && call.outcome !== "escalate") {
+      return "ignored";
+    }
+    const { store } = this.deps;
+    const reached = await store.findNotified({
+      notificationId: call.notificationId,
+    });
+    if (!reached) return "ignored";
+    const page = await store.getPage({ id: reached.pageId });
+    if (!page || page.status !== "open") return "ignored";
+
+    const declined = call.outcome === "decline";
+    const recorded = await store.recordCallEvent({
+      pageId: page.id,
+      event: {
+        type: declined ? "declined" : "escalate_requested",
+        level: reached.level,
+        cycle: reached.cycle,
+        userId: reached.userId,
+        channel: "Phone call",
+        notificationId: call.notificationId,
+        at: call.at ?? this.now(),
+      },
+    });
+    if (declined) {
+      if (recorded) {
+        const names = await this.deps.userNames({ ids: [reached.userId] });
+        await this.deps.emit(pageDeclinedHook, {
+          pageId: page.id,
+          systemId: page.systemId,
+          problemId: page.problemId,
+          title: page.title,
+          userId: reached.userId,
+          userName: names.get(reached.userId) ?? null,
+          level: reached.level,
+          cycle: reached.cycle,
+        });
+      }
+      return "recorded";
+    }
+    // A press of an earlier level cannot move a page that is already further on.
+    if (page.currentLevel !== reached.level || page.cycle !== reached.cycle) {
+      return "stale";
+    }
+    const claimed = await store.claimEarlyEscalation({
+      id: page.id,
+      level: reached.level,
+      cycle: reached.cycle,
+      now: this.now(),
+    });
+    if (!claimed) return "stale";
+    const moved = await this.moveOn({
+      page: claimed,
+      level: reached.level,
+      cycle: reached.cycle,
+      reason: "requested",
+      requestedBy: reached.userId,
+    });
+    return moved === "escalated"
+      ? "escalated"
+      : moved === "expired"
+        ? "expired"
+        : "stale";
+  }
+
   // ===========================================================================
   // Internals
   // ===========================================================================
@@ -736,7 +878,15 @@ export class PagingService {
     });
   }
 
-  private async expirePage({ page }: { page: PageRow }): Promise<void> {
+  private async expirePage({
+    page,
+    reason = "timeout",
+    requestedBy = null,
+  }: {
+    page: PageRow;
+    reason?: EscalationReason;
+    requestedBy?: string | null;
+  }): Promise<void> {
     const at = this.now();
     const expired = await this.deps.store.expire({ id: page.id, at });
     if (!expired) return;
@@ -747,7 +897,11 @@ export class PagingService {
           type: "expired",
           level: page.currentLevel,
           cycle: page.cycle,
-          detail: "Nobody acknowledged after the last level",
+          userId: reason === "requested" ? requestedBy : null,
+          detail:
+            reason === "requested"
+              ? ESCALATION_REASON_REQUESTED
+              : "Nobody acknowledged after the last level",
           at,
         },
       ],
@@ -867,7 +1021,7 @@ export class PagingService {
   }
 }
 
-function pageBody({
+export function pageBody({
   page,
   systemName,
 }: {
@@ -876,7 +1030,7 @@ function pageBody({
 }): string {
   const lines = [
     `System: ${systemName ?? page.systemId}`,
-    "Nobody has acknowledged this yet. Acknowledge it to stop the escalation.",
+    "Acknowledge it to stop the escalation.",
   ];
   return lines.join("\n\n");
 }

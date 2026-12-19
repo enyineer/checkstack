@@ -324,7 +324,7 @@ export const DeliveryAttemptsSection = () => {
                     <div className="flex items-start justify-between gap-2">
                       <span
                         className="text-sm font-medium break-all"
-                        title={attempt.strategyQualifiedId}
+                        title={channelName(attempt.strategyQualifiedId)}
                       >
                         {channelName(attempt.strategyQualifiedId)}
                       </span>

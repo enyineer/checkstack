@@ -482,7 +482,7 @@ const checkstackTeamMembershipSchema: z.ZodObject<{ userId: z.ZodString; source:
 
 ### checkstackTeamSchema
 ```ts
-const checkstackTeamSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; managedByBackstage: z.ZodBoolean; members: z.ZodArray<z.ZodObject<{ userId: z.ZodString; source: z.ZodEnum<{ backstage: "backstage"; manual: "manual"; }>; }, z.core.$strip>>; }, z.core.$strip>
+const checkstackTeamSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; managedByBackstage: z.ZodBoolean; groupRef: z.ZodOptional<z.ZodString>; members: z.ZodArray<z.ZodObject<{ userId: z.ZodString; source: z.ZodEnum<{ backstage: "backstage"; manual: "manual"; }>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### defaultBackstageKeyForMethod

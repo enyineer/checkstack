@@ -262,7 +262,7 @@ function CollectorGroup({
     <div className="space-y-3">
       <div
         className="flex flex-wrap items-baseline gap-2 border-b border-border/60 pb-2"
-        title={`${group.collectorId} · ${group.instanceKey}`}
+        title={group.displayName}
       >
         <h3 className="text-sm font-medium capitalize">{group.displayName}</h3>
         {group.instanceLabel && (

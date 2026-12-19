@@ -8,7 +8,7 @@ import {
   QueryErrorState,
   Skeleton,
   StatusBadge,
-  formatDateTime,
+  DateTimeText,
   type DataTableColumn,
 } from "@checkstack/ui";
 import { CatalogApi } from "@checkstack/catalog-common";
@@ -220,7 +220,7 @@ export function TracesSignalsTab({
             {row.rootServiceName ?? "unknown service"}
           </span>{" "}
           <span className="text-muted-foreground">
-            {row.rootSpanName ?? row.traceId}
+            {row.rootSpanName ?? "unnamed span"}
           </span>
         </button>
       ),
@@ -257,7 +257,7 @@ export function TracesSignalsTab({
       desktopOnly: true,
       cell: (row) => (
         <span className="text-sm text-muted-foreground">
-          {streamNames.get(row.streamId) ?? row.streamId}
+          {streamNames.get(row.streamId) ?? "Unknown stream"}
         </span>
       ),
     },
@@ -265,9 +265,10 @@ export function TracesSignalsTab({
       id: "start",
       header: "Started",
       cell: (row) => (
-        <span className="text-sm text-muted-foreground">
-          {formatDateTime(row.startTs)}
-        </span>
+        <DateTimeText
+          value={row.startTs}
+          className="text-sm text-muted-foreground"
+        />
       ),
     },
   ];

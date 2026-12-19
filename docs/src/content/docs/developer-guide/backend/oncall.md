@@ -189,7 +189,17 @@ Pages go through the platform's `notifyUsers` with `urgency: "page"` (see [Page 
 
 ### Automations
 
-Hook-backed triggers `on_call_changed`, `page_opened`, `page_acknowledged`, `page_escalated`, `page_expired` and the actions `page_system` and `assign_problem` are registered through the automation extension points.
+Hook-backed triggers `on_call_changed`, `page_opened`, `page_acknowledged`, `page_declined`, `page_escalated`, `page_expired` and the actions `page_system` and `assign_problem` are registered through the automation extension points.
+
+### Answers given in a phone call
+
+A call is a notification delivery, so `voice-backend` knows nothing about pages. It reports a finished call on `voice.call.finished` with the notification id and the outcome of the end card the call reached (`acknowledge`, `escalate`, `decline`, `timeout`, `hangup`). Oncall subscribes (work-queue, once per cluster) and calls `PagingService.handleCallFinished`:
+
+1. The `notified` page event carries the platform `notification_id`, which maps the call to the page, level, pass and person. Anything else is ignored, as is a call of a page that is no longer `open` (an answer after an acknowledgement does nothing). Only `decline` and `escalate` are handled here; `acknowledge` goes through the acknowledge handle.
+2. A `declined` or `escalate_requested` event is recorded. The unique index on `(notification_id, type)` makes a redelivered outcome a no-op, and `oncall.page.declined` fires only for the first. `decline` stops here: the level's timer decides.
+3. `escalate` claims the page with `claimEarlyEscalation`: ONE conditional UPDATE that brings the timer to now for the exact `(level, cycle)` the caller saw and `next_escalation_at > now`. Of any number of racing presses (on any pods) and the timer itself exactly one gets the row; it then runs the same `moveOn` a timeout runs, so the last level repeats the chain or expires exactly like a timeout, and people still reached at the earlier level can still acknowledge (acknowledging needs no position). If the winner dies after the claim, the timer is overdue and the sweep escalates. The move is recorded as `escalated` (or `expired`) with the detail `requested` and the person who asked, and `oncall.page.escalated` carries `reason: "requested"` (`"timeout"` otherwise).
+
+`paging-service.test.ts` pins Escalate (earlier level still able to acknowledge, last level with and without a repeat, simultaneous presses, a stale press, a redelivery), Decline (recorded only) and answers after an acknowledgement; `paging.it.test.ts` pins the claim on real Postgres.
 
 ### Alert hand-off
 

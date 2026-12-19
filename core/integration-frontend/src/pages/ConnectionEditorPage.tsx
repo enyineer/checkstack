@@ -135,7 +135,7 @@ export const ConnectionEditorPage: React.FC = () => {
           description={
             provider
               ? "This provider does not support site-wide connections."
-              : `No provider found with ID: ${providerId}`
+              : "No such provider is installed."
           }
         />
       </PageLayout>

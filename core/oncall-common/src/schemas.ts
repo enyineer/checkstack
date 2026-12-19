@@ -356,6 +356,15 @@ export const EscalationPolicySchema = z.object({
 });
 export type EscalationPolicy = z.infer<typeof EscalationPolicySchema>;
 
+/** One policy plus the display names of the people its levels reach. */
+export const EscalationPolicyDetailSchema = EscalationPolicySchema.extend({
+  /** Every `person` target, resolved on the server; name is null for a deleted user. */
+  people: z.array(OnCallUserSchema).max(1000),
+});
+export type EscalationPolicyDetail = z.infer<
+  typeof EscalationPolicyDetailSchema
+>;
+
 export const CreateEscalationPolicyInputSchema = z.object({
   name: z.string().trim().min(1).max(100),
   description: z.string().trim().max(1000).optional(),

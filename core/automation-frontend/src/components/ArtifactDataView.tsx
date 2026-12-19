@@ -32,7 +32,7 @@ const EntityIds: React.FC<{ kind: EntityRefKind; ids: string[] }> = ({
                 {link.label}
               </Link>
             ) : (
-              <span className="font-mono">{id}</span>
+              <span className="text-muted-foreground">Unknown {kind}</span>
             )}
           </React.Fragment>
         );

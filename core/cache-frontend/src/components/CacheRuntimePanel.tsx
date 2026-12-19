@@ -11,6 +11,7 @@ import {
   SegmentedControl,
   formatBytes,
   formatNumber,
+  IdText,
 } from "@checkstack/ui";
 import {
   Activity,
@@ -80,7 +81,7 @@ export const CacheRuntimePanel = () => {
             {data?.pluginId ? (
               <>
                 Active provider:{" "}
-                <code className="text-xs">{data.pluginId}</code>. Refreshes
+                <IdText value={data.pluginId} />. Refreshes
                 every {REFRESH_INTERVAL_MS / 1000}s. Backends that can&apos;t
                 report a metric cheaply show &quot;—&quot;.
               </>

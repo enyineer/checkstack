@@ -34,6 +34,14 @@ export async function onboardSession(): Promise<{
     password: ADMIN.password,
   });
 
+  return signInSession();
+}
+
+/** Sign the seeded admin in again (an already onboarded instance). */
+export async function signInSession(): Promise<{
+  client: CheckstackClient;
+  cookie: string;
+}> {
   const cookie = await signInForCookie();
   return {
     client: createCheckstackClient({ baseUrl: REST_URL, headers: { cookie } }),

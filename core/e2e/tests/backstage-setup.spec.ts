@@ -319,14 +319,14 @@ test.describe("backstage setup", () => {
     ).toContainText(PROVIDER_NAME);
 
     // Import preview: the two annotated components are planned by their DISPLAY
-    // name, with the stable folded key as secondary text.
+    // name; the generated folded key is plumbing and is never shown.
     await expect(main.getByText(/2 to (create|update), 0 orphans/)).toBeVisible({
       timeout: NAV,
     });
     await expect(main.getByText("component:default/payments-api")).toBeVisible();
     await expect(main.getByText("component:default/search-indexer")).toBeVisible();
     await expect(main.getByText("Payments API", { exact: true })).toBeVisible();
-    await expect(main.getByText(/backstage-backstage-default-component-payments-api/)).toBeVisible();
+    await expect(main.getByText(/backstage-backstage-default-component-payments-api/)).toHaveCount(0);
     await shot({ page, name: "bs-setup-import" });
 
     await setDarkAndSettle(page);
@@ -430,24 +430,26 @@ test.describe("backstage setup", () => {
     const names = await systemNames();
     expect(names.some((name) => name.startsWith("backstage-backstage-"))).toBe(false);
 
-    // Regression (M2): the AUTOMATIC team sync the post-sync hook runs is
-    // audited with the system actor, exactly like the manual apply, so a
-    // catalog sync never changes membership without an audit trail.
-    await expect
-      .poll(
-        async () => {
-          const audit = await orpc<{ events: Array<{ action: string; actorId: string }> }>({
-            page,
-            plugin: "auth",
-            proc: "getIdentityAuditLog",
-            input: { limit: 50 },
-          });
-          return audit.events.some(
-            (event) => event.action === "team-sync-applied" && event.actorId === "service:backstage",
-          );
-        },
-        { timeout: 60_000 },
-      )
-      .toBe(true);
+    // Regression (M2): a catalog sync never changes teams on its own (no
+    // audit entry appears); the explicit Apply is the only writer and is
+    // audited with the acting admin, so membership never changes without a trail.
+    const hasAudit = async ({ actorId }: { actorId?: string }): Promise<boolean> => {
+      const log = await orpc<{ events: Array<{ action: string; actorId: string }> }>({
+        page,
+        plugin: "auth",
+        proc: "getIdentityAuditLog",
+        input: { limit: 50 },
+      });
+      return log.events.some(
+        (event) =>
+          event.action === "team-sync-applied" &&
+          (actorId === undefined || event.actorId === actorId),
+      );
+    };
+    // The earlier Apply (and this catalog sync) were audited with the admin,
+    // never with the backstage service (the retired automatic sync's actor).
+    expect(await hasAudit({ actorId: "service:backstage" })).toBe(false);
+    await orpc({ page, plugin: "backstage", proc: "applyTeamSync", input: { providerId: created.id } });
+    await expect.poll(() => hasAudit({}), { timeout: 30_000 }).toBe(true);
   });
 });

@@ -39,6 +39,7 @@ import {
   AlertDescription,
   cn,
   QueryBoundary,
+  IdText,
 } from "@checkstack/ui";
 import { formatDistanceToNow } from "date-fns";
 import { RunStatusPill } from "./run-status-pill";
@@ -166,7 +167,7 @@ const RunDetailContent: React.FC = () => {
 
   return (
     <PageLayout
-      title={loaded ? `Run ${loaded.run.id.slice(0, 8)}` : "Run"}
+      title="Run"
       subtitle={
         loaded
           ? describeRunHeadline({
@@ -284,9 +285,7 @@ const RunDetailContent: React.FC = () => {
                           {artifact.artifactType}
                         </Badge>
                         {artifact.actionId && (
-                          <code className="font-mono text-muted-foreground">
-                            {artifact.actionId}
-                          </code>
+                          <IdText value={artifact.actionId} className="text-muted-foreground" />
                         )}
                       </summary>
                       <ResultValue
@@ -379,7 +378,7 @@ const StepRow: React.FC<{
             </span>
             {step.actionId && (
               <Badge variant="secondary" className="text-[10px]">
-                id: {step.actionId}
+                id: <IdText value={step.actionId} />
               </Badge>
             )}
             {step.attempts > 1 && (

@@ -19,7 +19,7 @@ import {
   type JsonSchema,
 } from "@checkstack/ui";
 import { OutputRows } from "./OutputRows";
-import type { DestinationChoice } from "./flow-editor.logic";
+import { nodeLabelOf, type DestinationChoice } from "./flow-editor.logic";
 import { useFlowNodeTypes } from "./node-types";
 
 /**
@@ -84,6 +84,7 @@ export function NodeInspector({
   const Editor = nodeTypes.editors.get(node.type)?.component;
   const ports: FlowPort[] = outputPortsOf({ node, catalog: nodeTypes.catalog });
   const idPrefix = `vc-${node.id}`;
+  const nodeLabel = nodeLabelOf({ graph, id: node.id, nodeTypes });
   const [draftId, setDraftId] = React.useState(node.id);
   React.useEffect(() => setDraftId(node.id), [node.id]);
   const ownIssues = issues.filter((issue) => issue.port === undefined);
@@ -105,7 +106,7 @@ export function NodeInspector({
         <Button
           variant="ghost"
           size="sm"
-          aria-label={`Delete node ${node.id}`}
+          aria-label={`Delete ${nodeLabel}`}
           onClick={onDelete}
         >
           <Trash2 className="mr-1 h-4 w-4" aria-hidden />
@@ -114,7 +115,7 @@ export function NodeInspector({
       </div>
 
       {ownIssues.length > 0 && (
-        <ul className="space-y-1" aria-label={`Problems with ${node.id}`}>
+        <ul className="space-y-1" aria-label={`Problems with ${nodeLabel}`}>
           {ownIssues.map((issue, index) => (
             <li key={index} role="alert" className="text-sm text-destructive">
               {issue.message}

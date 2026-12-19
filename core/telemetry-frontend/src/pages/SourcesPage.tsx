@@ -136,7 +136,7 @@ export function SourcesPage() {
       header: "Type",
       desktopOnly: true,
       sortValue: (s) =>
-        typeIndex.get(s.sourceTypeId)?.displayName ?? s.sourceTypeId,
+        typeIndex.get(s.sourceTypeId)?.displayName ?? "Unknown type",
       cell: (s) => {
         const descriptor = typeIndex.get(s.sourceTypeId);
         return (
@@ -150,7 +150,7 @@ export function SourcesPage() {
               />
             </span>
             <span className="text-sm text-foreground">
-              {descriptor?.displayName ?? s.sourceTypeId}
+              {descriptor?.displayName ?? "Unknown type"}
             </span>
           </div>
         );

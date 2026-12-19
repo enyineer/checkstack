@@ -93,6 +93,7 @@
       "provenanceSchema": "const",
       "provenanceStatusSchema": "const",
       "provenanceStatusToKind": "function",
+      "providerDisplayName": "function",
       "providerTokenChange": "function",
       "providerTypeInfoSchema": "const",
       "readLenient": "function",

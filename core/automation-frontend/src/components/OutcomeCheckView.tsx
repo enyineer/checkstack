@@ -54,7 +54,7 @@ export const OutcomeCheckView: React.FC<{ check: OutcomeCheck }> = ({ check }) =
             <tbody>
               {members.map((member) => (
                 <tr key={member.instanceId} className="border-t border-border">
-                  <td className="py-0.5 pr-2">{member.name ?? member.instanceId}</td>
+                  <td className="py-0.5 pr-2">{member.name ?? "Unknown member"}</td>
                   <td className="py-0.5 pr-2">
                     {member.holds === undefined ? "?" : member.holds ? "yes" : "no"}
                   </td>

@@ -95,7 +95,6 @@ export async function compileCallFlow({
         id: node.id,
         type: node.type,
         routes: routesOf({ graph: flow.graph, nodeId: node.id }),
-        endPorts: node.endPorts ?? [],
       };
       const fail = (message: string): CompiledFlowNode => {
         if (onInvalid === "throw")

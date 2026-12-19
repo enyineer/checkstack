@@ -4,7 +4,7 @@ import type {
   ConditionMatch,
   OutcomeCondition,
 } from "@checkstack/automation-common";
-import { DynamicForm, Label, SegmentedControl, Toggle } from "@checkstack/ui";
+import { DynamicForm, Label, SegmentedControl, Toggle, IdText} from "@checkstack/ui";
 import { DwellInput } from "./DwellInput";
 import { isSubjectTarget } from "@checkstack/automation-common";
 import { useAutomationRegistry } from "./registry-context";
@@ -61,7 +61,7 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
     triggerInfo?.outcome?.conditionLabel ??
     catalogued?.label ??
     triggerInfo?.displayName ??
-    value.outcome.id;
+    "Unknown outcome";
   const paramsSchema = catalogued?.paramsSchema ?? triggerInfo?.configSchema;
   const dimensions =
     catalogued?.targetDimensions ?? triggerInfo?.outcome?.targetDimensions ?? TARGET_DIMENSION_ORDER;
@@ -82,7 +82,7 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
       <p className="text-sm font-semibold">{label}</p>
       {!loading && !known && (
         <p className="text-xs text-destructive">
-          Outcome <code className="font-mono">{value.outcome.id}</code> is not
+          Outcome <IdText value={value.outcome.id} /> is not
           registered on this instance.
         </p>
       )}

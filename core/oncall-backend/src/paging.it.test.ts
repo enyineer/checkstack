@@ -423,5 +423,53 @@ describe.skipIf(!isIntegrationEnabled())(
       });
       expect(await service.resolveForIncident({ incidentId: "inc-1" })).toBe(0);
     });
+
+    it("simultaneous escalate presses escalate the page exactly once", async () => {
+      state.levels = [
+        { timeoutMinutes: 60, userIds: ["alice", "dave"], callFlowId: null },
+        { timeoutMinutes: 60, userIds: ["bob"], callFlowId: null },
+      ];
+      const result = await open();
+      if (result.kind !== "opened") throw new Error("expected opened");
+      const events = await store.listEvents({ pageId: result.pageId });
+      const notificationOf = (userId: string) =>
+        events.find((e) => e.type === "notified" && e.userId === userId)!
+          .notificationId!;
+
+      const calls = ["alice", "dave", "alice", "dave"].map((userId) =>
+        service.handleCallFinished({
+          call: {
+            notificationId: notificationOf(userId),
+            outcome: "escalate",
+          },
+        }),
+      );
+      const outcomes = await Promise.all(calls);
+      expect(outcomes.filter((o) => o === "escalated")).toHaveLength(1);
+      expect(sent.map((x) => x.userIds)).toEqual([["alice", "dave"], ["bob"]]);
+      expect(await store.getPage({ id: result.pageId })).toMatchObject({
+        status: "open",
+        currentLevel: 1,
+      });
+      const after = await store.listEvents({ pageId: result.pageId });
+      expect(after.filter((e) => e.type === "escalate_requested")).toHaveLength(2);
+      expect(after.filter((e) => e.type === "escalated")).toHaveLength(1);
+    });
+
+    it("claimEarlyEscalation is won once and not on a position the page left", async () => {
+      state.levels = [
+        { timeoutMinutes: 60, userIds: ["alice"], callFlowId: null },
+        { timeoutMinutes: 60, userIds: ["bob"], callFlowId: null },
+      ];
+      const result = await open();
+      if (result.kind !== "opened") throw new Error("expected opened");
+      const now = new Date();
+      const claims = await Promise.all([
+        store.claimEarlyEscalation({ id: result.pageId, level: 0, cycle: 0, now }),
+        store.claimEarlyEscalation({ id: result.pageId, level: 0, cycle: 0, now }),
+        store.claimEarlyEscalation({ id: result.pageId, level: 1, cycle: 0, now }),
+      ]);
+      expect(claims.filter(Boolean)).toHaveLength(1);
+    });
   },
 );

@@ -7,10 +7,16 @@ import {
   type Node,
 } from "@xyflow/react";
 import { AlertTriangle, Flag } from "lucide-react";
-import { nodeTitle, outputPortsOf } from "@checkstack/voice-common";
-import { DynamicIcon, cn, usePerformance } from "@checkstack/ui";
+import {
+  NODE_CARD_WIDTH,
+  NODE_INPUT_OFFSET,
+  nodeTitle,
+  outputPortsOf,
+} from "@checkstack/voice-common";
+import { DynamicIcon, IdText, cn, usePerformance } from "@checkstack/ui";
+import { useFocusedEdge } from "./EdgeFocusContext";
 import { useFlowEditor } from "./FlowEditorContext";
-import { destinationLabelOf } from "./flow-editor.logic";
+import { destinationLabelOf, nodeLabelOf } from "./flow-editor.logic";
 import { nodeIconName, nodeSummary, useFlowNodeTypes } from "./node-types";
 
 export type FlowCanvasNodeType = Node<{ nodeId: string }, "flow">;
@@ -30,6 +36,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
   const nodeTypes = useFlowNodeTypes();
   const { isLowPower } = usePerformance();
   const updateNodeInternals = useUpdateNodeInternals();
+  const focused = useFocusedEdge();
   const node = graph.nodes.find((candidate) => candidate.id === data.nodeId);
   const ports = node ? outputPortsOf({ node, catalog: nodeTypes.catalog }) : [];
   const portsKey = ports.map((port) => port.port).join("|");
@@ -40,30 +47,40 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
   if (!node) return null;
 
   const title = nodeTitle({ node, catalog: nodeTypes.catalog });
+  const label = nodeLabelOf({ graph, id: node.id, nodeTypes });
   const nodeIssues = issues.get(node.id) ?? [];
   const isEntry = graph.entryNodeId === node.id;
   const connecting = pending !== undefined && !readOnly;
+  const inputFocused = focused?.targetId === node.id;
 
   return (
     <div
       id={`vc-node-${node.id}`}
       role="group"
-      aria-label={`${title} node ${node.id}${nodeIssues.length > 0 ? `, ${nodeIssues.length} problem${nodeIssues.length === 1 ? "" : "s"}` : ""}`}
+      aria-label={`${label}${nodeIssues.length > 0 ? `, ${nodeIssues.length} problem${nodeIssues.length === 1 ? "" : "s"}` : ""}`}
       data-testid={`flow-node-${node.id}`}
+      style={{ width: NODE_CARD_WIDTH }}
       className={cn(
         // Opaque card: the canvas backdrop must never show through the text.
-        "relative w-[260px] rounded-lg border bg-card text-card-foreground",
+        "relative rounded-lg border bg-card text-card-foreground",
         nodeIssues.length > 0 ? "border-destructive" : "border-border",
         !isLowPower && "transition-colors",
         selected && "ring-2 ring-ring ring-offset-2 ring-offset-background",
         connecting && "cursor-pointer hover:border-border-strong",
       )}
     >
+      {/* The one input sits at the header, away from the output rows: every incoming edge lands here. */}
       <Handle
         type="target"
         position={Position.Left}
-        aria-label={`Input of ${node.id}`}
-        className="!h-3 !w-3 !border-2 !border-background !bg-muted-foreground/60"
+        aria-label={`Input of ${label}`}
+        style={{ top: NODE_INPUT_OFFSET }}
+        className={cn(
+          "!h-3.5 !w-3.5 !rounded-[3px] !border-2",
+          inputFocused
+            ? "!border-link !bg-link"
+            : "!border-foreground !bg-card",
+        )}
       />
       <div className="flex items-start gap-2 px-3 py-2">
         <span className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden>
@@ -76,7 +93,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-sm font-medium">{title}</span>
             <span className="font-mono text-xs text-muted-foreground">
-              {node.id}
+              <IdText value={node.id} />
             </span>
             {isEntry && (
               <span className="inline-flex items-center gap-0.5 rounded border border-border bg-surface-inset px-1 text-xs">
@@ -104,7 +121,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
           <button
             type="button"
             className="nodrag nopan w-full rounded border border-border-strong bg-surface-inset px-2 py-1 text-xs font-medium hover:bg-muted"
-            aria-label={`Connect here: send the selected output to ${node.id}`}
+            aria-label={`Connect here: send the selected output to ${label}`}
             onClick={(event) => {
               event.stopPropagation();
               onTapNode({ nodeId: node.id });
@@ -117,7 +134,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
       {ports.length > 0 && (
         <ul
           className="border-t border-border"
-          aria-label={`Outputs of ${node.id}`}
+          aria-label={`Outputs of ${label}`}
         >
           {ports.map((port) => {
             const issue = nodeIssues.find(
@@ -125,16 +142,22 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
             );
             const isPending =
               pending?.nodeId === node.id && pending.port === port.port;
+            const rowFocused =
+              focused?.sourceId === node.id && focused.port === port.port;
             const goesTo = destinationLabelOf({
               graph,
               nodeId: node.id,
               port: port.port,
+              nodeTypes,
             });
-            const label = `${port.label} of ${node.id}: ${goesTo === "Not connected" ? "not connected" : goesTo === "Hang up" ? "hangs up" : `goes to ${goesTo}`}`;
+            const rowLabel = `${port.label} of ${label}: ${goesTo === "Not connected" ? "not connected" : `goes to ${goesTo}`}`;
             return (
               <li
                 key={port.port}
-                className="relative flex items-center border-t border-border first:border-t-0"
+                className={cn(
+                  "relative flex items-center border-t border-border first:border-t-0",
+                  rowFocused && "bg-selection",
+                )}
               >
                 {readOnly ? (
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-1.5 text-xs">
@@ -147,7 +170,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
                   <button
                     type="button"
                     aria-pressed={isPending}
-                    aria-label={`${label}. Select to choose where it goes.`}
+                    aria-label={`${rowLabel}. Select to choose where it goes.`}
                     data-testid={`port-${node.id}-${port.port}`}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -175,10 +198,14 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
                   position={Position.Right}
                   id={port.port}
                   isConnectable={!readOnly}
-                  aria-label={`Drag from ${port.label} of ${node.id} to a node`}
+                  aria-label={`Drag from ${port.label} of ${label} to a node`}
                   className={cn(
                     "!h-3 !w-3 !border-2 !border-background",
-                    issue ? "!bg-destructive" : "!bg-foreground/70",
+                    issue
+                      ? "!bg-destructive"
+                      : rowFocused
+                        ? "!bg-link"
+                        : "!bg-foreground/70",
                     isPending && "!ring-2 !ring-ring",
                   )}
                 />

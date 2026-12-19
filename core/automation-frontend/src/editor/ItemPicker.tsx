@@ -6,6 +6,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  IdText,
 } from "@checkstack/ui";
 
 export interface PickerItem {
@@ -126,9 +127,7 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({
                   >
                     <span className="flex items-center gap-2">
                       <span className="font-medium">{item.label}</span>
-                      <code className="font-mono text-xs text-muted-foreground">
-                        {item.id}
-                      </code>
+                      <IdText value={item.id} className="text-muted-foreground" />
                     </span>
                     {item.description && (
                       <span className="text-xs text-muted-foreground">

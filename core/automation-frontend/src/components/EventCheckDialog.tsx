@@ -20,6 +20,7 @@ import {
   SelectValue,
   Textarea,
   formatDateTime,
+  IdText,
 } from "@checkstack/ui";
 import { ExplanationItems } from "./ExplanationItems";
 import { OutcomeCheckView } from "./OutcomeCheckView";
@@ -228,7 +229,7 @@ const MemberCheckPicker: React.FC<{
               <SelectContent>
                 {triggers.map((t) => (
                   <SelectItem key={t.triggerId} value={t.triggerId}>
-                    {t.triggerId}
+                    <IdText value={t.triggerId} />
                   </SelectItem>
                 ))}
               </SelectContent>

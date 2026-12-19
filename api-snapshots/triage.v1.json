@@ -1023,10 +1023,23 @@
                     "type": "null"
                   }
                 ]
+              },
+              "noData": {
+                "anyOf": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
-              "count"
+              "count",
+              "noData"
             ],
             "type": "object"
           },

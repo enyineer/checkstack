@@ -37,8 +37,7 @@ export const PackageStorageSummary: React.FC = () => {
               <span>Package archives are stored on</span>
               <Badge variant="outline">
                 {adapter?.displayName ??
-                  namespace?.activeAdapterId ??
-                  "no adapter"}
+                  (namespace?.activeAdapterId ? "an unknown adapter" : "no adapter")}
               </Badge>
               {namespace && (
                 <span className="text-muted-foreground">

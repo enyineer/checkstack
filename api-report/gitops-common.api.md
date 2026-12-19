@@ -455,6 +455,11 @@ const provenanceStatusSchema: z.ZodEnum<{ error: "error"; synced: "synced"; orph
 function provenanceStatusToKind({ status, }: { status: ProvenanceStatus | undefined; }): StatusOrNeutral
 ```
 
+### providerDisplayName
+```ts
+function providerDisplayName({ config, target, }: { config?: Record<string, unknown> | null; target: string; }): { name: string; secondary: string | undefined; }
+```
+
 ### providerTokenChange
 ```ts
 function providerTokenChange({ authToken }: { authToken: unknown; }): ProviderTokenChange

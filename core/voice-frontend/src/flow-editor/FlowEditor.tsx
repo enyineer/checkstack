@@ -1,6 +1,6 @@
 import React from "react";
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
-import { LayoutGrid, Maximize, Plus } from "lucide-react";
+import { LayoutGrid, Maximize, Plus, Undo2 } from "lucide-react";
 import {
   addNode,
   autoLayout,
@@ -34,7 +34,8 @@ import {
   applyDestination,
   createNode,
   issuesByNode,
-  tapEnd,
+  nodeLabelOf,
+  tapHangup,
   tapNode,
   tapPort,
   type DestinationChoice,
@@ -208,9 +209,14 @@ function DesktopEditor({
   setPending: (pending: PendingConnection | undefined) => void;
   announce: (message: string) => void;
 }): React.ReactElement {
-  const { fitView } = useReactFlow();
+  const { fitView, getNodes } = useReactFlow();
   const { isLowPower } = usePerformance();
   const nodeTypes = useFlowNodeTypes();
+  // The graph before the last "Tidy up", offered back until anything else changes.
+  const [tidied, setTidied] = React.useState<{
+    before: FlowGraph;
+    after: FlowGraph;
+  }>();
   const rootRef = React.useRef<HTMLDivElement>(null);
   const wide = useIsWide({ ref: rootRef });
   const actions = useActions({ graph, onChange, select });
@@ -256,11 +262,13 @@ function DesktopEditor({
       );
       setPending(undefined);
       announce(
-        `Added ${node.id} and connected ${pending.port} of ${pending.nodeId} to it.`,
+        `Added ${nodeLabelOf({ graph: added, id: node.id, nodeTypes })} and connected ${pending.port} of ${nodeLabelOf({ graph, id: pending.nodeId, nodeTypes })} to it.`,
       );
     } else {
       onChange(added);
-      announce(`Added node ${node.id}.`);
+      announce(
+        `Added ${nodeLabelOf({ graph: added, id: node.id, nodeTypes })}.`,
+      );
     }
     select(node.id);
     // Bring the new node into view: it may sit outside the part of the canvas on screen.
@@ -301,16 +309,45 @@ function DesktopEditor({
           })}
         </div>
         <div className="ml-auto flex items-center gap-1.5">
+          {tidied?.after === graph && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                onChange(tidied.before);
+                setTidied(undefined);
+                fit();
+              }}
+            >
+              <Undo2 className="mr-1 h-3.5 w-3.5" aria-hidden />
+              Undo tidy up
+            </Button>
+          )}
           <Button
             variant="secondary"
             size="sm"
+            title="Arrange the nodes left to right so the connections do not cross or overlap"
             onClick={() => {
-              onChange(autoLayout({ graph, catalog: nodeTypes.catalog }));
+              // Lay out with the real card heights, so rows of long texts do not collide.
+              const heights = Object.fromEntries(
+                getNodes().flatMap((node) =>
+                  node.measured?.height
+                    ? [[node.id, node.measured.height] as const]
+                    : [],
+                ),
+              );
+              const after = autoLayout({
+                graph,
+                catalog: nodeTypes.catalog,
+                heights,
+              });
+              setTidied({ before: graph, after });
+              onChange(after);
               fit();
             }}
           >
             <LayoutGrid className="mr-1 h-3.5 w-3.5" aria-hidden />
-            Auto layout
+            Tidy up
           </Button>
           <Button variant="secondary" size="sm" onClick={() => fit()}>
             <Maximize className="mr-1 h-3.5 w-3.5" aria-hidden />
@@ -330,11 +367,16 @@ function DesktopEditor({
           onGraphChange={onChange}
           onSelect={select}
           onCancelPending={() => setPending(undefined)}
-          onEndHere={() => {
-            const result = tapEnd({ graph, pending });
+          onAddHangup={() => {
+            const result = tapHangup({
+              graph,
+              pending,
+              nodeTypes,
+            });
             onChange(result.graph);
             setPending(undefined);
-            announce("That output now hangs up.");
+            if (result.createdId) select(result.createdId);
+            announce("Added a Hang up node and connected the output to it.");
           }}
           onTapNode={context.onTapNode}
         />
@@ -452,7 +494,7 @@ function PhoneEditor({
                 onGraphChange={() => {}}
                 onSelect={() => {}}
                 onCancelPending={() => {}}
-                onEndHere={() => {}}
+                onAddHangup={() => {}}
                 onTapNode={() => {}}
                 readOnly
                 className="h-[420px] overflow-hidden rounded-lg border border-border bg-surface-inset"
@@ -473,7 +515,11 @@ function PhoneEditor({
       <NodeSheet
         open={sheetNode !== undefined}
         onClose={() => setSheetId(undefined)}
-        title={sheetNode ? `Edit ${sheetNode.id}` : "Edit node"}
+        title={
+          sheetNode
+            ? `Edit ${nodeLabelOf({ graph, id: sheetNode.id, nodeTypes })}`
+            : "Edit node"
+        }
       >
         {sheetNode && (
           <InspectorFor
@@ -543,10 +589,10 @@ export function FlowEditor({
       setPending(undefined);
       setSelectedId(pending?.nodeId);
       setMessage(
-        `Connected ${pending?.port ?? ""} of ${pending?.nodeId ?? ""} to ${nodeId}.`,
+        `Connected ${pending?.port ?? ""} of ${pending ? nodeLabelOf({ graph, id: pending.nodeId, nodeTypes }) : ""} to ${nodeLabelOf({ graph, id: nodeId, nodeTypes })}.`,
       );
     },
-    [graph, onChange, pending],
+    [graph, onChange, pending, nodeTypes],
   );
 
   const context = React.useMemo<FlowEditorContextValue>(

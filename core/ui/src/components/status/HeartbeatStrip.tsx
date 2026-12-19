@@ -97,11 +97,18 @@ export const HeartbeatStrip: React.FC<HeartbeatStripProps> = ({
   );
 
   return (
-    <div className={cn("w-full", className)}>
+    // `min-w-0` + `overflow-hidden`: the strip takes the width its parent gives
+    // it and never pushes past it (a grid/flex parent would otherwise let it
+    // overflow onto the neighbouring percentage and axis labels). A container
+    // query drops the 1px gaps when the strip is too narrow to afford them.
+    <div
+      data-testid="heartbeat-strip"
+      className={cn("@container w-full min-w-0", className)}
+    >
       <div
         role="img"
         aria-label={summary}
-        className="flex w-full items-end gap-px"
+        className="flex w-full min-w-0 items-end gap-px overflow-hidden @max-[22rem]:gap-0"
         style={{ height }}
       >
         {buckets.map((bucket, index) => {
@@ -124,7 +131,7 @@ export const HeartbeatStrip: React.FC<HeartbeatStripProps> = ({
               aria-label={title}
               data-status={bucket.status}
               onClick={() => onBucketClick(index)}
-              className={cn(focusRing, "flex h-full min-w-[2px] flex-[1_0_2px] items-end hover:bg-hover")}
+              className={cn(focusRing, "flex h-full min-w-0 flex-1 items-end hover:bg-hover")}
             >
               {tick}
             </button>
@@ -133,7 +140,7 @@ export const HeartbeatStrip: React.FC<HeartbeatStripProps> = ({
               key={key}
               title={title}
               data-status={bucket.status}
-              className="flex h-full min-w-[2px] flex-[1_0_2px] items-end"
+              className="flex h-full min-w-0 flex-1 items-end"
             >
               {tick}
             </span>

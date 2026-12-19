@@ -2,6 +2,7 @@ import { notificationResourceAccessExtensionPoint } from "@checkstack/notificati
 import path from "node:path";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
+import { SatelliteApi } from "@checkstack/satellite-common";
 import { createScriptPackagesNotificationAccessResolver } from "./notification-access";
 import {
   createRegistryTokenStore,
@@ -130,7 +131,11 @@ export default createBackendPlugin({
     env.registerCapabilities(Object.values(scriptPackagesCapabilities));
 
     env.registerInit({
-      clients: { notification: NotificationApi, auth: AuthApi },
+      clients: {
+        notification: NotificationApi,
+        auth: AuthApi,
+        satellite: SatelliteApi,
+      },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -143,7 +148,7 @@ export default createBackendPlugin({
         storage: storageServiceRef,
       },
       init: async ({
-        clients: { auth: authClient },
+        clients: { auth: authClient, satellite: satelliteClient },
         logger,
         database,
         rpc,
@@ -184,6 +189,7 @@ export default createBackendPlugin({
         storage.registerNamespace({
           id: SCRIPT_PACKAGES_NAMESPACE,
           sizeClass: "small",
+          title: "Script packages",
           description: "Package archives that scripts import (one per package version).",
           listReferenced: async () => {
             const current = await installState.load();
@@ -345,6 +351,11 @@ export default createBackendPlugin({
           // the durable row + connect-time relay are the backstop.
           onSandboxPolicyChanged: async (policy) => {
             await storedEmitSandboxPolicyChanged?.(policy);
+          },
+          // One list call resolves every row's name (no per-row lookup).
+          listSatelliteNames: async () => {
+            const { satellites } = await satelliteClient.listSatellites();
+            return new Map(satellites.map((s) => [s.id, s.name]));
           },
         });
         rpc.registerRouter({ router, contract: scriptPackagesContract });

@@ -19,6 +19,8 @@ import {
   onCallChangedPayloadSchema,
   pageAcknowledgedHook,
   pageAcknowledgedPayloadSchema,
+  pageDeclinedHook,
+  pageDeclinedPayloadSchema,
   pageEscalatedHook,
   pageEscalatedPayloadSchema,
   pageExpiredHook,
@@ -72,10 +74,24 @@ export const onCallTriggers: DefinedTrigger[] = [
     contextKeyLabel: "page",
   }),
   defineTrigger({
+    id: "page_declined",
+    label: "Page declined",
+    description:
+      "Fires when somebody declines an on-call page on a phone call. The page may move on at once; see Page escalated.",
+    category: "On-call",
+    icon: "BellOff",
+    payloadSchema: pageDeclinedPayloadSchema.extend({
+      systemId: entityRef("catalog.system"),
+    }),
+    hook: pageDeclinedHook,
+    contextKey: ({ payload: p }) => p.pageId,
+    contextKeyLabel: "page",
+  }),
+  defineTrigger({
     id: "page_escalated",
     label: "Page escalated",
     description:
-      "Fires when nobody answered and an on-call page moved on to the next level, or started the chain again.",
+      "Fires when an on-call page moved on to the next level, or started the chain again, because nobody answered in time or everyone reached declined (see the reason).",
     category: "On-call",
     icon: "BellRing",
     payloadSchema: pageEscalatedPayloadSchema.extend({

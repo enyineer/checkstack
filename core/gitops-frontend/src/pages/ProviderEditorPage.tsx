@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { accessApiRef, readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
-import { GitOpsApi, gitopsContract, gitopsRoutes, type ProviderTypeInfo } from "@checkstack/gitops-common";
+import { GitOpsApi, gitopsContract, gitopsRoutes, providerDisplayName, type ProviderTypeInfo } from "@checkstack/gitops-common";
 import {
   DynamicForm,
   EditorBody,
@@ -238,7 +238,7 @@ const ProviderEditorForm: React.FC<{
     }
   };
 
-  const title = mode === "create" ? "Add provider" : (provider?.target ?? "Edit provider");
+  const title = mode === "create" ? "Add provider" : (provider === undefined ? "Edit provider" : providerDisplayName(provider).name);
   const subtitle =
     mode === "create"
       ? "Connect a repository that Checkstack syncs GitOps files from."

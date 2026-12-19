@@ -269,7 +269,7 @@ const BackendSetupForm: React.FC<{
     setMutation.mutate({ activeBackend: typeId, ...(draft ? { config: draft } : {}) });
   };
 
-  const bar = backendSaveBar({ plan, activeLabel: seed.backend?.label ?? typeId, tested: lastTest });
+  const bar = backendSaveBar({ plan, activeLabel: seed.backend?.label ?? "Unknown backend", tested: lastTest });
   const noSettings = seed.schema === undefined;
 
   return (

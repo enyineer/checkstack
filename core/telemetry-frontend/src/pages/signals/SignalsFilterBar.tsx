@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Plus, X } from "lucide-react";
 import {
   Button,
+  IdText,
   Input,
   Popover,
   PopoverContent,
@@ -134,7 +135,16 @@ export function SignalsFilterBar({
           key={chip.id}
           className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card pl-2 pr-1 text-sm text-foreground"
         >
-          <span className="max-w-64 truncate">{chip.label}</span>
+          <span className="max-w-64 truncate">
+            {chip.idDisplay ? (
+              <>
+                {chip.idDisplay.prefix}{" "}
+                <IdText value={chip.idDisplay.shortId} className="text-sm" />
+              </>
+            ) : (
+              chip.label
+            )}
+          </span>
           <button
             type="button"
             aria-label={`Remove ${chip.label}`}

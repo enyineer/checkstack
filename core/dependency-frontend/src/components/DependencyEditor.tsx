@@ -342,7 +342,9 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
               <DependencyRow
                 key={dep.id}
                 dependency={dep}
-                systemName={systemNameMap.get(dep.targetSystemId) ?? dep.targetSystemId}
+                systemName={
+                  systemNameMap.get(dep.targetSystemId) ?? "Unknown system"
+                }
                 direction="upstream"
                 onDelete={() => handleDelete(dep)}
                 onUpdate={handleUpdate}
@@ -380,7 +382,9 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
                 <DependencyRow
                   key={dep.id}
                   dependency={dep}
-                  systemName={systemNameMap.get(dep.sourceSystemId) ?? dep.sourceSystemId}
+                  systemName={
+                    systemNameMap.get(dep.sourceSystemId) ?? "Unknown system"
+                  }
                   direction="downstream"
                   onDelete={() => handleDelete(dep)}
                   onUpdate={handleUpdate}
@@ -465,9 +469,7 @@ function DependencyRow({
     dependency.impactType,
   );
   const [editTransitive, setEditTransitive] = useState(dependency.transitive);
-  const [editHealthCheckRules, setEditHealthCheckRules] = useState<
-    ScopeCell[]
-  >(
+  const [editHealthCheckRules, setEditHealthCheckRules] = useState<ScopeCell[]>(
     dependency.healthCheckRules?.map((r) => ({
       healthCheckId: r.healthCheckId,
       environmentId: r.environmentId,
@@ -536,9 +538,7 @@ function DependencyRow({
             ? "Fix the duplicate scope rows."
             : undefined}
         </FormError>
-        {updateError && (
-          <CycleErrorDisplay error={updateError} />
-        )}
+        {updateError && <CycleErrorDisplay error={updateError} />}
         <div className="flex gap-2 justify-end">
           <Button
             type="button"
@@ -596,7 +596,10 @@ function DependencyRow({
           <ArrowDownRight className="h-4 w-4 shrink-0 text-muted-foreground" />
         )}
         {isLocked && (
-          <GitBranch className="h-3 w-3 shrink-0 text-primary" aria-label="Managed by GitOps" />
+          <GitBranch
+            className="h-3 w-3 shrink-0 text-primary"
+            aria-label="Managed by GitOps"
+          />
         )}
         <span className="truncate text-sm font-medium">{systemName}</span>
         {dependency.label && (
@@ -665,14 +668,14 @@ function CycleErrorDisplay({ error }: { error: Error }) {
   if (!chainMatch) {
     // Not a cycle error — render as plain text
     return (
-      <p role="alert" className="text-sm text-status-down-text">{message}</p>
+      <p role="alert" className="text-sm text-status-down-text">
+        {message}
+      </p>
     );
   }
 
   if (chainIds.length === 0) {
-    return (
-      <p className="text-sm text-status-down-text">{message}</p>
-    );
+    return <p className="text-sm text-status-down-text">{message}</p>;
   }
 
   const chainNames = chainIds.map(
@@ -688,8 +691,8 @@ function CycleErrorDisplay({ error }: { error: Error }) {
         </p>
       </div>
       <p className="text-xs text-muted-foreground">
-        This dependency would create a cycle. Systems cannot transitively
-        depend on themselves.
+        This dependency would create a cycle. Systems cannot transitively depend
+        on themselves.
       </p>
       <div className="flex items-center gap-1.5 flex-wrap py-1">
         {chainNames.map((name, i) => {
@@ -707,9 +710,7 @@ function CycleErrorDisplay({ error }: { error: Error }) {
                     : "border-border bg-surface-inset text-foreground"
                 }`}
               >
-                {isCycleNode && (
-                  <RotateCcw className="h-3 w-3 mr-1 shrink-0" />
-                )}
+                {isCycleNode && <RotateCcw className="h-3 w-3 mr-1 shrink-0" />}
                 {name}
               </span>
               {!isLast && (

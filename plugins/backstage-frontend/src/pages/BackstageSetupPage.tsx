@@ -27,6 +27,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  IdText,
   SettingsPageLayout,
   SettingsSection,
   Table,
@@ -267,7 +268,7 @@ function ImportPlan({ plan }: { plan: BackstageImportPlan }): React.ReactElement
                 </TableCell>
                 <TableCell className="text-muted-foreground">(removed from the catalog)</TableCell>
                 <TableCell>
-                  <span className="font-mono text-xs text-muted-foreground">{name}</span>
+                  <IdText value={name} className="text-xs text-muted-foreground" />
                 </TableCell>
               </TableRow>
             ))}
@@ -301,10 +302,8 @@ function ImportPlanRow({ entry }: { entry: BackstageImportPlanEntry }): React.Re
         )}
       </TableCell>
       <TableCell>
-        <span className="flex flex-col gap-0.5">
-          <span>{entry.systemName}</span>
-          <span className="font-mono text-xs text-muted-foreground">{entry.systemKey}</span>
-        </span>
+        {/* The system's title only: its generated name is plumbing, and the entity ref is the column before. */}
+        <span>{entry.systemName}</span>
       </TableCell>
     </TableRow>
   );
@@ -708,14 +707,14 @@ function IdentityPreviewView({
             <TableHeader>
               <TableRow>
                 <TableHead>Backstage user</TableHead>
-                <TableHead>Checkstack account</TableHead>
+                <TableHead>Matched on</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {preview.matched.map((match) => (
                 <TableRow key={match.userRef}>
                   <TableCell className="font-mono text-xs">{match.userRef}</TableCell>
-                  <TableCell className="font-mono text-xs">{match.userId}</TableCell>
+                  <TableCell className="font-mono text-xs">{match.key}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

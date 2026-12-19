@@ -77,14 +77,12 @@ export const ack = (id = "ack"): FlowNode => ({
   type: VOICE_NODE_TYPES.action,
   action: "acknowledge",
   confirm: { en: "Acknowledged." },
-  endPorts: ["done"],
 });
 
 export const decline = (id = "decline"): FlowNode => ({
   id,
   type: VOICE_NODE_TYPES.action,
   action: "decline",
-  endPorts: ["done"],
 });
 
 export const keypress = (

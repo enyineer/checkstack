@@ -52,13 +52,11 @@ const ack = node({
   type: "voice.action",
   action: "acknowledge",
   confirm: { en: "Thanks." },
-  endPorts: ["done"],
 });
 const decline = node({
   id: "decline",
   type: "voice.action",
   action: "decline",
-  endPorts: ["done"],
 });
 const bye = node({ id: "bye", type: "voice.hangup", text: { en: "Goodbye." } });
 
@@ -287,7 +285,6 @@ describe("the built-in node types, run through the node type registry", () => {
         edges: [
           ["hello", "next", "wait"],
           ["wait", "next", "decide"],
-          ["decide", "done", "bye"],
         ],
       });
       const result = run({ flow: await compile({ graph }), events: [start] });
@@ -295,7 +292,6 @@ describe("the built-in node types, run through the node type registry", () => {
         { type: "say", text: "Hello Checkout." },
         { type: "pause", seconds: 2 },
         { type: "say", text: "Declined." },
-        { type: "say", text: "Goodbye." },
         { type: "outcome", outcome: "decline" },
         { type: "hangup" },
       ]);
@@ -311,7 +307,6 @@ describe("the built-in node types, run through the node type registry", () => {
             text: {},
             instruction: { en: "Describe it." },
             fallback: { en: "Fallback." },
-            endPorts: ["next"],
           }),
         ],
         edges: [],
@@ -637,7 +632,8 @@ describe("the built-in node types, run through the node type registry", () => {
       expect(lines.map((line) => line.stepId)).toEqual([
         "alert",
         "acknowledge",
-        "decline",
+        "escalate",
+        "hangup",
       ]);
       expect(lines[0]).toMatchObject({ kind: "Asks" });
       expect(lines[0]?.text).toContain("High error rate on Checkout API");
@@ -652,10 +648,8 @@ describe("the built-in node types, run through the node type registry", () => {
         label: "Press 1",
         goesTo: "goes to acknowledge",
       });
-      expect(lines[1]?.outputs?.[0]).toMatchObject({
-        port: "done",
-        goesTo: "hangs up",
-      });
+      // An outcome card ends the call: it has no outputs.
+      expect(lines[1]?.outputs ?? []).toEqual([]);
     });
 
     it("previews an assistant-written node as its fallback, and an unfinished node as such", async () => {
@@ -668,7 +662,6 @@ describe("the built-in node types, run through the node type registry", () => {
             text: {},
             instruction: { en: "x" },
             fallback: { en: "Fallback." },
-            endPorts: ["next"],
           }),
           node({ id: "t", type: "voice.say", source: "fixed", text: {} }),
         ],

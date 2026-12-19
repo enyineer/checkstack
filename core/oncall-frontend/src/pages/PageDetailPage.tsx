@@ -95,7 +95,7 @@ const Facts: React.FC<{ page: Page }> = ({ page }) => {
       <Fact label="Opened">
         {stamp(page.openedAt)} ({formatRelativeTime(page.openedAt)})
         {page.openedBy
-          ? ` by ${page.openedBy.name ?? page.openedBy.userId}`
+          ? ` by ${page.openedBy.name ?? "an unknown person"}`
           : ""}
       </Fact>
       {ack && page.acknowledgedAt && (

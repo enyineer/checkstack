@@ -647,3 +647,199 @@ describe("the sweep", () => {
     );
   });
 });
+
+describe("answers given in a phone call", () => {
+  const twoLevels: PagingChain = {
+    levels: [lvl(["alice", "dave"], 10), lvl(["carol"], 10)],
+    repeatCount: 0,
+  };
+
+  /** The notification id the platform gave a person at a level of a page. */
+  function notificationOf({
+    h,
+    pageId,
+    userId,
+    level = 0,
+  }: {
+    h: ReturnType<typeof harness>;
+    pageId: string;
+    userId: string;
+    level?: number;
+  }): string {
+    const event = h.store.events.find(
+      (e) =>
+        e.pageId === pageId &&
+        e.type === "notified" &&
+        e.userId === userId &&
+        e.level === level,
+    );
+    if (!event?.notificationId) throw new Error("no notification recorded");
+    return event.notificationId;
+  }
+
+  const answer = (
+    h: ReturnType<typeof harness>,
+    args: { pageId: string; userId: string; outcome: string; level?: number },
+  ) =>
+    h.service.handleCallFinished({
+      call: {
+        notificationId: notificationOf({ h, ...args }),
+        outcome: args.outcome,
+      },
+    });
+
+  const who = (h: ReturnType<typeof harness>) =>
+    h.notifications.map((n) => n.userIds.join(","));
+
+  const opened = async (h: ReturnType<typeof harness>) => {
+    const r = await open(h);
+    if (r.kind !== "opened") throw new Error("expected opened");
+    return r.pageId;
+  };
+
+  test("Escalate pages the next level right away, whoever else is still being reached", async () => {
+    const h = harness({ chain: twoLevels });
+    const pageId = await opened(h);
+    expect(await answer(h, { pageId, userId: "alice", outcome: "escalate" })).toBe(
+      "escalated",
+    );
+    expect(who(h)).toEqual(["alice,dave", "carol"]);
+    expect(h.store.pages.get(pageId)!.currentLevel).toBe(1);
+    expect(h.store.eventTypes({ pageId })).toContain("escalate_requested");
+    const escalated = h.store.events.find((e) => e.type === "escalated");
+    expect(escalated).toMatchObject({ detail: "requested", userId: "alice" });
+    expect(
+      h.emitted.find((e) => e.id === "oncall.page.escalated")?.payload,
+    ).toMatchObject({ level: 1, reason: "requested" });
+    // The old level's timer is stale and the new level starts its own.
+    await h.advance({ minutes: 9 });
+    expect(who(h)).toEqual(["alice,dave", "carol"]);
+  });
+
+  test("somebody else at the earlier level can still acknowledge after an Escalate", async () => {
+    const h = harness({ chain: twoLevels });
+    const pageId = await opened(h);
+    await answer(h, { pageId, userId: "alice", outcome: "escalate" });
+    expect(
+      await h.service.acknowledge({ pageId, userId: "dave", via: "voice" }),
+    ).toBe("done");
+    expect(h.store.pages.get(pageId)!.status).toBe("acknowledged");
+  });
+
+  test("Decline only records it: nothing escalates and the level's timer decides", async () => {
+    const h = harness({ chain: twoLevels });
+    const pageId = await opened(h);
+    expect(await answer(h, { pageId, userId: "alice", outcome: "decline" })).toBe(
+      "recorded",
+    );
+    expect(await answer(h, { pageId, userId: "dave", outcome: "decline" })).toBe(
+      "recorded",
+    );
+    expect(h.store.eventTypes({ pageId }).filter((t) => t === "declined")).toHaveLength(2);
+    expect(who(h)).toEqual(["alice,dave"]);
+    expect(h.emitted.filter((e) => e.id === "oncall.page.declined")).toHaveLength(2);
+    await h.advance({ minutes: 9 });
+    expect(who(h)).toEqual(["alice,dave"]);
+    await h.advance({ minutes: 1 });
+    expect(who(h)).toEqual(["alice,dave", "carol"]);
+  });
+
+  test("an escalate on the last level with no repeat expires the page and tells the team", async () => {
+    const h = harness({ chain: { levels: [lvl(["alice"], 10)], repeatCount: 0 } });
+    const pageId = await opened(h);
+    expect(await answer(h, { pageId, userId: "alice", outcome: "escalate" })).toBe(
+      "expired",
+    );
+    expect(h.store.pages.get(pageId)!.status).toBe("expired");
+    expect(h.store.events.find((e) => e.type === "expired")).toMatchObject({
+      detail: "requested",
+      userId: "alice",
+    });
+    expect(h.notifications.at(-1)).toMatchObject({ userIds: ["lead"] });
+    expect(h.emitted.map((e) => e.id)).toContain("oncall.page.expired");
+  });
+
+  test("an escalate on the last level with a repeat starts the chain again", async () => {
+    const h = harness({ chain: { levels: [lvl(["alice"], 10)], repeatCount: 1 } });
+    const pageId = await opened(h);
+    expect(await answer(h, { pageId, userId: "alice", outcome: "escalate" })).toBe(
+      "escalated",
+    );
+    const page = h.store.pages.get(pageId)!;
+    expect(page).toMatchObject({ status: "open", cycle: 1 });
+    expect(who(h)).toEqual(["alice", "alice"]);
+  });
+
+  test("simultaneous escalate presses escalate exactly once", async () => {
+    const h = harness({ chain: twoLevels });
+    const pageId = await opened(h);
+    const results = await Promise.all([
+      answer(h, { pageId, userId: "alice", outcome: "escalate" }),
+      answer(h, { pageId, userId: "dave", outcome: "escalate" }),
+      answer(h, { pageId, userId: "dave", outcome: "escalate" }),
+      answer(h, { pageId, userId: "alice", outcome: "escalate" }),
+    ]);
+    expect(results.filter((x) => x === "escalated")).toHaveLength(1);
+    expect(who(h)).toEqual(["alice,dave", "carol"]);
+    expect(h.store.events.filter((e) => e.type === "escalated")).toHaveLength(1);
+    expect(
+      h.emitted.filter((e) => e.id === "oncall.page.escalated"),
+    ).toHaveLength(1);
+  });
+
+  test("an escalate press of an earlier level does not move a page that is further on", async () => {
+    const h = harness({ chain: twoLevels });
+    const pageId = await opened(h);
+    await h.advance({ minutes: 10 }); // timer: level 2
+    expect(await answer(h, { pageId, userId: "alice", outcome: "escalate" })).toBe(
+      "stale",
+    );
+    expect(h.store.pages.get(pageId)!.currentLevel).toBe(1);
+  });
+
+  test("an answer after somebody acknowledged (or after the page closed) does nothing", async () => {
+    const h = harness({ chain: twoLevels });
+    const pageId = await opened(h);
+    await h.service.acknowledge({ pageId, userId: "dave", via: "voice" });
+    const before = h.store.events.length;
+    expect(await answer(h, { pageId, userId: "alice", outcome: "escalate" })).toBe(
+      "ignored",
+    );
+    expect(await answer(h, { pageId, userId: "alice", outcome: "decline" })).toBe(
+      "ignored",
+    );
+    expect(h.store.events).toHaveLength(before);
+    expect(who(h)).toEqual(["alice,dave"]);
+  });
+
+  test("a redelivered answer records and announces nothing twice", async () => {
+    const h = harness({ chain: twoLevels });
+    const pageId = await opened(h);
+    await answer(h, { pageId, userId: "alice", outcome: "decline" });
+    await answer(h, { pageId, userId: "alice", outcome: "decline" });
+    expect(h.store.events.filter((e) => e.type === "declined")).toHaveLength(1);
+    expect(h.emitted.filter((e) => e.id === "oncall.page.declined")).toHaveLength(1);
+  });
+
+  test("calls that ended in no answer, a hang up or an acknowledgement are ignored here", async () => {
+    const h = harness({ chain: twoLevels });
+    const pageId = await opened(h);
+    for (const outcome of ["timeout", "hangup", "acknowledge", null]) {
+      expect(
+        await h.service.handleCallFinished({
+          call: { notificationId: notificationOf({ h, pageId, userId: "alice" }), outcome },
+        }),
+      ).toBe("ignored");
+    }
+    expect(who(h)).toEqual(["alice,dave"]);
+  });
+
+  test("a call that is not about a page is ignored", async () => {
+    const h = harness({ chain: twoLevels });
+    expect(
+      await h.service.handleCallFinished({
+        call: { notificationId: "unknown", outcome: "escalate" },
+      }),
+    ).toBe("ignored");
+  });
+});

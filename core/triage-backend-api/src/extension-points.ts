@@ -561,6 +561,12 @@ export interface TriageCoverageGap {
    */
   order?: number;
   /**
+   * True when a system with this gap has NOTHING measuring its status (a system
+   * "without checks"). Home never counts such a system as Up: it reports it as
+   * "no data" (the one status model: `nodata` is never a false `up`).
+   */
+  unmeasured?: boolean;
+  /**
    * Find the systems of `systemIds` that have this gap. `systemIds` is
    * already narrowed to the Home scope AND to what `principal` may see, so
    * the contributor only filters them (one set-based read, never per system)

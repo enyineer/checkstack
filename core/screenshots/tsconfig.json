@@ -23,6 +23,12 @@
       "path": "../notification-backend"
     },
     {
+      "path": "../oncall-backend"
+    },
+    {
+      "path": "../oncall-common"
+    },
+    {
       "path": "../sdk"
     },
     {
@@ -30,6 +36,9 @@
     },
     {
       "path": "../triage-common"
+    },
+    {
+      "path": "../voice-common"
     }
   ]
 }

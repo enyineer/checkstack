@@ -24,6 +24,7 @@ import {
   useEditorSections,
   useSaveShortcut,
   useUnsavedChangesGuard,
+  IdText,
 } from "@checkstack/ui";
 import {
   accessApiRef,
@@ -494,15 +495,15 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
               {state.extraRules.map((ruleId) => (
                 <li
                   key={ruleId}
-                  className="flex items-center justify-between gap-2 font-mono text-xs"
+                  className="flex items-center justify-between gap-2 text-xs"
                 >
-                  {ruleId}
+                  <IdText value={ruleId} />
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     disabled={lockedByOwnRole}
-                    aria-label={`Remove rule ${ruleId}`}
+                    aria-label="Remove rule"
                     onClick={() =>
                       setState((s) => ({
                         ...s,
@@ -531,7 +532,7 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
               <SelectContent>
                 {availableRules.map((rule) => (
                   <SelectItem key={rule.id} value={rule.id}>
-                    {rule.id}
+                    <IdText value={rule.id} />
                     {rule.description ? ` - ${rule.description}` : ""}
                   </SelectItem>
                 ))}

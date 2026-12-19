@@ -90,9 +90,11 @@ describe("ProviderEditorPage: create", () => {
   it("lists a missing target as a blocker and Save jumps instead of saving", async () => {
     const view = await renderEditor({ start: "/settings/gitops/provider/new" });
     await view.findByRole("radio", { name: /GitHub/ });
-    expect(view.getAllByText("Target is required").length).toBeGreaterThan(0);
+    // Untouched: no blocker yet. Save lists it and creates nothing.
+    expect(view.queryAllByText("Target is required")).toHaveLength(0);
     fireEvent.click(view.getByRole("button", { name: "Add provider" }));
     await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(view.getAllByText("Target is required").length).toBeGreaterThan(0);
     expect(mutationCalls(view, "createProvider")).toHaveLength(0);
   });
 

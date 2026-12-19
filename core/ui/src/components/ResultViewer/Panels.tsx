@@ -406,7 +406,7 @@ export function ItemErrorsPanel({ itemErrors }: { itemErrors: NonNullable<Result
           >
             <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-down-text" aria-hidden />
             <span className="min-w-0 break-words">
-              <span className="font-medium text-foreground">{item.itemLabel ?? item.itemId} failed: </span>
+              <span className="font-medium text-foreground">{item.itemLabel ?? "An item"} failed: </span>
               <span className="text-muted-foreground">{item.message}</span>
             </span>
           </li>

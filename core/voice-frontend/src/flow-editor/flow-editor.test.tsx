@@ -5,6 +5,8 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { ReactFlowProvider } from "@xyflow/react";
 import {
   autoLayout,
+  connect,
+  replaceNode,
   defaultCallFlowGraph,
   VoiceApi,
   validateCallFlow,
@@ -16,6 +18,7 @@ import {
   renderPlugin,
   userPersona,
 } from "@checkstack/test-utils-frontend";
+import { FlowCanvas } from "./FlowCanvas";
 import { FlowEditor } from "./FlowEditor";
 import {
   FlowEditorContext,
@@ -115,14 +118,16 @@ describe("FlowNodeCard", () => {
     expect(view.getByText(/Checkstack alert:/)).toBeTruthy();
     expect(view.getByText("Start")).toBeTruthy();
     const press1 = view.getByRole("button", {
-      name: /Press 1 of alert: goes to acknowledge/,
+      name: /Press 1 of Ask for a key: goes to Acknowledge/,
     });
     expect(press1.getAttribute("aria-pressed")).toBe("false");
     expect(
-      view.getByRole("button", { name: /No answer of alert: goes to alert/ }),
+      view.getByRole("button", {
+        name: /No answer of Ask for a key: goes to Hang up/,
+      }),
     ).toBeTruthy();
     expect(
-      view.getByRole("button", { name: /Other key of alert/ }),
+      view.getByRole("button", { name: /Other key of Ask for a key/ }),
     ).toBeTruthy();
   });
 
@@ -137,7 +142,9 @@ describe("FlowNodeCard", () => {
       id: "alert",
       onTapPort: (args) => taps.push(args),
     });
-    fireEvent.click(view.getByRole("button", { name: /Press 2 of alert/ }));
+    fireEvent.click(
+      view.getByRole("button", { name: /Press 2 of Ask for a key/ }),
+    );
     expect(taps).toEqual([{ nodeId: "alert", port: "2" }]);
     cleanup();
     const pressed = renderCard({
@@ -146,27 +153,27 @@ describe("FlowNodeCard", () => {
     });
     expect(
       pressed
-        .getByRole("button", { name: /Press 2 of alert/ })
+        .getByRole("button", { name: /Press 2 of Ask for a key/ })
         .getAttribute("aria-pressed"),
     ).toBe("true");
   });
 
   it("offers Connect here on every node while an output is selected, and reports the target", () => {
     const targets: string[] = [];
-    const idle = renderCard({ id: "decline" });
+    const idle = renderCard({ id: "escalate" });
     expect(idle.queryByRole("button", { name: /Connect here/ })).toBeNull();
     cleanup();
     const view = renderCard({
-      id: "decline",
+      id: "escalate",
       pending: { nodeId: "alert", port: "9" },
       onTapNode: ({ nodeId }) => targets.push(nodeId),
     });
     fireEvent.click(
       view.getByRole("button", {
-        name: /Connect here: send the selected output to decline/,
+        name: /Connect here: send the selected output to Escalate/,
       }),
     );
-    expect(targets).toEqual(["decline"]);
+    expect(targets).toEqual(["escalate"]);
   });
 
   it("marks a problem on the node and on the exact output", () => {
@@ -183,8 +190,9 @@ describe("FlowNodeCard", () => {
       "border-destructive",
     );
     expect(
-      view.getByRole("button", { name: /Press 9 of alert: not connected/ })
-        .className,
+      view.getByRole("button", {
+        name: /Press 9 of Ask for a key: not connected/,
+      }).className,
     ).toContain("text-destructive");
     expect(view.getByRole("group", { name: /1 problem/ })).toBeTruthy();
   });
@@ -196,11 +204,15 @@ describe("FlowNodeCard", () => {
   });
 
   it("offers a handle per output and an input, each named", () => {
-    const view = renderCard({ id: "acknowledge" });
-    expect(view.getByLabelText("Input of acknowledge")).toBeTruthy();
+    const view = renderCard({ id: "alert" });
+    expect(view.getByLabelText("Input of Ask for a key")).toBeTruthy();
     expect(
-      view.getByLabelText("Drag from Done of acknowledge to a node"),
+      view.getByLabelText("Drag from Press 1 of Ask for a key to a node"),
     ).toBeTruthy();
+    // An outcome card ends the call: an input and no outputs.
+    const ack = renderCard({ id: "acknowledge" });
+    expect(ack.getByLabelText("Input of Acknowledge")).toBeTruthy();
+    expect(ack.queryByLabelText(/Drag from .* of Acknowledge/)).toBeNull();
   });
 });
 
@@ -222,22 +234,24 @@ describe("FlowOutline (phone)", () => {
     expect(cards).toEqual([
       "outline-node-alert",
       "outline-node-acknowledge",
-      "outline-node-decline",
+      "outline-node-escalate",
+      "outline-node-hangup",
     ]);
-    expect(view.getByLabelText("Press 1 of alert: where it goes")).toBeTruthy();
     expect(
-      view.getByLabelText("No answer of alert: where it goes"),
+      view.getByLabelText("Press 1 of Ask for a key: where it goes"),
     ).toBeTruthy();
     expect(
-      view.getByLabelText("Done of acknowledge: where it goes"),
+      view.getByLabelText("No answer of Ask for a key: where it goes"),
     ).toBeTruthy();
+    expect(
+      view.getByLabelText("No answer of Ask for a key: where it goes")
+        .textContent,
+    ).toContain("Hang up");
     // The picker shows where the output goes now.
     expect(
-      view.getByLabelText("Press 1 of alert: where it goes").textContent,
-    ).toContain("acknowledge");
-    expect(
-      view.getByLabelText("Done of acknowledge: where it goes").textContent,
-    ).toContain("Hang up here");
+      view.getByLabelText("Press 1 of Ask for a key: where it goes")
+        .textContent,
+    ).toContain("Acknowledge");
   });
 
   it("opens a node for editing", () => {
@@ -248,8 +262,8 @@ describe("FlowOutline (phone)", () => {
         onEdit={({ nodeId }) => edited.push(nodeId)}
       />,
     );
-    fireEvent.click(view.getByRole("button", { name: "Edit node decline" }));
-    expect(edited).toEqual(["decline"]);
+    fireEvent.click(view.getByRole("button", { name: "Edit Escalate" }));
+    expect(edited).toEqual(["escalate"]);
   });
 
   it("marks a node with problems and shows the message of an output next to it", () => {
@@ -271,7 +285,8 @@ describe("FlowOutline (phone)", () => {
       view.getByText(/"Press 9" of "alert" is not connected/),
     ).toBeTruthy();
     expect(
-      view.getByLabelText("Press 9 of alert: where it goes").textContent,
+      view.getByLabelText("Press 9 of Ask for a key: where it goes")
+        .textContent,
     ).toContain("Not connected");
   });
 
@@ -373,7 +388,9 @@ describe("NodeInspector", () => {
     const prompt = view.getByLabelText(/Prompt/);
     type(prompt, "New prompt");
     expect(changes[0]).toMatchObject({ prompt: { en: "New prompt" } });
-    expect(view.getByLabelText("Press 9 of alert: where it goes")).toBeTruthy();
+    expect(
+      view.getByLabelText("Press 9 of Ask for a key: where it goes"),
+    ).toBeTruthy();
     expect(view.getByText("The call starts here")).toBeTruthy();
     expect(
       view.queryByRole("button", { name: "Make this the first node" }),
@@ -394,7 +411,7 @@ describe("NodeInspector", () => {
     const name = view.getByLabelText("Node name");
     type(name, "no thanks");
     fireEvent.blur(name);
-    fireEvent.click(view.getByRole("button", { name: "Delete node decline" }));
+    fireEvent.click(view.getByRole("button", { name: /^Delete/ }));
     fireEvent.click(
       view.getByRole("button", { name: "Make this the first node" }),
     );
@@ -413,7 +430,7 @@ describe("NodeInspector", () => {
     type(name, "alert");
     fireEvent.blur(name);
     expect(calls).toEqual([]);
-    expect(name.value).toBe("decline");
+    expect(name.value).toBe("escalate");
   });
 
   it("shows the problems of the node itself, and adds a spoken answer to a listen node", async () => {
@@ -580,7 +597,7 @@ describe("FlowEditor", () => {
     expect(
       view.getByRole("button", { name: "Add node: Ask for a key" }),
     ).toBeTruthy();
-    expect(view.getByRole("button", { name: "Auto layout" })).toBeTruthy();
+    expect(view.getByRole("button", { name: "Tidy up" })).toBeTruthy();
     expect(view.getByRole("button", { name: "Fit view" })).toBeTruthy();
     expect(view.getByText("No problems found.")).toBeTruthy();
   });
@@ -588,12 +605,52 @@ describe("FlowEditor", () => {
   it("connects by tap: select an output, then Connect here on the target node", async () => {
     const view = await renderEditor();
     fireEvent.click(port(view, "alert-9"));
-    expect(view.getByText(/Choose where "Press 9" of alert goes/)).toBeTruthy();
+    expect(
+      view.getByText(/Choose where "Press 9" of Ask for a key goes/),
+    ).toBeTruthy();
     fireEvent.click(
-      view.getByLabelText("Connect here: send the selected output to decline"),
+      view.getByLabelText("Connect here: send the selected output to Escalate"),
     );
-    expect(edgesOf(view)).toContain("alert#9>decline");
+    expect(edgesOf(view)).toContain("alert#9>escalate");
     expect(view.queryByText(/Choose where/)).toBeNull();
+  });
+
+  it("Tidy up re-arranges the cards and Undo tidy up brings the old layout back", async () => {
+    const scrambled: FlowGraph = {
+      ...flow(),
+      nodes: flow().nodes.map((node, index) => ({
+        ...node,
+        position: { x: 9 * index, y: 5 * index },
+      })),
+    };
+    const seen: FlowGraph[] = [];
+    const view = await renderEditor({
+      graph: scrambled,
+      onGraph: (next) => seen.push(next),
+    });
+    expect(view.queryByRole("button", { name: "Undo tidy up" })).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "Tidy up" }));
+    const tidied = seen.at(-1)!;
+    expect(tidied.nodes.map((node) => node.position)).not.toEqual(
+      scrambled.nodes.map((node) => node.position),
+    );
+    expect(tidied.nodes.find((node) => node.id === "alert")!.position!.x).toBe(
+      0,
+    );
+    fireEvent.click(view.getByRole("button", { name: "Undo tidy up" }));
+    expect(seen.at(-1)!.nodes.map((node) => node.position)).toEqual(
+      scrambled.nodes.map((node) => node.position),
+    );
+    expect(view.queryByRole("button", { name: "Undo tidy up" })).toBeNull();
+  });
+
+  it("the input of a card is one port at the header, apart from the output rows", async () => {
+    const view = await renderEditor();
+    const card = view.getByTestId("flow-node-acknowledge");
+    const input = card.querySelector<HTMLElement>(".react-flow__handle.target");
+    expect(input).toBeTruthy();
+    expect(input!.style.top).toBe("22px");
+    expect(card.querySelectorAll(".react-flow__handle.target")).toHaveLength(1);
   });
 
   it("selecting the same output again, or Escape, cancels", async () => {
@@ -608,14 +665,14 @@ describe("FlowEditor", () => {
     expect(press9().getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("Hang up here makes the selected output end the call", async () => {
+  it("Add hang up node connects the selected output to a new Hang up node", async () => {
     const view = await renderEditor();
     fireEvent.click(port(view, "alert-9"));
-    fireEvent.click(view.getByRole("button", { name: "Hang up here" }));
-    expect(edgesOf(view).some((edge) => edge.startsWith("alert#9"))).toBe(
-      false,
+    fireEvent.click(view.getByRole("button", { name: "Add hang up node" }));
+    expect(edgesOf(view).find((edge) => edge.startsWith("alert#9"))).toBe(
+      "alert#9>bye",
     );
-    expect(view.getByLabelText(/Press 9 of alert: hangs up/)).toBeTruthy();
+    expect(view.getByTestId("flow-node-bye")).toBeTruthy();
     expect(view.getByText("No problems found.")).toBeTruthy();
   });
 
@@ -642,11 +699,13 @@ describe("FlowEditor", () => {
 
   it("deleting the selected node removes its connections", async () => {
     const view = await renderEditor();
-    fireEvent.click(view.getByTestId("flow-node-decline"));
+    fireEvent.click(view.getByTestId("flow-node-escalate"));
     fireEvent.click(
-      await view.findByRole("button", { name: "Delete node decline" }),
+      await view.findByRole("button", { name: "Delete Escalate" }),
     );
-    expect(edgesOf(view).some((edge) => edge.endsWith(">decline"))).toBe(false);
+    expect(edgesOf(view).some((edge) => edge.endsWith(">escalate"))).toBe(
+      false,
+    );
     // The output that led there is now unconnected: the problem is listed.
     expect(
       view.getByRole("list", { name: "Problems in this flow" }).textContent,
@@ -660,9 +719,9 @@ describe("FlowEditor", () => {
     );
     expect(view.queryByTestId("flow-canvas")).toBeNull();
     expect(view.getByRole("list", { name: "Call flow outline" })).toBeTruthy();
-    fireEvent.click(view.getByRole("button", { name: "Edit node decline" }));
+    fireEvent.click(view.getByRole("button", { name: "Edit Escalate" }));
     const sheet = await view.findByTestId("node-sheet");
-    expect(sheet.textContent).toContain("Edit decline");
+    expect(sheet.textContent).toContain("Edit Escalate");
     expect(sheet.querySelector("[data-testid='node-inspector']")).toBeTruthy();
     // Close the sheet, then look at the read-only overview.
     fireEvent.click(view.getByRole("button", { name: "Close" }));
@@ -851,10 +910,10 @@ describe("a plugin's node type, rendered generically", () => {
     // The inspector names the type and lists where each derived output goes.
     expect(inspector.textContent).toContain("Spoken menu");
     expect(
-      view.getByLabelText("Chose First of menu: where it goes"),
+      view.getByLabelText("Chose First of Spoken menu: where it goes"),
     ).toBeTruthy();
     expect(
-      view.getByLabelText("Something else of menu: where it goes"),
+      view.getByLabelText("Something else of Spoken menu: where it goes"),
     ).toBeTruthy();
   });
 
@@ -909,7 +968,7 @@ describe("a plugin's node type, rendered generically", () => {
     expect(
       view.getByRole("list", { name: "Problems in this flow" }).textContent,
     ).toContain("which is not installed");
-    expect(view.getByRole("button", { name: "Delete node menu" })).toBeTruthy();
+    expect(view.getByRole("button", { name: /^Delete / })).toBeTruthy();
   });
 
   it("is available on the phone outline too: the add picker, the outputs and the sheet", async () => {
@@ -927,12 +986,12 @@ describe("a plugin's node type, rendered generically", () => {
     try {
       const view = await mount({ graph: menuGraph() });
       expect(
-        view.getByLabelText("Chose Second of menu: where it goes"),
+        view.getByLabelText("Chose Second of Spoken menu: where it goes"),
       ).toBeTruthy();
       expect(
-        view.getByLabelText("No answer of menu: where it goes"),
+        view.getByLabelText("No answer of Spoken menu: where it goes"),
       ).toBeTruthy();
-      fireEvent.click(view.getByRole("button", { name: "Edit node menu" }));
+      fireEvent.click(view.getByRole("button", { name: "Edit Spoken menu" }));
       const sheet = await view.findByTestId("node-sheet");
       expect(
         sheet.querySelector("[data-testid='node-inspector']"),
@@ -940,5 +999,77 @@ describe("a plugin's node type, rendered generically", () => {
     } finally {
       globalThis.matchMedia = original;
     }
+  });
+});
+
+describe("FlowCanvas outputs follow the configured keys", () => {
+  function renderCanvas(graph: FlowGraph) {
+    const { errors } = validateCallFlow({ graph, catalog });
+    const value: FlowEditorContextValue = {
+      graph,
+      locale: "en",
+      issues: issuesByNode({ issues: errors }),
+      pending: undefined,
+      readOnly: false,
+      onTapPort: () => {},
+      onTapNode: () => {},
+    };
+    const ui = (next: FlowGraph) => (
+      <FlowNodeTypesContext.Provider value={nodeTypes}>
+        <FlowEditorContext.Provider value={{ ...value, graph: next }}>
+          <ReactFlowProvider>
+            <FlowCanvas
+              graph={next}
+              pending={undefined}
+              onGraphChange={() => {}}
+              onSelect={() => {}}
+              onCancelPending={() => {}}
+              onAddHangup={() => {}}
+              onTapNode={() => {}}
+            />
+          </ReactFlowProvider>
+        </FlowEditorContext.Provider>
+      </FlowNodeTypesContext.Provider>
+    );
+    const view = render(ui(graph));
+    return { view, rerender: (next: FlowGraph) => view.rerender(ui(next)) };
+  }
+  const withKeys = ({ graph, keys }: { graph: FlowGraph; keys: string[] }) =>
+    replaceNode({
+      graph,
+      node: { ...graph.nodes.find((node) => node.id === "alert")!, keys },
+      catalog,
+    });
+
+  it("adding key 3 adds a Press 3 output and handle that can be connected; removing key 2 removes its output, handle and line", () => {
+    const start = flow();
+    const { view, rerender } = renderCanvas(start);
+    expect(view.queryByTestId("port-alert-3")).toBeNull();
+
+    const added = withKeys({ graph: start, keys: ["1", "2", "3", "9"] });
+    rerender(added);
+    expect(view.getByTestId("port-alert-3")).toBeTruthy();
+    expect(
+      view.getByLabelText("Drag from Press 3 of Ask for a key to a node"),
+    ).toBeTruthy();
+    const connected = connect({
+      graph: added,
+      nodeId: "alert",
+      port: "3",
+      to: "escalate",
+    });
+    rerender(connected);
+    expect(
+      view.getByLabelText(/Press 3 of Ask for a key: goes to Escalate/),
+    ).toBeTruthy();
+
+    const removed = withKeys({ graph: connected, keys: ["1", "3", "9"] });
+    expect(removed.edges.some((edge) => edge.from.port === "2")).toBe(false);
+    rerender(removed);
+    expect(view.queryByTestId("port-alert-2")).toBeNull();
+    expect(
+      view.queryByLabelText("Drag from Press 2 of Ask for a key to a node"),
+    ).toBeNull();
+    expect(view.getByTestId("port-alert-3")).toBeTruthy();
   });
 });

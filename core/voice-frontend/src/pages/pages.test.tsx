@@ -401,7 +401,6 @@ describe("call builder: assistant preview and listen steps", () => {
             id: "ack",
             type: "voice.action",
             action: "acknowledge",
-            endPorts: ["done"],
           },
         ],
         edges: [

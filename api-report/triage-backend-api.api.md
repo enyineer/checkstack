@@ -47,7 +47,7 @@ interface TriageChangeNotifier { notify(args?: { systemIds?: string[]; }): void;
 
 ### TriageCoverageGap
 ```ts
-interface TriageCoverageGap { id: string; label: Text; order?: number; describe(args: { systemIds: string[]; principal: AuthUser; }): Promise<{ systemIds: string[]; }>; }
+interface TriageCoverageGap { id: string; label: Text; order?: number; unmeasured?: boolean; describe(args: { systemIds: string[]; principal: AuthUser; }): Promise<{ systemIds: string[]; }>; }
 ```
 
 ### TriageCoverageGapExtensionPoint

@@ -21,6 +21,7 @@ import {
   type ShellEnvVar,
   type TemplateCompletionProvider,
   type VariableNode,
+  IdText,
 } from "@checkstack/ui";
 import {
   AUTOMATION_DURATION_FIELDS,
@@ -436,7 +437,7 @@ export const FindArtifactActionBody: React.FC<{
           <SelectContent>
             {artifactTypes.map((type) => (
               <SelectItem key={type.qualifiedId} value={type.qualifiedId}>
-                {type.displayName} ({type.qualifiedId})
+                {type.displayName} (<IdText value={type.qualifiedId} />)
               </SelectItem>
             ))}
           </SelectContent>
@@ -528,7 +529,7 @@ export const FindArtifactActionBody: React.FC<{
       </div>
       <p className="text-xs text-muted-foreground">
         The newest match is readable as{" "}
-        <code>{`{{ artifacts.${value.id ?? "<id>"}.${localName} }}`}</code>; it is empty
+        <IdText value={`{{ artifacts.${value.id ?? "<id>"}.${localName} }}`} />; it is empty
         when nothing matches.
       </p>
     </div>

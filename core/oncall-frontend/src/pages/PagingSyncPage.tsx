@@ -29,6 +29,7 @@ import {
   SelectValue,
   useConfirm,
   type DataTableColumn,
+  IdText,
 } from "@checkstack/ui";
 import type { PagingSyncTarget } from "@checkstack/oncall-common";
 import { OncallApi } from "../api";
@@ -278,7 +279,11 @@ const PagingSyncPageContent: React.FC = () => {
       cell: (t) => (
         <span className="text-sm">
           {syncProviderLabel({ providerId: t.providerId, providers })}
-          {t.externalServiceId ? `, service ${t.externalServiceId}` : ""}
+          {t.externalServiceId && (
+            <>
+              , service <IdText value={t.externalServiceId} />
+            </>
+          )}
         </span>
       ),
     },

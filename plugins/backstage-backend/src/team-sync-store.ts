@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 
 import type { SafeDatabase } from "@checkstack/backend-api";
 
@@ -62,6 +62,17 @@ export function createBackstageTeamSyncStore({
     },
 
     async markManaged({ teamId, providerId, groupRef, teamName }) {
+      // A group is bound to ONE team (unique on provider + group ref): a group
+      // re-mapped to another team drops its old binding first.
+      await db
+        .delete(teams)
+        .where(
+          and(
+            eq(teams.providerId, providerId),
+            eq(teams.groupRef, groupRef),
+            ne(teams.teamId, teamId),
+          ),
+        );
       await db
         .insert(teams)
         .values({ teamId, providerId, groupRef, teamName })

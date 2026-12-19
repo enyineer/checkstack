@@ -372,13 +372,13 @@ const TargetChips: React.FC<{
           </span>
           <ul className="flex flex-wrap gap-1" aria-label={dimensionMetaOf(dimension).heading}>
             {ids.map((id) => {
-              const name = nameOf({ dimension, id }) ?? id;
+              const name = nameOf({ dimension, id }) ?? "Unknown target";
               return (
                 <li
                   key={id}
                   className="inline-flex max-w-full items-center gap-1 rounded border border-border bg-card px-2 py-0.5 text-xs"
                 >
-                  <span className="truncate" title={name === id ? id : `${name} (${id})`}>
+                  <span className="truncate" title={name}>
                     {name}
                   </span>
                   {editable && (

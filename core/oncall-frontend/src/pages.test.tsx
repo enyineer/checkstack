@@ -204,7 +204,7 @@ describe("page timeline", () => {
       ev("5", "escalated", { level: 1, cycle: 0 }),
       ev("6", "skipped_level", { level: 2, cycle: 0 }),
       ev("7", "responder_assigned", { user: alice }),
-      ev("8", "acknowledged", { user: alice, detail: "on a phone call" }),
+      ev("8", "acknowledged", { user: alice, detail: "voice" }),
       ev("9", "resolved"),
       ev("10", "expired"),
     ];

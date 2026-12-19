@@ -114,10 +114,11 @@ describe("New system page", () => {
       apis: [mockApi(CatalogApi, { createSystem: async () => system })],
     });
     await view.findByRole("heading", { name: "New system" });
-    // The save bar lists the blocker from the start.
-    expect(view.getAllByText("Enter a name.").length).toBeGreaterThan(0);
+    // An untouched form lists no blocker; Save lists it and jumps to it.
+    expect(view.queryAllByText("Enter a name.")).toHaveLength(0);
     fireEvent.click(view.getByRole("button", { name: "Add system" }));
     await settle();
+    expect(view.getAllByText("Enter a name.").length).toBeGreaterThan(0);
     expect(calls({ view, procedure: "createSystem" })).toEqual([]);
     expect(view.getByLabelText(/^Name/).getAttribute("aria-invalid")).toBe("true");
   });

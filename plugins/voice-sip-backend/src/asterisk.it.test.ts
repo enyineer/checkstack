@@ -372,14 +372,12 @@ describeItService(
                 type: "voice.action",
                 action: "acknowledge",
                 confirm: { en: "Acknowledged. Thank you." },
-                endPorts: ["done"],
               },
               {
                 id: "decline",
                 type: "voice.action",
                 action: "decline",
                 confirm: { en: "Declined." },
-                endPorts: ["done"],
               },
             ],
             edges: [
@@ -544,20 +542,17 @@ describeItService("asterisk", "SIP spoken answers against Asterisk", () => {
           { id: "decline", label: "Decline", phrases: { en: ["no"] } },
         ],
         maxRetries: 0,
-        endPorts: ["no-answer", "not-understood"],
       },
       {
         id: "ack",
         type: "voice.action",
         action: "acknowledge",
         confirm: { en: "Thank you." },
-        endPorts: ["done"],
       },
       {
         id: "decline",
         type: "voice.action",
         action: "decline",
-        endPorts: ["done"],
       },
     ],
     edges: [

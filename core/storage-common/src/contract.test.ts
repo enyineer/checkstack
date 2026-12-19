@@ -65,3 +65,12 @@ describe("storage contract", () => {
     expect(StorageAdapterIdSchema.safeParse(".s3").success).toBe(false);
   });
 });
+
+describe("humanizeNamespaceId", () => {
+  it("turns a namespace id into a readable title", async () => {
+    const { humanizeNamespaceId } = await import("./schemas");
+    expect(humanizeNamespaceId({ id: "script-packages" })).toBe("Script packages");
+    expect(humanizeNamespaceId({ id: "voice-speech" })).toBe("Voice speech");
+    expect(humanizeNamespaceId({ id: "things" })).toBe("Things");
+  });
+});

@@ -77,7 +77,7 @@ const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & 
         : undefined,
     [catalog, user.roles, roles],
   );
-  const roleName = (id: string) => roles.find((r) => r.id === id)?.name ?? id;
+  const roleName = (id: string) => roles.find((r) => r.id === id)?.name ?? "Unknown role";
   const [explainCapability, setExplainCapability] = useState("");
   const [explainOpen, setExplainOpen] = useState(false);
 

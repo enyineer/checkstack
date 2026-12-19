@@ -1,7 +1,7 @@
 import { extensionScope } from "@checkstack/frontend-api";
 import { pluginMetadata } from "@checkstack/script-packages-common";
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
-import { FactList } from "@checkstack/ui";
+import { FactList, IdText} from "@checkstack/ui";
 import { scriptPackageVulnerabilityProblem } from "@checkstack/script-packages-common";
 
 const scope = extensionScope(pluginMetadata);
@@ -29,10 +29,10 @@ export const scriptPackageVulnerabilityEvidence = defineProblemEvidenceRenderer(
                 rel="noreferrer"
                 className="underline"
               >
-                {evidence.title || evidence.advisoryId}
+                {evidence.title || <IdText value={evidence.advisoryId} />}
               </a>
             ) : (
-              evidence.title || evidence.advisoryId
+              evidence.title || <IdText value={evidence.advisoryId} />
             ),
           },
           { label: "Severity", value: evidence.advisorySeverity },

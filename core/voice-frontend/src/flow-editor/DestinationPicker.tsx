@@ -1,5 +1,9 @@
 import React from "react";
-import { paletteItemsOf, type FlowGraph } from "@checkstack/voice-common";
+import {
+  END_CALL_NODE_TYPE,
+  paletteItemsOf,
+  type FlowGraph,
+} from "@checkstack/voice-common";
 import {
   Select,
   SelectContent,
@@ -14,13 +18,15 @@ import {
   currentChoice,
   decodeChoice,
   encodeChoice,
+  hangupItemOf,
+  nodeLabelOf,
   nodeOptions,
   type DestinationChoice,
 } from "./flow-editor.logic";
 import { useFlowNodeTypes } from "./node-types";
 
 /**
- * Where one output goes: the other nodes, "hang up here", "not connected" and
+ * Where one output goes: the other nodes, a new Hang up node, "not connected" and
  * "New node...". The same control on the phone outline and in the desktop
  * inspector, so connecting never needs a drag.
  */
@@ -54,14 +60,16 @@ export function DestinationPicker({
     >
       <SelectTrigger
         id={id}
-        aria-label={`${portLabel} of ${nodeId}: where it goes`}
+        aria-label={`${portLabel} of ${nodeLabelOf({ graph, id: nodeId, nodeTypes })}: where it goes`}
         className="min-w-0"
       >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
         <SelectItem value="none">Not connected</SelectItem>
-        <SelectItem value="end">Hang up here</SelectItem>
+        {hangupItemOf({ nodeTypes }) && (
+          <SelectItem value="hangup">Add hang up node here</SelectItem>
+        )}
         <SelectSeparator />
         <SelectGroup>
           <SelectLabel>Go to</SelectLabel>
@@ -74,11 +82,13 @@ export function DestinationPicker({
         <SelectSeparator />
         <SelectGroup>
           <SelectLabel>New node...</SelectLabel>
-          {paletteItemsOf({ catalog: nodeTypes.catalog }).map((item) => (
-            <SelectItem key={item.key} value={`new:${item.key}`}>
-              New: {item.label}
-            </SelectItem>
-          ))}
+          {paletteItemsOf({ catalog: nodeTypes.catalog })
+            .filter((item) => item.type !== END_CALL_NODE_TYPE)
+            .map((item) => (
+              <SelectItem key={item.key} value={`new:${item.key}`}>
+                New: {item.label}
+              </SelectItem>
+            ))}
         </SelectGroup>
       </SelectContent>
     </Select>

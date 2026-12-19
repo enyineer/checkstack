@@ -319,7 +319,7 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
             context={{
               systems: selectedVisible.map((id) => ({
                 id,
-                name: systems.find((s) => s.id === id)?.name ?? id,
+                name: systems.find((s) => s.id === id)?.name ?? "Unknown system",
               })),
               onDone: clearSelection,
             }}

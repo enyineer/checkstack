@@ -112,7 +112,7 @@ const PagesPageContent: React.FC = () => {
           {p.openedBy && (
             <span className="text-muted-foreground">
               {" "}
-              by {p.openedBy.name ?? p.openedBy.userId}
+              by {p.openedBy.name ?? "an unknown person"}
             </span>
           )}
         </span>

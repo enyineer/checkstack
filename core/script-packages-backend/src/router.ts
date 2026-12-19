@@ -27,6 +27,7 @@ import {
   RegistryClientError,
 } from "./registry-client";
 import * as schema from "./schema";
+import { withSatelliteNames } from "./satellite-sync-names";
 
 export interface ScriptPackagesRouterDeps {
   db: SafeDatabase<typeof schema>;
@@ -57,6 +58,11 @@ export interface ScriptPackagesRouterDeps {
    * Provided by the plugin (wires the broadcast hook).
    */
   onSandboxPolicyChanged(policy: SandboxPolicy): Promise<void>;
+  /**
+   * Satellite id -> display name, fetched in one call through the satellite
+   * plugin's API. Provided by the plugin (wires the satellite client).
+   */
+  listSatelliteNames(): Promise<ReadonlyMap<string, string>>;
 }
 
 export function createScriptPackagesRouter({
@@ -68,6 +74,7 @@ export function createScriptPackagesRouter({
   registryToken,
   sandboxPolicy,
   onSandboxPolicyChanged,
+  listSatelliteNames,
 }: ScriptPackagesRouterDeps) {
   const packages = createPackageStore(db);
   const registry = createRegistryConfigStore(db);
@@ -188,7 +195,10 @@ export function createScriptPackagesRouter({
 
     // ─── Per-host status ──────────────────────────────────────────────────
     listSatelliteSyncState: os.listSatelliteSyncState.handler(async () => ({
-      items: await satellites.list(),
+      items: await withSatelliteNames({
+        items: await satellites.list(),
+        listSatelliteNames,
+      }),
     })),
 
     reportSatelliteSyncState: os.reportSatelliteSyncState.handler(

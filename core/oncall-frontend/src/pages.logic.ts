@@ -1,9 +1,11 @@
 import type { StatusOrNeutral } from "@checkstack/common";
-import type {
-  Page,
-  PageStatus,
-  PageSyncLink,
-  PageTimelineEvent,
+import {
+  ESCALATION_REASON_REQUESTED,
+  type Page,
+  type PageAckVia,
+  type PageStatus,
+  type PageSyncLink,
+  type PageTimelineEvent,
 } from "@checkstack/oncall-common";
 
 export type PageTone = "attention" | "ok" | "neutral" | "bad";
@@ -41,7 +43,7 @@ export function statusPresentation({
   }
 }
 
-const VIA_LABELS: Record<string, string> = {
+const VIA_LABELS: Record<PageAckVia, string> = {
   ui: "in Checkstack",
   notification: "from a notification",
   voice: "on a phone call",
@@ -52,7 +54,12 @@ const VIA_LABELS: Record<string, string> = {
 
 export function viaLabel({ via }: { via: string | null }): string | null {
   if (!via) return null;
-  return VIA_LABELS[via] ?? `via ${via}`;
+  return knownViaLabel({ via }) ?? `via ${via}`;
+}
+
+/** The wording for a known acknowledgement source; null for anything else. */
+export function knownViaLabel({ via }: { via: string }): string | null {
+  return Object.hasOwn(VIA_LABELS, via) ? VIA_LABELS[via as PageAckVia] : null;
 }
 
 const nameOf = ({
@@ -139,21 +146,35 @@ export function describeEvent({ event }: { event: PageTimelineEvent }): string {
       return event.detail ?? "Page opened";
     }
     case "escalated": {
-      return event.level === null
-        ? "Escalated"
-        : `Escalated to level ${event.level + 1}${event.cycle ? `, repeat ${event.cycle}` : ""}`;
+      if (event.level === null) return "Escalated";
+      const where = `Escalated to level ${event.level + 1}${event.cycle ? `, repeat ${event.cycle}` : ""}`;
+      // The backend marks an escalation somebody asked for in a phone call; the timer's wording is not shown.
+      return event.detail === ESCALATION_REASON_REQUESTED
+        ? `${where}: ${who ?? "Someone"} asked on a phone call`
+        : where;
+    }
+    case "declined": {
+      return `${who ?? "Someone"} declined on a phone call`;
+    }
+    case "escalate_requested": {
+      return `${who ?? "Someone"} asked to escalate on a phone call`;
     }
     case "skipped_level": {
       return `Level ${(event.level ?? 0) + 1} skipped: nobody is on call there`;
     }
     case "acknowledged": {
-      return `${who ?? "Someone"} acknowledged${event.detail ? ` ${event.detail}` : ""}`;
+      // The backend stores the raw `via` as the event detail; word it exactly
+      // like the pages list and drop anything we do not recognise.
+      const via = event.detail ? knownViaLabel({ via: event.detail }) : null;
+      return `${who ?? "Someone"} acknowledged${via ? ` ${via}` : ""}`;
     }
     case "resolved": {
       return event.detail ?? "Page resolved";
     }
     case "expired": {
-      return "Nobody answered after the last level: the page expired";
+      return event.detail === ESCALATION_REASON_REQUESTED
+        ? `${who ?? "Someone"} asked to escalate at the last level: the page expired`
+        : "Nobody answered after the last level: the page expired";
     }
     case "responder_assigned": {
       return `${who ?? "Someone"} became the responder`;

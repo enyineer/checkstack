@@ -26,6 +26,11 @@ export interface VerdictCounts {
   watch: number;
   /** Systems with no problem; null when the size of the scope is unknown. */
   up: number | null;
+  /**
+   * Systems with no problem whose status nothing measures (no health check):
+   * "No data", never counted in `up`. Null when unknown.
+   */
+  noData: number | null;
   /** Listed systems somebody acknowledged. */
   acknowledged: number;
 }
@@ -42,6 +47,7 @@ export function verdictCounts({
     degraded: tones.warn,
     watch: tones.info,
     up: data.healthy.count,
+    noData: data.healthy.noData,
     acknowledged: data.groups.filter((group) => group.acknowledgement).length,
   };
 }
@@ -153,6 +159,14 @@ export function verdictHeadline({
   const up = data.healthy.count;
   if (up === null || up === 0) {
     return { tone: "neutral", text: "No problems found" };
+  }
+  const noData = data.healthy.noData ?? 0;
+  if (noData > 0) {
+    // Systems without data are not up: the all-clear says what was measured.
+    return {
+      tone: "green",
+      text: `No problems found, ${up.toLocaleString("en-US")} up and ${noData.toLocaleString("en-US")} without data`,
+    };
   }
   return {
     tone: "green",

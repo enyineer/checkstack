@@ -59,12 +59,34 @@ export const pageEscalatedPayloadSchema = z.object({
   level: z.number().int(),
   cycle: z.number().int(),
   userIds: z.array(z.string()),
+  /**
+   * Why the page moved on: `"timeout"` (nobody answered in time) or
+   * `"requested"` (somebody asked for it in a phone call). An open
+   * string: ignore a value you do not know. Absent in events from older pods.
+   */
+  reason: z.string().optional(),
 });
 export const pageEscalatedHook = defineHook({
   id: "oncall.page.escalated",
   version: 1,
-  description: "A page moved on to a later level or the next pass because nobody answered.",
+  description: "A page moved on to a later level or the next pass because nobody answered in time or somebody asked for it in a phone call.",
   payload: pageEscalatedPayloadSchema,
+});
+
+/** Somebody declined a page on a phone call. Fires once per person and level. */
+export const pageDeclinedPayloadSchema = z.object({
+  ...PageRefPayload,
+  userId: z.string(),
+  userName: z.string().nullable(),
+  level: z.number().int(),
+  cycle: z.number().int(),
+});
+export const pageDeclinedHook = defineHook({
+  id: "oncall.page.declined",
+  version: 1,
+  description:
+    "Somebody declined a page on a phone call (once per person and level).",
+  payload: pageDeclinedPayloadSchema,
 });
 
 /** Nobody answered after the last level of the last pass. */

@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
   SegmentedControl,
+  IdText,
 } from "@checkstack/ui";
 import {
   accessApiRef,
@@ -292,7 +293,7 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
                   {form.objectId !== "" && (
                     <p className="text-xs text-muted-foreground">
                       Checking object{" "}
-                      <span className="font-mono">{form.objectId}</span>.
+                      <IdText value={form.objectId} />.
                     </p>
                   )}
                 </div>

@@ -6,6 +6,10 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * `/checkstack/*`. If that serving breaks (or a doc page the app links to is
  * renamed), these fail instead of users hitting a 404.
  */
+// The docs site is documentation, not app data: its pages quote sample UUIDs
+// in code examples, which the id-leak guard must not flag.
+test.use({ idLeakGuard: false });
+
 test.describe("in-app user guide", () => {
   test("serves the Starlight docs at /checkstack/user-guide/ (not a 404)", async ({
     page,

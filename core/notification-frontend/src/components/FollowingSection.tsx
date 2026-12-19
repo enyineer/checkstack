@@ -124,7 +124,7 @@ function FollowRow({ follow, titleOf }: { follow: MyFollow; titleOf: Map<string,
             ) : (
               follow.alertTypeIds.map((id) => (
                 <Badge key={id} variant="secondary">
-                  {titleOf.get(id) ?? id} muted
+                  {titleOf.get(id) ?? "Unknown alert type"} muted
                 </Badge>
               ))
             )
@@ -133,7 +133,7 @@ function FollowRow({ follow, titleOf }: { follow: MyFollow; titleOf: Map<string,
           ) : (
             follow.alertTypeIds.map((id) => (
               <Badge key={id} variant="secondary">
-                {titleOf.get(id) ?? id}
+                {titleOf.get(id) ?? "Unknown alert type"}
               </Badge>
             ))
           )}

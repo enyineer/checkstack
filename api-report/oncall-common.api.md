@@ -105,6 +105,11 @@ const CreateScheduleInputSchema: z.ZodObject<{ name: z.ZodString; description: z
 const DEFAULT_ESCALATION_TIMEOUT_MINUTES: 15
 ```
 
+### ESCALATION_REASON_REQUESTED
+```ts
+const ESCALATION_REASON_REQUESTED: "requested"
+```
+
 ### EscalationChain
 ```ts
 interface EscalationChain { policyId: string | null; repeatCount: number; levels: ChainLevel[]; }
@@ -133,6 +138,16 @@ const EscalationLevelSchema: z.ZodObject<{ id: z.ZodString; position: z.ZodNumbe
 ### EscalationPolicy
 ```ts
 type EscalationPolicy = z.infer<typeof EscalationPolicySchema>;
+```
+
+### EscalationPolicyDetail
+```ts
+type EscalationPolicyDetail = z.infer<typeof EscalationPolicyDetailSchema>;
+```
+
+### EscalationPolicyDetailSchema
+```ts
+const EscalationPolicyDetailSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; repeatCount: z.ZodNumber; levels: z.ZodArray<z.ZodObject<{ id: z.ZodString; position: z.ZodNumber; timeoutMinutes: z.ZodNumber; targets: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ user: "user"; schedule: "schedule"; team: "team"; }>; id: z.ZodString; }, z.core.$strip>>; callFlowId: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; people: z.ZodArray<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### EscalationPolicySchema
@@ -312,7 +327,7 @@ const OnCallUserSchema: z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: 
 
 ### OncallApi
 ```ts
-const OncallApi: ClientDefinition<{ listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodD ...[len=38547 sha1=7e8c33766099]
+const OncallApi: ClientDefinition<{ listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodD ...[len=38734 sha1=60c7f4f9c411]
 ```
 
 ### OncallContract
@@ -332,7 +347,7 @@ const OverrideSchema: z.ZodObject<{ id: z.ZodString; scheduleId: z.ZodString; us
 
 ### PAGE_EVENT_TYPES
 ```ts
-const PAGE_EVENT_TYPES: readonly ["opened", "notified", "delivered", "delivery_failed", "escalated", "skipped_level", "acknowledged", "resolved", "expired", "responder_assigned", "note", "sync_failed"]
+const PAGE_EVENT_TYPES: readonly ["opened", "notified", "delivered", "delivery_failed", "escalated", "skipped_level", "acknowledged", "declined", "escalate_requested", "resolved", "expired", "responder_assigned", "note", "sync_failed"]
 ```
 
 ### PAGE_FILTERS
@@ -377,7 +392,7 @@ type PageDetail = z.infer<typeof PageDetailSchema>;
 
 ### PageDetailSchema
 ```ts
-const PageDetailSchema: z.ZodObject<{ page: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; systemName: z.ZodNullable<z.ZodString>; problemId: z.ZodNullable<z.ZodString>; incidentId: z.ZodNullable<z.ZodString>; title: z.ZodString; severity: z.ZodNullable<z.ZodString>; status: z.ZodEnum<{ open: "open"; expired: "expired"; resolved: "resolved"; acknowledged: "acknowledged"; }>; source: z.ZodEn ...[len=2186 sha1=169ffd935fc9]
+const PageDetailSchema: z.ZodObject<{ page: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; systemName: z.ZodNullable<z.ZodString>; problemId: z.ZodNullable<z.ZodString>; incidentId: z.ZodNullable<z.ZodString>; title: z.ZodString; severity: z.ZodNullable<z.ZodString>; status: z.ZodEnum<{ open: "open"; expired: "expired"; resolved: "resolved"; acknowledged: "acknowledged"; }>; source: z.ZodEn ...[len=2250 sha1=804a787588d0]
 ```
 
 ### PageEvent
@@ -387,7 +402,7 @@ type PageEvent = { type: "timeout"; level: number; cycle: number; } | { type: "a
 
 ### PageEventSchema
 ```ts
-const PageEventSchema: z.ZodObject<{ id: z.ZodString; at: z.ZodDate; type: z.ZodEnum<{ note: "note"; expired: "expired"; resolved: "resolved"; notified: "notified"; acknowledged: "acknowledged"; opened: "opened"; delivered: "delivered"; delivery_failed: "delivery_failed"; escalated: "escalated"; skipped_level: "skipped_level"; responder_assigned: "responder_assigned"; sync_failed: "sync_failed"; }>; level: z.ZodNullable<z.ZodNumber>; cycle: z.ZodNullable<z.ZodNumber>; user: z.ZodNullable<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; channel: z.ZodNullable<z.ZodString>; detail: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+const PageEventSchema: z.ZodObject<{ id: z.ZodString; at: z.ZodDate; type: z.ZodEnum<{ note: "note"; expired: "expired"; resolved: "resolved"; notified: "notified"; acknowledged: "acknowledged"; opened: "opened"; delivered: "delivered"; delivery_failed: "delivery_failed"; escalated: "escalated"; skipped_level: "skipped_level"; declined: "declined"; escalate_requested: "escalate_requested"; responder_assigned: "responder_assigned"; sync_failed: "sync_failed"; }>; level: z.ZodNullable<z.ZodNumber>; cycle: z.ZodNullable<z.ZodNumber>; user: z.ZodNullable<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; channel: z.ZodNullable<z.ZodString>; detail: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
 ### PageEventType
@@ -397,7 +412,7 @@ type PageEventType = z.infer<typeof PageEventTypeSchema>;
 
 ### PageEventTypeSchema
 ```ts
-const PageEventTypeSchema: z.ZodEnum<{ note: "note"; expired: "expired"; resolved: "resolved"; notified: "notified"; acknowledged: "acknowledged"; opened: "opened"; delivered: "delivered"; delivery_failed: "delivery_failed"; escalated: "escalated"; skipped_level: "skipped_level"; responder_assigned: "responder_assigned"; sync_failed: "sync_failed"; }>
+const PageEventTypeSchema: z.ZodEnum<{ note: "note"; expired: "expired"; resolved: "resolved"; notified: "notified"; acknowledged: "acknowledged"; opened: "opened"; delivered: "delivered"; delivery_failed: "delivery_failed"; escalated: "escalated"; skipped_level: "skipped_level"; declined: "declined"; escalate_requested: "escalate_requested"; responder_assigned: "responder_assigned"; sync_failed: "sync_failed"; }>
 ```
 
 ### PageFilter
@@ -827,7 +842,7 @@ const oncallCapabilities: Record<"view" | "manage" | "respond", CapabilityDefini
 
 ### oncallContract
 ```ts
-const oncallContract: { listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updated ...[len=38534 sha1=3047c79a9382]
+const oncallContract: { listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updated ...[len=38721 sha1=c8773189c87e]
 ```
 
 ### oncallPagingSyncProcedures
@@ -875,14 +890,24 @@ const pageAcknowledgedHook: Hook<{ userId: string; userName: string | null; via:
 const pageAcknowledgedPayloadSchema: z.ZodObject<{ userId: z.ZodString; userName: z.ZodNullable<z.ZodString>; via: z.ZodString; acknowledgedAt: z.ZodString; pageId: z.ZodString; systemId: z.ZodString; problemId: z.ZodNullable<z.ZodString>; title: z.ZodString; }, z.core.$strip>
 ```
 
+### pageDeclinedHook
+```ts
+const pageDeclinedHook: Hook<{ userId: string; userName: string | null; level: number; cycle: number; pageId: string; systemId: string; problemId: string | null; title: string; }>
+```
+
+### pageDeclinedPayloadSchema
+```ts
+const pageDeclinedPayloadSchema: z.ZodObject<{ userId: z.ZodString; userName: z.ZodNullable<z.ZodString>; level: z.ZodNumber; cycle: z.ZodNumber; pageId: z.ZodString; systemId: z.ZodString; problemId: z.ZodNullable<z.ZodString>; title: z.ZodString; }, z.core.$strip>
+```
+
 ### pageEscalatedHook
 ```ts
-const pageEscalatedHook: Hook<{ level: number; cycle: number; userIds: string[]; pageId: string; systemId: string; problemId: string | null; title: string; }>
+const pageEscalatedHook: Hook<{ level: number; cycle: number; userIds: string[]; pageId: string; systemId: string; problemId: string | null; title: string; reason?: string | undefined; }>
 ```
 
 ### pageEscalatedPayloadSchema
 ```ts
-const pageEscalatedPayloadSchema: z.ZodObject<{ level: z.ZodNumber; cycle: z.ZodNumber; userIds: z.ZodArray<z.ZodString>; pageId: z.ZodString; systemId: z.ZodString; problemId: z.ZodNullable<z.ZodString>; title: z.ZodString; }, z.core.$strip>
+const pageEscalatedPayloadSchema: z.ZodObject<{ level: z.ZodNumber; cycle: z.ZodNumber; userIds: z.ZodArray<z.ZodString>; reason: z.ZodOptional<z.ZodString>; pageId: z.ZodString; systemId: z.ZodString; problemId: z.ZodNullable<z.ZodString>; title: z.ZodString; }, z.core.$strip>
 ```
 
 ### pageExpiredHook

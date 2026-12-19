@@ -272,10 +272,10 @@ function LinksCard({ problem }: { problem: ProblemDetail }) {
               <span className="text-muted-foreground">{link.linkTypeLabel}: </span>
               {link.href ? (
                 <Link className="text-link hover:underline" to={link.href}>
-                  {link.label ?? link.objectId}
+                  {link.label ?? "Unknown item"}
                 </Link>
               ) : (
-                (link.label ?? link.objectId)
+                (link.label ?? "Unknown item")
               )}
             </li>
           ))}

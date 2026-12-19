@@ -767,6 +767,12 @@
                 "satelliteId": {
                   "type": "string"
                 },
+                "satelliteName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "status": {
                   "enum": [
                     "pending",
@@ -790,7 +796,8 @@
                 "lockfileHash",
                 "status",
                 "errorMessage",
-                "syncedAt"
+                "syncedAt",
+                "satelliteName"
               ],
               "type": "object"
             },

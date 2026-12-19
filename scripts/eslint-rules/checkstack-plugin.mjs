@@ -20,6 +20,7 @@ import { noDirectRoleMembershipWrites } from "./no-direct-role-membership-writes
 import { noDirectSystemStatusRead } from "./no-direct-system-status-read.mjs";
 import { noDirectHealthRunInsert } from "./no-direct-health-run-insert.mjs";
 import { noStateSeedInEffect } from "./no-state-seed-in-effect.mjs";
+import { noRawIdDisplay } from "./no-raw-id-display.mjs";
 import { noSharedProcessTestPollution } from "./no-shared-process-test-pollution.mjs";
 // Published rule (also consumed by third-party plugins via
 // `@checkstack/eslint-plugin`); registered here so the monorepo keeps ONE
@@ -45,6 +46,7 @@ export default {
     "no-direct-health-run-insert": noDirectHealthRunInsert,
     "no-state-seed-in-effect": noStateSeedInEffect,
     "no-shared-process-test-pollution": noSharedProcessTestPollution,
+    "no-raw-id-display": noRawIdDisplay,
     "porcelain-visual-rules": porcelainVisualRules,
   },
 };

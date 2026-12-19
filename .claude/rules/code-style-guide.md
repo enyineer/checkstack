@@ -47,3 +47,14 @@ via `useInitOnceForKey`) MUST set `gcTime: 0` on the loader query —
 otherwise stale-while-revalidate races the one-shot init and reopened
 editors show pre-mutation data. Full rationale: see
 `docs/src/content/docs/developer-guide/frontend/query-invalidation.md`.
+
+# Never show raw ids
+
+A record's id (UUID) is never the visible label of that record: not as text, not
+in a `label`/`title`/`aria-label`, and never as a `name ?? id` fallback. Resolve
+the name (batched per list), show a neutral placeholder while loading and
+"Unknown <thing>" when the record is missing. A raw identifier that is meant to
+be read (request id, token, plugin id in dev tools) goes through `<IdText>` or
+`<CopyableValue>` from `@checkstack/ui`. Enforced by the lint rule
+`checkstack/no-raw-id-display` and the E2E id-leak guard; see
+`docs/src/content/docs/developer-guide/frontend/ui-guards.md`.

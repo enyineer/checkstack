@@ -248,3 +248,14 @@ export function pageNotificationKey({
 }): string {
   return `oncall.page:${pageId}:${cycle}:${level}`;
 }
+
+// ---------------------------------------------------------------------------
+// Answers given in a phone call
+// ---------------------------------------------------------------------------
+
+/**
+ * Event detail that marks an escalation or expiry the callee asked for in a
+ * phone call (the Escalate card of a call flow), not one the level's timer
+ * caused.
+ */
+export const ESCALATION_REASON_REQUESTED = "requested";

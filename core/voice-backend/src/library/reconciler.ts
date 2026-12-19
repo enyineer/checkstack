@@ -52,6 +52,7 @@ export function speechNamespaceDefinition({
   return {
     id: VOICE_SPEECH_NAMESPACE,
     sizeClass: "large",
+    title: "Voice: speech models",
     description:
       "Speech engine and model files downloaded once and shared with every server.",
     ...(listReferenced ? { listReferenced } : {}),

@@ -120,7 +120,6 @@ const ackFlow = ({ text = "Press 1" }: { text?: string } = {}): FlowGraph => ({
       id: "ack",
       type: "voice.action",
       action: "acknowledge",
-      endPorts: ["done"],
     },
   ],
   edges: [
@@ -570,7 +569,7 @@ describe.skipIf(!isIntegrationEnabled())(
               messages: { invalidKey: "x", notUnderstood: "y" },
               entryNodeId: "h",
               nodes: [
-                { id: "h", type: "voice.hangup", routes: {}, endPorts: [] },
+                { id: "h", type: "voice.hangup", routes: {} },
               ],
             }),
             JSON.stringify({ status: "idle", visits: {}, composed: {} }),

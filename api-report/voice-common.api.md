@@ -7,7 +7,7 @@
 
 ### ACTION_KINDS
 ```ts
-const ACTION_KINDS: readonly ["acknowledge", "decline"]
+const ACTION_KINDS: readonly ["acknowledge", "escalate", "decline"]
 ```
 
 ### ActionConfig
@@ -17,7 +17,7 @@ type ActionConfig = z.infer<typeof ActionConfigSchema>;
 
 ### ActionConfigSchema
 ```ts
-const ActionConfigSchema: z.ZodObject<{ action: z.ZodEnum<{ acknowledge: "acknowledge"; decline: "decline"; }>; confirm: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; }, z.core.$strip>
+const ActionConfigSchema: z.ZodObject<{ action: z.ZodEnum<{ acknowledge: "acknowledge"; escalate: "escalate"; decline: "decline"; }>; confirm: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; }, z.core.$strip>
 ```
 
 ### ActionKind
@@ -27,7 +27,7 @@ type ActionKind = z.infer<typeof ActionKindSchema>;
 
 ### ActionKindSchema
 ```ts
-const ActionKindSchema: z.ZodEnum<{ acknowledge: "acknowledge"; decline: "decline"; }>
+const ActionKindSchema: z.ZodEnum<{ acknowledge: "acknowledge"; escalate: "escalate"; decline: "decline"; }>
 ```
 
 ### AssistantConnectionSchema
@@ -52,7 +52,7 @@ const CALL_LIFECYCLE_EVENTS: readonly ["ringing", "answered", "no_answer", "busy
 
 ### CALL_OUTCOMES
 ```ts
-const CALL_OUTCOMES: readonly ["acknowledge", "decline", "timeout", "hangup"]
+const CALL_OUTCOMES: readonly ["acknowledge", "escalate", "decline", "timeout", "hangup"]
 ```
 
 ### CALL_STATUSES
@@ -62,7 +62,7 @@ const CALL_STATUSES: readonly ["queued", "placing", "ringing", "answered", "comp
 
 ### COLUMN_WIDTH
 ```ts
-const COLUMN_WIDTH: 340
+const COLUMN_WIDTH: number
 ```
 
 ### CallCommand
@@ -92,7 +92,7 @@ const CallFlowNameSchema: z.ZodString
 
 ### CallFlowSchema
 ```ts
-const CallFlowSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "kind">; graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; endPorts: z.ZodOptional<z.ZodArray<z.ZodString>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; isDefault: z.ZodBoolean; }, z.core.$strip>
+const CallFlowSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "kind">; graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; isDefault: z.ZodBoolean; }, z.core.$strip>
 ```
 
 ### CallFlowScope
@@ -122,7 +122,7 @@ type CallOutcome = z.infer<typeof CallOutcomeSchema>;
 
 ### CallOutcomeSchema
 ```ts
-const CallOutcomeSchema: z.ZodEnum<{ timeout: "timeout"; acknowledge: "acknowledge"; decline: "decline"; hangup: "hangup"; }>
+const CallOutcomeSchema: z.ZodEnum<{ timeout: "timeout"; acknowledge: "acknowledge"; escalate: "escalate"; decline: "decline"; hangup: "hangup"; }>
 ```
 
 ### CallRecord
@@ -132,7 +132,7 @@ type CallRecord = z.infer<typeof CallRecordSchema>;
 
 ### CallRecordSchema
 ```ts
-const CallRecordSchema: z.ZodObject<{ callId: z.ZodString; notificationId: z.ZodNullable<z.ZodString>; providerId: z.ZodString; to: z.ZodString; status: z.ZodEnum<{ failed: "failed"; queued: "queued"; completed: "completed"; placing: "placing"; ringing: "ringing"; answered: "answered"; no_answer: "no_answer"; busy: "busy"; }>; outcome: z.ZodNullable<z.ZodEnum<{ timeout: "timeout"; acknowledge: "acknowledge"; decline: "decline"; hangup: "hangup"; }>>; digits: z.ZodArray<z.ZodString>; timeline: z.ZodArray<z.ZodObject<{ status: z.ZodString; at: z.ZodString; detail: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; createdAt: z.ZodString; }, z.core.$strip>
+const CallRecordSchema: z.ZodObject<{ callId: z.ZodString; notificationId: z.ZodNullable<z.ZodString>; providerId: z.ZodString; to: z.ZodString; status: z.ZodEnum<{ failed: "failed"; queued: "queued"; completed: "completed"; placing: "placing"; ringing: "ringing"; answered: "answered"; no_answer: "no_answer"; busy: "busy"; }>; outcome: z.ZodNullable<z.ZodEnum<{ timeout: "timeout"; acknowledge: "acknowledge"; escalate: "escalate"; decline: "decline"; hangup: "hangup"; }>>; digits: z.ZodArray<z.ZodString>; timeline: z.ZodArray<z.ZodObject<{ status: z.ZodString; at: z.ZodString; detail: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; createdAt: z.ZodString; }, z.core.$strip>
 ```
 
 ### CallStatus
@@ -147,7 +147,7 @@ const CallStatusSchema: z.ZodEnum<{ failed: "failed"; queued: "queued"; complete
 
 ### CompiledActionFieldsSchema
 ```ts
-const CompiledActionFieldsSchema: z.ZodObject<{ action: z.ZodEnum<{ acknowledge: "acknowledge"; decline: "decline"; }>; confirm: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const CompiledActionFieldsSchema: z.ZodObject<{ action: z.ZodEnum<{ acknowledge: "acknowledge"; escalate: "escalate"; decline: "decline"; }>; confirm: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### CompiledActionNode
@@ -162,7 +162,7 @@ type CompiledCallFlow = z.infer<typeof CompiledCallFlowSchema>;
 
 ### CompiledCallFlowSchema
 ```ts
-const CompiledCallFlowSchema: z.ZodObject<{ flowId: z.ZodString; locale: z.ZodString; messages: z.ZodObject<{ invalidKey: z.ZodString; notUnderstood: z.ZodString; }, z.core.$strip>; entryNodeId: z.ZodString; nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; routes: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; endPorts: z.ZodDefault<z.ZodArray<z.ZodString>>; compose: z.ZodOptional<z.ZodObject<{ instruction: z.ZodString; maxWords: z.ZodNumber; budgetSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$loose>>; }, z.core.$strip>
+const CompiledCallFlowSchema: z.ZodObject<{ flowId: z.ZodString; locale: z.ZodString; messages: z.ZodObject<{ invalidKey: z.ZodString; notUnderstood: z.ZodString; }, z.core.$strip>; entryNodeId: z.ZodString; nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; routes: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; compose: z.ZodOptional<z.ZodObject<{ instruction: z.ZodString; maxWords: z.ZodNumber; budgetSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$loose>>; }, z.core.$strip>
 ```
 
 ### CompiledFlowNode
@@ -172,7 +172,7 @@ type CompiledFlowNode = z.infer<typeof CompiledFlowNodeSchema>;
 
 ### CompiledFlowNodeSchema
 ```ts
-const CompiledFlowNodeSchema: z.ZodObject<{ id: z.ZodString; type: z.ZodString; routes: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; endPorts: z.ZodDefault<z.ZodArray<z.ZodString>>; compose: z.ZodOptional<z.ZodObject<{ instruction: z.ZodString; maxWords: z.ZodNumber; budgetSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$loose>
+const CompiledFlowNodeSchema: z.ZodObject<{ id: z.ZodString; type: z.ZodString; routes: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; compose: z.ZodOptional<z.ZodObject<{ instruction: z.ZodString; maxWords: z.ZodNumber; budgetSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$loose>
 ```
 
 ### CompiledHangupFieldsSchema
@@ -257,7 +257,7 @@ type CreateCallFlowInput = z.infer<typeof CreateCallFlowInputSchema>;
 
 ### CreateCallFlowInputSchema
 ```ts
-const CreateCallFlowInputSchema: z.ZodObject<{ name: z.ZodString; graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; endPorts: z.ZodOptional<z.ZodArray<z.ZodString>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; isDefault: z.ZodOptional<z.ZodBoolean>; teamId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const CreateCallFlowInputSchema: z.ZodObject<{ name: z.ZodString; graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; isDefault: z.ZodOptional<z.ZodBoolean>; teamId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### DEFAULT_ASSISTANT_BUDGET_SECONDS
@@ -295,6 +295,21 @@ const DTMF_KEYS: readonly ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0"
 const DtmfKeySchema: z.ZodString
 ```
 
+### END_CALL_NODE_TYPE
+```ts
+const END_CALL_NODE_TYPE: "voice.hangup"
+```
+
+### ESTIMATED_HEADER_HEIGHT
+```ts
+const ESTIMATED_HEADER_HEIGHT: 64
+```
+
+### ESTIMATED_ROW_HEIGHT
+```ts
+const ESTIMATED_ROW_HEIGHT: 29
+```
+
 ### FALLBACK_LOCALE
 ```ts
 const FALLBACK_LOCALE: "en"
@@ -327,7 +342,7 @@ type FlowGraph = z.infer<typeof FlowGraphSchema>;
 
 ### FlowGraphSchema
 ```ts
-const FlowGraphSchema: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; endPorts: z.ZodOptional<z.ZodArray<z.ZodString>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>
+const FlowGraphSchema: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>
 ```
 
 ### FlowIssue
@@ -367,12 +382,12 @@ interface FlowNodeEditorProps<TNode extends FlowNode = FlowNode> { node: TNode; 
 
 ### FlowNodeEditorSlot
 ```ts
-const FlowNodeEditorSlot: SlotDefinition<FlowNodeEditorProps<{ [x: string]: unknown; id: string; type: string; position?: { x: number; y: number; } | undefined; endPorts?: string[] | undefined; configVersion?: number | undefined; }>, FlowNodeEditorMetadata>
+const FlowNodeEditorSlot: SlotDefinition<FlowNodeEditorProps<{ [x: string]: unknown; id: string; type: string; position?: { x: number; y: number; } | undefined; configVersion?: number | undefined; }>, FlowNodeEditorMetadata>
 ```
 
 ### FlowNodeSchema
 ```ts
-const FlowNodeSchema: z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; endPorts: z.ZodOptional<z.ZodArray<z.ZodString>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>
+const FlowNodeSchema: z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>
 ```
 
 ### FlowNodeTextField
@@ -565,9 +580,19 @@ const MAX_TRANSCRIBE_BUDGET_SECONDS: 30
 const MIN_SPEECH_CONFIDENCE: 0.3
 ```
 
+### NODE_CARD_WIDTH
+```ts
+const NODE_CARD_WIDTH: 260
+```
+
 ### NODE_ENVELOPE_KEYS
 ```ts
 const NODE_ENVELOPE_KEYS: readonly string[]
+```
+
+### NODE_INPUT_OFFSET
+```ts
+const NODE_INPUT_OFFSET: 22
 ```
 
 ### NodeIdSchema
@@ -637,7 +662,7 @@ type PlaceCallRequest = z.infer<typeof PlaceCallRequestSchema>;
 
 ### PlaceCallRequestSchema
 ```ts
-const PlaceCallRequestSchema: z.ZodObject<{ callId: z.ZodString; to: z.ZodString; locale: z.ZodString; flow: z.ZodObject<{ flowId: z.ZodString; locale: z.ZodString; messages: z.ZodObject<{ invalidKey: z.ZodString; notUnderstood: z.ZodString; }, z.core.$strip>; entryNodeId: z.ZodString; nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; routes: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; endPorts: z.ZodDefault<z.ZodArray<z.ZodString>>; compose: z.ZodOptional<z.ZodObject<{ instruction: z.ZodString; maxWords: z.ZodNumber; budgetSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$loose>>; }, z.core.$strip>; variables: z.ZodRecord<z.ZodString, z.ZodString>; }, z.core.$strip>
+const PlaceCallRequestSchema: z.ZodObject<{ callId: z.ZodString; to: z.ZodString; locale: z.ZodString; flow: z.ZodObject<{ flowId: z.ZodString; locale: z.ZodString; messages: z.ZodObject<{ invalidKey: z.ZodString; notUnderstood: z.ZodString; }, z.core.$strip>; entryNodeId: z.ZodString; nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; routes: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; compose: z.ZodOptional<z.ZodObject<{ instruction: z.ZodString; maxWords: z.ZodNumber; budgetSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$loose>>; }, z.core.$strip>; variables: z.ZodRecord<z.ZodString, z.ZodString>; }, z.core.$strip>
 ```
 
 ### PortDeclaration
@@ -667,7 +692,7 @@ const PreviewAssistantTextOutputSchema: z.ZodObject<{ text: z.ZodString; usedFal
 
 ### PreviewFlowInputSchema
 ```ts
-const PreviewFlowInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; endPorts: z.ZodOptional<z.ZodArray<z.ZodString>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; locale: z.ZodString; }, z.core.$strip>
+const PreviewFlowInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; locale: z.ZodString; }, z.core.$strip>
 ```
 
 ### PreviewFlowOutputSchema
@@ -952,12 +977,12 @@ type StoredCallFlow = z.infer<typeof StoredCallFlowSchema>;
 
 ### StoredCallFlowSchema
 ```ts
-const StoredCallFlowSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "kind">; isDefault: z.ZodBoolean; graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; endPorts: z.ZodOptional<z.ZodArray<z.ZodString>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; createdAt: z.ZodString; updatedAt: z.ZodString; }, z.core.$strip>
+const StoredCallFlowSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "kind">; isDefault: z.ZodBoolean; graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; createdAt: z.ZodString; updatedAt: z.ZodString; }, z.core.$strip>
 ```
 
 ### TestCallInputSchema
 ```ts
-const TestCallInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; endPorts: z.ZodOptional<z.ZodArray<z.ZodString>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; providerId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const TestCallInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; providerId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### UninstallDecision
@@ -972,22 +997,22 @@ type UpdateCallFlowInput = z.infer<typeof UpdateCallFlowInputSchema>;
 
 ### UpdateCallFlowInputSchema
 ```ts
-const UpdateCallFlowInputSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodOptional<z.ZodString>; graph: z.ZodOptional<z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; endPorts: z.ZodOptional<z.ZodArray<z.ZodString>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>>; isDefault: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>
+const UpdateCallFlowInputSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodOptional<z.ZodString>; graph: z.ZodOptional<z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>>; isDefault: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>
 ```
 
 ### VOICE_NODE_CONFIG_SCHEMAS
 ```ts
-const VOICE_NODE_CONFIG_SCHEMAS: { readonly say: z.ZodObject<{ source: z.ZodDefault<z.ZodEnum<{ assistant: "assistant"; fixed: "fixed"; }>>; text: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; instruction: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; maxWords: z.ZodOptional<z.ZodNumber>; fallback: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; budgetSeconds: z.ZodOptional<z. ...[len=1501 sha1=6a9bf7ec71fd]
+const VOICE_NODE_CONFIG_SCHEMAS: { readonly say: z.ZodObject<{ source: z.ZodDefault<z.ZodEnum<{ assistant: "assistant"; fixed: "fixed"; }>>; text: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; instruction: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; maxWords: z.ZodOptional<z.ZodNumber>; fallback: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; budgetSeconds: z.ZodOptional<z. ...[len=1523 sha1=01cf23e0a7e2]
 ```
 
 ### VOICE_NODE_PORTS
 ```ts
-const VOICE_NODE_PORTS: { readonly say: PortDeclaration[]; readonly pause: PortDeclaration[]; readonly keypress: readonly [{ source: "list"; field: string; port: string; label: string; kind?: string; }, { readonly source: "fixed"; readonly port: "no-answer"; readonly label: "No answer"; readonly kind: "no-answer"; }, { readonly source: "fixed"; readonly port: "invalid"; readonly label: "Other key"; readonly kind: "invalid"; }]; readonly listen: readonly [{ readonly source: "list"; readonly field: "intents"; readonly port: "intent:{id}"; readonly label: "Says: {label}"; readonly kind: "intent"; }, { source: "list"; field: string; port: string; label: string; kind?: string; }, { readonly source: "fixed"; readonly port: "no-answer"; readonly label: "No answer"; readonly kind: "no-answer"; }, { readonly source: "fixed"; readonly port: "not-understood"; readonly label: "Not understood"; readonly kind: "not-understood"; }]; readonly action: readonly [{ readonly source: "fixed"; readonly port: "done"; readonly label: "Done"; readonly kind: "done"; }]; readonly hangup: readonly []; }
+const VOICE_NODE_PORTS: { readonly say: PortDeclaration[]; readonly pause: PortDeclaration[]; readonly keypress: readonly [{ source: "list"; field: string; port: string; label: string; kind?: string; }, { readonly source: "fixed"; readonly port: "no-answer"; readonly label: "No answer"; readonly kind: "no-answer"; }, { readonly source: "fixed"; readonly port: "invalid"; readonly label: "Other key"; readonly kind: "invalid"; }]; readonly listen: readonly [{ readonly source: "list"; readonly field: "intents"; readonly port: "intent:{id}"; readonly label: "Says: {label}"; readonly kind: "intent"; }, { source: "list"; field: string; port: string; label: string; kind?: string; }, { readonly source: "fixed"; readonly port: "no-answer"; readonly label: "No answer"; readonly kind: "no-answer"; }, { readonly source: "fixed"; readonly port: "not-understood"; readonly label: "Not understood"; readonly kind: "not-understood"; }]; readonly action: readonly []; readonly hangup: readonly []; }
 ```
 
 ### VOICE_NODE_STATIC
 ```ts
-const VOICE_NODE_STATIC: { readonly say: { readonly label: "Say"; readonly description: "Speak a text."; readonly icon: "Volume2"; readonly category: "speak"; readonly order: 10; readonly asksCaller: false; readonly textFields: readonly [{ readonly field: "text"; readonly label: "text"; }, { readonly field: "instruction"; readonly label: "instruction"; }, { readonly field: "fallback"; readonly lab ...[len=3970 sha1=2c977c726b2d]
+const VOICE_NODE_STATIC: { readonly say: { readonly label: "Say"; readonly description: "Speak a text."; readonly icon: "Volume2"; readonly category: "speak"; readonly order: 10; readonly asksCaller: false; readonly textFields: readonly [{ readonly field: "text"; readonly label: "text"; }, { readonly field: "instruction"; readonly label: "instruction"; }, { readonly field: "fallback"; readonly lab ...[len=4460 sha1=35c36ea3cf29]
 ```
 
 ### VOICE_NODE_TYPES
@@ -1007,12 +1032,12 @@ const VOICE_VARIABLE_NAMES: readonly string[]
 
 ### ValidateFlowInputSchema
 ```ts
-const ValidateFlowInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; endPorts: z.ZodOptional<z.ZodArray<z.ZodString>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; }, z.core.$strip>
+const ValidateFlowInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; }, z.core.$strip>
 ```
 
 ### VoiceApi
 ```ts
-const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=28623 sha1=113aff326619]
+const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=28245 sha1=fa34b23b6f49]
 ```
 
 ### VoiceContract
@@ -1067,7 +1092,7 @@ function addNode({ graph, node, }: { graph: FlowGraph; node: FlowNode; }): FlowG
 
 ### autoLayout
 ```ts
-function autoLayout({ graph, catalog, }: { graph: FlowGraph; catalog: FlowNodeCatalog; }): FlowGraph
+function autoLayout({ graph, catalog, heights, }: { graph: FlowGraph; catalog: FlowNodeCatalog; heights?: Readonly<Record<string, number>>; }): FlowGraph
 ```
 
 ### builtInFlowNodeTypeInfos
@@ -1097,7 +1122,7 @@ function defaultCallFlowGraph(): FlowGraph
 
 ### defineFlowNodeEditor
 ```ts
-function defineFlowNodeEditor<TConfig extends Record<string, unknown> = Record<string, unknown>>({ scope, id, component, summary, }: { scope: ExtensionScope; id: string; component: ComponentType<FlowNodeEditorProps<FlowNode & TConfig>>; summary?: (args: { node: FlowNode & TConfig; locale: string; }) => string; }): Extension<SlotDefinition<FlowNodeEditorProps<{ [x: string]: unknown; id: string; type: string; position?: { x: number; y: number; } | undefined; endPorts?: string[] | undefined; configVersion?: number | undefined; }>, FlowNodeEditorMetadata>>
+function defineFlowNodeEditor<TConfig extends Record<string, unknown> = Record<string, unknown>>({ scope, id, component, summary, }: { scope: ExtensionScope; id: string; component: ComponentType<FlowNodeEditorProps<FlowNode & TConfig>>; summary?: (args: { node: FlowNode & TConfig; locale: string; }) => string; }): Extension<SlotDefinition<FlowNodeEditorProps<{ [x: string]: unknown; id: string; type: string; position?: { x: number; y: number; } | undefined; configVersion?: number | undefined; }>, FlowNodeEditorMetadata>>
 ```
 
 ### describeSince
@@ -1107,7 +1132,7 @@ function describeSince({ timestamp, now, }: { timestamp: string | undefined; now
 
 ### destinationOf
 ```ts
-function destinationOf({ graph, nodeId, port, }: { graph: FlowGraph; nodeId: string; port: string; }): string | "end" | undefined
+function destinationOf({ graph, nodeId, port, }: { graph: FlowGraph; nodeId: string; port: string; }): string | undefined
 ```
 
 ### disconnect
@@ -1123,11 +1148,6 @@ function edgeKey({ edge }: { edge: FlowEdge; }): string
 ### edgeTargetOf
 ```ts
 function edgeTargetOf({ graph, nodeId, port, }: { graph: Pick<FlowGraph, "edges">; nodeId: string; port: string; }): string | undefined
-```
-
-### endAt
-```ts
-function endAt({ graph, nodeId, port, }: { graph: FlowGraph; nodeId: string; port: string; }): FlowGraph
 ```
 
 ### ensurePositions
@@ -1317,7 +1337,7 @@ const voiceCapabilities: Record<"view" | "manage" | "provider" | "testCall", Cap
 
 ### voiceContract
 ```ts
-const voiceContract: { listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "kind">; isDefa ...[len=28610 sha1=899f310781b9]
+const voiceContract: { listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "kind">; isDefa ...[len=28232 sha1=527c0d272b09]
 ```
 
 ### voiceProviderManageRule
@@ -1332,11 +1352,11 @@ const voiceResourceTypes: { callFlow: ResourceType; }
 
 ### voiceRoutes
 ```ts
-const voiceRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "tw ...[len=9839 sha1=78b02351fc74]
+const voiceRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "tw ...[len=9575 sha1=3236ea844af6]
 ```
 
 ### voiceSettingsPage
 ```ts
-const voiceSettingsPage: { readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "twilio", "dtmf", "press 1" ...[len=9813 sha1=c63ce60c9185]
+const voiceSettingsPage: { readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "twilio", "dtmf", "press 1" ...[len=9549 sha1=9bcd6e0ebfe7]
 ```
 

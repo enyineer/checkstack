@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import {
   checkRowKind,
   countFailingChecks,
+  failingSummaryText,
+  summarizeFailing,
   healthCheckTabFromSearch,
   rollupByCheck,
   type HealthMatrix,
@@ -130,5 +132,51 @@ describe("countFailingChecks", () => {
     expect(countFailingChecks({ rollups, pausedIds: new Set(["c2"]) })).toBe(
       1,
     );
+  });
+});
+
+describe("summarizeFailing (the Monitors landing and the index agree)", () => {
+  const entry = (configurationId: string, status: "healthy" | "unhealthy") => ({
+    configurationId,
+    status,
+  });
+
+  it("counts a system forced Down (incident) although none of its checks is down", () => {
+    const summary = summarizeFailing({
+      matrix: {
+        "sys-1": {
+          status: "unhealthy",
+          checkStatuses: [entry("c1", "healthy")],
+          environments: {},
+        },
+      },
+      environmentId: undefined,
+    });
+    expect(summary).toEqual({ failingChecks: 0, systemsDownWithoutCheck: 1 });
+    expect(failingSummaryText({ summary })).toBe("1 system down");
+  });
+
+  it("does not double count a system whose own check is down, and skips paused checks", () => {
+    const matrix = {
+      "sys-1": {
+        status: "unhealthy" as const,
+        checkStatuses: [entry("c1", "unhealthy")],
+        environments: {},
+      },
+    };
+    expect(summarizeFailing({ matrix, environmentId: undefined })).toEqual({
+      failingChecks: 1,
+      systemsDownWithoutCheck: 0,
+    });
+    // The only down check is paused: the system is still Down, now unexplained.
+    expect(
+      summarizeFailing({ matrix, environmentId: undefined, pausedIds: new Set(["c1"]) }),
+    ).toEqual({ failingChecks: 0, systemsDownWithoutCheck: 1 });
+  });
+
+  it("says nothing when nothing fails", () => {
+    expect(
+      failingSummaryText({ summary: { failingChecks: 0, systemsDownWithoutCheck: 0 } }),
+    ).toBeUndefined();
   });
 });

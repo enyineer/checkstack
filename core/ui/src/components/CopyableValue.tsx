@@ -88,6 +88,8 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
       >
         <code
           ref={valueRef}
+          // An identifier shown on purpose: exempt from the E2E id-leak guard.
+          data-id-display=""
           // A horizontally scrollable region must be reachable by keyboard.
           tabIndex={multiline ? 0 : undefined}
           className={cn(

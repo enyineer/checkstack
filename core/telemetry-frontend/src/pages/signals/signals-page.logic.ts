@@ -14,9 +14,20 @@ export interface SignalsChip {
   filterKey: SignalsFilterKey;
   /** The raw value (removed by `removeChipPatch`). */
   value: string;
-  /** "Stream: checkout-api" */
+  /** "Stream: checkout-api" (plain text, for the accessible name). */
   label: string;
+  /**
+   * Set when the chip's value is an identifier that IS the content (a trace id):
+   * the chip renders `prefix` plus the short id through `IdText`.
+   */
+  idDisplay?: { prefix: string; shortId: string };
 }
+
+/** Filter keys whose value is a record id: shown by name, never raw. */
+const NAMED_RECORD_KEYS: ReadonlySet<SignalsFilterKey> = new Set(["system", "stream"]);
+/** Filter keys whose value is an identifier to quote (shown as a short id via IdText). */
+const IDENTIFIER_KEYS: ReadonlySet<SignalsFilterKey> = new Set(["trace"]);
+const SHORT_ID_LENGTH = 8;
 
 function optionLabel({
   options,
@@ -27,9 +38,15 @@ function optionLabel({
   filterKey: SignalsFilterKey;
   value: string;
 }): string {
-  return (
-    options[filterKey]?.find((option) => option.value === value)?.label ?? value
-  );
+  const known = options[filterKey]?.find((option) => option.value === value)?.label;
+  if (known !== undefined) return known;
+  // A system or stream is a record: its id is never the label. While the names
+  // have not loaded show a neutral placeholder, once they have say it is unknown.
+  if (NAMED_RECORD_KEYS.has(filterKey)) {
+    if (options[filterKey] === undefined) return "…";
+    return filterKey === "system" ? "Unknown system" : "Unknown stream";
+  }
+  return value;
 }
 
 /**
@@ -52,6 +69,17 @@ export function buildSignalsChips({
     const raw = filters[filterKey];
     const values = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
     for (const value of values) {
+      if (IDENTIFIER_KEYS.has(filterKey)) {
+        const shortId = value.slice(0, SHORT_ID_LENGTH);
+        chips.push({
+          id: `${filterKey}:${value}`,
+          filterKey,
+          value,
+          label: `${SIGNALS_FILTER_LABELS[filterKey]} ${shortId}`,
+          idDisplay: { prefix: SIGNALS_FILTER_LABELS[filterKey], shortId },
+        });
+        continue;
+      }
       chips.push({
         id: `${filterKey}:${value}`,
         filterKey,

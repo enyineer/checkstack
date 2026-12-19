@@ -1,7 +1,7 @@
 import React from "react";
 import { Trash2 } from "lucide-react";
 import type { AdapterInfo, NamespaceInfo } from "@checkstack/storage-common";
-import { Badge, Button, formatBytes, formatDateTime } from "@checkstack/ui";
+import { Badge, Button, formatBytes, formatDateTime, IdText} from "@checkstack/ui";
 
 export interface UsageSectionProps {
   namespaces: readonly NamespaceInfo[];
@@ -17,7 +17,7 @@ const adapterName = ({
 }: {
   adapters: readonly AdapterInfo[];
   id: string;
-}) => adapters.find((adapter) => adapter.id === id)?.displayName ?? id;
+}) => adapters.find((adapter) => adapter.id === id)?.displayName ?? "Unknown adapter";
 
 /** What each feature keeps, split by adapter, with its clean-up. */
 export const UsageSection: React.FC<UsageSectionProps> = ({
@@ -31,12 +31,13 @@ export const UsageSection: React.FC<UsageSectionProps> = ({
     {namespaces.map((namespace) => (
       <article
         key={namespace.id}
-        aria-label={namespace.id}
+        aria-label={namespace.description}
         className="rounded-md border border-border bg-card p-4"
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-base font-bold">{namespace.id}</h3>
+            <h3 className="text-base font-bold">{namespace.title}</h3>
+            <IdText value={namespace.id} className="text-xs text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
               {namespace.description}
             </p>

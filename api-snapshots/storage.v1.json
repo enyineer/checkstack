@@ -386,6 +386,7 @@
               },
               "required": [
                 "id",
+                "title",
                 "sizeClass",
                 "description",
                 "activeAdapterId",

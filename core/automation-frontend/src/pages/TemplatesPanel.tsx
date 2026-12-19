@@ -15,6 +15,7 @@ import {
   cn,
   focusRing,
   QueryBoundary,
+  IdText,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { groupTemplatesByCategory, needsLabel } from "./templates.logic";
@@ -150,7 +151,7 @@ const TemplateCard: React.FC<{
         )}
         <div className="mt-3 flex items-center justify-between">
           <Badge variant="secondary" className="font-normal">
-            {template.ownerPluginId}
+            <IdText value={template.ownerPluginId} />
           </Badge>
           <span className="flex items-center text-sm font-medium text-link group-hover:underline">
             Use template

@@ -73,6 +73,7 @@ const overview = (): StorageOverview => ({
   namespaces: [
     {
       id: "models",
+      title: "Models",
       sizeClass: "large",
       description: "Models",
       activeAdapterId: "s3",

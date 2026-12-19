@@ -22,6 +22,7 @@ import {
   VariablePicker,
   type TemplateCompletionProvider,
   type VariableNode,
+  IdText,
 } from "@checkstack/ui";
 import {
   AUTOMATION_DURATION_FIELDS,
@@ -373,7 +374,7 @@ const TriggerCard: React.FC<{
               // chosen up front in the Add dialog, so it isn't editable here.
               <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                 <Badge variant="outline" className="text-[10px]">
-                  {selected.ownerPluginId}
+                  <IdText value={selected.ownerPluginId} />
                 </Badge>
                 <span className="min-w-0">{selected.description}</span>
                 <HelpButton helpId="trigger.event" subject="Triggers" />

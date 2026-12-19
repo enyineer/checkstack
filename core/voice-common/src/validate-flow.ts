@@ -113,7 +113,6 @@ interface StructuralNode {
   asksCaller: boolean;
   /** The output ports the node's current configuration gives it. */
   ports: Array<{ port: string; label: string }>;
-  endPorts: string[];
   /** The decision the node records, when its type records one. */
   outcome: string | undefined;
   raw: Record<string, unknown>;
@@ -126,11 +125,6 @@ interface Structure {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
-const strings = (value: unknown): string[] =>
-  Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === "string")
-    : [];
-
 /** Read the nodes, edges and entry of `graph` without insisting on valid configuration; malformed parts are skipped. */
 function structureOf({
   graph,
@@ -159,7 +153,6 @@ function structureOf({
       ports: info
         ? outputPortsOf({ node: { ...raw, type: raw.type }, catalog })
         : [],
-      endPorts: strings(raw.endPorts),
       outcome: typeof outcome === "string" ? outcome : undefined,
       raw,
     });
@@ -265,17 +258,16 @@ function structuralIssues({
     }
   }
 
-  // Every output leads somewhere, or the author chose to end the call there.
+  // Every output leads to a node: ending the call is a Hang up node, never a setting on an output.
   for (const node of nodes) {
-    const ends = new Set(node.endPorts);
     for (const { port, label } of node.ports) {
-      if (!connected.has(`${node.id}#${port}`) && !ends.has(port)) {
+      if (!connected.has(`${node.id}#${port}`)) {
         issues.push({
           severity: "error",
           code: "unconnected-output",
           nodeId: node.id,
           port,
-          message: `"${label}" of "${node.id}" is not connected: choose where it goes or hang up there`,
+          message: `"${label}" of "${node.id}" is not connected: choose where it goes, or connect it to a Hang up node`,
         });
       }
     }

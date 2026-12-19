@@ -34,6 +34,7 @@ import {
   SettingsSection,
   formatRelativeTime,
   QueryBoundary,
+  IdText,
 } from "@checkstack/ui";
 import { Plus, Satellite, Trash, MapPin, KeyRound, Pencil } from "lucide-react";
 import { SatelliteStatusBadge } from "../components/SatelliteStatusBadge";
@@ -118,8 +119,8 @@ const SatelliteListPageContent: React.FC = () => {
             )}
             <div>
               <p className="font-medium text-foreground">{sat.name}</p>
-              <p className="text-xs text-muted-foreground font-mono">
-                {sat.id}
+              <p className="text-xs text-muted-foreground">
+                <IdText value={sat.id} />
               </p>
             </div>
           </div>

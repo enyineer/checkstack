@@ -112,7 +112,7 @@ export const AttributionChart: React.FC<AttributionChartProps> = ({
             .filter((a) => a.sourceType === "upstream")
             .map((a) => (
               <div key={a.systemId ?? "unknown"} className="flex justify-between">
-                <span>↳ {a.systemName ?? a.systemId ?? "Unknown"}</span>
+                <span>↳ {a.systemName ?? "Unknown system"}</span>
                 <span>{a.minutes.toFixed(1)} min</span>
               </div>
             ))}

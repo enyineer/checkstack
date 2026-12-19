@@ -70,7 +70,7 @@ const threeSystems = makeIssuesOutput({
       issues: [makeIssue({ id: "c1", systemId: "c", title: "Minor incident" })],
     }),
   ],
-  healthy: { count: 18 },
+  healthy: { count: 18, noData: 0 },
 });
 
 const ENVIRONMENTS = [{ id: "e1", name: "prod" }];

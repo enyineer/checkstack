@@ -220,8 +220,64 @@ export class FakePageStore {
         userId: e.userId ?? null,
         channel: e.channel ?? null,
         detail: e.detail ?? null,
+        notificationId: e.notificationId ?? null,
       });
     }
+  }
+
+  async findNotified({ notificationId }: { notificationId: string }) {
+    const row = this.events.find(
+      (e) => e.notificationId === notificationId && e.type === "notified",
+    );
+    if (!row || row.level === null || row.cycle === null || !row.userId) return;
+    return {
+      pageId: row.pageId,
+      level: row.level,
+      cycle: row.cycle,
+      userId: row.userId,
+    };
+  }
+
+  async recordCallEvent({
+    pageId,
+    event,
+  }: {
+    pageId: string;
+    event: NewPageEvent & { notificationId: string };
+  }): Promise<boolean> {
+    const duplicate = this.events.some(
+      (e) =>
+        e.notificationId === event.notificationId && e.type === event.type,
+    );
+    if (duplicate) return false;
+    await this.addEvents({ pageId, events: [event] });
+    return true;
+  }
+
+  async claimEarlyEscalation({
+    id,
+    level,
+    cycle,
+    now,
+  }: {
+    id: string;
+    level: number;
+    cycle: number;
+    now: Date;
+  }) {
+    const page = this.pages.get(id);
+    if (
+      !page ||
+      page.status !== "open" ||
+      page.currentLevel !== level ||
+      page.cycle !== cycle ||
+      page.nextEscalationAt === null ||
+      page.nextEscalationAt.getTime() <= now.getTime()
+    ) {
+      return;
+    }
+    page.nextEscalationAt = now;
+    return page;
   }
 
   async listEvents({ pageId }: { pageId: string }) {

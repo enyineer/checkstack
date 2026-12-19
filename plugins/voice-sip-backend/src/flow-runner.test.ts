@@ -37,14 +37,12 @@ const defaultGraph: FlowGraph = {
       type: "voice.action",
       action: "acknowledge",
       confirm: { en: "Acknowledged." },
-      endPorts: ["done"],
     },
     {
       id: "decline",
       type: "voice.action",
       action: "decline",
       confirm: { en: "Declined." },
-      endPorts: ["done"],
     },
   ],
   edges: [
@@ -283,13 +281,11 @@ describe("runFlow", () => {
               keys: ["1"],
               intents: [],
               maxRetries: 0,
-              endPorts: ["no-answer", "not-understood"],
             },
             {
               id: "ack",
               type: "voice.action",
               action: "acknowledge",
-              endPorts: ["done"],
             },
           ],
           edges: [{ from: { nodeId: "voice", port: "1" }, to: "ack" }],

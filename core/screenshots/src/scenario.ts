@@ -139,6 +139,8 @@ export const SYSTEMS: SystemSpec[] = [
           port: 5432,
           database: "payments",
           user: "monitor",
+          // A made-up value: the strategy requires one; no probe ever connects.
+          password: "demo-monitor-password",
         },
         intervalSeconds: 30,
         healthProfile: "solid",

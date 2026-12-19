@@ -127,7 +127,7 @@ export const AdapterSetup: React.FC<{ adapterId: string | undefined }> = ({
     return (
       <PageLayout title="Adapter not found" allowed={mayManage.allowed}>
         <p className="py-12 text-center text-muted-foreground">
-          The adapter "{adapterId}" is not installed on this instance.
+          This adapter is not installed on this instance.
         </p>
       </PageLayout>
     );

@@ -173,3 +173,20 @@ describe("ProviderList: the editor is a page", () => {
     expect(await view.findByText("Edit provider page")).toBeTruthy();
   });
 });
+
+describe("ProviderList: a provider is listed by its name", () => {
+  it("shows the configured display name, with the URL as secondary text", async () => {
+    const view = await renderList({
+      rules: [READ],
+      listProviders: async () => [
+        {
+          ...provider,
+          target: "https://backstage.acme.dev",
+          config: { displayName: "Acme Backstage" },
+        },
+      ],
+    });
+    expect((await view.findAllByText("Acme Backstage")).length).toBeGreaterThan(0);
+    expect(view.getAllByText("https://backstage.acme.dev").length).toBeGreaterThan(0);
+  });
+});

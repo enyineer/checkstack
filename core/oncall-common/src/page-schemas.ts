@@ -83,6 +83,10 @@ export const PAGE_EVENT_TYPES = [
   "escalated",
   "skipped_level",
   "acknowledged",
+  /** Somebody declined the page on a phone call. */
+  "declined",
+  /** Somebody asked on a phone call to send the page on to the next level. */
+  "escalate_requested",
   "resolved",
   "expired",
   "responder_assigned",

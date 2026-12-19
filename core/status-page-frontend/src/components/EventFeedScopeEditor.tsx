@@ -145,7 +145,7 @@ export const EventFeedScopeEditor: React.FC<
                       <Row
                         key={id}
                         id={id}
-                        name={systemName.get(id) ?? id}
+                        name={systemName.get(id) ?? "Unknown system"}
                         indent
                       />
                     ))

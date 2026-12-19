@@ -44,6 +44,9 @@
       "path": "../../core/notification-common"
     },
     {
+      "path": "../../core/test-utils-backend"
+    },
+    {
       "path": "../backstage-common"
     }
   ]

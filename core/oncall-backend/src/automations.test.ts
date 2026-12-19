@@ -10,6 +10,7 @@ describe("on-call automation surface", () => {
     expect(onCallTriggers.map((t) => t.id).toSorted()).toEqual([
       "on_call_changed",
       "page_acknowledged",
+      "page_declined",
       "page_escalated",
       "page_expired",
       "page_opened",

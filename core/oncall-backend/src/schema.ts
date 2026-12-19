@@ -271,9 +271,19 @@ export const pageEvents = pgTable(
     userId: text("user_id"),
     channel: text("channel"),
     detail: text("detail"),
+    /**
+     * The platform notification this event belongs to: set on `notified` (the
+     * notification the person received) and on the call outcomes (`declined`,
+     * `call_ended`) that a phone call of that notification reported.
+     */
+    notificationId: text("notification_id"),
   },
   (t) => ({
     pageIdx: index("page_events_page_idx").on(t.pageId, t.at),
+    // One event of a type per notification: a redelivered call outcome is a no-op.
+    notificationTypeUq: uniqueIndex("page_events_notification_type_uq")
+      .on(t.notificationId, t.type)
+      .where(sql`notification_id IS NOT NULL`),
   }),
 );
 

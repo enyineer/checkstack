@@ -17,13 +17,13 @@ import {
 const codes = (graph: unknown, severity: "errors" | "warnings" = "errors") =>
   validateCallFlow({ graph })[severity].map((issue) => issue.code);
 
-/** A valid one-keypress flow: 1 acknowledges, everything else asks again. */
+/** A valid one-keypress flow: 1 acknowledges, no answer hangs up, a wrong key asks again. */
 const base = (): FlowGraph =>
   graphOf({
-    nodes: [keypress(), ack()],
+    nodes: [keypress(), ack(), hangup()],
     edges: [
       ["ask", "1", "ack"],
-      ["ask", "no-answer", "ask"],
+      ["ask", "no-answer", "bye"],
       ["ask", "invalid", "ask"],
     ],
   });
@@ -85,13 +85,15 @@ describe("validateCallFlow", () => {
     expect(issue).toMatchObject({ nodeId: "ask", port: "invalid" });
   });
 
-  it("accepts an unconnected output the author marked as ending the call", () => {
-    const graph = {
-      ...base(),
-      nodes: [keypress({ endPorts: ["invalid"] }), ack()],
-      edges: base().edges.filter((edge) => edge.from.port !== "invalid"),
-    };
-    expect(validateCallFlow({ graph }).valid).toBe(true);
+  it("ends a call only at an end card: an output that leads to one is connected, and the message says so", () => {
+    expect(validateCallFlow({ graph: base() }).valid).toBe(true);
+    const issue = validateCallFlow({
+      graph: {
+        ...base(),
+        edges: base().edges.filter((edge) => edge.from.port !== "no-answer"),
+      },
+    }).errors.find((candidate) => candidate.code === "unconnected-output");
+    expect(issue?.message).toContain("Hang up node");
   });
 
   it("flags an edge to a node that does not exist, from an unknown node and from a port the node lacks", () => {
@@ -146,10 +148,10 @@ describe("validateCallFlow", () => {
 
   it("requires that the caller can acknowledge, through a reachable action", () => {
     const graph = graphOf({
-      nodes: [keypress(), decline()],
+      nodes: [keypress(), decline(), hangup()],
       edges: [
         ["ask", "1", "decline"],
-        ["ask", "no-answer", "ask"],
+        ["ask", "no-answer", "bye"],
         ["ask", "invalid", "ask"],
       ],
     });
@@ -170,11 +172,11 @@ describe("validateCallFlow", () => {
 
   it("counts a spoken acknowledge on a listen node", () => {
     const graph = graphOf({
-      nodes: [listen({ keys: [] }), ack(), decline()],
+      nodes: [listen({ keys: [] }), ack(), decline(), hangup()],
       edges: [
         ["hear", "intent:yes", "ack"],
         ["hear", "intent:no", "decline"],
-        ["hear", "no-answer", "hear"],
+        ["hear", "no-answer", "bye"],
         ["hear", "not-understood", "hear"],
       ],
     });
@@ -205,11 +207,11 @@ describe("validateCallFlow", () => {
 
   it("accepts a loop through a say node when it also passes the asking node", () => {
     const graph = graphOf({
-      nodes: [keypress(), ack(), say("again", "Let me repeat.")],
+      nodes: [keypress(), ack(), say("again", "Let me repeat."), hangup()],
       edges: [
         ["ask", "1", "ack"],
         ["ask", "no-answer", "again"],
-        ["ask", "invalid", "ask"],
+        ["ask", "invalid", "bye"],
         ["again", "next", "ask"],
       ],
     });
@@ -269,7 +271,6 @@ describe("validateCallFlow", () => {
           source: "assistant",
           text: {},
           instruction: { en: "Describe it." },
-          endPorts: ["next"],
         },
       ],
     });

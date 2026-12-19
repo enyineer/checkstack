@@ -27,6 +27,7 @@ import {
   useToast,
   formatDate,
   QueryErrorState,
+  IdText,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import { Plus, Trash, RotateCcw, Copy } from "lucide-react";
@@ -454,7 +455,7 @@ const ApplicationIdentity: React.FC<{ app: Application }> = ({ app }) => (
       </span>
     )}
     <span className="text-xs text-muted-foreground font-mono truncate">
-      ID: {app.id}
+      ID: <IdText value={app.id} />
     </span>
   </div>
 );

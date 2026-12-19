@@ -33,6 +33,7 @@ function buildRouter(service: SandboxPolicyService) {
     registryToken: {} as never,
     sandboxPolicy: service,
     onSandboxPolicyChanged: async () => {},
+    listSatelliteNames: async () => new Map(),
   });
 }
 

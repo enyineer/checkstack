@@ -2,7 +2,14 @@ import { describe, expect, it } from "bun:test";
 
 import type { BackstageGroupEntity } from "@checkstack/backstage-common";
 
-import { applyTeamSync, previewTeamSync, teamSyncAuditDetails, type TeamSyncAuthPort, type TeamSyncCatalogPort } from "./team-sync";
+import {
+  applyTeamSync,
+  previewTeamSync,
+  teamSyncAuditDetails,
+  type TeamSyncAuthPort,
+  type TeamSyncCatalogPort,
+  type TeamSyncLockPort,
+} from "./team-sync";
 import type { BackstageTeamSyncStore, ManagedTeam } from "./team-sync-store";
 
 function fakeStore(seed: { managed?: ManagedTeam[]; added?: Record<string, string[]> } = {}) {
@@ -37,21 +44,37 @@ function fakeStore(seed: { managed?: ManagedTeam[]; added?: Record<string, strin
   return { store, managed, added };
 }
 
-function fakeAuth(seed: Record<string, string[]> = {}) {
+/** An in-process stand-in for the Postgres advisory lock: a FIFO mutex per key. */
+function fakeLock(): TeamSyncLockPort {
+  const tails = new Map<string, Promise<unknown>>();
+  return {
+    async withLock({ key, fn }) {
+      const previous = tails.get(key) ?? Promise.resolve();
+      const run = previous.then(fn, fn);
+      tails.set(key, run.catch(() => {}));
+      return run;
+    },
+  };
+}
+
+function fakeAuth(seed: Record<string, string[]> = {}, names: Record<string, string> = {}) {
   const members = new Map<string, Set<string>>(
     Object.entries(seed).map(([teamId, userIds]) => [teamId, new Set(userIds)]),
   );
   let created = 0;
   const auth: TeamSyncAuthPort = {
     async listTeams() {
-      return [...members.keys()].map((id) => ({ id, name: id }));
+      return [...members.keys()].map((id) => ({ id, name: names[id] ?? id }));
     },
     async getTeamMembers(teamId) {
       return [...(members.get(teamId) ?? [])];
     },
-    async createTeam() {
+    async createTeam({ name }) {
       created += 1;
       const id = `new-${created}`;
+      // A slow remote call: a concurrent unlocked apply would interleave here.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      names[id] = name;
       members.set(id, new Set());
       return id;
     },
@@ -142,7 +165,7 @@ describe("team sync service", () => {
       providerId: "p1",
       options: { createTeamPerGroup: true },
     });
-    const result = await applyTeamSync({ plan, store, auth, providerId: "p1" });
+    const result = await applyTeamSync({ plan, store, auth, lock: fakeLock(), providerId: "p1" });
     expect(result.created).toBe(1);
     expect(result.added).toBe(1);
     expect([...managed.values()][0]).toMatchObject({ groupRef: "group:default/payments" });
@@ -167,7 +190,7 @@ describe("team sync service", () => {
     });
     expect(plan.teams[0]?.removeMembers).toEqual(["gone"]);
     expect(plan.teams[0]?.removeMembers).not.toContain("manual-1");
-    const result = await applyTeamSync({ plan, store, auth, providerId: "p1" });
+    const result = await applyTeamSync({ plan, store, auth, lock: fakeLock(), providerId: "p1" });
     expect(result.removed).toBe(1);
     expect([...(members.get("t1") ?? [])]).toEqual(["manual-1"]);
     expect([...(added.get("t1") ?? [])]).toEqual([]);
@@ -186,6 +209,82 @@ describe("team sync service", () => {
       options: { createTeamPerGroup: true },
     });
     expect(plan.orphanTeamIds).toEqual(["t1"]);
+  });
+});
+
+describe("team sync idempotency", () => {
+  const resolved = { "user:default/jane": "u-jane" };
+
+  async function run({
+    store,
+    auth,
+    lock,
+  }: {
+    store: BackstageTeamSyncStore;
+    auth: TeamSyncAuthPort;
+    lock: TeamSyncLockPort;
+  }) {
+    const plan = await previewTeamSync({
+      store,
+      auth,
+      catalog: catalog([GROUP], resolved),
+      providerId: "p1",
+      options: { createTeamPerGroup: true },
+    });
+    return applyTeamSync({ plan, store, auth, lock, providerId: "p1" });
+  }
+
+  it("a repeated apply updates the same team instead of creating another", async () => {
+    const { store, managed } = fakeStore();
+    const { auth, members } = fakeAuth();
+    const lock = fakeLock();
+    expect((await run({ store, auth, lock })).created).toBe(1);
+    const second = await run({ store, auth, lock });
+    expect(second.created).toBe(0);
+    expect(second.updated).toBe(1);
+    expect(members.size).toBe(1);
+    expect(managed.size).toBe(1);
+  });
+
+  it("adopts an existing hand-made team of the same name instead of duplicating it", async () => {
+    const { store } = fakeStore();
+    const { auth, members } = fakeAuth({ "t-manual": ["u-keep"] }, { "t-manual": "payments" });
+    const plan = await previewTeamSync({
+      store,
+      auth,
+      catalog: catalog([GROUP], resolved),
+      providerId: "p1",
+      options: { createTeamPerGroup: true },
+    });
+    expect(plan.teams[0]).toMatchObject({ action: "update", teamId: "t-manual", mappingSource: "name" });
+    const result = await applyTeamSync({ plan, store, auth, lock: fakeLock(), providerId: "p1" });
+    expect(result.created).toBe(0);
+    expect(members.size).toBe(1);
+    expect([...(members.get("t-manual") ?? [])].toSorted()).toEqual(["u-jane", "u-keep"]);
+  });
+
+  it("concurrent applies of one provider create the team once (even from stale plans)", async () => {
+    const { store, managed } = fakeStore();
+    const { auth, members } = fakeAuth();
+    const lock = fakeLock();
+    // Both pods plan BEFORE either applies, so both plans say "create".
+    const plans = await Promise.all(
+      [1, 2, 3].map(() =>
+        previewTeamSync({
+          store,
+          auth,
+          catalog: catalog([GROUP], resolved),
+          providerId: "p1",
+          options: { createTeamPerGroup: true },
+        }),
+      ),
+    );
+    const results = await Promise.all(
+      plans.map((plan) => applyTeamSync({ plan, store, auth, lock, providerId: "p1" })),
+    );
+    expect(results.reduce((sum, r) => sum + r.created, 0)).toBe(1);
+    expect(members.size).toBe(1);
+    expect(managed.size).toBe(1);
   });
 });
 

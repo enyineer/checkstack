@@ -178,15 +178,6 @@
                       "minimum": 1,
                       "type": "integer"
                     },
-                    "endPorts": {
-                      "items": {
-                        "maxLength": 80,
-                        "minLength": 1,
-                        "type": "string"
-                      },
-                      "maxItems": 40,
-                      "type": "array"
-                    },
                     "id": {
                       "maxLength": 64,
                       "minLength": 1,
@@ -319,15 +310,6 @@
                       "maximum": 1000,
                       "minimum": 1,
                       "type": "integer"
-                    },
-                    "endPorts": {
-                      "items": {
-                        "maxLength": 80,
-                        "minLength": 1,
-                        "type": "string"
-                      },
-                      "maxItems": 40,
-                      "type": "array"
                     },
                     "id": {
                       "maxLength": 64,
@@ -616,6 +598,7 @@
                   {
                     "enum": [
                       "acknowledge",
+                      "escalate",
                       "decline",
                       "timeout",
                       "hangup"
@@ -771,15 +754,6 @@
                       "maximum": 1000,
                       "minimum": 1,
                       "type": "integer"
-                    },
-                    "endPorts": {
-                      "items": {
-                        "maxLength": 80,
-                        "minLength": 1,
-                        "type": "string"
-                      },
-                      "maxItems": 40,
-                      "type": "array"
                     },
                     "id": {
                       "maxLength": 64,
@@ -2345,15 +2319,6 @@
                       "minimum": 1,
                       "type": "integer"
                     },
-                    "endPorts": {
-                      "items": {
-                        "maxLength": 80,
-                        "minLength": 1,
-                        "type": "string"
-                      },
-                      "maxItems": 40,
-                      "type": "array"
-                    },
                     "id": {
                       "maxLength": 64,
                       "minLength": 1,
@@ -2844,15 +2809,6 @@
                       "minimum": 1,
                       "type": "integer"
                     },
-                    "endPorts": {
-                      "items": {
-                        "maxLength": 80,
-                        "minLength": 1,
-                        "type": "string"
-                      },
-                      "maxItems": 40,
-                      "type": "array"
-                    },
                     "id": {
                       "maxLength": 64,
                       "minLength": 1,
@@ -3122,15 +3078,6 @@
                       "minimum": 1,
                       "type": "integer"
                     },
-                    "endPorts": {
-                      "items": {
-                        "maxLength": 80,
-                        "minLength": 1,
-                        "type": "string"
-                      },
-                      "maxItems": 40,
-                      "type": "array"
-                    },
                     "id": {
                       "maxLength": 64,
                       "minLength": 1,
@@ -3262,15 +3209,6 @@
                       "maximum": 1000,
                       "minimum": 1,
                       "type": "integer"
-                    },
-                    "endPorts": {
-                      "items": {
-                        "maxLength": 80,
-                        "minLength": 1,
-                        "type": "string"
-                      },
-                      "maxItems": 40,
-                      "type": "array"
                     },
                     "id": {
                       "maxLength": 64,
@@ -3516,15 +3454,6 @@
                       "maximum": 1000,
                       "minimum": 1,
                       "type": "integer"
-                    },
-                    "endPorts": {
-                      "items": {
-                        "maxLength": 80,
-                        "minLength": 1,
-                        "type": "string"
-                      },
-                      "maxItems": 40,
-                      "type": "array"
                     },
                     "id": {
                       "maxLength": 64,

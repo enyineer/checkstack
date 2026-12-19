@@ -7,16 +7,27 @@ import {
   ReactFlow,
   applyNodeChanges,
   useReactFlow,
+  useStore,
   type Connection,
   type NodeChange,
+  type ReactFlowState,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { FlowGraph } from "@checkstack/voice-common";
 import { connect, disconnect, removeNode } from "@checkstack/voice-common";
 import { Button, usePerformance } from "@checkstack/ui";
+import { EdgeFocusContext, type FocusedEdge } from "./EdgeFocusContext";
 import { FlowNodeCard, type FlowCanvasNodeType } from "./FlowNodeCard";
+import { RoutedEdge, type RoutedEdgeType } from "./RoutedEdge";
+import {
+  edgeIdOf,
+  mergeGeometry,
+  routeFlowEdges,
+  type MeasuredNode,
+} from "./flow-routing";
 import { useFlowNodeTypes } from "./node-types";
 import {
+  edgeLabelOf,
   moveNode,
   pendingMessage,
   toCanvasEdges,
@@ -25,6 +36,36 @@ import {
 } from "./flow-editor.logic";
 
 const nodeTypes = { flow: FlowNodeCard };
+const edgeTypes = { routed: RoutedEdge };
+
+const middleOf = (handle: { y: number; height: number }) =>
+  Math.round((handle.y + handle.height / 2) * 2) / 2;
+
+/** The measured cards as one string: it only changes when a card moves or resizes, so subscribers skip every other store tick. */
+function selectMeasuredKey(state: ReactFlowState): string {
+  const measured: MeasuredNode[] = [];
+  for (const node of state.nodeLookup.values()) {
+    const { width, height } = node.measured;
+    if (!width || !height) continue;
+    const bounds = node.internals.handleBounds;
+    const ports: Record<string, number> = {};
+    for (const handle of bounds?.source ?? []) {
+      if (handle.id) ports[handle.id] = middleOf(handle);
+    }
+    const input = bounds?.target?.[0];
+    if (!input) continue;
+    measured.push({
+      id: node.id,
+      x: Math.round(node.internals.positionAbsolute.x * 2) / 2,
+      y: Math.round(node.internals.positionAbsolute.y * 2) / 2,
+      width,
+      height,
+      inputY: middleOf(input),
+      ports,
+    });
+  }
+  return JSON.stringify(measured);
+}
 const FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1 } as const;
 
 /**
@@ -40,7 +81,7 @@ export function FlowCanvas({
   onGraphChange,
   onSelect,
   onCancelPending,
-  onEndHere,
+  onAddHangup,
   onTapNode,
   readOnly = false,
   className,
@@ -51,7 +92,7 @@ export function FlowCanvas({
   onGraphChange: (graph: FlowGraph) => void;
   onSelect: (id?: string) => void;
   onCancelPending: () => void;
-  onEndHere: () => void;
+  onAddHangup: () => void;
   onTapNode: (args: { nodeId: string }) => void;
   /** A read-only overview: no dragging, no connecting, pinch and pan only. */
   readOnly?: boolean;
@@ -68,10 +109,61 @@ export function FlowCanvas({
     const timer = setTimeout(() => void fitView(FIT_VIEW_OPTIONS), 150);
     return () => clearTimeout(timer);
   }, [fitView]);
-  const edges = React.useMemo(
-    () => toCanvasEdges({ graph, selectedId, isLowPower }),
-    [graph, selectedId, isLowPower],
+  const [hoveredEdgeId, setHoveredEdgeId] = React.useState<string>();
+  const [selectedEdgeId, setSelectedEdgeId] = React.useState<string>();
+  const measuredKey = React.useDeferredValue(useStore(selectMeasuredKey));
+  const routes = React.useMemo(
+    () =>
+      routeFlowEdges({
+        graph,
+        geometry: mergeGeometry({
+          graph,
+          catalog: flowTypes.catalog,
+          measured: JSON.parse(measuredKey) as MeasuredNode[],
+        }),
+      }),
+    [graph, flowTypes.catalog, measuredKey],
   );
+  const focusId = hoveredEdgeId ?? selectedEdgeId;
+  const edges = React.useMemo(
+    (): RoutedEdgeType[] =>
+      toCanvasEdges({ graph, selectedId }).map((edge) => {
+        const route = routes.get(edge.id);
+        const active = edge.id === focusId;
+        return {
+          ...edge,
+          // React Flow's default label reads out both ids: say what the line means in words.
+          ariaLabel: edgeLabelOf({
+            graph,
+            source: edge.source,
+            port: edge.sourceHandle,
+            target: edge.target,
+            nodeTypes: flowTypes,
+          }),
+          selected: edge.id === selectedEdgeId,
+          data: {
+            ...edge.data,
+            points: route?.points ?? [],
+            loopBack: route?.loopBack ?? false,
+            active,
+            dimmed: focusId !== undefined && !active,
+          },
+        };
+      }),
+    [graph, selectedId, routes, focusId, selectedEdgeId, flowTypes],
+  );
+  const focused = React.useMemo((): FocusedEdge | undefined => {
+    const edge = graph.edges.find(
+      (candidate) =>
+        edgeIdOf({
+          nodeId: candidate.from.nodeId,
+          port: candidate.from.port,
+        }) === focusId,
+    );
+    return edge
+      ? { sourceId: edge.from.nodeId, port: edge.from.port, targetId: edge.to }
+      : undefined;
+  }, [graph.edges, focusId]);
 
   // Keep React Flow's measured sizes while the graph drives positions and selection.
   React.useEffect(() => {
@@ -123,86 +215,108 @@ export function FlowCanvas({
         "h-[620px] overflow-hidden rounded-lg border border-border bg-surface-inset"
       }
     >
-      <ReactFlow<FlowCanvasNodeType>
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        onNodesChange={onNodesChange}
-        onConnect={onConnect}
-        onNodeClick={(_event, node) => {
-          if (pending) onTapNode({ nodeId: node.id });
-        }}
-        onNodesDelete={(deleted) => {
-          let next = graph;
-          for (const node of deleted)
-            next = removeNode({ graph: next, id: node.id });
-          onGraphChange(next);
-          onSelect(next.nodes[0]?.id);
-        }}
-        onEdgesDelete={(deleted) => {
-          let next = graph;
-          for (const edge of deleted) {
-            if (edge.sourceHandle)
-              next = disconnect({
-                graph: next,
-                nodeId: edge.source,
-                port: edge.sourceHandle,
-              });
-          }
-          onGraphChange(next);
-        }}
-        onPaneClick={() => {
-          if (pending) onCancelPending();
-          else onSelect();
-        }}
-        nodesDraggable={!readOnly}
-        nodesConnectable={!readOnly}
-        elementsSelectable={!readOnly}
-        deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
-        panOnDrag
-        zoomOnPinch
-        fitView
-        fitViewOptions={FIT_VIEW_OPTIONS}
-        minZoom={0.2}
-        maxZoom={1.5}
-        proOptions={{ hideAttribution: true }}
-      >
-        <Background gap={20} size={1} className="!bg-background" />
-        <Controls
-          showInteractive={false}
-          className="!bg-card !border-border !shadow-float [&>button]:!bg-card [&>button]:!border-border [&>button]:!text-foreground [&>button:hover]:!bg-muted"
-        />
-        {/* The minimap is decoration: skipped on low power devices. */}
-        {!isLowPower && !readOnly && (
-          <MiniMap
-            className="!bg-card !border-border !shadow-float"
-            nodeColor="hsl(var(--muted-foreground))"
-            maskColor="hsl(var(--foreground) / 0.12)"
-            style={{ width: 120, height: 80 }}
-            pannable
-            zoomable
+      <EdgeFocusContext.Provider value={focused}>
+        <ReactFlow<FlowCanvasNodeType, RoutedEdgeType>
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          onEdgeMouseEnter={(_event, edge) => setHoveredEdgeId(edge.id)}
+          onEdgeMouseLeave={() => setHoveredEdgeId(undefined)}
+          onEdgeClick={(_event, edge) => {
+            if (!readOnly) setSelectedEdgeId(edge.id);
+          }}
+          onNodesChange={onNodesChange}
+          onConnect={onConnect}
+          onNodeClick={(_event, node) => {
+            if (pending) onTapNode({ nodeId: node.id });
+          }}
+          onNodesDelete={(deleted) => {
+            let next = graph;
+            for (const node of deleted)
+              next = removeNode({ graph: next, id: node.id });
+            onGraphChange(next);
+            onSelect(next.nodes[0]?.id);
+          }}
+          onEdgesDelete={(deleted) => {
+            let next = graph;
+            for (const edge of deleted) {
+              if (edge.sourceHandle)
+                next = disconnect({
+                  graph: next,
+                  nodeId: edge.source,
+                  port: edge.sourceHandle,
+                });
+            }
+            onGraphChange(next);
+          }}
+          onPaneClick={() => {
+            setSelectedEdgeId(undefined);
+            if (pending) onCancelPending();
+            else onSelect();
+          }}
+          nodesDraggable={!readOnly}
+          nodesConnectable={!readOnly}
+          elementsSelectable={!readOnly}
+          deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
+          panOnDrag
+          zoomOnPinch
+          fitView
+          fitViewOptions={FIT_VIEW_OPTIONS}
+          minZoom={0.2}
+          maxZoom={1.5}
+          proOptions={{ hideAttribution: true }}
+        >
+          <Background gap={20} size={1} className="!bg-background" />
+          <Controls
+            showInteractive={false}
+            className="!bg-card !border-border !shadow-float [&>button]:!bg-card [&>button]:!border-border [&>button]:!text-foreground [&>button:hover]:!bg-muted"
           />
-        )}
-        {pending && !readOnly && (
-          <Panel position="top-center">
-            <div
-              role="status"
-              aria-live="polite"
-              className="flex flex-wrap items-center gap-2 rounded-md border border-border-strong bg-card px-3 py-2 text-sm shadow-float"
-            >
-              <span>
-                {pendingMessage({ graph, pending, nodeTypes: flowTypes })}
-              </span>
-              <Button size="sm" variant="secondary" onClick={onEndHere}>
-                Hang up here
-              </Button>
-              <Button size="sm" variant="ghost" onClick={onCancelPending}>
-                Cancel
-              </Button>
-            </div>
-          </Panel>
-        )}
-      </ReactFlow>
+          {/* The minimap is decoration: skipped on low power devices. */}
+          {!isLowPower && !readOnly && (
+            <MiniMap
+              className="!bg-card !border-border !shadow-float"
+              nodeColor="hsl(var(--muted-foreground))"
+              maskColor="hsl(var(--foreground) / 0.12)"
+              style={{ width: 120, height: 80 }}
+              pannable
+              zoomable
+            />
+          )}
+          {pending && !readOnly && (
+            <Panel position="top-center" className="pointer-events-none">
+              {/* The hint floats over the canvas: only its buttons take clicks,
+                  so a node (and its "Connect here" button) under the text stays
+                  reachable while an output waits for its target. */}
+              <div
+                role="status"
+                aria-live="polite"
+                className="pointer-events-none flex flex-wrap items-center gap-2 rounded-md border border-border-strong bg-card px-3 py-2 text-sm shadow-float"
+              >
+                <span>
+                  {pendingMessage({ graph, pending, nodeTypes: flowTypes })}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="pointer-events-auto"
+                  onClick={onAddHangup}
+                >
+                  Add hang up node
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="pointer-events-auto"
+                  onClick={onCancelPending}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </Panel>
+          )}
+        </ReactFlow>
+      </EdgeFocusContext.Provider>
     </div>
   );
 }

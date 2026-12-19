@@ -282,7 +282,7 @@ export function LogsSignalsTab({
       header: "Stream",
       cell: (row) => (
         <span className="text-sm text-muted-foreground">
-          {streamNames.get(row.pattern.streamId) ?? row.pattern.streamId}
+          {streamNames.get(row.pattern.streamId) ?? "Unknown stream"}
         </span>
       ),
     },
@@ -471,7 +471,7 @@ export function LogsSignalsTab({
             pattern={selectedPattern}
             streamName={
               streamNames.get(selectedPattern.streamId) ??
-              selectedPattern.streamId
+              "Unknown stream"
             }
             sampleLine={sampleLine}
             buildHref={buildHref}
@@ -487,7 +487,7 @@ export function LogsSignalsTab({
         pattern={alertPattern}
         streamName={
           alertPattern
-            ? (streamNames.get(alertPattern.streamId) ?? alertPattern.streamId)
+            ? (streamNames.get(alertPattern.streamId) ?? "Unknown stream")
             : ""
         }
         onClose={() => setAlertPattern(null)}

@@ -71,6 +71,7 @@ export function projectIssuesForModel(output: unknown): unknown {
     })),
     totals: data.totals,
     healthySystems: data.healthy.count,
+    noDataSystems: data.healthy.noData,
     checkedSources: data.checkedSources,
     inaccessibleSources: data.inaccessibleSources,
     failedSources: data.failedSources,

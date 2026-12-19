@@ -12,6 +12,7 @@ import {
   gitopsContract,
   gitopsRoutes,
   pluginMetadata as gitopsPluginMetadata,
+  providerDisplayName,
 } from "@checkstack/gitops-common";
 import { Tip } from "@checkstack/tips-frontend";
 import {
@@ -38,6 +39,23 @@ import { ProviderTypeIcon } from "./ProviderTypeIcon";
 import { classifySyncHealth } from "./providerSyncHealth.logic";
 
 
+
+/** The provider's name, with where it syncs from as the secondary line. */
+const ProviderName = ({
+  provider,
+}: {
+  provider: { config: Record<string, unknown>; target: string };
+}) => {
+  const { name, secondary } = providerDisplayName(provider);
+  return (
+    <div className="min-w-0">
+      <div className="font-semibold text-foreground truncate">{name}</div>
+      {secondary !== undefined && (
+        <div className="text-xs text-muted-foreground truncate">{secondary}</div>
+      )}
+    </div>
+  );
+};
 
 const formatLastSync = (date: Date | null) => {
   if (!date) return "Never";
@@ -67,10 +85,10 @@ export const ProviderList = () => {
   const deleteMutation = client.deleteProvider.useMutation({
     toast: { ok: "Provider deleted successfully", fail: "Failed to delete provider" },
   });
-  const requestDelete = async (provider: { id: string; target: string }) => {
+  const requestDelete = async (provider: { id: string; name: string }) => {
     const confirmed = await confirm({
       title: "Delete provider",
-      description: `Are you sure you want to delete the provider for "${provider.target}"? All provenance tracking will be removed.`,
+      description: `Are you sure you want to delete the provider for "${provider.name}"? All provenance tracking will be removed.`,
       confirmLabel: "Delete",
       variant: "danger",
     });
@@ -121,7 +139,10 @@ export const ProviderList = () => {
             label="Delete provider"
             tone="destructive"
             onClick={() =>
-              void requestDelete({ id: provider.id, target: provider.target })
+              void requestDelete({
+                id: provider.id,
+                name: providerDisplayName(provider).name,
+              })
             }
           />
         )}
@@ -137,14 +158,13 @@ export const ProviderList = () => {
     {
       id: "provider",
       header: "Provider",
-      sortValue: ({ provider }) => provider.target,
-      searchValue: ({ provider }) => provider.target,
+      sortValue: ({ provider }) => providerDisplayName(provider).name,
+      searchValue: ({ provider }) =>
+        `${providerDisplayName(provider).name} ${provider.target}`,
       cell: ({ provider }) => (
         <div className="flex min-w-0 items-center gap-2">
           <ProviderTypeIcon icon={provider.typeIcon} />
-          <span className="font-semibold text-foreground truncate">
-            {provider.target}
-          </span>
+          <ProviderName provider={provider} />
         </div>
       ),
     },
@@ -193,7 +213,7 @@ export const ProviderList = () => {
         provider.lastSyncAt ? new Date(provider.lastSyncAt).getTime() : null,
       cell: ({ provider }) => (
         <div className="text-xs text-muted-foreground">
-          <div className="tabular-nums">
+          <div className="tabular-nums whitespace-nowrap">
             {formatLastSync(provider.lastSyncAt)}
           </div>
           {provider.lastSyncError && (
@@ -281,9 +301,7 @@ export const ProviderList = () => {
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
                         <ProviderTypeIcon icon={provider.typeIcon} />
-                        <span className="font-semibold text-foreground truncate">
-                          {provider.target}
-                        </span>
+                        <ProviderName provider={provider} />
                       </div>
                       {renderSyncHealth(row)}
                     </div>

@@ -207,6 +207,13 @@ export const SatelliteSyncStateSchema = z.object({
 });
 export type SatelliteSyncState = z.infer<typeof SatelliteSyncStateSchema>;
 
+/** A sync-state row as listed to the UI: plus the satellite's display name. */
+export const SatelliteSyncRowSchema = SatelliteSyncStateSchema.extend({
+  /** Display name of the satellite; null when it no longer exists. */
+  satelliteName: z.string().nullable(),
+});
+export type SatelliteSyncRow = z.infer<typeof SatelliteSyncRowSchema>;
+
 // ─── Editor IntelliSense (lazy ATA) ──────────────────────────────────────────
 
 /**

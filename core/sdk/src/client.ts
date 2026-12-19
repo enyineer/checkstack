@@ -2465,7 +2465,7 @@ export interface CheckstackClient {
      */
     getPage: InferClient<typeof OncallApi>["getPage"];
     /**
-     * Get one escalation policy..
+     * Get one escalation policy with the names of its people..
      */
     getPolicy: InferClient<typeof OncallApi>["getPolicy"];
     /**

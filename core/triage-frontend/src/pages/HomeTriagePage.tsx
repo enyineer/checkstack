@@ -184,7 +184,10 @@ const HomeTriageQueue: React.FC = () => {
             systemCount:
               data.healthy.count === null
                 ? null
-                : data.groups.length + data.snoozed + data.healthy.count,
+                : data.groups.length +
+                  data.snoozed +
+                  data.healthy.count +
+                  (data.healthy.noData ?? 0),
             environmentName,
           })}
         </span>
@@ -234,7 +237,9 @@ const HomeTriageQueue: React.FC = () => {
             data.scope === TRIAGE_ALL_SCOPE &&
             (data.inaccessibleSources.length > 0 || data.failedSources.length > 0)
               ? null
-              : data.healthy.count,
+              : data.healthy.count === null
+                ? null
+                : data.healthy.count + (data.healthy.noData ?? 0),
         })
       : null;
 

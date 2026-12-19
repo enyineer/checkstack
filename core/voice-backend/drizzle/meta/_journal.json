@@ -57,6 +57,20 @@
       "when": 1797598050091,
       "tag": "0007_qualify_flow_node_types",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797646768227,
+      "tag": "0008_hangup_nodes_for_end_ports",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797647593920,
+      "tag": "0009_outcome_cards_terminal",
+      "breakpoints": true
     }
   ]
 }

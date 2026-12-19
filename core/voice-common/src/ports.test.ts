@@ -125,7 +125,7 @@ describe("node types and their output ports", () => {
     });
     expect(
       configOf({
-        node: { ...node, position: { x: 1, y: 2 }, endPorts: ["next"] },
+        node: { ...node, position: { x: 1, y: 2 } },
       }),
     ).toEqual({ seconds: 1 });
   });

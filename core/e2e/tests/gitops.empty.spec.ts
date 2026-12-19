@@ -87,8 +87,9 @@ test.describe("GitOps & kind registry", () => {
       await expect(page.getByRole("heading", { name: section })).toBeVisible();
     }
     // A blank target blocks the save: Save jumps to it instead of saving.
-    await expect(page.getByText("Fix before saving:")).toBeVisible();
+    await expect(page.getByText("Fix before saving:")).toBeHidden();
     await page.getByRole("button", { name: "Add provider", exact: true }).click();
+    await expect(page.getByText("Fix before saving:")).toBeVisible();
     await expect(page.locator("#gp-field-target")).toBeFocused();
 
     // Cancel (nothing typed) returns to the providers list without asking.

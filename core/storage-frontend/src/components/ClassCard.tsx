@@ -73,7 +73,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
   const running = move.status === "running";
   const percent = moveProgressPercent({ move });
   const target =
-    chosen?.displayName ?? selection.adapterId ?? "the chosen adapter";
+    chosen?.displayName ?? "the chosen adapter";
 
   return (
     <div

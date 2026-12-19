@@ -52,6 +52,8 @@ export function createNoChecksCoverageGap({
     id: "healthcheck.no-checks",
     label: "without checks",
     order: 20,
+    // A system without checks has no measured status: not "Up" on Home.
+    unmeasured: true,
     describe: async ({ systemIds }) => ({
       systemIds: await listSystemIdsWithoutChecks({ db, systemIds }),
     }),

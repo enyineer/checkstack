@@ -492,16 +492,16 @@ const IncidentsPageContent: React.FC = () => {
           incident.description ?? ""
         }`,
       cell: (incident) => {
-        const displayId = incidentDisplayId({ incident });
+        const incidentRef = incidentDisplayId({ incident });
         return (
           <div className="min-w-0">
             <Link
               to={detailHref(incident)}
               className="font-medium text-foreground hover:underline"
             >
-              {displayId && (
+              {incidentRef && (
                 <span className="mr-2 font-mono text-muted-foreground">
-                  {displayId}
+                  {incidentRef}
                 </span>
               )}
               {incident.title}
@@ -752,7 +752,7 @@ const IncidentsPageContent: React.FC = () => {
                 />
               }
               renderMobileCard={(incident) => {
-                const displayId = incidentDisplayId({ incident });
+                const incidentRef = incidentDisplayId({ incident });
                 return (
                   <div
                     data-state={
@@ -773,9 +773,9 @@ const IncidentsPageContent: React.FC = () => {
                           to={detailHref(incident)}
                           className="min-w-0 truncate font-medium text-foreground hover:underline"
                         >
-                          {displayId && (
+                          {incidentRef && (
                             <span className="mr-2 font-mono text-muted-foreground">
-                              {displayId}
+                              {incidentRef}
                             </span>
                           )}
                           {incident.title}

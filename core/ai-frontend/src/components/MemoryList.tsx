@@ -114,7 +114,7 @@ export function MemoryList({
               <span>
                 Saved {formatDate(m.savedAt)}
                 {!systemId && m.scope === "system" && m.systemId
-                  ? ` · system ${m.systemId}`
+                  ? " · system memory"
                   : null}
               </span>
               <span className="flex items-center gap-1.5">

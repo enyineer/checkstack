@@ -88,6 +88,7 @@ A **page** is an alert sent to the people on call that must be acknowledged. It 
 - It is **critical** and bypasses quiet hours and digests, even when you turned the critical bypass off. It goes to every channel you use, including phone calls.
 - It carries an **Acknowledge** button (Slack, Discord, Telegram) and, in a phone call, a key press.
 - It **escalates**: when nobody acknowledges within the level's time, the next level of the policy is paged. After the last level the chain starts again as many times as the policy says, then the page **expires** and the team that owns the system is told.
+- It can **escalate early from a phone call**. A call flow can offer an Escalate key: pressing it sends the page to the next level at once, and **Decline** only records that you declined. See [What the outcome cards do](/checkstack/user-guide/concepts/call-flows/#what-the-outcome-cards-do).
 
 ### When a page opens
 
@@ -108,7 +109,7 @@ Being paged is enough to acknowledge **that page**: the Acknowledge button on th
 
 ### The page timeline
 
-Open a page to see what happened: which level was paged, which people, on which channel and whether the delivery worked, escalations, levels skipped because nobody was on call, the acknowledgement and how it came in.
+Open a page to see what happened: which level was paged, which people, on which channel and whether the delivery worked, who declined or asked to escalate on a phone call, escalations (and whether the timer or a person caused them), levels skipped because nobody was on call, the acknowledgement and how it came in.
 
 ### Responders
 
@@ -122,7 +123,7 @@ To point a mirrored schedule at another GoAlert connection, another schedule or 
 
 ### Automations
 
-Triggers: *On-call changed* (once per handoff, override or edit), *Page opened*, *Page acknowledged*, *Page escalated*, *Page expired*. Actions: *Page on-call for system* and *Assign problem to on-call*.
+Triggers: *On-call changed* (once per handoff, override or edit), *Page opened*, *Page acknowledged*, *Page declined* (somebody declined in a phone call), *Page escalated* (with the reason: the timer or a request in a phone call), *Page expired*. Actions: *Page on-call for system* and *Assign problem to on-call*.
 
 ## Who may attach and refer
 

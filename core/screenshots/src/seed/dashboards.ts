@@ -2,7 +2,11 @@ import { createORPCClient } from "@orpc/client";
 import { OpenAPILink } from "@orpc/openapi-client/fetch";
 import type { CheckstackClient } from "@checkstack/sdk";
 import type { InferClient } from "@checkstack/common";
-import { DashboardsApi, type Panel } from "@checkstack/dashboards-common";
+import {
+  DASHBOARD_WALL_VIEW,
+  DashboardsApi,
+  type Panel,
+} from "@checkstack/dashboards-common";
 import { REST_URL } from "../config.ts";
 import type { SeedRefs } from "./types.ts";
 
@@ -161,7 +165,7 @@ export async function seedDashboardWall({
   });
   const link = await client.triage.createWallLink({
     name: "Lobby TV",
-    view: "dashboard",
+    view: DASHBOARD_WALL_VIEW,
     scope: { kind: "dashboard", dashboardId: dashboard.id },
   });
   return { dashboardId: dashboard.id, wallToken: link.token };

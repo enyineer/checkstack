@@ -65,7 +65,7 @@ function portsOf({
   return new Set(outputPortsOf({ node, catalog }).map((port) => port.port));
 }
 
-/** Drop edges (and end-port marks) on outputs a node no longer has, and edges to nodes that are gone. */
+/** Drop edges on outputs a node no longer has, and edges to nodes that are gone. */
 export function pruneGraph({
   graph,
   catalog,
@@ -74,14 +74,6 @@ export function pruneGraph({
   catalog: FlowNodeCatalog;
 }): FlowGraph {
   const byId = new Map(graph.nodes.map((node) => [node.id, node]));
-  const nodes = graph.nodes.map((node): FlowNode => {
-    if (node.endPorts === undefined) return node;
-    const valid = portsOf({ node, catalog });
-    const endPorts = node.endPorts.filter((port) => valid.has(port));
-    return endPorts.length === node.endPorts.length
-      ? node
-      : { ...node, endPorts };
-  });
   const edges = graph.edges.filter((edge) => {
     const source = byId.get(edge.from.nodeId);
     return (
@@ -90,7 +82,7 @@ export function pruneGraph({
       byId.has(edge.to)
     );
   });
-  return { ...graph, nodes, edges };
+  return { ...graph, edges };
 }
 
 export function addNode({
@@ -159,32 +151,11 @@ export function connect({
     ),
     { from: { nodeId, port }, to },
   ];
-  return { ...unmarkEnd({ graph, nodeId, port }), edges };
+  return { ...graph, edges };
 }
 
-/** Remove the connection (and any hang-up mark) of an output: it is then unconnected, an error until fixed. */
+/** Remove the connection of an output: it is then unconnected, an error until fixed. */
 export function disconnect({
-  graph,
-  nodeId,
-  port,
-}: {
-  graph: FlowGraph;
-  nodeId: string;
-  port: string;
-}): FlowGraph {
-  return unmarkEnd({
-    graph: {
-      ...graph,
-      edges: graph.edges.filter(
-        (edge) => !(edge.from.nodeId === nodeId && edge.from.port === port),
-      ),
-    },
-    nodeId,
-    port,
-  });
-}
-
-function unmarkEnd({
   graph,
   nodeId,
   port,
@@ -195,39 +166,13 @@ function unmarkEnd({
 }): FlowGraph {
   return {
     ...graph,
-    nodes: graph.nodes.map((node) =>
-      node.id === nodeId && node.endPorts?.includes(port)
-        ? {
-            ...node,
-            endPorts: node.endPorts.filter((candidate) => candidate !== port),
-          }
-        : node,
+    edges: graph.edges.filter(
+      (edge) => !(edge.from.nodeId === nodeId && edge.from.port === port),
     ),
   };
 }
 
-/** Make an output end the call (explicit hang up): its connection is removed and the end is recorded. */
-export function endAt({
-  graph,
-  nodeId,
-  port,
-}: {
-  graph: FlowGraph;
-  nodeId: string;
-  port: string;
-}): FlowGraph {
-  const disconnected = disconnect({ graph, nodeId, port });
-  return {
-    ...disconnected,
-    nodes: disconnected.nodes.map((node) =>
-      node.id === nodeId && !node.endPorts?.includes(port)
-        ? { ...node, endPorts: [...(node.endPorts ?? []), port] }
-        : node,
-    ),
-  };
-}
-
-/** Where an output leads: a node id, "end" (explicit hang up) or undefined (not connected). */
+/** Where an output leads: a node id, or undefined (not connected). */
 export function destinationOf({
   graph,
   nodeId,
@@ -236,14 +181,11 @@ export function destinationOf({
   graph: FlowGraph;
   nodeId: string;
   port: string;
-}): string | "end" | undefined {
-  const edge = graph.edges.find(
+}): string | undefined {
+  return graph.edges.find(
     (candidate) =>
       candidate.from.nodeId === nodeId && candidate.from.port === port,
-  );
-  if (edge) return edge.to;
-  const node = graph.nodes.find((candidate) => candidate.id === nodeId);
-  return node?.endPorts?.includes(port) ? "end" : undefined;
+  )?.to;
 }
 
 /** Change a node's id and every connection that used the old one. */
@@ -300,10 +242,16 @@ export function outlineOrder({
   ];
 }
 
-export const COLUMN_WIDTH = 340;
-const ROW_GAP = 40;
+/** Width of a node card in the editor (the layout keeps its columns this far apart plus a gap for edge lanes). */
+export const NODE_CARD_WIDTH = 260;
+const LAYER_GAP = 160;
+export const COLUMN_WIDTH = NODE_CARD_WIDTH + LAYER_GAP;
+const ROW_GAP = 72;
+/** Where a card's input sits and how its rows stack, so the layout can aim edges at the right height. */
+export const ESTIMATED_HEADER_HEIGHT = 64;
+export const ESTIMATED_ROW_HEIGHT = 29;
+export const NODE_INPUT_OFFSET = 22;
 
-/** A rough height so a tall node (many outputs) does not overlap the next one in its column. */
 function estimatedHeight({
   node,
   catalog,
@@ -311,45 +259,215 @@ function estimatedHeight({
   node: FlowNode;
   catalog: FlowNodeCatalog;
 }): number {
-  return 96 + outputPortsOf({ node, catalog }).length * 30;
+  return (
+    ESTIMATED_HEADER_HEIGHT +
+    outputPortsOf({ node, catalog }).length * ESTIMATED_ROW_HEIGHT
+  );
 }
 
+interface LayoutEdge {
+  from: string;
+  to: string;
+  /** Index of the output row the edge leaves from. */
+  row: number;
+  rows: number;
+}
+
+const mean = (values: number[]) =>
+  values.length === 0
+    ? undefined
+    : values.reduce((sum, value) => sum + value, 0) / values.length;
+
 /**
- * Lay the graph out in columns by distance from the entry (left to right).
- * Deterministic: the same graph always gets the same positions.
+ * Lay the graph out in layers, left to right, for readable edges: every
+ * forward edge points right, the children of a node stack in the order of its
+ * output rows (so edges leave and arrive without crossing), and a node sits
+ * near the rows that lead to it. Loops (an edge back to an earlier node) do
+ * not push anything left. Deterministic: the same graph always gets the same
+ * positions. `heights` are measured card heights (an estimate otherwise).
  */
 export function autoLayout({
   graph,
   catalog,
+  heights,
 }: {
   graph: FlowGraph;
   catalog: FlowNodeCatalog;
+  heights?: Readonly<Record<string, number>>;
 }): FlowGraph {
   const order = outlineOrder({ graph, catalog });
-  const depth = new Map<string, number>();
-  if (order[0] !== undefined) depth.set(graph.entryNodeId, 0);
-  const queue = depth.size > 0 ? [graph.entryNodeId] : [];
-  while (queue.length > 0) {
-    const id = queue.shift()!;
-    for (const edge of graph.edges) {
-      if (edge.from.nodeId === id && !depth.has(edge.to)) {
-        depth.set(edge.to, (depth.get(id) ?? 0) + 1);
-        queue.push(edge.to);
+  const known = new Set(order);
+  const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
+  const heightOf = (id: string) =>
+    heights?.[id] ?? estimatedHeight({ node: nodeById.get(id)!, catalog });
+
+  // The edges in output-row order, per node.
+  const outgoing = new Map<string, LayoutEdge[]>();
+  for (const id of order) {
+    const node = nodeById.get(id)!;
+    const ports = outputPortsOf({ node, catalog });
+    const edges: LayoutEdge[] = [];
+    for (const [row, port] of ports.entries()) {
+      const to = graph.edges.find(
+        (edge) => edge.from.nodeId === id && edge.from.port === port.port,
+      )?.to;
+      if (to !== undefined && known.has(to))
+        edges.push({ from: id, to, row, rows: ports.length });
+    }
+    outgoing.set(id, edges);
+  }
+
+  // Depth-first from the entry (then from any unreached node): an edge to a
+  // node still on the stack closes a loop and is left out of the layering.
+  const forward: LayoutEdge[] = [];
+  const visited = new Set<string>();
+  const onStack = new Set<string>();
+  const visitOrder: string[] = [];
+  const visit = (id: string) => {
+    visited.add(id);
+    onStack.add(id);
+    visitOrder.push(id);
+    for (const edge of outgoing.get(id) ?? []) {
+      if (onStack.has(edge.to)) continue;
+      forward.push(edge);
+      if (!visited.has(edge.to)) visit(edge.to);
+    }
+    onStack.delete(id);
+  };
+  for (const id of order) if (!visited.has(id)) visit(id);
+
+  // Longest path from the roots: a node sits right of everything leading to it.
+  const layerOf = new Map<string, number>(order.map((id) => [id, 0]));
+  for (let pass = 0; pass < order.length; pass += 1) {
+    let changed = false;
+    for (const edge of forward) {
+      const wanted = layerOf.get(edge.from)! + 1;
+      if (wanted > layerOf.get(edge.to)!) {
+        layerOf.set(edge.to, wanted);
+        changed = true;
       }
     }
+    if (!changed) break;
   }
-  const lastDepth = Math.max(-1, ...depth.values());
-  // Unreached nodes go to one extra column after the connected part.
-  const columnOf = (id: string) => depth.get(id) ?? lastDepth + 1;
-  const nextY = new Map<number, number>();
+  const layerCount = Math.max(-1, ...layerOf.values()) + 1;
+  const layers: string[][] = Array.from({ length: layerCount }, () => []);
+  for (const id of visitOrder) layers[layerOf.get(id)!]!.push(id);
+
+  const parentsOf = new Map<string, LayoutEdge[]>();
+  for (const edge of forward)
+    parentsOf.set(edge.to, [...(parentsOf.get(edge.to) ?? []), edge]);
+  const childrenOf = new Map<string, LayoutEdge[]>();
+  for (const edge of forward)
+    childrenOf.set(edge.from, [...(childrenOf.get(edge.from) ?? []), edge]);
+
+  // Reduce crossings: order each layer by the mean position of its neighbours,
+  // a parent's rows spreading its children in row order.
+  const rank = new Map<string, number>();
+  const refreshRanks = () => {
+    for (const layer of layers)
+      for (const [index, id] of layer.entries()) rank.set(id, index);
+  };
+  refreshRanks();
+  const sweep = ({
+    layer,
+    edgesOf,
+    otherEnd,
+  }: {
+    layer: string[];
+    edgesOf: Map<string, LayoutEdge[]>;
+    otherEnd: (edge: LayoutEdge) => string;
+  }) => {
+    const keyOf = (id: string) => {
+      const edges = edgesOf.get(id) ?? [];
+      if (edges.length === 0) return rank.get(id)!;
+      const total = edges.reduce(
+        (sum, edge) =>
+          sum + rank.get(otherEnd(edge))! + (edge.row + 0.5) / edge.rows - 0.5,
+        0,
+      );
+      return total / edges.length;
+    };
+    const keys = new Map(layer.map((id) => [id, keyOf(id)]));
+    layer.sort(
+      (a, b) => keys.get(a)! - keys.get(b)! || rank.get(a)! - rank.get(b)!,
+    );
+    refreshRanks();
+  };
+  // Order each layer from the left, parents first: the children of a card then
+  // follow the order of its output rows, which is what keeps lines apart.
+  for (let index = 1; index < layers.length; index += 1)
+    sweep({
+      layer: layers[index]!,
+      edgesOf: parentsOf,
+      otherEnd: (edge) => edge.from,
+    });
+
+  // Vertical placement: stack each layer, then pull nodes toward the rows they
+  // connect to while keeping the order and the gap.
+  const top = new Map<string, number>();
+  for (const layer of layers) {
+    let y = 0;
+    for (const id of layer) {
+      top.set(id, y);
+      y += heightOf(id) + ROW_GAP;
+    }
+  }
+  const portY = ({ edge }: { edge: LayoutEdge }) =>
+    top.get(edge.from)! +
+    ESTIMATED_HEADER_HEIGHT +
+    edge.row * ESTIMATED_ROW_HEIGHT +
+    ESTIMATED_ROW_HEIGHT / 2;
+  const settle = ({
+    layer,
+    wanted,
+  }: {
+    layer: string[];
+    wanted: (id: string) => number | undefined;
+  }) => {
+    let floor = Number.NEGATIVE_INFINITY;
+    for (const id of layer) {
+      const desired = wanted(id) ?? top.get(id)!;
+      const y = Math.max(desired, floor);
+      top.set(id, y);
+      floor = y + heightOf(id) + ROW_GAP;
+    }
+  };
+  for (let iteration = 0; iteration < 3; iteration += 1) {
+    for (let index = 1; index < layers.length; index += 1)
+      settle({
+        layer: layers[index]!,
+        wanted: (id) => {
+          const aimed = mean(
+            (parentsOf.get(id) ?? []).map(
+              (edge) => portY({ edge }) - NODE_INPUT_OFFSET,
+            ),
+          );
+          return aimed;
+        },
+      });
+    for (let index = layers.length - 2; index >= 0; index -= 1)
+      settle({
+        layer: layers[index]!,
+        wanted: (id) =>
+          mean(
+            (childrenOf.get(id) ?? []).map(
+              (edge) =>
+                top.get(edge.to)! +
+                NODE_INPUT_OFFSET -
+                (ESTIMATED_HEADER_HEIGHT +
+                  edge.row * ESTIMATED_ROW_HEIGHT +
+                  ESTIMATED_ROW_HEIGHT / 2),
+            ),
+          ),
+      });
+  }
+  const minTop = Math.min(0, ...top.values());
   const positions = new Map<string, NodePosition>();
-  for (const id of order) {
-    const node = graph.nodes.find((candidate) => candidate.id === id)!;
-    const column = columnOf(id);
-    const y = nextY.get(column) ?? 0;
-    positions.set(id, { x: column * COLUMN_WIDTH, y });
-    nextY.set(column, y + estimatedHeight({ node, catalog }) + ROW_GAP);
-  }
+  for (const id of order)
+    positions.set(id, {
+      x: layerOf.get(id)! * COLUMN_WIDTH,
+      y: Math.round(top.get(id)! - minTop),
+    });
   return {
     ...graph,
     nodes: graph.nodes.map((node) => ({

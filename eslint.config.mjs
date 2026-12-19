@@ -242,6 +242,19 @@ export default tseslint.config(
       "checkstack/porcelain-visual-rules": "error",
     },
   },
+  // Never show a record's raw id where its name/title belongs (see the rule's
+  // header). Frontend components only; tests and stories legitimately use ids.
+  {
+    files: [
+      "core/*-frontend/src/**/*.tsx",
+      "plugins/*-frontend/src/**/*.tsx",
+      "core/ui/src/**/*.tsx",
+    ],
+    ignores: ["**/*.test.tsx", "core/ui/stories/**"],
+    rules: {
+      "checkstack/no-raw-id-display": "error",
+    },
+  },
   // Domain frontends are leaves: a domain plugin's `*-frontend` must not import
   // another domain plugin's `*-frontend` (.claude/rules/dependencies.md). The
   // rule reads the domain/platform lists from the same module as

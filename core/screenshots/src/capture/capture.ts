@@ -74,11 +74,23 @@ export async function captureAll({
  * before any app code runs, and log the seeded admin in through the real login
  * form so every subsequent shot is authenticated as a named user.
  */
-async function openAuthenticatedPage(browser: Browser): Promise<Page> {
+export interface PageOptions {
+  viewport?: { width: number; height: number };
+  theme?: "dark" | "light";
+  /** A phone: touch, mobile user agent and a mobile-sized layout. */
+  mobile?: boolean;
+}
+
+export async function openAuthenticatedPage(
+  browser: Browser,
+  { viewport = VIEWPORT, theme = "dark", mobile = false }: PageOptions = {},
+): Promise<Page> {
   const context = await browser.newContext({
-    viewport: VIEWPORT,
+    viewport,
     deviceScaleFactor: DEVICE_SCALE_FACTOR,
-    colorScheme: "dark",
+    isMobile: mobile,
+    hasTouch: mobile,
+    colorScheme: theme,
     // Porcelain is flat: reduced motion skips entry transitions so every frame
     // shows the settled UI, deterministically.
     reducedMotion: "reduce",
@@ -90,11 +102,11 @@ async function openAuthenticatedPage(browser: Browser): Promise<Page> {
   //  - the low-power cache off, so the app renders its normal (full-power)
   //    variant; motion is suppressed by `reducedMotion` above.
   await context.addInitScript(
-    ([themeKey, lowPowerKey]) => {
-      globalThis.localStorage.setItem(themeKey, "dark");
+    ([themeKey, themeValue, lowPowerKey]) => {
+      globalThis.localStorage.setItem(themeKey, themeValue);
       globalThis.localStorage.setItem(lowPowerKey, "false");
     },
-    [THEME_STORAGE_KEY, LOW_POWER_STORAGE_KEY] as const,
+    [THEME_STORAGE_KEY, theme, LOW_POWER_STORAGE_KEY] as const,
   );
 
   const page = await context.newPage();

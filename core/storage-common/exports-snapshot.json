@@ -43,6 +43,7 @@
       "StorageOverviewSchema": "const",
       "StorageSizeClass": "type",
       "StorageSizeClassSchema": "const",
+      "humanizeNamespaceId": "function",
       "pluginMetadata": "const",
       "storageAccess": "const",
       "storageCapabilities": "const",

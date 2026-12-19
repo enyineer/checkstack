@@ -2,7 +2,11 @@ import React from "react";
 import type { FlowGraph, FlowIssue, FlowNode } from "@checkstack/voice-common";
 import { cn } from "@checkstack/ui";
 import { DestinationPicker } from "./DestinationPicker";
-import { outputRows, type DestinationChoice } from "./flow-editor.logic";
+import {
+  nodeLabelOf,
+  outputRows,
+  type DestinationChoice,
+} from "./flow-editor.logic";
 import { useFlowNodeTypes } from "./node-types";
 
 /**
@@ -37,7 +41,7 @@ export function OutputRows({
   return (
     <ul
       className={cn("space-y-2", className)}
-      aria-label={`Outputs of ${node.id}`}
+      aria-label={`Outputs of ${nodeLabelOf({ graph, id: node.id, nodeTypes })}`}
     >
       {rows.map((row) => (
         <li

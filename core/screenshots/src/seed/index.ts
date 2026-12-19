@@ -7,6 +7,9 @@ import { seedAiChat, AI_CHAT_TITLE } from "./ai-chat.ts";
 import { seedHomeFollowUps } from "./home-strip.ts";
 import { seedNotificationInbox } from "./notifications-inbox.ts";
 import { createSeedDb, schema } from "./db.ts";
+import { ADMIN } from "../config.ts";
+import { seedOncall } from "./oncall.ts";
+import { seedRelease, type ReleaseHandle } from "./release.ts";
 import type { SatelliteCredentials, SeedRefs } from "./types.ts";
 
 /**
@@ -17,9 +20,16 @@ import type { SatelliteCredentials, SeedRefs } from "./types.ts";
  */
 export async function seed({
   databaseUrl,
+  release = false,
 }: {
   databaseUrl: string;
-}): Promise<{ refs: SeedRefs; satellite: SatelliteCredentials }> {
+  /** Also seed the extra data the release shots need (signals, Backstage, ...). */
+  release?: boolean;
+}): Promise<{
+  refs: SeedRefs;
+  satellite: SatelliteCredentials;
+  releaseHandle?: ReleaseHandle;
+}> {
    
   console.log("  onboarding admin + creating entities...");
   const { client, cookie } = await onboardSession();
@@ -80,9 +90,21 @@ export async function seed({
       acknowledgedSystemId: result.refs.systemId,
       snoozedSystemId: paymentsId ?? result.refs.systemId,
     });
+    // On-call last: its schedules, policies and pages refer to the systems,
+    // teams and AI connection created above.
+    console.log("  seeding on-call: people, schedules, policies, pages...");
+    await seedOncall({
+      client,
+      adminUserId: result.adminUserId,
+      adminName: ADMIN.name,
+      aiIntegration: result.aiIntegration,
+      databaseUrl,
+    });
+    const releaseHandle = release ? await seedRelease({ client }) : undefined;
     return {
       refs: { ...result.refs, ...wall, historyRunId: latestRun.id },
       satellite: result.satellite,
+      releaseHandle,
     };
   } finally {
     await close();

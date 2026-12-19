@@ -22,20 +22,31 @@ const acked = makeGroup({
 describe("verdictCounts", () => {
   it("counts each system once by its state, and the acked ones", () => {
     const counts = verdictCounts({
-      data: makeIssuesOutput({ groups: [down, degraded, watch, acked], healthy: { count: 11 } }),
+      data: makeIssuesOutput({ groups: [down, degraded, watch, acked], healthy: { count: 11, noData: 3 } }),
     });
-    expect(counts).toEqual({ down: 2, degraded: 1, watch: 1, up: 11, acknowledged: 1 });
+    // Systems without data are counted apart, never inside Up.
+    expect(counts).toEqual({ down: 2, degraded: 1, watch: 1, up: 11, noData: 3, acknowledged: 1 });
   });
 
   it("keeps an unknown Up count unknown (never zero)", () => {
     expect(
-      verdictCounts({ data: makeIssuesOutput({ healthy: { count: null } }) }).up,
+      verdictCounts({ data: makeIssuesOutput({ healthy: { count: null, noData: 0 } }) }).up,
     ).toBeNull();
   });
 
   it("is red for Down or Degraded only, not for Watch", () => {
     expect(isRed({ counts: verdictCounts({ data: makeIssuesOutput({ groups: [watch] }) }) })).toBe(false);
     expect(isRed({ counts: verdictCounts({ data: makeIssuesOutput({ groups: [degraded] }) }) })).toBe(true);
+  });
+});
+
+describe("verdictHeadline with systems without data", () => {
+  it("never calls them up in the all-clear", () => {
+    const headline = verdictHeadline({
+      data: makeIssuesOutput({ healthy: { count: 4, noData: 2 } }),
+    });
+    expect(headline.tone).toBe("green");
+    expect(headline.text).toBe("No problems found, 4 up and 2 without data");
   });
 });
 
@@ -75,10 +86,10 @@ describe("verdictHeadline", () => {
 
   it("reads the all-clear copy only for a complete answer", () => {
     expect(
-      verdictHeadline({ data: makeIssuesOutput({ healthy: { count: 12 } }) }),
+      verdictHeadline({ data: makeIssuesOutput({ healthy: { count: 12, noData: 0 } }) }),
     ).toEqual({ tone: "green", text: "All 12 systems you can see are up" });
     expect(
-      verdictHeadline({ data: makeIssuesOutput({ healthy: { count: 1 } }) }).text,
+      verdictHeadline({ data: makeIssuesOutput({ healthy: { count: 1, noData: 0 } }) }).text,
     ).toBe("The 1 system you can see is up");
   });
 
@@ -88,7 +99,7 @@ describe("verdictHeadline", () => {
       { failedSources: ["traces"] },
     ]) {
       const headline = verdictHeadline({
-        data: makeIssuesOutput({ healthy: { count: 12 }, ...partial }),
+        data: makeIssuesOutput({ healthy: { count: 12, noData: 0 }, ...partial }),
       });
       expect(headline.tone).toBe("amber");
       expect(headline.text).toBe("No problems found in what could be checked");
@@ -96,8 +107,8 @@ describe("verdictHeadline", () => {
   });
 
   it("is neutral, not green, when the scope size is unknown or empty", () => {
-    expect(verdictHeadline({ data: makeIssuesOutput({ healthy: { count: null } }) }).tone).toBe("neutral");
-    expect(verdictHeadline({ data: makeIssuesOutput({ healthy: { count: 0 } }) }).tone).toBe("neutral");
+    expect(verdictHeadline({ data: makeIssuesOutput({ healthy: { count: null, noData: 0 } }) }).tone).toBe("neutral");
+    expect(verdictHeadline({ data: makeIssuesOutput({ healthy: { count: 0, noData: 0 } }) }).tone).toBe("neutral");
   });
 });
 

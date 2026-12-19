@@ -21,6 +21,7 @@ import {
   teamSyncAuditDetails,
   type TeamSyncAuthPort,
   type TeamSyncCatalogPort,
+  type TeamSyncLockPort,
 } from "./team-sync";
 import type { BackstageTeamSyncStore } from "./team-sync-store";
 import {
@@ -35,6 +36,8 @@ const os = implementContract(backstageContract);
 /** The team-sync wiring the router calls. */
 export interface BackstageTeamSyncServices {
   store: BackstageTeamSyncStore;
+  /** Serializes one provider's applies across pods. */
+  lock: TeamSyncLockPort;
   auth: TeamSyncAuthPort;
   catalog: TeamSyncCatalogPort;
   /** The Backstage import providers (id + readable name + catalog URL). */
@@ -205,6 +208,7 @@ export function createBackstageRouter({
       plan,
       store: teamSync.store,
       auth: teamSync.auth,
+      lock: teamSync.lock,
       providerId: input.providerId,
     });
     // Audit every apply with the acting admin (the existing identity audit log,

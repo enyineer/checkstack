@@ -197,7 +197,7 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
                 <div>
                   <span className="text-sm">
                     {contact.type === "user"
-                      ? (contact.userName ?? contact.userId)
+                      ? (contact.userName ?? "Unknown user")
                       : contact.email}
                   </span>
                   {contact.label && (

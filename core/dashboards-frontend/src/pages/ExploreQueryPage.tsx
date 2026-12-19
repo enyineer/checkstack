@@ -122,7 +122,7 @@ export function ExploreQueryPage(): React.ReactElement {
         <EmptyState
           icon={<Database className="h-8 w-8" />}
           title="Data source not installed"
-          description={`This link opens a query of "${seed.dataSourceId}", which is not installed on this instance.`}
+          description={"This link opens a query of a data source that is not installed on this instance."}
         />
       ) : dataSources.size === 0 && !panel ? (
         <EmptyState

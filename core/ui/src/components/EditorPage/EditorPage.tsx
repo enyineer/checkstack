@@ -15,6 +15,7 @@ import {
   editorSaveState,
   editorSectionAnchor,
   isSaveShortcut,
+  shouldRevealIssues,
   issueCountsBySection,
   shouldShowSectionIndex,
   sectionOfAnchor,
@@ -358,7 +359,7 @@ export function useEditorSections<Id extends string>({
     },
     [prefix, sections, issues, setExpanded],
   );
-  const titleOf = (id: Id) => sections.find((section) => section.id === id)?.title ?? id;
+  const titleOf = (id: Id) => sections.find((section) => section.id === id)?.title ?? "this section";
 
   return {
     active,
@@ -468,6 +469,18 @@ export function EditorSaveBar({
   compact = false,
 }: EditorSaveBarProps): React.ReactElement {
   const [expanded, setExpanded] = React.useState(false);
+  // Blockers stay hidden on an untouched form until the first save attempt
+  // (the button or Ctrl/Cmd+S, which pages handle themselves, so it is observed
+  // here without being consumed).
+  const [attempted, setAttempted] = React.useState(false);
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (isSaveShortcut(event)) setAttempted(true);
+    };
+    globalThis.addEventListener("keydown", onKey, { capture: true });
+    return () => globalThis.removeEventListener("keydown", onKey, { capture: true });
+  }, []);
+  const showIssues = shouldRevealIssues({ dirty, attempted });
   const summaryId = React.useId();
   const failed = results.filter((result) => !result.ok);
   const button = editorSaveState({
@@ -505,7 +518,7 @@ export function EditorSaveBar({
           ))}
         </ul>
       )}
-      {issues.length > 0 && (
+      {showIssues && issues.length > 0 && (
         <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" role="status">
           <span className="flex items-center gap-1 font-medium text-status-down-text">
             <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
@@ -569,7 +582,10 @@ export function EditorSaveBar({
           </Button>
         )}
         <Button
-          onClick={onSave}
+          onClick={() => {
+            setAttempted(true);
+            onSave();
+          }}
           disabled={saving || readOnlyReason !== undefined || !button.enabled}
           title={button.enabled ? "Ctrl or Cmd + S" : "Nothing changed since the last save"}
         >

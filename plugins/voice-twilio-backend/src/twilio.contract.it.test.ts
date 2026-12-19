@@ -573,19 +573,16 @@ describe.skipIf(!isIntegrationEnabled())(
               { id: "decline", label: "Decline", phrases: { en: ["no"] } },
             ],
             maxRetries: 2,
-            endPorts: ["no-answer"],
           },
           {
             id: "ack",
             type: "voice.action",
             action: "acknowledge",
-            endPorts: ["done"],
           },
           {
             id: "decline",
             type: "voice.action",
             action: "decline",
-            endPorts: ["done"],
           },
         ],
         edges: [

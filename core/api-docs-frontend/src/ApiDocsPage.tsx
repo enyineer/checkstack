@@ -24,6 +24,7 @@ import {
   focusRing,
   usePerformance,
   TableScroller,
+  IdText,
 } from "@checkstack/ui";
 import { readyData, usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
 import {
@@ -267,7 +268,7 @@ function OverviewView({
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{plugin.title}</span>
                     <span className="block truncate font-mono text-xs text-muted-foreground">
-                      /rest/{plugin.id}/v{plugin.version}
+                      <IdText value={`/rest/${plugin.id}/v${plugin.version}`} />
                     </span>
                   </span>
                   <span className="shrink-0 text-xs text-muted-foreground tabular-nums">

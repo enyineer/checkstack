@@ -5,6 +5,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -58,6 +59,12 @@ export const backstageManagedTeams = pgTable(
   },
   (t) => ({
     providerIdx: index("backstage_managed_teams_provider_idx").on(t.providerId),
+    // One team per (provider, group): the stable external key. A repeated or
+    // concurrent sync can never bind a second team to the same Backstage group.
+    groupUnique: uniqueIndex("backstage_managed_teams_group_unique").on(
+      t.providerId,
+      t.groupRef,
+    ),
   }),
 );
 

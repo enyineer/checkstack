@@ -25,6 +25,7 @@ import {
   CreateEscalationPolicyInputSchema,
   CreateScheduleInputSchema,
   EscalationPolicySchema,
+  EscalationPolicyDetailSchema,
   ListShiftsInputSchema,
   ListShiftsOutputSchema,
   MyShiftSchema,
@@ -524,7 +525,9 @@ export const oncallContract = {
     userType: "authenticated",
     access: [oncallAccess.policy.read],
     instanceAccess: { by: "id", param: "id" },
-    docs: { summary: "Get one escalation policy." },
+    docs: {
+      summary: "Get one escalation policy with the names of its people.",
+    },
     ai: {
       effect: "read",
       callAssistant: true,
@@ -533,7 +536,7 @@ export const oncallContract = {
     },
   })
     .input(z.object({ id: ResourceIdSchema }))
-    .output(EscalationPolicySchema.nullable()),
+    .output(EscalationPolicyDetailSchema.nullable()),
 
   createPolicy: proc({
     userType: "authenticated",

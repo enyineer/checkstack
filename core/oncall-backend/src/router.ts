@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server";
+import { resolvePolicyPeople } from "./policy-people";
 import {
   emitResourceLifecycle,
   implementContract,
@@ -1095,9 +1096,15 @@ export function createOncallRouter({
       }),
     ),
 
-    getPolicy: os.getPolicy.handler(
-      async ({ input }) => (await service.getPolicy({ id: input.id })) ?? null,
-    ),
+    getPolicy: os.getPolicy.handler(async ({ input }) => {
+      const policy = await service.getPolicy({ id: input.id });
+      if (!policy) return null;
+      const people = await resolvePolicyPeople({
+        policy,
+        userNames: ({ ids }) => directory.userNames({ ids }),
+      });
+      return { ...policy, people };
+    }),
 
     createPolicy: os.createPolicy.handler(async ({ input, context }) => {
       await assertPolicyTargets({ levels: input.levels, context });

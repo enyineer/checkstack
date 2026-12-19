@@ -90,7 +90,7 @@ export const ExternalPeopleSection: React.FC<{
                   >
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-medium">
-                        {person.name ?? person.externalId}
+                        {person.name ?? "Unnamed person"}
                       </div>
                       <div className="truncate text-xs text-muted-foreground">
                         {person.email ?? "No email in " + label}
@@ -106,7 +106,7 @@ export const ExternalPeopleSection: React.FC<{
                       <div className="flex items-center gap-1">
                         <div className="w-56">
                           <UserPicker
-                            aria-label={`Map ${person.name ?? person.externalId} to a Checkstack user`}
+                            aria-label={`Map ${person.name ?? "Unnamed person"} to a Checkstack user`}
                             value={
                               person.source === "manual"
                                 ? (person.userId ?? undefined)
@@ -127,7 +127,7 @@ export const ExternalPeopleSection: React.FC<{
                             type="button"
                             variant="ghost"
                             size="sm"
-                            aria-label={`Clear the mapping of ${person.name ?? person.externalId}`}
+                            aria-label={`Clear the mapping of ${person.name ?? "Unnamed person"}`}
                             onClick={() => map({ person, userId: null })}
                           >
                             <X className="h-4 w-4" />

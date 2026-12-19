@@ -54,7 +54,7 @@ export const makeIssuesOutput = (
   overrides: Partial<GetIssuesOutput> = {},
 ): GetIssuesOutput => ({
   groups: [],
-  healthy: { count: 18 },
+  healthy: { count: 18, noData: 0 },
   totals: { issues: 0, systems: 0, folded: 0 },
   snoozed: 0,
   scope: "all",

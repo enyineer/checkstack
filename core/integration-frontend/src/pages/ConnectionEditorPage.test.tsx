@@ -98,9 +98,11 @@ describe("ConnectionEditorPage: create", () => {
   it("lists the blockers and Save jumps instead of saving", async () => {
     const view = await renderAt("/settings/integrations/jira/new");
     await view.findByText("New Jira connection");
-    expect(view.getAllByText("Enter a connection name").length).toBeGreaterThan(0);
+    // Untouched: no blocker yet. Save lists them and creates nothing.
+    expect(view.queryAllByText("Enter a connection name")).toHaveLength(0);
     fireEvent.click(view.getByRole("button", { name: "Create connection" }));
     await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(view.getAllByText("Enter a connection name").length).toBeGreaterThan(0);
     expect(callsOf(view, "createConnection")).toHaveLength(0);
   });
 

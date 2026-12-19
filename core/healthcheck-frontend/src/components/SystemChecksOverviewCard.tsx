@@ -49,9 +49,15 @@ const AXIS_TICKS = [
   { at: 1, label: "now" },
 ];
 
-/** Glyph, mono name, strip, uptime: one grid so the columns line up. */
+/**
+ * Glyph, mono name, strip, uptime: one grid so the columns line up. In a card
+ * narrower than `@xl` (a phone, or a desktop with the Assistant panel open) the
+ * strip drops under the name and uptime instead of being squeezed to nothing.
+ */
 const ROW_GRID =
-  "grid grid-cols-[16px_minmax(0,14rem)_minmax(0,1fr)_3.5rem] items-end gap-x-2.5";
+  "grid grid-cols-[16px_minmax(0,1fr)_3.5rem] items-end gap-x-2.5 @xl:grid-cols-[16px_minmax(0,14rem)_minmax(0,1fr)_3.5rem]";
+const STRIP_CELL = "col-span-3 row-start-2 min-w-0 @xl:col-span-1 @xl:col-start-3 @xl:row-start-1";
+const UPTIME_CELL = "col-start-3 row-start-1 @xl:col-start-4";
 
 /**
  * Overview card of the system hub: "Health checks - last 24 hours", one row per
@@ -168,7 +174,7 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
 
   return (
     <section
-      className="rounded-lg border border-border bg-card px-4 py-3"
+      className="@container rounded-lg border border-border bg-card px-4 py-3"
       data-testid="system-checks-card"
     >
       <header className="mb-2 flex items-center justify-between gap-3">
@@ -197,19 +203,23 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
               >
                 {row.name}
               </Link>
-              <HeartbeatStrip
-                buckets={strip?.buckets ?? []}
-                ariaLabel={`${row.name}, last 24 hours`}
-              />
-              <span className="numeric text-right font-mono text-sm text-foreground">
+              <div className={STRIP_CELL}>
+                <HeartbeatStrip
+                  buckets={strip?.buckets ?? []}
+                  ariaLabel={`${row.name}, last 24 hours`}
+                />
+              </div>
+              <span
+                className={`numeric text-right font-mono text-sm text-foreground ${UPTIME_CELL}`}
+              >
                 {strip?.uptime ?? "n/a"}
               </span>
             </li>
           );
         })}
       </ul>
-      <div className="mt-1 grid grid-cols-[16px_minmax(0,14rem)_minmax(0,1fr)_3.5rem] gap-x-2.5">
-        <span className="col-start-3">
+      <div className={`mt-1 ${ROW_GRID}`}>
+        <span className="col-span-3 min-w-0 @xl:col-span-1 @xl:col-start-3">
           <HeartbeatAxis ticks={AXIS_TICKS} className="mt-0" />
         </span>
       </div>

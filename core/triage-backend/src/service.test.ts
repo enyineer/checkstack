@@ -142,6 +142,47 @@ function setup({
   return { registry, service, cache, store, emitted, hcRead };
 }
 
+describe("TriageService.getIssues: no data is not Up", () => {
+  const ids = ["s1", "s2", "s3", "s4", "s5"];
+  const noChecks = (systemIds: string[]) => ({
+    id: "test.no-checks",
+    label: "without checks",
+    unmeasured: true,
+    describe: async () => ({ systemIds }),
+  });
+
+  it("counts systems without checks as no data, never as Up", async () => {
+    const { service, registry } = setup({
+      directoryExtras: { listReadableSystemIds: async () => ids, countReadableSystems: async () => ids.length },
+    });
+    registry.addCoverageGap({ gap: noChecks(["s3", "s4"]), owner: meta });
+    const out = await service.getIssues({ principal: admin, input: {} });
+    // s1 and s2 have problems, s3 and s4 have no checks: one system is Up.
+    expect(out.healthy).toEqual({ count: 1, noData: 2 });
+  });
+
+  it("does not subtract a no-check system twice when it also has a problem", async () => {
+    const { service, registry } = setup({
+      directoryExtras: { listReadableSystemIds: async () => ids, countReadableSystems: async () => ids.length },
+    });
+    registry.addCoverageGap({ gap: noChecks(["s1", "s5"]), owner: meta });
+    const out = await service.getIssues({ principal: admin, input: {} });
+    expect(out.healthy).toEqual({ count: 2, noData: 1 });
+  });
+
+  it("is unknown (never an optimistic Up) when the coverage read fails", async () => {
+    const { service, registry } = setup({
+      directoryExtras: { listReadableSystemIds: async () => ids, countReadableSystems: async () => ids.length },
+    });
+    registry.addCoverageGap({
+      gap: { ...noChecks([]), describe: async () => { throw new Error("db down"); } },
+      owner: meta,
+    });
+    const out = await service.getIssues({ principal: admin, input: {} });
+    expect(out.healthy).toEqual({ count: null, noData: null });
+  });
+});
+
 describe("TriageService.getIssues", () => {
   it("aggregates, describes and counts for a global holder", async () => {
     const { service } = setup();

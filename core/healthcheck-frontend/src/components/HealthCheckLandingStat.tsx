@@ -5,8 +5,8 @@ import {
 } from "@checkstack/healthcheck-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
-  countFailingChecks,
-  rollupByCheck,
+  failingSummaryText,
+  summarizeFailing,
 } from "../pages/healthChecksIndex.logic";
 
 /**
@@ -34,16 +34,34 @@ export const HealthCheckLandingStat: React.FC = () => {
     { enabled: systemIds.length > 0 },
   );
 
+  // Paused checks are left out of the count (as the index leaves them out).
+  const configurationsQuery = healthCheckClient.getConfigurations.useGatedQuery({});
+  const configurations =
+    configurationsQuery.state === "ready" ? configurationsQuery.data.configurations : undefined;
+  const pausedIds = useMemo(
+    () => new Set((configurations ?? []).filter((c) => c.paused).map((c) => c.id)),
+    [configurations],
+  );
+
   // Nothing until both reads are READY: a failed or denied read never turns
   // into "No checks failing".
   if (systemsQuery.state !== "ready") return <></>;
   if (systemIds.length > 0 && matrixQuery.state !== "ready") return <></>;
   if (systemIds.length === 0 && matrixQuery.state === "denied") return <></>;
+  // A caller without the config read still sees the count (paused unknown); a
+  // pending or failed read shows nothing rather than a number that may be wrong.
+  if (
+    configurationsQuery.state === "loading" ||
+    configurationsQuery.state === "error"
+  ) {
+    return <></>;
+  }
 
-  const failing = countFailingChecks({
-    rollups: rollupByCheck({
+  const summaryText = failingSummaryText({
+    summary: summarizeFailing({
       matrix: matrixQuery.state === "ready" ? matrixQuery.data.statuses : {},
       environmentId: scope.environmentId,
+      pausedIds,
     }),
   });
   const scopeOfRead =
@@ -52,12 +70,11 @@ export const HealthCheckLandingStat: React.FC = () => {
       ? "visible"
       : "all";
   return (
-    <span className={failing > 0 ? "text-status-down-text" : undefined}>
-      {failing === 0
-        ? scopeOfRead === "visible"
+    <span className={summaryText === undefined ? undefined : "text-status-down-text"}>
+      {summaryText ??
+        (scopeOfRead === "visible"
           ? "None of the checks you can see failing"
-          : "No checks failing"
-        : `${failing} ${failing === 1 ? "check" : "checks"} failing`}
+          : "No checks failing")}
     </span>
   );
 };

@@ -9,7 +9,11 @@ import {
 } from "@checkstack/test-utils-frontend";
 import { AuthApi } from "@checkstack/auth-common";
 import { VoiceApi } from "@checkstack/voice-common";
-import { oncallRoutes, type EscalationPolicy } from "@checkstack/oncall-common";
+import {
+  oncallRoutes,
+  type EscalationPolicy,
+  type OnCallUser as PolicyPerson,
+} from "@checkstack/oncall-common";
 import { OncallApi } from "../api";
 import oncallPlugin from "../index";
 
@@ -49,11 +53,35 @@ const existing: EscalationPolicy = {
   ],
 };
 
+const withPerson: EscalationPolicy & { people: PolicyPerson[] } = {
+  ...existing,
+  levels: [
+    {
+      id: "lv-1",
+      position: 0,
+      timeoutMinutes: 10,
+      callFlowId: null,
+      targets: [
+        { kind: "user", id: "user-hannah" },
+        { kind: "user", id: "user-gone" },
+      ],
+    },
+  ],
+  people: [
+    { userId: "user-hannah", name: "Hannah Lindqvist" },
+    { userId: "user-gone", name: null },
+  ],
+};
+
 const api = ({
   getFails = false,
+  policy = { ...existing, people: [] } as EscalationPolicy & {
+    people: PolicyPerson[];
+  },
   flowsFail = false,
   warnAbout = [] as Array<{ userId: string; name: string }>,
 }: {
+  policy?: EscalationPolicy & { people: PolicyPerson[] };
   getFails?: boolean;
   flowsFail?: boolean;
   warnAbout?: Array<{ userId: string; name: string }>;
@@ -61,7 +89,7 @@ const api = ({
   mockApi(OncallApi, {
     getPolicy: async () => {
       if (getFails) throw new Error("backend down");
-      return existing;
+      return policy;
     },
     createPolicy: async () => ({ id: "pol-new", warnings: [] }),
     previewPolicyWarnings: async () =>
@@ -197,6 +225,22 @@ describe("policy editor: edit", () => {
       view.getByRole("heading", { name: "Level 2", level: 3 }),
     ).toBeTruthy();
     expect(view.getByRole("button", { name: "No changes" })).toBeTruthy();
+  });
+
+  it("shows the name of a saved person target, never the raw id", async () => {
+    const view = await renderPlugin({
+      plugin: oncallPlugin,
+      route: oncallRoutes.routes.policyEdit,
+      routeParams: { policyId: "pol-1" },
+      apis: api({ policy: withPerson }),
+    });
+    await view.findByRole("heading", { name: "Escalation policy", level: 1 });
+    await waitFor(() => {
+      expect(view.container.textContent).toContain("Hannah Lindqvist");
+    });
+    expect(view.container.textContent).toContain("Unknown person");
+    expect(view.container.textContent).not.toContain("user-hannah");
+    expect(view.container.textContent).not.toContain("user-gone");
   });
 
   it("saves a change and keeps the call flow reference of a level", async () => {

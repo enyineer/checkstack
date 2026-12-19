@@ -165,7 +165,6 @@ const ack: FlowNode = {
   id: "ack",
   type: "voice.action",
   action: "acknowledge",
-  endPorts: ["done"],
 };
 const bye: FlowNode = { id: "bye", type: "voice.hangup" };
 const graph = (overrides: Partial<FlowGraph> = {}): FlowGraph => ({

@@ -41,9 +41,6 @@ import {
 import * as schema from "./schema";
 import { createBackstageLinkStore, type BackstageLinkStore } from "./store";
 import {
-  applyTeamSync as applyTeamSyncService,
-  previewTeamSync as previewTeamSyncService,
-  teamSyncAuditDetails,
   type TeamSyncAuthPort,
   type TeamSyncCatalogPort,
 } from "./team-sync";
@@ -242,8 +239,15 @@ export default createBackendPlugin({
       deps: {
         rpc: coreServices.rpc,
         logger: coreServices.logger,
+        advisoryLock: coreServices.advisoryLock,
       },
-      init: async ({ rpc, database, logger, clients: { auth, notification, gitops } }) => {
+      init: async ({
+        rpc,
+        database,
+        logger,
+        advisoryLock,
+        clients: { auth, notification, gitops },
+      }) => {
         const db = database as SafeDatabase<typeof schema>;
         const store = createBackstageLinkStore({ db });
         const teamStore = createBackstageTeamSyncStore({ db });
@@ -255,6 +259,9 @@ export default createBackendPlugin({
             internalUrl,
             teamSync: {
               store: teamStore,
+              lock: {
+                withLock: ({ key, fn }) => advisoryLock.withXactLock({ key, fn }),
+              },
               auth: buildTeamAuth(auth),
               catalog: buildTeamCatalog({ gitops, notification }),
               listProviders: async () => {
@@ -373,18 +380,15 @@ export default createBackendPlugin({
         onHook,
         logger,
         database,
-        clients: { auth, notification, gitops },
+        clients: { gitops },
       }) => {
         const db = database as SafeDatabase<typeof schema>;
-        const teamStore = createBackstageTeamSyncStore({ db });
         const linkStore = createBackstageLinkStore({ db });
         const annotationReporter = buildAnnotationReporter({ gitops, store: linkStore });
-        const teamAuth = buildTeamAuth(auth);
-        const teamCatalog = buildTeamCatalog({ gitops, notification });
         // The import sync worker's post-sync hook: report the catalog's
-        // annotation links (and the import-created links) and keep the teams in
-        // step after a Backstage catalog sync (plan v2, decisions 1 and 3). Runs
-        // once per provider across pods (work-queue mode).
+        // annotation links (and the import-created links) after a Backstage
+        // catalog sync (plan v2, decision 1). Runs once per provider across pods
+        // (work-queue mode). It never touches teams.
         onHook({
           hook: gitopsHooks.providerSyncCompleted,
           listener: async ({ providerId }) => {
@@ -403,34 +407,11 @@ export default createBackendPlugin({
               `Backstage link report: provider ${providerId} annotation=${report.annotation} imported=${report.imported}`,
             );
 
-            const options = await teamSyncOptionsOf(gitops, providerId);
-            if (!options.createTeamPerGroup) return;
-            const plan = await previewTeamSyncService({
-              store: teamStore,
-              auth: teamAuth,
-              catalog: teamCatalog,
-              providerId,
-              options,
-            });
-            const result = await applyTeamSyncService({
-              plan,
-              store: teamStore,
-              auth: teamAuth,
-              providerId,
-            });
-            // Audit the AUTOMATIC apply exactly like the manual one, with the
-            // system actor: an ordinary catalog sync must never change team
-            // membership without an audit trail (plan v2, decision 3).
-            await auth.recordIdentityAuditEvent({
-              actorId: "service:backstage",
-              action: "team-sync-applied",
-              details: teamSyncAuditDetails({ providerId, result }),
-            });
-            logger.debug(
-              `Backstage team sync: provider ${providerId} created=${result.created} updated=${result.updated} added=${result.added} removed=${result.removed}`,
-            );
+            // Teams are NEVER created or changed here: a catalog sync only
+            // refreshes links. Creating teams and moving members is an explicit
+            // admin action (`applyTeamSync`, after reading the preview).
           },
-          options: { mode: "work-queue", workerGroup: "backstage-team-sync" },
+          options: { mode: "work-queue", workerGroup: "backstage-link-report" },
         });
       },
     });

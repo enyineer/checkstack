@@ -182,6 +182,7 @@ export default createFrontendPlugin({
       reads: [
         CatalogApi.contract.listSystems,
         healthCheckContract.getBulkSystemHealthMatrix,
+        healthCheckContract.getConfigurations,
       ],
       metadata: { routeIds: [healthcheckRoutes.routes.config.id] },
     }),
