@@ -129,7 +129,7 @@ function buildQuery({
   recursionDesired: boolean;
   dnssec: boolean;
 }): { id: number; packet: Buffer } {
-  const id = Math.floor(Math.random() * 0xff_ff);
+  const id = Math.floor(Math.random() * 0xFF_FF);
   let flags = recursionDesired ? dnsPacket.RECURSION_DESIRED : 0;
   // The AD bit in a QUERY (RFC 6840 5.7) says "I understand authenticated data".
   if (dnssec) flags |= dnsPacket.AUTHENTIC_DATA;

@@ -186,7 +186,7 @@ export class CronJobCollector implements CollectorStrategy<
     if (!namespace.ok || !name.ok) {
       return {
         result: MISSING_CRONJOB,
-        error: !namespace.ok ? namespace.error : !name.ok ? name.error : undefined,
+        error: namespace.ok ? (name.ok ? undefined : name.error) : namespace.error,
       };
     }
     const cronJob = await getPath({

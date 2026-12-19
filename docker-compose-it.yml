@@ -359,7 +359,7 @@ services:
   # IT test reads it from there and rewrites the server to the published port.
   k3s:
     profiles: ["kubernetes"]
-    image: rancher/k3s:v1.31.4-k3s1
+    image: rancher/k3s:v1.31.4-k3s1@sha256:627fc392e5e7992fb8aa738fb04bc0c9ae9a068999cb4cfbea5858661cd79d04
     command:
       - server
       - --disable=traefik

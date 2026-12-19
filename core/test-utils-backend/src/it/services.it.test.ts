@@ -147,6 +147,19 @@ describeItService("dns", "dns", () => {
   });
 });
 
+describeItService("dnsDrift", "dns-drift", () => {
+  it("serves the same zone with a drifted SOA serial and drift record", async () => {
+    const instance = new Resolver({ timeout: 2000, tries: 2 });
+    instance.setServers([`${itServices.dnsDrift.host}:${itServices.dnsDrift.port}`]);
+    const soa = await waitFor({
+      check: () => instance.resolveSoa(itServices.dns.zone),
+      description: "drift CoreDNS SOA answer",
+    });
+    expect(soa.serial).toBe(2024010102);
+    expect(await instance.resolve4("drift.it.test")).toEqual(["10.99.0.41"]);
+  });
+});
+
 describeItService("mailpit", "mailpit (SMTP + API)", () => {
   it("accepts a message over SMTP and lists it through the HTTP API", async () => {
     const { host, smtpPort, apiUrl } = itServices.mailpit;

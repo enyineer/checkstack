@@ -68,7 +68,9 @@ const consistencyConfigSchema = z.object({
     )
     .meta({ title: "Zone" }),
   nameservers: z
-    .array(z.string().min(1).max(MAX_HOSTNAME_CHARS))
+    .array(
+      z.string().min(1).max(MAX_HOSTNAME_CHARS).describe("A nameserver as host or host:port"),
+    )
     .max(16)
     .optional()
     .describe(

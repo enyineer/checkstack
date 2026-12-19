@@ -141,7 +141,7 @@ export class SnmpHealthCheckStrategy extends HealthCheckStrategyBase<
             return {
               valueType: "Multiple",
               responseTimeMs: elapsed(),
-              varbinds: raws.map(toVarbindResult),
+              varbinds: raws.map((raw) => toVarbindResult(raw)),
             };
           }
           if (request.operation === "walk") {
@@ -152,7 +152,7 @@ export class SnmpHealthCheckStrategy extends HealthCheckStrategyBase<
             return {
               valueType: "Walk",
               responseTimeMs: elapsed(),
-              varbinds: varbinds.map(toVarbindResult),
+              varbinds: varbinds.map((varbind) => toVarbindResult(varbind)),
               truncated,
             };
           }

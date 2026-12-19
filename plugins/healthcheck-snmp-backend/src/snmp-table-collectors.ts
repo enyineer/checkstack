@@ -49,7 +49,10 @@ export const snmpTableResultContract = defineCollectorResult({
 const multiConfigSchema = z.object({
   oids: z
     .array(
-      configString({ "x-templatable": true }).min(1).max(MAX_PATH_CHARS),
+      configString({ "x-templatable": true })
+        .min(1)
+        .max(MAX_PATH_CHARS)
+        .describe("An object identifier, e.g. 1.3.6.1.2.1.1.3.0"),
     )
     .min(1)
     .max(64)

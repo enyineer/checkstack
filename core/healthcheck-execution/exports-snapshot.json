@@ -12,6 +12,7 @@
       "HealthCheckCollectionOutcome": "interface",
       "RunHealthCheckCollectionParams": "interface",
       "StrategyRegistry": "class",
+      "StrategyTemplateStore": "class",
       "buildTemplateContext": "function",
       "createHealthCheckRegistries": "function",
       "runHealthCheckCollection": "function",

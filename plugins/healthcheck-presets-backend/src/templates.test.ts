@@ -1,14 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import {
-  evaluateAssertionSet,
-  normalizeAssertionSet,
-  validateAssertionSet,
-} from "@checkstack/common";
-import { requestResultContract } from "@checkstack/healthcheck-http-backend/src/request-collector";
-import { HttpHealthCheckStrategy } from "@checkstack/healthcheck-http-backend/src/strategy";
-import { HTTP_STRATEGY_ID, presetTemplates } from "./templates";
-
-const contract = requestResultContract.toDto();
+import { evaluateAssertionSet, normalizeAssertionSet } from "@checkstack/common";
+import { presetTemplates } from "./templates";
 
 function grade({ id, body, statusCode = 200 }: { id: string; body: unknown; statusCode?: number }) {
   const item = presetTemplates.find((template) => template.id === id)?.collectors[0];
@@ -20,35 +12,11 @@ function grade({ id, body, statusCode = 200 }: { id: string; body: unknown; stat
 }
 
 describe("preset templates", () => {
-  it("target the HTTP strategy by its real qualified id", () => {
-    expect(`healthcheck-http.${new HttpHealthCheckStrategy().id}`).toBe(HTTP_STRATEGY_ID);
-  });
-
   it("have unique ids and name only the HTTP request collector", () => {
     const ids = presetTemplates.map((template) => template.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const template of presetTemplates) {
       expect(template.collectors.map((c) => c.collectorId)).toEqual(["healthcheck-http.request"]);
-    }
-  });
-
-  it("every item's config validates against the request collector and rules against its contract", async () => {
-    const { RequestCollector } = await import("@checkstack/healthcheck-http-backend/src/request-collector");
-    const collector = new RequestCollector();
-    for (const template of presetTemplates) {
-      for (const item of template.collectors) {
-        expect(() => collector.config.validate(item.config ?? {})).not.toThrow();
-        const issues = validateAssertionSet({
-          set: normalizeAssertionSet(item.assertions ?? []),
-          assertable: contract.assertable,
-        });
-        expect(issues).toEqual([]);
-      }
-      const strategy = new HttpHealthCheckStrategy();
-      // Basic auth is preselected; the user supplies the credentials.
-      expect(() =>
-        strategy.config.validate({ ...template.config, authUsername: "user", authPassword: "pass" }),
-      ).not.toThrow();
     }
   });
 

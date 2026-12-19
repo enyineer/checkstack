@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
+import { extractErrorMessage } from "@checkstack/common";
 
 /**
  * How the strategy reaches the API server: a server URL plus the credentials
@@ -66,6 +67,13 @@ const kubeconfigSchema = z.object({
     .default([]),
 });
 
+/** Drop trailing slashes (a loop: a regex here is quadratic on long runs). */
+function stripTrailingSlashes({ value }: { value: string }): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end -= 1;
+  return value.slice(0, end);
+}
+
 function decode({ value }: { value: string | undefined }): string | undefined {
   return value ? Buffer.from(value, "base64").toString("utf8") : undefined;
 }
@@ -89,7 +97,7 @@ export function connectionFromKubeconfig({
     raw = parseYaml(yaml);
   } catch (error) {
     throw new Error(
-      `The kubeconfig is not valid YAML: ${error instanceof Error ? error.message : String(error)}`,
+      `The kubeconfig is not valid YAML: ${extractErrorMessage(error)}`,
     );
   }
   const parsed = kubeconfigSchema.safeParse(raw);
@@ -135,7 +143,7 @@ export function connectionFromKubeconfig({
   }
 
   return {
-    server: cluster.server.replace(/\/+$/, ""),
+    server: stripTrailingSlashes({ value: cluster.server }),
     caPem: decode({ value: cluster["certificate-authority-data"] }),
     token,
     clientCertPem,
@@ -192,11 +200,12 @@ export async function connectionFromServiceAccount({
   let token: string;
   let caPem: string;
   try {
-    token = (await read(`${dir}/token`)).trim();
+    const tokenText = await read(`${dir}/token`);
+    token = tokenText.trim();
     caPem = await read(`${dir}/ca.crt`);
   } catch (error) {
     throw new Error(
-      `Could not read the pod's service account credentials: ${error instanceof Error ? error.message : String(error)}`,
+      `Could not read the pod's service account credentials: ${extractErrorMessage(error)}`,
     );
   }
   const bracketed = host.includes(":") ? `[${host}]` : host;

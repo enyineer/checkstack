@@ -4731,7 +4731,6 @@
         "@checkstack/healthcheck-backend-api": "workspace:*",
       },
       "devDependencies": {
-        "@checkstack/healthcheck-http-backend": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",

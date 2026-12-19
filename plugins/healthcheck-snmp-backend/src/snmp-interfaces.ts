@@ -260,7 +260,7 @@ export function totalInterfaces({
     downCount: list.filter((entry) => entry.operStatus === "down").length,
   };
   const sum = (pick: (entry: InterfaceEntry) => number | undefined) => {
-    const values = list.map(pick).filter((v): v is number => v !== undefined);
+    const values = list.map((entry) => pick(entry)).filter((v): v is number => v !== undefined);
     return values.length === 0 ? undefined : values;
   };
   const inRates = sum((entry) => entry.inBitsPerSecond);

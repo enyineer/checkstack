@@ -56,3 +56,28 @@ import { healthCheckStrategyExtensionPoint } from "@checkstack/healthcheck-backe
 // (never in register() itself: getExtensionPoint is refused there)
 env.getExtensionPoint(healthCheckStrategyExtensionPoint).register(/* strategy: S */);
 ```
+
+### `healthcheck.template`
+
+Register templates for an existing strategy (see the interface).
+
+- Export: `healthCheckTemplateExtensionPoint` from `@checkstack/healthcheck-backend-api`
+- Defined in: `core/healthcheck-backend-api/src/health-check.ts`
+- Interface: `HealthCheckTemplateExtensionPoint`
+
+Interface (`HealthCheckTemplateExtensionPoint`):
+
+```ts
+/** Offer `templates` for the strategy `strategyId`. Template ids must be unique within that strategy (a clash with the strategy's own template wins for the strategy). Returns a handle that withdraws them again. */
+registerTemplates(args: { strategyId: string; templates: ReadonlyArray<StrategyTemplate>; }): { dispose(): void };
+```
+
+Usage:
+
+```ts
+import { healthCheckTemplateExtensionPoint } from "@checkstack/healthcheck-backend-api";
+
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
+env.getExtensionPoint(healthCheckTemplateExtensionPoint).registerTemplates(/* args: { strategyId: string; templates: ReadonlyArray<StrategyTemplate>; } */);
+```

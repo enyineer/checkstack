@@ -193,6 +193,37 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase</* ... */> 
 }
 ```
 
+A template item can also carry `assertions`: the rules the item starts with, in the shape the editor stores. Without them the item starts with its collector's default rules.
+
+### Templates contributed by other plugins
+
+A plugin can offer templates for a strategy it does not own, for example a preset on top of the HTTP strategy. It registers them through `healthCheckTemplateExtensionPoint` and names the target by its qualified id (`<plugin id>.<strategy id>`); it never imports the strategy's package, so the dependency points from the specific plugin to the health-check platform.
+
+```typescript
+import { healthCheckTemplateExtensionPoint } from "@checkstack/healthcheck-backend-api";
+
+env.getExtensionPoint(healthCheckTemplateExtensionPoint).registerTemplates({
+  strategyId: "healthcheck-http.http",
+  templates: [
+    {
+      id: "rabbitmq-alarms",
+      label: "RabbitMQ alarms",
+      collectors: [
+        {
+          collectorId: "healthcheck-http.request",
+          config: { url: "http://rabbitmq.example.com:15672/api/health/checks/alarms" },
+          assertions: [
+            { id: "alarms-ok", field: "body", jsonPath: "$.status", operator: "equals", value: "ok" },
+          ],
+        },
+      ],
+    },
+  ],
+});
+```
+
+Contributed templates follow the strategy's own in `getStrategies`. A template id the strategy already uses (or an earlier contribution used) is skipped, and uninstalling the contributing plugin withdraws them. The shipped example is `plugins/healthcheck-presets-backend`.
+
 Pass `typeof myAggregatedFields` as the fourth generic: `mergeResult({ existing, run })` is then checked against the fields `aggregatedResult` declares, so returning a field it does not declare is a compile error. Class fields that are optional use `declare` so a subclass can set them without the base overwriting them.
 
 ## Transport Clients

@@ -206,7 +206,7 @@ export class WorkloadCollector implements CollectorStrategy<
     if (!namespace.ok || !name.ok) {
       return {
         result: MISSING_WORKLOAD,
-        error: !namespace.ok ? namespace.error : !name.ok ? name.error : undefined,
+        error: namespace.ok ? (name.ok ? undefined : name.error) : namespace.error,
       };
     }
     const response = await getPath({

@@ -83,6 +83,7 @@ These variables tune how health-check strategies run. They apply to the core bac
 | Variable | Required | Default | What it does |
 |----------|----------|---------|--------------|
 | `CHECKSTACK_CONTAINER_SOCKET_ALLOWLIST` | no | unset | Comma-separated absolute unix-socket paths the Container strategy may connect to (a `unix://` prefix is accepted). When set, a check whose endpoint is any other unix socket fails before connecting; `http(s)://` endpoints are unaffected. Unset keeps the previous behavior (any socket path). See [Monitor containers](/checkstack/user-guide/guides/monitor-containers/#restricting-which-unix-sockets-checks-may-use). |
+| `CHECKSTACK_KUBERNETES_IN_CLUSTER` | no | unset | Set to `true` to let Kubernetes health checks authenticate with Checkstack's own pod service account. Off by default because any check editor would then act with that account. See [Kubernetes health checks](/checkstack/user-guide/reference/kubernetes-health-checks/#checkstacks-own-service-account-operator-opt-in). |
 
 ## Usage reporting
 

@@ -59,3 +59,22 @@ A value that merely looks "out of range" is decided by your assertions (and, sep
 ## Counter64 handling
 
 Counter64 values arrive from the agent as an 8-byte big-endian buffer. The plugin preserves the exact value in `valueString` (lossless, so a value above 2^53 is asserted precisely) and exposes a best-effort `Number` in `value` for charting and anomaly detection. The numeric form may lose integer precision above 2^53; assert on `valueString` when you need exactness. Conversion never throws.
+
+## Multiple OIDs, walks and interfaces
+
+The plugin also registers three more collectors on the same strategy:
+
+- `snmp-multi` reads up to 64 OIDs, split into requests of ten.
+- `snmp-walk` walks a subtree and stops after `maxEntries` rows (at most 1000), setting `truncated`.
+- `snmp-interfaces` walks IF-MIB (`ifDescr`, `ifOperStatus`, the in/out octet and error counters, and the 64-bit `ifHC` octet counters when present). With `sampleMs` above zero it reads the counters twice and derives bit/s and errors/s inside one run, correcting one counter wrap. Nothing is stored between runs, so every pod computes the same answer.
+
+The transport request is a union keyed by `operation`:
+
+```ts
+type SnmpRequest =
+  | { operation?: "get"; oid: string }
+  | { operation: "getMany"; oids: string[] }
+  | { operation: "walk"; oid: string; maxEntries: number };
+```
+
+`getMany` and `walk` return `varbinds` (`oid`, `valueType`, `value`, `valueString`). The table collectors expose them as an `entries` map keyed by OID, so a rule can address one OID with a JSONPath such as `$['1.3.6.1.2.1.1.3.0'].value`. An exception varbind (`noSuchInstance`) is a row, never an error.

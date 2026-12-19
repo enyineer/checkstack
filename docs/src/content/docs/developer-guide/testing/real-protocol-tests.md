@@ -24,6 +24,7 @@ Protocols with no container (HTTP, TCP, TLS, webhooks, gRPC, RCON) use in-proces
 | `redis` | `redis:7-alpine` | 25379 | ACL users `default` (full) and `itreader` (read-only) |
 | `ssh` | `linuxserver/openssh-server` | 25022 | user `ituser`, password or key from `test-fixtures/it/ssh/` |
 | `dns` | `coredns/coredns` | 25053 (udp+tcp) | zone `it.test` with A, AAAA, CNAME, MX, TXT records |
+| `dns-drift` | `coredns/coredns` | 25054 (udp+tcp) | the same zone with a different SOA serial and `drift.it.test` A record, for nameserver-consistency tests |
 | `snmp` | Alpine + Net-SNMP (built locally) | 25161 (udp) | v2c community `public`, v3 user `itv3` (authPriv, SHA + AES) |
 | `mailpit` | `axllent/mailpit` | 25025 (SMTP), 25026 (API) | accepts any auth; read mail over `/api/v1` |
 | `gotify` | `gotify/server` | 25080 | admin user `admin` |
@@ -31,6 +32,15 @@ Protocols with no container (HTTP, TCP, TLS, webhooks, gRPC, RCON) use in-proces
 | `keycloak` | `keycloak` (dev mode) | 25081 (+25090 management) | realm `checkstack-it`, SAML client `checkstack-it-sp`, users `alice` and `bob` |
 | `jenkins` | `jenkins/jenkins:lts-jdk21` | 25082 | user `admin` with a fixed API token, job `it-freestyle`, offline node `it-offline-agent` |
 | `asterisk` | `andrius/asterisk` | 25060 (SIP udp+tcp), 25088 (ARI), 25100-25119 (RTP udp) | PJSIP users `alice` (digest, password `alice-pass`), `bob` (no auth), `carol` (SIP INFO DTMF); scenario chosen by dialed prefix, see `test-fixtures/it/asterisk/extensions.conf` |
+
+The `k3s` service (a single-node Kubernetes for the Kubernetes health check) is heavy (privileged, about 1 GB, 30 to 60 seconds to boot), so it sits behind the `kubernetes` compose profile and is NOT started by `up`. Its suite is opt-in with `describeItOptIn`:
+
+```bash
+docker compose -f docker-compose-it.yml --profile kubernetes up -d --wait k3s
+CHECKSTACK_IT_KUBERNETES=1 bun run test:it:protocols plugins/healthcheck-kubernetes
+```
+
+k3s writes its admin kubeconfig to `test-fixtures/it/k3s/` (git-ignored). The plugin's unit tests run the same collectors against recorded API responses, so the default lanes stay light.
 
 Keycloak and Jenkins run with a capped JVM heap; the whole stack needs roughly 3 GB of Docker memory. The first start pulls the images and takes a few minutes; later starts take about a minute, dominated by Keycloak and Jenkins.
 

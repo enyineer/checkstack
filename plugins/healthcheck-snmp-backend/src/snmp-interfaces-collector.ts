@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { extractErrorMessage } from "@checkstack/common";
 import { defineCollectorResult } from "@checkstack/common";
 import { Versioned, MAX_IDENTIFIER_CHARS } from "@checkstack/backend-api";
 import {
@@ -37,7 +38,9 @@ const MAX_INTERFACES = 512;
 
 const interfacesConfigSchema = z.object({
   interfaces: z
-    .array(z.string().min(1).max(MAX_IDENTIFIER_CHARS))
+    .array(
+      z.string().min(1).max(MAX_IDENTIFIER_CHARS).describe("An interface name, e.g. eth0"),
+    )
     .max(64)
     .optional()
     .describe(
@@ -352,7 +355,7 @@ export class SnmpInterfacesCollector implements CollectorStrategy<
       // IF-MIB answers with empty walks (zero interfaces), which is a metric.
       return {
         result: { ...EMPTY_RESULT, responseTimeMs: elapsed() },
-        error: error instanceof Error ? error.message : String(error),
+        error: extractErrorMessage(error),
       };
     }
   }
