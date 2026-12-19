@@ -31,6 +31,24 @@ describe("checkTypeLabel", () => {
   });
 });
 
+// Regression (e2e healthcheck.spec): preset plugins append templates that start
+// with the same collector (Elasticsearch, RabbitMQ on HTTP). The list must keep
+// naming a plain HTTP check "Website or API", not fall back to "HTTP or HTTPS".
+describe("checkTypeLabel with preset templates", () => {
+  const withPresets = {
+    ...http,
+    templates: [
+      ...http.templates,
+      { id: "elasticsearch", label: "Elasticsearch cluster health", collectors: [{ collectorId: "healthcheck-http.request" }] },
+      { id: "rabbitmq", label: "RabbitMQ", collectors: [{ collectorId: "healthcheck-http.request" }] },
+    ],
+  };
+  it("prefers the strategy's own template when several start the same way", () => {
+    expect(checkTypeLabel({ strategy: withPresets, collectorIds: ["healthcheck-http.request"] })).toBe("Website or API");
+    expect(checkTypeLabel({ strategy: withPresets, collectorIds: [] })).toBe("Website or API");
+  });
+});
+
 describe("scheduleLabel", () => {
   it("reads like the editor summary, not raw seconds", () => {
     expect(scheduleLabel({ intervalSeconds: 60 })).toBe("Every minute");

@@ -56,6 +56,8 @@ export type OnHookFn = AfterPluginsReadyContext["onHook"];
 
 interface PendingSubscription {
   input: OnEntityChangedInput;
+  /** The subscribing plugin; its id namespaces a work-queue `workerGroup`. */
+  ownerPluginId: string;
   /** Set once wired; calling it unsubscribes the live hook. */
   liveUnsub?: () => Promise<void>;
   /** True once the caller unsubscribed before wiring completed. */
@@ -79,6 +81,24 @@ export interface EntityChangedSubscriptions {
   wire(args: { onHook: OnHookFn; logger: Logger }): void;
   /** Tear down every live subscription (cleanup). */
   disposeAll(): Promise<void>;
+}
+
+/**
+ * Every subscription is registered through automation-backend's own `onHook`,
+ * so worker groups share ONE plugin's namespace, where the event bus requires
+ * them unique. Two plugins choosing the same name (healthcheck and push both
+ * used "system-cleanup") collided and the second subscription was never wired.
+ * Prefix the subscriber's plugin id so a name only has to be unique within the
+ * plugin that picks it.
+ */
+export function qualifiedWorkerGroup({
+  ownerPluginId,
+  workerGroup,
+}: {
+  ownerPluginId: string;
+  workerGroup: string;
+}): string {
+  return `${ownerPluginId}.${workerGroup}`;
 }
 
 export function createEntityChangedSubscriptions(): EntityChangedSubscriptions {
@@ -141,7 +161,10 @@ export function createEntityChangedSubscriptions(): EntityChangedSubscriptions {
             listener,
             options: {
               mode: "work-queue",
-              workerGroup: delivery.workerGroup,
+              workerGroup: qualifiedWorkerGroup({
+                ownerPluginId: sub.ownerPluginId,
+                workerGroup: delivery.workerGroup,
+              }),
               maxRetries: delivery.maxRetries,
             },
           })
@@ -170,7 +193,7 @@ export function createEntityChangedSubscriptions(): EntityChangedSubscriptions {
       );
     }
 
-    const sub: PendingSubscription = { input, cancelled: false };
+    const sub: PendingSubscription = { input, ownerPluginId: owner.pluginId, cancelled: false };
     pending.add({ owner, item: sub });
     // If wiring already happened, wire immediately.
     if (wiring) wireOne(sub, wiring.onHook, wiring.logger);

@@ -8,8 +8,9 @@ import { everyInterval } from "./draft-summary";
  * and "TypeScript script" became "Script").
  *
  * A check whose check items start like one of its strategy's templates is
- * named after that template (the name the user picked); otherwise it is
- * named after the strategy.
+ * named after that template (the name the user picked; the strategy's own
+ * templates win over preset plugins' templates that start the same way);
+ * otherwise it is named after the strategy.
  */
 export function checkTypeLabel({
   strategy,
@@ -26,9 +27,16 @@ export function checkTypeLabel({
     first === undefined
       ? templates.filter((template) => template.collectors.length === 0)
       : templates.filter((template) => template.collectors[0]?.collectorId === first);
-  // Ambiguous (two templates start the same way): the strategy name is the honest one.
-  if (matching.length === 1) return matching[0]!.label;
-  if (templates.length === 1 && first === undefined) return templates[0]!.label;
+  // Several templates can start the same way (preset plugins add e.g.
+  // Elasticsearch/RabbitMQ on top of HTTP's own "Website or API"). The
+  // strategy's own templates come first, so the first match is the base one.
+  if (matching.length > 0) return matching[0]!.label;
+  // No check items yet: name it after the template only when every template
+  // starts with the same collector (one shape), otherwise the strategy name.
+  if (first === undefined && templates.length > 0) {
+    const firsts = new Set(templates.map((template) => template.collectors[0]?.collectorId));
+    if (firsts.size === 1) return templates[0]!.label;
+  }
   return strategy.displayName;
 }
 

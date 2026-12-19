@@ -116,9 +116,29 @@ describe("onEntityChanged", () => {
     svc.wire({ onHook: fake.onHook, logger: noopLogger });
     expect(fake.subs[0]?.options).toEqual({
       mode: "work-queue",
-      workerGroup: "slo-react",
+      workerGroup: "automation.slo-react",
       maxRetries: 2,
     });
+  });
+
+  // Regression (CI startup error): healthcheck and push both subscribed with
+  // workerGroup "system-cleanup"; every subscription goes through automation's
+  // one onHook, so the event bus rejected the second as a duplicate and push
+  // never cleaned up a deleted system's endpoints.
+  it("namespaces a worker group by the subscribing plugin", () => {
+    const svc = createEntityChangedSubscriptions();
+    for (const pluginId of ["healthcheck", "healthcheck-push"]) {
+      svc.forPlugin({ owner: { pluginId } }).onEntityChanged({
+        kind: "catalog.system",
+        handler: () => {},
+        delivery: { mode: "work-queue", workerGroup: "system-cleanup" },
+      });
+    }
+    const fake = fakeOnHook();
+    svc.wire({ onHook: fake.onHook, logger: noopLogger });
+    const groups = fake.subs.map((sub) => (sub.options as { workerGroup: string }).workerGroup);
+    expect(groups).toEqual(["healthcheck.system-cleanup", "healthcheck-push.system-cleanup"]);
+    expect(new Set(groups).size).toBe(groups.length);
   });
 
   it("rejects work-queue delivery without a worker group", () => {

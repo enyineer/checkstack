@@ -993,9 +993,15 @@ jobs:
           --health-retries 5
     steps:
       - name: Checkout repository
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] lfs-cache pulls with these credentials
         with:
-          persist-credentials: false
+          # Dockerfile.browser builds the Astro docs, whose images (svg/png)
+          # live in Git LFS; without them the build reads LFS pointer files
+          # and fails with NoImageMetadata. lfs-cache pulls them below.
+          lfs: false
+
+      - name: Cache & pull Git LFS
+        uses: ./.github/actions/lfs-cache
 
       - name: Setup Bun and install dependencies
         uses: ./.github/actions/bun-install
