@@ -302,7 +302,7 @@ const BUILTIN_FIELD_KINDS: { readonly resource: FieldKind<string | string[]>; re
 
 ### BaseHealthResultMeta
 ```ts
-interface BaseHealthResultMeta { "x-chart-label"?: string; "x-chart-unit"?: string; "x-jsonpath"?: boolean; "x-ephemeral"?: boolean; "x-anomaly-sensitivity"?: AnomalySensitivityMultiplier; "x-anomaly-confirmation-window"?: number; "x-anomaly-drift-enabled"?: boolean; "x-anomaly-drift-threshold"?: number; "x-chart-priority"?: number; "x-chart-good-direction"?: "up" | "down"; "x-chart-true-label"?: string; "x-chart-false-label"?: string; }
+interface BaseHealthResultMeta { "x-chart-label"?: string; "x-chart-unit"?: string; "x-jsonpath"?: boolean; "x-ephemeral"?: boolean; "x-capture-images"?: boolean; "x-anomaly-sensitivity"?: AnomalySensitivityMultiplier; "x-anomaly-confirmation-window"?: number; "x-anomaly-drift-enabled"?: boolean; "x-anomaly-drift-threshold"?: number; "x-chart-priority"?: number; "x-chart-good-direction"?: "up" | "down"; "x-chart-true-label"?: string; "x-chart-false-label"?: string; }
 ```
 
 ### BrandIconName
@@ -3028,7 +3028,7 @@ function navAnchor(target: IaNodeId | NavAnchorTarget): string
 
 ### networkPolicySchema
 ```ts
-const networkPolicySchema: z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ deny: "deny"; unrestricted: "unrestricted"; allowlist: "allowlist"; }>>; allow: z.ZodDefault<z.ZodArray<z.ZodString>>; denyLinkLocalAndMetadata: z.ZodDefault<z.ZodBoolean>; }, z.core.$strict>
+const networkPolicySchema: z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ deny: "deny"; unrestricted: "unrestricted"; allowlist: "allowlist"; }>>; allow: z.ZodDefault<z.ZodArray<z.ZodString>>; denyCidrs: z.ZodOptional<z.ZodArray<z.ZodString>>; denyLinkLocalAndMetadata: z.ZodDefault<z.ZodBoolean>; }, z.core.$strict>
 ```
 
 ### niceCeiling
@@ -3429,7 +3429,7 @@ function runConnectionTest({ test, now, }: { test: () => Promise<ConnectionTestO
 
 ### sandboxPolicySchema
 ```ts
-const sandboxPolicySchema: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; onUnavailable: z.ZodDefault<z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>>; resources: z.ZodPrefault<z.ZodObject<{ cpuSeconds: z.ZodOptional<z.ZodNumber>; memoryBytes: z.ZodOptional<z.ZodNumber>; maxOpenFiles: z.ZodOptional<z.ZodNumber>; maxProcesses: z.ZodOptional<z.ZodNumber>; maxOutputBytes: z.ZodOptional<z.ZodNumber>; maxFileSizeBytes: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>>; filesystem: z.ZodPrefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ off: "off"; "scratch-only": "scratch-only"; "scratch-plus-ro": "scratch-plus-ro"; }>>; scratchBytes: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>>; network: z.ZodPrefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ deny: "deny"; unrestricted: "unrestricted"; allowlist: "allowlist"; }>>; allow: z.ZodDefault<z.ZodArray<z.ZodString>>; denyLinkLocalAndMetadata: z.ZodDefault<z.ZodBoolean>; }, z.core.$strict>>; privilege: z.ZodPrefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ inherit: "inherit"; "drop-to-uid": "drop-to-uid"; }>>; uid: z.ZodOptional<z.ZodNumber>; gid: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>>; }, z.core.$strict>
+const sandboxPolicySchema: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; onUnavailable: z.ZodDefault<z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>>; resources: z.ZodPrefault<z.ZodObject<{ cpuSeconds: z.ZodOptional<z.ZodNumber>; memoryBytes: z.ZodOptional<z.ZodNumber>; maxOpenFiles: z.ZodOptional<z.ZodNumber>; maxProcesses: z.ZodOptional<z.ZodNumber>; maxOutputBytes: z.ZodOptional<z.ZodNumb ...[len=1236 sha1=638aab03c11d]
 ```
 
 ### sanitizeSvg

@@ -410,6 +410,8 @@
       "SandboxNote": "interface",
       "SandboxPolicyProvider": "type",
       "SandboxUnavailableError": "class",
+      "SandboxedProcessResult": "type",
+      "SandboxedProcessSpec": "interface",
       "ShellScriptRunOptions": "interface",
       "ShellScriptRunResult": "interface",
       "ShellScriptRunner": "interface",
@@ -425,6 +427,7 @@
       "resetSandboxPolicyProvider": "function",
       "resolveActiveSandboxPolicy": "function",
       "resolveDefaultSandboxProfile": "function",
+      "runSandboxedProcess": "function",
       "surfaceRunDowngrades": "function",
       "trackSubprocess": "function",
       "writeGlobalSandboxDefault": "function"

@@ -202,7 +202,7 @@ const SDK_TYPES_PATH_PREFIX: "/sdk-types"
 
 ### SandboxPolicyChangedPayloadSchema
 ```ts
-const SandboxPolicyChangedPayloadSchema: z.ZodObject<{ policy: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; onUnavailable: z.ZodDefault<z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>>; resources: z.ZodPrefault<z.ZodObject<{ cpuSeconds: z.ZodOptional<z.ZodNumber>; memoryBytes: z.ZodOptional<z.ZodNumber>; maxOpenFiles: z.ZodOptional<z.ZodNumber>; maxProcesses: z.ZodOptional<z.ZodNumber>; max ...[len=1240 sha1=9764e76dee57]
+const SandboxPolicyChangedPayloadSchema: z.ZodObject<{ policy: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; onUnavailable: z.ZodDefault<z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>>; resources: z.ZodPrefault<z.ZodObject<{ cpuSeconds: z.ZodOptional<z.ZodNumber>; memoryBytes: z.ZodOptional<z.ZodNumber>; maxOpenFiles: z.ZodOptional<z.ZodNumber>; maxProcesses: z.ZodOptional<z.ZodNumber>; max ...[len=1291 sha1=0b3ceb7e1ad0]
 ```
 
 ### SandboxPolicyFormValue
@@ -237,7 +237,7 @@ const ScopedRegistrySchema: z.ZodObject<{ scope: z.ZodString; registryUrl: z.Zod
 
 ### ScriptPackagesApi
 ```ts
-const ScriptPackagesApi: ClientDefinition<{ listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; } ...[len=13004 sha1=badd124d999b]
+const ScriptPackagesApi: ClientDefinition<{ listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; } ...[len=13157 sha1=d0c68081132f]
 ```
 
 ### ScriptPackagesChangedPayloadSchema
@@ -342,7 +342,7 @@ function sandboxFormValueToPolicyInput(value: z.output<typeof sandboxPolicyForm.
 
 ### sandboxPolicyChangedHook
 ```ts
-const sandboxPolicyChangedHook: Hook<{ policy: { enabled: boolean; onUnavailable: "fail" | "degrade"; resources: { cpuSeconds?: number | undefined; memoryBytes?: number | undefined; maxOpenFiles?: number | undefined; maxProcesses?: number | undefined; maxOutputBytes?: number | undefined; maxFileSizeBytes?: number | undefined; }; filesystem: { mode: "off" | "scratch-only" | "scratch-plus-ro"; scratchBytes?: number | undefined; }; network: { mode: "deny" | "unrestricted" | "allowlist"; allow: string[]; denyLinkLocalAndMetadata: boolean; }; privilege: { mode: "inherit" | "drop-to-uid"; uid?: number | undefined; gid?: number | undefined; }; }; }>
+const sandboxPolicyChangedHook: Hook<{ policy: { enabled: boolean; onUnavailable: "fail" | "degrade"; resources: { cpuSeconds?: number | undefined; memoryBytes?: number | undefined; maxOpenFiles?: number | undefined; maxProcesses?: number | undefined; maxOutputBytes?: number | undefined; maxFileSizeBytes?: number | undefined; }; filesystem: { mode: "off" | "scratch-only" | "scratch-plus-ro"; scratchBytes?: number | undefined; }; network: { mode: "deny" | "unrestricted" | "allowlist"; allow: string[]; denyLinkLocalAndMetadata: boolean; denyCidrs?: string[] | undefined; }; privilege: { mode: "inherit" | "drop-to-uid"; uid?: number | undefined; gid?: number | undefined; }; }; }>
 ```
 
 ### sandboxPolicyForm
@@ -387,7 +387,7 @@ const scriptPackagesChangedHook: Hook<{ lockfileHash: string; }>
 
 ### scriptPackagesContract
 ```ts
-const scriptPackagesContract: { listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$st ...[len=12991 sha1=1248fc0c2a54]
+const scriptPackagesContract: { listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$st ...[len=13144 sha1=f18fafaddf6c]
 ```
 
 ### scriptPackagesRoutes

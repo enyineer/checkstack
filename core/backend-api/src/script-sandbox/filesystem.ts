@@ -58,6 +58,13 @@ export interface FilesystemRunInputs {
    */
   interpreterPath?: string;
   /**
+   * Further absolute paths to bind READ-ONLY into the namespace under FS
+   * confinement (a browser install, the package directories its worker
+   * imports). Paths already under the read-only base roots are skipped, and
+   * paths that do not exist on the host are skipped. Never writable.
+   */
+  extraReadOnlyPaths?: readonly string[];
+  /**
    * The dedicated low-privilege UID/GID to drop to via the NAMESPACE WRAPPER
    * (`bwrap --uid/--gid`, `nsjail --user/--group`). Set ONLY on the legacy
    * ROOT-supervisor path: a root supervisor needs the wrapper to map the child
@@ -139,6 +146,30 @@ function resolveInterpreterBind({
 }
 
 /**
+ * The extra read-only paths worth binding: existing, not already covered by a
+ * read-only base root, de-duplicated. Order is preserved.
+ */
+function resolveExtraReadOnlyBinds({
+  paths,
+  pathExists,
+}: {
+  paths: readonly string[] | undefined;
+  pathExists: (path: string) => boolean;
+}): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const candidate of paths ?? []) {
+    if (seen.has(candidate) || !pathExists(candidate)) continue;
+    if (RO_BASE_PATHS.some((base) => candidate === base || candidate.startsWith(`${base}/`))) {
+      continue;
+    }
+    seen.add(candidate);
+    result.push(candidate);
+  }
+  return result;
+}
+
+/**
  * Build a `bwrap` argv prelude. Confines the child to `scratchDir` (read-write)
  * over a read-only minimal base system when FS confinement is on, and applies
  * the resolved network decision: `--share-net` to keep the host net, or
@@ -149,6 +180,7 @@ function buildBwrapPrelude({
   scratchDir,
   nodeModulesDir,
   interpreterBind,
+  extraReadOnlyBinds,
   net,
   dropUid,
   dropGid,
@@ -160,6 +192,7 @@ function buildBwrapPrelude({
   scratchDir: string | undefined;
   nodeModulesDir: string | undefined;
   interpreterBind: string | undefined;
+  extraReadOnlyBinds: readonly string[];
   net: NetworkDecision;
   /** Low-priv UID/GID to drop to inside the namespace (`bwrap --uid/--gid`). */
   dropUid: number | undefined;
@@ -220,6 +253,11 @@ function buildBwrapPrelude({
     args.push("--tmpfs", "/tmp", "--bind", scratchDir, scratchDir);
     if (nodeModulesDir !== undefined && pathExists(nodeModulesDir)) {
       args.push("--ro-bind", nodeModulesDir, nodeModulesDir);
+    }
+    // Extra read-only paths (a browser install, worker package dirs), after
+    // the /tmp tmpfs so a path below /tmp is not masked.
+    for (const extra of extraReadOnlyBinds) {
+      args.push("--ro-bind", extra, extra);
     }
     // The standard pseudo-filesystems on top of the confined tree.
     args.push("--proc", "/proc", "--dev", "/dev", "--chdir", scratchDir);
@@ -299,6 +337,7 @@ function buildNsjailPrelude({
   scratchDir,
   nodeModulesDir,
   interpreterBind,
+  extraReadOnlyBinds,
   net,
   dropUid,
   dropGid,
@@ -309,6 +348,7 @@ function buildNsjailPrelude({
   scratchDir: string | undefined;
   nodeModulesDir: string | undefined;
   interpreterBind: string | undefined;
+  extraReadOnlyBinds: readonly string[];
   net: NetworkDecision;
   /** Low-priv UID/GID to drop to inside the namespace (`nsjail --user/--group`). */
   dropUid: number | undefined;
@@ -337,6 +377,9 @@ function buildNsjailPrelude({
     }
     if (interpreterBind !== undefined) {
       args.push("--bindmount_ro", `${interpreterBind}:${interpreterBind}`);
+    }
+    for (const extra of extraReadOnlyBinds) {
+      args.push("--bindmount_ro", `${extra}:${extra}`);
     }
     args.push("--bindmount", `${scratchDir}:${scratchDir}`);
     if (nodeModulesDir !== undefined && pathExists(nodeModulesDir)) {
@@ -456,6 +499,10 @@ export function buildFilesystemLayer({
 
   const nodeModulesDir =
     policy.mode === "scratch-plus-ro" ? inputs.nodeModulesDir : undefined;
+  const extraReadOnlyBinds = resolveExtraReadOnlyBinds({
+    paths: inputs.extraReadOnlyPaths,
+    pathExists,
+  });
 
   // The ROOTLESS egress path is bwrap-only and cannot be a plain argv prelude:
   // slirp4netns is orchestrated from the parent netns via a launcher. Build the
@@ -478,6 +525,7 @@ export function buildFilesystemLayer({
       scratchDir: inputs.scratchDir,
       nodeModulesDir,
       interpreterBind,
+      extraReadOnlyBinds,
       net,
       dropUid: inputs.dropUid,
       dropGid: inputs.dropGid,
@@ -495,6 +543,7 @@ export function buildFilesystemLayer({
           scratchDir: inputs.scratchDir,
           nodeModulesDir,
           interpreterBind,
+          extraReadOnlyBinds,
           net,
           dropUid: inputs.dropUid,
           dropGid: inputs.dropGid,
@@ -505,6 +554,7 @@ export function buildFilesystemLayer({
           scratchDir: inputs.scratchDir,
           nodeModulesDir,
           interpreterBind,
+          extraReadOnlyBinds,
           net,
           dropUid: inputs.dropUid,
           dropGid: inputs.dropGid,

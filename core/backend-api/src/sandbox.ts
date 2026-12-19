@@ -19,6 +19,11 @@ export {
   type ShellScriptRunner,
 } from "./shell-script-runner";
 export { trackSubprocess } from "./tracked-subprocess";
+export {
+  runSandboxedProcess,
+  type SandboxedProcessResult,
+  type SandboxedProcessSpec,
+} from "./sandboxed-process";
 export { resolveDefaultSandboxProfile } from "./script-sandbox/policy";
 export {
   FAIL_CLOSED_SANDBOX_PROFILE,

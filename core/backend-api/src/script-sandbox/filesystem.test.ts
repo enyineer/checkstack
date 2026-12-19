@@ -435,3 +435,53 @@ describe("buildFilesystemLayer — degrade paths", () => {
     expect(r.reason).toContain("scratch dir");
   });
 });
+
+describe("extraReadOnlyPaths", () => {
+  const policy = filesystemPolicySchema.parse({ mode: "scratch-only" });
+  const exists = (path: string) => !path.includes("missing");
+
+  it("binds extra paths read-only after the /tmp tmpfs, skipping base-covered, missing and duplicate paths", () => {
+    const result = buildFilesystemLayer({
+      policy,
+      caps: LINUX_BWRAP,
+      inputs: {
+        scratchDir: "/tmp/run",
+        extraReadOnlyPaths: [
+          "/opt/chromium",
+          "/usr/lib/chromium",
+          "/opt/missing",
+          "/opt/chromium",
+        ],
+      },
+      pathExists: exists,
+      realpath: (path) => path,
+    });
+    expect(result.kind).toBe("enforced");
+    if (result.kind !== "enforced") return;
+    const argv = result.prelude;
+    const binds = argv.flatMap((arg, index) =>
+      arg === "--ro-bind" && argv[index + 1] === "/opt/chromium" ? [index] : [],
+    );
+    expect(binds).toHaveLength(1);
+    expect(argv).not.toContain("/opt/missing");
+    // The usr base root already covers /usr/lib/chromium.
+    expect(argv.filter((arg) => arg === "/usr/lib/chromium")).toHaveLength(0);
+    expect(binds[0]!).toBeGreaterThan(argv.indexOf("--tmpfs"));
+  });
+
+  it("carries the extra binds into the rootless egress bwrap argv too", () => {
+    const result = buildFilesystemLayer({
+      policy,
+      caps: { ...LINUX_BWRAP, netEgressRootless: true },
+      inputs: { scratchDir: "/tmp/run", extraReadOnlyPaths: ["/opt/chromium"] },
+      network: { kind: "namespaced", mode: "allowlist", egressPath: "rootless", nftRuleset: "x" },
+      nftRulesetPath: "/tmp/run/egress.nft",
+      pathExists: exists,
+      realpath: (path) => path,
+    });
+    expect(result.kind).toBe("enforced-rootless-egress");
+    if (result.kind === "enforced-rootless-egress") {
+      expect(result.bwrapArgv).toContain("/opt/chromium");
+    }
+  });
+});

@@ -549,6 +549,14 @@
                 "maxItems": 500,
                 "type": "array"
               },
+              "denyCidrs": {
+                "items": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
               "denyLinkLocalAndMetadata": {
                 "type": "boolean"
               },
@@ -1123,6 +1131,14 @@
                 "maxItems": 500,
                 "type": "array"
               },
+              "denyCidrs": {
+                "items": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
               "denyLinkLocalAndMetadata": {
                 "type": "boolean"
               },
@@ -1239,6 +1255,14 @@
             "additionalProperties": false,
             "properties": {
               "allow": {
+                "items": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              "denyCidrs": {
                 "items": {
                   "maxLength": 100,
                   "type": "string"

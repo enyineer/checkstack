@@ -1,4 +1,5 @@
 import type { MacvlanAddressing, SandboxCapabilities } from "./capabilities";
+import { isIP } from "node:net";
 import type { NetworkPolicy } from "./policy";
 
 /**
@@ -149,17 +150,33 @@ export function buildEgressNftRules({
   mode,
   allow,
   denyMetadata,
+  extraDeny = [],
 }: {
   mode: "allowlist" | "metadata-only";
   allow: string[];
   denyMetadata: boolean;
+  /** Further CIDRs dropped before any accept (a deny beats an allow). */
+  extraDeny?: readonly string[];
 }): string {
+  // Every entry is interpolated into the ruleset TEXT, so an entry that is not
+  // a plain address / CIDR (a stray `}` or newline) could rewrite the rules and
+  // fail OPEN. Refuse it instead of emitting it.
+  for (const entry of [...allow, ...extraDeny]) {
+    if (!isAddressOrCidr(entry)) {
+      throw new Error(
+        `Invalid network entry ${JSON.stringify(entry)}: expected an IP address or CIDR such as 10.0.0.0/8 or fd00::/8`,
+      );
+    }
+  }
   const v4Allow: string[] = [];
   const v6Allow: string[] = [];
   for (const cidr of allow) {
     (isIpv6Cidr(cidr) ? v6Allow : v4Allow).push(cidr);
   }
-  const blocked = denyMetadata ? [...ALWAYS_BLOCKED_CIDRS] : [];
+  const blocked = [
+    ...(denyMetadata ? ALWAYS_BLOCKED_CIDRS : []),
+    ...extraDeny,
+  ];
   const v4Blocked = blocked.filter((c) => !isIpv6Cidr(c));
   const v6Blocked = blocked.filter((c) => isIpv6Cidr(c));
 
@@ -193,6 +210,18 @@ export function buildEgressNftRules({
     "}",
   ];
   return lines.join("\n");
+}
+
+/** True for a bare IP literal or a well-formed CIDR (never any other text). */
+export function isAddressOrCidr(value: string): boolean {
+  // Strict by construction: one address, an optional `/prefix` of digits.
+  // (`ssrf-guard` has a CIDR parser, but it imports this module, and its
+  // `Number()` parsing lets whitespace through.)
+  const match = /^([0-9a-fA-F:.]+)(?:\/([0-9]{1,3}))?$/.exec(value);
+  if (!match) return false;
+  const family = isIP(match[1]!);
+  if (family === 0) return false;
+  return match[2] === undefined || Number(match[2]) <= (family === 4 ? 32 : 128);
 }
 
 /** Crude IPv4-vs-IPv6 CIDR discriminator: IPv6 literals contain a colon. */
@@ -249,7 +278,8 @@ export function buildNetworkLayer({
 }): NetworkDecision {
   // --- unrestricted: only the always-on metadata block may apply ----------
   if (policy.mode === "unrestricted") {
-    if (!policy.denyLinkLocalAndMetadata) {
+    const extraDeny = policy.denyCidrs ?? [];
+    if (!policy.denyLinkLocalAndMetadata && extraDeny.length === 0) {
       // Nothing requested at the network layer: pure host net, nothing to do.
       return { kind: "host", metadataBlockUnenforceable: false };
     }
@@ -266,7 +296,8 @@ export function buildNetworkLayer({
       const nftRuleset = buildEgressNftRules({
         mode: "metadata-only",
         allow: [],
-        denyMetadata: true,
+        denyMetadata: policy.denyLinkLocalAndMetadata,
+        extraDeny,
       });
       return plumbing.path === "macvlan"
         ? {
@@ -354,6 +385,7 @@ export function buildNetworkLayer({
     mode: "allowlist",
     allow: policy.allow,
     denyMetadata: policy.denyLinkLocalAndMetadata,
+    extraDeny: policy.denyCidrs ?? [],
   });
   return plumbing.path === "macvlan"
     ? {
