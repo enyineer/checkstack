@@ -1,9 +1,8 @@
 import { z } from "zod";
-import { defineCollectorResult, extractErrorMessage } from "@checkstack/common";
+import { defineCollectorResult, extractErrorMessage, field } from "@checkstack/common";
 import {
   Versioned,
   configString,
-  configNumber,
   configBoolean,
   MAX_IDENTIFIER_CHARS,
 } from "@checkstack/backend-api";
@@ -35,20 +34,28 @@ const deliveryConfigSchema = z.object({
     .default("Checkstack probe")
     .describe("Start of the probe subject; a unique token is added on every run")
     .meta({ title: "Subject prefix" }),
-  maxWaitMs: configNumber({})
-    .int()
-    .min(1000)
-    .max(600_000)
-    .default(60_000)
-    .describe("How long to wait for the mail to arrive, in milliseconds")
-    .meta({ title: "Wait for delivery (ms)" }),
-  pollIntervalMs: configNumber({})
-    .int()
-    .min(250)
-    .max(60_000)
-    .default(2000)
-    .describe("How often to look in the mailbox, in milliseconds")
-    .meta({ title: "Check every (ms)" }),
+  maxWaitMs: field
+    .duration({
+      label: "Wait for delivery",
+      description: "How long to wait for the mail to arrive",
+      storedAs: "ms",
+      presets: ["30s", "1m", "5m", "10m"],
+      min: "1s",
+      max: "10m",
+      integer: true,
+    })
+    .default(60_000),
+  pollIntervalMs: field
+    .duration({
+      label: "Check every",
+      description: "How often to look in the mailbox",
+      storedAs: "ms",
+      presets: ["1s", "2s", "5s", "10s"],
+      min: "250ms",
+      max: "1m",
+      integer: true,
+    })
+    .default(2000),
   deleteProbe: configBoolean({})
     .default(true)
     .describe("Delete the probe mail from the mailbox once it arrived")

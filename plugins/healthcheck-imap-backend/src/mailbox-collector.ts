@@ -1,9 +1,8 @@
 import { z } from "zod";
-import { defineCollectorResult, extractErrorMessage } from "@checkstack/common";
+import { defineCollectorResult, extractErrorMessage, field } from "@checkstack/common";
 import {
   Versioned,
   configString,
-  configNumber,
   configBoolean,
   MAX_IDENTIFIER_CHARS,
   MAX_VALUE_CHARS,
@@ -45,13 +44,17 @@ const mailboxConfigSchema = z.object({
     .default(false)
     .describe("Only count messages that are not marked as read")
     .meta({ title: "Unread only" }),
-  maxAgeMinutes: configNumber({})
-    .int()
-    .min(1)
-    .max(525_600)
-    .optional()
-    .describe("Only count messages that arrived within this many minutes")
-    .meta({ title: "Arrived within (minutes)" }),
+  maxAgeMinutes: field
+    .duration({
+      label: "Arrived within",
+      description: "Only count messages that arrived within this long ago",
+      storedAs: "min",
+      presets: ["5m", "1h", "1d", "7d"],
+      min: "1m",
+      max: "365d",
+      integer: true,
+    })
+    .optional(),
 });
 export type MailboxConfig = z.infer<typeof mailboxConfigSchema>;
 

@@ -200,7 +200,7 @@ describe.skipIf(!lane)("browser worker against a real browser", () => {
           type: "script",
           code: "await expect(page.getByText('Order #1001')).toBeVisible(); console.log('seen'); return 7;",
         },
-        { id: "use", type: "check", matcher: "toHaveTitle", expected: "Dashboard - Test App" },
+        { id: "use", type: "check", matcher: "toHaveTitle", expected: "Dashboard - test app" },
       ],
     });
     expect(final.passed).toBe(true);

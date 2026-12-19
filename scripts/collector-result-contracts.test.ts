@@ -34,6 +34,8 @@ import { podsResultContract } from "../plugins/healthcheck-kubernetes-backend/sr
 import { workloadResultContract } from "../plugins/healthcheck-kubernetes-backend/src/workload-collector.ts";
 import { grpcHealthResultContract } from "../plugins/healthcheck-grpc-backend/src/health-collector.ts";
 import { requestResultContract } from "../plugins/healthcheck-http-backend/src/request-collector.ts";
+import { flowResultContract as httpFlowResultContract } from "../plugins/healthcheck-http-backend/src/flow-collector.ts";
+import { browserFlowResultContract } from "../plugins/healthcheck-browser-backend/src/flow-collector.ts";
 import { queryResultContract as mysqlQueryResultContract } from "../plugins/healthcheck-mysql-backend/src/query-collector.ts";
 import { queryResultContract as postgresQueryResultContract } from "../plugins/healthcheck-postgres-backend/src/query-collector.ts";
 import { pingResultContract } from "../plugins/healthcheck-ping-backend/src/ping-collector.ts";
@@ -98,6 +100,8 @@ const CONTRACTS: Record<string, CollectorResultContract<unknown, string>> = {
   "plugins/healthcheck-kubernetes-backend/src/workload-collector.ts": workloadResultContract,
   "plugins/healthcheck-grpc-backend/src/health-collector.ts": grpcHealthResultContract,
   "plugins/healthcheck-http-backend/src/request-collector.ts": requestResultContract,
+  "plugins/healthcheck-http-backend/src/flow-collector.ts": httpFlowResultContract,
+  "plugins/healthcheck-browser-backend/src/flow-collector.ts": browserFlowResultContract,
   "plugins/healthcheck-mysql-backend/src/query-collector.ts": mysqlQueryResultContract,
   "plugins/healthcheck-postgres-backend/src/query-collector.ts": postgresQueryResultContract,
   "plugins/healthcheck-ping-backend/src/ping-collector.ts": pingResultContract,

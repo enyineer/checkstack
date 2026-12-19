@@ -4550,7 +4550,6 @@
         "@checkstack/healthcheck-browser-common": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/secrets-common": "workspace:*",
-        "@checkstack/template-engine": "workspace:*",
         "playwright": "1.62.1",
         "playwright-core": "1.62.1",
         "zod": "^4.2.1",
@@ -4558,7 +4557,6 @@
       "devDependencies": {
         "@checkstack/healthcheck-execution": "workspace:*",
         "@checkstack/scripts": "workspace:*",
-        "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",

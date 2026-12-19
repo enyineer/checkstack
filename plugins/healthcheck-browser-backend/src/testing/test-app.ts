@@ -23,7 +23,7 @@ function page({ title, body }: { title: string; body: string }): Response {
 }
 
 const LOGIN = page({
-  title: "Sign in - Test App",
+  title: "Sign in - test app",
   body: `
 <h1>Sign in</h1>
 <form id="f">
@@ -49,7 +49,7 @@ document.getElementById('f').addEventListener('submit', async (event) => {
 });
 
 const DASHBOARD = page({
-  title: "Dashboard - Test App",
+  title: "Dashboard - test app",
   body: `
 <h1>Welcome back, Monitor</h1>
 <p id="loading">Loading orders...</p>
@@ -82,8 +82,8 @@ export function startTestApp({
       switch (url.pathname) {
         case "/": {
           return page({
-            title: "Test App",
-            body: '<h1>Test App</h1><a href="/login">Sign in</a> <a href="/dashboard">Dashboard</a>',
+            title: "Test app",
+            body: '<h1>Test app</h1><a href="/login">Sign in</a> <a href="/dashboard">Dashboard</a>',
           });
         }
         case "/login": {

@@ -3,7 +3,6 @@ import { field, defineCollectorResult, extractErrorMessage } from "@checkstack/c
 import {
   Versioned,
   configString,
-  configNumber,
   MAX_VALUE_CHARS,
 } from "@checkstack/backend-api";
 import {
@@ -43,13 +42,17 @@ const retainedConfigSchema = z.object({
     .describe("Topic to read, e.g. home/boiler/temperature")
     .meta({ title: "Topic" }),
   qos: qosField,
-  waitMs: configNumber({})
-    .int()
-    .min(100)
-    .max(120_000)
-    .default(3000)
-    .describe("How long to wait for a message, in milliseconds")
-    .meta({ title: "Wait for a message (ms)" }),
+  waitMs: field
+    .duration({
+      label: "Wait for a message",
+      description: "How long to wait for a retained message",
+      storedAs: "ms",
+      presets: ["2s", "3s", "10s", "30s"],
+      min: "100ms",
+      max: "2m",
+      integer: true,
+    })
+    .default(3000),
 });
 export type RetainedConfig = z.infer<typeof retainedConfigSchema>;
 

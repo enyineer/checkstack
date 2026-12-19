@@ -1,17 +1,15 @@
-import type { StatusOrNeutral } from "@checkstack/common";
+import { formatDuration, type StatusOrNeutral } from "@checkstack/common";
 
 /** How a step did in the last run. `notRun` = never run, or edited since. */
 export type StepRunStatus = "passed" | "failed" | "skipped" | "running" | "notRun";
 
-/** "142 ms", "1.4 s", "2 min 5 s". Negative and non-finite values read as 0 ms. */
+/**
+ * A step's run time via the shared {@link formatDuration}: "142 ms", "1.4 s",
+ * "12 seconds", "2 min 5 s". Negative and non-finite values read as 0.
+ */
 export function formatStepDuration({ ms }: { ms: number }): string {
-  if (!Number.isFinite(ms) || ms < 0) return "0 ms";
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  if (ms < 10_000) return `${(Math.round(ms / 100) / 10).toString()} s`;
-  if (ms < 60_000) return `${Math.round(ms / 1000)} s`;
-  const minutes = Math.floor(ms / 60_000);
-  const seconds = Math.round((ms % 60_000) / 1000);
-  return seconds === 0 ? `${minutes} min` : `${minutes} min ${seconds} s`;
+  const safe = Number.isFinite(ms) && ms > 0 ? ms : 0;
+  return formatDuration({ ms: safe, fractional: safe < 10_000 });
 }
 
 const STATUS_WORD: Record<StepRunStatus, string> = {

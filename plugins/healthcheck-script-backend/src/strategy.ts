@@ -306,7 +306,7 @@ export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
       label: "TypeScript script",
       description: "Run a TypeScript snippet and check what it returns.",
       icon: "FileCode",
-      featured: 5,
+      featured: 6,
       collectors: [{ collectorId: "healthcheck-script.inline-script" }],
     },
     {
@@ -314,7 +314,7 @@ export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
       label: "Shell script",
       description: "Run a shell command and check its exit code and output.",
       icon: "Terminal",
-      featured: 6,
+      featured: 7,
       collectors: [{ collectorId: "healthcheck-script.execute" }],
     },
   ];

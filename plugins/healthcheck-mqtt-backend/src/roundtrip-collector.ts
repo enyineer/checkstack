@@ -3,7 +3,6 @@ import { field, defineCollectorResult, extractErrorMessage } from "@checkstack/c
 import {
   Versioned,
   configString,
-  configNumber,
   MAX_VALUE_CHARS,
 } from "@checkstack/backend-api";
 import {
@@ -54,13 +53,17 @@ const roundTripConfigSchema = z.object({
     )
     .meta({ title: "Topic prefix" }),
   qos: qosField,
-  waitMs: configNumber({})
-    .int()
-    .min(100)
-    .max(120_000)
-    .default(5000)
-    .describe("How long to wait for the message to come back, in milliseconds")
-    .meta({ title: "Wait for delivery (ms)" }),
+  waitMs: field
+    .duration({
+      label: "Wait for the message",
+      description: "How long to wait for the message to come back",
+      storedAs: "ms",
+      presets: ["2s", "5s", "10s", "30s"],
+      min: "100ms",
+      max: "2m",
+      integer: true,
+    })
+    .default(5000),
 });
 export type RoundTripConfig = z.infer<typeof roundTripConfigSchema>;
 

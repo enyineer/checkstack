@@ -1,9 +1,8 @@
 import { z } from "zod";
-import { defineCollectorResult, extractErrorMessage } from "@checkstack/common";
+import { defineCollectorResult, extractErrorMessage, field } from "@checkstack/common";
 import {
   Versioned,
   configString,
-  configNumber,
   MAX_VALUE_CHARS,
 } from "@checkstack/backend-api";
 import {
@@ -38,13 +37,17 @@ const LATENCY = {
 } as const;
 
 const waitMsField = ({ fallback }: { fallback: number }) =>
-  configNumber({})
-    .int()
-    .min(100)
-    .max(120_000)
-    .default(fallback)
-    .describe("How long to wait, in milliseconds")
-    .meta({ title: "Wait (ms)" });
+  field
+    .duration({
+      label: "Wait",
+      description: "How long to wait",
+      storedAs: "ms",
+      presets: ["1s", "3s", "5s", "10s", "30s"],
+      min: "100ms",
+      max: "2m",
+      integer: true,
+    })
+    .default(fallback);
 
 const messageConfigSchema = z.object({
   send: configString({ "x-templatable": true })

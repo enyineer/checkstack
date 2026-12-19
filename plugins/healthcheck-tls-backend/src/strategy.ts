@@ -381,7 +381,7 @@ export class TlsHealthCheckStrategy extends HealthCheckStrategyBase<
       label: "Certificate",
       description: "Check a TLS certificate's validity and days until expiry.",
       icon: "ShieldCheck",
-      featured: 4,
+      featured: 5,
       collectors: [{ collectorId: "healthcheck-tls.certificate" }],
     },
   ];

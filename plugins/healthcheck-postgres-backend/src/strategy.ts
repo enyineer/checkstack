@@ -303,7 +303,7 @@ export class PostgresHealthCheckStrategy extends HealthCheckStrategyBase<
       label: "Database",
       description: "Connect to PostgreSQL and run a query.",
       icon: "Database",
-      featured: 3,
+      featured: 4,
       collectors: [{ collectorId: "healthcheck-postgres.query" }],
     },
   ];

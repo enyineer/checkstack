@@ -23,12 +23,6 @@
       "path": "../../core/secrets-common"
     },
     {
-      "path": "../../core/template-engine"
-    },
-    {
-      "path": "../../core/test-utils-backend"
-    },
-    {
       "path": "../healthcheck-browser-common"
     }
   ]

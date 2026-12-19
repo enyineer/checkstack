@@ -105,16 +105,18 @@ export const browserStrategyConfigSchema = baseStrategyConfigSchema
       .optional()
       .describe("Time zone of the browser, such as Europe/Berlin.")
       .meta({ title: "Time zone" }),
-    stepTimeoutMs: z
-      .number()
-      .int()
-      .min(500)
-      .max(120_000)
-      .default(10_000)
-      .describe(
-        "How long one step may wait for its element or assertion before it fails, in milliseconds. A step can set its own.",
-      )
-      .meta({ title: "Step timeout" }),
+    stepTimeoutMs: field
+      .duration({
+        label: "Step timeout",
+        description:
+          "How long one step may wait for its element or assertion before it fails. A step can set its own.",
+        storedAs: "ms",
+        presets: ["5s", "10s", "30s", "1m"],
+        min: "500ms",
+        max: "2m",
+        integer: true,
+      })
+      .default(10_000),
     retryOnFailure: configBoolean({})
       .default(true)
       .describe(

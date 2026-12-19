@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import {
   describeTarget,
   locatorKey,
@@ -397,7 +398,7 @@ export function importChromeRecording({
           warn({
             index,
             type,
-            message: `Waiting for ${count} matches is not supported; waiting for the element instead`,
+            message: `Waiting for ${countLabel({ count, singular: "match", plural: "matches" })} is not supported; waiting for the element instead`,
           });
         }
         const properties = asRecord(raw.properties) ?? {};

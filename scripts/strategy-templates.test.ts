@@ -146,6 +146,7 @@ describe("health-check strategy templates", () => {
     expect(featured).toEqual([
       "healthcheck-http.http/website",
       "healthcheck-tcp.tcp/port",
+      "healthcheck-browser.browser/browser-flow",
       "healthcheck-postgres.postgres/database",
       "healthcheck-tls.tls/certificate",
       "healthcheck-script.script/typescript",
