@@ -21,6 +21,7 @@ import {
   TEST_NOW_LIMIT_PER_WINDOW,
   TEST_NOW_WINDOW_MS,
   type TestNowDeps,
+  applyUpToStep,
 } from "./test-now";
 
 describe("createTestNowRateLimiter", () => {
@@ -309,5 +310,48 @@ describe("runTestNow (satellite)", () => {
         }),
       }),
     ).rejects.toThrow("did not answer");
+  });
+});
+
+describe("applyUpToStep", () => {
+  const entries = [
+    { id: "flow-1", collectorId: "healthcheck-http.flow", config: { steps: ["a", "b", "c"] } },
+    { id: "other", collectorId: "healthcheck-http.request", config: { url: "x" } },
+  ];
+  const registry = {
+    getCollector: (id: string) =>
+      id === "healthcheck-http.flow"
+        ? {
+            collector: {
+              limitToStep: ({ config, stepId }: { config: { steps: string[] }; stepId: string }) => ({
+                steps: config.steps.slice(0, config.steps.indexOf(stepId) + 1),
+              }),
+            },
+          }
+        : { collector: {} },
+  } as unknown as Parameters<typeof applyUpToStep>[0]["collectorRegistry"];
+
+  it("cuts only the named multi-step entry", () => {
+    const cut = applyUpToStep({
+      collectors: entries,
+      upToStep: { collectorEntryId: "flow-1", stepId: "b" },
+      collectorRegistry: registry,
+    });
+    expect(cut[0]?.config).toEqual({ steps: ["a", "b"] });
+    expect(cut[1]).toBe(entries[1]);
+    // The draft itself is never mutated.
+    expect(entries[0]?.config).toEqual({ steps: ["a", "b", "c"] });
+  });
+
+  it("is a no-op without upToStep or for a collector that cannot be cut", () => {
+    expect(
+      applyUpToStep({ collectors: entries, upToStep: undefined, collectorRegistry: registry }),
+    ).toBe(entries);
+    const untouched = applyUpToStep({
+      collectors: entries,
+      upToStep: { collectorEntryId: "other", stepId: "x" },
+      collectorRegistry: registry,
+    });
+    expect(untouched[1]).toBe(entries[1]);
   });
 });

@@ -26,6 +26,34 @@ export interface PostProcessedCollector {
 }
 
 /**
+ * The entry's stored rules, preceded by the rules its collector derives from
+ * its own config (`compileAssertions`, e.g. an HTTP flow's per-step checks).
+ */
+export function withCompiledAssertions({
+  entry,
+  registered,
+  result,
+}: {
+  entry: { assertions?: unknown; config?: unknown };
+  registered: RegisteredCollector | undefined;
+  result: Record<string, unknown>;
+}): unknown {
+  const compile = registered?.collector.compileAssertions;
+  if (!compile || entry.config === undefined) return entry.assertions;
+  // The config goes through as stored: the collector reads what it needs (a
+  // config saved under an older version is its to understand), not the core.
+  const derived = compile.call(registered.collector, {
+    config: entry.config,
+    result,
+  });
+  if (derived.length === 0) return entry.assertions;
+  return [
+    ...derived,
+    ...(Array.isArray(entry.assertions) ? entry.assertions : []),
+  ];
+}
+
+/**
  * The ONE post-processing step for a collector result that completed its
  * transport, shared by the local executor, satellite ingest and "Test now"
  * (both locations), so every path stores the same shape AND the same masking:
@@ -50,14 +78,20 @@ export function postProcessCollectorResult({
   result,
   secretValues,
 }: {
-  entry: { id: string; collectorId: string; assertions?: unknown };
+  entry: {
+    id: string;
+    collectorId: string;
+    assertions?: unknown;
+    /** The entry's stored config, read only for config-derived rules. */
+    config?: unknown;
+  };
   registered: RegisteredCollector | undefined;
   result: Record<string, unknown>;
   /** Every secret value resolved for this run (an empty set: none). */
   secretValues: ReadonlySet<string>;
 }): PostProcessedCollector {
   const evaluation = evaluateCollectorAssertionOutcomes({
-    assertions: entry.assertions,
+    assertions: withCompiledAssertions({ entry, registered, result }),
     result,
     contract: registered?.collector.resultContract,
   });

@@ -11,6 +11,7 @@ export * from "./settings";
 export * from "./zod-health-result";
 export * from "./tls-session-fields";
 export * from "./check-item-grade";
+export * from "./sensitive-headers";
 export * from "./check-type-label";
 export * from "./run-envelope";
 export * from "./run-explanation";

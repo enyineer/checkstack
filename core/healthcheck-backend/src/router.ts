@@ -72,6 +72,7 @@ import { runCollectorScriptTest } from "./collector-script-test";
 import {
   rateLimitKeyOf,
   runTestNow,
+  applyUpToStep,
   TestNowRequestError,
   type TestNowDeps,
   type TestNowRateLimiter,
@@ -1066,7 +1067,14 @@ export const createHealthCheckRouter = (opts: {
         collectors: restored.collectors ?? [],
         collectorLabel,
       });
-      const merged = { config: restored.config, collectors: testable.collectors };
+      const merged = {
+        config: restored.config,
+        collectors: applyUpToStep({
+          collectors: testable.collectors,
+          upToStep: input.upToStep,
+          collectorRegistry: opts.collectorRegistry,
+        }),
+      };
 
       // Validate the rest of the draft like a save would, and report every
       // issue in words.

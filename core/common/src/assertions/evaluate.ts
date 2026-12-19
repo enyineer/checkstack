@@ -116,6 +116,12 @@ export interface AssertionSetEvaluation {
 /** How to label a result field in messages. */
 export interface FieldDescription {
   label: string;
+  /**
+   * Name a JSONPath INTO this field for messages (a flow's per-step response
+   * field names the step instead of showing the compiled path). Absent: the
+   * path itself is the subject.
+   */
+  describePath?: (jsonPath: string) => string;
   unit?: string;
 }
 
@@ -551,9 +557,11 @@ function subjectOf({
   describeField?: DescribeField;
 }): { subject: string; unit?: string } {
   const path = rule.jsonPath?.trim();
-  if (path) return { subject: path };
   const field = sourceFieldOf(rule.field);
   const described = describeField?.(field);
+  if (path) {
+    return { subject: described?.describePath?.(path) ?? path };
+  }
   return { subject: described?.label ?? field, unit: described?.unit };
 }
 

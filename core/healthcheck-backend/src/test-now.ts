@@ -84,6 +84,35 @@ const SATELLITE_ROUND_TRIP_MS = 15_000;
 /** Scope id of a draft that has no stored check (holds no internal secrets). */
 export const DRAFT_CONFIGURATION_ID = "draft";
 
+/**
+ * Cut the named multi-step collector entry down to the steps up to and
+ * including `stepId` ("Run up to this step"). Entries whose collector has no
+ * `limitToStep`, and every other entry, are returned untouched. Nothing is
+ * persisted: the cut exists only for this draft run.
+ */
+export function applyUpToStep({
+  collectors,
+  upToStep,
+  collectorRegistry,
+}: {
+  collectors: CollectorConfigEntry[];
+  upToStep: { collectorEntryId: string; stepId: string } | undefined;
+  collectorRegistry: Pick<CollectorRegistry, "getCollector">;
+}): CollectorConfigEntry[] {
+  if (!upToStep) return collectors;
+  return collectors.map((entry) => {
+    if (entry.id !== upToStep.collectorEntryId) return entry;
+    const registered = collectorRegistry.getCollector(entry.collectorId);
+    const limit = registered?.collector.limitToStep;
+    if (!limit) return entry;
+    const config = limit.call(registered.collector, {
+      config: entry.config,
+      stepId: upToStep.stepId,
+    });
+    return { ...entry, config: config as Record<string, unknown> };
+  });
+}
+
 /** Raised for a draft that cannot run as asked (wrong ids, offline satellite). */
 export class TestNowRequestError extends Error {
   constructor(message: string) {

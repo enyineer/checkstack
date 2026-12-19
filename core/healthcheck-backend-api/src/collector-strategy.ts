@@ -274,7 +274,37 @@ export interface CollectorStrategy<
      * may honour it to stop early. Absent when the caller sets no timeout.
      */
     signal?: AbortSignal;
+    /**
+     * Register a value this collector learned DURING the run (a token it
+     * extracted from a response) as a secret: the run's masker then removes it
+     * from every stored result, capture and message, exactly like a resolved
+     * `${{ secrets.* }}` value. Absent when the caller has no masker (a
+     * collector must still mask its own output at the source).
+     */
+    registerSecretValue?: (value: string) => void;
   }): Promise<CollectorResult<TResult>>;
+
+  /**
+   * Optional rules this collector derives from its OWN config (a multi-step
+   * flow whose steps carry their own checks). They are graded together with
+   * the rules stored on the collector entry, by the same evaluator, ahead of
+   * them, so the run explanation, problems and anomaly engine see one rule
+   * set. Pure: no IO. Called with the entry's config AS STORED (it may predate
+   * the current config version: read it defensively) and the run's raw result
+   * (so a step that never ran contributes no rule); return `[]` when the
+   * config cannot be read.
+   */
+  compileAssertions?(params: {
+    config: unknown;
+    result: Record<string, unknown>;
+  }): ReadonlyArray<unknown>;
+
+  /**
+   * Optional: cut a draft config down to the part that runs "up to" a named
+   * step, for "Test now" of a multi-step collector. Returns the config
+   * unchanged when `stepId` is unknown.
+   */
+  limitToStep?(params: { config: TConfig; stepId: string }): TConfig;
 
   /**
    * Optional SEMANTIC validation that a zod schema cannot express because it

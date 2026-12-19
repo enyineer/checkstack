@@ -19,6 +19,10 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/healthcheck-backend-api": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
+    "@checkstack/healthcheck-http-common": "workspace:*",
+    "@checkstack/secrets-common": "workspace:*",
+    "@checkstack/template-engine": "workspace:*",
+    "tough-cookie": "^6.1.1",
     "zod": "^4.2.1"
   },
   "devDependencies": {

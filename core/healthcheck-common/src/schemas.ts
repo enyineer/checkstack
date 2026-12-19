@@ -189,6 +189,18 @@ export const TestNowInputSchema = z.object({
     .max(100)
     .optional()
     .describe("Run from this satellite (location). Omit to run from the core."),
+  upToStep: z
+    .object({
+      collectorEntryId: z
+        .string()
+        .max(100)
+        .describe("Id of the multi-step collector entry (e.g. an HTTP flow)."),
+      stepId: z.string().max(100).describe("Last step to run; later steps are cut."),
+    })
+    .optional()
+    .describe(
+      "Run a multi-step collector only up to and including this step (\"Run up to this step\").",
+    ),
 });
 
 export const HealthCheckConfigurationSchema = z.object({

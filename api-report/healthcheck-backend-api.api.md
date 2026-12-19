@@ -97,7 +97,7 @@ interface CollectorRunContext { check: { id: string; name: string; intervalSecon
 
 ### CollectorStrategy
 ```ts
-interface CollectorStrategy<TClient extends TransportClient<unknown, unknown>, TConfig = unknown, TResult = Record<string, unknown>, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig> { supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>; requiresCapabilities?: ReadonlyArray<string>; allowMultiple?: boolean; result: Versioned<TResu ...[len=1502 sha1=1dbd7e88df61]
+interface CollectorStrategy<TClient extends TransportClient<unknown, unknown>, TConfig = unknown, TResult = Record<string, unknown>, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig> { supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>; requiresCapabilities?: ReadonlyArray<string>; allowMultiple?: boolean; result: Versioned<TResu ...[len=1725 sha1=a469eeaa95ce]
 ```
 
 ### ConnectedClient

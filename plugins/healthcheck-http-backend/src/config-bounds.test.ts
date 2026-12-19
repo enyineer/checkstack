@@ -4,11 +4,13 @@ import { auditConfigBounds } from "@checkstack/backend-api";
 import { toJsonSchema } from "@checkstack/common";
 import { HttpHealthCheckStrategy as StrategyHttpHealthCheckStrategy } from "./strategy";
 import { RequestCollector as RequestRequestCollector } from "./request-collector";
+import { FlowCollector } from "./flow-collector";
 
 /** Every strategy and collector config schema of this plugin, by role. */
 const schemas: Record<string, ZodType> = {
   strategy: new StrategyHttpHealthCheckStrategy().config.schema,
   request: new RequestRequestCollector().config.schema,
+  flow: new FlowCollector().config.schema,
 };
 
 /** `patch` must be rejected on top of a `base` that is itself valid. */
@@ -57,6 +59,23 @@ describe("HTTP config bounds", () => {
       role: "strategy",
       base: {},
       patch: { proxyUrl: "x".repeat(2049) },
+    });
+  });
+
+  test("flow: rejects more than 25 steps", () => {
+    const step = (id: string) => ({ type: "request", id, name: id, url: "https://x.test" });
+    expectRejected({
+      role: "flow",
+      base: { steps: [step("a")] },
+      patch: { steps: Array.from({ length: 26 }, (_, i) => step(`s${i}`)) },
+    });
+  });
+
+  test("flow: rejects a step URL longer than 2048 characters", () => {
+    expectRejected({
+      role: "flow",
+      base: { steps: [{ type: "request", id: "a", name: "a", url: "https://x.test" }] },
+      patch: { steps: [{ type: "request", id: "a", name: "a", url: "x".repeat(2049) }] },
     });
   });
 

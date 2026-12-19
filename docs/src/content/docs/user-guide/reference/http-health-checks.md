@@ -24,6 +24,7 @@ Settings for the whole check (the strategy):
 | `authType` | `none` (default), `basic` (username and password) or `token` (sends `Authorization: Bearer <token>`). An item that sets its own `Authorization` header wins. |
 | `authUsername`, `authPassword`, `authToken` | Credentials for the chosen `authType`. Password and token are secrets: stored encrypted and never shown again. |
 | `proxyUrl`, `proxyUsername`, `proxyPassword` | Send requests through an HTTP proxy. The destination guard then applies to the proxy host. Supports `{{ environment.* }}` templates. |
+| `clientCertificate`, `clientKey` | Client certificate and private key (PEM, both required together) presented to servers that demand mutual TLS (mTLS). Both are secrets. The certificate is sent on every HTTPS request of the check, including the steps of an [HTTP flow](/checkstack/user-guide/reference/http-flow-checks/). |
 | `egressDenyCidrs` | Extra CIDR ranges the check may never connect to, on top of the always-on cloud metadata and link-local block. |
 
 Settings of each **HTTP request** item:
@@ -67,11 +68,20 @@ When the raw response is stored for the run viewer (and in a **Test now** result
 | `body` | JSON | The body text. Use a JSONPath (`$.status`) to read a JSON value, or a text operator (`contains`, `matches`) on the whole body. |
 | `bodyLength` | bytes | Exact body size in bytes. |
 | `bodyTruncated` | boolean | Present and `true` only when the body passed the 5 MiB read limit. |
+| `bodySha256` | text | SHA-256 (lowercase hex) of the whole body, past the 5 MiB read limit included. Pin it with an **is** rule to be told when a page or file changes. |
 | `headers` | JSON | Response headers by lowercase name, read with `$["header-name"]`. |
 | `success` | boolean | `true` for a 2xx or 3xx status. |
 | `traceId` | text | The trace id of the emitted `traceparent`, when one was sent. |
 
 `body` and `headers` are not stored on the run, so they are not charted. The other fields are, and `responseTimeMs` and the success rate feed anomaly detection.
+
+## Check that a body does not contain text
+
+Use the `body` field with the **does not contain** operator (`notContains`) to fail a check when an error string shows up, for example `Exception` or `maintenance`. The rule needs no extra field: it reads the same body the other text rules read. To fail on a pattern use **does not match pattern** (`notMatches`).
+
+## Detect content changes
+
+`bodySha256` is the hash of the whole body. Run the check once, copy the hash from the result, and add the rule **Body SHA-256 is** `<hash>`. The rule fails as soon as the content changes, which works for downloads, a published policy page or a pinned script.
 
 ## Example rule set
 
