@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { defineFieldKind, field, toJsonSchema } from "@checkstack/common";
 
 import { targetSchema } from "./locator";
 
@@ -8,27 +9,36 @@ import { targetSchema } from "./locator";
  * Steps are a discriminated union on `type`. The saved config is plain JSON
  * validated by these schemas, so GitOps/YAML, AI tools and the REST API all
  * work without the editor UI. The editor kind `browserSteps` (see
- * {@link BROWSER_STEPS_EDITOR_KIND}) tells the frontend to render the step
+ * {@link browserStepsKind}) tells the frontend to render the step
  * editor instead of the generic form.
  */
 
 /** Current config version (`version` field of {@link browserStepsConfigSchema}). */
 export const BROWSER_STEPS_VERSION = 1;
 
-/** Value of the `x-editor-kind` schema hint that selects the browser step editor. */
-export const BROWSER_STEPS_EDITOR_KIND = "browserSteps";
+/** Id of the field kind (`x-field-kind`) that selects the browser step editor. */
+export const BROWSER_STEPS_KIND_ID = "browserSteps";
 
 /**
- * Secret template (`${{ secrets.NAME }}`). Mirrors `SECRET_TEMPLATE_REGEX` from
- * `@checkstack/secrets-common`; duplicated here to keep this package a leaf with
- * no RPC dependencies. Not global, so `.test()` is stateless.
+ * Reference to a secret the check delivers through its `secretEnv` mapping
+ * (`${{ env.NAME }}`), the same convention as the script and HTTP checks:
+ * `secretEnv: { "NAME": "${{ secrets.vault_name }}" }` maps a vault secret to
+ * the name, and steps read it as `${{ env.NAME }}`. Not global, so `.test()` is
+ * stateless.
  */
-export const SECRET_REFERENCE_REGEX =
-  /\$\{\{\s*secrets\.[a-zA-Z0-9_-]+\s*\}\}/;
+export const SECRET_REFERENCE_REGEX = /\$\{\{\s*env\.[A-Za-z_]\w{0,63}\s*\}\}/;
 
-/** Whether `value` contains a `${{ secrets.NAME }}` reference. */
+/** Matches `${{ env.NAME }}` (global; use `matchAll`). */
+export const ENV_REFERENCE_REGEX = /\$\{\{\s*env\.([A-Za-z_]\w{0,63})\s*\}\}/g;
+
+/** Whether `value` contains a `${{ env.NAME }}` secret reference. */
 export function containsSecretReference({ value }: { value: string }): boolean {
   return SECRET_REFERENCE_REGEX.test(value);
+}
+
+/** The `${{ env.NAME }}` names a text references. */
+export function envReferencesIn({ text }: { text: string }): string[] {
+  return [...text.matchAll(ENV_REFERENCE_REGEX)].map((match) => match[1] ?? "");
 }
 
 /** Matches `${{ steps.<id>.<variable> }}` (global; reset `lastIndex` or use matchAll). */
@@ -40,6 +50,7 @@ export const STEP_ID_REGEX = /^[a-z][a-z0-9_]{0,47}$/;
 
 const stepId = z
   .string()
+  .max(48)
   .regex(
     STEP_ID_REGEX,
     "Step id must be a lowercase slug: start with a letter, then letters, digits or underscores (max 48)",
@@ -47,13 +58,32 @@ const stepId = z
 
 const stepBase = {
   /** Stable slug, unique within the check. Referenced as `${{ steps.<id>.<var> }}`. */
-  id: stepId,
+  id: stepId.describe(
+    "Stable slug, unique within the check. Later steps read this step's variables as ${{ steps.<id>.<variable> }}.",
+  ),
   /** Optional display name shown instead of the generated sentence. */
-  name: z.string().min(1).max(120).optional(),
+  name: z
+    .string()
+    .min(1)
+    .max(120)
+    .optional()
+    .describe("Display name shown instead of the generated sentence."),
   /** Per-step timeout in milliseconds. */
-  timeoutMs: z.number().int().min(100).max(300_000).optional(),
+  timeoutMs: z
+    .number()
+    .int()
+    .min(100)
+    .max(300_000)
+    .optional()
+    .describe("How long this step may take before it fails, in milliseconds."),
   /** Retries of this step before it fails (0-3). */
-  retries: z.number().int().min(0).max(3).optional(),
+  retries: z
+    .number()
+    .int()
+    .min(0)
+    .max(3)
+    .optional()
+    .describe("How often this step is retried before it fails (0 to 3)."),
 };
 
 // ---------------------------------------------------------------------------
@@ -63,12 +93,17 @@ const stepBase = {
 /** A regular expression written as source + flags (never evaluated here beyond compile validation). */
 export const regexValueSchema = z
   .object({
-    regex: z.string().min(1).max(500),
+    regex: z
+      .string()
+      .min(1)
+      .max(500)
+      .describe("Regular expression source, without the surrounding slashes."),
     flags: z
       .string()
       .max(8)
       .regex(/^[dgimsuvy]*$/, "Unsupported regular expression flags")
-      .optional(),
+      .optional()
+      .describe("Regular expression flags, such as i."),
   })
   .strict()
   .refine(
@@ -86,8 +121,8 @@ export type RegexValue = z.infer<typeof regexValueSchema>;
 
 /** `string` = Playwright string match, `{ regex }` = pattern match, number = element count. */
 export const expectedValueSchema = z.union([
-  z.string().max(2000),
-  z.number().int().min(0).max(1_000_000),
+  z.string().max(2000).describe("Text to match."),
+  z.number().int().min(0).max(1_000_000).describe("Number of elements."),
   regexValueSchema,
 ]);
 export type ExpectedValue = z.infer<typeof expectedValueSchema>;
@@ -141,86 +176,118 @@ export function isPageMatcher(matcher: Matcher): matcher is PageMatcher {
 export const gotoStepSchema = z
   .object({
     ...stepBase,
-    type: z.literal("goto"),
-    url: z.string().min(1).max(2000),
-    waitUntil: z.enum(["load", "domcontentloaded", "commit"]).optional(),
+    type: z.literal("goto").describe("The step type."),
+    url: z
+      .string()
+      .min(1)
+      .max(2000)
+      .describe("The http or https URL to open. Supports {{ environment.* }} templates."),
+    waitUntil: z
+      .enum(["load", "domcontentloaded", "commit"])
+      .optional()
+      .describe("When the navigation counts as done (default load)."),
   })
   .strict();
 
 export const clickStepSchema = z
   .object({
     ...stepBase,
-    type: z.literal("click"),
+    type: z.literal("click").describe("The step type."),
     target: targetSchema,
-    button: z.enum(["left", "right", "middle"]).optional(),
+    button: z
+      .enum(["left", "right", "middle"])
+      .optional()
+      .describe("Mouse button (default left)."),
   })
   .strict();
 
 export const dblclickStepSchema = z
-  .object({ ...stepBase, type: z.literal("dblclick"), target: targetSchema })
+  .object({ ...stepBase, type: z.literal("dblclick").describe("The step type."), target: targetSchema })
   .strict();
 
 export const fillStepSchema = z
   .object({
     ...stepBase,
-    type: z.literal("fill"),
+    type: z.literal("fill").describe("The step type."),
     target: targetSchema,
-    /** Text to type. Supports `${{ secrets.NAME }}` and `${{ steps.<id>.<var> }}`. */
-    value: z.string().max(5000),
+    /** Text to type. Supports `${{ env.NAME }}` and `${{ steps.<id>.<var> }}`. */
+    value: z
+      .string()
+      .max(5000)
+      .describe(
+        "Text to type. Supports ${{ env.NAME }} (a secret from the check's secret environment), ${{ steps.<id>.<variable> }} and {{ environment.* }}.",
+      ),
     /**
      * The field holds a credential (password, token). A sensitive value MUST be
-     * a `${{ secrets.NAME }}` reference, never a literal; the runner also masks
+     * a `${{ env.NAME }}` reference, never a literal; the runner also masks
      * the element in screenshots.
      */
-    sensitive: z.boolean().optional(),
+    sensitive: z
+      .boolean()
+      .optional()
+      .describe(
+        "The field holds a credential. The value must then be a ${{ env.NAME }} reference, and the element is masked in screenshots.",
+      ),
   })
   .strict()
   .refine((s) => !s.sensitive || containsSecretReference({ value: s.value }), {
     path: ["value"],
     message:
-      "Sensitive fields (passwords, tokens) must use a secret reference like ${{ secrets.NAME }}, not a literal value",
+      "Sensitive fields (passwords, tokens) must use a secret reference like ${{ env.NAME }}, not a literal value",
   });
 
 export const selectStepSchema = z
   .object({
     ...stepBase,
-    type: z.literal("select"),
+    type: z.literal("select").describe("The step type."),
     target: targetSchema,
-    value: z.string().max(2000),
-    by: z.enum(["value", "label", "index"]).optional(),
+    value: z
+      .string()
+      .max(2000)
+      .describe("The option to pick, by value, visible label or index."),
+    by: z
+      .enum(["value", "label", "index"])
+      .optional()
+      .describe("How value names the option (default value)."),
   })
   .strict();
 
 export const setCheckedStepSchema = z
   .object({
     ...stepBase,
-    type: z.literal("setChecked"),
+    type: z.literal("setChecked").describe("The step type."),
     target: targetSchema,
-    checked: z.boolean(),
+    checked: z.boolean().describe("Whether the box ends up checked."),
   })
   .strict();
 
 export const pressStepSchema = z
   .object({
     ...stepBase,
-    type: z.literal("press"),
+    type: z.literal("press").describe("The step type."),
     /** Page-level key press when omitted. */
     target: targetSchema.optional(),
     /** Playwright key name, e.g. `Enter`, `Tab`, `Control+A`. */
-    key: z.string().min(1).max(64),
+    key: z
+      .string()
+      .min(1)
+      .max(64)
+      .describe("Playwright key name, such as Enter, Tab or Control+A."),
   })
   .strict();
 
 export const hoverStepSchema = z
-  .object({ ...stepBase, type: z.literal("hover"), target: targetSchema })
+  .object({ ...stepBase, type: z.literal("hover").describe("The step type."), target: targetSchema })
   .strict();
 
 export const waitForStepSchema = z
   .object({
     ...stepBase,
-    type: z.literal("waitFor"),
+    type: z.literal("waitFor").describe("The step type."),
     target: targetSchema,
-    state: z.enum(["visible", "hidden", "attached", "detached"]),
+    state: z
+      .enum(["visible", "hidden", "attached", "detached"])
+      .describe("The element state to wait for."),
   })
   .strict();
 
@@ -231,13 +298,13 @@ export const waitForStepSchema = z
 export const checkStepSchema = z
   .object({
     ...stepBase,
-    type: z.literal("check"),
+    type: z.literal("check").describe("The step type."),
     /** Element under test; omitted for page matchers (`toHaveURL`, `toHaveTitle`). */
     target: targetSchema.optional(),
-    matcher: z.enum(ALL_MATCHERS),
+    matcher: z.enum(ALL_MATCHERS).describe("What to assert."),
     expected: expectedValueSchema.optional(),
     /** Negate the matcher (`expect(...).not.toBeVisible()`). */
-    not: z.boolean().optional(),
+    not: z.boolean().optional().describe("Negate the matcher."),
   })
   .strict()
   .superRefine((step, ctx) => {
@@ -298,17 +365,24 @@ export const EXTRACT_SOURCES = [
 export const extractStepSchema = z
   .object({
     ...stepBase,
-    type: z.literal("extract"),
+    type: z.literal("extract").describe("The step type."),
     /** Not used for `url` / `title`. */
     target: targetSchema.optional(),
-    from: z.enum(EXTRACT_SOURCES),
+    from: z.enum(EXTRACT_SOURCES).describe("What to read."),
     /** Attribute name when `from` is `attribute`. */
-    attribute: z.string().min(1).max(100).optional(),
+    attribute: z
+      .string()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe("Attribute name when reading an attribute."),
     /** Variable name; later steps read it as `${{ steps.<id>.<variable> }}`. Default `value`. */
     variable: z
       .string()
+      .max(40)
       .regex(/^[A-Za-z0-9_]{1,40}$/)
-      .optional(),
+      .optional()
+      .describe("Variable name (default value). Read it as ${{ steps.<id>.<variable> }}."),
   })
   .strict()
   .superRefine((step, ctx) => {
@@ -339,17 +413,17 @@ export const extractStepSchema = z
 export const screenshotStepSchema = z
   .object({
     ...stepBase,
-    type: z.literal("screenshot"),
+    type: z.literal("screenshot").describe("The step type."),
     /** Element screenshot when set; otherwise the viewport. */
     target: targetSchema.optional(),
-    fullPage: z.boolean().optional(),
+    fullPage: z.boolean().optional().describe("Capture the whole page instead of the viewport."),
   })
   .strict();
 
 export const scriptStepSchema = z
   .object({
     ...stepBase,
-    type: z.literal("script"),
+    type: z.literal("script").describe("The step type."),
     /**
      * Async function body with Playwright `page` and `expect` in scope. A
      * returned value is available as `${{ steps.<id>.result }}`.
@@ -358,6 +432,9 @@ export const scriptStepSchema = z
       .string()
       .min(1)
       .max(20_000)
+      .describe(
+        "Async function body with Playwright page and expect in scope. A returned value is available as ${{ steps.<id>.result }}.",
+      )
       .meta({ "x-editor-types": ["javascript"] }),
   })
   .strict();
@@ -497,7 +574,7 @@ export function validateStepReferences({
 }
 
 /** The steps list. Carries the `browserSteps` editor kind for the frontend and docs. */
-export const browserStepsSchema = z
+const browserStepsArraySchema = z
   .array(browserStepSchema)
   .min(1)
   .max(100)
@@ -510,16 +587,36 @@ export const browserStepsSchema = z
       });
     }
   })
-  .meta({
-    "x-editor-kind": BROWSER_STEPS_EDITOR_KIND,
-    description:
-      "Ordered browser steps (goto, click, fill, check, extract, script, ...).",
-  });
+;
+
+/**
+ * The field kind of a steps list. A field declared with it emits
+ * `x-field-kind: "browserSteps"` and renders through the `FieldRendererSlot`
+ * step editor; without the frontend it falls back to a JSON editor.
+ */
+export const browserStepsKind = defineFieldKind({
+  id: BROWSER_STEPS_KIND_ID,
+  valueSchema: browserStepsArraySchema,
+  fallback: "json",
+});
+
+/** The steps list, declared with {@link browserStepsKind}. */
+export const browserStepsSchema = field.custom(browserStepsKind, {
+  label: "Steps",
+  description:
+    "Ordered browser steps (goto, click, fill, check, extract, script, ...).",
+});
 
 /** Versioned steps config: what a collector stores. */
 export const browserStepsConfigSchema = z
   .object({
-    version: z.literal(BROWSER_STEPS_VERSION).default(BROWSER_STEPS_VERSION),
+    version: z
+      .number()
+      .int()
+      .min(BROWSER_STEPS_VERSION)
+      .max(BROWSER_STEPS_VERSION)
+      .default(BROWSER_STEPS_VERSION)
+      .describe("Version of the step model."),
     steps: browserStepsSchema,
   })
   .strict();
@@ -528,8 +625,8 @@ export type BrowserStepsConfig = z.infer<typeof browserStepsConfigSchema>;
 
 /**
  * JSON Schema (draft 2020-12) for GitOps manifests and AI tools. Non-recursive
- * (locators nest only one level) and carries `x-editor-kind: "browserSteps"`.
+ * (locators nest only one level) and carries `x-field-kind: "browserSteps"`.
  */
 export function browserStepsJsonSchema(): Record<string, unknown> {
-  return z.toJSONSchema(browserStepsConfigSchema, { io: "input" });
+  return toJsonSchema(browserStepsConfigSchema);
 }

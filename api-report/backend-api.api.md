@@ -1960,7 +1960,7 @@ interface EsmScriptRunner { run(options: EsmScriptRunOptions): Promise<EsmScript
 
 ### FAIL_CLOSED_SANDBOX_PROFILE
 ```ts
-const FAIL_CLOSED_SANDBOX_PROFILE: { enabled: boolean; onUnavailable: "fail" | "degrade"; resources: { cpuSeconds?: number | undefined; memoryBytes?: number | undefined; maxOpenFiles?: number | undefined; maxProcesses?: number | undefined; maxOutputBytes?: number | undefined; maxFileSizeBytes?: number | undefined; }; filesystem: { mode: "off" | "scratch-only" | "scratch-plus-ro"; scratchBytes?: number | undefined; }; network: { mode: "deny" | "unrestricted" | "allowlist"; allow: string[]; denyLinkLocalAndMetadata: boolean; }; privilege: { mode: "inherit" | "drop-to-uid"; uid?: number | undefined; gid?: number | undefined; }; }
+const FAIL_CLOSED_SANDBOX_PROFILE: { enabled: boolean; onUnavailable: "fail" | "degrade"; resources: { cpuSeconds?: number | undefined; memoryBytes?: number | undefined; maxOpenFiles?: number | undefined; maxProcesses?: number | undefined; maxOutputBytes?: number | undefined; maxFileSizeBytes?: number | undefined; }; filesystem: { mode: "off" | "scratch-only" | "scratch-plus-ro"; scratchBytes?: number | undefined; }; network: { mode: "deny" | "unrestricted" | "allowlist"; allow: string[]; denyLinkLocalAndMetadata: boolean; denyCidrs?: string[] | undefined; }; privilege: { mode: "inherit" | "drop-to-uid"; uid?: number | undefined; gid?: number | undefined; }; }
 ```
 
 ### GLOBAL_SANDBOX_DEFAULT_CONFIG_ID
@@ -2013,6 +2013,16 @@ type SandboxPolicyProvider = () => Promise<SandboxPolicy>;
 class SandboxUnavailableError { cause?: unknown; constructor(downgrades: SandboxDowngrade[]); message: string; name: string; readonly downgrades: SandboxDowngrade[]; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
+### SandboxedProcessResult
+```ts
+type SandboxedProcessResult = { kind: "unavailable"; downgrades: SandboxDowngrade[]; message: string; } | { kind: "finished"; exitCode: number | null; timedOut: boolean; outputExceeded: boolean; stderr: string; sandbox: EffectiveSandbox; };
+```
+
+### SandboxedProcessSpec
+```ts
+interface SandboxedProcessSpec { policy: SandboxPolicyInput; readOnlyPaths?: readonly string[]; env?: Record<string, string>; stage(input: { scratchDir: string; }): Promise<{ cmd: string[]; }>; stdin?: string; timeoutMs: number; signal?: AbortSignal; onStdoutLine?: (line: string) => void; maxLineBytes?: number; maxStdoutBytes?: number; maxStderrBytes?: number; }
+```
+
 ### ShellScriptRunOptions
 ```ts
 interface ShellScriptRunOptions { script: string; timeoutMs: number; cwd?: string; env?: Record<string, string>; }
@@ -2055,7 +2065,7 @@ function formatSandboxReadinessBanner({ readiness, }: { readiness: SandboxHostRe
 
 ### globalSandboxDefaultSettings
 ```ts
-const globalSandboxDefaultSettings: SettingsDefinition<ZodObject<{ enabled: ZodDefault<ZodBoolean>; onUnavailable: ZodDefault<ZodEnum<{ fail: "fail"; degrade: "degrade"; }>>; resources: ZodPrefault<ZodObject<{ cpuSeconds: ZodOptional<ZodNumber>; memoryBytes: ZodOptional<ZodNumber>; maxOpenFiles: ZodOptional<ZodNumber>; maxProcesses: ZodOptional<ZodNumber>; maxOutputBytes: ZodOptional<ZodNumber>; maxFileSizeBytes: ZodOptional<ZodNumber>; }, $strict>>; filesystem: ZodPrefault<ZodObject<{ mode: ZodDefault<ZodEnum<{ off: "off"; "scratch-only": "scratch-only"; "scratch-plus-ro": "scratch-plus-ro"; }>>; scratchBytes: ZodOptional<ZodNumber>; }, $strict>>; network: ZodPrefault<ZodObject<{ mode: ZodDefault<ZodEnum<{ deny: "deny"; unrestricted: "unrestricted"; allowlist: "allowlist"; }>>; allow: ZodDefault<ZodArray<ZodString>>; denyLinkLocalAndMetadata: ZodDefault<ZodBoolean>; }, $strict>>; privilege: ZodPrefault<ZodObject<{ mode: ZodDefault<ZodEnum<{ inherit: "inherit"; "drop-to-uid": "drop-to-uid"; }>>; uid: ZodOptional<ZodNumber>; gid: ZodOptional<ZodNumber>; }, $strict>>; }, $strict>, string, string>
+const globalSandboxDefaultSettings: SettingsDefinition<ZodObject<{ enabled: ZodDefault<ZodBoolean>; onUnavailable: ZodDefault<ZodEnum<{ fail: "fail"; degrade: "degrade"; }>>; resources: ZodPrefault<ZodObject<{ cpuSeconds: ZodOptional<ZodNumber>; memoryBytes: ZodOptional<ZodNumber>; maxOpenFiles: ZodOptional<ZodNumber>; maxProcesses: ZodOptional<ZodNumber>; maxOutputBytes: ZodOptional<ZodNumber>; maxFileSizeBytes: ZodOptional<ZodNumber>; }, $strict>>; filesystem: ZodPrefault<ZodObject<{ mode: ZodDefault<ZodEnum<{ off: "off"; "scratch-only": "scratch-only"; "scratch-plus-ro": "scratch-plus-ro"; }>>; scratchBytes: ZodOptional<ZodNumber>; }, $strict>>; network: ZodPrefault<ZodObject<{ mode: ZodDefault<ZodEnum<{ deny: "deny"; unrestricted: "unrestricted"; allowlist: "allowlist"; }>>; allow: ZodDefault<ZodArray<ZodString>>; denyCidrs: ZodOptional<ZodArray<ZodString>>; denyLinkLocalAndMetadata: ZodDefault<ZodBoolean>; }, $strict>>; privilege: ZodPrefault<ZodObject<{ mode: ZodDefault<ZodEnum<{ inherit: "inherit"; "drop-to-uid": "drop-to-uid"; }>>; uid: ZodOptional<ZodNumber>; gid: ZodOptional<ZodNumber>; }, $strict>>; }, $strict>, string, string>
 ```
 
 ### logSandboxCapabilitiesAtStartup
@@ -2086,6 +2096,11 @@ function resolveActiveSandboxPolicy(): Promise<ResolvedActiveSandboxPolicy>
 ### resolveDefaultSandboxProfile
 ```ts
 function resolveDefaultSandboxProfile(): SandboxPolicy
+```
+
+### runSandboxedProcess
+```ts
+function runSandboxedProcess({ policy: policyInput, readOnlyPaths, env, stage, stdin, timeoutMs, signal, onStdoutLine, maxLineBytes, maxStdoutBytes, maxStderrBytes, }: SandboxedProcessSpec): Promise<SandboxedProcessResult>
 ```
 
 ### surfaceRunDowngrades

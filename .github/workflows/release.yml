@@ -192,6 +192,29 @@ jobs:
             platform: linux/arm64
             pair: linux-arm64
             runner: ubuntu-24.04-arm
+          # Browser variants: Debian runtime with a pinned Chromium for browser
+          # checks (Dockerfile.browser / Dockerfile.satellite.browser). The
+          # normal images above are unchanged.
+          - image: checkstack-browser
+            dockerfile: Dockerfile.browser
+            platform: linux/amd64
+            pair: linux-amd64
+            runner: ubuntu-latest
+          - image: checkstack-browser
+            dockerfile: Dockerfile.browser
+            platform: linux/arm64
+            pair: linux-arm64
+            runner: ubuntu-24.04-arm
+          - image: checkstack-satellite-browser
+            dockerfile: Dockerfile.satellite.browser
+            platform: linux/amd64
+            pair: linux-amd64
+            runner: ubuntu-latest
+          - image: checkstack-satellite-browser
+            dockerfile: Dockerfile.satellite.browser
+            platform: linux/arm64
+            pair: linux-arm64
+            runner: ubuntu-24.04-arm
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] lfs-cache pulls with these credentials
@@ -276,7 +299,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [checkstack, checkstack-satellite]
+        image: [checkstack, checkstack-satellite, checkstack-browser, checkstack-satellite-browser]
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
     steps:
@@ -367,6 +390,8 @@ jobs:
 
           # Satellite agent
           docker pull ghcr.io/${OWNER}/checkstack-satellite:${VERSION}
+          docker pull ghcr.io/${OWNER}/checkstack-browser:${VERSION}
+          docker pull ghcr.io/${OWNER}/checkstack-satellite-browser:${VERSION}
           \`\`\`
 
           ## NPM Packages

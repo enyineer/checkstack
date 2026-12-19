@@ -182,3 +182,51 @@ describe("evaluateSlowCheckAdmission", () => {
     expect(rt.lane.active).toBe(1);
   });
 });
+
+describe("evaluateSlowCheckAdmission: heavy strategies (a browser)", () => {
+  const base = { configId: "c", systemId: "s", environmentId: null, executionTimeoutMs: TIMEOUT };
+
+  it("a healthy light check never touches the lane", () => {
+    const rt = runtime();
+    expect(
+      evaluateSlowCheckAdmission({ runtime: rt, recentRuns: [healthy(100)], ...base }),
+    ).toEqual({ kind: "run", effectiveTimeoutMs: TIMEOUT });
+    expect(rt.lane.active).toBe(0);
+  });
+
+  it("every run of a heavy check takes a lane slot at the FULL timeout", () => {
+    const rt = runtime();
+    const decision = evaluateSlowCheckAdmission({
+      runtime: rt,
+      recentRuns: [healthy(100)],
+      heavy: true,
+      ...base,
+    });
+    expect(decision).toEqual({
+      kind: "run",
+      laneKey: "c:s:_",
+      effectiveTimeoutMs: TIMEOUT,
+    });
+    expect(rt.lane.active).toBe(1);
+  });
+
+  it("a second run of the same heavy slice is dropped while the first is in flight", () => {
+    const rt = runtime({ lane: new SuspectLane(3) });
+    evaluateSlowCheckAdmission({ runtime: rt, recentRuns: [], heavy: true, ...base });
+    expect(
+      evaluateSlowCheckAdmission({ runtime: rt, recentRuns: [], heavy: true, ...base }),
+    ).toEqual({ kind: "defer", reason: "in_flight" });
+  });
+
+  it("is deferred when the pod's lane is full, and runs again after the release", () => {
+    const rt = runtime();
+    evaluateSlowCheckAdmission({ runtime: rt, recentRuns: [], heavy: true, ...base, configId: "a" });
+    expect(
+      evaluateSlowCheckAdmission({ runtime: rt, recentRuns: [], heavy: true, ...base, configId: "b" }),
+    ).toEqual({ kind: "defer", reason: "lane_full" });
+    rt.lane.release("a:s:_");
+    expect(
+      evaluateSlowCheckAdmission({ runtime: rt, recentRuns: [], heavy: true, ...base, configId: "b" }).kind,
+    ).toBe("run");
+  });
+});

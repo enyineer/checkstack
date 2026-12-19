@@ -4539,6 +4539,30 @@
         "typescript": "^5.0.0",
       },
     },
+    "plugins/healthcheck-browser-backend": {
+      "name": "@checkstack/healthcheck-browser-backend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/healthcheck-backend-api": "workspace:*",
+        "@checkstack/healthcheck-browser-common": "workspace:*",
+        "@checkstack/healthcheck-common": "workspace:*",
+        "@checkstack/secrets-common": "workspace:*",
+        "@checkstack/template-engine": "workspace:*",
+        "playwright": "1.62.1",
+        "playwright-core": "1.62.1",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/healthcheck-execution": "workspace:*",
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "plugins/healthcheck-browser-common": {
       "name": "@checkstack/healthcheck-browser-common",
       "version": "0.0.0",
@@ -6039,6 +6063,8 @@
     "@checkstack/healthcheck-backend": ["@checkstack/healthcheck-backend@workspace:core/healthcheck-backend"],
 
     "@checkstack/healthcheck-backend-api": ["@checkstack/healthcheck-backend-api@workspace:core/healthcheck-backend-api"],
+
+    "@checkstack/healthcheck-browser-backend": ["@checkstack/healthcheck-browser-backend@workspace:plugins/healthcheck-browser-backend"],
 
     "@checkstack/healthcheck-browser-common": ["@checkstack/healthcheck-browser-common@workspace:plugins/healthcheck-browser-common"],
 

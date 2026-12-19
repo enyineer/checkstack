@@ -22,7 +22,7 @@ type CoreToSatelliteMessage = z.infer<typeof CoreToSatelliteMessageSchema>;
 
 ### CoreToSatelliteMessageSchema
 ```ts
-const CoreToSatelliteMessageSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"authenticated">; satelliteId: z.ZodString; assignments: z.ZodArray<z.ZodObject<{ configId: z.ZodString; systemId: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.Z ...[len=7035 sha1=e8a5951d0df5]
+const CoreToSatelliteMessageSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"authenticated">; satelliteId: z.ZodString; assignments: z.ZodArray<z.ZodObject<{ configId: z.ZodString; systemId: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.Z ...[len=7137 sha1=f3114cae6d63]
 ```
 
 ### CreateSatelliteSchema

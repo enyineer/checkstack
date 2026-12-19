@@ -7,7 +7,8 @@ export function slugify({ text }: { text: string }): string {
     .replaceAll(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/g, "_")
-    .replaceAll(/^_+|_+$/g, "");
+    .replaceAll(/^_+/g, "")
+    .replace(/_$/, "");
 }
 
 /**
@@ -23,7 +24,7 @@ export function generateStepId({
 }): string {
   let slug = slugify({ text: base });
   if (slug.length === 0 || !/^[a-z]/.test(slug)) slug = `step_${slug}`.replace(/_$/, "");
-  slug = slug.slice(0, 40).replace(/_+$/, "") || "step";
+  slug = slug.slice(0, 40).replace(/_$/, "") || "step";
   let candidate = slug;
   let counter = 2;
   while (taken.has(candidate) || !STEP_ID_REGEX.test(candidate)) {

@@ -178,6 +178,19 @@ export const networkPolicySchema = z
       .describe(
         "IPv4/IPv6 addresses or CIDR blocks reachable when mode=allowlist.",
       ),
+    /**
+     * Extra IPv4/IPv6 CIDRs that are always dropped when a network layer is
+     * active, on top of link-local / metadata (the browser check passes the
+     * check's blocked ranges here). Takes effect under `unrestricted` and
+     * `allowlist` (a deny entry beats an allow entry).
+     */
+    denyCidrs: z
+      .array(z.string().max(100))
+      .max(500)
+      .optional()
+      .describe(
+        "Extra IPv4/IPv6 addresses or CIDR blocks that are always blocked, even under unrestricted or allowlist.",
+      ),
     denyLinkLocalAndMetadata: field
       .boolean({
         label: "Always block link-local and cloud metadata addresses",

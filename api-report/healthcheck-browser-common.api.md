@@ -10,9 +10,9 @@
 const ALL_MATCHERS: readonly ["toBeVisible", "toBeHidden", "toHaveText", "toContainText", "toHaveValue", "toHaveCount", "toBeEnabled", "toBeDisabled", "toBeChecked", "toHaveURL", "toHaveTitle"]
 ```
 
-### BROWSER_STEPS_EDITOR_KIND
+### BROWSER_STEPS_KIND_ID
 ```ts
-const BROWSER_STEPS_EDITOR_KIND: "browserSteps"
+const BROWSER_STEPS_KIND_ID: "browserSteps"
 ```
 
 ### BROWSER_STEPS_VERSION
@@ -53,6 +53,11 @@ interface ChromeRecording { title: string; steps: Record<string, unknown>[]; }
 ### ELEMENT_MATCHERS
 ```ts
 const ELEMENT_MATCHERS: readonly ["toBeVisible", "toBeHidden", "toHaveText", "toContainText", "toHaveValue", "toHaveCount", "toBeEnabled", "toBeDisabled", "toBeChecked"]
+```
+
+### ENV_REFERENCE_REGEX
+```ts
+const ENV_REFERENCE_REGEX: RegExp
 ```
 
 ### EXTRACT_SOURCES
@@ -232,7 +237,7 @@ const browserStepSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiter
 
 ### browserStepsConfigSchema
 ```ts
-const browserStepsConfigSchema: z.ZodObject<{ version: z.ZodDefault<z.ZodLiteral<1>>; steps: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"goto">; url: z.ZodString; waitUntil: z.ZodOptional<z.ZodEnum<{ load: "load"; domcontentloaded: "domcontentloaded"; commit: "commit"; }>>; id: z.ZodString; name: z.ZodOptional<z.ZodString>; timeoutMs: z.ZodOptional<z.ZodNumber>; retries:  ...[len=13804 sha1=16086d64b257]
+const browserStepsConfigSchema: z.ZodObject<{ version: z.ZodDefault<z.ZodNumber>; steps: z.ZodType<({ type: "fill"; target: { fallbacks?: { role?: string | undefined; name?: string | undefined; exact?: boolean | undefined; label?: string | undefined; text?: string | undefined; testId?: string | undefined; placeholder?: string | undefined; css?: string | undefined; xpath?: string | undefined; nth?: ...[len=19722 sha1=d7554ea53584]
 ```
 
 ### browserStepsJsonSchema
@@ -240,9 +245,14 @@ const browserStepsConfigSchema: z.ZodObject<{ version: z.ZodDefault<z.ZodLiteral
 function browserStepsJsonSchema(): Record<string, unknown>
 ```
 
+### browserStepsKind
+```ts
+const browserStepsKind: FieldKind<({ type: "fill"; target: { fallbacks?: { role?: string | undefined; name?: string | undefined; exact?: boolean | undefined; label?: string | undefined; text?: string | undefined; testId?: string | undefined; placeholder?: string | undefined; css?: string | undefined; xpath?: string | undefined; nth?: number | undefined; hasText?: string | undefined; }[] | undefine ...[len=9813 sha1=380b79bd9590]
+```
+
 ### browserStepsSchema
 ```ts
-const browserStepsSchema: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"goto">; url: z.ZodString; waitUntil: z.ZodOptional<z.ZodEnum<{ load: "load"; domcontentloaded: "domcontentloaded"; commit: "commit"; }>>; id: z.ZodString; name: z.ZodOptional<z.ZodString>; timeoutMs: z.ZodOptional<z.ZodNumber>; retries: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>, z.ZodObject<{ type: ...[len=13717 sha1=e401a8f4b719]
+const browserStepsSchema: z.ZodType<({ type: "fill"; target: { fallbacks?: { role?: string | undefined; name?: string | undefined; exact?: boolean | undefined; label?: string | undefined; text?: string | undefined; testId?: string | undefined; placeholder?: string | undefined; css?: string | undefined; xpath?: string | undefined; nth?: number | undefined; hasText?: string | undefined; }[] | undefi ...[len=19639 sha1=fdda23bb78fc]
 ```
 
 ### checkStepFromExpectText
@@ -288,6 +298,11 @@ function describeTarget({ target }: { target: Target; }): string
 ### detectSensitiveFill
 ```ts
 function detectSensitiveFill({ value, hints, }: { value: string; hints: readonly (string | undefined)[]; }): SensitiveReason | undefined
+```
+
+### envReferencesIn
+```ts
+function envReferencesIn({ text }: { text: string; }): string[]
 ```
 
 ### expectedValueSchema
@@ -367,7 +382,7 @@ function parseExpect({ text }: { text: string; }): ParseExpectResult
 
 ### pluginMetadata
 ```ts
-const pluginMetadata: { pluginId: string; }
+const pluginMetadata: { pluginId: string; title: string; }
 ```
 
 ### pressStepSchema

@@ -46,6 +46,7 @@
       "RateStateInput": "type",
       "RegisteredCollector": "interface",
       "RegisteredStrategy": "interface",
+      "StrategyReadiness": "type",
       "StrategyTemplate": "interface",
       "TransportTimings": "interface",
       "VersionedAggregated": "class",
