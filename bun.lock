@@ -4577,6 +4577,30 @@
         "typescript": "^5.0.0",
       },
     },
+    "plugins/healthcheck-browser-frontend": {
+      "name": "@checkstack/healthcheck-browser-frontend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/healthcheck-browser-common": "workspace:*",
+        "@checkstack/secrets-common": "workspace:*",
+        "@checkstack/secrets-frontend": "workspace:*",
+        "@checkstack/ui": "workspace:*",
+        "lucide-react": "^1.91.0",
+        "react": "19.2.7",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@storybook/react": "^10.5.9",
+        "@testing-library/react": "^16.3.2",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "plugins/healthcheck-container-backend": {
       "name": "@checkstack/healthcheck-container-backend",
       "version": "0.3.3",
@@ -6122,6 +6146,8 @@
     "@checkstack/healthcheck-browser-backend": ["@checkstack/healthcheck-browser-backend@workspace:plugins/healthcheck-browser-backend"],
 
     "@checkstack/healthcheck-browser-common": ["@checkstack/healthcheck-browser-common@workspace:plugins/healthcheck-browser-common"],
+
+    "@checkstack/healthcheck-browser-frontend": ["@checkstack/healthcheck-browser-frontend@workspace:plugins/healthcheck-browser-frontend"],
 
     "@checkstack/healthcheck-common": ["@checkstack/healthcheck-common@workspace:core/healthcheck-common"],
 

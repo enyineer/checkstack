@@ -1,0 +1,30 @@
+{
+  "extends": "@checkstack/tsconfig/frontend.json",
+  "include": [
+    "src",
+    "stories"
+  ],
+  "references": [
+    {
+      "path": "../../core/common"
+    },
+    {
+      "path": "../../core/frontend-api"
+    },
+    {
+      "path": "../../core/secrets-common"
+    },
+    {
+      "path": "../../core/secrets-frontend"
+    },
+    {
+      "path": "../../core/test-utils-frontend"
+    },
+    {
+      "path": "../../core/ui"
+    },
+    {
+      "path": "../healthcheck-browser-common"
+    }
+  ]
+}
