@@ -75,6 +75,56 @@
                 ],
                 "type": "string"
               },
+              "strategyReadiness": {
+                "additionalProperties": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "label": {
+                          "maxLength": 200,
+                          "type": "string"
+                        },
+                        "ready": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ready"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "label": {
+                          "maxLength": 200,
+                          "type": "string"
+                        },
+                        "ready": {
+                          "const": false,
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "maxLength": 1000,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ready",
+                        "reason"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "type": "object"
+              },
               "tags": {
                 "additionalProperties": {
                   "type": "string"
@@ -94,6 +144,7 @@
               "region",
               "tags",
               "capabilities",
+              "strategyReadiness",
               "createdAt",
               "status"
             ],
@@ -197,6 +248,56 @@
                 ],
                 "type": "string"
               },
+              "strategyReadiness": {
+                "additionalProperties": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "label": {
+                          "maxLength": 200,
+                          "type": "string"
+                        },
+                        "ready": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ready"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "label": {
+                          "maxLength": 200,
+                          "type": "string"
+                        },
+                        "ready": {
+                          "const": false,
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "maxLength": 1000,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ready",
+                        "reason"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "type": "object"
+              },
               "tags": {
                 "additionalProperties": {
                   "type": "string"
@@ -216,6 +317,7 @@
               "region",
               "tags",
               "capabilities",
+              "strategyReadiness",
               "createdAt",
               "status"
             ],
@@ -225,6 +327,104 @@
             "type": "null"
           }
         ]
+      }
+    },
+    "getSatelliteStrategyReadiness": {
+      "input": {
+        "properties": {
+          "satelliteIds": {
+            "items": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "satelliteIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "satellites": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "strategyReadiness": {
+                  "additionalProperties": {
+                    "oneOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "label": {
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "ready": {
+                            "const": true,
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "ready"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "label": {
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "ready": {
+                            "const": false,
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "maxLength": 1000,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ready",
+                          "reason"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "propertyNames": {
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "strategyReadiness"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "satellites"
+        ],
+        "type": "object"
       }
     },
     "listCapabilityDescriptions": {
@@ -301,6 +501,56 @@
                   ],
                   "type": "string"
                 },
+                "strategyReadiness": {
+                  "additionalProperties": {
+                    "oneOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "label": {
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "ready": {
+                            "const": true,
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "ready"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "label": {
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "ready": {
+                            "const": false,
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "maxLength": 1000,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ready",
+                          "reason"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "propertyNames": {
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
                 "tags": {
                   "additionalProperties": {
                     "type": "string"
@@ -320,6 +570,7 @@
                 "region",
                 "tags",
                 "capabilities",
+                "strategyReadiness",
                 "createdAt",
                 "status"
               ],
@@ -386,6 +637,56 @@
                 ],
                 "type": "string"
               },
+              "strategyReadiness": {
+                "additionalProperties": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "label": {
+                          "maxLength": 200,
+                          "type": "string"
+                        },
+                        "ready": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ready"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "label": {
+                          "maxLength": 200,
+                          "type": "string"
+                        },
+                        "ready": {
+                          "const": false,
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "maxLength": 1000,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ready",
+                        "reason"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "type": "object"
+              },
               "tags": {
                 "additionalProperties": {
                   "type": "string"
@@ -405,6 +706,7 @@
               "region",
               "tags",
               "capabilities",
+              "strategyReadiness",
               "createdAt",
               "status"
             ],
@@ -503,6 +805,56 @@
             ],
             "type": "string"
           },
+          "strategyReadiness": {
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "label": {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "ready": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ready"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "label": {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "ready": {
+                      "const": false,
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "maxLength": 1000,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ready",
+                    "reason"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "propertyNames": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "type": "object"
+          },
           "tags": {
             "additionalProperties": {
               "type": "string"
@@ -522,6 +874,7 @@
           "region",
           "tags",
           "capabilities",
+          "strategyReadiness",
           "createdAt",
           "status"
         ],
