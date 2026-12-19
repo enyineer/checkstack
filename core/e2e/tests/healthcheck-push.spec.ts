@@ -63,8 +63,8 @@ test.describe("push check", () => {
     await expect(page.getByRole("region", { name: "Ping URL" })).toBeVisible({
       timeout: NAV_TIMEOUT,
     });
-    await expect(page.getByText("Waiting for the first ping")).toBeVisible();
-    await expect(page.getByText("Locations")).toBeHidden();
+    await expect(page.getByText("No URL yet")).toBeVisible();
+    await expect(page.getByRole("dialog").getByText("Locations")).toBeHidden();
 
     await page.getByRole("button", { name: "Create URL" }).click();
     const url = page.locator("code", { hasText: "/api/push/" }).first();
@@ -75,6 +75,8 @@ test.describe("push check", () => {
     // Once dismissed the token is gone for good.
     await page.getByRole("button", { name: "I have copied it" }).click();
     await expect(page.locator("body")).not.toContainText(pingUrl.split("/").pop()!);
+    // A new URL waits for its first call instead of reporting a miss.
+    await expect(page.getByText("Waiting for the first ping")).toBeVisible();
   });
 
   test("a ping sent with fetch shows up as a run labelled Push", async ({ page }) => {
