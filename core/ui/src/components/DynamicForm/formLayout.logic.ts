@@ -166,6 +166,38 @@ export function errorForField({
 }
 
 /**
+ * Every problem inside a top-level field's value, with its path relative to
+ * the field. `errors` is the form's flat map (`steps.2.url` -> message); the
+ * path is split on dots and all-digit segments become array indexes, so a
+ * renderer can map `[2, "url"]` to the third step card. An exact match on
+ * the key is a problem of the whole field (empty path).
+ */
+export function issuesForField({
+  key,
+  errors,
+}: {
+  key: string;
+  errors: Readonly<Record<string, string>> | undefined;
+}): Array<{ path: Array<string | number>; message: string }> {
+  if (!errors) return [];
+  const issues: Array<{ path: Array<string | number>; message: string }> = [];
+  for (const [path, message] of Object.entries(errors)) {
+    if (path === key) {
+      issues.push({ path: [], message });
+    } else if (path.startsWith(`${key}.`)) {
+      issues.push({
+        path: path
+          .slice(key.length + 1)
+          .split(".")
+          .map((segment) => (/^\d+$/.test(segment) ? Number(segment) : segment)),
+        message,
+      });
+    }
+  }
+  return issues;
+}
+
+/**
  * What a part of a form holds right now, for a page's own "More options"
  * around it: how many fields it shows, the labels of values changed from
  * their defaults (named while collapsed) and whether any of its fields is

@@ -157,7 +157,7 @@ interface Extension<TSlot extends SlotDefinition<unknown, unknown> = SlotDefinit
 
 ### ExtensionComponent
 ```ts
-function ExtensionComponent<TSlot extends SlotDefinition<unknown, unknown>>({ extension, context, fallback, }: { extension: Extension<TSlot>; context?: SlotContext<TSlot>; fallback?: ReactNode; }): React.JSX.Element | null
+function ExtensionComponent<TSlot extends SlotDefinition<unknown, unknown>>({ extension, context, fallback, }: { extension: Extension<TSlot>; context?: SlotContext<TSlot>; fallback?: ReactNode; }): JSX.Element | null
 ```
 
 ### ExtensionConflictError
@@ -177,12 +177,17 @@ interface ExtensionScope { readonly idPrefix: string; fullId(localId: string): s
 
 ### ExtensionSlot
 ```ts
-function ExtensionSlot<TSlot extends SlotDefinition<unknown, unknown>>({ slot, context, }: ExtensionSlotProps<TSlot>): React.JSX.Element
+function ExtensionSlot<TSlot extends SlotDefinition<unknown, unknown>>({ slot, context, }: ExtensionSlotProps<TSlot>): JSX.Element
 ```
 
 ### FetchApi
 ```ts
 interface FetchApi { fetch(input: string | URL, init?: RequestInit): Promise<Response>; forPlugin(pluginId: string): { fetch(path: string, init?: RequestInit): Promise<Response>; }; }
+```
+
+### FieldIssue
+```ts
+interface FieldIssue { path: ReadonlyArray<string | number>; message: string; }
 ```
 
 ### FieldRendererMetadata
@@ -192,7 +197,7 @@ interface FieldRendererMetadata { kind: string; precedence?: number; }
 
 ### FieldRendererProps
 ```ts
-interface FieldRendererProps<T = unknown> { id: string; label: string; description?: string; value: T | undefined; onChange: (next: T | undefined) => void; required: boolean; invalid: boolean; errorId?: string; disabled?: boolean; schema: Readonly<Record<string, unknown>>; options: Readonly<Record<string, unknown>>; formValues: Readonly<Record<string, unknown>>; hostValues: Readonly<Record<string, unknown>>; templating?: { renderTemplateInput: (props: { value: string; onChange: (next: string) => void; }) => React.ReactNode; }; }
+interface FieldRendererProps<T = unknown> { id: string; label: string; description?: string; value: T | undefined; onChange: (next: T | undefined) => void; required: boolean; invalid: boolean; issues: readonly FieldIssue[]; errorId?: string; disabled?: boolean; schema: Readonly<Record<string, unknown>>; options: Readonly<Record<string, unknown>>; formValues: Readonly<Record<string, unknown>>; hostValues: Readonly<Record<string, unknown>>; templating?: { renderTemplateInput: (props: { value: string; onChange: (next: string) => void; }) => React.ReactNode; }; }
 ```
 
 ### FieldRendererSlot
@@ -257,7 +262,7 @@ interface GlobalScope { environmentId: string | undefined; defaultEnvironmentId:
 
 ### GlobalScopeContext
 ```ts
-const GlobalScopeContext: React.Context<GlobalScopeController | undefined>
+const GlobalScopeContext: Context<GlobalScopeController | undefined>
 ```
 
 ### GlobalScopeController
@@ -402,7 +407,7 @@ const KIOSK_PARAM: "kiosk"
 
 ### KioskContext
 ```ts
-const KioskContext: React.Context<KioskMode>
+const KioskContext: Context<KioskMode>
 ```
 
 ### KioskMode
@@ -462,7 +467,7 @@ interface MutationFeedbackApi { success: (message: string) => void; error: (mess
 
 ### MutationFeedbackContext
 ```ts
-const MutationFeedbackContext: React.Context<MutationFeedbackApi | undefined>
+const MutationFeedbackContext: Context<MutationFeedbackApi | undefined>
 ```
 
 ### MutationProcedureOptions
@@ -532,12 +537,12 @@ interface OriginHistoryState { origin?: NavigationOrigin; }
 
 ### OrpcQueryProvider
 ```ts
-const OrpcQueryProvider: React.FC<OrpcQueryProviderProps>
+const OrpcQueryProvider: FC<OrpcQueryProviderProps>
 ```
 
 ### PageContextContext
 ```ts
-const PageContextContext: React.Context<PageContextController | undefined>
+const PageContextContext: Context<PageContextController | undefined>
 ```
 
 ### PageContextController
@@ -692,7 +697,7 @@ interface RuntimeConfig { baseUrl: string; publicHost?: { kind: string; slug?: s
 
 ### RuntimeConfigProvider
 ```ts
-const RuntimeConfigProvider: React.FC<RuntimeConfigProviderProps>
+const RuntimeConfigProvider: FC<RuntimeConfigProviderProps>
 ```
 
 ### SCOPE_PARAMS

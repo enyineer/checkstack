@@ -9,6 +9,17 @@ import { createSlot } from "./slots";
 // ============================================================================
 
 /**
+ * One validation problem inside a field's value. `path` is relative to the
+ * field: `[2, "url"]` on a `steps` field means "the url of the third step".
+ * An empty path is a problem of the whole field. It is what zod reports
+ * (`ZodIssue.path`), so a renderer can show the message on the right card.
+ */
+export interface FieldIssue {
+  path: ReadonlyArray<string | number>;
+  message: string;
+}
+
+/**
  * What a contributed field renderer receives. `value` is typed from the field
  * kind's `valueSchema` when the renderer is declared with
  * {@link defineFieldRenderer}.
@@ -25,6 +36,14 @@ export interface FieldRendererProps<T = unknown> {
   required: boolean;
   /** The field currently shows an error. */
   invalid: boolean;
+  /**
+   * Every validation problem inside the field's value, with paths relative
+   * to the field (from the server's zod issues or the client checks). Empty
+   * when the field is valid. A list editor shows each on its own item (the
+   * step card at `path[0]`); the form still shows the first one under the
+   * field.
+   */
+  issues: readonly FieldIssue[];
   /** DOM id of the error message, for `aria-describedby`. */
   errorId?: string;
   disabled?: boolean;

@@ -5,6 +5,7 @@ import {
   changedAdvancedLabels,
   describeFormPart,
   errorForField,
+  issuesForField,
   hasErrorIn,
   layoutForm,
 } from "./formLayout.logic";
@@ -112,5 +113,28 @@ describe("form parts", () => {
     // A missing required URL is an essential error, not a rest one.
     expect(describeFormPart({ schema: split, values: {}, part: "rest" }).hasErrors).toBe(false);
     expect(describeFormPart({ schema: split, values: {}, part: "essential" }).hasErrors).toBe(true);
+  });
+});
+
+describe("issuesForField", () => {
+  const errors = {
+    steps: "Fix the steps",
+    "steps.1.url": "Enter a full URL",
+    "steps.0.headers.accept": "Required",
+    "other.0.x": "not mine",
+    stepsExtra: "not mine either",
+  };
+
+  it("returns the field's own problems with paths relative to the field", () => {
+    expect(issuesForField({ key: "steps", errors })).toEqual([
+      { path: [], message: "Fix the steps" },
+      { path: [1, "url"], message: "Enter a full URL" },
+      { path: [0, "headers", "accept"], message: "Required" },
+    ]);
+  });
+
+  it("is empty without errors or matches", () => {
+    expect(issuesForField({ key: "steps", errors: undefined })).toEqual([]);
+    expect(issuesForField({ key: "nothing", errors })).toEqual([]);
   });
 });

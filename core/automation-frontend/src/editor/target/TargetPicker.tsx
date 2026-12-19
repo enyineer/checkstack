@@ -15,6 +15,8 @@ import {
   SegmentedControl,
   cn,
   useDebouncedValue,
+  moveHighlight,
+  settleHighlight,
 } from "@checkstack/ui";
 import {
   TARGET_DIMENSION_ORDER,
@@ -26,7 +28,6 @@ import {
   toggleTargetId,
   type TargetMode,
   type TargetNameLookup, dimensionMetaOf } from "../outcomes.logic";
-import { moveHighlight, settleHighlight } from "../add-dialog.logic";
 import { useTargetNames } from "./TargetNamesContext";
 
 /** Search results for the active dimension, as the view shows them. */

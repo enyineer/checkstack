@@ -57,7 +57,7 @@ interface ActionCardMenuItem { label: string; icon?: PluginIcon; onClick: () => 
 
 ### ActionCardProps
 ```ts
-interface ActionCardProps { id: string; title: string; description?: string; category?: string; icon?: PluginIcon; enabled?: boolean; onEnabledChange?: (enabled: boolean) => void; onDelete?: () => void; dragHandleProps?: React.HTMLAttributes<HTMLButtonElement>; defaultExpanded?: boolean; expanded?: boolean; onExpandedChange?: (expanded: boolean) => void; onOpenSheet?: () => void; summary?: string; actions?: ActionCardMenuItem[]; badges?: Array<{ label: string; variant?: BadgeProps["variant"]; className?: string; }>; children?: React.ReactNode; className?: string; errors?: string[]; }
+interface ActionCardProps { id: string; title: string; description?: string; category?: string; icon?: PluginIcon; enabled?: boolean; onEnabledChange?: (enabled: boolean) => void; onDelete?: () => void; dragHandleProps?: React.HTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement>; }; reorder?: { onMoveUp?: () => void; onMoveDown?: () => void; label?: string; }; trailing?: React.ReactNode; selected?: boolean; defaultExpanded?: boolean; expanded?: boolean; onExpandedChange?: (expanded: boolean) => void; onOpenSheet?: () => void; summary?: string; actions?: ActionCardMenuItem[]; badges?: Array<{ label: string; variant?: BadgeProps["variant"]; className?: string; }>; children?: React.ReactNode; className?: string; errors?: string[]; }
 ```
 
 ### Alert
@@ -267,7 +267,7 @@ interface ClickableCardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 
 
 ### CodeEditor
 ```ts
-const CodeEditor: ({ id, value, onChange, language, minHeight, readOnly, placeholder, typeDefinitions, templateProperties, shellEnvVars, markers, acquireTypes, acquireResetKey, sdkTypes, sdkTypesResetKey, importablePackages, allowPopout, title, deferInit, }: CodeEditorProps) => React.JSX.Element
+const CodeEditor: ({ id, value, onChange, language, minHeight, readOnly, placeholder, typeDefinitions, templateProperties, shellEnvVars, markers, acquireTypes, acquireResetKey, sdkTypes, sdkTypesResetKey, importablePackages, allowPopout, title, deferInit, }: CodeEditorProps) => JSX.Element
 ```
 
 ### CodeEditorLanguage
@@ -282,7 +282,7 @@ interface CodeEditorProps { id?: string; value: string; onChange: (value: string
 
 ### CollapsibleDetailCard
 ```ts
-function CollapsibleDetailCard({ icon: Icon, title, count, collapsible, defaultExpanded, children, className, bodyClassName, }: CollapsibleDetailCardProps): React.JSX.Element
+function CollapsibleDetailCard({ icon: Icon, title, count, collapsible, defaultExpanded, children, className, bodyClassName, }: CollapsibleDetailCardProps): JSX.Element
 ```
 
 ### CollapsibleDetailCardProps
@@ -293,6 +293,21 @@ interface CollapsibleDetailCardProps { icon?: LucideIcon; title: ReactNode; coun
 ### ColorPicker
 ```ts
 const ColorPicker: React.FC<ColorPickerProps>
+```
+
+### CompletionField
+```ts
+interface CompletionField { path: string; templateRef: string; type: string; description?: string; enumValues?: Array<string | number | boolean>; example?: string; }
+```
+
+### CompletionFieldSource
+```ts
+type CompletionFieldSource = readonly CompletionField[] | (() => readonly CompletionField[]);
+```
+
+### CompletionFilter
+```ts
+interface CompletionFilter { name: string; signature?: string; description?: string; hasArgs?: boolean; }
 ```
 
 ### ConfirmFn
@@ -398,6 +413,11 @@ interface CountPillProps { problems?: number; total?: number; variant?: "problem
 ### CreateActionOwnerContext
 ```ts
 const CreateActionOwnerContext: React.Context<{ claim: () => () => void; } | undefined>
+```
+
+### CreateCompletionProviderArgs
+```ts
+interface CreateCompletionProviderArgs { fields: CompletionFieldSource; filters: CompletionFilter[]; mode: "template" | "expression"; }
 ```
 
 ### DEFAULT_DISCARD_MESSAGE
@@ -682,7 +702,7 @@ interface DynamicFormProps { schema: JsonSchema; value: Record<string, unknown>;
 
 ### DynamicIcon
 ```ts
-function DynamicIcon({ name, className, fallback: FallbackIcon, }: DynamicIconProps): React.JSX.Element
+function DynamicIcon({ name, className, fallback: FallbackIcon, }: DynamicIconProps): JSX.Element
 ```
 
 ### DynamicIconProps
@@ -810,6 +830,11 @@ const EmptyState: React.FC<EmptyStateProps>
 const ErrorState: React.FC<ErrorStateProps>
 ```
 
+### ExprStage
+```ts
+type ExprStage = { kind: "field"; tokenStart: number; query: string; } | { kind: "operator"; tokenStart: number; } | { kind: "value"; tokenStart: number; fieldPath: string; query: string; quoted: boolean; } | { kind: "filter"; tokenStart: number; query: string; };
+```
+
 ### FLEX_COLUMN_MIN
 ```ts
 const FLEX_COLUMN_MIN: "12rem"
@@ -822,7 +847,7 @@ interface Fact { label: string; value: ReactNode; }
 
 ### FactList
 ```ts
-function FactList({ facts }: FactListProps): React.JSX.Element
+function FactList({ facts }: FactListProps): JSX.Element
 ```
 
 ### FactListProps
@@ -952,12 +977,12 @@ interface GenerateTypesOptions { eventPayloadSchema?: JsonSchemaProperty; collec
 
 ### GithubIcon
 ```ts
-const GithubIcon: ({ className, ...props }: BrandIconProps) => React.JSX.Element
+const GithubIcon: ({ className, ...props }: BrandIconProps) => JSX.Element
 ```
 
 ### GitlabIcon
 ```ts
-const GitlabIcon: ({ className, ...props }: BrandIconProps) => React.JSX.Element
+const GitlabIcon: ({ className, ...props }: BrandIconProps) => JSX.Element
 ```
 
 ### GraduatedScale
@@ -1062,7 +1087,7 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> { inval
 
 ### InstanceScopeBanner
 ```ts
-const InstanceScopeBanner: ({ scope, subject, recommendation, }: InstanceScopeBannerProps) => React.JSX.Element | null
+const InstanceScopeBanner: ({ scope, subject, recommendation, }: InstanceScopeBannerProps) => JSX.Element | null
 ```
 
 ### InstanceScopeBannerProps
@@ -1137,7 +1162,7 @@ interface LaidOutDistributionSlice extends DistributionSlice { fraction: number;
 
 ### LinksEditor
 ```ts
-function LinksEditor<T extends HotLink>({ links, canManage, onAdd, onEdit, onRemove, busy, title, description, hideTitle, visibility, }: LinksEditorProps<T>): React.JSX.Element
+function LinksEditor<T extends HotLink>({ links, canManage, onAdd, onEdit, onRemove, busy, title, description, hideTitle, visibility, }: LinksEditorProps<T>): JSX.Element
 ```
 
 ### LinksEditorProps
@@ -1180,6 +1205,11 @@ interface LocaleTabsProps { locales: readonly LocaleTabItem[]; active: string; o
 type LucideIconName = keyof typeof icons;
 ```
 
+### MASKED_VALUE
+```ts
+const MASKED_VALUE: "••••••••"
+```
+
 ### MAX_MENTION_QUERY_LENGTH
 ```ts
 const MAX_MENTION_QUERY_LENGTH: 60
@@ -1197,7 +1227,7 @@ const MIN_SECTIONS_FOR_INDEX: 3
 
 ### Markdown
 ```ts
-function Markdown({ children, className, size, resolveMention, }: MarkdownProps): React.JSX.Element
+function Markdown({ children, className, size, resolveMention, }: MarkdownProps): JSX.Element
 ```
 
 ### MarkdownAction
@@ -1207,7 +1237,7 @@ type MarkdownAction = "bold" | "italic" | "link" | "code" | "bulletList" | "numb
 
 ### MarkdownBlock
 ```ts
-function MarkdownBlock({ children, className, size, prose, resolveMention, }: MarkdownBlockProps): React.JSX.Element
+function MarkdownBlock({ children, className, size, prose, resolveMention, }: MarkdownBlockProps): JSX.Element
 ```
 
 ### MarkdownBlockProps
@@ -1320,6 +1350,11 @@ type OptionsResolver = (formValues: Record<string, unknown>, request?: OptionsRe
 interface OptionsResult { items: ResolverOption[]; nextCursor?: string; truncated?: boolean; }
 ```
 
+### PANEL_WIDTH_STORAGE_KEY
+```ts
+const PANEL_WIDTH_STORAGE_KEY: "checkstack.step-panel.width"
+```
+
 ### PLACEHOLDER_TEXT
 ```ts
 const PLACEHOLDER_TEXT: "text"
@@ -1357,7 +1392,7 @@ const PageLayout: React.FC<PageLayoutProps>
 
 ### Pagination
 ```ts
-function Pagination({ page, totalPages, onPageChange, total, limit, pageSizes, onPageSizeChange, showPageSize, showTotal, className, }: PaginationProps): React.JSX.Element
+function Pagination({ page, totalPages, onPageChange, total, limit, pageSizes, onPageSizeChange, showPageSize, showTotal, className, }: PaginationProps): JSX.Element
 ```
 
 ### PaginationProps
@@ -1368,6 +1403,11 @@ interface PaginationProps { page: number; totalPages: number; onPageChange: (pag
 ### PaginationState
 ```ts
 interface PaginationState { page: number; limit: number; offset: number; total: number; totalPages: number; hasNext: boolean; hasPrev: boolean; setPage: (page: number) => void; setLimit: (limit: number) => void; setTotal: (total: number) => void; nextPage: () => void; prevPage: () => void; }
+```
+
+### PanelFrame
+```ts
+interface PanelFrame { itemId: string; rowId: string; }
 ```
 
 ### PerformanceProvider
@@ -1577,7 +1617,7 @@ interface ResultPick { sectionId: string; path: string; value: unknown; label?: 
 
 ### ResultValue
 ```ts
-function ResultValue({ value, label, hideLabel, mode, onPick, describePick, defaultRaw, className, }: ResultValueProps): React.JSX.Element
+function ResultValue({ value, label, hideLabel, mode, onPick, describePick, defaultRaw, className, }: ResultValueProps): JSX.Element
 ```
 
 ### ResultValueProps
@@ -1700,6 +1740,16 @@ const SHELL_TOPBAR_ATTR: "data-shell-topbar"
 const STATE_FOOTPRINT_CLASS: Record<StateFootprint, string>
 ```
 
+### STEP_SELECTED_CLASS
+```ts
+const STEP_SELECTED_CLASS: "border-primary ring-2 ring-primary/40"
+```
+
+### STEP_VARIABLE_NAMESPACE
+```ts
+const STEP_VARIABLE_NAMESPACE: "steps"
+```
+
 ### SchemaForm
 ```ts
 function SchemaForm<S extends z.ZodObject>({ form, value, onChange, onSubmit, initialValue, onDiscard, submitLabel, serverErrors, keepExistingSecretFields, saveBar, idPrefix, saving, formId, className, optionsResolvers, ...shared }: SchemaFormProps<S>): React.ReactElement
@@ -1727,12 +1777,12 @@ interface SchemaFormSectionsProps { schema: JsonSchema; value: Record<string, un
 
 ### SchemaTree
 ```ts
-function SchemaTree({ root, openDepth, }: { root: SchemaNode; openDepth: number; }): React.JSX.Element
+function SchemaTree({ root, openDepth, }: { root: SchemaNode; openDepth: number; }): JSX.Element
 ```
 
 ### SchemaViewer
 ```ts
-function SchemaViewer({ schema, label, emptyText, example, showExample, }: { schema: unknown; label: string; emptyText?: string; example?: unknown; showExample?: boolean; }): React.JSX.Element
+function SchemaViewer({ schema, label, emptyText, example, showExample, }: { schema: unknown; label: string; emptyText?: string; example?: unknown; showExample?: boolean; }): JSX.Element
 ```
 
 ### ScriptDiagnostic
@@ -2120,6 +2170,11 @@ type SplitPaneMasterWidth = keyof typeof MASTER_WIDTH_CLASS;
 interface SplitPaneProps { master: React.ReactNode; detail: React.ReactNode; masterWidth?: SplitPaneMasterWidth; className?: string; }
 ```
 
+### StableKeyState
+```ts
+interface StableKeyState { items: readonly unknown[]; keys: readonly string[]; }
+```
+
 ### StackTone
 ```ts
 type StackTone = "ok" | "warn" | "down" | "unknown";
@@ -2238,6 +2293,131 @@ function StatusUpdateTimeline<TStatus extends string, T extends StatusUpdate<TSt
 ### StatusUpdateTimelineProps
 ```ts
 interface StatusUpdateTimelineProps<TStatus extends string, T extends StatusUpdate<TStatus>> { updates: T[]; renderStatusBadge?: (status: TStatus) => React.ReactNode; renderMeta?: (item: T) => React.ReactNode; renderActions?: (item: T) => React.ReactNode; renderDot?: (item: T, index: number, statusInEffect: TStatus | undefined) => React.ReactNode; resolveMention?: MentionResolver; emptyTitle?: string; emptyDescription?: string; maxHeight?: string; showTimeline?: boolean; className?: string; }
+```
+
+### StepBadge
+```ts
+const StepBadge: React.FC<StepBadgeProps>
+```
+
+### StepBadgeDescription
+```ts
+interface StepBadgeDescription { status: StatusOrNeutral; parts: string[]; accessibleLabel: string; }
+```
+
+### StepBadgeProps
+```ts
+interface StepBadgeProps { status: StepRunStatus; durationMs?: number; variableCount?: number; onClick?: () => void; className?: string; }
+```
+
+### StepList
+```ts
+function StepList<T>({ list, renderStep, disabled, emptyState, className, }: StepListProps<T>): React.ReactElement
+```
+
+### StepListController
+```ts
+interface StepListController<T> { steps: readonly T[]; keys: readonly string[]; noun: string; append: (step: T) => string; insertAt: (args: { index: number; step: T; }) => string; duplicateAt: (index: number) => string | undefined; update: (args: { index: number; step: T; }) => void; removeAt: (index: number) => void; move: (args: { from: number; to: number; announce?: boolean; }) => void; message: string; canDuplicate: boolean; labelOf: (args: { step: T; index: number; }) => string | undefined; }
+```
+
+### StepListProps
+```ts
+interface StepListProps<T> { list: StepListController<T>; renderStep: (args: StepRenderArgs<T>) => React.ReactNode; disabled?: boolean; emptyState?: React.ReactNode; className?: string; }
+```
+
+### StepPanelItem
+```ts
+interface StepPanelItem { itemId: string; depth: number; selected: boolean; open: () => void; close: () => void; }
+```
+
+### StepPanelLayout
+```ts
+const StepPanelLayout: React.FC<{ children: React.ReactNode; storageKey?: string; }>
+```
+
+### StepPanelPortal
+```ts
+const StepPanelPortal: React.FC<{ item: StepPanelItem; title: string; description?: string; via?: string; children: React.ReactNode; }>
+```
+
+### StepPanelProvider
+```ts
+const StepPanelProvider: React.FC<{ children: React.ReactNode; }>
+```
+
+### StepRenderArgs
+```ts
+interface StepRenderArgs<T> { step: T; index: number; stepKey: string; count: number; position: number; isDragging: boolean; dragHandleProps: (React.HTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement>; }) | undefined; reorder: { onMoveUp?: () => void; onMoveDown?: () => void; label?: string; } | undefined; onChange: (next: T) => void; onDelete: () => void; onDuplicate: (() => void) | undefined; }
+```
+
+### StepRunStatus
+```ts
+type StepRunStatus = "passed" | "failed" | "skipped" | "running" | "notRun";
+```
+
+### StepTestDrawer
+```ts
+const StepTestDrawer: React.FC<StepTestDrawerProps>
+```
+
+### StepTestDrawerProps
+```ts
+interface StepTestDrawerProps { title: string; description?: string; variant?: "inline" | "drawer"; open?: boolean; onOpenChange?: (open: boolean) => void; status?: React.ReactNode; inputs?: React.ReactNode; actions?: React.ReactNode; result?: React.ReactNode; testId?: string; className?: string; }
+```
+
+### StepTypeOption
+```ts
+interface StepTypeOption extends StepTypeOptionBase { icon?: IconName; facts?: ReadonlyArray<{ label: string; value: string; }>; fields?: ReadonlyArray<{ name: string; description?: string; required?: boolean; }>; }
+```
+
+### StepTypeOptionBase
+```ts
+interface StepTypeOptionBase { id: string; label: string; description?: string; category: string; keywords?: readonly string[]; }
+```
+
+### StepTypePicker
+```ts
+function StepTypePicker<T extends StepTypeOption>({ open, onOpenChange, title, description, tabs, defaultTab, onPick, matchOption, narrow, renderBeforeList, pickLabel, }: StepTypePickerProps<T>): React.ReactElement
+```
+
+### StepTypePickerDisclosure
+```ts
+const StepTypePickerDisclosure: React.FC<{ label: string; open: boolean; onOpenChange: (open: boolean) => void; children: React.ReactNode; }>
+```
+
+### StepTypePickerProps
+```ts
+interface StepTypePickerProps<T extends StepTypeOption = StepTypeOption> { open: boolean; onOpenChange: (open: boolean) => void; title: string; description?: string; tabs: readonly StepTypePickerTab<T>[]; defaultTab?: string; onPick: (option: T) => void; matchOption?: (args: { option: T; query: string; tabId: string; }) => boolean; narrow?: (args: { option: T; tabId: string; }) => boolean; renderBeforeList?: (args: { tabId: string; }) => React.ReactNode; pickLabel?: string; }
+```
+
+### StepTypePickerTab
+```ts
+interface StepTypePickerTab<T extends StepTypeOption = StepTypeOption> { id: string; label: string; searchPlaceholder: string; emptyText: string; options: readonly T[]; }
+```
+
+### StepVariable
+```ts
+interface StepVariable { name: string; type?: string; description?: string; sensitive?: boolean; }
+```
+
+### StepVariableGroup
+```ts
+interface StepVariableGroup { stepId: string; title?: string; variables: readonly StepVariable[]; }
+```
+
+### StepVariableValues
+```ts
+type StepVariableValues = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+```
+
+### StepVariablesPanel
+```ts
+const StepVariablesPanel: React.FC<StepVariablesPanelProps>
+```
+
+### StepVariablesPanelProps
+```ts
+interface StepVariablesPanelProps { groups: readonly StepVariableGroup[]; values?: StepVariableValues; onCopyReference?: (text: string) => void; title?: string; className?: string; }
 ```
 
 ### Stepper
@@ -2655,6 +2835,16 @@ const VariablePicker: React.FC<VariablePickerProps>
 interface VariablePickerProps { scope: VariableNode[]; onSelect: (templateRef: string) => void; trigger?: React.ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void; contentClassName?: string; }
 ```
 
+### VariableRow
+```ts
+interface VariableRow { name: string; type?: string; description?: string; sensitive: boolean; reference: string; text: string; state: "masked" | "unset" | "value"; }
+```
+
+### VariableSection
+```ts
+interface VariableSection { stepId: string; title: string; rows: VariableRow[]; }
+```
+
 ### VirtualList
 ```ts
 function VirtualList<T>({ items, getKey, estimateSize, renderItem, overscan, scrollToIndex, className, focusable, label, }: VirtualListProps<T>): React.JSX.Element
@@ -2710,6 +2900,11 @@ function activeNowTickerCount(): number
 function activeSectionAt<Id extends string>({ tops, offset, atBottom, }: { tops: ReadonlyArray<{ id: Id; top: number; }>; offset: number; atBottom?: boolean; }): Id | undefined
 ```
 
+### analyzeExpression
+```ts
+function analyzeExpression(expr: string): ExprStage
+```
+
 ### anchorScrollBlock
 ```ts
 function anchorScrollBlock({ elementHeight, viewportHeight, }: { elementHeight: number; viewportHeight: number; }): "center" | "start"
@@ -2755,6 +2950,11 @@ const areVscodeServicesReady: () => boolean
 function assignSeriesStyles({ ids, }: { ids: ReadonlyArray<string>; }): Map<string, SeriesStyle>
 ```
 
+### assignStableKeys
+```ts
+function assignStableKeys({ items, previous, memory, newKey, }: { items: readonly unknown[]; previous: StableKeyState; memory: WeakMap<object, string>; newKey: () => string; }): string[]
+```
+
 ### autoHeartbeatAxis
 ```ts
 function autoHeartbeatAxis({ buckets, }: { buckets: ReadonlyArray<Pick<HeartbeatBucket, "start" | "end">>; }): HeartbeatAxisTick[]
@@ -2773,6 +2973,11 @@ const brandIcons: Record<BrandIconName, (props: BrandIconProps) => React.JSX.Ele
 ### buildTraceTree
 ```ts
 function buildTraceTree({ spans, }: { spans: ReadonlyArray<WaterfallSpan>; }): TraceTree
+```
+
+### buildVariableSections
+```ts
+function buildVariableSections({ groups, values, }: { groups: readonly StepVariableGroup[]; values?: StepVariableValues; }): VariableSection[]
 ```
 
 ### buttonVariants
@@ -2885,9 +3090,19 @@ function countPillIsProblem({ problems, variant, }: Pick<CountPillProps, "proble
 function countPillText({ problems, total, variant, }: Pick<CountPillProps, "problems" | "total" | "variant">): string
 ```
 
+### createFieldCompletionProvider
+```ts
+function createFieldCompletionProvider(args: { fields: CompletionFieldSource; }): TemplateCompletionProvider
+```
+
 ### createReferenceCompletionProvider
 ```ts
 function createReferenceCompletionProvider(properties: TemplateProperty[]): TemplateCompletionProvider
+```
+
+### createTemplateCompletionProvider
+```ts
+function createTemplateCompletionProvider(args: CreateCompletionProviderArgs): TemplateCompletionProvider
 ```
 
 ### customShellEnvVars
@@ -2930,6 +3145,11 @@ function deriveServerFieldErrors({ issues, schema, }: { issues: ServerValidation
 function describeFormPart({ schema, values, part, keepExistingSecretFields, }: { schema: JsonSchema; values: Record<string, unknown>; part: FormPart; keepExistingSecretFields?: string[]; }): { fieldCount: number; changed: string[]; hasErrors: boolean; }
 ```
 
+### describeStepBadge
+```ts
+function describeStepBadge({ status, durationMs, variableCount, }: { status: StepRunStatus; durationMs?: number; variableCount?: number; }): StepBadgeDescription
+```
+
 ### detailCardSurface
 ```ts
 const detailCardSurface: "rounded-lg border border-border bg-card"
@@ -2958,6 +3178,16 @@ function diffResultEnvelopes({ before, after, maxChanges, }: { before: ResultEnv
 ### diffValues
 ```ts
 function diffValues({ before, after, path, maxChanges, }: { before: unknown; after: unknown; path?: string; maxChanges?: number; }): { changes: Array<Omit<ValueChange, "sectionId" | "sectionLabel">>; truncated: boolean; }
+```
+
+### displayOrderOf
+```ts
+function displayOrderOf<T extends StepTypeOptionBase>(options: readonly T[]): T[]
+```
+
+### displayVariableValue
+```ts
+function displayVariableValue({ value, sensitive, }: { value: unknown; sensitive?: boolean; }): { text: string; state: "masked" | "unset" | "value"; }
 ```
 
 ### downsampleM4
@@ -3090,6 +3320,11 @@ function formatShare({ fraction }: { fraction: number; }): string
 function formatSpanDuration(ms: number): string
 ```
 
+### formatStepDuration
+```ts
+function formatStepDuration({ ms }: { ms: number; }): string
+```
+
 ### formatTestDuration
 ```ts
 function formatTestDuration({ durationMs }: { durationMs: number; }): string
@@ -3158,6 +3393,11 @@ function getShellStickyTopInset({ doc, }?: { doc?: ShellScrollDocument; }): numb
 ### getTimeZonePreference
 ```ts
 function getTimeZonePreference(): TimeZonePreference
+```
+
+### groupStepTypeOptions
+```ts
+function groupStepTypeOptions<T extends StepTypeOptionBase>(options: readonly T[]): Array<{ category: string; options: T[]; }>
 ```
 
 ### hasActiveTableFilters
@@ -3295,9 +3535,19 @@ function listSecretFieldKeys(schema: JsonSchema): string[]
 function loadAjv(): Promise<AjvInstance>
 ```
 
+### matchesStepTypeQuery
+```ts
+function matchesStepTypeQuery({ option, query, }: { option: StepTypeOptionBase; query: string; }): boolean
+```
+
 ### mayContainHtml
 ```ts
 function mayContainHtml(source: string): boolean
+```
+
+### mergeCompletionFields
+```ts
+function mergeCompletionFields(...sources: ReadonlyArray<readonly CompletionField[]>): CompletionField[]
 ```
 
 ### mergeOptionPages
@@ -3308,6 +3558,26 @@ function mergeOptionPages({ shown, next, }: { shown: readonly ResolverOption[]; 
 ### mergeSectionValue
 ```ts
 function mergeSectionValue({ previous, next, keys, }: { previous: Record<string, unknown>; next: Record<string, unknown>; keys: readonly string[]; }): Record<string, unknown>
+```
+
+### moveAnnouncement
+```ts
+function moveAnnouncement({ noun, label, from, to, count, }: { noun?: string; label?: string; from: number; to: number; count: number; }): string
+```
+
+### moveAvailability
+```ts
+function moveAvailability({ index, count, }: { index: number; count: number; }): { canMoveUp: boolean; canMoveDown: boolean; }
+```
+
+### moveHighlight
+```ts
+function moveHighlight({ ids, current, delta, }: { ids: readonly string[]; current: string | undefined; delta: number; }): string | undefined
+```
+
+### moveItem
+```ts
+function moveItem<T>({ items, from, to, }: { items: readonly T[]; from: number; to: number; }): T[]
 ```
 
 ### nearestIndexByFraction
@@ -3413,6 +3683,11 @@ function prepareConfigSubmit({ schema, value, keepExistingSecretFields, }: { sch
 ### projectSeries
 ```ts
 function projectSeries({ points, xDomain, yDomain, box, }: { points: ReadonlyArray<SeriesPoint>; xDomain: Range; yDomain: Range; box: PlotBox; }): Array<{ cx: number; cy: number; } | null>
+```
+
+### resolveCompletionFields
+```ts
+function resolveCompletionFields(source: CompletionFieldSource): readonly CompletionField[]
 ```
 
 ### resolveDensity
@@ -3590,6 +3865,11 @@ function setDocumentIcon({ doc, href, }: { doc: Document; href: string; }): stri
 function setTimeZonePreference({ preference, }: { preference: TimeZonePreference; }): void
 ```
 
+### settleHighlight
+```ts
+function settleHighlight({ ids, current, }: { ids: readonly string[]; current: string | undefined; }): string | undefined
+```
+
 ### shortenAtWord
 ```ts
 function shortenAtWord({ text, max }: { text: string; max: number; }): string
@@ -3670,6 +3950,11 @@ function statusWord({ status }: { status: StatusOrNeutral; }): string
 function stepHighlightedKey({ options, highlightedKey, delta, }: { options: readonly { key: string; }[]; highlightedKey: string | null; delta: 1 | -1; }): string | null
 ```
 
+### stepVariableCompletionFields
+```ts
+function stepVariableCompletionFields({ groups, values, namespace, }: { groups: readonly StepVariableGroup[]; values?: StepVariableValues; namespace?: string; }): CompletionField[]
+```
+
 ### stripMarkdown
 ```ts
 function stripMarkdown(markdown: string): string
@@ -3713,6 +3998,11 @@ function tabStopIndex({ selected, disabled, }: { selected: number; disabled: rea
 ### tableMinWidth
 ```ts
 function tableMinWidth({ columns, fixedLayout, includeDesktopOnly, }: { columns: readonly MinWidthColumn[]; fixedLayout: boolean; includeDesktopOnly: boolean; }): string | undefined
+```
+
+### templateRefFor
+```ts
+function templateRefFor({ namespace, stepId, name, }: { namespace?: string; stepId: string; name: string; }): string
 ```
 
 ### timeZoneLabel
@@ -3850,9 +4140,19 @@ function useKeptPrevious<T>({ data, isFetching, }: { data: T[]; isFetching: bool
 function useLocalResourceSource({ items, }: { items: readonly PickableResource[]; }): Pick<ResourcePickerProps, "search" | "resolveSelected">
 ```
 
+### useMediaQuery
+```ts
+function useMediaQuery({ query, fallback, }: { query: string; fallback?: boolean; }): boolean
+```
+
 ### useNow
 ```ts
 function useNow({ intervalMs }: { intervalMs: number; }): Date
+```
+
+### useOpenStepHere
+```ts
+function useOpenStepHere(): (frame: PanelFrame) => void
 ```
 
 ### usePagination
@@ -3888,6 +4188,26 @@ function useSeedFormOnOpen(open: boolean, onOpen: () => void): void
 ### useShellScrollContainer
 ```ts
 function useShellScrollContainer(): { isPageScroll: boolean; getElement: () => HTMLElement; }
+```
+
+### useStableKeys
+```ts
+function useStableKeys<T>({ items, prefix, }: { items: readonly T[]; prefix: string; }): { keys: string[]; claim: (args: { item: T; index: number; }) => string; }
+```
+
+### useStepList
+```ts
+function useStepList<T>({ steps, onChange, keyPrefix, noun, cloneStep, getLabel, }: { steps: readonly T[]; onChange: (next: T[]) => void; keyPrefix?: string; noun?: string; cloneStep?: (args: { step: T; index: number; }) => T; getLabel?: (args: { step: T; index: number; }) => string | undefined; }): StepListController<T>
+```
+
+### useStepPanelItem
+```ts
+function useStepPanelItem({ itemId, rowId, }: { itemId: string; rowId: string; }): StepPanelItem
+```
+
+### useStepPanelOpen
+```ts
+function useStepPanelOpen(): boolean
 ```
 
 ### useStepper
@@ -3933,6 +4253,11 @@ function validateTypeScriptSources({ sources, }: { sources: ScriptValidationInpu
 ### validateWithZod
 ```ts
 function validateWithZod({ schema, jsonSchema, value, keepExistingSecretFields, }: { schema: z.ZodType; jsonSchema: JsonSchema; value: Record<string, unknown>; keepExistingSecretFields?: readonly string[]; }): FieldProblem[]
+```
+
+### variableTemplateText
+```ts
+function variableTemplateText({ reference }: { reference: string; }): string
 ```
 
 ### verdictSentence
@@ -4009,7 +4334,7 @@ interface AcquiredTypeFile { path: string; content: string; }
 
 ### CodeEditor
 ```ts
-const CodeEditor: ({ id, value, onChange, language, minHeight, readOnly, placeholder, typeDefinitions, templateProperties, shellEnvVars, markers, acquireTypes, acquireResetKey, sdkTypes, sdkTypesResetKey, importablePackages, allowPopout, title, deferInit, }: CodeEditorProps) => React.JSX.Element
+const CodeEditor: ({ id, value, onChange, language, minHeight, readOnly, placeholder, typeDefinitions, templateProperties, shellEnvVars, markers, acquireTypes, acquireResetKey, sdkTypes, sdkTypesResetKey, importablePackages, allowPopout, title, deferInit, }: CodeEditorProps) => JSX.Element
 ```
 
 ### CodeEditorLanguage

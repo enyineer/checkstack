@@ -39,6 +39,7 @@
       "ExtensionScope": "interface",
       "ExtensionSlot": "function",
       "FetchApi": "interface",
+      "FieldIssue": "interface",
       "FieldRendererMetadata": "interface",
       "FieldRendererProps": "interface",
       "FieldRendererSlot": "const",

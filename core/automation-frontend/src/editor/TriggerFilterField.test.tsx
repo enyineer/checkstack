@@ -3,10 +3,7 @@ import { describe, expect, it, mock } from "bun:test";
 import React from "react";
 import { act, fireEvent, render } from "@testing-library/react";
 import { TriggerFilterEditor } from "./TriggerFilterField";
-import {
-  createTemplateCompletionProvider,
-  type CompletionField,
-} from "./template-completion";
+import { createTemplateCompletionProvider, type CompletionField } from "@checkstack/ui";
 
 const fields: CompletionField[] = [
   {

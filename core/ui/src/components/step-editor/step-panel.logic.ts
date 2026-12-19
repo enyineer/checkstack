@@ -1,5 +1,5 @@
 /**
- * Pure sizing and selection rules for the editor's item panel (the docked
+ * Pure sizing and selection rules for the step panel (the docked
  * side panel on desktop, the bottom sheet on small screens). Kept free of
  * React and DOM so they are unit-tested directly.
  */
@@ -15,8 +15,8 @@ export const PANEL_MAX_VIEWPORT_SHARE = 0.6;
 /** Arrow-key resize step (px); Shift multiplies it. */
 export const PANEL_KEY_STEP = 16;
 export const PANEL_KEY_STEP_LARGE = 64;
-/** localStorage key the width is remembered under. */
-export const PANEL_WIDTH_STORAGE_KEY = "checkstack.automation-editor.panel-width";
+/** localStorage key the width is remembered under unless the host names its own. */
+export const PANEL_WIDTH_STORAGE_KEY = "checkstack.step-panel.width";
 
 /** Upper bound for the given viewport width (never below the minimum). */
 export function maxPanelWidth({ viewportWidth }: { viewportWidth: number }): number {
@@ -49,13 +49,15 @@ export interface WidthStorage {
 export function loadPanelWidth({
   storage,
   viewportWidth,
+  storageKey = PANEL_WIDTH_STORAGE_KEY,
 }: {
   storage: WidthStorage | undefined;
   viewportWidth: number;
+  storageKey?: string;
 }): number {
   let stored: number | undefined;
   try {
-    const raw = storage?.getItem(PANEL_WIDTH_STORAGE_KEY);
+    const raw = storage?.getItem(storageKey);
     const parsed = raw == null ? Number.NaN : Number.parseInt(raw, 10);
     stored = Number.isFinite(parsed) ? parsed : undefined;
   } catch {
@@ -71,12 +73,14 @@ export function loadPanelWidth({
 export function savePanelWidth({
   storage,
   width,
+  storageKey = PANEL_WIDTH_STORAGE_KEY,
 }: {
   storage: WidthStorage | undefined;
   width: number;
+  storageKey?: string;
 }): void {
   try {
-    storage?.setItem(PANEL_WIDTH_STORAGE_KEY, String(Math.round(width)));
+    storage?.setItem(storageKey, String(Math.round(width)));
   } catch {
     // Not remembering the width is harmless.
   }
@@ -228,28 +232,4 @@ export function pruneMissing({
 }): PanelFrame[] {
   const firstMissing = stack.findIndex((frame) => !isMounted(frame.itemId));
   return firstMissing === -1 ? [...stack] : stack.slice(0, firstMissing);
-}
-
-/**
- * Breadcrumb hint for a nested action from its path slot, using the same words
- * as the composite editors ("When (branch 2)", "Else (optional)").
- */
-export function viaLabelFor({
-  slot,
-  whenIndex,
-}: {
-  slot: string;
-  whenIndex?: number;
-}): string | undefined {
-  switch (slot) {
-    case "choose-when": {
-      return `Branch ${(whenIndex ?? 0) + 1}`;
-    }
-    case "choose-else": {
-      return "Else";
-    }
-    default: {
-      return undefined;
-    }
-  }
 }

@@ -94,6 +94,8 @@ export * from "@checkstack/ui/code-editor";
 export * from "./components/TemplateValueInput";
 export * from "./components/VariablePicker";
 export * from "./components/ActionCard";
+export * from "./components/step-editor";
+export * from "./components/template-completion";
 export * from "./components/ScriptTestPanel";
 export * from "./components/Sheet";
 export * from "./components/Popover";

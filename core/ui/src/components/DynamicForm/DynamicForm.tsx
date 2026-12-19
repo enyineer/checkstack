@@ -121,6 +121,14 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
         shownErrors[key] = serverError;
       }
     }
+    // Keep the nested paths too (`steps.2.url`): a contributed renderer of a
+    // list field shows each message on its own item.
+    for (const [path, message] of Object.entries(fieldErrors)) {
+      const root = path.split(".")[0];
+      if (path !== root && root !== undefined && root in schema.properties) {
+        shownErrors[path] = message;
+      }
+    }
   }
 
   return (

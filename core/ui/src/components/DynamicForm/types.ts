@@ -395,6 +395,12 @@ export interface FormFieldProps {
    */
   invalid?: boolean;
   /**
+   * The form's flat error map (`steps.2.url` -> message). A contributed
+   * renderer receives the entries under this field as `issues` with paths
+   * relative to the field.
+   */
+  fieldErrors?: Readonly<Record<string, string>>;
+  /**
    * DOM id of the inline error node (rendered by the parent form), wired to the
    * field control's `aria-describedby` so assistive tech links field -> error.
    */

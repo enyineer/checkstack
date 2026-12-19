@@ -1,7 +1,6 @@
+import type { CompletionField, CompletionFilter, ShellEnvVar } from "@checkstack/ui";
 import type { VariableEntry, VariableScope } from "@checkstack/automation-common";
 import { toShellEnvKey } from "@checkstack/automation-common";
-import type { ShellEnvVar } from "@checkstack/ui";
-import type { CompletionField, CompletionFilter } from "./template-completion";
 
 /**
  * Built-in template filters shipped by the engine. Mirrors the registry

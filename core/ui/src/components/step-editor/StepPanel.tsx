@@ -1,7 +1,10 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ChevronRight, X } from "lucide-react";
-import { Button, cn, usePerformance } from "@checkstack/ui";
+import { Button } from "../Button";
+import { cn } from "../../utils";
+import { usePerformance } from "../PerformanceProvider";
+import { useMediaQuery } from "./useMediaQuery";
 import {
   PANEL_DEFAULT_WIDTH,
   PANEL_MIN_WIDTH,
@@ -18,13 +21,13 @@ import {
   pruneMissing,
   savePanelWidth,
   type PanelFrame,
-} from "./item-panel.logic";
+} from "./step-panel.logic";
 
 /**
- * The editor's item panel: selecting a trigger, condition or action row opens
- * its editor in a panel docked to the right of the automation (desktop, `lg`
- * and up) or in a bottom sheet (small screens). The automation stays visible
- * and scrollable; the open row is highlighted.
+ * The step panel: selecting a row of a step editor (an automation action, a
+ * health-check step, ...) opens its editor in a panel docked to the right of
+ * the list (desktop, `lg` and up) or in a bottom sheet (small screens). The
+ * list stays visible and scrollable; the open row is highlighted.
  *
  * How the content gets there: each row keeps rendering its own editor body
  * (with its own value, onChange and scope), but PORTALS it into the panel's
@@ -46,7 +49,7 @@ interface Crumb {
   via?: string;
 }
 
-interface ItemPanelContextValue {
+interface StepPanelContextValue {
   stack: readonly PanelFrame[];
   open: (args: { depth: number; frame: PanelFrame }) => void;
   close: (args: { depth: number }) => void;
@@ -57,10 +60,10 @@ interface ItemPanelContextValue {
   registerItem: (itemId: string) => () => void;
 }
 
-const ItemPanelContext = React.createContext<ItemPanelContextValue | null>(null);
+const StepPanelContext = React.createContext<StepPanelContextValue | null>(null);
 
 /** Depth of the rows rendered here: 0 in the automation, N inside frame N-1. */
-const ItemPanelDepthContext = React.createContext(0);
+const StepPanelDepthContext = React.createContext(0);
 
 /** Focus the header button of the row a frame was opened from. */
 function focusRow(rowId: string): void {
@@ -71,12 +74,14 @@ function focusRow(rowId: string): void {
       : rowId.replaceAll('"', String.raw`\"`);
   const row = document.querySelector(`[data-action-id="${escaped}"]`);
   const button = [...(row?.querySelectorAll("button") ?? [])].find(
-    (candidate) => candidate.getAttribute("aria-label") !== "Drag to reorder",
+    (candidate) =>
+      !("stepDragHandle" in candidate.dataset) &&
+      !("stepMove" in candidate.dataset),
   );
   button?.focus();
 }
 
-export const ItemPanelProvider: React.FC<{ children: React.ReactNode }> = ({
+export const StepPanelProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [stack, setStack] = React.useState<PanelFrame[]>([]);
@@ -152,7 +157,7 @@ export const ItemPanelProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, []);
 
-  const value = React.useMemo<ItemPanelContextValue>(
+  const value = React.useMemo<StepPanelContextValue>(
     () => ({
       stack,
       open,
@@ -166,18 +171,18 @@ export const ItemPanelProvider: React.FC<{ children: React.ReactNode }> = ({
     [stack, open, close, frames, setFrameNode, crumbs, setCrumb, registerItem],
   );
 
-  return <ItemPanelContext.Provider value={value}>{children}</ItemPanelContext.Provider>;
+  return <StepPanelContext.Provider value={value}>{children}</StepPanelContext.Provider>;
 };
 
-function useItemPanelContext(): ItemPanelContextValue {
-  const context = React.useContext(ItemPanelContext);
+function useStepPanelContext(): StepPanelContextValue {
+  const context = React.useContext(StepPanelContext);
   if (!context) {
-    throw new Error("Item panel hooks must be used inside <ItemPanelProvider>");
+    throw new Error("Step panel hooks must be used inside <StepPanelProvider>");
   }
   return context;
 }
 
-export interface ItemPanelItem {
+export interface StepPanelItem {
   itemId: string;
   depth: number;
   /** This row's editor is open (at any level, including behind a child). */
@@ -193,28 +198,28 @@ export interface ItemPanelItem {
  * a row, so its editor opens like Home Assistant does). The row may mount a
  * moment later; its body appears as soon as it does.
  */
-export function useOpenItemHere(): (frame: PanelFrame) => void {
-  const { open } = useItemPanelContext();
-  const depth = React.useContext(ItemPanelDepthContext);
+export function useOpenStepHere(): (frame: PanelFrame) => void {
+  const { open } = useStepPanelContext();
+  const depth = React.useContext(StepPanelDepthContext);
   return React.useCallback((frame) => open({ depth, frame }), [open, depth]);
 }
 
 /** Class added to a row whose editor is open. */
-export const SELECTED_ROW_CLASS = "border-primary ring-2 ring-primary/40";
+export const STEP_SELECTED_CLASS = "border-primary ring-2 ring-primary/40";
 
 /**
  * Wire a row to the panel. `itemId` must be unique in the editor; `rowId` is
  * the row's `ActionCard` id (`data-action-id`), used to return focus.
  */
-export function useItemPanelItem({
+export function useStepPanelItem({
   itemId,
   rowId,
 }: {
   itemId: string;
   rowId: string;
-}): ItemPanelItem {
-  const context = useItemPanelContext();
-  const depth = React.useContext(ItemPanelDepthContext);
+}): StepPanelItem {
+  const context = useStepPanelContext();
+  const depth = React.useContext(StepPanelDepthContext);
   const { registerItem, open, close } = context;
 
   React.useEffect(() => registerItem(itemId), [registerItem, itemId]);
@@ -238,14 +243,14 @@ export function useItemPanelItem({
  * Renders a row's editor body into the panel while the row is selected.
  * Clicks inside are stopped so they never reach a row behind them.
  */
-export const ItemPanelPortal: React.FC<{
-  item: ItemPanelItem;
+export const StepPanelPortal: React.FC<{
+  item: StepPanelItem;
   title: string;
   description?: string;
   via?: string;
   children: React.ReactNode;
 }> = ({ item, title, description, via, children }) => {
-  const context = useItemPanelContext();
+  const context = useStepPanelContext();
   const { setCrumb } = context;
   const { selected, depth, itemId } = item;
 
@@ -258,7 +263,7 @@ export const ItemPanelPortal: React.FC<{
   const node = selected ? context.frameNode(depth) : undefined;
   if (!node) return null;
   return createPortal(
-    <ItemPanelDepthContext.Provider value={depth + 1}>
+    <StepPanelDepthContext.Provider value={depth + 1}>
       {/* clickable-ok: stop-propagation wrapper (keeps panel clicks from reaching the canvas); it adds no action of its own */}
       <div
         className="space-y-4"
@@ -266,7 +271,7 @@ export const ItemPanelPortal: React.FC<{
       >
         {children}
       </div>
-    </ItemPanelDepthContext.Provider>,
+    </StepPanelDepthContext.Provider>,
     node,
   );
 }
@@ -275,20 +280,7 @@ export const ItemPanelPortal: React.FC<{
 const DOCKED_QUERY = "(min-width: 1024px)";
 
 function useIsDocked(): boolean {
-  const [docked, setDocked] = React.useState(() =>
-    typeof globalThis.matchMedia === "function"
-      ? globalThis.matchMedia(DOCKED_QUERY).matches
-      : true,
-  );
-  React.useEffect(() => {
-    if (typeof globalThis.matchMedia !== "function") return;
-    const query = globalThis.matchMedia(DOCKED_QUERY);
-    setDocked(query.matches);
-    const onChange = (event: MediaQueryListEvent) => setDocked(event.matches);
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-  }, []);
-  return docked;
+  return useMediaQuery({ query: DOCKED_QUERY });
 }
 
 function viewportWidth(): number {
@@ -305,18 +297,20 @@ function widthStorage(): Storage | undefined {
 }
 
 /** Whether any editor is open, for layouts that make room for the panel. */
-export function useItemPanelOpen(): boolean {
-  return useItemPanelContext().stack.length > 0;
+export function useStepPanelOpen(): boolean {
+  return useStepPanelContext().stack.length > 0;
 }
 
 /**
  * Lays out the automation with the panel beside it (docked) or above the
  * page bottom (sheet). Put the whole editor area inside.
  */
-export const ItemPanelLayout: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
-  const isOpen = useItemPanelOpen();
+export const StepPanelLayout: React.FC<{
+  children: React.ReactNode;
+  /** localStorage key the docked width is remembered under. */
+  storageKey?: string;
+}> = ({ children, storageKey }) => {
+  const isOpen = useStepPanelOpen();
   const docked = useIsDocked();
   const [snap, setSnap] = React.useState<number>(SHEET_DEFAULT_SNAP);
   // Height share while the sheet handle is being dragged (snaps on release).
@@ -331,7 +325,8 @@ export const ItemPanelLayout: React.FC<{ children: React.ReactNode }> = ({
         )}
       </div>
       {isOpen && (
-        <ItemPanelHost
+        <StepPanelHost
+          storageKey={storageKey}
           docked={docked}
           snap={snap}
           onSnapChange={(next) => {
@@ -346,26 +341,27 @@ export const ItemPanelLayout: React.FC<{ children: React.ReactNode }> = ({
   );
 };
 
-const ItemPanelHost: React.FC<{
+const StepPanelHost: React.FC<{
+  storageKey?: string;
   docked: boolean;
   snap: number;
   onSnapChange: (snap: number) => void;
   liveShare?: number;
   onLiveShare: (share?: number) => void;
-}> = ({ docked, snap, onSnapChange, liveShare, onLiveShare }) => {
-  const context = useItemPanelContext();
+}> = ({ storageKey, docked, snap, onSnapChange, liveShare, onLiveShare }) => {
+  const context = useStepPanelContext();
   const { stack, crumbs, close, setFrameNode } = context;
   const { isLowPower } = usePerformance();
   const top = stack.length - 1;
   const hostRef = React.useRef<HTMLElement>(null);
 
   const [width, setWidth] = React.useState(() =>
-    loadPanelWidth({ storage: widthStorage(), viewportWidth: viewportWidth() }),
+    loadPanelWidth({ storage: widthStorage(), viewportWidth: viewportWidth(), storageKey }),
   );
   const commitWidth = React.useCallback((next: number) => {
     setWidth(next);
-    savePanelWidth({ storage: widthStorage(), width: next });
-  }, []);
+    savePanelWidth({ storage: widthStorage(), width: next, storageKey });
+  }, [storageKey]);
 
   // Escape closes the level on top (focus returns to its row). Left alone
   // while a combobox list is open or inside a code editor, which use Escape.
@@ -416,9 +412,9 @@ const ItemPanelHost: React.FC<{
     <aside
       ref={hostRef}
       tabIndex={-1}
-      data-nav-ok="editor item panel, not navigation"
-      aria-label={current ? `Edit ${current.title}` : "Edit item"}
-      data-testid="item-panel"
+      data-nav-ok="step panel, not navigation"
+      aria-label={current ? `Edit ${current.title}` : "Edit step"}
+      data-testid="step-panel"
       data-presentation={docked ? "docked" : "sheet"}
       className={cn(
         "flex flex-col border border-border bg-card text-foreground shadow-float outline-none",

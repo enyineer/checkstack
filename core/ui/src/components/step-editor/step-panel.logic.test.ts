@@ -18,9 +18,8 @@ import {
   openAtDepth,
   pruneMissing,
   savePanelWidth,
-  viaLabelFor,
   type WidthStorage,
-} from "./item-panel.logic";
+} from "./step-panel.logic";
 
 function memoryStorage(initial: Record<string, string> = {}): WidthStorage & {
   data: Record<string, string>;
@@ -172,9 +171,13 @@ describe("panel selection stack", () => {
     expect(pruneMissing({ stack: [a], isMounted: () => true })).toEqual([a]);
   });
 
-  it("labels nested steps by their branch", () => {
-    expect(viaLabelFor({ slot: "choose-when", whenIndex: 1 })).toBe("Branch 2");
-    expect(viaLabelFor({ slot: "choose-else" })).toBe("Else");
-    expect(viaLabelFor({ slot: "sequence" })).toBeUndefined();
+  it("remembers the width under a host-chosen storage key", () => {
+    const storage = memoryStorage({ "my.key": "540" });
+    expect(
+      loadPanelWidth({ storage, viewportWidth: 1600, storageKey: "my.key" }),
+    ).toBe(540);
+    expect(loadPanelWidth({ storage, viewportWidth: 1600 })).toBe(PANEL_DEFAULT_WIDTH);
+    savePanelWidth({ storage, width: 480, storageKey: "my.key" });
+    expect(storage.data["my.key"]).toBe("480");
   });
 });

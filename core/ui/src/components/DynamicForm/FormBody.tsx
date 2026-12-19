@@ -104,6 +104,7 @@ export const FormBody: React.FC<FormBodyProps> = ({
       label: fieldLabel({ key, propSchema }),
       invalid: Boolean(fieldError),
       errorId,
+      fieldErrors: errors,
       propSchema,
       value: value[key],
       isRequired,

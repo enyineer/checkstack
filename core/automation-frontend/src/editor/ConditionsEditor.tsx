@@ -11,18 +11,16 @@ import {
   CardTitle,
   type TemplateCompletionProvider,
   type VariableNode,
+  StepPanelPortal,
+  STEP_SELECTED_CLASS,
+  useStepPanelItem,
+  useOpenStepHere,
+  useStableKeys,
 } from "@checkstack/ui";
 import type { ConditionInput } from "@checkstack/automation-common";
 import { AddItemButton } from "./AddItemDialog";
 import { ConditionEditor } from "./ConditionEditor";
 import { defaultForKind } from "./condition-kind";
-import {
-  ItemPanelPortal,
-  SELECTED_ROW_CLASS,
-  useItemPanelItem,
-  useOpenItemHere,
-} from "./ItemPanel";
-import { useStableKeys } from "./useStableKeys";
 import { useConditionIssues } from "./editor-validation";
 import { conditionKey } from "./validation-visibility";
 import { useCardErrorVisibility } from "./validation-visibility-context";
@@ -52,7 +50,7 @@ export const ConditionsEditor: React.FC<{
   completionProvider: TemplateCompletionProvider;
   disabled?: boolean;
 }> = ({ value, onChange, variableNodes, completionProvider, disabled }) => {
-  const openItemHere = useOpenItemHere();
+  const openItemHere = useOpenStepHere();
   // Client-side keys that follow each condition (not its index), so the open
   // editor stays on its condition when another one is removed or on undo.
   const { keys, claim } = useStableKeys({ items: value, prefix: "cnd" });
@@ -142,7 +140,7 @@ const ConditionCard: React.FC<{
   disabled,
 }) => {
   const issues = useConditionIssues(index);
-  const panel = useItemPanelItem({
+  const panel = useStepPanelItem({
     itemId: `condition:${stableKey}`,
     rowId: `condition-${stableKey}`,
   });
@@ -203,9 +201,9 @@ const ConditionCard: React.FC<{
         onOpenSheet={panel.open}
         actions={menuItems}
         errors={showErrors ? issues : undefined}
-        className={panel.selected ? SELECTED_ROW_CLASS : undefined}
+        className={panel.selected ? STEP_SELECTED_CLASS : undefined}
       />
-      <ItemPanelPortal item={panel} title={title} description="Pre-run condition">
+      <StepPanelPortal item={panel} title={title} description="Pre-run condition">
         <ConditionEditor
           value={value}
           onChange={onChange}
@@ -218,7 +216,7 @@ const ConditionCard: React.FC<{
           // clauses keep their inline selector (this prop isn't threaded down).
           hideKindSelector
         />
-      </ItemPanelPortal>
+      </StepPanelPortal>
     </>
   );
 };

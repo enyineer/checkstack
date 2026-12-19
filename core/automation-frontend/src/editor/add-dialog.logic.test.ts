@@ -4,17 +4,14 @@ import type {
   OutcomeInfo,
   TriggerInfo,
 } from "@checkstack/automation-common";
+import { displayOrderOf, groupStepTypeOptions } from "@checkstack/ui";
 import { ACTION_KIND_META, type ActionKind } from "./action-helpers";
 import {
   ADD_TABS,
   BUILDING_BLOCK_GROUPS,
   defaultTabFor,
-  displayOrder,
-  groupAddItems,
-  moveHighlight,
   outcomeTargetFilter,
   schemaFields,
-  settleHighlight,
   tabsForAddPoint,
   visibleAddItems,
   type AddPoint,
@@ -172,10 +169,10 @@ describe("outcomes tab", () => {
   });
 
   it("lists outcome triggers grouped by domain with their trigger labels", () => {
-    const items = displayOrder(
+    const items = displayOrderOf(
       visibleAddItems({ tab: "outcomes", context: outcomeContext("triggers"), query: "" }),
     );
-    expect(groupAddItems(items).map((group) => group.category)).toEqual([
+    expect(groupStepTypeOptions(items).map((group) => group.category)).toEqual([
       "Health",
       "Incidents",
       "Maintenance",
@@ -350,10 +347,10 @@ describe("triggers listed with the outcomes (problem triggers)", () => {
   });
 
   it("lists them in Outcomes under their category, as plain triggers", () => {
-    const items = displayOrder(
+    const items = displayOrderOf(
       visibleAddItems({ tab: "outcomes", context: withProblems("triggers"), query: "" }),
     );
-    expect(groupAddItems(items).map((group) => group.category)).toEqual([
+    expect(groupStepTypeOptions(items).map((group) => group.category)).toEqual([
       "Health",
       "Incidents",
       "Maintenance",
@@ -474,15 +471,15 @@ describe("items", () => {
 
   it("groups by category in display order", () => {
     const items = visibleAddItems({ tab: "building-blocks", context, query: "" });
-    const groups = groupAddItems(items);
+    const groups = groupStepTypeOptions(items);
     expect(groups.map((group) => group.category)).toEqual([
       "Flow",
       "Timing",
       "Control",
       "Data",
     ]);
-    expect(displayOrder(items).map((item) => item.id)).toEqual(
-      groups.flatMap((group) => group.items.map((item) => item.id)),
+    expect(displayOrderOf(items).map((item) => item.id)).toEqual(
+      groups.flatMap((group) => group.options.map((item) => item.id)),
     );
   });
 
@@ -491,27 +488,5 @@ describe("items", () => {
     expect(schemaFields({ properties: { a: {} } })).toEqual([
       { name: "a", description: undefined, required: false },
     ]);
-  });
-});
-
-describe("keyboard highlight", () => {
-  const ids = ["a", "b", "c"];
-
-  it("moves and wraps", () => {
-    expect(moveHighlight({ ids, current: "a", delta: 1 })).toBe("b");
-    expect(moveHighlight({ ids, current: "c", delta: 1 })).toBe("a");
-    expect(moveHighlight({ ids, current: "a", delta: -1 })).toBe("c");
-  });
-
-  it("starts at an end when nothing is highlighted", () => {
-    expect(moveHighlight({ ids, current: undefined, delta: 1 })).toBe("a");
-    expect(moveHighlight({ ids, current: "gone", delta: -1 })).toBe("c");
-    expect(moveHighlight({ ids: [], current: undefined, delta: 1 })).toBeUndefined();
-  });
-
-  it("settles on a visible item after the list changes", () => {
-    expect(settleHighlight({ ids, current: "b" })).toBe("b");
-    expect(settleHighlight({ ids, current: "gone" })).toBe("a");
-    expect(settleHighlight({ ids: [], current: "a" })).toBeUndefined();
   });
 });

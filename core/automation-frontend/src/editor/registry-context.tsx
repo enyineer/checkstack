@@ -22,12 +22,12 @@ import type {
   TemplateProperty,
   VariableNode,
 } from "@checkstack/ui";
+import { createTemplateCompletionProvider } from "@checkstack/ui";
 import {
   TEMPLATE_FILTERS,
   fieldsToShellEnvVars,
   flattenScopeToFields,
 } from "./template-helpers";
-import { createTemplateCompletionProvider } from "./template-completion";
 import {
   attachExamples,
   exampleShortLabel,

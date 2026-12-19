@@ -14,6 +14,8 @@ import {
   SelectValue,
   TemplateValueInput,
   type TemplateCompletionProvider,
+  createFieldCompletionProvider,
+  type CompletionField,
 } from "@checkstack/ui";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import { useAutomationRegistry, useVariableScope } from "./registry-context";
@@ -24,10 +26,6 @@ import {
   flattenSampleValues,
   sampleEventPayload,
 } from "./filter-preview.logic";
-import {
-  createFieldCompletionProvider,
-  type CompletionField,
-} from "./template-completion";
 import {
   EMPTY_FILTER_MODEL,
   OPERATOR_META,

@@ -46,6 +46,7 @@ import {
 import { DynamicOptionsField } from "./DynamicOptionsField";
 import { PickOrTemplateField } from "./PickOrTemplateField";
 import { JsonField } from "./JsonField";
+import { StructuredField } from "./StructuredField";
 import { MultiTypeEditorField } from "./MultiTypeEditorField";
 import { SecretEnvEditor } from "./SecretEnvEditor";
 import { KeyValueEditor } from "./KeyValueEditor";
@@ -55,6 +56,7 @@ import {
   useFieldRenderer,
 } from "./ContributedField";
 import { useFormHost } from "./FormHost";
+import { issuesForField } from "./formLayout.logic";
 import {
   enumOptionLabel,
   fieldPlaceholder,
@@ -98,6 +100,7 @@ export const FormField: React.FC<FormFieldProps> = ({
   clearableSecret,
   invalid,
   errorId,
+  fieldErrors,
   onBlur,
   onChange,
 }) => {
@@ -146,6 +149,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             onChange={(next) => onChange(next)}
             required={isRequired ?? false}
             invalid={invalid ?? false}
+            issues={issuesForField({ key: fieldKey ?? "", errors: fieldErrors })}
             errorId={errorId}
             schema={propSchema as Record<string, unknown>}
             options={propSchema["x-field-options"] ?? {}}
@@ -190,11 +194,14 @@ export const FormField: React.FC<FormFieldProps> = ({
           )}
         </div>
         {propSchema["x-resource"] === undefined && propSchema.type !== "string" ? (
-          <JsonField
+          <StructuredField
             id={id}
-            value={value as Record<string, unknown>}
+            value={value}
             propSchema={propSchema}
             onChange={(val) => onChange(val)}
+            invalid={invalid}
+            errorId={errorId}
+            issues={issuesForField({ key: fieldKey ?? "", errors: fieldErrors })}
           />
         ) : (
           <Input
@@ -224,7 +231,7 @@ export const FormField: React.FC<FormFieldProps> = ({
         <FieldFallbackNotice>
           {propSchema["x-resource"]
             ? "The picker is not available here; enter the id."
-            : "This field's editor is not available here; enter the value directly."}
+            : "This field's editor is not available here; edit the value as text."}
         </FieldFallbackNotice>
       </div>
     );

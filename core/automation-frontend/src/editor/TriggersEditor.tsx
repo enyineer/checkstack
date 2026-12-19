@@ -23,6 +23,11 @@ import {
   type TemplateCompletionProvider,
   type VariableNode,
   IdText,
+  StepPanelPortal,
+  STEP_SELECTED_CLASS,
+  useStepPanelItem,
+  useOpenStepHere,
+  useStableKeys,
 } from "@checkstack/ui";
 import {
   AUTOMATION_DURATION_FIELDS,
@@ -33,13 +38,6 @@ import { DwellInput } from "./DwellInput";
 import { WINDOW_REFIRE_LABELS, optionsOf } from "./select-options";
 import { useAutomationRegistry, useVariableScope } from "./registry-context";
 import { AddItemButton } from "./AddItemDialog";
-import {
-  ItemPanelPortal,
-  SELECTED_ROW_CLASS,
-  useItemPanelItem,
-  useOpenItemHere,
-} from "./ItemPanel";
-import { useStableKeys } from "./useStableKeys";
 import { useTriggerIssues } from "./editor-validation";
 import { triggerKey } from "./validation-visibility";
 import { useCardErrorVisibility } from "./validation-visibility-context";
@@ -85,7 +83,7 @@ export const TriggersEditor: React.FC<TriggersEditorProps> = ({
   onChange,
   disabled,
 }) => {
-  const openItemHere = useOpenItemHere();
+  const openItemHere = useOpenStepHere();
   // Client-side keys that follow each trigger (not its index), so the open
   // editor stays on its trigger when another one is removed or on undo.
   const { keys, claim } = useStableKeys({ items: value, prefix: "trg" });
@@ -190,7 +188,7 @@ const TriggerCard: React.FC<{
     selected?.connectionProviderId,
   );
   const issues = useTriggerIssues(index);
-  const panel = useItemPanelItem({
+  const panel = useStepPanelItem({
     itemId: `trigger:${stableKey}`,
     rowId: `trigger-${stableKey}`,
   });
@@ -350,9 +348,9 @@ const TriggerCard: React.FC<{
         onOpenSheet={panel.open}
         actions={menuItems}
         errors={showErrors ? issues : undefined}
-        className={panel.selected ? SELECTED_ROW_CLASS : undefined}
+        className={panel.selected ? STEP_SELECTED_CLASS : undefined}
       />
-      <ItemPanelPortal
+      <StepPanelPortal
         item={panel}
         title={title}
         description={outcome ? "Outcome trigger" : "Trigger"}
@@ -396,7 +394,7 @@ const TriggerCard: React.FC<{
             </div>
           </>
         )}
-      </ItemPanelPortal>
+      </StepPanelPortal>
     </>
   );
 };

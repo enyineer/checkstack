@@ -12,8 +12,8 @@
  * target") is an {@link AddItemFilter} passed to {@link visibleAddItems}; no
  * tab or component needs restructuring for either.
  *
- * Kept free of React and `@checkstack/ui` runtime imports (the UI barrel pulls
- * Monaco, which bun's test runner cannot load).
+ * Grouping, the listbox highlight and the dialog itself are generic and live
+ * in `@checkstack/ui` (`StepTypePicker`).
  */
 import type {
   ActionInfo,
@@ -23,7 +23,7 @@ import type {
   OutcomeInfo,
   TriggerOutcomeInfo,
 } from "@checkstack/automation-common";
-import type { LucideIconName } from "@checkstack/ui";
+import { matchesStepTypeQuery, type LucideIconName } from "@checkstack/ui";
 import { ACTION_KIND_META, type ActionKind } from "./action-helpers";
 import {
   CONDITION_KIND_GROUPS,
@@ -478,11 +478,7 @@ function outcomeItem({
 }
 
 export function matchesQuery({ item, query }: { item: AddItem; query: string }): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  return [item.label, item.description ?? "", item.category, ...item.keywords].some(
-    (text) => text.toLowerCase().includes(q),
-  );
+  return matchesStepTypeQuery({ option: item, query });
 }
 
 /** Items of a tab that pass the search and every filter, in display order. */
@@ -500,58 +496,4 @@ export function visibleAddItems({
   return ADD_ITEM_SOURCES[tab](context).filter(
     (item) => matchesQuery({ item, query }) && filters.every((keep) => keep(item)),
   );
-}
-
-/** Group a (display-ordered) list under its categories, keeping order. */
-export function groupAddItems(
-  items: readonly AddItem[],
-): Array<{ category: string; items: AddItem[] }> {
-  const groups: Array<{ category: string; items: AddItem[] }> = [];
-  for (const item of items) {
-    const last = groups.at(-1);
-    if (last && last.category === item.category) last.items.push(item);
-    else {
-      const existing = groups.find((group) => group.category === item.category);
-      if (existing) existing.items.push(item);
-      else groups.push({ category: item.category, items: [item] });
-    }
-  }
-  return groups;
-}
-
-/** Flatten groups back to the order the list shows (arrow-key order). */
-export function displayOrder(items: readonly AddItem[]): AddItem[] {
-  return groupAddItems(items).flatMap((group) => group.items);
-}
-
-/**
- * Move the highlight by `delta` through `ids` (wrapping). An unknown or empty
- * current id starts from the first (down) or last (up) entry.
- */
-export function moveHighlight({
-  ids,
-  current,
-  delta,
-}: {
-  ids: readonly string[];
-  current: string | undefined;
-  delta: number;
-}): string | undefined {
-  if (ids.length === 0) return undefined;
-  const index = current === undefined ? -1 : ids.indexOf(current);
-  if (index === -1) return delta >= 0 ? ids[0] : ids.at(-1);
-  const next = (((index + delta) % ids.length) + ids.length) % ids.length;
-  return ids[next];
-}
-
-/** Keep the highlight on a visible item; fall back to the first. */
-export function settleHighlight({
-  ids,
-  current,
-}: {
-  ids: readonly string[];
-  current: string | undefined;
-}): string | undefined {
-  if (current !== undefined && ids.includes(current)) return current;
-  return ids[0];
 }

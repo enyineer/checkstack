@@ -1,14 +1,14 @@
-import "@checkstack/test-utils-frontend/setup";
+import "@checkstack/test-dom-setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import React from "react";
 import { act, cleanup, render } from "@testing-library/react";
-import { ActionCard } from "@checkstack/ui";
+import { ActionCard } from "../ActionCard";
 import {
-  ItemPanelLayout,
-  ItemPanelPortal,
-  ItemPanelProvider,
-  useItemPanelItem,
-} from "./ItemPanel";
+  StepPanelLayout,
+  StepPanelPortal,
+  StepPanelProvider,
+  useStepPanelItem,
+} from "./StepPanel";
 import { useStableKeys } from "./useStableKeys";
 
 interface Item {
@@ -16,13 +16,13 @@ interface Item {
 }
 
 const Row: React.FC<{ stableKey: string; item: Item }> = ({ stableKey, item }) => {
-  const panel = useItemPanelItem({ itemId: `row:${stableKey}`, rowId: stableKey });
+  const panel = useStepPanelItem({ itemId: `row:${stableKey}`, rowId: stableKey });
   return (
     <>
       <ActionCard id={stableKey} title={item.name} onOpenSheet={panel.open} />
-      <ItemPanelPortal item={panel} title={item.name}>
+      <StepPanelPortal item={panel} title={item.name}>
         <p>{`editing ${item.name}`}</p>
-      </ItemPanelPortal>
+      </StepPanelPortal>
     </>
   );
 };
@@ -37,8 +37,8 @@ const List: React.FC<{ initial: Item[] }> = ({ initial }) => {
     setItems(next);
   };
   return (
-    <ItemPanelProvider>
-      <ItemPanelLayout>
+    <StepPanelProvider>
+      <StepPanelLayout>
         {items.map((item, index) => (
           <Row key={keys[index]} stableKey={keys[index]!} item={item} />
         ))}
@@ -62,8 +62,8 @@ const List: React.FC<{ initial: Item[] }> = ({ initial }) => {
         >
           undo
         </button>
-      </ItemPanelLayout>
-    </ItemPanelProvider>
+      </StepPanelLayout>
+    </StepPanelProvider>
   );
 };
 
@@ -121,6 +121,6 @@ describe("open editor follows its item, not its index", () => {
     expect(openBody()).toBe("editing new");
     await press(getByText, "undo");
     expect(openBody()).toBeNull();
-    expect(document.querySelector('[data-testid="item-panel"]')).toBeNull();
+    expect(document.querySelector('[data-testid="step-panel"]')).toBeNull();
   });
 });

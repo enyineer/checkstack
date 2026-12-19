@@ -64,6 +64,8 @@ import {
   cn,
   isDeepEqual,
   toastError,
+  StepPanelLayout,
+  StepPanelProvider,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import {
@@ -101,7 +103,6 @@ import {
 } from "../editor/validation-visibility-context";
 import { focusBlocker } from "../editor/focus-blocker";
 import { useDraftHistory, type DraftHistory } from "../editor/useDraftHistory";
-import { ItemPanelLayout, ItemPanelProvider } from "../editor/ItemPanel";
 import {
   CONCURRENCY_MODE_LABELS,
   CONCURRENCY_SCOPE_LABELS,
@@ -834,8 +835,8 @@ const AutomationEditContent: React.FC = () => {
       ) : !isNew && loadQuery.isLoading ? (
         <LoadingSpinner />
       ) : (
-        <ItemPanelProvider>
-        <ItemPanelLayout>
+        <StepPanelProvider>
+        <StepPanelLayout>
         <div className="space-y-4">
           {isLocked && provenance && (
             <GitOpsLockBanner provenance={provenance} />
@@ -1120,8 +1121,8 @@ const AutomationEditContent: React.FC = () => {
             </Card>
           </div>
         </div>
-        </ItemPanelLayout>
-        </ItemPanelProvider>
+        </StepPanelLayout>
+        </StepPanelProvider>
       )}
       {automationId && !isNew && (
         <EventCheckDialog

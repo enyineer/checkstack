@@ -23,7 +23,7 @@ import type {
   TemplateCompletionItem,
   TemplateCompletionProvider,
   TemplateCompletionResult,
-} from "@checkstack/ui";
+} from "../TemplateValueInput";
 
 export interface CompletionField {
   /**
@@ -434,8 +434,25 @@ function stripQuotes(value: string): string {
 
 // ─── Provider factory ──────────────────────────────────────────────────────
 
+/**
+ * Where a provider gets its fields. A plain array is fixed; a function is
+ * called on every completion request, so a host can offer values that change
+ * while the user edits (e.g. the variables earlier steps extracted, or the
+ * ones of the last test run) without rebuilding the provider.
+ */
+export type CompletionFieldSource =
+  | readonly CompletionField[]
+  | (() => readonly CompletionField[]);
+
+/** Resolve a {@link CompletionFieldSource} to its current fields. */
+export function resolveCompletionFields(
+  source: CompletionFieldSource,
+): readonly CompletionField[] {
+  return typeof source === "function" ? source() : source;
+}
+
 export interface CreateCompletionProviderArgs {
-  fields: CompletionField[];
+  fields: CompletionFieldSource;
   filters: CompletionFilter[];
   /**
    * `template` — the value is text with `{{ … }}` blocks; completion
@@ -477,11 +494,12 @@ function locateExpression(
 export function createTemplateCompletionProvider(
   args: CreateCompletionProviderArgs,
 ): TemplateCompletionProvider {
-  const { fields, filters, mode } = args;
+  const { filters, mode } = args;
 
   return ({ value, cursor }): TemplateCompletionResult | null => {
     const window = locateExpression(value, cursor, mode);
     if (!window) return null;
+    const fields = resolveCompletionFields(args.fields);
 
     const expr = value.slice(window.exprStart, cursor);
     const stage = analyzeExpression(expr);
@@ -514,7 +532,7 @@ export function createTemplateCompletionProvider(
 
 function fieldResult(args: {
   stage: Extract<ExprStage, { kind: "field" }>;
-  fields: CompletionField[];
+  fields: readonly CompletionField[];
   replaceStart: number;
   replaceEnd: number;
   appendClose: boolean;
@@ -597,7 +615,7 @@ function operatorResult(args: {
 
 function valueResult(args: {
   stage: Extract<ExprStage, { kind: "value" }>;
-  fields: CompletionField[];
+  fields: readonly CompletionField[];
   replaceStart: number;
   replaceEnd: number;
 }): TemplateCompletionResult | null {
@@ -681,10 +699,10 @@ function filterResult(args: {
  * pick replaces the entire value with the bare `templateRef` (never `{{ }}`).
  */
 export function createFieldCompletionProvider(args: {
-  fields: CompletionField[];
+  fields: CompletionFieldSource;
 }): TemplateCompletionProvider {
-  const { fields } = args;
   return ({ value }): TemplateCompletionResult | null => {
+    const fields = resolveCompletionFields(args.fields);
     const q = value.trim().toLowerCase();
     const matches = fields.filter(
       (f) =>

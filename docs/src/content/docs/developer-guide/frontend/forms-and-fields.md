@@ -235,7 +235,7 @@ ext.slot(FieldRendererSlot, {
 }),
 ```
 
-`FieldRendererSlot` is ranked: when two plugins render the same kind, the higher `rank` wins. A renderer that throws is caught and the field falls back to the kind's `fallback` input with a notice, so one broken renderer never takes the form down. The built-in `resource` kind is rendered by auth-frontend this way.
+`FieldRendererSlot` is ranked: when two plugins render the same kind, the higher `rank` wins. A renderer that throws is caught and the field falls back to the kind's `fallback` input with a notice, so one broken renderer never takes the form down. A renderer also receives `issues`, the validation problems inside its value with paths relative to the field, and a kind with no renderer shows a validating JSON/YAML text editor. For list editors see [Step editors](/checkstack/developer-guide/frontend/step-editors/). The built-in `resource` kind is rendered by auth-frontend this way.
 
 ## Opaque plugin configs in contracts: `registryConfig`
 

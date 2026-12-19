@@ -1,5 +1,7 @@
 import React from "react";
 import {
+  ArrowDown,
+  ArrowUp,
   ChevronDown,
   ChevronRight,
   GripVertical,
@@ -46,7 +48,32 @@ export interface ActionCardProps {
   /** Removes the card from its container. Omit to hide the delete button. */
   onDelete?: () => void;
   /** Drag handle shown on the left; integrators wire it up via `dnd-kit`. */
-  dragHandleProps?: React.HTMLAttributes<HTMLButtonElement>;
+  dragHandleProps?: React.HTMLAttributes<HTMLButtonElement> & {
+    ref?: React.Ref<HTMLButtonElement>;
+  };
+  /**
+   * Explicit Move up / Move down buttons, shown on every viewport (dragging
+   * is awkward on touch screens and with a keyboard). Each button is disabled
+   * when its callback is omitted (the first step cannot move up). Pass the
+   * object only when the card sits in a reorderable list.
+   */
+  reorder?: {
+    onMoveUp?: () => void;
+    onMoveDown?: () => void;
+    /** Label of the step, for the buttons' accessible names. Defaults to the title. */
+    label?: string;
+  };
+  /**
+   * Content after the title block in the header, e.g. a `StepBadge` showing
+   * the last run's status. Keep it small: the header is one line.
+   */
+  trailing?: React.ReactNode;
+  /**
+   * Sheet mode only: this card's editor is open in the step panel. Drives
+   * `aria-expanded` on the header button, so assistive tech announces the
+   * card as expanded while its editor is showing.
+   */
+  selected?: boolean;
   /** Initial expanded state when uncontrolled. */
   defaultExpanded?: boolean;
   /** Controlled expanded state. */
@@ -134,6 +161,9 @@ export const ActionCard: React.FC<ActionCardProps> = ({
   onEnabledChange,
   onDelete,
   dragHandleProps,
+  reorder,
+  trailing,
+  selected,
   defaultExpanded = true,
   expanded,
   onExpandedChange,
@@ -181,8 +211,9 @@ export const ActionCard: React.FC<ActionCardProps> = ({
         {dragHandleProps && (
           <button
             type="button"
-            className="cursor-grab text-muted-foreground hover:text-foreground"
-            aria-label="Drag to reorder"
+            className="cursor-grab touch-none text-muted-foreground hover:text-foreground"
+            aria-label={`Drag ${title} to reorder`}
+            data-step-drag-handle=""
             {...dragHandleProps}
           >
             <GripVertical className="w-4 h-4" />
@@ -192,7 +223,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
           type="button"
           onClick={handleHeaderClick}
           className="flex items-center flex-1 gap-2 text-left"
-          aria-expanded={sheetMode ? undefined : isExpanded}
+          aria-expanded={sheetMode ? selected : isExpanded}
           aria-controls={sheetMode ? undefined : `${id}-body`}
         >
           {sheetMode ? (
@@ -244,6 +275,35 @@ export const ActionCard: React.FC<ActionCardProps> = ({
             )}
           </div>
         </button>
+        {trailing}
+        {reorder && (
+          <div className="flex shrink-0 items-center">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-muted-foreground hover:text-foreground"
+              aria-label={`Move ${reorder.label ?? title} up`}
+              data-step-move="up"
+              disabled={!reorder.onMoveUp}
+              onClick={reorder.onMoveUp}
+            >
+              <ArrowUp className="h-3.5 w-3.5" aria-hidden />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-muted-foreground hover:text-foreground"
+              aria-label={`Move ${reorder.label ?? title} down`}
+              data-step-move="down"
+              disabled={!reorder.onMoveDown}
+              onClick={reorder.onMoveDown}
+            >
+              <ArrowDown className="h-3.5 w-3.5" aria-hidden />
+            </Button>
+          </div>
+        )}
         {onEnabledChange && (
           <Toggle
             checked={isEnabled}

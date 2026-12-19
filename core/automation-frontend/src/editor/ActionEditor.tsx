@@ -7,9 +7,13 @@ import {
   AccordionTrigger,
   ActionCard,
   type ActionCardMenuItem,
+  type ActionCardProps,
   Checkbox,
   cn,
   Input,
+  StepPanelPortal,
+  STEP_SELECTED_CLASS,
+  useStepPanelItem,
 } from "@checkstack/ui";
 import type {
   ActionInput,
@@ -39,12 +43,7 @@ import {
   defaultActionId,
 } from "./action-helpers";
 import { summarizeAction, withArtifactReference } from "./item-summary";
-import {
-  ItemPanelPortal,
-  SELECTED_ROW_CLASS,
-  useItemPanelItem,
-} from "./ItemPanel";
-import { viaLabelFor } from "./item-panel.logic";
+import { viaLabelFor } from "./via-label";
 import { useAutomationRegistry, useVariableScope } from "./registry-context";
 import { useActionIssues } from "./editor-validation";
 import { actionKey } from "./validation-visibility";
@@ -76,7 +75,9 @@ export interface ActionEditorProps {
   onDuplicate?: () => void;
   path: ActionPath;
   definition: AutomationDefinition;
-  dragHandleProps?: React.HTMLAttributes<HTMLButtonElement>;
+  dragHandleProps?: ActionCardProps["dragHandleProps"];
+  /** Move up / Move down handlers of the step's list (omit outside a list). */
+  reorder?: ActionCardProps["reorder"];
   stableId: string;
   disabled?: boolean;
 }
@@ -124,13 +125,14 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
   path,
   definition,
   dragHandleProps,
+  reorder,
   stableId,
   disabled,
 }) => {
   const { actions } = useAutomationRegistry();
   const kind = actionKindOf(value);
   const meta = ACTION_KIND_META[kind];
-  const panel = useItemPanelItem({
+  const panel = useStepPanelItem({
     itemId: `action:${stableId}`,
     rowId: stableId,
   });
@@ -232,10 +234,12 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
         onOpenSheet={panel.open}
         actions={menuItems}
         dragHandleProps={disabled ? undefined : dragHandleProps}
+        reorder={disabled ? undefined : reorder}
+        selected={panel.selected}
         errors={showErrors ? issues : undefined}
-        className={panel.selected ? SELECTED_ROW_CLASS : undefined}
+        className={panel.selected ? STEP_SELECTED_CLASS : undefined}
       />
-      <ItemPanelPortal
+      <StepPanelPortal
         item={panel}
         title={title}
         description={meta.label}
@@ -345,7 +349,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           </AccordionItem>
         </Accordion>
       </div>
-      </ItemPanelPortal>
+      </StepPanelPortal>
     </>
   );
 };

@@ -1,16 +1,16 @@
-import "@checkstack/test-utils-frontend/setup";
+import "@checkstack/test-dom-setup";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import React from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { ActionCard } from "@checkstack/ui";
+import { ActionCard } from "../ActionCard";
 import {
-  ItemPanelLayout,
-  ItemPanelPortal,
-  ItemPanelProvider,
-  SELECTED_ROW_CLASS,
-  useItemPanelItem,
-} from "./ItemPanel";
-import { PANEL_KEY_STEP, PANEL_WIDTH_STORAGE_KEY } from "./item-panel.logic";
+  StepPanelLayout,
+  StepPanelPortal,
+  StepPanelProvider,
+  STEP_SELECTED_CLASS,
+  useStepPanelItem,
+} from "./StepPanel";
+import { PANEL_KEY_STEP, PANEL_WIDTH_STORAGE_KEY } from "./step-panel.logic";
 
 /** A row like the editor's: an ActionCard plus its body in the panel. */
 const Row: React.FC<{
@@ -19,32 +19,32 @@ const Row: React.FC<{
   via?: string;
   children?: React.ReactNode;
 }> = ({ id, title, via, children }) => {
-  const panel = useItemPanelItem({ itemId: `action:${id}`, rowId: id });
+  const panel = useStepPanelItem({ itemId: `action:${id}`, rowId: id });
   return (
     <>
       <ActionCard
         id={id}
         title={title}
         onOpenSheet={panel.open}
-        className={panel.selected ? SELECTED_ROW_CLASS : undefined}
+        className={panel.selected ? STEP_SELECTED_CLASS : undefined}
       />
-      <ItemPanelPortal item={panel} title={title} description="Action" via={via}>
+      <StepPanelPortal item={panel} title={title} description="Action" via={via}>
         <p>{`${title} body`}</p>
         {children}
-      </ItemPanelPortal>
+      </StepPanelPortal>
     </>
   );
 };
 
 const Editor: React.FC = () => (
-  <ItemPanelProvider>
-    <ItemPanelLayout>
+  <StepPanelProvider>
+    <StepPanelLayout>
       <Row id="choose" title="Choose">
         <Row id="notify" title="Notify user" via="Branch 2" />
       </Row>
       <Row id="delay" title="Delay" />
-    </ItemPanelLayout>
-  </ItemPanelProvider>
+    </StepPanelLayout>
+  </StepPanelProvider>
 );
 
 /** Flush the panel's deferred effects (portals mount after the frame ref). */
@@ -57,7 +57,7 @@ async function flush(): Promise<void> {
 const rowButton = (container: HTMLElement, id: string) =>
   container.querySelector(`[data-action-id="${id}"] button`) as HTMLButtonElement;
 
-const panel = () => document.querySelector('[data-testid="item-panel"]');
+const panel = () => document.querySelector('[data-testid="step-panel"]');
 const visibleFrame = () =>
   document.querySelector('[data-panel-depth]:not([hidden])') as HTMLElement | null;
 
@@ -152,14 +152,14 @@ describe("ItemPanel", () => {
     const Removable: React.FC = () => {
       const [show, setShow] = React.useState(true);
       return (
-        <ItemPanelProvider>
-          <ItemPanelLayout>
+        <StepPanelProvider>
+          <StepPanelLayout>
             {show && <Row id="gone" title="Gone" />}
             <button type="button" onClick={() => setShow(false)}>
               remove
             </button>
-          </ItemPanelLayout>
-        </ItemPanelProvider>
+          </StepPanelLayout>
+        </StepPanelProvider>
       );
     };
     const { container, getByText } = render(<Removable />);
@@ -225,24 +225,24 @@ describe("ItemPanel", () => {
       );
     };
     const CounterRow: React.FC = () => {
-      const item = useItemPanelItem({ itemId: "action:counter", rowId: "counter" });
+      const item = useStepPanelItem({ itemId: "action:counter", rowId: "counter" });
       return (
         <>
           <ActionCard id="counter" title="Counter" onOpenSheet={item.open} />
-          <ItemPanelPortal item={item} title="Counter">
+          <StepPanelPortal item={item} title="Counter">
             <Counter />
-          </ItemPanelPortal>
+          </StepPanelPortal>
         </>
       );
     };
 
     try {
       const { container, getByText } = render(
-        <ItemPanelProvider>
-          <ItemPanelLayout>
+        <StepPanelProvider>
+          <StepPanelLayout>
             <CounterRow />
-          </ItemPanelLayout>
-        </ItemPanelProvider>,
+          </StepPanelLayout>
+        </StepPanelProvider>,
       );
       act(() => rowButton(container, "counter").click());
       await flush();

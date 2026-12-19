@@ -64,6 +64,8 @@ onChange: (next: T | undefined) => void;
 required: boolean;
 /** The field currently shows an error. */
 invalid: boolean;
+/** Every validation problem inside the field's value, with paths relative to the field (from the server's zod issues or the client checks). Empty when the field is valid. A list editor shows each on its own item (the step card at `path[0]`); the form still shows the first one under the field. */
+issues: readonly FieldIssue[];
 /** DOM id of the error message, for `aria-describedby`. */
 errorId?: string;
 disabled?: boolean;

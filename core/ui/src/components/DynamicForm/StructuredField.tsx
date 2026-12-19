@@ -1,0 +1,171 @@
+import React from "react";
+import { cn } from "../../utils";
+import { SegmentedControl } from "../SegmentedControl";
+import { Textarea } from "../Textarea";
+import { getAjv, loadAjv } from "./ajv-loader";
+import {
+  describeProblemPath,
+  formatStructured,
+  parseStructured,
+  schemaProblems,
+  type SchemaProblem,
+  type StructuredFormat,
+} from "./structuredField.logic";
+import type { JsonSchemaProperty } from "./types";
+
+export interface StructuredFieldIssue {
+  path: ReadonlyArray<string | number>;
+  message: string;
+}
+
+export interface StructuredFieldProps {
+  id: string;
+  value: unknown;
+  /** The field's JSON Schema node; the typed text is validated against it. */
+  propSchema: JsonSchemaProperty;
+  /** Receives the parsed value, only while the text is valid. */
+  onChange: (next: unknown) => void;
+  invalid?: boolean;
+  errorId?: string;
+  /** Problems reported for the saved value (the server's zod issues). */
+  issues?: readonly StructuredFieldIssue[];
+  disabled?: boolean;
+}
+
+const FORMATS = [
+  { value: "json", label: "JSON" },
+  { value: "yaml", label: "YAML" },
+] as const;
+
+/**
+ * The text editor DynamicForm shows for a plugin field kind whose editor is
+ * not loaded (a step list on a page that does not ship its step editor, or
+ * after the editor failed): the same value, as JSON or YAML. It never
+ * propagates text that does not parse or does not satisfy the field's JSON
+ * Schema, and lists what is wrong with the position (line and column for
+ * syntax, the step and field for schema problems). Problems the server
+ * reported for the saved value show underneath too.
+ */
+export const StructuredField: React.FC<StructuredFieldProps> = ({
+  id,
+  value,
+  propSchema,
+  onChange,
+  invalid,
+  errorId,
+  issues = [],
+  disabled,
+}) => {
+  const empty = propSchema.type === "array" ? [] : {};
+  const [format, setFormat] = React.useState<StructuredFormat>("json");
+  const [text, setText] = React.useState(() => formatStructured({ value, format, empty }));
+  const [syntax, setSyntax] = React.useState<string | undefined>();
+  const [problems, setProblems] = React.useState<SchemaProblem[]>([]);
+  // The last value this editor emitted (or was given), to tell an edit made
+  // here from one made elsewhere (undo, the YAML tab, a reloaded record).
+  const lastValue = React.useRef<string>(JSON.stringify(value ?? null));
+
+  const [ajv, setAjv] = React.useState(getAjv);
+  React.useEffect(() => {
+    if (!ajv) void loadAjv().then(setAjv);
+  }, [ajv]);
+  const validate = React.useMemo(() => {
+    if (!ajv) return;
+    try {
+      return ajv.compile(propSchema);
+    } catch {
+      return;
+    }
+  }, [ajv, propSchema]);
+
+  // Re-seed the text when the value changes from outside.
+  React.useEffect(() => {
+    const serialized = JSON.stringify(value ?? null);
+    if (serialized === lastValue.current) return;
+    lastValue.current = serialized;
+    setText(formatStructured({ value, format, empty }));
+    setSyntax(undefined);
+    setProblems([]);
+    // `empty` and `format` are inputs of the text, not triggers of a re-seed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  const edit = (next: string, nextFormat: StructuredFormat) => {
+    setText(next);
+    const parsed = parseStructured({ text: next, format: nextFormat });
+    if (!parsed.ok) {
+      setProblems([]);
+      setSyntax(
+        parsed.line === undefined
+          ? parsed.message
+          : `${parsed.message} (line ${parsed.line}, column ${parsed.column ?? 1})`,
+      );
+      return;
+    }
+    setSyntax(undefined);
+    if (validate && !validate(parsed.value)) {
+      setProblems(schemaProblems({ errors: validate.errors }));
+      return;
+    }
+    setProblems([]);
+    lastValue.current = JSON.stringify(parsed.value ?? null);
+    onChange(parsed.value);
+  };
+
+  const switchFormat = (next: StructuredFormat) => {
+    const parsed = parseStructured({ text, format });
+    if (!parsed.ok) {
+      setSyntax(`Fix the ${format.toUpperCase()} before switching to ${next.toUpperCase()}.`);
+      return;
+    }
+    setFormat(next);
+    setText(formatStructured({ value: parsed.value, format: next, empty }));
+    setSyntax(undefined);
+  };
+
+  const listed = [
+    ...problems,
+    ...issues.map((issue) => ({ path: [...issue.path], message: issue.message })),
+  ];
+
+  return (
+    <div className="space-y-2">
+      <div className="flex justify-end">
+        <SegmentedControl
+          ariaLabel="Text format"
+          size="sm"
+          options={FORMATS}
+          value={format}
+          onValueChange={switchFormat}
+        />
+      </div>
+      <Textarea
+        id={id}
+        value={text}
+        disabled={disabled}
+        spellCheck={false}
+        onChange={(event) => edit(event.target.value, format)}
+        aria-invalid={invalid || syntax !== undefined || problems.length > 0}
+        aria-describedby={errorId}
+        className={cn("min-h-40 font-mono text-xs", syntax !== undefined && "border-destructive")}
+      />
+      {syntax && (
+        <p role="alert" className="text-xs font-medium text-destructive">
+          {syntax}
+        </p>
+      )}
+      {listed.length > 0 && (
+        <ul className="space-y-0.5 text-xs text-destructive" data-testid="structured-field-problems">
+          {listed.map((problem, index) => (
+            <li key={`${describeProblemPath({ path: problem.path })}:${index}`}>
+              {problem.path.length > 0 && (
+                <span className="font-mono">{describeProblemPath({ path: problem.path })}: </span>
+              )}
+              {problem.message}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
