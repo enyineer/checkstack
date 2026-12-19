@@ -166,17 +166,6 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
   open,
   onOpenChange,
 }) => {
-  // Computed once per render rather than on a timer: the drawer already
-  // re-renders on every realtime run signal, which is exactly when staleness
-  // can change.
-  const runIsStale = isRunStale({
-    ...(item.lastRunAt ? { lastRunAt: item.lastRunAt } : {}),
-    intervalSeconds: item.intervalSeconds,
-    ...(item.paused === undefined ? {} : { paused: item.paused }),
-    ...(item.isOrphaned === undefined ? {} : { orphaned: item.isOrphaned }),
-    now: new Date(),
-  });
-
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const satelliteClient = usePluginClient(SatelliteApi);
   // The type's display name, not its raw strategy id (final UX critique L4).
@@ -186,6 +175,25 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
     strategy: strategies?.find((strategy) => strategy.id === item.strategyId),
     collectorIds: [],
   });
+
+  // A push check has no timer: its runs arrive when the job calls, which can be
+  // days apart. Its own missed-call detection records a missed run, so silence
+  // is never "stale" here (the check interval means nothing for it).
+  const isPushCheck =
+    strategies?.find((strategy) => strategy.id === item.strategyId)?.capabilities
+      ?.execution === "push";
+
+  // Computed once per render rather than on a timer: the drawer already
+  // re-renders on every realtime run signal, which is exactly when staleness
+  // can change.
+  const runIsStale = !isPushCheck && isRunStale({
+    ...(item.lastRunAt ? { lastRunAt: item.lastRunAt } : {}),
+    intervalSeconds: item.intervalSeconds,
+    ...(item.paused === undefined ? {} : { paused: item.paused }),
+    ...(item.isOrphaned === undefined ? {} : { orphaned: item.isOrphaned }),
+    now: new Date(),
+  });
+
 
   // Resolve run.environmentId to a human-readable name in the run-history
   // table. Uses ALL environments (not just those still assigned to the system)

@@ -11,3 +11,5 @@ New Push health check (cron and job monitor): a job calls Checkstack, and a miss
 - One 128-bit token per assignment and environment; only its SHA-256 hash is stored, it is shown once and can be rotated. Pings are rate limited per IP and per URL, repeated pings coalesce, and every unusable URL answers an identical 404.
 - Missed calls are found by one repeatable job that claims an overdue slice with a single atomic statement on the database clock, so any number of pods record exactly one missed run per deadline. Paused checks and maintenance windows record none.
 - The check editor shows the URL (once) with copyable curl, crontab, systemd and PowerShell snippets, the last call and the next expected deadline.
+
+State and scale: all endpoint state (token hash, last call, deadline, missed marker) lives in the plugin's Postgres table `push_endpoints`, so every pod reads the same answer; nothing is cached per pod and the rate limits use the shared platform limiter. The last call is stored on the endpoint only so "Test now" and the editor can show it; the run itself is the health-check run recorded through the platform.

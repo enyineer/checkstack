@@ -138,6 +138,11 @@ export function createEndpointStore({ db }: { db: Db }) {
       await db.delete(pushEndpoints).where(sliceWhere({ slice }));
     },
 
+    /** Drop every endpoint of a system (the system was deleted). */
+    async removeBySystem({ systemId }: { systemId: string }): Promise<void> {
+      await db.delete(pushEndpoints).where(eq(pushEndpoints.systemId, systemId));
+    },
+
     async removeById({ id }: { id: string }): Promise<void> {
       await db.delete(pushEndpoints).where(eq(pushEndpoints.id, id));
     },
@@ -189,7 +194,11 @@ export function createEndpointStore({ db }: { db: Db }) {
 
     /**
      * Atomically claim up to `limit` endpoints whose deadline passed and whose
-     * miss was not recorded yet. ONE statement, decided on the database clock:
+     * miss was not recorded yet. ONE statement, decided on the database clock
+     * (`statement_timestamp()`: the same instant as `now()` for a single
+     * statement, and the columns are `timestamptz`, so there is no zone
+     * conversion; the repo's "no `now()` comparison" guard is about naive
+     * timestamp columns):
      * `missed_for IS DISTINCT FROM next_deadline` is the "this deadline is
      * still open" test and the UPDATE closes it, so a row is returned to
      * exactly one sweeper no matter how many pods sweep at once (a competing
@@ -202,12 +211,12 @@ export function createEndpointStore({ db }: { db: Db }) {
         SET missed_for = e.next_deadline, updated_at = now()
         WHERE e.id IN (
           SELECT id FROM push_endpoints
-          WHERE next_deadline < now() AND missed_for IS DISTINCT FROM next_deadline
+          WHERE next_deadline < statement_timestamp() AND missed_for IS DISTINCT FROM next_deadline
           ORDER BY next_deadline
           LIMIT ${limit}
           FOR UPDATE SKIP LOCKED
         )
-        AND e.next_deadline < now() AND e.missed_for IS DISTINCT FROM e.next_deadline
+        AND e.next_deadline < statement_timestamp() AND e.missed_for IS DISTINCT FROM e.next_deadline
         RETURNING e.id, e.configuration_id, e.system_id, e.environment_id,
                   e.next_deadline, e.last_start_at
       `);

@@ -1,4 +1,6 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import { entityExtensionPoint } from "@checkstack/automation-backend-api";
+import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend-api";
 import {
   healthCheckCollectorExtensionPoint,
   healthCheckStrategyExtensionPoint,
@@ -34,6 +36,7 @@ export default createBackendPlugin({
       },
       init: async ({ logger, database, rpc, rateLimiter, recorder }) => {
         const store = createEndpointStore({ db: database });
+        const initResult = { store, logger };
 
         // The strategy reads "the last ping" for "Test now" from the store.
         const strategy = new PushHealthCheckStrategy({
@@ -76,6 +79,21 @@ export default createBackendPlugin({
               );
             }
           },
+        });
+        return initResult;
+      },
+      afterPluginsReady: async ({ initResult }) => {
+        // A deleted system leaves no endpoint behind. Delivered once per
+        // cluster (work-queue); the sweeper also drops any endpoint whose
+        // assignment is gone, so a missed tombstone is cleaned up later.
+        env.getExtensionPoint(entityExtensionPoint).onEntityChanged({
+          kind: CATALOG_SYSTEM_ENTITY_KIND,
+          handler: async (change) => {
+            if (change.next !== null) return; // tombstone only
+            await initResult.store.removeBySystem({ systemId: change.id });
+            initResult.logger.debug(`Removed the push endpoints of deleted system ${change.id}`);
+          },
+          delivery: { mode: "work-queue", workerGroup: "system-cleanup" },
         });
       },
     });

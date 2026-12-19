@@ -24,7 +24,8 @@
   "dependencies": {
     "@checkstack/auth-backend-api": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/catalog-common": "workspace:*",
+    "@checkstack/automation-backend-api": "workspace:*",
+    "@checkstack/catalog-backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/healthcheck-backend-api": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",

@@ -8,10 +8,13 @@
       "path": "../../core/auth-backend-api"
     },
     {
+      "path": "../../core/automation-backend-api"
+    },
+    {
       "path": "../../core/backend-api"
     },
     {
-      "path": "../../core/catalog-common"
+      "path": "../../core/catalog-backend-api"
     },
     {
       "path": "../../core/common"

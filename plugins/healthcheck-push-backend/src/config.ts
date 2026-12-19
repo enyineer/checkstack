@@ -30,7 +30,7 @@ export const pushConfigSchema = baseStrategyConfigSchema
         description: "How you tell Checkstack when your job should call.",
         labels: {
           interval: {
-            label: "Every N minutes",
+            label: "At a regular interval",
             description: "The job calls at a regular interval.",
           },
           cron: {
