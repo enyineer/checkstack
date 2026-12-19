@@ -13,7 +13,7 @@ export function describeEndpointState({
       return { label: "No URL yet", status: "neutral" };
     }
     case "waiting": {
-      return { label: "Waiting for the first call", status: "nodata" };
+      return { label: "Waiting for the first ping", status: "nodata" };
     }
     case "ok": {
       return { label: "Last call succeeded", status: "up" };

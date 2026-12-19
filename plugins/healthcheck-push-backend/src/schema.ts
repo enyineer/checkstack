@@ -49,6 +49,12 @@ export const pushEndpoints = pgTable(
      * "open" while `missed_for IS DISTINCT FROM next_deadline`.
      */
     missedFor: timestamp("missed_for", { withTimezone: true }),
+    /**
+     * When the sweeper claimed `missed_for`. A claim not followed by an advance
+     * within the lease (the pod died between claiming and recording) is
+     * reclaimed; the run's idempotency key makes the retry safe.
+     */
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

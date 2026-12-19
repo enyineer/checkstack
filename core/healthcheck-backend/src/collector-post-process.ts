@@ -56,8 +56,13 @@ export function postProcessCollectorResult({
   /** Every secret value resolved for this run (an empty set: none). */
   secretValues: ReadonlySet<string>;
 }): PostProcessedCollector {
+  const unruled =
+    !Array.isArray(entry.assertions) || entry.assertions.length === 0;
   const evaluation = evaluateCollectorAssertionOutcomes({
-    assertions: entry.assertions,
+    assertions:
+      unruled && registered?.collector.defaultRulesWhenUnruled
+        ? registered.collector.resultContract.defaults
+        : entry.assertions,
     result,
     contract: registered?.collector.resultContract,
   });

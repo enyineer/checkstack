@@ -197,6 +197,14 @@ export interface HealthCheckStrategy<
   createObservationClient?(observation: unknown): ConnectedClient<TClient>;
 
   /**
+   * PUSH strategies only: the expected gap between two calls, in seconds, read
+   * from the stored config (`undefined` when it cannot be told). The platform
+   * stores it as the check's `intervalSeconds`, so what the interval drives
+   * (recovery time, staleness) means something for a check with no timer.
+   */
+  expectedIntervalSeconds?(config: unknown): number | undefined;
+
+  /**
    * PUSH strategies only: the latest observation stored for a slice ("Test
    * now" reads it instead of probing). `undefined` when no ping arrived yet.
    */
@@ -389,6 +397,7 @@ export abstract class HealthCheckStrategyBase<
   declare createObservationClient?: (
     observation: unknown,
   ) => ConnectedClient<TClient>;
+  declare expectedIntervalSeconds?: (config: unknown) => number | undefined;
   declare loadLastObservation?: HealthCheckStrategy<
     TConfig,
     TClient,

@@ -146,6 +146,31 @@ export function deadlineAfterMiss({
   return new Date(missedDeadline.getTime() + steps * step);
 }
 
+/**
+ * The expected gap between two calls in seconds: the interval, or for a cron
+ * schedule the distance between the next two occurrences. At least 1 second.
+ */
+export function expectedGapSeconds({
+  config,
+  from = new Date(),
+}: {
+  config: ScheduleConfig;
+  from?: Date;
+}): number {
+  if (config.schedule !== "cron") return Math.max(1, config.everyMinutes * 60);
+  const first = nextCronOccurrence({
+    expression: config.cron ?? "",
+    timezone: config.timezone,
+    after: from,
+  });
+  const second = nextCronOccurrence({
+    expression: config.cron ?? "",
+    timezone: config.timezone,
+    after: first,
+  });
+  return Math.max(1, Math.round((second.getTime() - first.getTime()) / 1000));
+}
+
 /** A sentence for the missed run: what was expected and what happened. */
 export function describeMiss({
   config,

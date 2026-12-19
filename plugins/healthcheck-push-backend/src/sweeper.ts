@@ -13,6 +13,11 @@ export type SweepStore = Pick<
 /** Rows claimed per database round trip. */
 const CLAIM_BATCH = 200;
 
+/** The key of the run for one missed window: a retry or a reclaim records it once. */
+export function missIdempotencyKey({ id, deadline }: { id: string; deadline: Date }): string {
+  return `push-miss:${id}:${deadline.getTime()}`;
+}
+
 /** What one sweep did (for logs and tests). */
 export interface SweepResult {
   /** Missed runs recorded. */
@@ -67,6 +72,7 @@ export async function sweepMissedPings({
           const recorded = await recorder.recordMissedRun({
             slice: miss.slice,
             deadline: miss.deadline,
+            idempotencyKey: missIdempotencyKey({ id: miss.id, deadline: miss.deadline }),
             message: describeMiss({
               config: config.data,
               deadline: miss.deadline,

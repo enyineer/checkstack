@@ -17,6 +17,7 @@ export function pushConfig(overrides: Partial<PushConfig> = {}): PushConfig {
     everyMinutes: 60,
     timezone: "UTC",
     graceSeconds: 300,
+    alertBeforeFirstPing: false,
     expectStartPing: false,
     maxRunSeconds: 3600,
     ...overrides,
@@ -39,6 +40,7 @@ export function endpointRow(overrides: Partial<PushEndpointRow> = {}): PushEndpo
     lastStartAt: null,
     nextDeadline: null,
     missedFor: null,
+    claimedAt: null,
     createdAt: now,
     updatedAt: now,
     ...overrides,
@@ -95,6 +97,8 @@ export interface FakeRecorder extends PushRunRecorder {
   inMaintenance: boolean;
   /** When set, `recordMissedRun` throws once. */
   failNextMiss: boolean;
+  /** Idempotency keys already recorded. */
+  keys: Set<string>;
 }
 
 /** A recorder fake that records what it was asked to record. */
@@ -112,6 +116,7 @@ export function createFakeRecorder({
     },
     inMaintenance: false,
     failNextMiss: false,
+    keys: new Set<string>(),
     getSliceState: async () => recorder.state,
     listSlices: async ({ configurationId, systemId }) => [
       {
@@ -120,17 +125,25 @@ export function createFakeRecorder({
         config: { ...config },
       },
     ],
-    recordObservedRun: async ({ slice, observation, observedAt }) => {
+    recordObservedRun: async ({ slice, observation, observedAt, idempotencyKey }) => {
       if (recorder.state.kind !== "active") return;
+      if (idempotencyKey && recorder.keys.has(idempotencyKey)) {
+        return { status: "healthy", duplicate: true };
+      }
+      if (idempotencyKey) recorder.keys.add(idempotencyKey);
       recorder.observed.push({ slice, observation: observation as PushObservation, observedAt });
       return { status: "healthy" };
     },
-    recordMissedRun: async ({ slice, deadline, message }) => {
+    recordMissedRun: async ({ slice, deadline, message, idempotencyKey }) => {
       if (recorder.failNextMiss) {
         recorder.failNextMiss = false;
         throw new Error("recording failed");
       }
       if (recorder.state.kind !== "active" || recorder.inMaintenance) return;
+      if (idempotencyKey && recorder.keys.has(idempotencyKey)) {
+        return { status: "unhealthy", duplicate: true };
+      }
+      if (idempotencyKey) recorder.keys.add(idempotencyKey);
       recorder.missed.push({ slice, deadline, message });
       return { status: "unhealthy" };
     },

@@ -13,3 +13,5 @@ New Push health check (cron and job monitor): a job calls Checkstack, and a miss
 - The check editor shows the URL (once) with copyable curl, crontab, systemd and PowerShell snippets, the last call and the next expected deadline.
 
 State and scale: all endpoint state (token hash, last call, deadline, missed marker) lives in the plugin's Postgres table `push_endpoints`, so every pod reads the same answer; nothing is cached per pod and the rate limits use the shared platform limiter. The last call is stored on the endpoint only so "Test now" and the editor can show it; the run itself is the health-check run recorded through the platform.
+
+A new endpoint waits for its first ping (no missed run before it; opt in to "Alert if no call arrives in the first window"). Missed windows and pings are recorded under idempotency keys, and a sweeper claim whose pod died is reclaimed after a two minute lease (migration 0001 adds `claimed_at`). Checks with no rules still treat a failed ping as unhealthy.

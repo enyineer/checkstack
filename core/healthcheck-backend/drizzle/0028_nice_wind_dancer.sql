@@ -1,0 +1,2 @@
+ALTER TABLE "health_check_runs" ADD COLUMN "idempotency_key" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "health_check_runs_idempotency_key_uq" ON "health_check_runs" USING btree ("idempotency_key") WHERE "health_check_runs"."idempotency_key" IS NOT NULL;

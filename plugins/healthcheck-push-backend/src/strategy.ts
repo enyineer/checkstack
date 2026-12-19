@@ -19,6 +19,7 @@ import {
   healthResultString,
 } from "@checkstack/healthcheck-common";
 import { pushConfigSchema, type PushConfig } from "./config";
+import { expectedGapSeconds } from "./schedule";
 import { pushObservationSchema, type PushObservation } from "./observation";
 import { pushTransportPlugin, type PushTransportClient } from "./transport-client";
 
@@ -146,6 +147,12 @@ export class PushHealthCheckStrategy extends HealthCheckStrategyBase<
       client: { exec: async () => parsed },
       close: async () => {},
     };
+  };
+
+  /** The gap between two expected calls, stored as the check's interval. */
+  expectedIntervalSeconds = (config: unknown): number | undefined => {
+    const parsed = pushConfigSchema.safeParse(config);
+    return parsed.success ? expectedGapSeconds({ config: parsed.data }) : undefined;
   };
 
   /** "Test now" grades the last ping instead of probing. */

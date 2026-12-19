@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { extractErrorMessage } from "@checkstack/common";
 import type {
   AdvisoryLockService,
   Logger,
@@ -30,15 +31,15 @@ import { persistRunAndReact } from "./queue-executor";
 import type { HealthCheckService } from "./service";
 import type { HealthCheckCache } from "./cache";
 import type { HealthEntityState } from "./health-entity";
-import { healthCheckConfigurations, systemHealthChecks } from "./schema";
+import { healthCheckConfigurations, healthCheckRuns, systemHealthChecks } from "./schema";
 import * as schema from "./schema";
 
 type Db = SafeDatabase<typeof schema>;
 type CatalogClient = InferClient<typeof CatalogApi>;
 type MaintenanceClient = InferClient<typeof MaintenanceApi>;
 
-/** The recorded run's source label (the core records it; no satellite). */
-const PUSH_SOURCE_LABEL = "Local";
+/** The recorded run's source label: shown in the run viewer and history. */
+const PUSH_SOURCE_LABEL = "Push";
 /** A received observation is a local read; a run needs no long timeout. */
 const OBSERVATION_RUN_TIMEOUT_MS = 10_000;
 
@@ -238,6 +239,63 @@ async function isInMaintenance({
   }
 }
 
+/** Whether a run with this idempotency key is already stored. */
+async function runExists({
+  deps,
+  idempotencyKey,
+}: {
+  deps: PushRunRecorderDeps;
+  idempotencyKey: string;
+}): Promise<boolean> {
+  const [row] = await deps.db
+    .select({ id: healthCheckRuns.id })
+    .from(healthCheckRuns)
+    .where(eq(healthCheckRuns.idempotencyKey, idempotencyKey))
+    .limit(1);
+  return row !== undefined;
+}
+
+/** A Postgres unique violation (SQLSTATE 23505), possibly wrapped as a cause. */
+function isUniqueViolation(error: unknown): boolean {
+  for (let current = error, depth = 0; current && depth < 4; depth++) {
+    if (typeof current !== "object") return false;
+    const record = current as { code?: unknown; cause?: unknown };
+    if (record.code === "23505") return true;
+    current = record.cause;
+  }
+  return /duplicate key|unique constraint/i.test(extractErrorMessage(error));
+}
+
+/**
+ * Persist a push run exactly once for its key: a key already stored, or a
+ * concurrent insert that loses the unique index, records nothing and reports
+ * `duplicate`.
+ */
+async function persistOnce({
+  deps,
+  idempotencyKey,
+  persist,
+  status,
+}: {
+  deps: PushRunRecorderDeps;
+  idempotencyKey: string | undefined;
+  persist: () => Promise<void>;
+  status: "healthy" | "degraded" | "unhealthy";
+}): Promise<{ status: typeof status; duplicate?: true }> {
+  if (idempotencyKey && (await runExists({ deps, idempotencyKey }))) {
+    return { status, duplicate: true };
+  }
+  try {
+    await persist();
+  } catch (error) {
+    if (idempotencyKey && isUniqueViolation(error)) {
+      return { status, duplicate: true };
+    }
+    throw error;
+  }
+  return { status };
+}
+
 function persistArgs({
   deps,
   slice,
@@ -308,7 +366,7 @@ export function createPushRunRecorder(): {
           }));
     },
 
-    async recordObservedRun({ slice, observation, observedAt }) {
+    async recordObservedRun({ slice, observation, observedAt, idempotencyKey }) {
       const deps = need();
       const loaded = await loadSlice({ deps, slice });
       if (!loaded || loaded.state.kind !== "active") return;
@@ -358,18 +416,24 @@ export function createPushRunRecorder(): {
       const result = outcome.aborted
         ? abortedRunResult({ outcome, maskText: (text) => text })
         : completedRunResult({ outcome });
-      await persistRunAndReact({
-        ...persistArgs({ deps, slice, loaded }),
+      return persistOnce({
+        deps,
+        idempotencyKey,
         status: result.status,
-        latencyMs: result.latencyMs,
-        result: { ...result },
-        runTimestamp: observedAt,
-        stampRowTimestamp: true,
+        persist: () =>
+          persistRunAndReact({
+            ...persistArgs({ deps, slice, loaded }),
+            status: result.status,
+            latencyMs: result.latencyMs,
+            result: { ...result },
+            runTimestamp: observedAt,
+            stampRowTimestamp: true,
+            ...(idempotencyKey ? { idempotencyKey } : {}),
+          }),
       });
-      return { status: result.status };
     },
 
-    async recordMissedRun({ slice, deadline, message }) {
+    async recordMissedRun({ slice, deadline, message, idempotencyKey }) {
       const deps = need();
       const loaded = await loadSlice({ deps, slice });
       if (!loaded || loaded.state.kind !== "active") return;
@@ -377,23 +441,29 @@ export function createPushRunRecorder(): {
       if (await isInMaintenance({ deps, systemId: slice.systemId })) {
         return;
       }
-      await persistRunAndReact({
-        ...persistArgs({ deps, slice, loaded }),
+      return persistOnce({
+        deps,
+        idempotencyKey,
         status: "unhealthy",
-        result: {
-          status: "unhealthy",
-          message,
-          metadata: {
-            connected: false,
-            error: message,
-            pushMissed: true,
-            transport: { stage: "request", timedOut: true, message },
-          },
-        },
-        runTimestamp: deadline,
-        stampRowTimestamp: true,
+        persist: () =>
+          persistRunAndReact({
+            ...persistArgs({ deps, slice, loaded }),
+            status: "unhealthy",
+            result: {
+              status: "unhealthy",
+              message,
+              metadata: {
+                connected: false,
+                error: message,
+                pushMissed: true,
+                transport: { stage: "request", timedOut: true, message },
+              },
+            },
+            runTimestamp: deadline,
+            stampRowTimestamp: true,
+            ...(idempotencyKey ? { idempotencyKey } : {}),
+          }),
       });
-      return { status: "unhealthy" };
     },
   };
 

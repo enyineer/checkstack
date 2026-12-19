@@ -133,7 +133,11 @@ export function createEndpointService({
     async create({ slice }: { slice: PushSlice }): Promise<PushTokenReveal> {
       const config = await requireSlice({ slice });
       const minted = mintPushToken();
-      const deadline = deadlineAfter({ config, from: await store.dbNow() });
+      // A new endpoint waits for its first call: nothing is overdue before it,
+      // unless the check opts in to alerting within the first window.
+      const deadline = config.alertBeforeFirstPing
+        ? deadlineAfter({ config, from: await store.dbNow() })
+        : null;
       const created = await store.create({
         slice,
         tokenHash: minted.tokenHash,

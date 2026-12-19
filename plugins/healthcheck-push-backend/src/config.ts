@@ -4,11 +4,6 @@ import { configNumber, MAX_TIMEOUT_MS } from "@checkstack/backend-api";
 import { baseStrategyConfigSchema } from "@checkstack/healthcheck-backend-api";
 import { cronParseProblem, timezoneProblem } from "./schedule";
 
-/** Longest expected gap between pings: 30 days, in minutes. */
-const MAX_EVERY_MINUTES = 30 * 24 * 60;
-/** Longest grace period or run: 7 days, in seconds. */
-const MAX_SECONDS = 7 * 24 * 3600;
-
 /**
  * Strategy config of a push check: WHEN a ping is expected, how late it may
  * be, and whether the job also announces its start (so its run time is
@@ -43,11 +38,12 @@ export const pushConfigSchema = baseStrategyConfigSchema
       })
       .default("interval"),
     everyMinutes: field
-      .number({
+      .duration({
         label: "Expected every",
-        unit: "minutes",
-        min: 1,
-        max: MAX_EVERY_MINUTES,
+        storedAs: "min",
+        presets: ["5m", "15m", "1h", "6h", "1d"],
+        min: "1m",
+        max: "30d",
         integer: true,
         description: "The longest gap between two calls (plus the grace period).",
         hiddenWhen: { schedule: ["cron"] },
@@ -77,17 +73,25 @@ export const pushConfigSchema = baseStrategyConfigSchema
       })
       .default("UTC"),
     graceSeconds: field
-      .number({
+      .duration({
         label: "Grace period",
-        unit: "seconds",
-        min: 0,
-        max: MAX_SECONDS,
+        storedAs: "s",
+        presets: ["1m", "5m", "15m", "1h"],
+        max: "7d",
         integer: true,
         description:
           "How long after the expected time the call may still arrive before the check turns unhealthy.",
         order: 50,
       })
       .default(300),
+    alertBeforeFirstPing: field
+      .boolean({
+        label: "Alert if no call arrives in the first window",
+        description:
+          "Off (default): a new URL waits for the first call and nothing is overdue before it. On: the clock starts when the URL is created.",
+        order: 55,
+      })
+      .default(false),
     expectStartPing: field
       .boolean({
         label: "Expect a start ping",
@@ -97,11 +101,12 @@ export const pushConfigSchema = baseStrategyConfigSchema
       })
       .default(false),
     maxRunSeconds: field
-      .number({
+      .duration({
         label: "Longest run",
-        unit: "seconds",
-        min: 1,
-        max: MAX_SECONDS,
+        storedAs: "s",
+        presets: ["5m", "30m", "1h", "6h"],
+        min: "1s",
+        max: "7d",
         integer: true,
         description:
           "Only with a start ping: how long the job may run before it counts as hung.",

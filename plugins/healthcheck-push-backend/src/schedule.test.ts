@@ -3,6 +3,7 @@ import {
   cronParseProblem,
   deadlineAfter,
   deadlineAfterMiss,
+  expectedGapSeconds,
   describeMiss,
   nextCronOccurrence,
   runDeadline,
@@ -170,5 +171,19 @@ describe("describeMiss", () => {
         startedAt: at("2025-01-01T10:00:00Z"),
       }),
     ).toContain("did not finish within 10 minutes");
+  });
+});
+
+describe("expectedGapSeconds", () => {
+  it("is the interval for an interval schedule", () => {
+    expect(expectedGapSeconds({ config: interval({ everyMinutes: 5 }) })).toBe(300);
+  });
+  it("is the distance between occurrences for a cron schedule", () => {
+    expect(
+      expectedGapSeconds({ config: cron({ cron: "0 9 * * *" }), from: at("2025-01-01T00:00:00Z") }),
+    ).toBe(86_400);
+    expect(
+      expectedGapSeconds({ config: cron({ cron: "*/15 * * * *" }), from: at("2025-01-01T00:00:00Z") }),
+    ).toBe(900);
   });
 });

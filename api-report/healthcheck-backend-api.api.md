@@ -97,7 +97,7 @@ interface CollectorRunContext { check: { id: string; name: string; intervalSecon
 
 ### CollectorStrategy
 ```ts
-interface CollectorStrategy<TClient extends TransportClient<unknown, unknown>, TConfig = unknown, TResult = Record<string, unknown>, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig> { supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>; requiresCapabilities?: ReadonlyArray<string>; allowMultiple?: boolean; result: Versioned<TResu ...[len=1502 sha1=1dbd7e88df61]
+interface CollectorStrategy<TClient extends TransportClient<unknown, unknown>, TConfig = unknown, TResult = Record<string, unknown>, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig> { supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>; requiresCapabilities?: ReadonlyArray<string>; defaultRulesWhenUnruled?: boolean; allowMultiple ...[len=1537 sha1=e040dfec0740]
 ```
 
 ### ConnectedClient
@@ -167,12 +167,12 @@ interface HealthCheckRunForAggregation<TResultMetadata = Record<string, unknown>
 
 ### HealthCheckStrategy
 ```ts
-interface HealthCheckStrategy<TConfig extends BaseStrategyConfig = BaseStrategyConfig, TClient extends TransportClient<never, unknown> = TransportClient<never, unknown>, TResult = unknown, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> { category?: string; categoryLabel?: Text; setupInstructions?: Text; templates?: ReadonlyArray<StrategyTemplate>; result?: Versioned<TResult>; createObservationClient?(observation: unknown): ConnectedClient<TClient>; loadLastObservation?(args: { configurationId: string; systemId: string; environmentId: string | null; }): Promise<{ observation: unknown; receivedAt: Date; } | undefined>; aggregatedResult: VersionedAggregated<TAggregatedFields>; createClient(params: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; mergeResult(params: HealthCheckMergeResultParams<Record<string, unknown>, TResult>): Record<string, unknown>; }
+interface HealthCheckStrategy<TConfig extends BaseStrategyConfig = BaseStrategyConfig, TClient extends TransportClient<never, unknown> = TransportClient<never, unknown>, TResult = unknown, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> { category?: string; categoryLabel?: Text; setupInstructions?: Text; templates?: ReadonlyArray<StrategyTemplate>; result?: Versioned<TResult>; createObservationClient?(observation: unknown): ConnectedClient<TClient>; expectedIntervalSeconds?(config: unknown): number | undefined; loadLastObservation?(args: { configurationId: string; systemId: string; environmentId: string | null; }): Promise<{ observation: unknown; receivedAt: Date; } | undefined>; aggregatedResult: VersionedAggregated<TAggregatedFields>; createClient(params: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; mergeResult(params: HealthCheckMergeResultParams<Record<string, unknown>, TResult>): Record<string, unknown>; }
 ```
 
 ### HealthCheckStrategyBase
 ```ts
-class HealthCheckStrategyBase<TConfig, TClient, TResult, TAggregatedFields> { aggregatedResult: VersionedAggregated<TAggregatedFields>; category?: string | undefined; categoryLabel?: Text | undefined; config: Versioned<TConfig, unknown>; constructor(); createClient({ config, signal, }: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; createObservationClient?: ((observation: unknown) => ConnectedClient<TClient>) | undefined; description?: Text | undefined; icon?: PluginIcon | undefined; id: string; label: Text; loadLastObservation?: ((args: { configurationId: string; systemId: string; environmentId: string | null; }) => Promise<{ observation: unknown; receivedAt: Date; } | undefined>) | undefined; mergeResult(params: HealthCheckMergeResultParams<InferAggregatedResult<TAggregatedFields>, TResult>): InferAggregatedResult<TAggregatedFields>; protected connect(params: HealthCheckConnectParams<TConfig>): Promise<ConnectedClient<TClient>>; result?: Versioned<TResult, unknown> | undefined; setupInstructions?: Text | undefined; templates?: readonly StrategyTemplate[] | undefined; transport: TransportPluginRef<TClient> }
+class HealthCheckStrategyBase<TConfig, TClient, TResult, TAggregatedFields> { aggregatedResult: VersionedAggregated<TAggregatedFields>; category?: string | undefined; categoryLabel?: Text | undefined; config: Versioned<TConfig, unknown>; constructor(); createClient({ config, signal, }: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; createObservationClient?: ((observation: unkno ...[len=1227 sha1=a59c003c72c3]
 ```
 
 ### HealthCheckStrategyCapabilities
@@ -207,7 +207,7 @@ interface ParsedHealthEntityId { systemId: string; environmentId: string | null;
 
 ### PushRunRecorder
 ```ts
-interface PushRunRecorder { getSliceState(args: { slice: PushSlice; }): Promise<PushSliceState>; listSlices(args: { configurationId: string; systemId: string; }): Promise<PushSliceInfo[] | undefined>; recordObservedRun(args: { slice: PushSlice; observation: unknown; observedAt: Date; }): Promise<RecordedPushRun | undefined>; recordMissedRun(args: { slice: PushSlice; deadline: Date; message: string; }): Promise<RecordedPushRun | undefined>; }
+interface PushRunRecorder { getSliceState(args: { slice: PushSlice; }): Promise<PushSliceState>; listSlices(args: { configurationId: string; systemId: string; }): Promise<PushSliceInfo[] | undefined>; recordObservedRun(args: { slice: PushSlice; observation: unknown; observedAt: Date; idempotencyKey?: string; }): Promise<RecordedPushRun | undefined>; recordMissedRun(args: { slice: PushSlice; deadline: Date; message: string; idempotencyKey?: string; }): Promise<RecordedPushRun | undefined>; }
 ```
 
 ### PushSlice
@@ -237,7 +237,7 @@ type RateStateInput = Omit<RateState, "_type">;
 
 ### RecordedPushRun
 ```ts
-interface RecordedPushRun { status: HealthCheckStatus; }
+interface RecordedPushRun { status: HealthCheckStatus; duplicate?: boolean; }
 ```
 
 ### RegisteredCollector

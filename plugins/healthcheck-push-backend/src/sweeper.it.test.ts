@@ -157,4 +157,43 @@ describe.skipIf(!isIntegrationEnabled())("push endpoints (shared Postgres)", () 
     await store.unclaim({ id: first[0]!.id, deadline: first[0]!.deadline });
     expect((await store.claimDue({ limit: 500 })).filter((c) => c.slice.configurationId === "cfg-3000")).toHaveLength(1);
   });
+
+  it("a claim whose pod died before recording is reclaimed after the lease, and records once", async () => {
+    await testDb.pool.query("DELETE FROM push_endpoints");
+    const store = createEndpointStore({ db: testDb.db });
+    await store.create({
+      slice: slice(4000),
+      tokenHash: mintPushToken().tokenHash,
+      deadline: new Date(Date.now() - 60_000),
+    });
+    // Pod A claims, then dies: nothing is recorded, nothing advanced.
+    expect(await store.claimDue({ limit: 10 })).toHaveLength(1);
+    // Inside the lease the claim is still exclusive.
+    expect(await store.claimDue({ limit: 10 })).toHaveLength(0);
+
+    // Past the lease another pod takes the window over and records it.
+    await testDb.pool.query("UPDATE push_endpoints SET claimed_at = claimed_at - interval '10 minutes'");
+    const recorder = createFakeRecorder();
+    const result = await sweepMissedPings({ store, recorder, logger });
+    expect(result.recorded).toBe(1);
+    // Pod A wakes up late and records the same window again: deduplicated.
+    const [late] = recorder.missed;
+    const again = await recorder.recordMissedRun({
+      slice: late!.slice,
+      deadline: late!.deadline,
+      message: "late",
+      idempotencyKey: [...recorder.keys][0]!,
+    });
+    expect(again?.duplicate).toBe(true);
+    expect(recorder.missed).toHaveLength(1);
+    // The window is advanced: nothing further to claim.
+    expect(await store.claimDue({ limit: 10 })).toHaveLength(0);
+  });
+
+  it("a new endpoint with no deadline is never claimed", async () => {
+    const store = createEndpointStore({ db: testDb.db });
+    await store.create({ slice: slice(5000), tokenHash: mintPushToken().tokenHash, deadline: null });
+    const claimed = (await store.claimDue({ limit: 500 })).filter((c) => c.slice.configurationId === "cfg-5000");
+    expect(claimed).toHaveLength(0);
+  });
 });

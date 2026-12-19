@@ -209,6 +209,7 @@ export function createPingHandler(deps: PingHandlerDeps) {
       fields,
       action: parsed.action,
       now,
+      clientKey: request.headers.get("idempotency-key")?.trim().slice(0, 100) || undefined,
     });
   }
 
@@ -238,7 +239,9 @@ export function createPingHandler(deps: PingHandlerDeps) {
     fields,
     action,
     now,
+    clientKey,
   }: {
+    clientKey: string | undefined;
     endpoint: NonNullable<Awaited<ReturnType<PingStore["findByTokenHash"]>>>;
     slice: ReturnType<typeof rowSlice>;
     config: PushConfig;
@@ -278,12 +281,21 @@ export function createPingHandler(deps: PingHandlerDeps) {
         : {}),
     };
 
+    // One key per LOGICAL ping: the caller's `Idempotency-Key`, else the state
+    // this ping builds on (the previous finish). A retry of a ping whose state
+    // write failed sees the same previous state, so it records nothing new; the
+    // next genuine ping sees the advanced state and gets a new key.
+    const idempotencyKey = `push-ping:${endpoint.id}:${
+      clientKey ?? `${endpoint.lastPingAt?.getTime() ?? "first"}:${status}`
+    }`;
+
     // Record the run FIRST: if the state write then fails the job's retry
     // yields a duplicate run (harmless), never a lost one.
     const recorded = await recorder.recordObservedRun({
       slice,
       observation,
       observedAt: now,
+      idempotencyKey,
     });
     if (!recorded) return NOT_FOUND();
 

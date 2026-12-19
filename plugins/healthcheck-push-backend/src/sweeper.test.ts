@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import type { ClaimedMiss } from "./endpoint-store";
-import { sweepMissedPings, type SweepStore } from "./sweeper";
+import { missIdempotencyKey, sweepMissedPings, type SweepStore } from "./sweeper";
 import { createFakeRecorder, pushConfig } from "./test-support";
 
 const NOW = new Date("2025-01-01T12:00:00Z");
@@ -140,5 +140,24 @@ describe("sweepMissedPings", () => {
     const { store } = fakeStore([]);
     const recorder = createFakeRecorder();
     expect(await sweepMissedPings({ store, recorder, logger })).toEqual({ recorded: 0, skipped: 0 });
+  });
+});
+
+describe("idempotent missed runs", () => {
+  it("records a window under one key, so a retry or a reclaim records it once", async () => {
+    const recorder = createFakeRecorder();
+    // The same window is claimed twice (a reclaim after a crash).
+    const first = fakeStore([miss()]);
+    const second = fakeStore([miss()]);
+    await sweepMissedPings({ store: first.store, recorder, logger });
+    await sweepMissedPings({ store: second.store, recorder, logger });
+    expect(recorder.missed).toHaveLength(1);
+    expect([...recorder.keys]).toEqual([missIdempotencyKey({ id: "ep-1", deadline: DEADLINE })]);
+  });
+
+  it("a different window has a different key", () => {
+    expect(missIdempotencyKey({ id: "a", deadline: DEADLINE })).not.toBe(
+      missIdempotencyKey({ id: "a", deadline: new Date(DEADLINE.getTime() + 1) }),
+    );
   });
 });

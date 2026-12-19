@@ -8,6 +8,13 @@
       "when": 1797697679749,
       "tag": "0000_motionless_shotgun",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797700799204,
+      "tag": "0001_lowly_nocturne",
+      "breakpoints": true
     }
   ]
 }

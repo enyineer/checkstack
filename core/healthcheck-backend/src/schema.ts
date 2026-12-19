@@ -10,6 +10,7 @@ import {
   primaryKey,
   unique,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type {
@@ -288,8 +289,17 @@ export const healthCheckRuns = pgTable(
      */
     sourceLabel: text("source_label"),
     timestamp: timestamp("timestamp").defaultNow().notNull(),
+    /**
+     * Idempotency key of a run recorded by a push plugin (a received ping, a
+     * missed call): a retry of the same logical run carries the same key and
+     * is recognised instead of recorded twice. null for every pulled run.
+     */
+    idempotencyKey: text("idempotency_key"),
   },
   (t) => ({
+    idempotencyKeyUq: uniqueIndex("health_check_runs_idempotency_key_uq")
+      .on(t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} IS NOT NULL`),
     // The status read path reads the last N runs for a (system, check) slice
     // ordered by timestamp DESC. Without a supporting index every such read
     // sequential-scans the whole (multi-million-row) table and sorts. Postgres

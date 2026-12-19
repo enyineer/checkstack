@@ -7,6 +7,14 @@ import type { PushObservation } from "./observation";
 
 type Db = SafeDatabase<typeof schema>;
 
+/**
+ * How long a claim stays exclusive. A claim that is neither recorded-and-advanced
+ * nor given back within it belongs to a pod that died: it is reclaimed. Far
+ * longer than a record takes, and a late original is harmless because the
+ * missed run carries an idempotency key.
+ */
+export const CLAIM_LEASE_SECONDS = 120;
+
 /** A row claimed by the sweeper: a deadline that passed without a ping. */
 export interface ClaimedMiss {
   id: string;
@@ -98,7 +106,8 @@ export function createEndpointStore({ db }: { db: Db }) {
     }: {
       slice: PushSlice;
       tokenHash: string;
-      deadline: Date;
+      /** `null`: waiting for the first ping, nothing is overdue yet. */
+      deadline: Date | null;
     }): Promise<boolean> {
       const inserted = await db
         .insert(pushEndpoints)
@@ -208,15 +217,19 @@ export function createEndpointStore({ db }: { db: Db }) {
     async claimDue({ limit }: { limit: number }): Promise<ClaimedMiss[]> {
       const result = await db.execute(sql`
         UPDATE push_endpoints AS e
-        SET missed_for = e.next_deadline, updated_at = now()
+        SET missed_for = e.next_deadline, claimed_at = statement_timestamp(), updated_at = now()
         WHERE e.id IN (
           SELECT id FROM push_endpoints
-          WHERE next_deadline < statement_timestamp() AND missed_for IS DISTINCT FROM next_deadline
+          WHERE next_deadline < statement_timestamp()
+            AND (missed_for IS DISTINCT FROM next_deadline
+                 OR claimed_at < statement_timestamp() - make_interval(secs => ${CLAIM_LEASE_SECONDS}))
           ORDER BY next_deadline
           LIMIT ${limit}
           FOR UPDATE SKIP LOCKED
         )
-        AND e.next_deadline < statement_timestamp() AND e.missed_for IS DISTINCT FROM e.next_deadline
+        AND e.next_deadline < statement_timestamp()
+        AND (e.missed_for IS DISTINCT FROM e.next_deadline
+             OR e.claimed_at < statement_timestamp() - make_interval(secs => ${CLAIM_LEASE_SECONDS}))
         RETURNING e.id, e.configuration_id, e.system_id, e.environment_id,
                   e.next_deadline, e.last_start_at
       `);
@@ -249,7 +262,7 @@ export function createEndpointStore({ db }: { db: Db }) {
     async unclaim({ id, deadline }: { id: string; deadline: Date }): Promise<void> {
       await db
         .update(pushEndpoints)
-        .set({ missedFor: null })
+        .set({ missedFor: null, claimedAt: null })
         .where(
           and(
             eq(pushEndpoints.id, id),
@@ -275,7 +288,7 @@ export function createEndpointStore({ db }: { db: Db }) {
     }): Promise<void> {
       await db
         .update(pushEndpoints)
-        .set({ nextDeadline, lastStartAt: null, updatedAt: sql`now()` })
+        .set({ nextDeadline, lastStartAt: null, claimedAt: null, updatedAt: sql`now()` })
         .where(
           and(eq(pushEndpoints.id, id), eq(pushEndpoints.nextDeadline, fromDeadline)),
         );

@@ -293,3 +293,42 @@ describe("resolveFinishStatus", () => {
     });
   });
 });
+
+describe("retrying a ping", () => {
+  it("a retry after a failed state write records the run ONCE", async () => {
+    const { token, call, recorder, store } = setup();
+    const original = store.applyFinish;
+    let failures = 1;
+    store.applyFinish = async (args) => {
+      if (failures-- > 0) throw new Error("state write failed");
+      return original(args);
+    };
+    expect((await call(`/api/push/${token}`)).status).toBe(500);
+    // The job retries the same logical ping.
+    expect((await call(`/api/push/${token}`)).status).toBe(200);
+    expect(recorder.observed).toHaveLength(1);
+    expect(store.row.lastPingStatus).toBe("ok");
+  });
+
+  it("the next genuine ping is a new run", async () => {
+    const { token, call, recorder, clock } = setup();
+    await call(`/api/push/${token}`);
+    clock.now = new Date(T0.getTime() + 3_600_000);
+    await call(`/api/push/${token}`);
+    expect(recorder.observed).toHaveLength(2);
+  });
+
+  it("a caller-supplied Idempotency-Key makes any retry record once", async () => {
+    const { token, handler, recorder, clock } = setup();
+    const send = () =>
+      handler(
+        new Request(`http://checkstack.test/api/push/${token}`, {
+          headers: { "x-forwarded-for": "10.0.0.1", "idempotency-key": "run-42" },
+        }),
+      );
+    await send();
+    clock.now = new Date(T0.getTime() + 3_600_000);
+    await send();
+    expect(recorder.observed).toHaveLength(1);
+  });
+});

@@ -513,6 +513,8 @@ export async function persistRunAndReact(params: {
    * the deadline the call was due, not when the sweeper noticed.
    */
   stampRowTimestamp?: boolean;
+  /** Unique key of a push-recorded run (see `health_check_runs.idempotency_key`). */
+  idempotencyKey?: string;
 }): Promise<void> {
   const {
     db,
@@ -537,6 +539,7 @@ export async function persistRunAndReact(params: {
     runTimestamp,
     suppressSubscriberNotification = false,
     stampRowTimestamp = false,
+    idempotencyKey,
   } = params;
   // The raw responses captured before ephemeral stripping travel inside the
   // result; lift them out FIRST so neither the run row, the aggregate, the
@@ -584,6 +587,7 @@ export async function persistRunAndReact(params: {
               sourceId,
               sourceLabel,
               ...(stampRowTimestamp ? { timestamp: runTimestamp } : {}),
+              ...(idempotencyKey ? { idempotencyKey } : {}),
             })
             .returning({ id: healthCheckRuns.id });
           if (captures && inserted) {

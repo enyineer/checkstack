@@ -12,9 +12,9 @@ Use it for anything that has no port to probe: nightly backups, certificate rene
 1. You create a Push check and tell it when to expect calls: every N minutes, or on a cron schedule in a time zone, plus a grace period.
 2. You assign the check to a system and create its **ping URL** in the check's per-system settings. The URL is shown once.
 3. Your job calls the URL when it finishes (and optionally when it starts).
-4. Every call becomes a health check run. A call that reports a failure turns the check unhealthy through the check's rules, like any other check item. A call that never arrives becomes an unhealthy run stamped at the time it was due.
+4. Every call becomes a health check run, shown with the source **Push** in the run history. A call that reports a failure turns the check unhealthy through the check's rules, like any other check item. A call that never arrives becomes an unhealthy run stamped at the time it was due.
 
-Checkstack never connects to your job. Push checks run on the core instance only; they cannot be assigned to satellites.
+Checkstack never connects to your job. A push check has no timer, so its stored interval is the expected gap between calls, taken from the schedule. Push checks run on the core instance only; they cannot be assigned to satellites.
 
 ## Create the check
 
@@ -26,7 +26,7 @@ Checkstack never connects to your job. Push checks run on the core instance only
 4. Turn on **Expect a start ping** if the job calls `/start` when it begins. Checkstack then measures the run time and turns the check unhealthy when a started run does not finish within **Longest run**.
 5. Assign the check to a system, save it, and open that system's settings in the editor. Choose **Create URL**.
 
-A new check starts expecting a call as soon as its URL exists. If the job has not run yet, you may see "Call overdue" until it first calls.
+A new URL starts in **Waiting for the first ping**: nothing is overdue and no missed run is recorded until the first call arrives, so you can create the URL before the job is scheduled. After the first call every window is watched. To be alerted when the very first call does not arrive, turn on **Alert if no call arrives in the first window**: the clock then starts when the URL is created.
 
 > [!IMPORTANT]
 > The URL contains a secret token and is shown once. Only a hash of the token is stored, so it cannot be shown again. If you lose it, use **Rotate URL** to get a new one; the old URL stops working at once.
@@ -80,6 +80,8 @@ curl -fsS -m 10 --retry 3 -o /dev/null \
 | `exitCode` (or `exit`) | query or body | An integer. Non-zero is a failure. |
 | `durationMs` (or `duration`) | query or body | Milliseconds. Without it, the time between the start and finish calls is used. |
 | `payload` (or `data`) | JSON or form body, query | Valid JSON up to 16,000 characters, for rules with a JSON path. |
+
+Send an `Idempotency-Key` header to make your own retries safe: calls with the same key record one run. Without it, a retry of a call whose first attempt failed on the server also records one run.
 
 The request body is limited to 64 KB.
 
@@ -154,7 +156,7 @@ The **Job ping** check item exposes what the job reported, so you can write rule
 
 | Value | Meaning |
 | --- | --- |
-| Reported status | `ok` or `fail`. The default rule requires `ok`. |
+| Reported status | `ok` or `fail`. When a check item has no rules, Checkstack applies the default rule (status equals `ok`), also for checks created through the API or GitOps. Rules you add replace it. |
 | Exit code | The exit code, when the job sent one. |
 | Job duration | Milliseconds, reported or measured between the start and finish calls. |
 | Message | The text the job sent. |
@@ -169,6 +171,7 @@ Example: alert when a backup is too small or too slow. Add the rules **Payload (
 
 - A **paused** check records no missed runs, and its URL answers as if it did not exist until you resume it.
 - A system in a **maintenance window** records no missed runs. The next expected call after the window is watched normally.
+- A missed window is recorded once, even if the pod that found it crashed halfway: the window is reclaimed after two minutes and recorded under one key.
 - After a long outage Checkstack records **one** missed run, then waits for the next real window. It never backfills a run for every call that was missed.
 
 ## Limits and safety

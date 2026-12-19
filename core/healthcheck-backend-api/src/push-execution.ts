@@ -83,6 +83,11 @@ export interface PushSliceInfo {
 /** The outcome of recording one push run. */
 export interface RecordedPushRun {
   status: HealthCheckStatus;
+  /**
+   * True when a run with the same `idempotencyKey` was already recorded: this
+   * call recorded nothing new (a retry, or a crash that was recovered).
+   */
+  duplicate?: boolean;
 }
 
 /**
@@ -116,6 +121,8 @@ export interface PushRunRecorder {
     observation: unknown;
     /** When the ping arrived; stamps the run and its hourly bucket. */
     observedAt: Date;
+    /** A retry of the same logical ping carries the same key and records once. */
+    idempotencyKey?: string;
   }): Promise<RecordedPushRun | undefined>;
   /**
    * Record a synthesized `unhealthy` run: the expected call never came.
@@ -127,5 +134,7 @@ export interface PushRunRecorder {
     slice: PushSlice;
     deadline: Date;
     message: string;
+    /** A retry of the same missed window carries the same key and records once. */
+    idempotencyKey?: string;
   }): Promise<RecordedPushRun | undefined>;
 }

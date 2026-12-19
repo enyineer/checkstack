@@ -322,6 +322,31 @@ export class HealthCheckService {
   private getCollectorSchema: GetCollectorSchema = (collectorId) =>
     this.collectorRegistry.getCollector(collectorId)?.collector.config.schema;
 
+  /**
+   * The interval to store. A push check has no timer, so the strategy's
+   * expected gap between calls replaces whatever the caller sent (30 days at
+   * most); every other strategy keeps the caller's value.
+   */
+  private storedInterval({
+    strategyId,
+    config,
+    requested,
+  }: {
+    strategyId: string;
+    config: unknown;
+    requested: number;
+  }): number {
+    const strategy = this.registry.getStrategy(strategyId);
+    if (!isPushStrategy({ strategy })) return requested;
+    try {
+      const expected = strategy?.expectedIntervalSeconds?.(config);
+      if (expected === undefined) return requested;
+      return Math.min(Math.max(1, Math.round(expected)), 30 * 24 * 3600);
+    } catch {
+      return requested;
+    }
+  }
+
   /** Schema lookup for a strategy, or undefined when unregistered. */
   private getStrategySchema(strategyId: string) {
     return this.registry.getStrategy(strategyId)?.config.schema;
@@ -394,7 +419,11 @@ export class HealthCheckService {
             strategyId: data.strategyId,
             config: configToStore,
             collectors: collectorsToStore ?? undefined,
-            intervalSeconds: data.intervalSeconds,
+            intervalSeconds: this.storedInterval({
+              strategyId: data.strategyId,
+              config: data.config,
+              requested: data.intervalSeconds,
+            }),
             isTemplate: false, // Defaulting for now
             assignmentDefaults:
               normalizeAssignmentDefaults(data.assignmentDefaults) ?? null,
@@ -725,7 +754,23 @@ export class HealthCheckService {
         }
       }
 
-      const { assignmentDefaults, ...rest } = body;
+      const { assignmentDefaults, ...parts } = body;
+      // A push check's stored interval follows its schedule (see storedInterval).
+      const rest = { ...parts };
+      if (parts.config !== undefined || parts.strategyId !== undefined) {
+        const current = await this.getConfiguration(id);
+        const strategyId = parts.strategyId ?? current?.strategyId;
+        if (
+          strategyId &&
+          isPushStrategy({ strategy: this.registry.getStrategy(strategyId) })
+        ) {
+          rest.intervalSeconds = this.storedInterval({
+            strategyId,
+            config: parts.config ?? current?.config,
+            requested: parts.intervalSeconds ?? current?.intervalSeconds ?? 60,
+          });
+        }
+      }
       // The hook runs as the LAST statement of the write transaction and only
       // for a row that exists (a missing id announces nothing).
       let mapped: HealthCheckConfiguration | undefined;
@@ -1238,7 +1283,11 @@ export class HealthCheckService {
             strategyId: configuration.strategyId,
             config: configToStore,
             collectors: collectorsToStore ?? undefined,
-            intervalSeconds: configuration.intervalSeconds,
+            intervalSeconds: this.storedInterval({
+              strategyId: configuration.strategyId,
+              config: configuration.config,
+              requested: configuration.intervalSeconds,
+            }),
             isTemplate: false,
             assignmentDefaults: assignmentDefaults ?? null,
           })

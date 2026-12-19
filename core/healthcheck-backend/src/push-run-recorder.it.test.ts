@@ -72,6 +72,7 @@ class StubStrategy extends HealthCheckStrategyBase<
   capabilities = { execution: "push" as const };
   config = new Versioned({ version: 1, schema: baseStrategyConfigSchema });
   aggregatedResult = new VersionedAggregated({ version: 1, fields: aggregatedFields });
+  expectedIntervalSeconds = () => 86_400;
   protected connect(): Promise<ConnectedClient<StubClient>> {
     return Promise.reject(new Error("never probed"));
   }
@@ -118,6 +119,7 @@ describe.skipIf(!isIntegrationEnabled())("push run recorder (real Postgres)", ()
   let testDb: TestDb<typeof schema>;
   let recorder: ReturnType<typeof createPushRunRecorder>["recorder"];
   let inMaintenance = false;
+  let registriesRef!: ReturnType<typeof createHealthCheckRegistries>;
 
   const runs = async () =>
     (
@@ -133,6 +135,7 @@ describe.skipIf(!isIntegrationEnabled())("push run recorder (real Postgres)", ()
       migrationsFolder: resolve(import.meta.dir, "../drizzle"),
     });
     const registries = createHealthCheckRegistries();
+    registriesRef = registries;
     registries.strategyPoint({ plugin: meta }).register(new StubStrategy());
     registries.collectorPoint({ plugin: meta }).register(new StubCollector() as never);
 
@@ -244,5 +247,43 @@ describe.skipIf(!isIntegrationEnabled())("push run recorder (real Postgres)", ()
     await testDb.pool.query("DELETE FROM system_health_checks WHERE configuration_id = $1", [CONFIG_ID]);
     expect(await recorder.getSliceState({ slice })).toEqual({ kind: "unassigned" });
     expect(await recorder.listSlices({ configurationId: CONFIG_ID, systemId: SYSTEM_ID })).toBeUndefined();
+  });
+
+  it("records under a key ONCE: a retry or a recovered crash creates no second run", async () => {
+    await testDb.pool.query(
+      "INSERT INTO system_health_checks (system_id, configuration_id, environment_ids) VALUES ($1, $2, '[]'::jsonb) ON CONFLICT DO NOTHING",
+      [SYSTEM_ID, CONFIG_ID],
+    );
+    const before = (await runs()).length;
+    const at = new Date(Date.now() - 1000);
+    const first = await recorder.recordObservedRun({ slice, observation: { status: "ok" }, observedAt: at, idempotencyKey: "push-ping:k1" });
+    const retry = await recorder.recordObservedRun({ slice, observation: { status: "ok" }, observedAt: new Date(), idempotencyKey: "push-ping:k1" });
+    expect(first?.duplicate).toBeUndefined();
+    expect(retry).toMatchObject({ duplicate: true });
+
+    const deadline = new Date(Date.now() - 5000);
+    const miss = () => recorder.recordMissedRun({ slice, deadline, message: "gone", idempotencyKey: "push-miss:k2" });
+    const [a, b] = await Promise.all([miss(), miss()]);
+    // Two racing recorders: exactly one wins, the other reports a duplicate.
+    expect([a?.duplicate, b?.duplicate].filter(Boolean)).toHaveLength(1);
+    expect((await runs()).length).toBe(before + 2);
+  });
+
+  it("labels a push run's source Push", async () => {
+    const rows = await testDb.pool.query("SELECT DISTINCT source_label FROM health_check_runs");
+    expect(rows.rows).toEqual([{ source_label: "Push" }]);
+  });
+
+  it("stores a push check's interval from its schedule, not what the caller sent", async () => {
+    const service = new HealthCheckService(testDb.db, registriesRef.strategies, registriesRef.collectors);
+    const created = await service.createConfiguration({
+      name: "Weekly",
+      strategyId: "healthcheck-pushstub.push",
+      intervalSeconds: 60,
+      config: {},
+    });
+    expect(created.intervalSeconds).toBe(86_400);
+    const updated = await service.updateConfiguration(created.id, { config: { timeout: 30_000 }, intervalSeconds: 5 });
+    expect(updated?.intervalSeconds).toBe(86_400);
   });
 });

@@ -50,13 +50,13 @@ describe("endpointState", () => {
 });
 
 function fakeStore() {
-  const created: Array<{ tokenHash: string; deadline: Date }> = [];
+  const created: Array<{ tokenHash: string; deadline: Date | null }> = [];
   let existing = false;
   const rows = new Map<string, ReturnType<typeof endpointRow>>();
   const store = {
     dbNow: async () => NOW,
     listForAssignment: async () => [...rows.values()],
-    create: async ({ tokenHash, deadline }: { tokenHash: string; deadline: Date }) => {
+    create: async ({ tokenHash, deadline }: { tokenHash: string; deadline: Date | null }) => {
       if (existing) return false;
       existing = true;
       created.push({ tokenHash, deadline });
@@ -75,7 +75,7 @@ function fakeStore() {
 describe("the endpoint service", () => {
   const logger = createMockLogger() as never;
 
-  it("creates an endpoint: returns the token ONCE, stores only its hash, starts the clock", async () => {
+  it("creates an endpoint: returns the token ONCE, stores only its hash, and WAITS for the first ping", async () => {
     const { store, created } = fakeStore();
     const service = createEndpointService({ store, recorder: createFakeRecorder(), logger });
     const revealed = await service.create({ slice });
@@ -84,6 +84,20 @@ describe("the endpoint service", () => {
     expect(created).toHaveLength(1);
     expect(created[0]!.tokenHash).toBe(hashPushToken({ token: revealed.token }));
     expect(JSON.stringify(created)).not.toContain(revealed.token);
+    // Nothing is overdue before the first call.
+    expect(created[0]!.deadline).toBeNull();
+    const [row] = (await service.list({ configurationId: "cfg-1", systemId: "sys-1" })).endpoints;
+    expect(row).toMatchObject({ hasToken: true, state: "waiting", nextDeadline: null });
+  });
+
+  it("starts the clock at creation only when the check opts in", async () => {
+    const { store, created } = fakeStore();
+    const service = createEndpointService({
+      store,
+      recorder: createFakeRecorder({ config: pushConfig({ alertBeforeFirstPing: true }) }),
+      logger,
+    });
+    await service.create({ slice });
     // 60 minutes + 5 minutes grace from "now".
     expect(created[0]!.deadline).toEqual(new Date("2025-01-01T13:05:00Z"));
   });
@@ -93,7 +107,12 @@ describe("the endpoint service", () => {
     const service = createEndpointService({
       store,
       recorder: createFakeRecorder({
-        config: pushConfig({ schedule: "cron", cron: "0 14 * * *", timezone: "UTC" }),
+        config: pushConfig({
+          schedule: "cron",
+          cron: "0 14 * * *",
+          timezone: "UTC",
+          alertBeforeFirstPing: true,
+        }),
       }),
       logger,
     });

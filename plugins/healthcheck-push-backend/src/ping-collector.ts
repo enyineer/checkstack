@@ -176,6 +176,9 @@ export class PingCollector
 
   supportedPlugins = [pushTransportPlugin];
 
+  /** A reported failure is unhealthy even when no rule was ever configured. */
+  defaultRulesWhenUnruled = true;
+
   config = new Versioned({ version: 1, schema: pingConfigSchema });
   result = new Versioned({ version: 1, schema: pingResultSchema });
   resultContract = pingResultContract;
