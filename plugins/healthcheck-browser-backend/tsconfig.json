@@ -1,0 +1,35 @@
+{
+  "extends": "@checkstack/tsconfig/backend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../core/backend-api"
+    },
+    {
+      "path": "../../core/common"
+    },
+    {
+      "path": "../../core/healthcheck-backend-api"
+    },
+    {
+      "path": "../../core/healthcheck-common"
+    },
+    {
+      "path": "../../core/healthcheck-execution"
+    },
+    {
+      "path": "../../core/secrets-common"
+    },
+    {
+      "path": "../../core/template-engine"
+    },
+    {
+      "path": "../../core/test-utils-backend"
+    },
+    {
+      "path": "../healthcheck-browser-common"
+    }
+  ]
+}

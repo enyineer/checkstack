@@ -1,0 +1,42 @@
+{
+  "name": "@checkstack/healthcheck-browser-backend",
+  "version": "0.0.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "checkstack": {
+    "type": "backend",
+    "pluginId": "healthcheck-browser",
+    "satellite": true
+  },
+  "scripts": {
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "pack": "bunx @checkstack/scripts plugin-pack"
+  },
+  "dependencies": {
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/healthcheck-backend-api": "workspace:*",
+    "@checkstack/healthcheck-browser-common": "workspace:*",
+    "@checkstack/healthcheck-common": "workspace:*",
+    "@checkstack/secrets-common": "workspace:*",
+    "@checkstack/template-engine": "workspace:*",
+    "playwright": "1.62.1",
+    "playwright-core": "1.62.1",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@checkstack/healthcheck-execution": "workspace:*",
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.0.0",
+    "typescript": "^5.0.0"
+  },
+  "description": "Checkstack healthcheck-browser-backend plugin: runs browser checks with Chromium",
+  "author": {
+    "name": "Checkstack contributors"
+  },
+  "license": "Elastic-2.0"
+}
