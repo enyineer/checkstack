@@ -110,7 +110,8 @@ export const SecretPicker: React.FC<SecretPickerProps> = ({
             variant="secondary"
             className="w-full justify-between font-normal"
             id={id}
-            aria-label={label}
+            // Names the field and its choice, so the visible text is part of the accessible name.
+            aria-label={`${label}: ${value || placeholder}`}
             aria-invalid={invalid ? true : undefined}
             disabled={disabled}
           >

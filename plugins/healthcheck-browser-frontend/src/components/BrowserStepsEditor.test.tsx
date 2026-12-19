@@ -129,7 +129,7 @@ describe("import review", () => {
     mount({ onState: (state) => states.push(state) });
     paste();
     const sheet = await screen.findByTestId("import-review");
-    fireEvent.click(within(sheet).getByRole("button", { name: "Secret" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Secret:/ }));
     fireEvent.click(await screen.findByRole("button", { name: "login_password" }));
     fireEvent.click(within(sheet).getByLabelText(/Add check: Check that the page URL/));
     const apply = within(sheet).getByTestId("import-apply") as HTMLButtonElement;

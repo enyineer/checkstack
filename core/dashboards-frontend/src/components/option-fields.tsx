@@ -292,6 +292,6 @@ export const PanelMessage: React.FC<{
   <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-4 text-center">
     {icon && <div className="mb-1 text-muted-foreground/60">{icon}</div>}
     <p className="text-sm font-medium text-muted-foreground">{title}</p>
-    {description && <p className="max-w-xs text-xs text-muted-foreground/80">{description}</p>}
+    {description && <p className="max-w-xs text-xs text-muted-foreground">{description}</p>}
   </div>
 );

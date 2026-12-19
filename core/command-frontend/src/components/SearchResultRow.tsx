@@ -56,7 +56,7 @@ export const SearchResultRow: React.FC<SearchResultRowProps> = ({
           {result.title}
         </span>
         {result.subtitle && (
-          <span className="block truncate text-xs text-muted-foreground/80 mt-0.5">
+          <span className="block truncate text-xs text-muted-foreground mt-0.5">
             {result.subtitle}
           </span>
         )}

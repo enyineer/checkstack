@@ -9,6 +9,7 @@
       "default": "const",
       "matchSecretNames": "function",
       "secretNameProblem": "function",
+      "secretPickerReads": "const",
       "useSecretNames": "function"
     }
   },
