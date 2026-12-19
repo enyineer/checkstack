@@ -318,6 +318,7 @@ Some surfaces stay hand-built (a builder canvas, a dependency graph editor). The
 
 - **Caller-scoped pickers.** `ScopedResourcePicker` from `@checkstack/auth-frontend` (`resourceType`, `action: "read" | "manage"`, `excludeIds`, `multiple`) is the shared `ResourcePicker` over `auth.pickResources`, the same source a `field.resource` field uses. `excludeIds` is applied on the server before paging. To show names for ids you already hold, use `useResourceNames({ resourceType, ids })` instead of loading the whole list.
 - **Short local lists.** To pick from a list you already hold (your own teams, the environments a scope source returns), give `ResourcePicker` the pair from `useLocalResourceSource({ items })` (`@checkstack/ui`): it sorts by name, filters by substring and keeps a selected id that left the list visible. Memoize `items`. Never hand-roll a search box over a checkbox list.
+- **Layout.** Fields side by side go in `FormGrid` with `FormRow` children, never a hand-rolled `grid` / `flex` row; see [Form layout](/checkstack/developer-guide/frontend/form-layout/).
 - **Primitives.** `FormRow`, `FieldGroup`, `NumberInput`, `DurationInput`, `Select` and `KeyValueEditor` (`keyLabel`, `valueLabel`, `addLabel`, `emptyText`; duplicate keys are marked inline) from `@checkstack/ui`.
 - **Errors.** Validation never goes in a toast: show it with `FormError` under the field, revealed on the first submit, and show save errors with a `FormError` above the footer.
 - **No branching on built-in ids.** A frontend never switches or compares over `BUILTIN_*_IDS`. Derive defaults (`schema.parse({})`), editors and behaviour from the part's schema or its declared metadata.
@@ -349,6 +350,7 @@ export const sloSpec = toGitOpsSpec({
 | --- | --- |
 | `scripts/form-hints.test.ts` | a registered config schema does not convert to JSON Schema, or a field lacks a label, enum labels or `field.duration` for a time span |
 | `scripts/form-controls.test.ts` | frontend code has a native `<select>` or a number input for a time span |
+| `scripts/form-layout.test.ts` | frontend code has a raw `<label>`, a native `<datalist>`, an `h-*` class on a control, or a hand-rolled row of labelled controls instead of `FormGrid` |
 | `scripts/form-references.test.ts` | a `field.resource` type is not registered, a `field.options` ref is not defined in a `*-common` or not contributed by a frontend, or a `field.custom` kind has no renderer |
 | `scripts/registry-config-validators.test.ts` | a `registryConfig` marker has no validator, or the generated dry run does not report every issue of an invalid config |
 | `scripts/settings-forms.test.ts` | a `defineSettings` in a `*-common` package is not rendered through `SettingsForm` / `SchemaForm`, or a settings deep link names a field that does not exist |
