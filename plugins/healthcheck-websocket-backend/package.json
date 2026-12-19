@@ -20,6 +20,7 @@
     "@checkstack/healthcheck-backend-api": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/net-probe-utils": "workspace:*",
+    "@types/ws": "8.18.1",
     "ws": "8.23.3",
     "zod": "^4.2.1"
   },
@@ -28,7 +29,6 @@
     "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@types/bun": "^1.0.0",
-    "@types/ws": "8.18.1",
     "typescript": "^5.0.0"
   },
   "description": "Checkstack healthcheck-websocket-backend plugin",
