@@ -35,6 +35,16 @@ const ALLOWED: Record<string, string> = {
     "Integration-test infrastructure: connects to local test services with the test CA.",
   "core/outbound-proxy-backend/src/network-service.ts":
     "The outbound network service itself: it probes a host to LEARN its certificate chain (rejectUnauthorized: false) so an admin can trust it.",
+  "core/net-probe-utils/src/guarded-socket.ts":
+    "Shared socket helper: the caller passes the trusted CA list in `trust.ca`, resolved per run by each strategy with resolveOutboundCaIf.",
+  "plugins/healthcheck-imap-backend/src/imap-session.ts":
+    "Receives the already-resolved CA list as `options.ca` from strategy.ts, which calls resolveOutboundCaIf.",
+  "plugins/healthcheck-ldap-backend/src/ldap-session.ts":
+    "Receives the already-resolved CA list as `options.ca` from strategy.ts, which calls resolveOutboundCaIf.",
+  "plugins/healthcheck-mail-roundtrip-backend/src/roundtrip.ts":
+    "Receives the already-resolved CA list as `trust.ca` from strategy.ts, which calls resolveOutboundCaIf.",
+  "plugins/healthcheck-websocket-backend/src/ws-session.ts":
+    "Receives the already-resolved CA list as `options.ca` from strategy.ts, which calls resolveOutboundCaIf.",
 };
 
 /** file -> the change that adds the option. Delete the entry in the same commit. */
