@@ -4597,11 +4597,29 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/healthcheck-backend-api": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
+        "@checkstack/healthcheck-http-common": "workspace:*",
+        "@checkstack/secrets-common": "workspace:*",
+        "@checkstack/template-engine": "workspace:*",
+        "tough-cookie": "^6.1.1",
         "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-backend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
+    "plugins/healthcheck-http-common": {
+      "name": "@checkstack/healthcheck-http-common",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
@@ -5863,6 +5881,8 @@
     "@checkstack/healthcheck-grpc-backend": ["@checkstack/healthcheck-grpc-backend@workspace:plugins/healthcheck-grpc-backend"],
 
     "@checkstack/healthcheck-http-backend": ["@checkstack/healthcheck-http-backend@workspace:plugins/healthcheck-http-backend"],
+
+    "@checkstack/healthcheck-http-common": ["@checkstack/healthcheck-http-common@workspace:plugins/healthcheck-http-common"],
 
     "@checkstack/healthcheck-jenkins-backend": ["@checkstack/healthcheck-jenkins-backend@workspace:plugins/healthcheck-jenkins-backend"],
 
@@ -8876,9 +8896,15 @@
 
     "tinyspy": ["tinyspy@4.0.6", "", {}, "sha512-u8KszXvGfU68hVcZpRHKG28T0krMuv2G5nDhiHaMLen/gIuFEgIJhaJuO69qjnXg5paSrbPMFfx3brNuN8eVSg=="],
 
+    "tldts": ["tldts@7.6.9", "", { "dependencies": { "tldts-core": "^7.6.9" }, "bin": { "tldts": "bin/cli.js" } }, "sha512-+fZ1JHVP1v8QVngQV2sh6E3gajCG6xB3rw8gteAud/JzE7zQn8THIA44Dtgz5maH7sjXpc6MHa5d7Q3QWBlCiQ=="],
+
+    "tldts-core": ["tldts-core@7.6.9", "", {}, "sha512-Zg/E+Ea4gdr/IyTKRb6oZIR5e5DmtHZxwaYZTd1reO0zF68TgmFBbBlVmmewzmT+qpFZ9U9jKKR/eLlThcBhjQ=="],
+
     "tmp": ["tmp@0.2.7", "", {}, "sha512-e0votIpp4Uo2AJYSzVHV6xCcawuiez3DzqDAbrTc3YxBkplN6e+dM13ZeIcZnDg/QpSuU2zfZ3rzwY8ukEnaXw=="],
 
     "to-regex-range": ["to-regex-range@5.0.1", "", { "dependencies": { "is-number": "^7.0.0" } }, "sha512-65P7iz6X5yEr1cwcgvQxbbIw7Uk3gOy5dIdtZ4rDveLqhrdJP+Li/Hx6tyK0NEb+2GCyneCMJiGqrADCSNk8sQ=="],
+
+    "tough-cookie": ["tough-cookie@6.1.1", "", { "dependencies": { "tldts": "^7.0.5" } }, "sha512-rc1lW5ADTz0l5vDXcz/9SU9ud2n5c3eNyDHOaQjf1Qxiu6F4s/DcyCDRsRQ1E2jrgxrS9ig3WhK50nZtuoQ0Dw=="],
 
     "tr46": ["tr46@0.0.3", "", {}, "sha512-N3WMsuqV66lT30CrXNbEjx4GEwlow3v6rr4mCcv6prnfwhS01rkgyFdjPNBYd9br7LpXV1+Emh01fHnq2Gdgrw=="],
 

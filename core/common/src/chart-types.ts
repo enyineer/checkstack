@@ -61,6 +61,13 @@ export interface BaseHealthResultMeta {
    */
   "x-ephemeral"?: boolean;
   /**
+   * Keep this ephemeral field OUT of the run capture shown in the runs viewer.
+   * For fields that only exist so rules can read them (a flow's raw per-step
+   * responses, which the collector already summarises in a masked, size-capped
+   * trace field).
+   */
+  "x-uncaptured"?: boolean;
+  /**
    * Sensitivity multiplier for this field (default: 1.0).
    * Higher values = fewer alerts (wider threshold).
    * Lower values = more alerts (tighter threshold).

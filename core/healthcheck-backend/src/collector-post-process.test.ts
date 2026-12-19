@@ -171,3 +171,106 @@ describe("run capture", () => {
     expect(entries[0]?.[1]).toBe(sensitive ? MASKED_HEADER_VALUE : "value-1");
   });
 });
+
+describe("config-derived rules (compileAssertions)", () => {
+  const derivedSchema = z.object({
+    success: healthResultNumber({
+      "x-chart-type": "counter",
+      "x-chart-label": "Success",
+      "x-anomaly-enabled": false,
+    }),
+    raw: healthResultJSONPath({
+      "x-chart-label": "Raw",
+      "x-ephemeral": true,
+      "x-uncaptured": true,
+    }).optional(),
+    shown: healthResultJSONPath({ "x-chart-label": "Shown", "x-ephemeral": true }).optional(),
+  });
+  const configSchema = z.object({ limit: z.number() });
+  const derived = {
+    qualifiedId: "demo.flow",
+    collector: {
+      config: { schema: configSchema },
+      result: { schema: derivedSchema },
+      resultContract: defineCollectorResult({
+        schema: derivedSchema,
+        assertable: { success: { label: "Success", kind: "number" } },
+      }),
+      compileAssertions: ({
+        config,
+        result,
+      }: {
+        config: z.infer<typeof configSchema>;
+        result: Record<string, unknown>;
+      }) => [
+        { id: "own", field: "success", operator: "lessThan", value: config.limit },
+        ...(result.skipExtra === true
+          ? []
+          : [{ id: "extra", field: "success", operator: "greaterThan", value: 0 }]),
+      ],
+    },
+  } as unknown as RegisteredCollector;
+
+  it("grades the collector's own rules ahead of the stored ones", () => {
+    const processed = postProcessCollectorResult({
+      entry: {
+        id: "e1",
+        collectorId: "demo.flow",
+        config: { limit: 3 },
+        assertions: [{ id: "stored", field: "success", operator: "equals", value: 5 }],
+      },
+      registered: derived,
+      result: { success: 5 },
+      secretValues: new Set(),
+    });
+    const outcomes = processed.stored._assertions as Array<{ ruleId: string; passed: boolean }>;
+    expect(outcomes.map((outcome) => outcome.ruleId)).toEqual(["own", "extra", "stored"]);
+    expect(outcomes.map((outcome) => outcome.passed)).toEqual([false, true, true]);
+    expect(processed.verdict).toBe("unhealthy");
+  });
+
+  it("passes the raw result so a collector can drop rules for work that never ran", () => {
+    const processed = postProcessCollectorResult({
+      entry: { id: "e1", collectorId: "demo.flow", config: { limit: 9 } },
+      registered: derived,
+      result: { success: 1, skipExtra: true },
+      secretValues: new Set(),
+    });
+    const outcomes = processed.stored._assertions as Array<{ ruleId: string }>;
+    expect(outcomes.map((outcome) => outcome.ruleId)).toEqual(["own"]);
+  });
+
+  it("hands the collector the config exactly as stored (it reads old versions itself)", () => {
+    let seen: unknown;
+    const spying = {
+      qualifiedId: "demo.flow",
+      collector: {
+        ...(derived as unknown as { collector: object }).collector,
+        compileAssertions: ({ config }: { config: unknown }) => {
+          seen = config;
+          return [];
+        },
+      },
+    } as unknown as RegisteredCollector;
+    const stored = { limit: "stored-as-old-shape" };
+    postProcessCollectorResult({
+      entry: { id: "e1", collectorId: "demo.flow", config: stored },
+      registered: spying,
+      result: { success: 1 },
+      secretValues: new Set(),
+    });
+    expect(seen).toBe(stored);
+  });
+
+  it("keeps an x-uncaptured field out of the capture and out of the stored result", () => {
+    const processed = postProcessCollectorResult({
+      entry: { id: "e1", collectorId: "demo.flow", config: { limit: 9 } },
+      registered: derived,
+      result: { success: 1, raw: '{"a":1}', shown: '{"b":2}' },
+      secretValues: new Set(),
+    });
+    const fields = processed.capture?.sections.map((section) => section.field);
+    expect(fields).toEqual(["shown"]);
+    expect(processed.stored.raw).toBeUndefined();
+  });
+});

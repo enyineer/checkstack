@@ -142,6 +142,67 @@ describe("buildTemplateContext", () => {
   });
 });
 
+describe("registerSecretValue (values a collector learns during the run)", () => {
+  test("hands the caller's masker to the collector, so an extracted value joins the run's secrets", async () => {
+    const { strategy } = makeStrategy();
+    const learned = new Set<string>();
+    const registered = {
+      qualifiedId: "http.probe",
+      ownerPlugin: { pluginId: "http" },
+      collector: {
+        id: "probe",
+        config: { schema: z.object({ path: configString({}) }) },
+        result: { schema: z.object({}) },
+        execute: async ({ registerSecretValue }: { registerSecretValue?: (value: string) => void }) => {
+          registerSecretValue?.("token-from-a-response");
+          return { result: { ok: true } };
+        },
+      },
+    } as unknown as RegisteredCollector;
+
+    await runHealthCheckCollection<Entry>({
+      strategy,
+      strategyConfig: { url: "https://x" },
+      collectors: [{ storageKey: "c1", config: { path: "/" } }],
+      runContext,
+      pluginId: "http",
+      logger: silentLogger,
+      hooks: passthroughHooks(registered, {
+        registerSecretValue: (value) => learned.add(value),
+      }),
+    });
+    expect([...learned]).toEqual(["token-from-a-response"]);
+  });
+
+  test("a caller without a masker passes nothing (the collector must mask at the source)", async () => {
+    const { strategy } = makeStrategy();
+    let received: unknown = "unset";
+    const registered = {
+      qualifiedId: "http.probe",
+      ownerPlugin: { pluginId: "http" },
+      collector: {
+        id: "probe",
+        config: { schema: z.object({}) },
+        result: { schema: z.object({}) },
+        execute: async (params: { registerSecretValue?: unknown }) => {
+          received = params.registerSecretValue;
+          return { result: {} };
+        },
+      },
+    } as unknown as RegisteredCollector;
+    await runHealthCheckCollection<Entry>({
+      strategy,
+      strategyConfig: { url: "https://x" },
+      collectors: [{ storageKey: "c1", config: {} }],
+      runContext,
+      pluginId: "http",
+      logger: silentLogger,
+      hooks: passthroughHooks(registered),
+    });
+    expect(received).toBeUndefined();
+  });
+});
+
 describe("runHealthCheckCollection", () => {
   test("renders {{ environment.* }} in the STRATEGY config before connecting", async () => {
     const { strategy, connectedWith } = makeStrategy();

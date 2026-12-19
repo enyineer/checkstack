@@ -189,6 +189,11 @@ export interface HealthCheckCollectionHooks<TEntry> {
     entry: TEntry,
     registered: RegisteredCollector,
   ): Promise<Record<string, unknown>>;
+  /**
+   * Register a value a collector learned during the run (an extracted token)
+   * with the run's secret masker. Optional: a caller without a masker omits it.
+   */
+  registerSecretValue?(value: string): void;
   /** Turn a successful collector result into its stored outcome. */
   mapResult(args: {
     entry: TEntry;
@@ -379,6 +384,9 @@ export async function runHealthCheckCollection<TEntry>({
                 runContext,
                 signal,
                 ...(secretEnv ? { secretEnv } : {}),
+                ...(hooks.registerSecretValue
+                  ? { registerSecretValue: hooks.registerSecretValue }
+                  : {}),
               });
               return hooks.mapResult({
                 entry,
