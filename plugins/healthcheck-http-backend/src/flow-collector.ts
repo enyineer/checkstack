@@ -225,13 +225,34 @@ const baseContract = defineCollectorResult({
   defaults: [],
 });
 
+/**
+ * Name a compiled path into the responses field for a message, e.g.
+ * `$["me"]["json"].name` reads `Step "me" body $.name`, never the compiled path.
+ */
+export function describeResponsePath({ jsonPath }: { jsonPath: string }): string {
+  const match = /^\$\["([a-z0-9_]+)"\]\["(json|body|headers)"\](.*)$/.exec(jsonPath);
+  if (!match) return jsonPath;
+  const [, stepId, kind, rest = ""] = match;
+  const header = /^\["([^"]+)"\]$/.exec(rest);
+  if (kind === "headers") {
+    return header ? `Step "${stepId}" header ${header[1]}` : `Step "${stepId}" headers`;
+  }
+  if (rest === "") return `Step "${stepId}" body`;
+  return `Step "${stepId}" body $${rest.startsWith("[") || rest.startsWith(".") ? rest : `.${rest}`}`;
+}
+
 /** The contract, also labelling the flattened `steps.<id>.<metric>` fields. */
 export const flowResultContract: typeof baseContract = {
   ...baseContract,
   describeField: (name) =>
     baseContract.describeField(name) ??
     describeStepField({ name }) ??
-    (name === FLOW_RESPONSES_FIELD ? { label: "Step response" } : undefined),
+    (name === FLOW_RESPONSES_FIELD
+      ? {
+          label: "Step response",
+          describePath: (jsonPath: string) => describeResponsePath({ jsonPath }),
+        }
+      : undefined),
 };
 
 const flowAggregatedFields = {

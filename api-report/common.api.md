@@ -657,7 +657,7 @@ const FRONTEND_PLUGIN_TYPES: readonly ["frontend", "plugin"]
 
 ### FieldDescription
 ```ts
-interface FieldDescription { label: string; unit?: string; }
+interface FieldDescription { label: string; describePath?: (jsonPath: string) => string; unit?: string; }
 ```
 
 ### FieldDurationHint

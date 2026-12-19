@@ -606,3 +606,64 @@ describe("HTTP flow: collector contract", () => {
     ).toThrow();
   });
 });
+
+describe("HTTP flow: failure messages and masking of assertion values", () => {
+  it("labels a failed body, JSONPath or header assertion with the step, not the compiled path", async () => {
+    const steps = [
+      {
+        type: "request",
+        id: "me",
+        name: "Who am I",
+        url: "https://api.test/me",
+        assertions: [
+          { field: "body", jsonPath: "$.name", operator: "equals", value: "alice" },
+          { field: "headers", jsonPath: '$["x-env"]', operator: "equals", value: "prod" },
+          { field: "body", operator: "contains", value: "zzz" },
+        ],
+      },
+    ];
+    const outcome = await runFlowCheck({
+      client: scripted(() => ({ body: '{"name":"bob"}', headers: { "x-env": "dev" } })).client,
+      config: flowConfig({ steps }),
+    });
+    const text = outcome.evaluation.rules.map((rule) => rule.message ?? "").join("\n");
+    expect(text).toContain('Step "me" body $.name');
+    expect(text).toContain('Step "me" header x-env');
+    expect(text).toContain('Step "me" body should');
+    expect(text).not.toContain('["json"]');
+    expect(text).not.toContain('["headers"]');
+  });
+
+  it("a sensitive extracted value never reaches a failing assertion's actual, even without a masker (satellite)", async () => {
+    const secret = "sat-secret-token-77";
+    const config = flowConfig({
+      steps: [
+        {
+          type: "request",
+          id: "login",
+          name: "Log in",
+          url: "https://api.test/login",
+          extract: [{ from: "jsonPath", expression: "$.token", variable: "token" }],
+          assertions: [
+            { field: "body", jsonPath: "$.token", operator: "equals", value: "other" },
+            { field: "body", operator: "notContains", value: "token" },
+          ],
+        },
+      ],
+    });
+    const collector = new FlowCollector();
+    // A satellite passes no registerSecretValue: the output must already be masked.
+    const bare = await collector.execute({
+      config,
+      client: scripted(() => jsonResponse({ token: secret })).client,
+      pluginId: "healthcheck-http",
+    });
+    const graded = await runFlowCheck({
+      client: scripted(() => jsonResponse({ token: secret })).client,
+      config,
+    });
+    expect(graded.verdict).toBe("unhealthy");
+    expect(JSON.stringify(bare.result)).not.toContain(secret);
+    expect(JSON.stringify(graded.evaluation)).not.toContain(secret);
+  });
+});
