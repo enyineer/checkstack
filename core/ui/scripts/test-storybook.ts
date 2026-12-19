@@ -31,12 +31,14 @@ import {
   A11Y_THEMES,
   AXE_WCAG_TAGS,
   evaluateStory,
+  formAlignmentViolations,
   formatSummary,
   isFailure,
   selectStories,
   storybookIndexSchema,
   storyKey,
   type A11yTheme,
+  type MeasuredFormRow,
   type StoryOutcome,
 } from "./storybook-a11y.logic.ts";
 
@@ -249,6 +251,26 @@ async function checkStory({
       helpUrl: violation.helpUrl,
       nodes: violation.nodes.length,
     }));
+    // Form rows side by side must share their control line (FormGrid subgrid).
+    const grids: MeasuredFormRow[][] = await page.evaluate(() =>
+      [...document.querySelectorAll("[data-form-grid]")].map((grid) =>
+        [...grid.querySelectorAll(":scope > [data-form-row]")]
+          .filter((row) => row.querySelector("[data-form-control]") !== null)
+          .map((row) => ({
+            rowTop: row.getBoundingClientRect().top,
+            controlTop: (row.querySelector("[data-form-control]") as Element).getBoundingClientRect().top,
+          })),
+      ),
+    );
+    const alignment = formAlignmentViolations({ grids });
+    for (const id of alignment) {
+      violations.push({
+        id,
+        help: "Rows side by side in a FormGrid must share their control line",
+        helpUrl: "",
+        nodes: grids.length,
+      });
+    }
     return {
       key,
       outcome: evaluateStory({

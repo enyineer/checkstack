@@ -369,7 +369,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         {showStarterChoices && (
           <Select value="" onValueChange={handleStarterPick}>
             <SelectTrigger
-              className="w-[200px] min-w-0 shrink h-8 text-xs [&>span]:truncate"
+              className="w-[200px] min-w-0 shrink text-xs [&>span]:truncate"
               aria-label={`Start ${label} from a template`}
             >
               <SelectValue placeholder="Start from a template..." />
@@ -392,7 +392,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
         )}
         {showDropdown && (
           <Select value={selectedType} onValueChange={handleTypeChange}>
-            <SelectTrigger className="w-[130px] h-8 text-xs" aria-label={`${label} format`}>
+            <SelectTrigger className="w-[130px] text-xs" aria-label={`${label} format`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

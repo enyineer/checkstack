@@ -1479,7 +1479,7 @@ const SecretField: React.FC<{
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>Or use a stored secret:</span>
           <Select onValueChange={(name) => onChange(secretReference(name))}>
-            <SelectTrigger className="h-7 w-56" aria-label={`Stored secret for ${label}`}>
+            <SelectTrigger controlSize="sm" className="w-56" aria-label={`Stored secret for ${label}`}>
               <SelectValue placeholder="Pick a stored secret" />
             </SelectTrigger>
             <SelectContent>

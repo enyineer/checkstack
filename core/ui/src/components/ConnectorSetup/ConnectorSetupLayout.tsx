@@ -24,6 +24,7 @@ import {
   statusSummary,
 } from "./connector-setup.logic";
 import { resolveSchemaAnchor } from "./schema-sections.logic";
+import { Label } from "../Label";
 
 /**
  * The state of a connector setup page: its sections (Type, the schema's, any
@@ -239,12 +240,12 @@ export function ConnectorSetupLayout({
                 onCheckedChange={status.onEnabledChange}
                 {...(status.disabled === undefined ? {} : { disabled: status.disabled })}
               />
-              <label htmlFor={statusId} className="min-w-0 text-sm">
+              <Label htmlFor={statusId} className="font-normal leading-normal min-w-0 text-sm">
                 <span className="block">{status.label ?? "Enabled"}</span>
                 {status.description && (
                   <span className="mt-0.5 block text-xs text-muted-foreground">{status.description}</span>
                 )}
-              </label>
+              </Label>
             </div>
           </EditorSection>
         )}

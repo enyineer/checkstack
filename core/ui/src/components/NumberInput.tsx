@@ -79,7 +79,8 @@ export const NumberInput: React.FC<NumberInputProps> = ({
         placeholder={placeholder ?? (optional ? "Not set" : undefined)}
         disabled={disabled}
         invalid={invalid}
-        className={cn(size === "sm" && "h-8 text-sm", unit !== undefined && "w-40")}
+        controlSize={size}
+        className={cn(unit !== undefined && "w-40")}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => {

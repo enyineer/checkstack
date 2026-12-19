@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cn, focusRing } from "../utils";
+import { cn, type ControlSize, controlHeightFor, focusRing } from "../utils";
 import { useFormControlId } from "./form-control-id";
 
 export interface InputProps
@@ -19,10 +19,15 @@ export interface InputProps
    * width is zeroed.
    */
   appearance?: "field" | "bare";
+  /**
+   * `sm`: the dense control height for toolbars and filter bars. Never set an
+   * `h-*` class on a control: every control shares one height so fields line up.
+   */
+  controlSize?: ControlSize;
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, invalid, appearance = "field", "aria-invalid": ariaInvalid, id, ...props }, ref) => {
+  ({ className, type, invalid, appearance = "field", controlSize, "aria-invalid": ariaInvalid, id, ...props }, ref) => {
     const isInvalid = ariaInvalid ?? invalid;
     const controlId = useFormControlId(id);
     return (
@@ -31,10 +36,10 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         type={type}
         aria-invalid={isInvalid}
         className={cn(
-          "flex h-8 w-full text-sm placeholder:text-muted-foreground placeholder:italic disabled:cursor-not-allowed disabled:opacity-50",
+          "flex w-full text-sm placeholder:text-muted-foreground placeholder:italic disabled:cursor-not-allowed disabled:opacity-50",
           appearance === "bare"
-            ? "border-0 bg-transparent px-0 py-1 outline-none"
-            : [focusRing, "rounded border border-input bg-card px-2.5 py-1"],
+            ? [controlHeightFor({ size: controlSize }), "border-0 bg-transparent px-0 py-1 outline-none"]
+            : [focusRing, controlHeightFor({ size: controlSize }), "rounded border border-input bg-card px-2.5 py-1"],
           isInvalid &&
             "border-destructive focus:ring-destructive aria-invalid:border-destructive",
           className,

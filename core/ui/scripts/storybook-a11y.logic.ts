@@ -105,3 +105,37 @@ export function formatSummary({
   );
   return lines;
 }
+
+/** One `FormRow` as measured in the page: the row box and its control cell. */
+export interface MeasuredFormRow {
+  rowTop: number;
+  controlTop: number;
+}
+
+/** The rule id reported when rows side by side do not share control lines. */
+export const FORM_ALIGNMENT_RULE_ID = "form-grid-alignment";
+
+const ALIGNMENT_TOLERANCE_PX = 0.5;
+
+/**
+ * Rows of one `FormGrid` that sit side by side (same row top) must put their
+ * controls on the same line: that is what the subgrid guarantees, and what a
+ * hand-built two-column row loses when a label or hint differs. Returns the
+ * rule id once per grid that breaks it.
+ */
+export function formAlignmentViolations({
+  grids,
+}: {
+  grids: ReadonlyArray<readonly MeasuredFormRow[]>;
+}): string[] {
+  const broken = grids.some((rows) =>
+    rows.some((row) =>
+      rows.some(
+        (other) =>
+          Math.abs(row.rowTop - other.rowTop) <= ALIGNMENT_TOLERANCE_PX &&
+          Math.abs(row.controlTop - other.controlTop) > ALIGNMENT_TOLERANCE_PX,
+      ),
+    ),
+  );
+  return broken ? [FORM_ALIGNMENT_RULE_ID] : [];
+}

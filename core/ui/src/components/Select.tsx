@@ -1,7 +1,7 @@
 import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
-import { cn, focusRing } from "../utils";
+import { cn, type ControlSize, controlHeightFor, focusRing } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 
 const Select = SelectPrimitive.Root;
@@ -12,12 +12,15 @@ const SelectValue = SelectPrimitive.Value;
 
 const SelectTrigger = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>
->(({ className, children, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & {
+    /** `sm`: the dense control height. Never set an `h-*` class on a trigger. */
+    controlSize?: ControlSize;
+  }
+>(({ className, children, controlSize, ...props }, ref) => (
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      focusRing, "flex h-8 w-full items-center justify-between rounded border border-input bg-card px-2.5 py-1 text-sm text-left placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
+      focusRing, controlHeightFor({ size: controlSize }), "flex w-full items-center justify-between rounded border border-input bg-card px-2.5 py-1 text-sm text-left placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
       className
     )}
     {...props}

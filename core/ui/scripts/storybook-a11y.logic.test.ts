@@ -1,9 +1,11 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import {
   evaluateStory,
+  FORM_ALIGNMENT_RULE_ID,
+  formAlignmentViolations,
   formatSummary,
   isFailure,
   selectStories,
@@ -95,5 +97,50 @@ describe("guard: no a11y opt-out in stories", () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("formAlignmentViolations", () => {
+  test("passes when rows side by side share the control line", () => {
+    expect(
+      formAlignmentViolations({
+        grids: [
+          [
+            { rowTop: 0, controlTop: 26 },
+            { rowTop: 0, controlTop: 26 },
+          ],
+          [
+            { rowTop: 100, controlTop: 126 },
+            { rowTop: 100, controlTop: 126 },
+          ],
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  test("fails when a label or hint pushes one control lower", () => {
+    expect(
+      formAlignmentViolations({
+        grids: [
+          [
+            { rowTop: 0, controlTop: 39 },
+            { rowTop: 0, controlTop: 26 },
+          ],
+        ],
+      }),
+    ).toEqual([FORM_ALIGNMENT_RULE_ID]);
+  });
+
+  test("rows in different row groups may differ", () => {
+    expect(
+      formAlignmentViolations({
+        grids: [
+          [
+            { rowTop: 0, controlTop: 26 },
+            { rowTop: 100, controlTop: 139 },
+          ],
+        ],
+      }),
+    ).toEqual([]);
   });
 });

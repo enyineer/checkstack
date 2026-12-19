@@ -80,7 +80,7 @@ export const WideActionsWrap: Story = {
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <Input
                   placeholder="Search metrics..."
-                  className="h-9 w-44"
+                  className="w-44"
                   readOnly
                 />
                 <DateRangeFilter value={range} onChange={setRange} />

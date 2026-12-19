@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Clock } from "lucide-react";
+import { controlHeight } from "../utils";
 
 const padZero = (value: number): string => String(value).padStart(2, "0");
 const filterNumeric = (value: string): string => value.replaceAll(/[^0-9]/g, "");
@@ -80,7 +81,7 @@ export const TimeOfDayInput: React.FC<TimeOfDayInputProps> = ({
 
   return (
     <div
-      className={`inline-flex items-center border rounded-lg bg-background px-2 py-1 ${
+      className={`inline-flex ${controlHeight} items-center border rounded-lg bg-background px-2 ${
         className ?? ""
       }`}
     >

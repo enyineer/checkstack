@@ -3,6 +3,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { DayPicker } from "react-day-picker";
 import { Button } from "./Button";
 import { Calendar, Clock } from "lucide-react";
+import { controlHeight } from "../utils";
 import "react-day-picker/style.css";
 
 export interface DateTimePickerProps {
@@ -252,14 +253,14 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   return (
     <div className={`flex items-center ${className ?? ""}`}>
       {/* Combined date and time container */}
-      <div className="flex items-center border rounded-lg bg-background overflow-hidden">
+      <div className={`flex ${controlHeight} items-center border rounded-lg bg-background overflow-hidden`}>
         {/* Date section with calendar popup */}
         <Popover.Root open={calendarOpen} onOpenChange={setCalendarOpen}>
           <Popover.Trigger asChild>
             <Button
               variant="ghost"
               size="icon"
-              className="h-9 w-9 rounded-none border-r"
+              className="h-full w-8 rounded-none border-r"
               type="button"
               disabled={disabled}
               aria-label="Open calendar"

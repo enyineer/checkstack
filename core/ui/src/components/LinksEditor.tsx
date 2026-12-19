@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./Select";
+import { FormGrid, FormRow } from "./FormRow";
 
 export interface HotLink {
   id: string;
@@ -217,28 +218,24 @@ export function LinksEditor<T extends HotLink>({
             if (onEdit && canManage && editingId === link.id) {
               return (
                 <div key={link.id} className="p-3 space-y-3">
-                  <div className="grid sm:grid-cols-[1fr_2fr] gap-3">
-                    <div className="space-y-1">
-                      <Label htmlFor={`edit-label-${link.id}`}>
-                        Label (optional)
-                      </Label>
+                  <FormGrid className="sm:grid-cols-[1fr_2fr]">
+                    <FormRow label="Label (optional)" htmlFor={`edit-label-${link.id}`}>
                       <Input
                         id={`edit-label-${link.id}`}
                         placeholder="e.g. Jira ticket"
                         value={editLabel}
                         onChange={(e) => setEditLabel(e.target.value)}
                       />
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor={`edit-url-${link.id}`}>URL</Label>
+                    </FormRow>
+                    <FormRow label="URL" htmlFor={`edit-url-${link.id}`}>
                       <Input
                         id={`edit-url-${link.id}`}
                         placeholder="https://example.com/..."
                         value={editUrl}
                         onChange={(e) => setEditUrl(e.target.value)}
                       />
-                    </div>
-                  </div>
+                    </FormRow>
+                  </FormGrid>
                   {visibility && (
                     <div className="space-y-1">
                       <Label htmlFor={`edit-visibility-${link.id}`}>
@@ -353,26 +350,24 @@ export function LinksEditor<T extends HotLink>({
 
       {canManage && (
         <div className="border rounded-lg p-4 space-y-3">
-          <div className="grid sm:grid-cols-[1fr_2fr] gap-3">
-            <div className="space-y-1">
-              <Label htmlFor="hotlink-label">Label (optional)</Label>
+          <FormGrid className="sm:grid-cols-[1fr_2fr]">
+            <FormRow label="Label (optional)" htmlFor="hotlink-label">
               <Input
                 id="hotlink-label"
                 placeholder="e.g. Jira ticket"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
               />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="hotlink-url">URL</Label>
+            </FormRow>
+            <FormRow label="URL" htmlFor="hotlink-url">
               <Input
                 id="hotlink-url"
                 placeholder="https://example.com/..."
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
               />
-            </div>
-          </div>
+            </FormRow>
+          </FormGrid>
           {visibility && (
             <div className="space-y-1">
               <Label htmlFor="hotlink-visibility">Visibility</Label>

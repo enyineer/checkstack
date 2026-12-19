@@ -386,7 +386,6 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
                   }}
                   role="searchbox"
                   aria-label={`Search ${label}`}
-                  className="h-8"
                   autoFocus
                 />
               </div>

@@ -132,13 +132,13 @@ export const VariablePicker: React.FC<VariablePickerProps> = ({
         <div className="border-b border-border px-2 py-2">
           <div className="relative">
             <Search className="absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
-            <Input
+            <Input controlSize="sm"
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDownOnInput}
               placeholder="Filter variables…"
-              className="h-7 pl-7 font-mono text-xs"
+              className="pl-7 font-mono text-xs"
             />
           </div>
         </div>

@@ -60,7 +60,7 @@ export const Groups: Story = {
         <div className="max-w-xs rounded-md border border-border bg-card p-3">
           <FieldGroup title="Panel">
             <FormRow label="Title" size="sm">
-              <Input className="h-8 text-sm" defaultValue="Latency" />
+              <Input className="text-sm" defaultValue="Latency" />
             </FormRow>
           </FieldGroup>
           <FieldGroup title="Standard options">

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cn, focusRing } from "../utils";
+import { cn, controlHeight, focusRing } from "../utils";
 
 interface ColorPickerProps {
   id?: string;
@@ -43,7 +43,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
     <div className={cn("flex items-center gap-2", className)}>
       <button
         type="button"
-        className={cn(focusRing, "h-10 w-10 shrink-0 rounded-md border border-input overflow-hidden transition-shadow")}
+        className={cn(focusRing, controlHeight, "w-8 shrink-0 rounded border border-input overflow-hidden transition-shadow")}
         style={{ backgroundColor: normalizedValue }}
         onClick={() => colorInputRef.current?.click()}
         aria-label="Pick color"
@@ -65,7 +65,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
         value={value || ""}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className={cn(focusRing, "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-mono placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50")}
+        className={cn(focusRing, controlHeight, "flex w-full rounded border border-input bg-card px-2.5 py-1 text-sm font-mono placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50")}
       />
     </div>
   );
