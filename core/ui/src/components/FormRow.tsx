@@ -5,7 +5,7 @@ import { Label } from "./Label";
 import { FormControlIdContext } from "./form-control-id";
 
 /** A row spans four tracks: label line, hint, control, help / error. */
-const FORM_ROW_SPAN = "row-span-4";
+const FORM_ROW_SPAN = "row-span-4 mt-4";
 
 const FormGridContext = React.createContext(false);
 
@@ -144,11 +144,18 @@ export const FormRow: React.FC<FormRowProps> = ({
   );
 };
 
+/**
+ * Columns per breakpoint, plus the rule that drops the group spacing from the
+ * rows of the FIRST row group (the grid has no gap above its first row). The
+ * grid has no row gap on purpose: Chrome keeps a parent's row gap between the
+ * tracks of a subgrid, so a gap would also open between a label and its
+ * control. Spacing between row groups is a top margin on each row instead.
+ */
 const COLUMN_CLASSES = {
-  1: "grid-cols-1",
-  2: "grid-cols-1 sm:grid-cols-2",
-  3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
-  4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+  1: "grid-cols-1 [&>*:nth-child(1)]:mt-0",
+  2: "grid-cols-1 sm:grid-cols-2 [&>*:nth-child(1)]:mt-0 sm:[&>*:nth-child(2)]:mt-0",
+  3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 [&>*:nth-child(1)]:mt-0 sm:[&>*:nth-child(2)]:mt-0 lg:[&>*:nth-child(3)]:mt-0",
+  4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 [&>*:nth-child(1)]:mt-0 sm:[&>*:nth-child(2)]:mt-0 lg:[&>*:nth-child(3)]:mt-0 lg:[&>*:nth-child(4)]:mt-0",
 } as const;
 
 export interface FormGridProps {
@@ -167,7 +174,7 @@ export interface FormGridProps {
  */
 export const FormGrid: React.FC<FormGridProps> = ({ columns = 2, className, children }) => (
   <FormGridContext.Provider value>
-    <div data-form-grid="" className={cn("grid gap-x-4 gap-y-4", COLUMN_CLASSES[columns], className)}>
+    <div data-form-grid="" className={cn("grid gap-x-4 gap-y-0", COLUMN_CLASSES[columns], className)}>
       {children}
     </div>
   </FormGridContext.Provider>
