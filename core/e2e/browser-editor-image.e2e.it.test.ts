@@ -125,6 +125,9 @@ describe.skipIf(!IMAGE)("browser check editor in the browser image", () => {
         "run", "-d", "--name", APP, "-p", `${port}:3000`,
         "--add-host", "host.docker.internal:host-gateway",
         "--security-opt", `seccomp=${SECCOMP}`, "--security-opt", "systempaths=unconfined",
+        // On an AppArmor host (Ubuntu CI) Docker's default profile denies the
+        // mounts bwrap makes; Docker Desktop's VM has no AppArmor.
+        ...(process.platform === "linux" ? ["--security-opt", "apparmor=unconfined"] : []),
         "--device", "/dev/net/tun",
         "-e", `DATABASE_URL=postgresql://checkstack:checkstack@host.docker.internal:${pgPort}/checkstack`,
         "-e", `BASE_URL=${baseUrl}`,
@@ -137,8 +140,15 @@ describe.skipIf(!IMAGE)("browser check editor in the browser image", () => {
         throw error;
       });
 
-      // The web app, as the container reaches it.
-      const target = `http://host.docker.internal:${appPort}`;
+      // The web app, as the sandboxed browser reaches it: a literal IP, because
+      // the browser's own network namespace has no /etc/hosts of the container,
+      // so `host.docker.internal` does not resolve there (Linux CI).
+      const resolved = await docker(
+        "run", "--rm", "--add-host", "host.docker.internal:host-gateway", "alpine", "getent", "ahostsv4", "host.docker.internal",
+      );
+      const hostIp = resolved.trim().split(/\s+/)[0];
+      if (!hostIp) throw new Error(`cannot resolve the host address: ${resolved}`);
+      const target = `http://${hostIp}:${appPort}`;
 
       browser = await chromium.launch();
       const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
