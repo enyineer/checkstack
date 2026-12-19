@@ -49,6 +49,13 @@ const pingConfigSchema = z.object({
       "Number of ping packets to send",
     )
     .meta({ title: "Packets" }),
+  ipVersion: z
+    .enum(["auto", "4", "6"])
+    .default("auto")
+    .describe(
+      "Address family. Auto pings IPv6 literals over IPv6 and lets the system choose for hostnames; force 4 or 6 to pin it.",
+    )
+    .meta({ title: "IP version" }),
   timeout: z
     .number()
     .int()
@@ -281,6 +288,7 @@ export class PingCollector implements CollectorStrategy<
       host: host.data,
       count: config.count,
       timeout: config.timeout,
+      ipVersion: config.ipVersion,
     });
 
     return {

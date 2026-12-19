@@ -1,5 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { createServer, type Server, type TLSSocket } from "node:tls";
+import {
+  createServer,
+  type SecureVersion,
+  type Server,
+  type TLSSocket,
+} from "node:tls";
 import {
   describeItInProcess,
   freePort,
@@ -29,8 +34,14 @@ interface TlsFixture {
   cert: ReturnType<typeof selfSignedTls>;
 }
 
-async function serve({ cert }: { cert: ReturnType<typeof selfSignedTls> }): Promise<TlsFixture> {
-  const server = createServer({ key: cert.key, cert: cert.cert }, (socket: TLSSocket) => {
+async function serve({
+  cert,
+  maxVersion,
+}: {
+  cert: ReturnType<typeof selfSignedTls>;
+  maxVersion?: SecureVersion;
+}): Promise<TlsFixture> {
+  const server = createServer({ key: cert.key, cert: cert.cert, maxVersion }, (socket: TLSSocket) => {
     socket.on("error", () => {});
     socket.end();
   });
@@ -68,6 +79,7 @@ describeItInProcess("TLS strategy + certificate collector (real handshakes)", ()
   const fixtures: TlsFixture[] = [];
   let valid: TlsFixture;
   let expired: TlsFixture;
+  let tls12Only: TlsFixture;
 
   beforeAll(async () => {
     valid = await serve({
@@ -85,7 +97,11 @@ describeItInProcess("TLS strategy + certificate collector (real handshakes)", ()
         notAfter: new Date(Date.now() - 10 * DAY_MS),
       }),
     });
-    fixtures.push(valid, expired);
+    tls12Only = await serve({
+      cert: selfSignedTls({ commonName: "localhost", hosts: ["localhost"], validDays: 90 }),
+      maxVersion: "TLSv1.2",
+    });
+    fixtures.push(valid, expired, tls12Only);
   });
 
   afterAll(async () => {
@@ -180,6 +196,50 @@ describeItInProcess("TLS strategy + certificate collector (real handshakes)", ()
       strategyConfig: { servername: "other.example" },
     });
     expect(outcome.transportFailure).toBeTruthy();
+  });
+
+  it("exposes the negotiated protocol, version and cipher; a minimum-version rule passes on TLS 1.3", async () => {
+    const outcome = await probe({
+      port: valid.port,
+      strategyConfig: { rejectUnauthorized: false },
+      rules: [{ field: "protocolVersion", operator: "greaterThanOrEqual", value: 1.2 }],
+    });
+    expect(outcome.transportFailure).toBeUndefined();
+    expect(outcome.result?.protocol).toBe("TLSv1.3");
+    expect(outcome.result?.protocolVersion).toBe(1.3);
+    expect(outcome.result?.cipher).toMatch(/^TLS_/);
+    expect(outcome.verdict).toBe("healthy");
+  });
+
+  it("a server that only speaks TLS 1.2 completes the probe; a TLS 1.3 minimum fails the ASSERTION, not the collector", async () => {
+    const outcome = await probe({
+      port: tls12Only.port,
+      strategyConfig: { rejectUnauthorized: false },
+      rules: [{ field: "protocolVersion", operator: "greaterThanOrEqual", value: 1.3 }],
+    });
+    expect(outcome.transportFailure).toBeUndefined();
+    expect(outcome.result?.protocol).toBe("TLSv1.2");
+    expect(outcome.result?.protocolVersion).toBe(1.2);
+    expect(outcome.verdict).not.toBe("healthy");
+  });
+
+  it("hostnameMatch is true for a covered name and false for a mismatch (rejectUnauthorized=false)", async () => {
+    const match = await probe({
+      port: valid.port,
+      strategyConfig: { rejectUnauthorized: false },
+      rules: [{ field: "hostnameMatch", operator: "isTrue" }],
+    });
+    expect(match.result?.hostnameMatch).toBe(true);
+    expect(match.verdict).toBe("healthy");
+
+    const mismatch = await probe({
+      port: valid.port,
+      strategyConfig: { rejectUnauthorized: false, servername: "other.example" },
+      rules: [{ field: "hostnameMatch", operator: "isTrue" }],
+    });
+    expect(mismatch.transportFailure).toBeUndefined();
+    expect(mismatch.result?.hostnameMatch).toBe(false);
+    expect(mismatch.verdict).not.toBe("healthy");
   });
 
   it("a closed port is a transport failure", async () => {

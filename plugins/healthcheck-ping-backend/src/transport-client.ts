@@ -11,6 +11,8 @@ export interface PingRequest {
   host: string;
   count: number;
   timeout: number;
+  /** Address family: `auto` follows the host (IPv6 literal => IPv6). */
+  ipVersion?: "auto" | "4" | "6";
 }
 
 /**

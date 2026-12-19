@@ -1,5 +1,10 @@
 import { describe, expect, it, mock, beforeEach, afterEach } from "bun:test";
-import { buildPingArgs, PingHealthCheckStrategy } from "./strategy";
+import {
+  buildPingArgs,
+  pingExecutable,
+  resolvePingIpVersion,
+  PingHealthCheckStrategy,
+} from "./strategy";
 
 // Mock Bun.spawn for testing
 const mockSpawn = mock(() => ({
@@ -302,5 +307,37 @@ describe("buildPingArgs", () => {
     expect(
       buildPingArgs({ platform: "linux", host: "h", count: 1, timeoutMs: 1500 }),
     ).toEqual(["-c", "1", "-W", "2", "h"]);
+  });
+});
+
+describe("IPv6 support", () => {
+  it("auto follows the host: an IPv6 literal is IPv6, a hostname is left to the system", () => {
+    expect(resolvePingIpVersion({ host: "::1", ipVersion: "auto" })).toBe("6");
+    expect(resolvePingIpVersion({ host: "2001:db8::1", ipVersion: "auto" })).toBe("6");
+    expect(resolvePingIpVersion({ host: "example.com", ipVersion: "auto" })).toBe("auto");
+    expect(resolvePingIpVersion({ host: "::1", ipVersion: "4" })).toBe("4");
+    expect(resolvePingIpVersion({ host: "example.com", ipVersion: "6" })).toBe("6");
+  });
+
+  it("Linux pins the family with -6 / -4 on the normal ping", () => {
+    expect(
+      buildPingArgs({ platform: "linux", host: "::1", count: 1, timeoutMs: 2000, ipVersion: "auto" }),
+    ).toEqual(["-6", "-c", "1", "-W", "2", "::1"]);
+    expect(
+      buildPingArgs({ platform: "linux", host: "h", count: 1, timeoutMs: 2000, ipVersion: "4" }),
+    ).toEqual(["-4", "-c", "1", "-W", "2", "h"]);
+    expect(
+      buildPingArgs({ platform: "linux", host: "h", count: 1, timeoutMs: 2000 }),
+    ).toEqual(["-c", "1", "-W", "2", "h"]);
+  });
+
+  it("macOS uses ping6 without -W (ping6 has no per-reply wait)", () => {
+    expect(pingExecutable({ platform: "darwin", host: "::1", ipVersion: "auto" })).toBe("ping6");
+    expect(pingExecutable({ platform: "darwin", host: "h", ipVersion: "6" })).toBe("ping6");
+    expect(pingExecutable({ platform: "darwin", host: "h", ipVersion: "auto" })).toBe("ping");
+    expect(pingExecutable({ platform: "linux", host: "::1", ipVersion: "6" })).toBe("ping");
+    expect(
+      buildPingArgs({ platform: "darwin", host: "::1", count: 2, timeoutMs: 5000, ipVersion: "auto" }),
+    ).toEqual(["-c", "2", "::1"]);
   });
 });

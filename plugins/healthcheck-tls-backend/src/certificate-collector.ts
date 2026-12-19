@@ -85,6 +85,40 @@ const certificateResultSchema = healthResultSchema({
     "x-anomaly-direction": "dominance",
     "x-anomaly-confirmation-window": 3,
   }),
+  // Negotiated protocol and cipher. Metrics, never a failure: the handshake
+  // completed, so "TLS 1.0 was negotiated" is for an assertion to judge.
+  protocol: healthResultString({
+    "x-chart-type": "text",
+    "x-chart-label": "Protocol",
+    "x-chart-priority": 30,
+    "x-anomaly-enabled": false,
+  }).optional(),
+  // 1.3, 1.2, 1.1 or 1.0, so a minimum is one rule: `protocolVersion >= 1.2`.
+  protocolVersion: healthResultNumber({
+    "x-chart-type": "gauge",
+    "x-chart-label": "Protocol version",
+    "x-chart-priority": 31,
+    "x-chart-good-direction": "up",
+    "x-anomaly-enabled": false,
+  }).optional(),
+  cipher: healthResultString({
+    "x-chart-type": "text",
+    "x-chart-label": "Cipher",
+    "x-chart-priority": 32,
+    "x-anomaly-enabled": false,
+  }).optional(),
+  // Does the certificate cover the requested name? Only observable for a
+  // mismatching certificate when "Reject untrusted certificates" is off,
+  // because a strict handshake already fails on a name mismatch.
+  hostnameMatch: healthResultBoolean({
+    "x-chart-type": "boolean",
+    "x-chart-label": "Hostname matches",
+    "x-chart-true-label": "matches",
+    "x-chart-false-label": "mismatch",
+    "x-chart-priority": 33,
+    "x-chart-good-direction": "up",
+    "x-anomaly-enabled": false,
+  }).optional(),
   /**
    * The certificate chain (JSON of `TlsChainEntry[]`, leaf first). Ephemeral:
    * captured with the run for the chain viewer, never stored as a metric.
@@ -144,6 +178,10 @@ export const certificateResultContract = defineCollectorResult({
     validTo: { label: "Valid to", kind: "string" },
     daysRemaining: { label: "Days remaining", kind: "number", unit: "days" },
     valid: { label: "Valid", kind: "boolean" },
+    protocol: { label: "Protocol", kind: "string" },
+    protocolVersion: { label: "Protocol version", kind: "number" },
+    cipher: { label: "Cipher", kind: "string" },
+    hostnameMatch: { label: "Hostname matches", kind: "boolean" },
     chain: { label: "Certificate chain", kind: "json" },
   },
   viewer: tlsCertificateChainViewer,
@@ -152,6 +190,20 @@ export const certificateResultContract = defineCollectorResult({
     { field: "daysRemaining", operator: "greaterThan", value: 14, expectedType: "number", severity: "degraded" },
   ],
 });
+
+/**
+ * `TLSv1.3` -> 1.3, `TLSv1.2` -> 1.2, `TLSv1` -> 1.0. Undefined for anything
+ * else (`SSLv3`, an unknown future label), so the metric is simply absent.
+ */
+export function parseTlsProtocolVersion({
+  protocol,
+}: {
+  protocol: string;
+}): number | undefined {
+  const match = /^TLSv(\d)(?:\.(\d))?$/.exec(protocol);
+  if (!match) return undefined;
+  return Number(`${match[1]}.${match[2] ?? "0"}`);
+}
 
 /**
  * Built-in TLS certificate collector.
@@ -210,6 +262,23 @@ export class CertificateCollector implements CollectorStrategy<
         validTo: response.validTo ?? "",
         daysRemaining: response.daysRemaining ?? 0,
         valid: (response.daysRemaining ?? 0) > 0,
+        ...(response.protocol
+          ? {
+              protocol: response.protocol,
+              ...(parseTlsProtocolVersion({ protocol: response.protocol }) ===
+              undefined
+                ? {}
+                : {
+                    protocolVersion: parseTlsProtocolVersion({
+                      protocol: response.protocol,
+                    }),
+                  }),
+            }
+          : {}),
+        ...(response.cipher ? { cipher: response.cipher } : {}),
+        ...(response.hostnameMatch === undefined
+          ? {}
+          : { hostnameMatch: response.hostnameMatch }),
         ...(response.chain ? { chain: response.chain } : {}),
       },
     };

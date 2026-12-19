@@ -75,4 +75,23 @@ describeItInProcess("Ping strategy + ping collector (system ping)", () => {
     const outcome = await probe({ host: "-f" });
     expect(outcome.transportFailure).toMatch(/must not start with/);
   });
+
+  it("IPv6 loopback replies over IPv6 (literal, auto)", async () => {
+    const outcome = await probe({ host: "::1", timeout: 3000 });
+    expect(outcome.transportFailure).toBeUndefined();
+    expect(outcome.result?.packetsReceived).toBe(1);
+    expect(outcome.result?.packetLoss).toBe(0);
+    expect(outcome.result?.avgLatency).toBeGreaterThanOrEqual(0);
+  }, 15_000);
+
+  it("a forced IPv6 family pings a hostname over IPv6", async () => {
+    const outcome = await runProbe({
+      strategy,
+      strategyConfig: { timeout: 3000 },
+      collector,
+      collectorConfig: { host: "localhost", count: 1, timeout: 3000, ipVersion: "6" },
+    });
+    expect(outcome.transportFailure).toBeUndefined();
+    expect(outcome.result?.packetsReceived).toBe(1);
+  }, 15_000);
 });
