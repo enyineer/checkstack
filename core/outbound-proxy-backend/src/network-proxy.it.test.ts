@@ -11,7 +11,10 @@
  */
 import { afterAll, describe, expect, it } from "bun:test";
 import { DownloadError } from "@checkstack/outbound-proxy-backend-api";
+import { createHash } from "node:crypto";
+import net from "node:net";
 import {
+  describeItInProcess,
   describeItService,
   itServices,
   selfSignedTls,
@@ -211,4 +214,122 @@ describe("it helpers", () => {
   it("target() serves on all interfaces", () => {
     expect(TARGET_HOST).toBe("it-host.test");
   });
+});
+
+/**
+ * Memory bound for a large HTTPS download through a CONNECT proxy.
+ *
+ * Through a proxy tunnel, Bun's fetch reads ahead of a slow consumer: live
+ * memory climbs to a plateau of roughly 50-60 MB, independent of file size
+ * (measured with 300 MB and 600 MB bodies). The real-internet smoke test uses
+ * a 78 MB artifact, which cannot tell that plateau from buffering the whole
+ * file, so the streaming proof for the proxied path lives here: a body many
+ * times the plateau must stay far below its own size in memory.
+ */
+const PROXIED_BYTES = 512 * 1024 * 1024;
+const MAX_PROXIED_LIVE_GROWTH_BYTES = 128 * 1024 * 1024;
+
+function liveBytes(): number {
+  Bun.gc(true);
+  const usage = process.memoryUsage();
+  return usage.heapUsed + usage.external;
+}
+
+function startConnectProxy() {
+  const connects: string[] = [];
+  const server = net.createServer((client) => {
+    client.once("data", (head) => {
+      const [, hostPort = ""] = head.toString().split(" ");
+      const [host, port] = hostPort.split(":");
+      connects.push(hostPort);
+      const upstream = net.connect(Number(port), host, () => {
+        client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+        upstream.pipe(client);
+        client.pipe(upstream);
+      });
+      upstream.on("error", () => client.destroy());
+      client.on("error", () => upstream.destroy());
+    });
+  });
+  return new Promise<{
+    url: string;
+    connects: string[];
+    close: () => void;
+  }>((resolve) => {
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address() as net.AddressInfo;
+      resolve({
+        url: `http://127.0.0.1:${port}`,
+        connects,
+        close: () => server.close(),
+      });
+    });
+  });
+}
+
+describeItInProcess("proxied download memory", () => {
+  it("streams a 512 MB HTTPS body through a CONNECT proxy with bounded memory", async () => {
+    const chunk = makeBody(64 * 1024);
+    const hash = createHash("sha256");
+    for (let sent = 0; sent < PROXIED_BYTES; sent += chunk.byteLength)
+      hash.update(chunk);
+    const sha256 = hash.digest("hex");
+    const material = selfSignedTls({ hosts: ["localhost"] });
+    const origin = Bun.serve({
+      port: 0,
+      tls: { key: material.key, cert: material.cert },
+      fetch: () => {
+        let sent = 0;
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            pull(controller) {
+              if (sent >= PROXIED_BYTES) return controller.close();
+              controller.enqueue(chunk.slice());
+              sent += chunk.byteLength;
+            },
+          }),
+          { headers: { "content-length": String(PROXIED_BYTES) } },
+        );
+      },
+    });
+    servers.push(origin);
+    const proxy = await startConnectProxy();
+    try {
+      const store = createConfigStore({
+        proxyUrl: proxy.url,
+        noProxy: "",
+        trustedPem: [material.ca],
+      });
+      const baseline = liveBytes();
+      let peak = baseline;
+      const timer = setInterval(() => {
+        peak = Math.max(peak, liveBytes());
+      }, 25);
+      let received = 0;
+      try {
+        const body = await service(store).fetchVerified({
+          url: `https://localhost:${origin.port}/big.bin`,
+          sha256,
+          size: PROXIED_BYTES,
+        });
+        const reader = body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          received += value.byteLength;
+          // A consumer slower than the network, like a disk or an S3 upload.
+          await Bun.sleep(1);
+        }
+      } finally {
+        clearInterval(timer);
+        peak = Math.max(peak, liveBytes());
+      }
+      expect(received).toBe(PROXIED_BYTES);
+      // The download really went through the tunnel, not around it.
+      expect(proxy.connects).toEqual([`localhost:${origin.port}`]);
+      expect(peak - baseline).toBeLessThan(MAX_PROXIED_LIVE_GROWTH_BYTES);
+    } finally {
+      proxy.close();
+    }
+  }, 180_000);
 });

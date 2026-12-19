@@ -482,9 +482,12 @@ describe.skipIf(!enabled)(
           size: artifact.size,
           adapterId: LOCAL_ADAPTER_ID,
         });
-        expect(result.memory.peakLiveGrowthBytes).toBeLessThan(
-          MAX_LIVE_GROWTH_BYTES,
-        );
+        // No memory bound here: through a proxy tunnel Bun's fetch reads ahead to a
+        // plateau of about 50-60 MB whatever the file size, which a 78 MB artifact
+        // cannot tell apart from buffering it whole (CI saw 61 MB on one run and
+        // under 32 MB on the next). The streaming proof for the proxied path is
+        // the 512 MB test in core/outbound-proxy-backend/src/network-proxy.it.test.ts;
+        // the number is still recorded in the report below.
         const onDisk = path.join(
           folder,
           localTarget.namespace,
