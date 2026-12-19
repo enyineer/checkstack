@@ -22,3 +22,17 @@ describe("prepareExport", () => {
     expect(prepareExport({ steps: SAMPLE_STEPS, title: "!!!" }).fileName).toBe("browser-check.json");
   });
 });
+
+describe("export viewport", () => {
+  it("writes the check's device as the recording's viewport", () => {
+    const phone = JSON.parse(prepareExport({ steps: SAMPLE_STEPS, title: "t", device: "mobile" }).json);
+    expect(phone.steps[0]).toMatchObject({ type: "setViewport", width: 390, height: 844, isMobile: true });
+    const back = importChromeRecording({ input: JSON.stringify(phone) });
+    if (back.ok) expect(back.viewport).toMatchObject({ width: 390, height: 844 });
+  });
+
+  it("writes none for an unknown device", () => {
+    const none = JSON.parse(prepareExport({ steps: SAMPLE_STEPS, title: "t", device: "fridge" }).json);
+    expect(none.steps[0].type).not.toBe("setViewport");
+  });
+});

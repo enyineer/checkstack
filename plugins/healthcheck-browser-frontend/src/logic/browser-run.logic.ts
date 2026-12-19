@@ -107,6 +107,17 @@ function parseJson({ text }: { text: string | undefined }): unknown {
   }
 }
 
+/**
+ * The step number a screenshot caption starts with ("3. Click button"), found
+ * in a section label such as `Screenshots · 3. Click button` (or
+ * `Browser flow · Screenshots · 3. Click button` with several check items).
+ */
+export function captionOfLabel({ label }: { label: string }): string {
+  const parts = label.split(" · ");
+  const start = parts.findIndex((part) => /^\d+\.\s/.test(part));
+  return start === -1 ? (parts.at(-1) ?? label) : parts.slice(start).join(" · ");
+}
+
 /** The index (0-based) a screenshot label like "3. Click button" names. */
 export function stepIndexOfLabel({ label }: { label: string }): number | undefined {
   const match = /^(\d+)\.\s/.exec(label);
@@ -162,7 +173,7 @@ export function parseBrowserRun({
     ) {
       continue;
     }
-    const label = section.id.slice(shotPrefix.length);
+    const label = captionOfLabel({ label: section.label });
     const index = stepIndexOfLabel({ label });
     const stepId = index === undefined ? undefined : steps[index]?.id;
     screenshots.push({
@@ -227,4 +238,35 @@ export function variableValues({
 export function describeMatchCount({ count }: { count: number }): string {
   if (count === 0) return "No element matches";
   return `${countLabel({ count, singular: "element" })} ${count === 1 ? "matches" : "match"}`;
+}
+
+/** Steps that act on an element and so change the page: their box is where the element WAS. */
+const ACTING_STEP_TYPES: ReadonlySet<string> = new Set([
+  "click",
+  "dblclick",
+  "fill",
+  "select",
+  "setChecked",
+  "press",
+  "hover",
+]);
+
+/**
+ * Which screenshot an element box belongs on. A step's own screenshot is taken
+ * AFTER it ran, but the worker measures an acting step's element before the
+ * action (a click that navigates leaves no element to measure after), so the
+ * box sits on the page BEFORE the step: the previous step's screenshot. A
+ * failed step stopped before acting, and check, wait and read steps measure the
+ * page as it stays: their own screenshot carries the box.
+ */
+export function outlineFrame({
+  stepType,
+  entry,
+}: {
+  stepType: string;
+  entry: StepTraceEntry | undefined;
+}): "before" | "own" {
+  return entry?.status === "passed" && entry.box !== undefined && ACTING_STEP_TYPES.has(stepType)
+    ? "before"
+    : "own";
 }

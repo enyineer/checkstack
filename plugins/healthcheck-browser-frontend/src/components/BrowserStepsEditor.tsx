@@ -71,6 +71,8 @@ export interface BrowserStepsEditorProps {
   unavailableReason?: string;
   /** Name of the check, used for the exported file. */
   title?: string;
+  /** The check's device preset (`desktop`, `mobile`, ...): the exported recording's viewport. */
+  device?: unknown;
   disabled?: boolean;
 }
 
@@ -124,6 +126,7 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
   test,
   unavailableReason,
   title = "Browser check",
+  device,
   disabled,
 }) => {
   const steps = given ?? EMPTY_STEPS;
@@ -240,8 +243,8 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
   const drawerIndex = drawerStepId === undefined ? -1 : steps.findIndex((step) => step.id === drawerStepId);
   const drawerStep = drawerIndex === -1 ? undefined : steps[drawerIndex];
   const exportPrepared = React.useMemo(
-    () => (exportOpen ? prepareExport({ steps, title }) : undefined),
-    [exportOpen, steps, title],
+    () => (exportOpen ? prepareExport({ steps, title, device }) : undefined),
+    [exportOpen, steps, title, device],
   );
 
   const importSheet = imported && (
@@ -307,6 +310,11 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
           <FileDown className="mr-1.5 h-4 w-4" aria-hidden />
           Export as a Chrome recording
         </Button>
+        {test?.error && !test.running && (
+          <span className="w-full text-sm text-status-down-text" role="alert" data-testid="test-error">
+            The test could not run: {test.error}
+          </span>
+        )}
         {hasRun && (
           <span className="text-xs text-muted-foreground" role="status" data-testid="test-summary">
             {passed} of {countLabel({ count: steps.length, singular: "step" })} passed in the last test
@@ -407,6 +415,11 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
           position={drawerIndex + 1}
           entry={entries.get(drawerStep.id)}
           screenshot={screenshotOf({ screenshots: run.screenshots, stepId: drawerStep.id })}
+          beforeScreenshot={
+            drawerIndex > 0
+              ? screenshotOf({ screenshots: run.screenshots, stepId: (steps[drawerIndex - 1] as BrowserStep).id })
+              : undefined
+          }
           stale={test?.stale ?? false}
           running={test?.running ?? false}
           canRun={(test?.canRun ?? false) && unavailableReason === undefined}

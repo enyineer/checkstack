@@ -78,7 +78,7 @@ export function failingEnvelope({ itemId }: { itemId: string }): ResultEnvelope 
       },
       {
         kind: "body",
-        id: `${itemId}:screenshots:4. Click button 'Sign in'`,
+        id: `${itemId}:screenshots:0`,
         label: "Screenshots · 4. Click button 'Sign in'",
         text: LOGIN_PAGE_IMAGE,
         byteLength: 70,
@@ -147,7 +147,7 @@ export function snapshotEnvelope({ itemId }: { itemId: string }): ResultEnvelope
       },
       {
         kind: "body",
-        id: `${itemId}:screenshots:1. Go to https://app.example.com/login`,
+        id: `${itemId}:screenshots:0`,
         label: "Screenshots · 1. Go to https://app.example.com/login",
         text: LOGIN_PAGE_IMAGE,
         byteLength: 70,

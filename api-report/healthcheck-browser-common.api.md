@@ -50,6 +50,26 @@ type CheckStep = StepOfType<"check">;
 interface ChromeRecording { title: string; steps: Record<string, unknown>[]; }
 ```
 
+### DEVICE_PRESET_IDS
+```ts
+const DEVICE_PRESET_IDS: readonly ["desktop", "desktop-hd", "tablet", "mobile"]
+```
+
+### DEVICE_VIEWPORTS
+```ts
+const DEVICE_VIEWPORTS: Record<"desktop" | "desktop-hd" | "tablet" | "mobile", DeviceViewport>
+```
+
+### DevicePresetId
+```ts
+type DevicePresetId = (typeof DEVICE_PRESET_IDS)[number];
+```
+
+### DeviceViewport
+```ts
+interface DeviceViewport { width: number; height: number; isMobile: boolean; }
+```
+
 ### ELEMENT_MATCHERS
 ```ts
 const ELEMENT_MATCHERS: readonly ["toBeVisible", "toBeHidden", "toHaveText", "toContainText", "toHaveValue", "toHaveCount", "toBeEnabled", "toBeDisabled", "toBeChecked"]
@@ -463,6 +483,11 @@ function tokenizeExpect({ text }: { text: string; }): TokenizeResult
 ### validateStepReferences
 ```ts
 function validateStepReferences({ steps, }: { steps: readonly BrowserStep[]; }): StepIssue[]
+```
+
+### viewportOfDevice
+```ts
+function viewportOfDevice({ device }: { device: unknown; }): DeviceViewport | undefined
 ```
 
 ### waitForStepSchema

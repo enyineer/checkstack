@@ -10,6 +10,7 @@ import {
   secret,
 } from "@checkstack/backend-api";
 import { baseStrategyConfigSchema } from "@checkstack/healthcheck-backend-api";
+import { DEVICE_VIEWPORTS } from "@checkstack/healthcheck-browser-common";
 import { isAddressOrCidrText } from "./cidr";
 import { SCREENSHOT_MODES, type WorkerOptionsInput } from "./protocol";
 import { normalizeBlockEntry } from "./worker/domain-block";
@@ -35,19 +36,19 @@ interface DeviceProfile {
 /** What each device preset emulates. */
 export const DEVICE_PROFILES: Record<DevicePreset, DeviceProfile> = {
   desktop: {
-    viewport: { width: 1280, height: 720 },
+    viewport: DEVICE_VIEWPORTS.desktop,
     deviceScaleFactor: 1,
     isMobile: false,
     hasTouch: false,
   },
   "desktop-hd": {
-    viewport: { width: 1920, height: 1080 },
+    viewport: DEVICE_VIEWPORTS["desktop-hd"],
     deviceScaleFactor: 1,
     isMobile: false,
     hasTouch: false,
   },
   tablet: {
-    viewport: { width: 820, height: 1180 },
+    viewport: DEVICE_VIEWPORTS.tablet,
     deviceScaleFactor: 2,
     isMobile: true,
     hasTouch: true,
@@ -55,7 +56,7 @@ export const DEVICE_PROFILES: Record<DevicePreset, DeviceProfile> = {
       "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
   },
   mobile: {
-    viewport: { width: 390, height: 844 },
+    viewport: DEVICE_VIEWPORTS.mobile,
     deviceScaleFactor: 3,
     isMobile: true,
     hasTouch: true,

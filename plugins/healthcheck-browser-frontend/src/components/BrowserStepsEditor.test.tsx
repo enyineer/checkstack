@@ -226,6 +226,50 @@ describe("test results", () => {
   });
 });
 
+describe("outline of an acting step", () => {
+  it("draws the element on the page BEFORE the step, since its own screenshot is the page after it", () => {
+    const shot = (id: string, step: number) => ({
+      kind: "body" as const,
+      id,
+      label: `Screenshots \u00b7 ${step}. step`,
+      text: "AAAA",
+      byteLength: 3,
+      contentType: "image/png",
+      binary: true as const,
+    });
+    const trace = SAMPLE_STEPS.map((step) => ({ id: step.id, type: step.type, status: "passed", durationMs: 5 }));
+    trace[3] = { ...trace[3]!, box: { x: 10, y: 10, width: 50, height: 20 } } as (typeof trace)[number];
+    const result = {
+      verdict: "passed" as const,
+      summary: "ok",
+      sections: [
+        { kind: "body" as const, id: `${ITEM}:stepTrace`, label: "t", text: JSON.stringify(trace), byteLength: 9 },
+        shot(`${ITEM}:screenshots:0`, 3),
+        shot(`${ITEM}:screenshots:1`, 4),
+      ],
+    };
+    mount({ initial: SAMPLE_STEPS, secretEnv: { PASSWORD: "x" }, test: { result } });
+    fireEvent.click(document.querySelectorAll("[data-step-badge]")[3] as HTMLElement);
+    const drawer = within(document.body).getByTestId("browser-step-result");
+    expect(drawer.textContent).toContain("Before this step");
+    expect(drawer.textContent).toContain("After this step");
+    expect(within(drawer).getAllByTestId("element-outline")).toHaveLength(1);
+    const outlined = within(drawer).getAllByRole("img")[0] as HTMLImageElement;
+    expect(outlined.getAttribute("alt")).toBe("The page before step 4");
+  });
+});
+
+describe("a test that could not run", () => {
+  it("says why next to the buttons, since the Test panel may be closed", () => {
+    mount({
+      initial: SAMPLE_STEPS,
+      secretEnv: { PASSWORD: "x" },
+      test: { error: "Fix the check before testing: a step is invalid" },
+    });
+    expect(screen.getByTestId("test-error").textContent).toContain("The test could not run: Fix the check before testing");
+  });
+});
+
 describe("element picker", () => {
   it("runs the steps before this one, then fills the target from a click on the screenshot", async () => {
     const run = mock(async () => snapshotEnvelope({ itemId: ITEM }));

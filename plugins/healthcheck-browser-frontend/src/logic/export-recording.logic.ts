@@ -1,5 +1,6 @@
 import {
   exportChromeRecording,
+  viewportOfDevice,
   type BrowserStep,
   type ImportWarning,
 } from "@checkstack/healthcheck-browser-common";
@@ -30,11 +31,19 @@ function fileNameFor({ title }: { title: string }): string {
 export function prepareExport({
   steps,
   title,
+  device,
 }: {
   steps: readonly BrowserStep[];
   title: string;
+  /** The check's device preset; becomes the recording's `setViewport`. */
+  device?: unknown;
 }): PreparedExport {
-  const result = exportChromeRecording({ steps, title });
+  const size = viewportOfDevice({ device });
+  const result = exportChromeRecording({
+    steps,
+    title,
+    ...(size ? { viewport: size } : {}),
+  });
   return {
     json: JSON.stringify(result.recording, null, 2),
     fileName: fileNameFor({ title }),

@@ -227,6 +227,7 @@ export function runToResultEnvelope({
     }
 
     const capture = captures?.[entryId];
+    let imageCount = 0;
     for (const section of capture?.sections ?? []) {
       const id = captureSectionId({ entryId, field: section.field });
       const ownLabel =
@@ -248,7 +249,9 @@ export function runToResultEnvelope({
         // the bytes ride in `text` as base64 with the image content type.
         sections.push({
           kind: "body",
-          id: `${id}:${section.label}`,
+          // A short id (the schema caps it at 100): the picture's caption can be
+          // 200 characters, so it rides in the label, never in the id.
+          id: `${id}:${imageCount++}`,
           label: clipLabel(`${fieldLabel} · ${section.label}`),
           text: section.base64,
           byteLength: section.byteLength,

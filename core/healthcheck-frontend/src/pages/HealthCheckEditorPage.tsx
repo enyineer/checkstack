@@ -684,6 +684,7 @@ const HealthCheckEditorPageContent = () => {
             result: testRun?.result,
             stale: sampleStale,
             running: testNow.isPending,
+            ...(testError ? { error: testError } : {}),
             canRun: canTest,
             ...(testGate.canRun ? {} : { disabledReason: testGate.reason }),
             run: (patch) => runTestWith({ itemId: entry.id, ...(patch ? { patch } : {}) }),
@@ -692,7 +693,7 @@ const HealthCheckEditorPageContent = () => {
       });
     }
     return hosts;
-  }, [draft.collectors, formHost, strategy?.unavailableReason, testRun?.result, sampleStale, testNow.isPending, canTest, testGate, runTestWith]);
+  }, [draft.collectors, formHost, strategy?.unavailableReason, testRun?.result, sampleStale, testNow.isPending, testError, canTest, testGate, runTestWith]);
 
   // --- Issues --------------------------------------------------------------------------
   const writes = React.useMemo(

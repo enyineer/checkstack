@@ -912,7 +912,7 @@ interface FormHostItem { id: string; unavailableReason?: string; test?: FormHost
 
 ### FormHostItemTest
 ```ts
-interface FormHostItemTest { result: ResultEnvelope | undefined; stale: boolean; running: boolean; canRun: boolean; disabledReason?: string; run: (args?: FormHostTestPatch) => Promise<ResultEnvelope | undefined>; }
+interface FormHostItemTest { result: ResultEnvelope | undefined; stale: boolean; running: boolean; error?: string; canRun: boolean; disabledReason?: string; run: (args?: FormHostTestPatch) => Promise<ResultEnvelope | undefined>; }
 ```
 
 ### FormHostProvider

@@ -41,6 +41,8 @@ export interface FormHostItemTest {
   /** The draft changed since `result`. */
   stale: boolean;
   running: boolean;
+  /** Why the last run failed to complete (a server or transport error), if it did. */
+  error?: string;
   /** Test now is possible right now. */
   canRun: boolean;
   /** Why it is not (shown beside a disabled button). */

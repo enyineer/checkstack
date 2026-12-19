@@ -5,6 +5,7 @@ import { Play } from "lucide-react";
 import {
   FAILURE_CLASS_LABELS,
   cardStatus,
+  outlineFrame,
   describeMatchCount,
   type StepScreenshot,
   type StepTraceEntry,
@@ -24,6 +25,8 @@ export const StepResultDrawer: React.FC<{
   position: number;
   entry: StepTraceEntry | undefined;
   screenshot: StepScreenshot | undefined;
+  /** The page before this step (the previous step's screenshot), where an acting step's element sits. */
+  beforeScreenshot?: StepScreenshot | undefined;
   /** The page size the box is measured in; defaults to the screenshot's own size. */
   viewport?: { width: number; height: number };
   stale: boolean;
@@ -41,6 +44,7 @@ export const StepResultDrawer: React.FC<{
   position,
   entry,
   screenshot,
+  beforeScreenshot,
   viewport,
   stale,
   running,
@@ -52,6 +56,7 @@ export const StepResultDrawer: React.FC<{
 }) => {
   const status = cardStatus({ entry, running });
   const failed = entry?.status === "failed";
+  const frame = outlineFrame({ stepType: step.type, entry });
   const currentKeys = new Set(
     "target" in step && step.target ? [locatorKey({ locator: primaryLocator({ target: step.target }) })] : [],
   );
@@ -121,13 +126,31 @@ export const StepResultDrawer: React.FC<{
               {entry.message}
             </p>
           )}
+          {frame === "before" && beforeScreenshot && (
+            <figure className="space-y-1">
+              <figcaption className="text-xs font-medium text-muted-foreground">
+                Before this step: the element it used
+              </figcaption>
+              <OutlinedScreenshot
+                src={beforeScreenshot.src}
+                alt={`The page before step ${position}`}
+                {...(viewport ? { viewport } : {})}
+                outlines={entry?.box ? [{ box: entry.box, tone: "primary" }] : []}
+              />
+            </figure>
+          )}
           {screenshot ? (
-            <OutlinedScreenshot
-              src={screenshot.src}
-              alt={`The page after step ${position}`}
-              {...(viewport ? { viewport } : {})}
-              outlines={entry?.box ? [{ box: entry.box, tone: failed ? "danger" : "primary" }] : []}
-            />
+            <figure className="space-y-1">
+              {frame === "before" && beforeScreenshot && (
+                <figcaption className="text-xs font-medium text-muted-foreground">After this step</figcaption>
+              )}
+              <OutlinedScreenshot
+                src={screenshot.src}
+                alt={`The page after step ${position}`}
+                {...(viewport ? { viewport } : {})}
+                outlines={frame === "own" && entry?.box ? [{ box: entry.box, tone: failed ? "danger" : "primary" }] : []}
+              />
+            </figure>
           ) : (
             entry && (
               <p className="text-xs text-muted-foreground">

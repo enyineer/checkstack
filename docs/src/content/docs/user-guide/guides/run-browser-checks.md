@@ -33,7 +33,7 @@ docker run -d --name checkstack \
   ghcr.io/enyineer/checkstack-browser:latest
 ```
 
-On Kubernetes, use the same seccomp profile and `procMount: Unmasked` as for scripts, and expose `/dev/net/tun`. Extract the seccomp profile from the image with `docker run --rm <image> print-seccomp`.
+On Kubernetes, use the same seccomp profile and `procMount: Unmasked` as for scripts, and expose `/dev/net/tun`. The profile is `deploy/seccomp/checkstack-userns.json` in the repository (the `checkstack-satellite-browser` image also prints it with `docker run --rm <image> print-seccomp`; the core image does not). On macOS and Windows, Docker Desktop's Linux VM accepts the same options.
 
 ## What the browser may reach
 

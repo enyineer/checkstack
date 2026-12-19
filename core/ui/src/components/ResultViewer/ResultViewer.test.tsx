@@ -513,4 +513,18 @@ describe("captured screenshots", () => {
     fireEvent.click(getByText("Next"));
     expect(getByRole("dialog").textContent).toContain("Screenshot 1 of 2");
   });
+
+  it("number keys select display entries: the strip is one tab", () => {
+    const more: ResultEnvelope = {
+      ...withShots,
+      sections: [...withShots.sections, { kind: "value", id: "e2", label: "Second item", value: { ok: true } }],
+    };
+    const { getAllByRole, container } = render(<ResultViewer result={more} />);
+    expect(getAllByRole("tab")).toHaveLength(3);
+    const root = container.firstElementChild as HTMLElement;
+    fireEvent.keyDown(root, { key: "2" });
+    expect(getAllByRole("tab")[1]?.getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(root, { key: "3" });
+    expect(getAllByRole("tab")[2]?.getAttribute("aria-selected")).toBe("true");
+  });
 });

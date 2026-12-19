@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
+  outlineFrame,
+  captionOfLabel,
   cardStatus,
   describeMatchCount,
   parseBrowserRun,
@@ -69,5 +71,37 @@ describe("helpers", () => {
     expect(
       variableValues({ trace: [{ id: "read", type: "extract", status: "passed", durationMs: 1, variables: { value: "x" } }] }),
     ).toEqual({ read: { value: "x" } });
+  });
+});
+
+describe("captionOfLabel", () => {
+  it("finds the step caption in the section label, with one or several check items", () => {
+    expect(captionOfLabel({ label: "Screenshots · 3. Click button 'Go'" })).toBe("3. Click button 'Go'");
+    expect(captionOfLabel({ label: "Browser flow · Screenshots · 12. Open a · b" })).toBe("12. Open a · b");
+    expect(captionOfLabel({ label: "plain" })).toBe("plain");
+  });
+});
+
+describe("outlineFrame", () => {
+  const box = { x: 1, y: 2, width: 3, height: 4 };
+  const entry = (status: "passed" | "failed", withBox = true) => ({
+    id: "s",
+    type: "click",
+    status,
+    durationMs: 1,
+    ...(withBox ? { box } : {}),
+  });
+
+  it("puts a passed acting step's box on the page before it", () => {
+    expect(outlineFrame({ stepType: "click", entry: entry("passed") })).toBe("before");
+    expect(outlineFrame({ stepType: "fill", entry: entry("passed") })).toBe("before");
+  });
+
+  it("keeps the box on the step's own screenshot for a failure, a check or a wait", () => {
+    expect(outlineFrame({ stepType: "click", entry: entry("failed") })).toBe("own");
+    expect(outlineFrame({ stepType: "check", entry: entry("passed") })).toBe("own");
+    expect(outlineFrame({ stepType: "waitFor", entry: entry("passed") })).toBe("own");
+    expect(outlineFrame({ stepType: "click", entry: entry("passed", false) })).toBe("own");
+    expect(outlineFrame({ stepType: "click", entry: undefined })).toBe("own");
   });
 });

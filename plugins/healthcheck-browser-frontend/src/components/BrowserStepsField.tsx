@@ -28,6 +28,7 @@ export const BrowserStepsField: React.FC<FieldRendererProps<BrowserStep[]>> = ({
   onChange,
   issues,
   formValues,
+  hostValues,
   onFormValuesChange,
   disabled,
 }) => {
@@ -40,6 +41,7 @@ export const BrowserStepsField: React.FC<FieldRendererProps<BrowserStep[]>> = ({
       secretEnv={secretEnv}
       secretNames={secretNames}
       issues={issues}
+      device={hostValues.device}
       itemId={host.item?.id ?? "item"}
       {...(host.item?.test ? { test: host.item.test } : {})}
       {...(host.item?.unavailableReason ? { unavailableReason: host.item.unavailableReason } : {})}

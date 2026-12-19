@@ -69,6 +69,15 @@ export {
 } from "./steps";
 export { generateStepId, slugify } from "./step-ids";
 
+// Device presets
+export {
+  DEVICE_PRESET_IDS,
+  DEVICE_VIEWPORTS,
+  viewportOfDevice,
+  type DevicePresetId,
+  type DeviceViewport,
+} from "./devices";
+
 // Human sentences
 export { describeStep, stepLabel } from "./sentence";
 

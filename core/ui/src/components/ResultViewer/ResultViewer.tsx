@@ -236,8 +236,11 @@ export function ResultViewer({
         break;
       }
       case "selectSection": {
-        const section = result.sections[shortcut.index];
-        if (!section) return;
+        // The tabs are display entries (a run of screenshots is ONE tab), so
+        // the number keys count entries, not raw sections.
+        const entry = groupImageSections({ sections: result.sections })[shortcut.index];
+        if (!entry) return;
+        const section = { id: entryId({ entry }) };
         setActiveSection(section.id);
         // The focused row belongs to the section being hidden: without this,
         // focus falls to <body> and every later shortcut goes nowhere.
