@@ -197,6 +197,38 @@ export class QueryCollector implements CollectorStrategy<SqlTransportClient, Que
 
 Collectors inherit the shared `RegistryDefinition` metadata (`docsUrl`, `order`, `deprecated`, `stability`, `since`, `keywords`, `capabilities`); it travels on the collector DTOs.
 
+## Multi-step collectors
+
+A collector that carries its own checks (the HTTP flow keeps assertions on each step) can derive rules from its config instead of asking the user to repeat them. Three optional members of `CollectorStrategy` support this; all are used by `healthcheck-http.flow`.
+
+```ts
+class MyFlowCollector implements CollectorStrategy<MyClient, MyConfig, MyResult, typeof fields> {
+  // Rules graded by the stock evaluator ahead of the entry's stored rules.
+  // `config` is the entry AS STORED (read it defensively); `result` is the raw
+  // run result, so a step that never ran contributes no rule.
+  compileAssertions({ config, result }: { config: unknown; result: Record<string, unknown> }) {
+    return compileRules({ config, skipped: skippedStepsOf(result) });
+  }
+
+  // "Run up to this step" in Test now: cut the draft config after `stepId`.
+  limitToStep({ config, stepId }: { config: MyConfig; stepId: string }): MyConfig {
+    return { ...config, steps: config.steps.slice(0, indexOf(config.steps, stepId) + 1) };
+  }
+
+  async execute({ registerSecretValue }: { registerSecretValue?: (value: string) => void }) {
+    // A value learned mid-run (an extracted token) joins the run's secrets, so
+    // it is masked from stored results, captures and messages. Mask your own
+    // output at the source too: a satellite run passes no masker.
+    registerSecretValue?.(token);
+    return { result };
+  }
+}
+```
+
+A result field that exists only for rules to read (raw per-step responses) is declared `x-ephemeral` (never stored) and `x-uncaptured` (not shown in the run capture). `x-uncaptured` without `x-ephemeral` is rejected by a guard test, because it would store the raw field.
+
+An editor field for a list of steps is declared with `field.custom(kind)` and a kind from `defineFieldKind`; the HTTP flow's kind is `httpStepsKind` in `@checkstack/healthcheck-http-common`. A frontend contributes a renderer through `FieldRendererSlot`; without one the form shows the JSON editor.
+
 ## Transport failure vs assertable metric (MUST follow)
 
 > [!IMPORTANT]

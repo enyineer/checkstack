@@ -50,7 +50,28 @@ describe("readBodyCapped", () => {
     const body = await readBodyCapped({
       response: new Response(null, { status: 204 }),
     });
-    expect(body).toEqual({ text: "", byteLength: 0, truncated: false });
+    expect(body).toEqual({
+      text: "",
+      byteLength: 0,
+      truncated: false,
+      // SHA-256 of zero bytes
+      sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    });
+  });
+
+  it("hashes the WHOLE body, past the memory cap", async () => {
+    const chunk = new Uint8Array(64 * 1024).fill(97);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 0; i < 4; i++) controller.enqueue(chunk);
+        controller.close();
+      },
+    });
+    const body = await readBodyCapped({ response: new Response(stream), limit: 1024 });
+    const expected = new Bun.CryptoHasher("sha256");
+    for (let i = 0; i < 4; i++) expected.update(chunk);
+    expect(body.truncated).toBe(true);
+    expect(body.sha256).toBe(expected.digest("hex"));
   });
 });
 

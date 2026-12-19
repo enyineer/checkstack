@@ -6,6 +6,7 @@ import {
 import { HttpHealthCheckStrategy } from "./strategy";
 import { pluginMetadata } from "./plugin-metadata";
 import { RequestCollector } from "./request-collector";
+import { FlowCollector } from "./flow-collector";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -25,6 +26,7 @@ export default createBackendPlugin({
         const strategy = new HttpHealthCheckStrategy();
         strategies.register(strategy);
         collectors.register(new RequestCollector());
+        collectors.register(new FlowCollector());
       },
     });
   },

@@ -10,10 +10,22 @@ import type { TransportTimings } from "@checkstack/healthcheck-backend-api";
  */
 export interface HttpRequest {
   url: string;
-  method: "GET" | "POST" | "PUT" | "DELETE" | "HEAD";
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
   headers?: Record<string, string>;
   body?: string;
   timeout?: number;
+  /**
+   * `"follow"` (default) follows redirects through the guarded follower.
+   * `"manual"` returns the first 3xx as-is, so a multi-step caller can apply
+   * its own cookie jar and credential rules per hop; every hop it then issues
+   * goes through this same guarded `exec`.
+   */
+  redirect?: "follow" | "manual";
+  /**
+   * Send the strategy's configured Authorization header (default `true`). A
+   * multi-step caller passes `false` for any origin other than the flow's own.
+   */
+  strategyAuth?: boolean;
 }
 
 /**
@@ -28,6 +40,10 @@ export interface HttpResponse {
   bodyBytes?: number;
   /** True when the body exceeded the 5 MiB memory cap and was cut. */
   bodyTruncated?: boolean;
+  /** SHA-256 (hex) of the WHOLE body, past the memory cap included. */
+  bodySha256?: string;
+  /** Every `Set-Cookie` value of the response (the header map joins them). */
+  setCookies?: string[];
   contentType?: string;
   /**
    * Structured transport timing breakdown for this request (DNS / connect /

@@ -15,6 +15,7 @@ import {
   MAX_LIST_ENTRIES,
   MAX_IDENTIFIER_CHARS,
   MAX_CREDENTIAL_CHARS,
+  MAX_PEM_CHARS,
   MAX_URL_CHARS,
   migrationChain,
   TransportStageError,
@@ -199,6 +200,21 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
       .optional()
       .describe("Password for the proxy, if it requires one")
       .meta({ title: "Proxy password" }),
+    clientCertificate: secret({
+      id: "clientCertificate",
+      "x-multiline": true,
+    })
+      .max(MAX_PEM_CHARS)
+      .optional()
+      .describe(
+        "Client certificate (PEM) presented to servers that require mutual TLS (mTLS). Set it together with the private key.",
+      )
+      .meta({ title: "Client certificate" }),
+    clientKey: secret({ id: "clientKey", "x-multiline": true })
+      .max(MAX_PEM_CHARS)
+      .optional()
+      .describe("Private key (PEM) of the client certificate.")
+      .meta({ title: "Client private key" }),
     trustCheckstackCertificates: configBoolean({})
       .default(true)
       .describe(
@@ -216,6 +232,20 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
           path: ["proxyUrl"],
         });
       }
+    }
+    if (data.clientCertificate && !data.clientKey) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "A client certificate needs its private key",
+        path: ["clientKey"],
+      });
+    }
+    if (data.clientKey && !data.clientCertificate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "A client private key needs its certificate",
+        path: ["clientCertificate"],
+      });
     }
     if (data.proxyPassword && !data.proxyUsername) {
       ctx.addIssue({
@@ -631,15 +661,30 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
             : undefined;
           // Option off: pin the system roots explicitly so the process-wide
           // fetch trust wrapper does not add the extra certificates.
-          let tlsOption: { tls?: { ca: string[] } } = {};
+          let tlsCa: string[] | undefined;
           if (isHttps && trustedCa) {
-            tlsOption = { tls: { ca: trustedCa } };
+            tlsCa = trustedCa;
           } else if (
             isHttps &&
             validatedConfig.trustCheckstackCertificates === false
           ) {
-            tlsOption = { tls: { ca: [...tls.rootCertificates] } };
+            tlsCa = [...tls.rootCertificates];
           }
+          // mTLS: the client certificate is presented to every https server
+          // this check talks to (the TLS handshake is the only place it goes).
+          const clientIdentity =
+            isHttps && validatedConfig.clientCertificate && validatedConfig.clientKey
+              ? {
+                  cert: validatedConfig.clientCertificate,
+                  key: validatedConfig.clientKey,
+                }
+              : {};
+          const tlsOption: {
+            tls?: { ca?: string[]; cert?: string; key?: string };
+          } =
+            tlsCa || "cert" in clientIdentity
+              ? { tls: { ...(tlsCa ? { ca: tlsCa } : {}), ...clientIdentity } }
+              : {};
           const port =
             requestUrl.port === ""
               ? isHttps
@@ -709,13 +754,16 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
           // replay, and Authorization/Cookie dropped on a cross-origin hop.
           // Behind a proxy the proxy is the egress boundary (it resolves every
           // hop itself), so native redirect following is kept unchanged there.
+          const manualRedirect = request.redirect === "manual";
           const fetchImpl = guarded.viaProxy
             ? fetch
             : createGuardedFetch({
                 logger: silentLogger,
                 denyCidrs,
                 lookupFn: runLookup,
-                maxRedirects: MAX_REDIRECTS,
+                // `0` returns the first 3xx unfollowed: a multi-step caller
+                // follows it itself, through this same guarded exec.
+                maxRedirects: manualRedirect ? 0 : MAX_REDIRECTS,
                 // Keep NATIVE fetch per hop (not the guarded fetch's DNS-pinned
                 // node:http transport): health checks need HTTP/2 and fetch's
                 // connection reuse / timing model. Each hop is still pre-flight
@@ -726,9 +774,17 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
           const fetchStart = performance.now();
           const response = await fetchImpl(request.url, {
             method: request.method,
-            headers: mergeAuthHeader({ headers: request.headers, authHeader }),
+            headers: mergeAuthHeader({
+              headers: request.headers,
+              authHeader: request.strategyAuth === false ? undefined : authHeader,
+            }),
             body: request.body,
             signal: controller.signal,
+            // Behind a proxy native fetch follows redirects; honour a manual
+            // request there too.
+            ...(guarded.viaProxy && manualRedirect
+              ? { redirect: "manual" as const }
+              : {}),
             ...proxyOption,
             ...tlsOption,
           });
@@ -790,6 +846,8 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
             body,
             bodyBytes: capped.byteLength,
             bodyTruncated: capped.truncated,
+            bodySha256: capped.sha256,
+            setCookies: response.headers.getSetCookie(),
             contentType: headers["content-type"],
           };
         } catch (error) {

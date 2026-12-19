@@ -195,6 +195,16 @@ const requestResultSchema = healthResultSchema({
     "x-chart-priority": 90,
     "x-anomaly-enabled": false,
   }),
+  /**
+   * SHA-256 (lowercase hex) of the WHOLE response body, past the memory cap
+   * included. Pin it with an `equals` rule to be told when a page or file
+   * changes (content change detection). Text-only, never an anomaly signal.
+   */
+  bodySha256: healthResultString({
+    "x-chart-type": "text",
+    "x-chart-label": "Body SHA-256",
+    "x-anomaly-enabled": false,
+  }).optional(),
   /** True when the body exceeded the 5 MiB memory cap and was cut. */
   bodyTruncated: healthResultBoolean({
     "x-chart-type": "boolean",
@@ -230,6 +240,12 @@ export const requestResultContract = defineCollectorResult({
     responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
     body: { label: "Response body", kind: "json" },
     bodyLength: { label: "Body size", kind: "bytes", unit: "bytes" },
+    bodySha256: {
+      label: "Body SHA-256",
+      kind: "string",
+      description:
+        "Hash of the whole response body. Compare it to a pinned value to detect content changes.",
+    },
     bodyTruncated: { label: "Body truncated", kind: "boolean" },
     headers: { label: "Response headers", kind: "json" },
     success: { label: "HTTP success (2xx/3xx)", kind: "boolean" },
@@ -399,6 +415,9 @@ export class RequestCollector implements CollectorStrategy<
         bodyLength:
           response.bodyBytes ??
           new TextEncoder().encode(response.body ?? "").byteLength,
+        ...(response.bodySha256 === undefined
+          ? {}
+          : { bodySha256: response.bodySha256 }),
         ...(response.bodyTruncated ? { bodyTruncated: true } : {}),
         headers: response.headers,
         success,
