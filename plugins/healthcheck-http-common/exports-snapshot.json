@@ -34,6 +34,7 @@
       "isSensitiveByDefault": "function",
       "locateStepAssertion": "function",
       "parseCurl": "function",
+      "pluginMetadata": "const",
       "replaceReferences": "function",
       "requestStepSchema": "const",
       "splitReferences": "function",

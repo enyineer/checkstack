@@ -8542,6 +8542,23 @@
             "maxLength": 255,
             "minLength": 1,
             "type": "string"
+          },
+          "upToStep": {
+            "properties": {
+              "collectorEntryId": {
+                "maxLength": 100,
+                "type": "string"
+              },
+              "stepId": {
+                "maxLength": 100,
+                "type": "string"
+              }
+            },
+            "required": [
+              "collectorEntryId",
+              "stepId"
+            ],
+            "type": "object"
           }
         },
         "required": [

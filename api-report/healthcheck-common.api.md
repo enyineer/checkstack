@@ -352,7 +352,7 @@ const HEALTH_STATUS_COLUMNS: TableColumn[]
 
 ### HealthCheckApi
 ```ts
-const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; descripti ...[len=98874 sha1=315f2a0102ec]
+const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; descripti ...[len=98984 sha1=2f4e408cd186]
 ```
 
 ### HealthCheckConfigDetailsSlot
@@ -583,6 +583,11 @@ const InheritableAssignmentFieldSchema: z.ZodEnum<{ environments: "environments"
 ### LeanRun
 ```ts
 interface LeanRun { timestamp: string; status: z.infer<typeof HealthCheckStatusSchema>; latencyMs?: number; sourceLabel?: string; }
+```
+
+### MASKED_HEADER_VALUE
+```ts
+const MASKED_HEADER_VALUE: "••••••"
 ```
 
 ### MAX_BULK_SYSTEM_IDS
@@ -863,7 +868,7 @@ const SystemHealthStatusSchema: z.ZodEnum<{ unknown: "unknown"; degraded: "degra
 
 ### TestNowInputSchema
 ```ts
-const TestNowInputSchema: z.ZodObject<{ strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; no ...[len=3240 sha1=59677d03dc3d]
+const TestNowInputSchema: z.ZodObject<{ strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; no ...[len=3350 sha1=ccbb2024b3b6]
 ```
 
 ### TlsChainEntry
@@ -1118,7 +1123,7 @@ const healthCheckAccess: { status: AccessRule; configuration: ResourceRules<{ re
 
 ### healthCheckContract
 ```ts
-const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; description: string;  ...[len=98861 sha1=7ca9438f6a37]
+const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; description: string;  ...[len=98971 sha1=1b8bbeed4942]
 ```
 
 ### healthCheckEditorSectionAnchor
@@ -1289,6 +1294,11 @@ function isHealthcheckSecretMarker(value: string): boolean
 ### isSecretReference
 ```ts
 function isSecretReference(value: string): boolean
+```
+
+### isSensitiveHeaderName
+```ts
+function isSensitiveHeaderName(name: string): boolean
 ```
 
 ### isSourceSliceEffective

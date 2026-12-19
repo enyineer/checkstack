@@ -302,7 +302,7 @@ const BUILTIN_FIELD_KINDS: { readonly resource: FieldKind<string | string[]>; re
 
 ### BaseHealthResultMeta
 ```ts
-interface BaseHealthResultMeta { "x-chart-label"?: string; "x-chart-unit"?: string; "x-jsonpath"?: boolean; "x-ephemeral"?: boolean; "x-anomaly-sensitivity"?: AnomalySensitivityMultiplier; "x-anomaly-confirmation-window"?: number; "x-anomaly-drift-enabled"?: boolean; "x-anomaly-drift-threshold"?: number; "x-chart-priority"?: number; "x-chart-good-direction"?: "up" | "down"; "x-chart-true-label"?: string; "x-chart-false-label"?: string; }
+interface BaseHealthResultMeta { "x-chart-label"?: string; "x-chart-unit"?: string; "x-jsonpath"?: boolean; "x-ephemeral"?: boolean; "x-uncaptured"?: boolean; "x-anomaly-sensitivity"?: AnomalySensitivityMultiplier; "x-anomaly-confirmation-window"?: number; "x-anomaly-drift-enabled"?: boolean; "x-anomaly-drift-threshold"?: number; "x-chart-priority"?: number; "x-chart-good-direction"?: "up" | "down"; "x-chart-true-label"?: string; "x-chart-false-label"?: string; }
 ```
 
 ### BrandIconName
