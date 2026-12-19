@@ -16,7 +16,13 @@ export interface EditorHandoff {
   results: SaveStepResult[];
   expanded: EditorSectionId[];
   showAllIssues: boolean;
-  test?: { result: ResultEnvelope; testedAt: number; fingerprint: string; context: TestContext };
+  test?: {
+    result: ResultEnvelope;
+    testedAt: number;
+    fingerprint: string;
+    context: TestContext;
+    upToStep?: { collectorEntryId: string; stepId: string };
+  };
   /**
    * The Test-as context the person CHOSE, if any. Kept apart from
    * `test.context` (where the last sample ran): a sample taken before a system

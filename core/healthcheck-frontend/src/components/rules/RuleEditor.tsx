@@ -75,6 +75,11 @@ export interface RuleEditorProps {
   /** Collector default rules (`collector.result.defaults`) for "Use defaults" in the empty state. */
   defaults?: AssertionItemInput[];
   idPrefix: string;
+  /**
+   * Rules only: no "Add group" and no group controls, for a list that stores
+   * a flat array of rules (the assertions of one HTTP flow step).
+   */
+  flat?: boolean;
 }
 
 export type { AssertionItemInput } from "./rule-tree.logic";
@@ -110,6 +115,7 @@ export function RuleEditor({
   highlightRuleId,
   defaults,
   idPrefix,
+  flat = false,
 }: RuleEditorProps): React.ReactElement {
   const { isLowPower } = usePerformance();
   const [blurred, setBlurred] = useState<ReadonlySet<string>>(() => new Set());
@@ -432,10 +438,12 @@ export function RuleEditor({
             <Plus className="mr-1.5 h-3.5 w-3.5" />
             Add rule
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={addGroup} disabled={!canAdd}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            Add group
-          </Button>
+          {!flat && (
+            <Button type="button" variant="ghost" size="sm" onClick={addGroup} disabled={!canAdd}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              Add group
+            </Button>
+          )}
         </div>
       )}
     </div>

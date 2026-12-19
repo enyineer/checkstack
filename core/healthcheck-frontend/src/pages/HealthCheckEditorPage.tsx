@@ -81,7 +81,7 @@ import {
 import { BookOpen, FlaskConical, Pause, Play, Plus, ShieldExclamationPoint, Unplug, Users } from "lucide-react";
 import type { AssertionItemInput } from "../components/rules/rule-tree.logic";
 import { HealthCheckApi } from "../api";
-import { HealthCheckEditorSectionSlot } from "@checkstack/healthcheck-common";
+import { HealthCheckEditorSectionSlot, type CollectorTestState } from "@checkstack/healthcheck-common";
 import { useCollectors } from "../hooks/useCollectors";
 import { useCollectorCustomView } from "../components/result-viewers/useCollectorCustomView";
 import { RuleEditor } from "../components/rules/RuleEditor";
@@ -175,6 +175,8 @@ interface TestRun {
   testedAt: number;
   fingerprint: string;
   context: TestContext;
+  /** Set when the run was cut after one step of a multi-step item ("Run up to this step"). */
+  upToStep?: { collectorEntryId: string; stepId: string };
 }
 
 
@@ -538,8 +540,9 @@ const HealthCheckEditorPageContent = () => {
     configValid: strategyConfigValid,
   });
   const canTest = testGate.canRun;
-  const runTest = React.useCallback(() => {
+  const runTest = React.useCallback((options?: { upToStep?: { collectorEntryId: string; stepId: string } }) => {
     if (!draft.strategyId || !canTest) return;
+    const upToStep = options?.upToStep;
     setShowAllIssues(true);
     setAttempts((count) => count + 1);
     setTestError(undefined);
@@ -555,10 +558,17 @@ const HealthCheckEditorPageContent = () => {
         ...(context.systemId ? { systemId: context.systemId } : {}),
         ...(context.environmentId ? { environmentId: context.environmentId } : {}),
         ...(context.satelliteId ? { satelliteId: context.satelliteId } : {}),
+        ...(upToStep ? { upToStep } : {}),
       },
       {
         onSuccess: (result) => {
-          setTestRun({ result, testedAt: Date.now(), fingerprint: runFingerprint, context });
+          setTestRun({
+            result,
+            testedAt: Date.now(),
+            fingerprint: runFingerprint,
+            context,
+            ...(upToStep ? { upToStep } : {}),
+          });
           // The server ran without the rules the user has not finished yet
           // (the same `draftForTest`): say which (UX re-check N4).
           setPickMessage(
@@ -1051,8 +1061,26 @@ const HealthCheckEditorPageContent = () => {
         keepExistingSecretFields={strategyKeepExisting}
       />
     ) : null;
+  /** Test now as one check item's field editors see it (a flow shows each step's result). */
+  const itemTestState = (entry: CollectorConfigEntry): CollectorTestState => {
+    const values = sampleValuesFor({ result: testRun?.result, entryId: entry.id });
+    const upTo = testRun?.upToStep?.collectorEntryId === entry.id ? testRun.upToStep.stepId : undefined;
+    return {
+      runTest: (args) =>
+        runTest(args?.upToStepId ? { upToStep: { collectorEntryId: entry.id, stepId: args.upToStepId } } : undefined),
+      running: testNow.isPending,
+      canRun: canTest,
+      ...(testGate.canRun ? {} : { disabledReason: testGate.reason }),
+      ...(testError ? { error: testError } : {}),
+      ...(values ? { values } : {}),
+      stale: sampleStale,
+      ...(testRun ? { testedAt: testRun.testedAt } : {}),
+      ...(upTo ? { lastUpToStepId: upTo } : {}),
+    };
+  };
   const renderItem = ({ entry, part }: { entry: CollectorConfigEntry; part: FormPart }) => (
     <CheckItemCard
+      test={itemTestState(entry)}
       key={`${entry.id}-${part}-${discardKey}`}
       part={part}
       entry={entry}
@@ -1107,7 +1135,7 @@ const HealthCheckEditorPageContent = () => {
       error={testError}
       canRun={canTest}
       {...(testGate.canRun ? {} : { disabledReason: testGate.reason })}
-      onRun={runTest}
+      onRun={() => runTest()}
       onPick={onPick}
       describePick={describePick}
       pickMessage={pickMessage}
