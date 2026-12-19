@@ -355,6 +355,11 @@ export interface FormFieldProps {
   value: unknown;
   isRequired?: boolean;
   formValues: Record<string, unknown>;
+  /**
+   * Replace several top-level fields of the form at once (forwarded to a
+   * contributed renderer as `onFormChange`). Absent when the form cannot.
+   */
+  onFormChange?: (args: { patch: Readonly<Record<string, unknown>> }) => void;
   optionsResolvers?: Record<string, OptionsResolver>;
   /**
    * Fingerprint of external (non-form) state resolvers depend on; forwarded to

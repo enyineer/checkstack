@@ -79,6 +79,7 @@ export const FormField: React.FC<FormFieldProps> = ({
   value,
   isRequired,
   formValues,
+  onFormChange,
   optionsResolvers,
   resolversDependencyKey,
   templateProperties,
@@ -147,6 +148,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             description={cleanDesc || undefined}
             value={value}
             onChange={(next) => onChange(next)}
+            {...(onFormChange ? { onFormChange } : {})}
             required={isRequired ?? false}
             invalid={invalid ?? false}
             issues={issuesForField({ key: fieldKey ?? "", errors: fieldErrors })}
@@ -155,6 +157,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             options={propSchema["x-field-options"] ?? {}}
             formValues={formValues}
             hostValues={host.hostValues ?? {}}
+            secretNames={secretNames ?? host.secretNames ?? []}
             templating={
               templateCompletionProvider &&
               (!templatableFieldsOnly || propSchema["x-templatable"] === true)

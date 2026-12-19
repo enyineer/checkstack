@@ -222,7 +222,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
         <button
           type="button"
           onClick={handleHeaderClick}
-          className="flex items-center flex-1 gap-2 text-left"
+          className="flex min-w-0 items-center flex-1 gap-2 text-left"
           aria-expanded={sheetMode ? selected : isExpanded}
           aria-controls={sheetMode ? undefined : `${id}-body`}
         >

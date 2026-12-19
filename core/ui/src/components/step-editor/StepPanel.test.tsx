@@ -267,4 +267,31 @@ describe("ItemPanel", () => {
       globalThis.matchMedia = original;
     }
   });
+
+  it("docks only when the layout itself is wide enough (dockMinWidth), else shows the sheet", async () => {
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    const Nested: React.FC<{ min: number }> = ({ min }) => (
+      <StepPanelProvider>
+        <StepPanelLayout dockMinWidth={min}>
+          <Row id="delay" title="Delay" />
+        </StepPanelLayout>
+      </StepPanelProvider>
+    );
+    try {
+      HTMLElement.prototype.getBoundingClientRect = () => ({ width: 700 }) as DOMRect;
+      const narrow = render(<Nested min={820} />);
+      act(() => rowButton(narrow.container, "delay").click());
+      await flush();
+      expect(panel()!.getAttribute("data-presentation")).toBe("sheet");
+      cleanup();
+
+      HTMLElement.prototype.getBoundingClientRect = () => ({ width: 1000 }) as DOMRect;
+      const wide = render(<Nested min={820} />);
+      act(() => rowButton(wide.container, "delay").click());
+      await flush();
+      expect(panel()!.getAttribute("data-presentation")).toBe("docked");
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = original;
+    }
+  });
 });

@@ -33,6 +33,15 @@ export interface FieldRendererProps<T = unknown> {
   value: T | undefined;
   /** Emit the next value; `undefined` clears the field. */
   onChange: (next: T | undefined) => void;
+  /**
+   * Change this field AND its siblings in ONE update: each key of `patch` is
+   * a top-level field of the form and replaces that field's value. A renderer
+   * that owns derived state in a sibling (the HTTP flow editor keeps its
+   * secret mapping in step with the steps) must use this instead of calling
+   * `onChange` and then writing the sibling, which would read stale values
+   * and drop one of the two edits. Absent in a host that cannot patch siblings.
+   */
+  onFormChange?: (args: { patch: Readonly<Record<string, unknown>> }) => void;
   required: boolean;
   /** The field currently shows an error. */
   invalid: boolean;
@@ -58,6 +67,12 @@ export interface FieldRendererProps<T = unknown> {
    * sibling strategy config a collector field depends on.
    */
   hostValues: Readonly<Record<string, unknown>>;
+  /**
+   * Names of the stored secrets the user may reference, when the host knows
+   * them (empty when none exist or the caller may not list them). A field that
+   * lets the user pick a secret offers these.
+   */
+  secretNames: readonly string[];
   /**
    * Set when the form accepts `{{ ... }}` templates for this field (the
    * automation editor). A picker should then offer "pick or write a template",

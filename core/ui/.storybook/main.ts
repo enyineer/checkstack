@@ -22,6 +22,8 @@ const config: StorybookConfig = {
     // Feature packages ship stories for charts that cannot live in @checkstack/ui
     // (they depend on feature models, e.g. the health-check auto tiles).
     "../../*-frontend/stories/**/*.stories.@(ts|tsx)",
+    // Plugin frontends ship stories of their field editors (the HTTP flow's step editor).
+    "../../../plugins/*-frontend/stories/**/*.stories.@(ts|tsx)",
   ],
   addons: [
     "@storybook/addon-docs",

@@ -309,14 +309,36 @@ export const StepPanelLayout: React.FC<{
   children: React.ReactNode;
   /** localStorage key the docked width is remembered under. */
   storageKey?: string;
-}> = ({ children, storageKey }) => {
+  /**
+   * An editor nested in a page that already has columns (the health check
+   * editor) docks the panel only when the layout itself is at least this wide
+   * (px), and otherwise shows the bottom sheet. Omit to dock from the `lg`
+   * breakpoint of the window, as the automation editor does.
+   */
+  dockMinWidth?: number;
+}> = ({ children, storageKey, dockMinWidth }) => {
   const isOpen = useStepPanelOpen();
-  const docked = useIsDocked();
+  const viewportDocked = useIsDocked();
+  const wrapperRef = React.useRef<HTMLDivElement>(null);
+  const [wrapperWidth, setWrapperWidth] = React.useState<number | undefined>();
+  React.useEffect(() => {
+    const element = wrapperRef.current;
+    if (dockMinWidth === undefined || !element) return;
+    const measure = () => setWrapperWidth(element.getBoundingClientRect().width);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [dockMinWidth]);
+  const docked =
+    viewportDocked &&
+    (dockMinWidth === undefined || wrapperWidth === undefined || wrapperWidth >= dockMinWidth);
   const [snap, setSnap] = React.useState<number>(SHEET_DEFAULT_SNAP);
   // Height share while the sheet handle is being dragged (snaps on release).
   const [liveShare, setLiveShare] = React.useState<number | null>(null);
   return (
-    <div className="flex items-start gap-4">
+    <div ref={wrapperRef} className="flex items-start gap-4">
       <div className="min-w-0 flex-1">
         {children}
         {isOpen && !docked && (

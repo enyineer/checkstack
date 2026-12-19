@@ -264,6 +264,7 @@ export function SchemaForm<S extends z.ZodObject>({
         onFieldChange={({ key, value: next }) =>
           onChange({ ...value, [key]: next })
         }
+        onFieldsChange={({ patch }) => onChange({ ...value, ...patch })}
       />
       {saveBar !== "none" && (
         <div

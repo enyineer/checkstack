@@ -46,4 +46,18 @@ describe("ActionCard step-editor features", () => {
     expect(getByText("badge")).toBeTruthy();
     expect(queryByLabelText("Move Card up")).toBeNull();
   });
+
+  it("lets the title block shrink, so a long summary cannot push the header buttons out of the card", () => {
+    // Regression: without `min-w-0` the header button grew to its text, and on
+    // a phone the Move and menu buttons of a step card were cut off.
+    const { getByText } = render(
+      <ActionCard
+        id="a"
+        title="Card"
+        summary={"GET /a/very/long/path/that/would/not/fit/on/a/phone/".repeat(4)}
+        onOpenSheet={() => {}}
+      />,
+    );
+    expect(getByText("Card").closest("button")!.className).toContain("min-w-0");
+  });
 });
