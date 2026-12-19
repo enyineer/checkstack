@@ -15,3 +15,12 @@ mail    IN A   10.99.0.25
 mail2   IN A   10.99.0.26
 @       IN TXT "v=spf1 -all"
 txt     IN TXT "checkstack-it=hello world"
+_sip._tcp IN SRV 10 60 5060 sip.it.test.
+_sip._tcp IN SRV 20 40 5061 sip2.it.test.
+sip     IN A   10.99.0.30
+sip2    IN A   10.99.0.31
+@       IN CAA 0 issue "letsencrypt.org"
+@       IN CAA 0 iodef "mailto:security@it.test"
+ptr     IN PTR host.it.test.
+; Differs between this zone and the drift zone (it-drift.test.zone):
+drift   IN A   10.99.0.40

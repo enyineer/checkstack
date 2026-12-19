@@ -202,6 +202,7 @@ export const ItServicesSchema = z.object({
   redis: RedisService,
   ssh: SshService,
   dns: DnsService,
+  dnsDrift: Endpoint,
   proxy: ProxyService,
   snmp: SnmpService,
   mailpit: MailpitService,
@@ -224,6 +225,7 @@ export const IT_SERVICE_NAMES: readonly ItServiceName[] = [
   "redis",
   "ssh",
   "dns",
+  "dnsDrift",
   "proxy",
   "snmp",
   "mailpit",
@@ -263,6 +265,7 @@ export function loadItServices({ env }: { env: Env }): ItServices {
   const redis = endpoint({ service: "REDIS", port: 25_379 });
   const ssh = endpoint({ service: "SSH", port: 25_022 });
   const dns = endpoint({ service: "DNS", port: 25_053 });
+  const dnsDrift = endpoint({ service: "DNS_DRIFT", port: 25_054 });
   const proxy = endpoint({ service: "PROXY", port: 25_128 });
   const snmp = endpoint({ service: "SNMP", port: 25_161 });
   const gotify = endpoint({ service: "GOTIFY", port: 25_080 });
@@ -339,6 +342,8 @@ export function loadItServices({ env }: { env: Env }): ItServices {
         missing: "nope.it.test",
       },
     },
+    // Same zone as `dns` with a different SOA serial and `drift.it.test` A.
+    dnsDrift,
     snmp: {
       ...snmp,
       community: "public",

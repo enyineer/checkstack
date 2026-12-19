@@ -8,6 +8,8 @@ import {
 } from "@checkstack/test-utils-backend";
 import { LookupCollector } from "./lookup-collector";
 import { DnsHealthCheckStrategy } from "./strategy";
+import { startStubDnsServer } from "./stub-dns-server";
+import type { DnsRecordType } from "./transport-client";
 
 // REAL resolver (node:dns Resolver) against the CoreDNS fixture zone
 // (test-fixtures/it/coredns). The nameserver is "host:port" because the
@@ -24,18 +26,20 @@ function probe({
   server = nameserver,
   timeout = 5000,
   rules,
+  checkDnssec,
 }: {
   hostname: string;
-  recordType: "A" | "AAAA" | "CNAME" | "MX" | "TXT" | "NS";
+  recordType: DnsRecordType;
   server?: string;
   timeout?: number;
   rules?: unknown;
+  checkDnssec?: boolean;
 }) {
   return runProbe({
     strategy,
     strategyConfig: { nameserver: server, timeout },
     collector,
-    collectorConfig: { hostname, recordType },
+    collectorConfig: { hostname, recordType, ...(checkDnssec ? { checkDnssec } : {}) },
     rules,
   });
 }
@@ -134,5 +138,87 @@ describeItService("dns", "DNS strategy + lookup collector (CoreDNS)", () => {
     });
     expect(outcome.transportFailure).toBeTruthy();
     expect(outcome.verdict).toBe("unhealthy");
+  });
+
+  it("SOA: one value with primary, contact, serial and timers", async () => {
+    const outcome = await probe({
+      hostname: itServices.dns.zone,
+      recordType: "SOA",
+      rules: [{ field: "recordCount", operator: "equals", value: 1 }],
+    });
+    expect(outcome.transportFailure).toBeUndefined();
+    expect(outcome.result?.values).toEqual([
+      "ns1.it.test hostmaster.it.test 2024010101 3600 600 86400 60",
+    ]);
+    expect(outcome.verdict).toBe("healthy");
+  });
+
+  it("SRV: priority, weight, port and target", async () => {
+    const outcome = await probe({ hostname: "_sip._tcp.it.test", recordType: "SRV" });
+    expect(outcome.transportFailure).toBeUndefined();
+    expect([...(outcome.result?.values ?? [])].sort()).toEqual([
+      "10 60 5060 sip.it.test",
+      "20 40 5061 sip2.it.test",
+    ]);
+  });
+
+  it("CAA: flags, tag and quoted value", async () => {
+    const outcome = await probe({
+      hostname: itServices.dns.zone,
+      recordType: "CAA",
+      rules: [{ field: "values", operator: "includes", value: '0 issue "letsencrypt.org"' }],
+    });
+    expect(outcome.transportFailure).toBeUndefined();
+    expect([...(outcome.result?.values ?? [])].sort()).toEqual([
+      '0 iodef "mailto:security@it.test"',
+      '0 issue "letsencrypt.org"',
+    ]);
+    expect(outcome.verdict).toBe("healthy");
+  });
+
+  it("PTR resolves a record by name", async () => {
+    const outcome = await probe({ hostname: "ptr.it.test", recordType: "PTR" });
+    expect(outcome.transportFailure).toBeUndefined();
+    expect(outcome.result?.values.map((value) => value.replace(/\.$/, ""))).toEqual([
+      "host.it.test",
+    ]);
+  });
+
+  it("CAA on a name without CAA is a completed probe (empty), not an error", async () => {
+    const outcome = await probe({ hostname: records.a.name, recordType: "CAA" });
+    expect(outcome.transportFailure).toBeUndefined();
+    expect(outcome.result?.recordCount).toBe(0);
+  });
+
+  it("DNSSEC: a resolver that does not validate (CoreDNS) reports dnssecValidated=false, not an error", async () => {
+    const outcome = await probe({
+      hostname: records.a.name,
+      recordType: "A",
+      checkDnssec: true,
+      rules: [{ field: "dnssecValidated", operator: "isFalse" }],
+    });
+    expect(outcome.transportFailure).toBeUndefined();
+    expect(outcome.result?.dnssecValidated).toBe(false);
+    expect(outcome.verdict).toBe("healthy");
+  });
+
+  it("DNSSEC: a resolver that sets the AD flag reports dnssecValidated=true", async () => {
+    const stub = await startStubDnsServer({ authenticatedData: true, answers: { "secure.example.test": ["192.0.2.7"] } });
+    try {
+      const outcome = await probe({
+        hostname: "secure.example.test",
+        recordType: "A",
+        server: `127.0.0.1:${stub.port}`,
+        checkDnssec: true,
+        rules: [{ field: "dnssecValidated", operator: "isTrue" }],
+      });
+      expect(outcome.transportFailure).toBeUndefined();
+      expect(outcome.result?.dnssecValidated).toBe(true);
+      expect(outcome.verdict).toBe("healthy");
+      // The stub saw the DO bit and the query-side AD bit the probe must send.
+      expect(stub.lastQuery()?.dnssecOk).toBe(true);
+    } finally {
+      await stub.close();
+    }
   });
 });

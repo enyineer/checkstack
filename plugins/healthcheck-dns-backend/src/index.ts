@@ -6,6 +6,7 @@ import {
 import { DnsHealthCheckStrategy } from "./strategy";
 import { pluginMetadata } from "./plugin-metadata";
 import { LookupCollector } from "./lookup-collector";
+import { ConsistencyCollector } from "./consistency-collector";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -25,6 +26,7 @@ export default createBackendPlugin({
         const strategy = new DnsHealthCheckStrategy();
         strategies.register(strategy);
         collectors.register(new LookupCollector());
+        collectors.register(new ConsistencyCollector());
       },
     });
   },

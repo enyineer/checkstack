@@ -1,0 +1,307 @@
+import * as dgram from "node:dgram";
+import * as net from "node:net";
+import dnsPacket, { type Answer, type Packet } from "dns-packet";
+import { extractErrorMessage } from "@checkstack/common";
+
+/**
+ * A minimal DNS wire client for the two things `node:dns` cannot do: read the
+ * header flags of a response (the resolver's DNSSEC `AD` bit) and ask one
+ * SPECIFIC server without recursion (authoritative consistency checks).
+ *
+ * UDP first, TCP when the answer is truncated. Never throws for a DNS answer
+ * (NXDOMAIN, SERVFAIL, an empty NOERROR): those are returned as `rcode` so the
+ * caller can expose them as metrics. It only throws when no answer arrived
+ * (timeout, connection refused), the transport-failure case.
+ */
+
+export type RawRecordType =
+  | "A"
+  | "AAAA"
+  | "CNAME"
+  | "MX"
+  | "TXT"
+  | "NS"
+  | "SOA"
+  | "SRV"
+  | "CAA"
+  | "PTR";
+
+export interface DnsServerAddress {
+  host: string;
+  port: number;
+}
+
+export interface RawDnsAnswer {
+  /** Answer records of the asked type, rendered as the lookup collector does. */
+  values: string[];
+  /** DNS response code: `NOERROR`, `NXDOMAIN`, `SERVFAIL`, `REFUSED`, ... */
+  rcode: string;
+  /** `AA`: the answering server is authoritative for the zone. */
+  authoritative: boolean;
+  /** `AD`: the resolver says every record in the answer passed DNSSEC validation. */
+  authenticatedData: boolean;
+  responseMs: number;
+}
+
+export type RawDnsQuery = (request: {
+  server: DnsServerAddress;
+  name: string;
+  type: RawRecordType;
+  /** Ask the server to recurse (resolver) or not (authoritative server). */
+  recursionDesired: boolean;
+  /** Set the EDNS0 `DO` bit and the query `AD` bit so the resolver reports validation. */
+  dnssec: boolean;
+  timeoutMs: number;
+}) => Promise<RawDnsAnswer>;
+
+/**
+ * Parse `host`, `host:port`, `[v6]:port` or a bare IPv6 literal. The port
+ * defaults to 53.
+ */
+export function parseServerAddress({
+  value,
+}: {
+  value: string;
+}): DnsServerAddress {
+  const trimmed = value.trim();
+  const bracketed = /^\[([^\]]+)\](?::(\d+))?$/.exec(trimmed);
+  if (bracketed) {
+    return { host: bracketed[1], port: bracketed[2] ? Number(bracketed[2]) : 53 };
+  }
+  // More than one colon and no brackets: a bare IPv6 literal.
+  if ((trimmed.match(/:/g) ?? []).length > 1) {
+    return { host: trimmed, port: 53 };
+  }
+  const hostPort = /^(.+?):(\d+)$/.exec(trimmed);
+  if (hostPort) return { host: hostPort[1], port: Number(hostPort[2]) };
+  return { host: trimmed, port: 53 };
+}
+
+/** Render one answer's rdata the way the lookup collector shows values. */
+export function formatAnswerData({ answer }: { answer: Answer }): string | undefined {
+  switch (answer.type) {
+    case "A":
+    case "AAAA":
+    case "CNAME":
+    case "NS":
+    case "PTR": {
+      return answer.data;
+    }
+    case "MX": {
+      return `${answer.data.preference} ${answer.data.exchange}`;
+    }
+    case "TXT": {
+      return answer.data
+        .map((chunk) => (typeof chunk === "string" ? chunk : chunk.toString("utf8")))
+        .join("");
+    }
+    case "SOA": {
+      const soa = answer.data;
+      return `${soa.mname} ${soa.rname} ${soa.serial} ${soa.refresh} ${soa.retry} ${soa.expire} ${soa.minimum}`;
+    }
+    case "SRV": {
+      const srv = answer.data;
+      return `${srv.priority} ${srv.weight} ${srv.port} ${srv.target}`;
+    }
+    case "CAA": {
+      const caa = answer.data;
+      return `${caa.flags ?? 0} ${caa.tag} "${caa.value}"`;
+    }
+    default: {
+      return undefined;
+    }
+  }
+}
+
+function buildQuery({
+  name,
+  type,
+  recursionDesired,
+  dnssec,
+}: {
+  name: string;
+  type: RawRecordType;
+  recursionDesired: boolean;
+  dnssec: boolean;
+}): { id: number; packet: Buffer } {
+  const id = Math.floor(Math.random() * 0xff_ff);
+  let flags = recursionDesired ? dnsPacket.RECURSION_DESIRED : 0;
+  // The AD bit in a QUERY (RFC 6840 5.7) says "I understand authenticated data".
+  if (dnssec) flags |= dnsPacket.AUTHENTIC_DATA;
+  const packet = dnsPacket.encode({
+    type: "query",
+    id,
+    flags,
+    questions: [{ type, name }],
+    additionals: [
+      {
+        type: "OPT",
+        name: ".",
+        udpPayloadSize: 1232,
+        flags: dnssec ? dnsPacket.DNSSEC_OK : 0,
+      },
+    ],
+  });
+  return { id, packet };
+}
+
+function udpExchange({
+  server,
+  packet,
+  timeoutMs,
+}: {
+  server: DnsServerAddress;
+  packet: Buffer;
+  timeoutMs: number;
+}): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const socket = dgram.createSocket(net.isIPv6(server.host) ? "udp6" : "udp4");
+    const timer = setTimeout(() => {
+      socket.close();
+      reject(new Error(`DNS query to ${server.host}:${server.port} timed out`));
+    }, timeoutMs);
+    socket.on("error", (error) => {
+      clearTimeout(timer);
+      socket.close();
+      reject(error);
+    });
+    socket.on("message", (message) => {
+      clearTimeout(timer);
+      socket.close();
+      resolve(message);
+    });
+    socket.send(packet, server.port, server.host, (error) => {
+      if (error) {
+        clearTimeout(timer);
+        socket.close();
+        reject(error);
+      }
+    });
+  });
+}
+
+function tcpExchange({
+  server,
+  packet,
+  timeoutMs,
+}: {
+  server: DnsServerAddress;
+  packet: Buffer;
+  timeoutMs: number;
+}): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const socket = net.connect({ host: server.host, port: server.port });
+    const chunks: Buffer[] = [];
+    let received = 0;
+    const fail = (error: Error) => {
+      socket.destroy();
+      reject(error);
+    };
+    socket.setTimeout(timeoutMs, () =>
+      fail(new Error(`DNS query to ${server.host}:${server.port} timed out`)),
+    );
+    socket.on("error", fail);
+    socket.on("connect", () => {
+      const prefix = Buffer.alloc(2);
+      prefix.writeUInt16BE(packet.length, 0);
+      socket.write(Buffer.concat([prefix, packet]));
+    });
+    socket.on("data", (chunk: Buffer) => {
+      chunks.push(chunk);
+      received += chunk.length;
+      const all = Buffer.concat(chunks, received);
+      if (all.length >= 2 && all.length >= all.readUInt16BE(0) + 2) {
+        socket.destroy();
+        resolve(all.subarray(2, 2 + all.readUInt16BE(0)));
+      }
+    });
+    socket.on("close", () => fail(new Error("DNS connection closed before a full answer")));
+  });
+}
+
+function decodeAnswer({
+  message,
+  id,
+  type,
+  responseMs,
+}: {
+  message: Buffer;
+  id: number;
+  type: RawRecordType;
+  responseMs: number;
+}): { answer: RawDnsAnswer; truncated: boolean } {
+  const response: Packet = dnsPacket.decode(message);
+  if (response.id !== id) {
+    throw new Error("DNS response id did not match the query");
+  }
+  const flags = response.flags ?? 0;
+  const values = (response.answers ?? [])
+    .filter((entry) => entry.type === type)
+    .map((entry) => formatAnswerData({ answer: entry }))
+    .filter((value): value is string => value !== undefined);
+  return {
+    truncated: (flags & dnsPacket.TRUNCATED_RESPONSE) !== 0,
+    answer: {
+      values,
+      rcode: response.rcode ?? "NOERROR",
+      authoritative: (flags & dnsPacket.AUTHORITATIVE_ANSWER) !== 0,
+      authenticatedData: (flags & dnsPacket.AUTHENTIC_DATA) !== 0,
+      responseMs,
+    },
+  };
+}
+
+/** The real wire query: UDP, then TCP when the answer was truncated. */
+export const queryDns: RawDnsQuery = async ({
+  server,
+  name,
+  type,
+  recursionDesired,
+  dnssec,
+  timeoutMs,
+}) => {
+  const { id, packet } = buildQuery({ name, type, recursionDesired, dnssec });
+  const started = performance.now();
+  try {
+    const udp = await udpExchange({ server, packet, timeoutMs });
+    const decoded = decodeAnswer({
+      message: udp,
+      id,
+      type,
+      responseMs: Math.round(performance.now() - started),
+    });
+    if (!decoded.truncated) return decoded.answer;
+    const tcp = await tcpExchange({ server, packet, timeoutMs });
+    return decodeAnswer({
+      message: tcp,
+      id,
+      type,
+      responseMs: Math.round(performance.now() - started),
+    }).answer;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error));
+  }
+};
+
+/** `192.0.2.1` -> `1.2.0.192.in-addr.arpa`; IPv6 -> nibble `ip6.arpa` form. */
+export function toReverseName({ address }: { address: string }): string | undefined {
+  if (net.isIPv4(address)) {
+    return `${address.split(".").toReversed().join(".")}.in-addr.arpa`;
+  }
+  if (net.isIPv6(address)) {
+    const [head, tail] = address.includes("::")
+      ? address.split("::")
+      : [address, ""];
+    const headGroups = head ? head.split(":") : [];
+    const tailGroups = tail ? tail.split(":") : [];
+    const missing = 8 - headGroups.length - tailGroups.length;
+    const groups = [
+      ...headGroups,
+      ...Array.from({ length: address.includes("::") ? missing : 0 }, () => "0"),
+      ...tailGroups,
+    ];
+    const nibbles = groups.map((group) => group.padStart(4, "0")).join("");
+    return `${[...nibbles].toReversed().join(".")}.ip6.arpa`;
+  }
+  return undefined;
+}

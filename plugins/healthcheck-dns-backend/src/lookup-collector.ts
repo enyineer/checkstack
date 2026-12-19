@@ -18,6 +18,7 @@ import {
 } from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
+  healthResultBoolean,
   healthResultArray,
   healthResultSchema, dnsRecordsViewer } from "@checkstack/healthcheck-common";
 import {
@@ -40,7 +41,7 @@ const lookupConfigSchema = z.object({
       "Hostname to resolve. Supports templating, e.g. {{ environment.hostname }}",
     ),
   recordType: field
-    .enum(["A", "AAAA", "CNAME", "MX", "TXT", "NS"], {
+    .enum(["A", "AAAA", "CNAME", "MX", "TXT", "NS", "SOA", "SRV", "CAA", "PTR"], {
       label: "Record type",
       description: "DNS record type",
       labels: {
@@ -50,9 +51,33 @@ const lookupConfigSchema = z.object({
         MX: { label: "MX", description: "Mail exchanger" },
         TXT: { label: "TXT", description: "Text record" },
         NS: { label: "NS", description: "Name server" },
+        SOA: {
+          label: "SOA",
+          description: "Start of authority: primary server, contact, serial and timers",
+        },
+        SRV: {
+          label: "SRV",
+          description: "Service location: priority, weight, port and target",
+        },
+        CAA: {
+          label: "CAA",
+          description: "Certificate authorities allowed to issue for the name",
+        },
+        PTR: {
+          label: "PTR",
+          description:
+            "Reverse lookup. Enter an IP address and it is turned into its in-addr.arpa / ip6.arpa name",
+        },
       },
     })
     .default("A"),
+  checkDnssec: z
+    .boolean()
+    .optional()
+    .describe(
+      "Also ask the resolver whether it validated the answer with DNSSEC (the AD flag). Only meaningful with a validating resolver you trust.",
+    )
+    .meta({ title: "Report DNSSEC validation" }),
   // Templatable: an empty render falls back to the system default resolver.
   nameserver: configString({ "x-templatable": true })
     .max(MAX_HOSTNAME_CHARS)
@@ -97,6 +122,17 @@ const lookupResultSchema = healthResultSchema({
     // chartable; users can opt in for names they know are fixed-size.
     "x-anomaly-enabled": false,
   }),
+  // The resolver's AD flag. A metric about THAT resolver's verdict, not a
+  // validation Checkstack performs itself: absent unless `checkDnssec` is on.
+  dnssecValidated: healthResultBoolean({
+    "x-chart-type": "boolean",
+    "x-chart-label": "DNSSEC validated",
+    "x-chart-true-label": "validated",
+    "x-chart-false-label": "not validated",
+    "x-chart-priority": 40,
+    "x-chart-good-direction": "up",
+    "x-anomaly-enabled": false,
+  }).optional(),
   resolutionTimeMs: healthResultNumber({
     "x-chart-type": "line",
     "x-chart-label": "Resolution time",
@@ -162,6 +198,7 @@ export const lookupResultContract = defineCollectorResult({
   assertable: {
     values: { label: "Resolved values", kind: "list" },
     recordCount: { label: "Record count", kind: "number" },
+    dnssecValidated: { label: "DNSSEC validated", kind: "boolean" },
     resolutionTimeMs: { label: "Resolution time", kind: "duration", unit: "ms" },
   },
   viewer: dnsRecordsViewer,
@@ -240,6 +277,7 @@ export class LookupCollector implements CollectorStrategy<
     const response = await client.exec({
       hostname: hostname.data,
       recordType: config.recordType,
+      ...(config.checkDnssec ? { dnssec: true } : {}),
     });
 
     const resolutionTimeMs = Date.now() - startTime;
@@ -248,6 +286,9 @@ export class LookupCollector implements CollectorStrategy<
       result: {
         values: response.values,
         recordCount: response.values.length,
+        ...(response.authenticatedData === undefined
+          ? {}
+          : { dnssecValidated: response.authenticatedData }),
         resolutionTimeMs,
       },
       error: response.error,

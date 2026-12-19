@@ -96,6 +96,24 @@ services:
       timeout: 5s
       retries: 10
 
+  # A second CoreDNS serving the same zone with deliberate DRIFT (a different
+  # SOA serial and a different `drift` A record) for the nameserver-consistency
+  # collector. Same Corefile, different zone file.
+  dns-drift:
+    image: coredns/coredns:1.12.0@sha256:40384aa1f5ea6bfdc77997d243aec73da05f27aed0c5e9d65bfa98933c519d97
+    command: ["-conf", "/etc/coredns/Corefile"]
+    volumes:
+      - ./test-fixtures/it/coredns/Corefile:/etc/coredns/Corefile:ro
+      - ./test-fixtures/it/coredns/it-drift.test.zone:/zones/it.test.zone:ro
+    ports:
+      - "25054:53/udp"
+      - "25054:53/tcp"
+    healthcheck:
+      test: ["CMD", "/coredns", "-version"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+
   # Forward proxy (squid) for the outbound-network tests: HTTP and CONNECT
   # tunnels to the host (`it-host.test`), where the tests run their
   # in-process target servers. Config: test-fixtures/it/squid/squid.conf.
