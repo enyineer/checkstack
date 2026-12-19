@@ -42,6 +42,8 @@ export interface SystemOverridesSheetProps {
   defaults: AssignmentDefaults;
   intervalSeconds: number;
   satellites: ReadonlyArray<SatelliteOption>;
+  /** The check is push-driven: no locations (satellites) apply. */
+  push?: boolean;
   /** Environments the system belongs to (that the caller can see). */
   environments: ReadonlyArray<{ id: string; name: string }>;
   platformNotificationPolicy: NotificationPolicy | undefined;
@@ -117,6 +119,7 @@ export function SystemOverridesSheet({
   defaults,
   intervalSeconds,
   satellites,
+  push = false,
   environments,
   platformNotificationPolicy,
   readOnlyReason,
@@ -198,7 +201,8 @@ export function SystemOverridesSheet({
                   onChange={(environmentIds) => onChange({ ...row, environmentIds })}
                 />,
               )}
-              {setting(
+              {!push &&
+                setting(
                 "locations",
                 <LocationsEditor
                   idPrefix={`hc-sheet-${row.systemId}-locations`}
@@ -209,13 +213,15 @@ export function SystemOverridesSheet({
                   onChange={({ includeLocal, satelliteIds }) => onChange({ ...row, includeLocal, satelliteIds })}
                 />,
               )}
-              <SatelliteScopes
-                row={effective}
-                satellites={satellites}
-                environments={environments}
-                disabled={readOnly}
-                onChange={(satelliteEnvironmentIds) => onChange({ ...row, satelliteEnvironmentIds })}
-              />
+              {!push && (
+                <SatelliteScopes
+                  row={effective}
+                  satellites={satellites}
+                  environments={environments}
+                  disabled={readOnly}
+                  onChange={(satelliteEnvironmentIds) => onChange({ ...row, satelliteEnvironmentIds })}
+                />
+              )}
               {setting(
                 "thresholds",
                 <ThresholdsEditor

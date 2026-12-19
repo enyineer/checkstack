@@ -737,7 +737,7 @@ interface RpcContext { pluginMetadata: PluginMetadata; db: SafeDatabase<Record<s
 
 ### RpcService
 ```ts
-interface RpcService { implement: typeof implementContract; registerRouter<C extends AnyContractRouter>(args: { router: ContractRouter<C>; contract: C; } & RegisterRouterOptions): void; registerHttpHandler(args: { handler: (req: Request) => Promise<Response>; path?: string; maxBodyBytes?: number; }): void; registerWellKnownHandler(args: { handler: (req: Request) => Promise<Response>; path: string; }): void; }
+interface RpcService { implement: typeof implementContract; registerRouter<C extends AnyContractRouter>(args: { router: ContractRouter<C>; contract: C; } & RegisterRouterOptions): void; registerHttpHandler(args: { handler: (req: Request) => Promise<Response>; path?: string; maxBodyBytes?: number; mount?: { segment: string; secretPathSegments?: number; }; }): void; registerWellKnownHandler(args: { handler: (req: Request) => Promise<Response>; path: string; }): void; }
 ```
 
 ### RuleExpectedTypeSchema

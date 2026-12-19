@@ -43,6 +43,7 @@
     "@checkstack/embed-common": "workspace:*",
     "@checkstack/gitops-common": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
+    "@checkstack/healthcheck-push-common": "workspace:*",
     "@checkstack/incident-common": "workspace:*",
     "@checkstack/integration-common": "workspace:*",
     "@checkstack/logstream-common": "workspace:*",

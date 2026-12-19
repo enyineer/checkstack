@@ -46,6 +46,13 @@ function redisParts(): { host: string; port: number; password?: string } {
 
 const PREFIX = `it:${crypto.randomUUID().replace(/-/g, "")}`;
 
+/** Every strategy here is a pull strategy. */
+const registry = {
+  getStrategy: () => ({ capabilities: {} }),
+  getStrategies: () => [],
+  getStrategiesWithMeta: () => [],
+} as unknown as ReconcileProps["registry"];
+
 const silentLogger = {
   debug: () => {},
   info: () => {},
@@ -58,6 +65,7 @@ function makeDb(props: {
   checks: Array<{
     systemId: string;
     configId: string;
+    strategyId?: string;
     interval: number;
     environmentIds: string[] | null;
   }>;
@@ -69,7 +77,10 @@ function makeDb(props: {
   }>;
 }): ReconcileProps["db"] {
   const from = () => ({
-    innerJoin: () => ({ where: () => Promise.resolve(props.checks) }),
+    innerJoin: () => ({
+      where: () =>
+        Promise.resolve(props.checks.map((check) => ({ strategyId: "http", ...check }))),
+    }),
     groupBy: () => Promise.resolve(props.lastRuns ?? []),
   });
   return { select: () => ({ from }) } as unknown as ReconcileProps["db"];
@@ -199,6 +210,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         }),
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
 
@@ -226,6 +238,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         catalogClient: makeCatalogClient({ s1: [] }),
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
 
@@ -247,6 +260,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         }),
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       };
 
@@ -284,6 +298,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         catalogClient,
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
       const scheduledAfterFirst = calls.scheduleRecurring;
@@ -297,6 +312,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         catalogClient,
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
 
@@ -323,6 +339,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         catalogClient,
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
       expect(await shim.listRecurringJobs()).toEqual(["healthcheck:c1:s1:prod"]);
@@ -333,6 +350,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         catalogClient,
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
       expect(await shim.listRecurringJobs()).toEqual([]);
@@ -356,6 +374,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         catalogClient,
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
       const cancelsAfterFull = calls.cancelRecurring;
@@ -371,6 +390,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         catalogClient,
         queueManager,
         logger: silentLogger,
+        registry,
         systemId: "s1",
         now: 1_000_000,
       });
@@ -402,6 +422,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         }),
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
 
@@ -426,6 +447,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         catalogClient: makeCatalogClient({ s1: [] }),
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
       expect(await shim.listRecurringJobs()).toEqual(["healthcheck:c1:s1"]);
@@ -446,6 +468,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         }),
         queueManager,
         logger: silentLogger,
+        registry,
         now: 1_000_000,
       });
 

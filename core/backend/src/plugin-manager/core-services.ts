@@ -10,6 +10,7 @@ import { Pool } from "pg";
 import { setHandlerBodyLimit } from "./http-body-limits";
 import type { AnyContractRouter } from "@orpc/contract";
 import { wellKnownHandlerKey } from "./well-known";
+import { declareTopLevelMount } from "./top-level-handlers";
 import {
   coreServices,
   AuthService,
@@ -676,11 +677,25 @@ export function registerCoreServices({
         handler,
         path = "/",
         maxBodyBytes,
+        mount,
       }: {
         handler: (req: Request) => Promise<Response>;
         path?: string;
         maxBodyBytes?: number;
+        mount?: { segment: string; secretPathSegments?: number };
       }): void => {
+        if (mount) {
+          declareTopLevelMount({
+            segment: mount.segment,
+            handler,
+            secretPathSegments: mount.secretPathSegments ?? 0,
+            ...(maxBodyBytes === undefined ? {} : { maxBodyBytes }),
+          });
+          rootLogger.debug(
+            `   -> Registered top-level HTTP handler for '${pluginId}' at '/api/${mount.segment}'`,
+          );
+          return;
+        }
         const fullPath = `/api/${pluginId}${path === "/" ? "" : path}`;
         setHandlerBodyLimit({ handler, maxBodyBytes });
         pluginHttpHandlers.set(fullPath, handler);

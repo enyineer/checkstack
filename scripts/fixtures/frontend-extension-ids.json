@@ -282,6 +282,11 @@
       "healthcheck.tour"
     ]
   },
+  "healthcheck-push": {
+    "healthcheck.editor.assignment-section": [
+      "healthcheck-push.editor.push-endpoints"
+    ]
+  },
   "healthcheck#public": {
     "statuspage.widget-renderer": [
       "healthcheck.widget-renderer.banner",

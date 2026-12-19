@@ -57,6 +57,7 @@ const PLUGINS: Record<string, Entry> = {
   "core/ai-backend": { kind: "handled", marker: "coreHooks.resourceDeleted", file: "src/index.ts" },
   "core/status-page-backend": { kind: "handled", marker: "coreHooks.resourceDeleted", file: "src/index.ts" },
   "plugins/backstage-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
+  "plugins/healthcheck-push-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
 };
 
 const SYSTEM_ID_COLUMN = /"[a-z_]*system_?ids?"/;

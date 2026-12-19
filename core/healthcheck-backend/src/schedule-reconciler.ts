@@ -20,6 +20,10 @@
  */
 import { eq, and, max } from "drizzle-orm";
 import type { Logger, AdvisoryLockService } from "@checkstack/backend-api";
+import {
+  isPushStrategy,
+  type HealthCheckRegistry,
+} from "@checkstack/healthcheck-backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { InferClient } from "@checkstack/common";
 import type { CatalogApi } from "@checkstack/catalog-common";
@@ -106,9 +110,10 @@ async function buildDesiredJobs(props: {
   db: Db;
   catalogClient: CatalogClient;
   logger: Logger;
+  registry: HealthCheckRegistry;
   systemId?: string;
 }): Promise<DesiredJob[]> {
-  const { db, catalogClient, logger, systemId } = props;
+  const { db, catalogClient, logger, registry, systemId } = props;
 
   const where = systemId
     ? and(
@@ -117,10 +122,11 @@ async function buildDesiredJobs(props: {
       )
     : eq(systemHealthChecks.enabled, true);
 
-  const checks = await db
+  const allChecks = await db
     .select({
       systemId: systemHealthChecks.systemId,
       configId: healthCheckConfigurations.id,
+      strategyId: healthCheckConfigurations.strategyId,
       interval: healthCheckConfigurations.intervalSeconds,
       environmentIds: systemHealthChecks.environmentIds,
     })
@@ -130,6 +136,13 @@ async function buildDesiredJobs(props: {
       eq(systemHealthChecks.configurationId, healthCheckConfigurations.id),
     )
     .where(where);
+
+  // A push check is called by its job: it has no recurring probe job. (A stale
+  // job from before the strategy was push is cancelled as an orphan by the full
+  // reconcile, since it is no longer desired.)
+  const checks = allChecks.filter(
+    (check) => !isPushStrategy({ strategy: registry.getStrategy(check.strategyId) }),
+  );
 
   // Resolve each distinct system's membership once.
   const membershipBySystem = new Map<
@@ -214,16 +227,32 @@ export async function reconcileHealthCheckJobs(props: {
   queueManager: QueueManager;
   catalogClient: CatalogClient;
   logger: Logger;
+  /** Decides which checks are push (never scheduled). */
+  registry: HealthCheckRegistry;
   advisoryLock?: AdvisoryLockService;
   systemId?: string;
   now?: number;
 }): Promise<void> {
-  const { db, queueManager, catalogClient, logger, advisoryLock, systemId, now } =
-    props;
+  const {
+    db,
+    queueManager,
+    catalogClient,
+    logger,
+    registry,
+    advisoryLock,
+    systemId,
+    now,
+  } = props;
   const isFullReconcile = systemId === undefined;
 
   const run = async (): Promise<void> => {
-    const desired = await buildDesiredJobs({ db, catalogClient, logger, systemId });
+    const desired = await buildDesiredJobs({
+      db,
+      catalogClient,
+      logger,
+      registry,
+      systemId,
+    });
 
     // Last run per (system, config, environment) slice for startDelay.
     const lastRunRows = await db

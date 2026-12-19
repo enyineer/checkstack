@@ -355,3 +355,97 @@ describe("applyUpToStep", () => {
     expect(untouched[1]).toBe(entries[1]);
   });
 });
+
+describe("runTestNow (push check)", () => {
+  const RECEIVED_AT = new Date("2025-01-01T10:00:00.000Z");
+
+  /** The shared deps with a strategy that is push and exposes `lastObservation`. */
+  function pushDeps({
+    last,
+  }: {
+    last: { observation: unknown; receivedAt: Date } | undefined;
+  }) {
+    const base = buildDeps();
+    const createClient = mock(async () => ({ client: { exec: async () => ({}) }, close: async () => {} }));
+    const strategy = {
+      id: "push",
+      capabilities: { execution: "push" },
+      config: new Versioned({ version: 1, schema: z.object({ timeout: z.number().default(5000) }) }),
+      createClient,
+      createObservationClient: (observation: unknown) => ({
+        client: { exec: async () => observation },
+        close: async () => {},
+      }),
+      loadLastObservation: mock(async () => last),
+    };
+    const collector = base.collectorRegistry.getCollector("http.request")?.collector;
+    return {
+      strategy,
+      deps: {
+        ...base,
+        registry: { getStrategy: () => strategy } as unknown as HealthCheckRegistry,
+        // The stand-in collector echoes whatever its client returns.
+        collectorRegistry: {
+          getCollector: () => ({
+            qualifiedId: "http.request",
+            collector: {
+              ...collector,
+              execute: async ({ client }: { client: { exec: () => Promise<unknown> } }) => ({
+                result: await client.exec(),
+              }),
+            },
+          }),
+          getCollectors: () => [],
+        } as unknown as CollectorRegistry,
+      } satisfies TestNowDeps,
+    };
+  }
+
+  const draft = {
+    strategyId: "push",
+    config: {},
+    collectors: COLLECTORS,
+    existingConfigurationId: "cfg-1",
+    system: { id: "sys-1", name: "Billing", metadata: {} },
+  };
+
+  it("grades the LAST ping instead of probing, stamped at when it arrived", async () => {
+    const { strategy, deps } = pushDeps({
+      last: { observation: { statusCode: 200, body: "last ping" }, receivedAt: RECEIVED_AT },
+    });
+    const envelope = await runTestNow({ draft, deps });
+    expect(envelope.verdict).toBe("passed");
+    expect(envelope.at).toBe(RECEIVED_AT.toISOString());
+    expect(strategy.createClient).not.toHaveBeenCalled();
+    expect(strategy.loadLastObservation).toHaveBeenCalledWith({
+      configurationId: "cfg-1",
+      systemId: "sys-1",
+      environmentId: null,
+    });
+  });
+
+  it("a failing last ping fails the envelope through the same rules", async () => {
+    const { deps } = pushDeps({
+      last: { observation: { statusCode: 500, body: "x" }, receivedAt: RECEIVED_AT },
+    });
+    expect((await runTestNow({ draft, deps })).verdict).toBe("failed");
+  });
+
+  it("says so when no ping has arrived yet", async () => {
+    const { deps } = pushDeps({ last: undefined });
+    await expect(runTestNow({ draft, deps })).rejects.toThrow("No ping has arrived for this system yet");
+  });
+
+  it("needs a saved check and a system, and refuses a satellite location", async () => {
+    const { deps } = pushDeps({ last: undefined });
+    await expect(
+      runTestNow({ draft: { ...draft, existingConfigurationId: undefined }, deps }),
+    ).rejects.toThrow("Save the check and pick the system");
+    await expect(
+      runTestNow({ draft: { ...draft, satelliteId: "sat-1" }, deps }),
+    ).rejects.toThrow("cannot run on satellites");
+    await expect(runTestNow({ draft: { ...draft, satelliteId: "sat-1" }, deps })).rejects.toBeInstanceOf(
+      TestNowRequestError,
+    );
+  });
+});

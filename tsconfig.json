@@ -637,6 +637,15 @@
       "path": "./plugins/healthcheck-presets-backend"
     },
     {
+      "path": "./plugins/healthcheck-push-backend"
+    },
+    {
+      "path": "./plugins/healthcheck-push-common"
+    },
+    {
+      "path": "./plugins/healthcheck-push-frontend"
+    },
+    {
       "path": "./plugins/healthcheck-rcon-backend"
     },
     {

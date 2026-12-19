@@ -452,7 +452,7 @@ type SourceMode = z.infer<typeof SourceModeSchema>;
 
 ### SourceModeSchema
 ```ts
-const SourceModeSchema: z.ZodEnum<{ push: "push"; webhook: "webhook"; pull: "pull"; listener: "listener"; derive: "derive"; }>
+const SourceModeSchema: z.ZodEnum<{ push: "push"; pull: "pull"; webhook: "webhook"; listener: "listener"; derive: "derive"; }>
 ```
 
 ### SourceTypeDescriptor
@@ -462,7 +462,7 @@ type SourceTypeDescriptor = z.infer<typeof SourceTypeDescriptorSchema>;
 
 ### SourceTypeDescriptorSchema
 ```ts
-const SourceTypeDescriptorSchema: z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; signals: z.ZodArray<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; modes: z.ZodArray<z.ZodEnum<{ push: "push"; webhook: "webhook"; pull: "pull"; listener: "listener"; derive: "derive"; }>>; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; pull: z.ZodOptional<z.ZodObject<{ defaultIntervalSeconds: z.ZodNumber; minIntervalSeconds: z.ZodNumber; }, z.core.$strip>>; push: z.ZodOptional<z.ZodObject<{ endpoints: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ otlp: "otlp"; native: "native"; }>; path: z.ZodString; label: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>; supportsSatellite: z.ZodBoolean; }, z.core.$strip>
+const SourceTypeDescriptorSchema: z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; signals: z.ZodArray<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; modes: z.ZodArray<z.ZodEnum<{ push: "push"; pull: "pull"; webhook: "webhook"; listener: "listener"; derive: "derive"; }>>; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; pull: z.ZodOptional<z.ZodObject<{ defaultIntervalSeconds: z.ZodNumber; minIntervalSeconds: z.ZodNumber; }, z.core.$strip>>; push: z.ZodOptional<z.ZodObject<{ endpoints: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ otlp: "otlp"; native: "native"; }>; path: z.ZodString; label: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>; supportsSatellite: z.ZodBoolean; }, z.core.$strip>
 ```
 
 ### SourceTypeIdSchema
@@ -577,7 +577,7 @@ const TELEMETRY_SPAN_STATUS_CODES: readonly ["unset", "ok", "error"]
 
 ### TelemetryApi
 ```ts
-const TelemetryApi: ClientDefinition<{ listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptio ...[len=10450 sha1=633abc46df2a]
+const TelemetryApi: ClientDefinition<{ listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptio ...[len=10450 sha1=f48d2c6a1522]
 ```
 
 ### TelemetryCounterKindSchema
@@ -962,7 +962,7 @@ const telemetryCapabilities: Record<"view" | "edit" | "test" | "rotateCredential
 
 ### telemetryContract
 ```ts
-const telemetryContract: { listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptional<z.ZodTyp ...[len=10437 sha1=c717a93f2f8e]
+const telemetryContract: { listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptional<z.ZodTyp ...[len=10437 sha1=13a2d4cf2737]
 ```
 
 ### telemetryCredentialManageRule

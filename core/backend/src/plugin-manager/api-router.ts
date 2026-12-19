@@ -36,6 +36,7 @@ import {
 import { rootLogger } from "../logger";
 import { extractErrorMessage } from "@checkstack/common";
 import { mapPgErrorToHttp, isClientRejection } from "./pg-http-errors";
+import { matchTopLevelHandler } from "./top-level-handlers";
 
 interface RouteHandlerDeps {
   registry: ServiceRegistry;
@@ -352,6 +353,17 @@ export function createApiRouteHandler({
 
   return async function handleApiRequest(c: Context) {
     const pathname = new URL(c.req.raw.url).pathname;
+
+    // Top-level `/api/{segment}` mounts (e.g. push-check pings) are not plugin
+    // ids: serve them BEFORE plugin resolution and authentication, because the
+    // handler owns authenticating its callers (a token in the URL). A real
+    // plugin id always wins over a same-named mount.
+    const topLevel = matchTopLevelHandler({
+      pathname,
+      isPluginId: (id) => pluginMetadataRegistry.has(id),
+    });
+    if (topLevel) return topLevel(c.req.raw);
+
     const split = splitVersionedApiPath({ pathname, prefix: "/api" });
     const pluginId = split?.pluginId ?? (c.req.param("pluginId") || "");
     const version = split?.version ?? DEFAULT_API_VERSION;

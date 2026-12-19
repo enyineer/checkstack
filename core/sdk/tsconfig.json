@@ -9,6 +9,9 @@
       "path": "../../plugins/backstage-common"
     },
     {
+      "path": "../../plugins/healthcheck-push-common"
+    },
+    {
       "path": "../ai-common"
     },
     {

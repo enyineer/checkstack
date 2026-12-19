@@ -5,6 +5,7 @@ import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { TrieRouter } from "hono/router/trie-router";
 import { PluginManager } from "./plugin-manager";
+import { redactTopLevelPath } from "./plugin-manager/top-level-handlers";
 import { runCoreMigrations } from "./utils/run-core-migrations";
 import { db, adminPool, lockPool } from "./db";
 import {
@@ -325,7 +326,9 @@ app.use(
 app.use("*", async (c, next) => {
   const start = performance.now();
   const method = c.req.method;
-  const path = c.req.path;
+  // A top-level mount that carries a secret in the URL (push-check tokens) is
+  // redacted so a token never reaches a log line.
+  const path = redactTopLevelPath({ pathname: c.req.path });
   rootLogger.debug(`<-- ${method} ${path}`);
   await next();
   const elapsedMs = (performance.now() - start).toFixed(1);

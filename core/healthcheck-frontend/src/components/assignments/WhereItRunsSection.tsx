@@ -33,6 +33,11 @@ export interface WhereItRunsSectionProps {
   showInlineErrors: boolean;
   environments: ReadonlyArray<{ id: string; name: string; systemIds: ReadonlyArray<string> }>;
   satellites: ReadonlyArray<SatelliteOption>;
+  /**
+   * The check is push-driven (a job calls Checkstack): nothing probes it, so
+   * there are no locations (satellites) to pick and no check interval.
+   */
+  push?: boolean;
   platformNotificationPolicy: NotificationPolicy | undefined;
   /** The check's own settings cannot change (no access or GitOps). */
   checkReadOnly: boolean;
@@ -50,6 +55,10 @@ export interface WhereItRunsSectionProps {
 
 const scheduleSchema = healthCheckScheduleForm.toJsonSchema() as JsonSchema;
 
+/** Why a push check has no location picker. */
+const PUSH_LOCATIONS_NOTE =
+  "A push check is called by your job, so there is nothing for a satellite to probe. It cannot be assigned to satellites.";
+
 /**
  * "Where it runs": the systems the check runs on (each with its own
  * settings sheet), the settings every system uses unless it overrides them,
@@ -66,6 +75,7 @@ export function WhereItRunsSection({
   showInlineErrors,
   environments,
   satellites,
+  push = false,
   platformNotificationPolicy,
   checkReadOnly,
   canAddSystems,
@@ -160,14 +170,18 @@ export function WhereItRunsSection({
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div className="space-y-2">
             <h4 className="text-sm font-medium">Locations</h4>
-            <LocationsEditor
-              idPrefix="hc-defaults-locations"
-              includeLocal={defaults.includeLocal ?? true}
-              satelliteIds={defaults.satelliteIds ?? []}
-              satellites={satellites}
-              disabled={checkReadOnly}
-              onChange={({ includeLocal, satelliteIds }) => onDefaultsChange({ ...defaults, includeLocal, satelliteIds })}
-            />
+            {push ? (
+              <p className="text-sm text-muted-foreground">{PUSH_LOCATIONS_NOTE}</p>
+            ) : (
+              <LocationsEditor
+                idPrefix="hc-defaults-locations"
+                includeLocal={defaults.includeLocal ?? true}
+                satelliteIds={defaults.satelliteIds ?? []}
+                satellites={satellites}
+                disabled={checkReadOnly}
+                onChange={({ includeLocal, satelliteIds }) => onDefaultsChange({ ...defaults, includeLocal, satelliteIds })}
+              />
+            )}
           </div>
           <div className="space-y-2">
             <h4 className="text-sm font-medium">Environments</h4>
@@ -182,28 +196,36 @@ export function WhereItRunsSection({
         </div>
       </div>
 
-      <div className="space-y-1">
-        <fieldset disabled={checkReadOnly} className="min-w-0 max-w-md">
-          <DynamicForm
-            schema={scheduleSchema}
-            value={{ intervalSeconds }}
-            idPrefix="hc-schedule"
-            showInlineErrors={showInlineErrors}
-            onValidChange={onIntervalValidChange}
-            onChange={(next) => {
-              const seconds = next.intervalSeconds;
-              onIntervalChange(typeof seconds === "number" ? Math.round(seconds) : 0);
-            }}
-          />
-        </fieldset>
-        <p className="text-xs text-muted-foreground">{cost}</p>
-      </div>
+      {push ? (
+        <p className="text-xs text-muted-foreground">
+          This check is not run on a timer: your job calls Checkstack. The expected schedule is set under the
+          check type above.
+        </p>
+      ) : (
+        <div className="space-y-1">
+          <fieldset disabled={checkReadOnly} className="min-w-0 max-w-md">
+            <DynamicForm
+              schema={scheduleSchema}
+              value={{ intervalSeconds }}
+              idPrefix="hc-schedule"
+              showInlineErrors={showInlineErrors}
+              onValidChange={onIntervalValidChange}
+              onChange={(next) => {
+                const seconds = next.intervalSeconds;
+                onIntervalChange(typeof seconds === "number" ? Math.round(seconds) : 0);
+              }}
+            />
+          </fieldset>
+          <p className="text-xs text-muted-foreground">{cost}</p>
+        </div>
+      )}
 
       <SystemOverridesSheet
         row={openView?.raw}
         defaults={defaults}
         intervalSeconds={intervalSeconds}
         satellites={satellites}
+        push={push}
         environments={openView ? environments.filter((environment) => environment.systemIds.includes(openView.row.systemId)) : []}
         platformNotificationPolicy={platformNotificationPolicy}
         readOnlyReason={openView ? readOnlyReason(openView.row.systemId) : undefined}

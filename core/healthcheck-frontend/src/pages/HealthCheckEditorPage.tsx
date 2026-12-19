@@ -1401,7 +1401,7 @@ const HealthCheckEditorPageContent = () => {
                   expanded={isExpanded("where")}
                   onExpandedChange={setSectionExpanded("where")}
                   issueCount={issueCounts.where}
-                  summary={`${rowViews.length === 0 ? "No systems" : assignedNames.join(", ")}, every ${formatDuration({ ms: draft.intervalSeconds * 1000 })}`}
+                  summary={`${rowViews.length === 0 ? "No systems" : assignedNames.join(", ")}${strategy?.capabilities?.execution === "push" ? ", called by the job" : `, every ${formatDuration({ ms: draft.intervalSeconds * 1000 })}`}`}
                 >
                   <WhereItRunsSection
                     rows={rowViews}
@@ -1413,6 +1413,7 @@ const HealthCheckEditorPageContent = () => {
                     showInlineErrors={showAllIssues}
                     environments={environmentList}
                     satellites={satellites}
+                    push={strategy?.capabilities?.execution === "push"}
                     platformNotificationPolicy={platformNotificationPolicy}
                     checkReadOnly={checkReadOnly}
                     canAddSystems

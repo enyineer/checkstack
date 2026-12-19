@@ -20,6 +20,7 @@ import { DependencyApi } from "@checkstack/dependency-common";
 import { EmbedApi } from "@checkstack/embed-common";
 import { GitOpsApi } from "@checkstack/gitops-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import { PushApi } from "@checkstack/healthcheck-push-common";
 import { IncidentApi } from "@checkstack/incident-common";
 import { IntegrationApi } from "@checkstack/integration-common";
 import { LogstreamApi } from "@checkstack/logstream-common";
@@ -1559,6 +1560,27 @@ export interface CheckstackClient {
      * Validate a proposed health-check configuration against the live strategy and collector registries and return any errors.
      */
     validateConfiguration: InferClient<typeof HealthCheckApi>["validateConfiguration"];
+  };
+  "healthcheck-push": Omit<InferClient<typeof PushApi>, "createEndpoint" | "listEndpoints" | "revokeEndpoint" | "rotateEndpoint"> & {
+    /**
+     * Create the ping endpoint of one slice of a push check.
+     * Side effects: Starts the missed-call clock for this slice.
+     */
+    createEndpoint: InferClient<typeof PushApi>["createEndpoint"];
+    /**
+     * List the ping endpoints of a push check on one system.
+     */
+    listEndpoints: InferClient<typeof PushApi>["listEndpoints"];
+    /**
+     * Remove the ping endpoint of one slice of a push check.
+     * Side effects: The token stops working and the slice is no longer watched.
+     */
+    revokeEndpoint: InferClient<typeof PushApi>["revokeEndpoint"];
+    /**
+     * Replace the token of one slice of a push check.
+     * Side effects: Invalidates the previous token.
+     */
+    rotateEndpoint: InferClient<typeof PushApi>["rotateEndpoint"];
   };
   incident: Omit<InferClient<typeof IncidentApi>, "addLink" | "addUpdate" | "bulkDeleteIncidents" | "bulkResolveIncidents" | "createIncident" | "deleteIncident" | "deleteUpdate" | "editUpdate" | "getActiveHealthOverrides" | "getBulkIncidentUpdates" | "getBulkIncidentsForSystems" | "getIncident" | "getIncidentsForSystem" | "hasActiveIncidentWithSuppression" | "linkProblems" | "listIncidents" | "removeLink" | "resolveIncident" | "resolveIncidentRefs" | "unlinkProblem" | "updateIncident" | "updateLink"> & {
     /**
@@ -3659,6 +3681,7 @@ const checkstackPlugins = {
   embed: EmbedApi,
   gitops: GitOpsApi,
   healthcheck: HealthCheckApi,
+  "healthcheck-push": PushApi,
   incident: IncidentApi,
   integration: IntegrationApi,
   logstream: LogstreamApi,

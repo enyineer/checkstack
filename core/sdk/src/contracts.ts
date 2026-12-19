@@ -22,6 +22,7 @@ export { DependencyApi } from "@checkstack/dependency-common";
 export { EmbedApi } from "@checkstack/embed-common";
 export { GitOpsApi } from "@checkstack/gitops-common";
 export { HealthCheckApi } from "@checkstack/healthcheck-common";
+export { PushApi } from "@checkstack/healthcheck-push-common";
 export { IncidentApi } from "@checkstack/incident-common";
 export { IntegrationApi } from "@checkstack/integration-common";
 export { LogstreamApi } from "@checkstack/logstream-common";

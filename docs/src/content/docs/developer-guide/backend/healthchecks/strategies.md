@@ -226,6 +226,45 @@ Contributed templates follow the strategy's own in `getStrategies`. A template i
 
 Pass `typeof myAggregatedFields` as the fourth generic: `mergeResult({ existing, run })` is then checked against the fields `aggregatedResult` declares, so returning a field it does not declare is a compile error. Class fields that are optional use `declare` so a subclass can set them without the base overwriting them.
 
+## Push strategies (execution: "push")
+
+Most strategies are **pull** strategies: the platform probes the target on the check's interval. A **push** strategy is the opposite: the monitored job calls Checkstack (a cron job, a backup, a CI pipeline), and a call that does not arrive makes the check unhealthy. The built-in Push check (`healthcheck-push`) is the reference implementation.
+
+A strategy declares this with the `execution` capability:
+
+```ts
+export class MyPushStrategy extends HealthCheckStrategyBase<MyConfig, MyClient> {
+  id = "push";
+  capabilities = { execution: "push" as const };
+  // ...
+}
+```
+
+`execution` is `"pull"` or `"push"` and defaults to `"pull"`, so every existing strategy is unchanged. Read it with `strategyExecution({ strategy })` or `isPushStrategy({ strategy })` from `@checkstack/healthcheck-backend-api`. For a push strategy the platform:
+
+- never schedules a recurring job for it (the schedule reconciler skips it and cancels a stale job), and the executor returns before building a client, so adaptive timeouts, the slow-check classifier and its bulkhead never see it;
+- refuses a satellite assignment with a clear `BAD_REQUEST` (assignments, create-and-assign and check-level defaults), and the editor hides the location pickers;
+- never calls `createClient`. Implement `createObservationClient(observation)` instead: it returns the transport client that hands your collectors ONE received observation, so collectors, templating and rules run the same code as for a pulled run;
+- uses `loadLastObservation({ configurationId, systemId, environmentId })` for "Test now", which grades the last received observation instead of probing.
+
+The owning plugin records runs through the `healthcheckServices.pushRunRecorder` service (`PushRunRecorder`):
+
+```ts
+init: async ({ recorder }) => {
+  // A call arrived: run the collectors against the observation.
+  await recorder.recordObservedRun({ slice, observation, observedAt });
+  // A call was due and never came: an unhealthy run stamped at the deadline.
+  await recorder.recordMissedRun({ slice, deadline, message });
+},
+```
+
+Both go through the same post-run path as a pulled run (rules, the run row, aggregates, the health entity, signals, hooks and problems). They return `undefined` and record nothing when the slice is paused or no longer assigned, and `recordMissedRun` also records nothing while the system is in a maintenance window. A `slice` is `{ configurationId, systemId, environmentId }`; `environmentId` is `null` for the env-less slice.
+
+A push collector follows the same rule as every collector: a result the job reported (a `fail` ping) is a metric the user asserts on, never a transport error. Only a missed call is a failure of the "probe", and it is recorded by the recorder, not by a collector. Give the collector a default rule (`defineCollectorResult({ defaults })`) that turns a reported failure unhealthy.
+
+> [!IMPORTANT]
+> Detect missed calls with ONE repeatable job (`env.registerJob`), and claim an overdue slice with a single atomic statement keyed on the database clock, as `healthcheck-push-backend` does (`missed_for IS DISTINCT FROM next_deadline`). Any number of pods then produce exactly one missed run per deadline.
+
 ## Transport Clients
 
 Each strategy provides a specific transport client interface:

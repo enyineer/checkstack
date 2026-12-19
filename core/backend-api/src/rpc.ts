@@ -1861,11 +1861,26 @@ export interface RpcService {
    *   handler MUST stream `req.body` (never `arrayBuffer()` / `formData()`) and
    *   verify what it receives. The host's absolute ceiling is
    *   `CHECKSTACK_MAX_UPLOAD_BYTES` (default 2 GiB).
+   * - `mount`: serve the handler at a SHORT, STABLE top-level mount
+   *   `/api/{segment}` that does NOT carry the plugin id (`path` is ignored).
+   *   Use it for public endpoints whose URL is pasted into third-party
+   *   systems (crontabs, CI pipelines) and must never change when a plugin is
+   *   renamed or re-homed, e.g. push-check pings at `/api/push/{token}`.
+   *   The handler receives every path under the mount (`/api/{segment}`,
+   *   `/api/{segment}/...`) BEFORE platform authentication: it owns
+   *   authenticating its callers. A segment can never shadow a real plugin
+   *   (the plugin's own routes win) and a mount is never served on custom
+   *   public-domain hosts. `secretPathSegments` says how many path segments
+   *   directly after the mount are secrets (a token); the platform replaces
+   *   them with `[redacted]` in its request logs. For a mount `maxBodyBytes`
+   *   may be LOWER than the platform default (a token endpoint accepts a few
+   *   KB, not 128 MiB).
    */
   registerHttpHandler(args: {
     handler: (req: Request) => Promise<Response>;
     path?: string;
     maxBodyBytes?: number;
+    mount?: { segment: string; secretPathSegments?: number };
   }): void;
 
   /**

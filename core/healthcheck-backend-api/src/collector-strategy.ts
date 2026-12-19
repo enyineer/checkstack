@@ -224,6 +224,17 @@ export interface CollectorStrategy<
   requiresCapabilities?: ReadonlyArray<string>;
 
   /**
+   * Grade a run with the contract's default rules when the entry has NO rules
+   * of its own (absent or empty), on every path (scheduled run, satellite,
+   * "Test now"). For a collector whose result is meaningless unrated, such as
+   * a push ping: a reported failure must be unhealthy even for a check created
+   * through the API or GitOps. An entry with any rule of its own is graded by
+   * those rules only. Default false: every other collector with no rules is
+   * healthy.
+   */
+  defaultRulesWhenUnruled?: boolean;
+
+  /**
    * Whether multiple instances of this collector can be added to one config.
    * Default: false (one instance per collector type)
    */
