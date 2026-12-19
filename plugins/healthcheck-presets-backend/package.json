@@ -20,7 +20,6 @@
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
-    "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@types/bun": "^1.0.0",
     "typescript": "^5.0.0"

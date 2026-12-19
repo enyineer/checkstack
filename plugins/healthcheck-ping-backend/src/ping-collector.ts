@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineCollectorResult } from "@checkstack/common";
+import { defineCollectorResult, field } from "@checkstack/common";
 import {
   Versioned,
   configString,
@@ -49,13 +49,18 @@ const pingConfigSchema = z.object({
       "Number of ping packets to send",
     )
     .meta({ title: "Packets" }),
-  ipVersion: z
-    .enum(["auto", "4", "6"])
-    .optional()
-    .describe(
-      "Address family (default auto). Auto pings IPv6 literals over IPv6 and lets the system choose for hostnames; force 4 or 6 to pin it.",
-    )
-    .meta({ title: "IP version" }),
+  ipVersion: field
+    .enum(["auto", "4", "6"], {
+      label: "IP version",
+      description:
+        "Address family (default auto). Auto pings IPv6 literals over IPv6 and lets the system choose for hostnames.",
+      labels: {
+        auto: { label: "Automatic", description: "IPv6 for an IPv6 address, the system's choice for a hostname" },
+        "4": { label: "IPv4", description: "Force IPv4" },
+        "6": { label: "IPv6", description: "Force IPv6" },
+      },
+    })
+    .optional(),
   timeout: z
     .number()
     .int()

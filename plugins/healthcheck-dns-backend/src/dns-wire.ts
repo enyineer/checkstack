@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import * as dgram from "node:dgram";
 import * as net from "node:net";
 import dnsPacket, { type Answer } from "dns-packet";
@@ -129,7 +130,7 @@ function buildQuery({
   recursionDesired: boolean;
   dnssec: boolean;
 }): { id: number; packet: Buffer } {
-  const id = Math.floor(Math.random() * 0xFF_FF);
+  const id = randomInt(0x1_00_00);
   let flags = recursionDesired ? dnsPacket.RECURSION_DESIRED : 0;
   // The AD bit in a QUERY (RFC 6840 5.7) says "I understand authenticated data".
   if (dnssec) flags |= dnsPacket.AUTHENTIC_DATA;

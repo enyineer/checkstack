@@ -5,6 +5,7 @@ import { Versioned } from "@checkstack/backend-api";
 import {
   healthCheckStrategyExtensionPoint,
   healthCheckCollectorExtensionPoint,
+  healthCheckTemplateExtensionPoint,
   healthcheckServices,
   VersionedAggregated,
   aggregatedCounter,
@@ -77,6 +78,7 @@ describe("health-check strategy and collector extension points", () => {
     expect([...points.keys()].toSorted()).toEqual([
       healthCheckCollectorExtensionPoint.id,
       healthCheckStrategyExtensionPoint.id,
+      healthCheckTemplateExtensionPoint.id,
     ]);
     expect(services.has(healthcheckServices.healthCheckRegistry.id)).toBe(true);
     expect(services.has(healthcheckServices.collectorRegistry.id)).toBe(true);

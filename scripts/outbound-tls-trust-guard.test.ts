@@ -23,6 +23,8 @@ const SCAN_GLOBS = ["core/*/src/**/*.{ts,tsx}", "plugins/*/src/**/*.{ts,tsx}"];
 const ALLOWED: Record<string, string> = {
   "plugins/healthcheck-tls-backend/src/strategy.ts":
     "The TLS check judges the server's certificate against the SYSTEM roots only. Trusting the platform's Trusted certificates would make a private-CA certificate look valid to it.",
+  "plugins/healthcheck-kubernetes-backend/src/strategy.ts":
+    "The cluster's CA comes from the kubeconfig (or the pod's service account) that the check is configured with; trusting the platform's Trusted certificates on top would let an unrelated private CA vouch for the API server.",
   "plugins/healthcheck-http-backend/src/connect-probe.ts":
     "Timing-only probe; the CA list is resolved by strategy.ts (which references the resolver) and passed in as `ca`.",
   "plugins/auth-ldap-backend/src/test-connection.ts":

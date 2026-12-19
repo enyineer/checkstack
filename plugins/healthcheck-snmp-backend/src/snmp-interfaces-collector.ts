@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
-import { defineCollectorResult } from "@checkstack/common";
+import { defineCollectorResult, field } from "@checkstack/common";
 import { Versioned, MAX_IDENTIFIER_CHARS } from "@checkstack/backend-api";
 import {
   aggregatedAverage,
@@ -47,16 +47,17 @@ const interfacesConfigSchema = z.object({
       "Only these interfaces (by name, e.g. eth0 or GigabitEthernet0/1). Leave empty to read every interface.",
     )
     .meta({ title: "Interfaces" }),
-  sampleMs: z
-    .number()
-    .int()
-    .min(0)
-    .max(10_000)
-    .default(1000)
-    .describe(
-      "Read the traffic and error counters twice this many milliseconds apart to compute rates. 0 skips the second read and reports counters only.",
-    )
-    .meta({ title: "Rate sample (ms)" }),
+  sampleMs: field
+    .duration({
+      label: "Rate sample",
+      description:
+        "Read the traffic and error counters twice this far apart to compute rates. 0 skips the second read and reports counters only.",
+      storedAs: "ms",
+      min: "0ms",
+      max: "10s",
+      integer: true,
+    })
+    .default(1000),
 });
 
 export type SnmpInterfacesConfig = z.infer<typeof interfacesConfigSchema>;

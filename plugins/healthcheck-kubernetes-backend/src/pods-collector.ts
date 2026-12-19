@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineCollectorResult } from "@checkstack/common";
+import { defineCollectorResult, field } from "@checkstack/common";
 import { Versioned, configString } from "@checkstack/backend-api";
 import {
   VersionedAggregated,
@@ -38,14 +38,16 @@ const podsConfigSchema = z.object({
     .optional()
     .describe("Label selector, e.g. app=api,tier=web. Leave empty for every pod in the namespace.")
     .meta({ title: "Label selector" }),
-  restartWindowMinutes: z
-    .number()
-    .int()
-    .min(1)
-    .max(10_080)
-    .default(60)
-    .describe("Count container restarts that happened within this many minutes (1 to 10080)")
-    .meta({ title: "Recent restart window (minutes)" }),
+  restartWindowMinutes: field
+    .duration({
+      label: "Recent restart window",
+      description: "Count container restarts that happened within this long ago",
+      storedAs: "min",
+      min: "1m",
+      max: "7d",
+      integer: true,
+    })
+    .default(60),
 });
 
 export type PodsConfig = z.infer<typeof podsConfigSchema>;
