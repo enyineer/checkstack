@@ -26,6 +26,10 @@ Protocols with no container (HTTP, TCP, TLS, webhooks, gRPC, RCON) use in-proces
 | `dns` | `coredns/coredns` | 25053 (udp+tcp) | zone `it.test` with A, AAAA, CNAME, MX, TXT records |
 | `snmp` | Alpine + Net-SNMP (built locally) | 25161 (udp) | v2c community `public`, v3 user `itv3` (authPriv, SHA + AES) |
 | `mailpit` | `axllent/mailpit` | 25025 (SMTP), 25026 (API) | accepts any auth; read mail over `/api/v1` |
+| `greenmail` | `greenmail/standalone` (SMTP, POP3, IMAP and their implicit-TLS twins) | 25035 SMTP, 25036 POP3, 25037 IMAP, 25038 SMTPS, 25039 IMAPS, 25040 POP3S | mailbox `ituser` / `it-mail-pass` (`ituser@it.test`); mail sent over SMTP lands in it |
+| `dovecot` | `dovecot/dovecot` (IMAP and POP3 that require TLS before login) | 25143 IMAP, 25993 IMAPS, 25110 POP3, 25995 POP3S | any user with password `it-dovecot-pass`; STARTTLS and STLS with the test-only certificate |
+| `mosquitto` | `eclipse-mosquitto` | 25883 (password), 25884 (anonymous), 25885 (TLS) | user `ituser` / `it-mqtt-pass`; TLS with the test-only certificate |
+| `ldap-tls` | `osixia/openldap` with TLS on | 25390 (StartTLS), 25636 (LDAPS) | same directory as `ldap`, self-signed certificate |
 | `gotify` | `gotify/server` | 25080 | admin user `admin` |
 | `ldap` | `osixia/openldap` | 25389 | base `dc=checkstack,dc=test`, users `alice` and `bob`, groups `admins` and `operators` |
 | `keycloak` | `keycloak` (dev mode) | 25081 (+25090 management) | realm `checkstack-it`, SAML client `checkstack-it-sp`, users `alice` and `bob` |
@@ -104,6 +108,10 @@ itServices.ssh        // { host, port, passwordUser, password, keyUser, keyPath,
 itServices.dns        // { host, port, zone, records: { a, aaaa, cname, mx, txt, missing } }
 itServices.snmp       // { host, port, community, sysDescr, v3: { user, authProtocol, authKey, privProtocol, privKey } }
 itServices.mailpit    // { host, smtpPort, apiPort, apiUrl }
+itServices.greenmail  // { host, smtpPort, pop3Port, imapPort, smtpsPort, imapsPort, pop3sPort, account }
+itServices.dovecot    // { host, imapPort, imapsPort, pop3Port, pop3sPort, user, password, caPath }
+itServices.mosquitto  // { host, port, anonymousPort, tlsPort, user, password, caPath }
+itServices.ldapTls    // { host, port, ldapsPort, baseDn, adminDn, adminPassword, usersDn }
 itServices.gotify     // { host, port, url, adminUser, adminPassword }
 itServices.ldap       // { host, port, url, baseDn, adminDn, adminPassword, usersDn, groupsDn, users, groups }
 itServices.keycloak   // { host, port, managementPort, url, realm, samlClientId, samlDescriptorUrl, adminUser, adminPassword, users }

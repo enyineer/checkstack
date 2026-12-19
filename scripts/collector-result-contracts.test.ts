@@ -51,6 +51,22 @@ import { queueInfoResultContract } from "../plugins/healthcheck-jenkins-backend/
 import { serverInfoResultContract } from "../plugins/healthcheck-jenkins-backend/src/collectors/server-info.ts";
 import { statsResultContract } from "../plugins/healthcheck-container-backend/src/collectors/stats-collector.ts";
 import { statusResultContract } from "../plugins/healthcheck-container-backend/src/collectors/status-collector.ts";
+import { sessionResultContract as smtpSessionResultContract } from "../plugins/healthcheck-smtp-backend/src/session-collector.ts";
+import { authResultContract as smtpAuthResultContract } from "../plugins/healthcheck-smtp-backend/src/auth-collector.ts";
+import { recipientResultContract as smtpRecipientResultContract } from "../plugins/healthcheck-smtp-backend/src/recipient-collector.ts";
+import { sessionResultContract as imapSessionResultContract } from "../plugins/healthcheck-imap-backend/src/session-collector.ts";
+import { mailboxResultContract as imapMailboxResultContract } from "../plugins/healthcheck-imap-backend/src/mailbox-collector.ts";
+import { sessionResultContract as pop3SessionResultContract } from "../plugins/healthcheck-pop3-backend/src/session-collector.ts";
+import { mailboxResultContract as pop3MailboxResultContract } from "../plugins/healthcheck-pop3-backend/src/mailbox-collector.ts";
+import { bindResultContract as ldapBindResultContract } from "../plugins/healthcheck-ldap-backend/src/bind-collector.ts";
+import { searchResultContract as ldapSearchResultContract } from "../plugins/healthcheck-ldap-backend/src/search-collector.ts";
+import { sessionResultContract as mqttSessionResultContract } from "../plugins/healthcheck-mqtt-backend/src/session-collector.ts";
+import { roundTripResultContract as mqttRoundTripResultContract } from "../plugins/healthcheck-mqtt-backend/src/roundtrip-collector.ts";
+import { retainedResultContract as mqttRetainedResultContract } from "../plugins/healthcheck-mqtt-backend/src/retained-collector.ts";
+import { connectionResultContract as wsConnectionResultContract } from "../plugins/healthcheck-websocket-backend/src/connection-collector.ts";
+import { messageResultContract as wsMessageResultContract } from "../plugins/healthcheck-websocket-backend/src/message-collector.ts";
+import { closeResultContract as wsCloseResultContract } from "../plugins/healthcheck-websocket-backend/src/close-collector.ts";
+import { deliveryResultContract as mailDeliveryResultContract } from "../plugins/healthcheck-mail-roundtrip-backend/src/delivery-collector.ts";
 
 const ROOT = join(import.meta.dir, "..");
 
@@ -90,6 +106,22 @@ const CONTRACTS: Record<string, CollectorResultContract<unknown, string>> = {
   "plugins/healthcheck-jenkins-backend/src/collectors/server-info.ts": serverInfoResultContract,
   "plugins/healthcheck-container-backend/src/collectors/stats-collector.ts": statsResultContract,
   "plugins/healthcheck-container-backend/src/collectors/status-collector.ts": statusResultContract,
+  "plugins/healthcheck-smtp-backend/src/session-collector.ts": smtpSessionResultContract,
+  "plugins/healthcheck-smtp-backend/src/auth-collector.ts": smtpAuthResultContract,
+  "plugins/healthcheck-smtp-backend/src/recipient-collector.ts": smtpRecipientResultContract,
+  "plugins/healthcheck-imap-backend/src/session-collector.ts": imapSessionResultContract,
+  "plugins/healthcheck-imap-backend/src/mailbox-collector.ts": imapMailboxResultContract,
+  "plugins/healthcheck-pop3-backend/src/session-collector.ts": pop3SessionResultContract,
+  "plugins/healthcheck-pop3-backend/src/mailbox-collector.ts": pop3MailboxResultContract,
+  "plugins/healthcheck-ldap-backend/src/bind-collector.ts": ldapBindResultContract,
+  "plugins/healthcheck-ldap-backend/src/search-collector.ts": ldapSearchResultContract,
+  "plugins/healthcheck-mqtt-backend/src/session-collector.ts": mqttSessionResultContract,
+  "plugins/healthcheck-mqtt-backend/src/roundtrip-collector.ts": mqttRoundTripResultContract,
+  "plugins/healthcheck-mqtt-backend/src/retained-collector.ts": mqttRetainedResultContract,
+  "plugins/healthcheck-websocket-backend/src/connection-collector.ts": wsConnectionResultContract,
+  "plugins/healthcheck-websocket-backend/src/message-collector.ts": wsMessageResultContract,
+  "plugins/healthcheck-websocket-backend/src/close-collector.ts": wsCloseResultContract,
+  "plugins/healthcheck-mail-roundtrip-backend/src/delivery-collector.ts": mailDeliveryResultContract,
 };
 
 /** Source files (not tests) under the given dirs that implement a collector. */

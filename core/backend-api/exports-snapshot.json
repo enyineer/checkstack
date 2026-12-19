@@ -283,6 +283,7 @@
       "resolveAndValidateAddresses": "function",
       "resolveAndValidateHost": "function",
       "resolveCallerReadScope": "function",
+      "resolveEgressProxy": "function",
       "resolveJobNames": "function",
       "resolveOAuthStateSecret": "function",
       "resolveOutboundCaIf": "function",

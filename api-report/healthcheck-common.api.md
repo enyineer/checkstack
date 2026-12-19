@@ -871,6 +871,11 @@ const TestNowInputSchema: z.ZodObject<{ strategyId: z.ZodString; config: z.ZodRe
 interface TlsChainEntry { subject: string; issuer: string; validFrom: string; validTo: string; fingerprint?: string; altNames?: string; selfSigned: boolean; }
 ```
 
+### TlsSessionPeer
+```ts
+interface TlsSessionPeer { protocol: string | undefined; authorized: boolean; subject: string; issuer: string; daysRemaining: number; selfSigned: boolean; }
+```
+
 ### TypedAggregatedBucket
 ```ts
 type TypedAggregatedBucket<TAggregatedResult> = Omit<AggregatedBucket, "aggregatedResult"> & { aggregatedResult?: TAggregatedResult; };
@@ -1449,6 +1454,21 @@ function systemRowDetail({ response, verdict, verdictReason, }: { response: Heal
 ### tlsCertificateChainViewer
 ```ts
 const tlsCertificateChainViewer: ResultViewerKind<{ subject: string; issuer: string; validTo: string; daysRemaining: number; chain?: string; }>
+```
+
+### tlsSessionAssertable
+```ts
+const tlsSessionAssertable: { readonly tlsEstablished: { readonly label: "Encrypted (TLS)"; readonly kind: "boolean"; }; readonly tlsProtocol: { readonly label: "TLS version"; readonly kind: "string"; }; readonly certValid: { readonly label: "Certificate valid"; readonly kind: "boolean"; }; readonly certSelfSigned: { readonly label: "Certificate self-signed"; readonly kind: "boolean"; }; readonly certSubject: { readonly label: "Certificate subject"; readonly kind: "string"; }; readonly certIssuer: { readonly label: "Certificate issuer"; readonly kind: "string"; }; readonly certDaysRemaining: { readonly label: "Certificate days remaining"; readonly kind: "number"; readonly unit: "days"; }; }
+```
+
+### tlsSessionResultFields
+```ts
+function tlsSessionResultFields(): { tlsEstablished: HealthResultField<ZodBoolean>; tlsProtocol: ZodOptional<HealthResultField<ZodString>>; certValid: ZodOptional<HealthResultField<ZodBoolean>>; certSelfSigned: ZodOptional<HealthResultField<ZodBoolean>>; certSubject: ZodOptional<HealthResultField<ZodString>>; certIssuer: ZodOptional<HealthResultField<ZodString>>; certDaysRemaining: ZodOptional<HealthResultField<ZodNumber>>; }
+```
+
+### tlsSessionResultValues
+```ts
+function tlsSessionResultValues({ peer, }: { peer: TlsSessionPeer | undefined; }): { tlsEstablished: boolean; tlsProtocol?: string; certValid?: boolean; certSelfSigned?: boolean; certSubject?: string; certIssuer?: string; certDaysRemaining?: number; }
 ```
 
 ### truncateActual
