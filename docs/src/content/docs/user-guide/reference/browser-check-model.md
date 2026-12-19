@@ -32,7 +32,7 @@ A raw recording is noisy: one event per keystroke, scrolls, hovers, a wait befor
 - Chrome steps Checkstack cannot run (for example `customStep`) are skipped with a warning. Nothing in the file can make the import fail halfway.
 
 > [!IMPORTANT]
-> Passwords and token-like values are never imported. A fill into a password field, or a typed value that looks like an API key, JWT or hash, is imported with an empty value and marked as sensitive. You must bind it to a [secret](/checkstack/user-guide/reference/secret-encryption/) such as `${{ secrets.APP_PASSWORD }}` before you can save the check.
+> Passwords and token-like values are never imported. A fill into a password field, or a typed value that looks like an API key, JWT or hash, is imported with an empty value and marked as sensitive. You must bind it to a [secret](/checkstack/user-guide/reference/secret-encryption/) such as `${{ env.PASSWORD }}` before you can save the check (the check's `secretEnv` maps `PASSWORD` to a secret).
 
 The import also suggests final-page checks (the URL the recording ended on, its title, and the last element you waited for). Suggestions are never added automatically; you pick the ones you want.
 
@@ -82,7 +82,7 @@ When a fallback is used, the run records it as a warning metric, so you notice t
 
 ### Secrets
 
-Use the secret template for anything sensitive. A `fill` step with `sensitive: true` only accepts a secret reference; saving a literal value fails validation. Secret values are masked in traces, and the fields are masked in screenshots.
+Use a secret for anything sensitive, the same way script checks do: the check's `secretEnv` maps a name to a secret (`"PASSWORD": "${{ secrets.login_password }}"`), and steps read it as `${{ env.PASSWORD }}`. A `fill` step with `sensitive: true` only accepts such a reference; saving a literal value fails validation, and so does a reference to a name `secretEnv` does not list. Secret values are masked in every result text, and the fields that hold them are painted over in screenshots. See [Run browser checks](/checkstack/user-guide/guides/run-browser-checks/) for the images, container settings and egress rules.
 
 ## Playwright expect syntax
 
@@ -108,9 +108,13 @@ Supported syntax:
 
 Anything else is rejected with the line and column of the problem and a hint, for example template literals, function calls outside this list, comments, or more than one `expect` per check. Regular expressions are accepted for `toHaveURL`, `toHaveTitle`, `toHaveText`, `toContainText` and `toHaveValue`, but not inside locators; use a string with `exact: false` there.
 
+### Patterns are checked for catastrophic backtracking
+
+A regular expression such as `(a+)+$` can pin a CPU for minutes on a short text. Checkstack refuses a pattern with nested repeats, overlapping alternatives in a repeated group, two adjacent repeats of the same characters, or a back-reference, when you validate or test the check, and cuts every tested text to 10,000 characters. Rewrite the pattern without the nested repeat (`a+$` instead of `(a+)+$`).
+
 ## Script steps
 
-A `script` step is the escape hatch for logic the structured steps cannot express. It runs inside the same sandboxed browser worker, with no access to the host, limited network egress and a time limit. Its console output is captured, and a returned value is available to later steps as `${{ steps.<id>.result }}`.
+A `script` step is the escape hatch for logic the structured steps cannot express. It runs inside the same sandboxed browser worker, with no access to the host, the same filtered network as the page and a time limit. The script receives `page`, `expect`, `vars` (earlier step variables) and `secrets` (only the secrets the check lists). Its console output is captured (secrets masked), and a returned value is available to later steps as `${{ steps.<id>.result }}`.
 
 ```ts
 const count = await page.locator('.notification').count();
@@ -124,6 +128,7 @@ This is the stored shape (what GitOps and the API use). Locators, fallbacks and 
 ```json
 {
   "version": 1,
+  "secretEnv": { "PASSWORD": "${{ secrets.login_password }}" },
   "steps": [
     { "id": "open_login", "type": "goto", "url": "https://app.example.com/login" },
     {
@@ -136,7 +141,7 @@ This is the stored shape (what GitOps and the API use). Locators, fallbacks and 
       "id": "fill_password",
       "type": "fill",
       "target": { "label": "Password", "fallbacks": [{ "css": "#password" }] },
-      "value": "${{ secrets.APP_PASSWORD }}",
+      "value": "${{ env.PASSWORD }}",
       "sensitive": true
     },
     {
@@ -160,4 +165,4 @@ This is the stored shape (what GitOps and the API use). Locators, fallbacks and 
 }
 ```
 
-The steps field carries the schema hint `x-editor-kind: "browserSteps"`, which tells the UI to show the step editor instead of a generic form. The JSON Schema for the model is non-recursive and is published through the API for GitOps validation and the AI tools.
+The steps field carries the schema hint `x-field-kind: "browserSteps"`, which tells the UI to show the step editor instead of a generic form. The JSON Schema for the model is non-recursive and is published through the API for GitOps validation and the AI tools.

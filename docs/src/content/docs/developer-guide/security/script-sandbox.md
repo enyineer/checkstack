@@ -662,3 +662,27 @@ walks an operator through it. If the host can mount no profile file at all, the
 fallback is `--security-opt seccomp=unconfined` (still non-root and
 namespace-confined); if it can relax neither seccomp nor `/proc`, set the global
 sandbox policy to `degrade` in the core admin settings.
+
+## Browser checks and other long-lived sandboxed programs
+
+`runSandboxedProcess` (`@checkstack/backend-api/sandbox`) runs one long-lived program inside the same sandbox with its OWN policy instead of the global script policy. The browser check uses it to run Playwright and Chromium: the network is open except the check's blocked ranges, the run is always fail-closed, and the program streams a line protocol on stdout.
+
+```ts
+const result = await runSandboxedProcess({
+  policy: {
+    onUnavailable: "fail",
+    filesystem: { mode: "scratch-only" },
+    network: {
+      mode: "unrestricted",
+      denyLinkLocalAndMetadata: true,
+      denyCidrs: ["10.9.0.0/16"], // always dropped, redirects and WebSockets included
+    },
+  },
+  readOnlyPaths: ["/opt/tool"],
+  stage: async ({ scratchDir }) => ({ cmd: [process.execPath, `${scratchDir}/job.js`] }),
+  timeoutMs: 30_000,
+  onStdoutLine: (line) => console.log(line),
+});
+```
+
+`network.denyCidrs` is an extra deny list, dropped before any accept, under `unrestricted` and `allowlist`. Every entry is validated as an address or CIDR before it reaches the nftables ruleset text. The child leads its own process group, and a timeout or abort kills the whole group. See [Run browser checks](/checkstack/user-guide/guides/run-browser-checks/).
