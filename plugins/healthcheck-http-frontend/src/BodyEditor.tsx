@@ -19,6 +19,7 @@ import {
   withBody,
   type BodyKind,
 } from "./body.logic";
+import { SecretCreate } from "./SecretCreate";
 import { useFlowEditor } from "./flow-context";
 import { insertAtCaret } from "./secrets.logic";
 
@@ -92,6 +93,9 @@ const InsertMenu: React.FC<{
               </li>
             ))}
           </ul>
+        )}
+        {canInsertSecrets && (
+          <SecretCreate existing={secretNames} onCreated={(name) => pick(referenceSecret({ secretName: name }))} />
         )}
       </PopoverContent>
     </Popover>

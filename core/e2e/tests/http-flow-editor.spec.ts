@@ -30,12 +30,40 @@ const TOKEN = `tok-${crypto.randomUUID()}`;
 let target: FlowTarget;
 let savedId = "";
 
-async function shot({ page, name }: { page: Page; name: string }): Promise<void> {
+/**
+ * Write a screenshot when SHOTS_DIR is set. Desktop shots are full page; a phone
+ * shot is the real viewport (a full-page stitch repeats the sticky header and
+ * save bar in the middle of the page).
+ */
+async function shot({
+  page,
+  name,
+  viewport = false,
+}: {
+  page: Page;
+  name: string;
+  viewport?: boolean;
+}): Promise<void> {
   const dir = process.env.SHOTS_DIR;
   if (!dir) return;
   // Let a sliding drawer or sheet settle.
   await page.waitForTimeout(500);
-  await page.screenshot({ path: `${dir}/${name}.png`, fullPage: true });
+  await page.screenshot({ path: `${dir}/${name}.png`, fullPage: !viewport });
+}
+
+/**
+ * Scroll an element into view and check nothing sticky (the app bar, the save
+ * bar, a sheet) covers its middle: the element under that point must be the
+ * element itself or inside it.
+ */
+async function expectNotCovered({ locator, what }: { locator: Locator; what: string }): Promise<void> {
+  await locator.scrollIntoViewIfNeeded();
+  const covered = await locator.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const top = document.elementFromPoint(box.x + box.width / 2, box.y + Math.min(box.height / 2, 12));
+    return !top || !(element === top || element.contains(top));
+  });
+  expect(covered, `${what} is covered by a sticky bar`).toBe(false);
 }
 
 async function orpc<T = Record<string, unknown>>(
@@ -196,6 +224,33 @@ test("build a two-step flow, test it, run up to a step and save", async ({ page,
   await expect(stepCard(page, "Who am I")).toContainText("GET /api/me");
 });
 
+test("a problem across steps blocks Save and shows on the card, with the form's own values completing", async ({ page }) => {
+  await page.goto("/health-checks/new", { timeout: NAV });
+  await page.getByRole("radio", { name: /Website or API/ }).click({ timeout: NAV });
+  await page.getByRole("button", { name: /^Remove / }).click();
+  await page.getByLabel("Name").fill(`${CHECK_NAME} blocked`);
+  await page.getByRole("button", { name: "Also check" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /HTTP flow/ }).click();
+  await page.getByRole("button", { name: "Add the first step" }).click();
+  await page.getByRole("option", { name: /Blank request/ }).click();
+  const panel = page.getByTestId("step-panel");
+  await panel.getByLabel("URL", { exact: true }).fill(`${target.baseUrl}/x/\${{ steps.later.token }}`);
+
+  // Only this editor can see the reference to a step that does not run before: Save still refuses.
+  await page.getByRole("button", { name: "Save without running" }).click();
+  await page.waitForTimeout(1000);
+  expect(page.url()).toContain("/health-checks/new");
+  await panel.getByRole("button", { name: "Close editor" }).click();
+  await expect(stepCard(page, "New request")).toContainText("does not run before this step", { timeout: NAV });
+
+  // Typing {{ offers the form's own template values (check.*, system.*, environment.* once a system is picked).
+  await openStep(page, "New request");
+  const url = panel.getByRole("combobox", { name: "URL" });
+  await url.fill("");
+  await url.pressSequentially("{{ ");
+  await expect(page.getByText("check.name", { exact: true })).toBeVisible();
+});
+
 test("on a phone the cards stack, move with buttons and edit in a bottom sheet", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/health-checks/${savedId}`, { timeout: NAV });
@@ -219,19 +274,37 @@ test("on a phone the cards stack, move with buttons and edit in a bottom sheet",
     }
     await expect(stepCard(page, name).getByText(name, { exact: true })).toBeVisible();
   }
-  await shot({ page, name: "http-flow-5-filled-mobile" });
+  await shot({ page, name: "http-flow-5-filled-mobile", viewport: true });
 
   await page.getByRole("button", { name: "Test flow" }).click();
   await expect(stepCard(page, "Who am I").locator("[data-step-badge]")).toHaveAttribute("data-step-badge", "passed", {
     timeout: NAV,
   });
-  await shot({ page, name: "http-flow-6-test-results-mobile" });
+  await shot({ page, name: "http-flow-6-test-results-mobile", viewport: true });
+
+  // Scrolling to any control never leaves it under the app bar or the save bar.
+  await expectNotCovered({ locator: page.getByRole("heading", { level: 1 }), what: "the page title" });
+  await expectNotCovered({ locator: page.getByRole("button", { name: "Test flow" }), what: "Test flow" });
+  await expectNotCovered({ locator: stepCard(page, "Who am I"), what: "the last step card" });
+  await expectNotCovered({ locator: page.getByRole("button", { name: "Add step" }), what: "Add step" });
+  await expectNotCovered({ locator: page.getByRole("button", { name: "Also check" }), what: "Also check" });
+  await shot({ page, name: "http-flow-5b-scrolled-mobile", viewport: true });
+  // The very last control of the page can be reached above the save bar.
+  await page.evaluate(() => {
+    const scroller = document.querySelector("main") ?? document.scrollingElement;
+    scroller?.scrollTo({ top: scroller.scrollHeight });
+    window.scrollTo({ top: document.body.scrollHeight });
+  });
+  const lastEdit = page.getByRole("button", { name: /^Edit/ }).last();
+  await expectNotCovered({ locator: lastEdit, what: "the last section's Edit button" });
 
   const panel = await openStep(page, "Who am I");
   await expect(panel).toHaveAttribute("data-presentation", "sheet");
+  // The sheet sits above the save bar: its close button is the topmost element at its centre.
+  await expectNotCovered({ locator: panel.getByRole("button", { name: "Close editor" }), what: "the sheet's close button" });
   await panel.getByRole("tab", { name: /Assertions/ }).click();
   await expect(panel.getByRole("button", { name: "Add rule" })).toBeVisible();
-  await shot({ page, name: "http-flow-7-step-sheet-mobile" });
+  await shot({ page, name: "http-flow-7-step-sheet-mobile", viewport: true });
   // No horizontal scrolling of the page.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);

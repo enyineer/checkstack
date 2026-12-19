@@ -163,6 +163,7 @@ describe("HttpStepsField: secrets", () => {
     const pick = within(document.body).getByRole("button", { name: "service_token" });
     await act(async () => pick.click());
     const last = seen.at(-1);
+    // No caret was recorded (the field never had focus), so the secret goes at the end.
     expect((last?.steps?.[1] as { url: string }).url).toBe("https://api.example.com/api/me${{ env.SERVICE_TOKEN }}");
     expect(last?.secretEnv).toEqual({ SERVICE_TOKEN: "${{ secrets.service_token }}" });
   });
@@ -288,5 +289,88 @@ describe("HttpStepsField: read only", () => {
     expect(
       (queryByRole("button", { name: /add step/i }) as HTMLButtonElement | null)?.disabled ?? true,
     ).toBe(true);
+  });
+});
+
+describe("HttpStepsField: reporting to the form", () => {
+  it("reports the problems only the editor can see, so the form can block Save", () => {
+    const reports: Array<Array<{ path: ReadonlyArray<string | number>; message: string }>> = [];
+    const early = [{ ...flow[0]!, url: "https://x.test/${{ steps.who_am_i.user_id }}" }, flow[1]!];
+    render(<FieldHarness initial={{ steps: early }} reportIssues={(issues) => reports.push([...issues])} />);
+    const last = reports.at(-1) ?? [];
+    expect(last).toContainEqual({
+      path: [0, "url"],
+      message: expect.stringContaining("does not run before this step"),
+    });
+  });
+
+  it("reports an empty list once the problems are gone and when the editor unmounts", () => {
+    const reports: number[] = [];
+    const view = render(<FieldHarness reportIssues={(issues) => reports.push(issues.length)} />);
+    expect(reports.at(-1)).toBe(0);
+    view.unmount();
+    expect(reports.at(-1)).toBe(0);
+  });
+});
+
+describe("HttpStepsField: the form's own completion", () => {
+  it("offers environment values next to step variables", async () => {
+    const { container } = render(
+      <FieldHarness
+        completionProvider={({ value, cursor }) => {
+          const open = value.slice(0, cursor).lastIndexOf("{{");
+          return open === -1
+            ? null
+            : {
+                replaceStart: open + 3,
+                replaceEnd: cursor,
+                items: [{ label: "environment.baseUrl", insertText: "environment.baseUrl }}" }],
+              };
+        }}
+      />,
+    );
+    const panel = await openPanel(container, "Who am I");
+    const url = within(panel).getByRole("combobox", { name: "URL" });
+    await typeInto(url, "{{ ");
+    await act(async () => fireEvent.keyUp(url));
+    await flush();
+    expect(document.body.textContent).toContain("environment.baseUrl");
+    expect(document.body.textContent).toContain("steps.log_in.token");
+  });
+});
+
+describe("HttpStepsField: Insert secret at the caret", () => {
+  it("writes the secret where the caret was, not at the end", async () => {
+    const seen: FormState[] = [];
+    const { container } = render(<FieldHarness initial={{ secretEnv: undefined }} onState={(s) => seen.push(s)} />);
+    const panel = await openPanel(container, "Who am I");
+    const url = within(panel).getByRole("combobox", { name: "URL" }) as HTMLInputElement;
+    await typeInto(url, "https://x.test/a/b");
+    await act(async () => {
+      url.focus();
+      url.setSelectionRange(15, 15);
+      fireEvent.blur(url);
+    });
+    await act(async () => within(panel).getByRole("button", { name: "Insert secret into URL" }).click());
+    await flush();
+    await act(async () => within(document.body).getByRole("button", { name: "service_token" }).click());
+    expect((seen.at(-1)?.steps?.[1] as { url: string }).url).toBe("https://x.test/${{ env.SERVICE_TOKEN }}a/b");
+  });
+
+  it("replaces a selection", async () => {
+    const seen: FormState[] = [];
+    const { container } = render(<FieldHarness initial={{ secretEnv: undefined }} onState={(s) => seen.push(s)} />);
+    const panel = await openPanel(container, "Who am I");
+    const url = within(panel).getByRole("combobox", { name: "URL" }) as HTMLInputElement;
+    await typeInto(url, "https://x.test/XX/b");
+    await act(async () => {
+      url.focus();
+      url.setSelectionRange(15, 17);
+      fireEvent.blur(url);
+    });
+    await act(async () => within(panel).getByRole("button", { name: "Insert secret into URL" }).click());
+    await flush();
+    await act(async () => within(document.body).getByRole("button", { name: "service_token" }).click());
+    expect((seen.at(-1)?.steps?.[1] as { url: string }).url).toBe("https://x.test/${{ env.SERVICE_TOKEN }}/b");
   });
 });

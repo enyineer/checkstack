@@ -7,6 +7,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@checkstack/ui";
+import { SecretCreate } from "./SecretCreate";
 import { useFlowEditor } from "./flow-context";
 
 /**
@@ -58,7 +59,7 @@ export const SecretInsert: React.FC<{
         />
         {secretNames.length === 0 ? (
           <p className="px-1 py-2 text-xs text-muted-foreground">
-            No secrets yet. Add one under Settings, Secrets, then pick it here.
+            No secrets yet.
           </p>
         ) : matches.length === 0 ? (
           <p className="px-1 py-2 text-xs text-muted-foreground">No secret matches.</p>
@@ -80,6 +81,15 @@ export const SecretInsert: React.FC<{
               </li>
             ))}
           </ul>
+        )}
+        {!unavailable && (
+          <SecretCreate
+            existing={secretNames}
+            onCreated={(name) => {
+              onInsert(referenceSecret({ secretName: name }));
+              setOpen(false);
+            }}
+          />
         )}
       </PopoverContent>
     </Popover>

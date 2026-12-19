@@ -64,6 +64,8 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
   issues: hostIssues,
   disabled = false,
   secretNames = EMPTY_NAMES,
+  completionProvider: hostCompletion,
+  reportIssues,
 }) => {
   const { isLowPower } = usePerformance();
   const host = useCollectorEditorHost();
@@ -110,9 +112,22 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
   const stale = test?.stale ?? false;
   const outcome = describeFlowOutcome({ values: test?.values });
 
+  const ownIssues = React.useMemo(() => clientIssues({ steps, secretEnv }), [steps, secretEnv]);
   const issues = React.useMemo(
-    () => mergeIssues({ lists: [hostIssues, clientIssues({ steps, secretEnv })] }),
-    [hostIssues, steps, secretEnv],
+    () => mergeIssues({ lists: [hostIssues, ownIssues] }),
+    [hostIssues, ownIssues],
+  );
+  // Tell the form what only this editor can see (references to later steps,
+  // duplicate ids, secrets nothing maps), so Save is blocked until it is fixed.
+  // `ownIssues` is a new array every edit; the form ignores a repeat.
+  React.useEffect(() => {
+    reportIssues?.(ownIssues);
+  }, [reportIssues, ownIssues]);
+  React.useEffect(
+    () => () => {
+      reportIssues?.([]);
+    },
+    [reportIssues],
   );
   const { byStep, flow: flowIssues } = React.useMemo(() => groupIssuesByStep({ issues }), [issues]);
   const showIssues = host?.showAllIssues ?? true;
@@ -133,6 +148,7 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
       },
       completionFor: ({ index }) =>
         createFlowCompletionProvider({
+          ...(hostCompletion ? { host: hostCompletion } : {}),
           read: () => ({
             groups: variableGroupsBefore({ steps: readRef.current.steps, index }),
             values: readRef.current.variableValues,
@@ -146,7 +162,7 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
         }),
       disabled,
     }),
-    [secretNames, onFormChange, disabled],
+    [secretNames, onFormChange, disabled, hostCompletion],
   );
 
   const addStep = (step: RequestStep) => {

@@ -144,6 +144,8 @@ export const FieldHarness: React.FC<{
   secretNames?: readonly string[];
   disabled?: boolean;
   onState?: (state: FormState) => void;
+  reportIssues?: (issues: readonly FieldIssue[]) => void;
+  completionProvider?: FieldRendererProps<FlowStep[]>["completionProvider"];
 }> = ({
   initial,
   test,
@@ -153,6 +155,8 @@ export const FieldHarness: React.FC<{
   secretNames = ["api_password", "service_token"],
   disabled,
   onState,
+  reportIssues,
+  completionProvider,
 }) => {
   const [state, setState] = React.useState<FormState>({
     steps: initial && "steps" in initial ? initial.steps : flow,
@@ -185,6 +189,8 @@ export const FieldHarness: React.FC<{
     formValues: { steps: state.steps, secretEnv: state.secretEnv },
     hostValues: {},
     secretNames,
+    ...(reportIssues ? { reportIssues } : {}),
+    ...(completionProvider ? { completionProvider } : {}),
   };
   const field = <HttpStepsField {...props} />;
   return noHost ? (

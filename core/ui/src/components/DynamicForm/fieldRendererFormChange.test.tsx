@@ -31,8 +31,21 @@ const PatchField: React.FC<FieldRendererProps<string[]>> = ({
   onChange,
   secretNames,
   formValues,
-}) => (
+  reportIssues,
+  completionProvider,
+}) => {
+  // A renderer that finds a problem the schema cannot: a list longer than one entry is refused.
+  const issues = React.useMemo(
+    () => ((value?.length ?? 0) > 1 ? [{ path: [1], message: "Only one entry" }] : []),
+    [value],
+  );
+  React.useEffect(() => reportIssues?.(issues), [reportIssues, issues]);
+  React.useEffect(() => () => reportIssues?.([]), [reportIssues]);
+  return (
   <div>
+    <span data-testid="completion">
+      {completionProvider?.({ value: "{{ e", cursor: 4 })?.items.map((item) => item.label).join(",") ?? "none"}
+    </span>
     <button
       type="button"
       onClick={() => {
@@ -46,7 +59,8 @@ const PatchField: React.FC<FieldRendererProps<string[]>> = ({
     <span data-testid="secrets">{secretNames.join(",")}</span>
     <span data-testid="mirror">{String(formValues.mirror)}</span>
   </div>
-);
+  );
+};
 
 pluginRegistry.register(
   createFrontendPlugin({
@@ -67,13 +81,22 @@ const schema = defineForm(
   }),
 ).toJsonSchema() as JsonSchema;
 
-const Harness: React.FC<{ onValue: (value: Record<string, unknown>) => void }> = ({ onValue }) => {
+const Harness: React.FC<{
+  onValue: (value: Record<string, unknown>) => void;
+  onValid?: (valid: boolean) => void;
+}> = ({ onValue, onValid }) => {
   const [value, setValue] = React.useState<Record<string, unknown>>({ list: ["a"] });
   return (
     <FormHostProvider value={{ secretNames: ["one", "two"] }}>
       <DynamicForm
         schema={schema}
         value={value}
+        onValidChange={onValid}
+        templateCompletionProvider={({ value: text }) => ({
+          replaceStart: 0,
+          replaceEnd: text.length,
+          items: [{ label: "environment.baseUrl", insertText: "environment.baseUrl }}" }],
+        })}
         onChange={(next) => {
           setValue(next);
           onValue(next);
@@ -95,5 +118,18 @@ describe("a contributed field renderer and its siblings", () => {
   it("hands the renderer the stored secret names the host knows", () => {
     const { getByTestId } = render(<Harness onValue={() => {}} />);
     expect(getByTestId("secrets").textContent).toBe("one,two");
+  });
+
+  it("passes the host's template completion to the renderer", () => {
+    const { getByTestId } = render(<Harness onValue={() => {}} />);
+    expect(getByTestId("completion").textContent).toBe("environment.baseUrl");
+  });
+
+  it("a problem the renderer reports makes the form invalid until it is gone", async () => {
+    const valid: boolean[] = [];
+    const { getByText } = render(<Harness onValue={() => {}} onValid={(v) => valid.push(v)} />);
+    expect(valid.at(-1)).toBe(true);
+    await act(async () => fireEvent.click(getByText("add")));
+    expect(valid.at(-1)).toBe(false);
   });
 });

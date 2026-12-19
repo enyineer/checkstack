@@ -185,6 +185,16 @@ function ExtensionSlot<TSlot extends SlotDefinition<unknown, unknown>>({ slot, c
 interface FetchApi { fetch(input: string | URL, init?: RequestInit): Promise<Response>; forPlugin(pluginId: string): { fetch(path: string, init?: RequestInit): Promise<Response>; }; }
 ```
 
+### FieldCompletionItem
+```ts
+interface FieldCompletionItem { label: string; detail?: string; description?: string; insertText: string; caretOffset?: number; }
+```
+
+### FieldCompletionProvider
+```ts
+type FieldCompletionProvider = (args: { value: string; cursor: number; }) => { heading?: string; replaceStart: number; replaceEnd: number; items: FieldCompletionItem[]; } | null;
+```
+
 ### FieldIssue
 ```ts
 interface FieldIssue { path: ReadonlyArray<string | number>; message: string; }
@@ -197,7 +207,7 @@ interface FieldRendererMetadata { kind: string; precedence?: number; }
 
 ### FieldRendererProps
 ```ts
-interface FieldRendererProps<T = unknown> { id: string; label: string; description?: string; value: T | undefined; onChange: (next: T | undefined) => void; onFormChange?: (args: { patch: Readonly<Record<string, unknown>>; }) => void; required: boolean; invalid: boolean; issues: readonly FieldIssue[]; errorId?: string; disabled?: boolean; schema: Readonly<Record<string, unknown>>; options: Readonly<Record<string, unknown>>; formValues: Readonly<Record<string, unknown>>; hostValues: Readonly<Record<string, unknown>>; secretNames: readonly string[]; templating?: { renderTemplateInput: (props: { value: string; onChange: (next: string) => void; }) => React.ReactNode; }; }
+interface FieldRendererProps<T = unknown> { id: string; label: string; description?: string; value: T | undefined; onChange: (next: T | undefined) => void; onFormChange?: (args: { patch: Readonly<Record<string, unknown>>; }) => void; reportIssues?: (issues: readonly FieldIssue[]) => void; completionProvider?: FieldCompletionProvider; required: boolean; invalid: boolean; issues: readonly FieldIssue[]; errorId?: string; disabled?: boolean; schema: Readonly<Record<string, unknown>>; options: Readonly<Record<string, unknown>>; formValues: Readonly<Record<string, unknown>>; hostValues: Readonly<Record<string, unknown>>; secretNames: readonly string[]; templating?: { renderTemplateInput: (props: { value: string; onChange: (next: string) => void; }) => React.ReactNode; }; }
 ```
 
 ### FieldRendererSlot

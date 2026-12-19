@@ -39,6 +39,8 @@
       "ExtensionScope": "interface",
       "ExtensionSlot": "function",
       "FetchApi": "interface",
+      "FieldCompletionItem": "interface",
+      "FieldCompletionProvider": "type",
       "FieldIssue": "interface",
       "FieldRendererMetadata": "interface",
       "FieldRendererProps": "interface",

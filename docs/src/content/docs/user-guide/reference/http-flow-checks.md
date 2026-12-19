@@ -25,7 +25,7 @@ Add the **HTTP flow** check item to a health check (**Also check**, then **HTTP 
 
 1. Select **Add the first step**, then **Blank request** (or **Paste cURL**). Each step appears as a card such as `POST /login` with its name, its position and, after a test, its result.
 2. The step opens in a panel beside the list (a bottom sheet on a phone). Use the tabs:
-   - **Request**: name, method, URL, headers, body and the wait before sending. Type `${{` in a URL or header value to complete a value from an earlier step or a secret. The body is None, JSON (checked as you type, with **Format**) or Text; **Insert variable** writes a reference at the caret.
+   - **Request**: name, method, URL, headers, body and the wait before sending. Type `${{` in a URL or header value to complete a value from an earlier step or a secret, or `{{` to also see the check's own values (`check.*`, `system.*`, `environment.*`). The body is None, JSON (checked as you type, with **Format**) or Text; **Insert variable** writes a reference at the caret.
    - **Extract**: pick where a value comes from (JSON body, response header, body regex or cookie), the expression and the variable name. **Mask the value** is on for headers, cookies and names such as `token`; switch it off for a value you want to see in traces.
    - **Assertions**: the same rule rows as the check's own rules, on this step's response. With no rule, the step must answer 2xx or 3xx.
 3. Select **Add step** for the next one. Variables appear under the list, and only steps after the one that extracts them can use them.
@@ -34,7 +34,7 @@ To import a request, choose **Paste cURL** in the step picker, or paste a `curl 
 
 ### Secrets
 
-Use the key button next to a URL or header value (or **Insert variable** in the body) to pick a stored secret. The editor writes `${{ env.NAME }}` for you and keeps the flow's secret mapping in step: it adds the secret when you pick it and removes it when no step uses it any more. You never edit that mapping by hand. **Advanced** lists the secrets the flow can read (read only, never the values).
+Use the key button next to a URL or header value (or **Insert variable** in the body) to pick a stored secret. It is written at the caret, or over the selected text. The list ends with **New secret...** (only if you may create secrets): enter a name and a value and the secret is created through the secrets settings, then inserted. The editor writes `${{ env.NAME }}` for you and keeps the flow's secret mapping in step: it adds the secret when you pick it and removes it when no step uses it any more. You never edit that mapping by hand. **Advanced** lists the secrets the flow can read (read only, never the values).
 
 A header such as `Authorization` with a plain-text value gets a hint to use a secret instead.
 
@@ -48,7 +48,7 @@ Every step has an id that keys its history and its variables. It is made from th
 - Select a card's badge to see the masked request, the response, the redirects and the extracted values of that step.
 - **Run up to this step** (on the card's menu and in the panel) cuts the flow after that step; later steps show **Not run**.
 - After you change the flow, the results stay visible but are marked out of date.
-- Problems land on the card and the tab they belong to, and the panel opens on the first tab with a problem.
+- Problems land on the card and the tab they belong to, and the panel opens on the first tab with a problem. Problems across steps (a reference to a step that runs later, a duplicate id, a secret nothing maps) block Save until you fix them.
 
 > [!NOTE]
 > Moving steps works with the arrow buttons on every screen size, and with the keyboard on the drag handle (Space, arrow keys, Space).

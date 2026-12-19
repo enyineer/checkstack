@@ -4,6 +4,7 @@
  * always written with its `$` (a bare `{{ steps.x.y }}` is an environment
  * template and would not resolve). See `completion.logic.test.ts`.
  */
+import type { FieldCompletionProvider } from "@checkstack/frontend-api";
 import {
   createTemplateCompletionProvider,
   mergeCompletionFields,
@@ -29,18 +30,26 @@ export function envCompletionFields({
 }
 
 /**
- * A provider for one step: the variables of the steps before it and the
- * flow's secrets. `read` is called on every request, so the list follows the
- * edits without rebuilding the provider.
+ * A provider for one step: the variables of the steps before it, the flow's
+ * secrets and, when the form has one, its own template completion
+ * (`{{ environment.baseUrl }}`). `read` is called on every request, so the
+ * list follows the edits without rebuilding the provider.
+ *
+ * Two syntaxes meet here: `${{ ... }}` is a runtime reference this editor owns,
+ * `{{ ... }}` is the form's environment template. After `${{` only the first
+ * is offered. After a bare `{{` both are, each written with its own delimiter.
  */
 export function createFlowCompletionProvider({
   read,
+  host,
 }: {
   read: () => {
     groups: readonly StepVariableGroup[];
     values?: StepVariableValues;
     envNames: readonly string[];
   };
+  /** The host form's completion (`environment.*`, ...), if any. */
+  host?: FieldCompletionProvider;
 }): TemplateCompletionProvider {
   const inner = createTemplateCompletionProvider({
     fields: () => {
@@ -54,18 +63,25 @@ export function createFlowCompletionProvider({
     mode: "template",
   });
   return ({ value, cursor }) => {
-    const result = inner({ value, cursor });
-    if (!result) return null;
+    const own = inner({ value, cursor });
     const open = value.slice(0, cursor).lastIndexOf("{{");
-    if (open === -1 || value[open - 1] === "$") return result;
-    // Typed `{{` without the dollar sign: take it over, so the pick writes `${{ ... }}`.
-    return {
-      ...result,
-      replaceStart: open,
-      items: result.items.map((item) => ({
-        ...item,
-        insertText: `\${{ ${item.insertText}`,
-      })),
-    };
+    if (open === -1) return own;
+    if (value[open - 1] === "$") return own;
+    // A bare `{{`: the form's template completion applies too.
+    const theirs = host?.({ value, cursor }) ?? null;
+    if (!own && !theirs) return null;
+    const items = [
+      ...(own
+        ? own.items.map((item) => ({ ...item, insertText: `\${{ ${item.insertText}` }))
+        : []),
+      ...(theirs
+        ? theirs.items.map((item) => ({
+            ...item,
+            // Re-anchored at the `{{`, so both kinds of row replace the same range.
+            insertText: `${value.slice(open, theirs.replaceStart)}${item.insertText}`,
+          }))
+        : []),
+    ];
+    return { heading: "Fields", replaceStart: open, replaceEnd: cursor, items };
   };
 }

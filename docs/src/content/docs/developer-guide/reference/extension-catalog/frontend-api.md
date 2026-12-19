@@ -63,6 +63,10 @@ value: T | undefined;
 onChange: (next: T | undefined) => void;
 /** Change this field AND its siblings in ONE update: each key of `patch` is a top-level field of the form and replaces that field's value. A renderer that owns derived state in a sibling (the HTTP flow editor keeps its secret mapping in step with the steps) must use this instead of calling `onChange` and then writing the sibling, which would read stale values and drop one of the two edits. Absent in a host that cannot patch siblings. */
 onFormChange?: (args: { patch: Readonly<Record<string, unknown>> }) => void;
+/** Report problems the renderer finds that the form's own validation cannot (checks across list items, say). While the list is not empty the form is INVALID: the page's `onValidChange` reports false and Save is blocked, like any other field error. Paths are relative to the field. Pass `[]` to clear. Call it whenever your own list of problems changes (it ignores a repeat), and `[]` when the renderer unmounts. Absent in a host without validation. */
+reportIssues?: (issues: readonly FieldIssue[]) => void;
+/** The host form's template completion (`environment.*`, ...), when the page has one. Offer it in your template inputs, next to your own fields. */
+completionProvider?: FieldCompletionProvider;
 required: boolean;
 /** The field currently shows an error. */
 invalid: boolean;

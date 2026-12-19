@@ -21,6 +21,7 @@
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/healthcheck-http-common": "workspace:*",
+    "@checkstack/secrets-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "lucide-react": "^1.91.0",
     "react": "19.2.7",

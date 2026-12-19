@@ -149,6 +149,8 @@ The kind id is emitted as `x-field-kind` in the JSON Schema; this is the editor 
 - `issues`: every validation problem inside the value with a path relative to the field, for example `{ path: [2, "url"], message }`. Show each on the card at `path[0]`.
 - `hostValues`: values of the hosting page, for example the strategy config.
 - `secretNames`: the stored secrets the user may reference (empty when the host does not know them).
+- `reportIssues(issues)`: tell the form about problems only the renderer can see (a reference to a step that does not run before, a duplicate id). While the list is not empty the form is invalid: `onValidChange` reports false and the page's Save is blocked, like any other field error. Paths are relative to the field. Its identity is stable, so it can sit in an effect's dependencies; it ignores a repeat, and you call it with `[]` when the renderer unmounts.
+- `completionProvider`: the host form's template completion (`environment.*`, `check.*`, ...), when the page has one. Offer it in your template inputs next to your own fields.
 - `onFormChange({ patch })`: replaces the field AND its siblings in one update. A renderer that keeps a sibling field in step with its own (the HTTP flow editor writes `secretEnv` together with `steps`) must use it, not `onChange` followed by a write to the sibling: the second call would read stale values and drop the first edit.
 
 If no renderer is registered (the frontend plugin is absent, or its renderer threw), `DynamicForm` shows a JSON/YAML text editor for the field. It validates syntax with line and column, validates against the field's JSON Schema, lists problems with their step position, and only saves valid values.
@@ -161,6 +163,14 @@ A step editor that lives in a collector's config form gets two more things from 
 - `RuleEditor`: the editor's rule rows. Pass `flat` for a list of plain rules (a step's assertions), `sample` to show each rule's verdict against the last run.
 
 The host is `undefined` outside the editor (a story, another form), so an editor must work without it.
+
+```tsx
+// Block Save while the flow has a problem the schema cannot express.
+React.useEffect(() => {
+  reportIssues?.(validateFlowSteps({ steps }));
+}, [reportIssues, steps]);
+React.useEffect(() => () => reportIssues?.([]), [reportIssues]);
+```
 
 ```tsx
 const host = useCollectorEditorHost();

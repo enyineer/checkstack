@@ -2572,7 +2572,7 @@ type TemplateValueInputMode = "template" | "expression";
 
 ### TemplateValueInputProps
 ```ts
-interface TemplateValueInputProps { id?: string; value: string; onChange: (value: string) => void; placeholder?: string; mode?: TemplateValueInputMode; templateProperties?: TemplateProperty[]; completionProvider?: TemplateCompletionProvider; className?: string; disabled?: boolean; autoFocus?: boolean; "aria-label"?: string; }
+interface TemplateValueInputProps { id?: string; value: string; onChange: (value: string) => void; placeholder?: string; mode?: TemplateValueInputMode; templateProperties?: TemplateProperty[]; completionProvider?: TemplateCompletionProvider; className?: string; disabled?: boolean; autoFocus?: boolean; "aria-label"?: string; inputRef?: React.Ref<HTMLInputElement>; }
 ```
 
 ### TerminalEntry

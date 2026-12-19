@@ -9,6 +9,11 @@ import {
 import { deriveClientFieldErrors } from "./validation.logic";
 import { FormBody } from "./FormBody";
 import { errorForField } from "./formLayout.logic";
+import {
+  reportedIssuesToErrors,
+  withReportedIssues,
+  type ReportedIssues,
+} from "./reportedIssues.logic";
 import { useFormOptionsResolvers } from "./FormHost";
 import { useAjvReady } from "./ajv-loader";
 
@@ -77,10 +82,15 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   // error map drives both the inline messages and the validity boolean
   // (valid iff the map is empty), so what disables the submit button and
   // what the user sees can never disagree. Honors keep-existing secrets.
+  // Problems field renderers report themselves (checks across list items).
+  const [reported, setReported] = React.useState<ReportedIssues>({});
   const clientErrors = React.useMemo(() => {
     if (!schema || !schema.properties) return {};
-    return deriveClientFieldErrors({ schema, value, keepExistingSecretFields });
-  }, [schema, value, keepExistingSecretFields]);
+    return {
+      ...reportedIssuesToErrors({ reported }),
+      ...deriveClientFieldErrors({ schema, value, keepExistingSecretFields }),
+    };
+  }, [schema, value, keepExistingSecretFields, reported]);
 
   // Report validity changes.
   React.useEffect(() => {
@@ -166,6 +176,9 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
         onChange({ ...value, [key]: val });
       }}
       onFieldsChange={({ patch }) => onChange({ ...value, ...patch })}
+      onReportIssues={({ key, issues }) =>
+        setReported((current) => withReportedIssues({ current, key, issues }))
+      }
     />
   );
 };

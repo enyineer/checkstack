@@ -1,3 +1,8 @@
+import {
+  reportedIssuesToErrors,
+  withReportedIssues,
+  type ReportedIssues,
+} from "./reportedIssues.logic";
 import React from "react";
 import type { z } from "zod";
 import type { FormDefinition } from "@checkstack/common";
@@ -138,16 +143,24 @@ export function SchemaForm<S extends z.ZodObject>({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the field list, not the array identity
   }, [form, keep.join(" ")]);
 
+  // Problems field renderers report themselves (checks across list items).
+  const [reported, setReported] = React.useState<ReportedIssues>({});
   const problems = React.useMemo(
-    () =>
-      validateWithZod({
+    () => [
+      ...validateWithZod({
         schema: validationSchema,
         jsonSchema,
         value,
         keepExistingSecretFields: keep,
       }),
+      ...Object.entries(reportedIssuesToErrors({ reported })).map(([path, message]) => ({
+        path,
+        message,
+        kind: "other" as const,
+      })),
+    ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keep is covered by validationSchema
-    [validationSchema, jsonSchema, value],
+    [validationSchema, jsonSchema, value, reported],
   );
 
   const shown = {
@@ -265,6 +278,9 @@ export function SchemaForm<S extends z.ZodObject>({
           onChange({ ...value, [key]: next })
         }
         onFieldsChange={({ patch }) => onChange({ ...value, ...patch })}
+        onReportIssues={({ key, issues }) =>
+          setReported((current) => withReportedIssues({ current, key, issues }))
+        }
       />
       {saveBar !== "none" && (
         <div
