@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { dropTestDatabase } from "@checkstack/test-utils-backend";
 import { Pool } from "pg";
 import { runCoreMigrations } from "./run-core-migrations";
 
@@ -78,7 +79,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
     });
     afterAll(async () => {
       for (const name of databases) {
-        await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+        await dropTestDatabase({ pool: admin, name });
       }
       await admin.end();
     });

@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 
 import {
+  dropTestDatabase,
   isIntegrationEnabled,
   withTestDb,
   type TestDb,
@@ -225,7 +226,7 @@ describe.skipIf(!isIntegrationEnabled())(
       await storageDb?.dispose();
       await admin?.end();
       // Everything the suite created lives in its own database: drop it whole.
-      await base?.query(`DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`);
+      if (base) await dropTestDatabase({ pool: base, name: databaseName });
       await base?.end();
       await Promise.all(
         [storageDir, ...dirs].map((dir) =>

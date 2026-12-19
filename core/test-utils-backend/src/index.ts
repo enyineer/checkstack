@@ -28,6 +28,7 @@ export {
   type TestDbPool,
   type WithTestDbOptions,
 } from "./with-test-db";
+export { dropTestDatabase } from "./drop-test-database";
 export {
   createInheritanceWorld,
   type InheritanceWorld,

@@ -18,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  dropTestDatabase,
   isIntegrationEnabled,
   withTestDb,
   type TestDb,
@@ -106,12 +107,8 @@ describe.skipIf(!isIntegrationEnabled())("on-call data migration", () => {
     await populated?.dispose();
     await catalog?.dispose();
     await fresh?.dispose();
-    await admin?.pool.query(
-      `DROP DATABASE IF EXISTS "${populatedDb}" WITH (FORCE)`,
-    );
-    await admin?.pool.query(
-      `DROP DATABASE IF EXISTS "${freshDb}" WITH (FORCE)`,
-    );
+    if (admin) await dropTestDatabase({ pool: admin.pool, name: populatedDb });
+    if (admin) await dropTestDatabase({ pool: admin.pool, name: freshDb });
     await admin?.dispose();
   });
 
