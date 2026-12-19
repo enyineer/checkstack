@@ -604,6 +604,9 @@
       "path": "./plugins/healthcheck-http-common"
     },
     {
+      "path": "./plugins/healthcheck-http-frontend"
+    },
+    {
       "path": "./plugins/healthcheck-imap-backend"
     },
     {

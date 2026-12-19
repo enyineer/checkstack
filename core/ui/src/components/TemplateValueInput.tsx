@@ -291,6 +291,11 @@ export interface TemplateValueInputProps {
   autoFocus?: boolean;
   /** Accessible name of the input when no `<label>` points at it. */
   "aria-label"?: string;
+  /**
+   * Receives the underlying input element, so a caller can read the caret or
+   * selection (an "Insert variable" button writes at the caret).
+   */
+  inputRef?: React.Ref<HTMLInputElement>;
 }
 
 /**
@@ -319,9 +324,10 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
   disabled,
   autoFocus,
   "aria-label": ariaLabel,
+  inputRef: externalRef,
 }) => {
   const [focused, setFocused] = React.useState(false);
-  const inputRef = React.useRef<HTMLInputElement>(null);
+  const inputRef = React.useRef<HTMLInputElement | null>(null);
   const popupRef = React.useRef<HTMLDivElement>(null);
   const itemRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
   const [showPopup, setShowPopup] = React.useState(false);
@@ -517,7 +523,11 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
   return (
     <div className={`relative w-full min-w-0 flex-1 ${className ?? ""}`.trim()}>
       <Input
-        ref={inputRef}
+        ref={(element) => {
+          inputRef.current = element;
+          if (typeof externalRef === "function") externalRef(element);
+          else if (externalRef) externalRef.current = element;
+        }}
         id={id}
         value={value}
         onChange={handleChange}

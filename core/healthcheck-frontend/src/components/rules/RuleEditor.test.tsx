@@ -28,6 +28,14 @@ describe("RuleEditor", () => {
     expect(render({ value: [], readOnly: true })).not.toContain("Add rule");
   });
 
+  it("flat mode offers rules only: no Add group button", () => {
+    const value: AssertionItemInput[] = [{ id: "a", field: "statusCode", operator: "equals", value: 200 }];
+    expect(render({ value })).toContain("Add group");
+    const flat = render({ value, flat: true });
+    expect(flat).toContain("Add rule");
+    expect(flat).not.toContain("Add group");
+  });
+
   it("leaves a new number rule visibly empty, not looking like 'is 0'", () => {
     // Regression (final UX critique M15): an empty number value showed the
     // placeholder "0", so a fresh group read as "Status code is 0".

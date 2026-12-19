@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronRight } from "lucide-react";
+import type { FieldIssue } from "@checkstack/frontend-api";
 
 import { FormError } from "../FormError";
 import { useDisclosure } from "../Disclosure";
@@ -42,6 +43,14 @@ export interface FormBodyProps {
   value: Record<string, unknown>;
   /** Called with the changed top-level key and its new value. */
   onFieldChange: (args: { key: string; value: unknown }) => void;
+  /**
+   * Called with several top-level fields to replace in ONE update (a
+   * contributed renderer that keeps a sibling field in step with its own).
+   * Omit when the host cannot patch more than one field at once.
+   */
+  onFieldsChange?: (args: { patch: Readonly<Record<string, unknown>> }) => void;
+  /** A contributed renderer reports problems of its field (`reportIssues`). */
+  onReportIssues?: (args: { key: string; issues: readonly FieldIssue[] }) => void;
   /** Called when a top-level field loses focus. */
   onFieldBlur?: (key: string) => void;
   /** Shown inline messages by field path. */
@@ -69,6 +78,8 @@ export const FormBody: React.FC<FormBodyProps> = ({
   schema,
   value,
   onFieldChange,
+  onFieldsChange,
+  onReportIssues,
   onFieldBlur,
   errors,
   keepExistingSecretFields,
@@ -113,6 +124,10 @@ export const FormBody: React.FC<FormBodyProps> = ({
       storedSecret,
       clearableSecret: storedSecret && !isRequired,
       onChange: (val) => onFieldChange({ key, value: val }),
+      ...(onFieldsChange ? { onFormChange: onFieldsChange } : {}),
+      ...(onReportIssues
+        ? { onReportIssues: (issues: readonly FieldIssue[]) => onReportIssues({ key, issues }) }
+        : {}),
     };
     // Blur is caught on the wrapper (focus-out bubbles in React), so every
     // control of the field reports it, composite ones included.

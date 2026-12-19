@@ -73,7 +73,9 @@ const flowConfigSchema = z
       .meta({ title: "Flow timeout" }),
     secretEnv: withConfigMeta({
       schema: maxEntries({ schema: secretEnvMappingSchema }),
-      meta: { "x-secret-env": true },
+      // The step editor keeps this mapping in step with the steps' secret
+      // pickers, so the form does not show it as a separate field.
+      meta: { "x-secret-env": true, "x-hidden": true },
     })
       .optional()
       .describe(

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
+import type { FieldIssue } from "@checkstack/frontend-api";
 import { Braces, Plus, Trash} from "lucide-react";
 import { renderTemplatePreview } from "@checkstack/template-engine";
 import {
@@ -79,6 +80,8 @@ export const FormField: React.FC<FormFieldProps> = ({
   value,
   isRequired,
   formValues,
+  onFormChange,
+  onReportIssues,
   optionsResolvers,
   resolversDependencyKey,
   templateProperties,
@@ -106,6 +109,14 @@ export const FormField: React.FC<FormFieldProps> = ({
 }) => {
   const description = propSchema.description || "";
   const host = useFormHost();
+  // `reportIssues` keeps one identity for the field's lifetime, so a renderer
+  // may list it in an effect's dependencies without re-reporting every render.
+  const reportRef = React.useRef(onReportIssues);
+  reportRef.current = onReportIssues;
+  const stableReport = React.useCallback(
+    (issues: readonly FieldIssue[]) => reportRef.current?.(issues),
+    [],
+  );
   const kind = fieldKindOf(propSchema as Record<string, unknown>);
   const ContributedRenderer = useFieldRenderer(kind);
   // Optional rich help (`x-help`) shown behind an "i" button next to the label.
@@ -147,6 +158,9 @@ export const FormField: React.FC<FormFieldProps> = ({
             description={cleanDesc || undefined}
             value={value}
             onChange={(next) => onChange(next)}
+            {...(onFormChange ? { onFormChange } : {})}
+            {...(onReportIssues ? { reportIssues: stableReport } : {})}
+            {...(templateCompletionProvider ? { completionProvider: templateCompletionProvider } : {})}
             required={isRequired ?? false}
             invalid={invalid ?? false}
             issues={issuesForField({ key: fieldKey ?? "", errors: fieldErrors })}
@@ -155,6 +169,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             options={propSchema["x-field-options"] ?? {}}
             formValues={formValues}
             hostValues={host.hostValues ?? {}}
+            secretNames={secretNames ?? host.secretNames ?? []}
             templating={
               templateCompletionProvider &&
               (!templatableFieldsOnly || propSchema["x-templatable"] === true)

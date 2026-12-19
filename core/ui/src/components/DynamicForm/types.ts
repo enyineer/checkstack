@@ -23,6 +23,7 @@ import type {
   JsonSchemaPropertyCore,
   JsonSchemaBase,
 } from "@checkstack/common";
+import type { FieldIssue } from "@checkstack/frontend-api";
 import type { FieldHelpContent } from "../FieldHelp.logic";
 import type { FieldErrorMap } from "./validation.logic";
 
@@ -355,6 +356,13 @@ export interface FormFieldProps {
   value: unknown;
   isRequired?: boolean;
   formValues: Record<string, unknown>;
+  /**
+   * Replace several top-level fields of the form at once (forwarded to a
+   * contributed renderer as `onFormChange`). Absent when the form cannot.
+   */
+  onFormChange?: (args: { patch: Readonly<Record<string, unknown>> }) => void;
+  /** Forwarded to a contributed renderer as `reportIssues`. Absent when the form cannot take reports. */
+  onReportIssues?: (issues: readonly FieldIssue[]) => void;
   optionsResolvers?: Record<string, OptionsResolver>;
   /**
    * Fingerprint of external (non-form) state resolvers depend on; forwarded to

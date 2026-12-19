@@ -1,5 +1,10 @@
 import React from "react";
-import type { CollectorConfigEntry, CollectorDto } from "@checkstack/healthcheck-common";
+import {
+  CollectorEditorHostProvider,
+  type CollectorConfigEntry,
+  type CollectorDto,
+  type CollectorTestState,
+} from "@checkstack/healthcheck-common";
 import {
   Button,
   DynamicForm,
@@ -11,6 +16,7 @@ import {
 import { useScriptPackageTypeAcquisition, useSdkTypeInjection } from "@checkstack/script-packages-frontend";
 import { useSecretNames } from "@checkstack/secrets-frontend";
 import { Trash} from "lucide-react";
+import { RuleEditor } from "../rules/RuleEditor";
 
 export interface CheckItemCardProps {
   /**
@@ -38,6 +44,12 @@ export interface CheckItemCardProps {
   templateCompletionProvider?: TemplateCompletionProvider;
   /** Fingerprint of the strategy config, so cross-form pickers re-fetch. */
   resolversDependencyKey: string;
+  /**
+   * Test now as this item's field editors see it (a multi-step editor shows
+   * each step's result and runs the flow up to a step). Omit where there is
+   * no test panel.
+   */
+  test?: CollectorTestState;
 }
 
 /**
@@ -59,6 +71,7 @@ export function CheckItemCard({
   templatePreviewContext,
   templateCompletionProvider,
   resolversDependencyKey,
+  test,
 }: CheckItemCardProps): React.ReactElement {
   const { acquireTypes, acquireResetKey, importablePackages } = useScriptPackageTypeAcquisition();
   const { sdkTypes, sdkTypesResetKey } = useSdkTypeInjection();
@@ -81,7 +94,15 @@ export function CheckItemCard({
     : undefined;
   const label = collectorDef?.displayName ?? "Unknown check item";
 
-  const fields =
+  const editorHost = React.useMemo(
+    () =>
+      test
+        ? { entryId: entry.id, test, RuleEditor, showAllIssues: showInlineErrors }
+        : undefined,
+    [entry.id, test, showInlineErrors],
+  );
+
+  const form =
     collectorDef?.configSchema && scriptContext ? (
       <fieldset disabled={readOnly} className="min-w-0">
         <DynamicForm
@@ -110,6 +131,12 @@ export function CheckItemCard({
         />
       </fieldset>
     ) : null;
+  const fields =
+    form && editorHost ? (
+      <CollectorEditorHostProvider value={editorHost}>{form}</CollectorEditorHostProvider>
+    ) : (
+      form
+    );
 
   if (part === "rest") {
     return (

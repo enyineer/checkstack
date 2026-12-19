@@ -19,6 +19,34 @@ export interface FieldIssue {
   message: string;
 }
 
+/** One row of a template completion list (see {@link FieldCompletionProvider}). */
+export interface FieldCompletionItem {
+  label: string;
+  detail?: string;
+  description?: string;
+  /** Text spliced into the value, replacing `[replaceStart, replaceEnd]`. */
+  insertText: string;
+  /** Caret position after the insertion, relative to the END of `insertText`. */
+  caretOffset?: number;
+}
+
+/**
+ * The completion the host form offers for template text (`{{ environment.x }}`
+ * and whatever else the page knows). Given the value and the caret, it returns
+ * the rows and the range they replace, or `null` for nothing to offer. A
+ * renderer with its own template input passes it through, so its fields
+ * complete like the rest of the form.
+ */
+export type FieldCompletionProvider = (args: {
+  value: string;
+  cursor: number;
+}) => {
+  heading?: string;
+  replaceStart: number;
+  replaceEnd: number;
+  items: FieldCompletionItem[];
+} | null;
+
 /**
  * What a contributed field renderer receives. `value` is typed from the field
  * kind's `valueSchema` when the renderer is declared with
@@ -33,6 +61,29 @@ export interface FieldRendererProps<T = unknown> {
   value: T | undefined;
   /** Emit the next value; `undefined` clears the field. */
   onChange: (next: T | undefined) => void;
+  /**
+   * Change this field AND its siblings in ONE update: each key of `patch` is
+   * a top-level field of the form and replaces that field's value. A renderer
+   * that owns derived state in a sibling (the HTTP flow editor keeps its
+   * secret mapping in step with the steps) must use this instead of calling
+   * `onChange` and then writing the sibling, which would read stale values
+   * and drop one of the two edits. Absent in a host that cannot patch siblings.
+   */
+  onFormChange?: (args: { patch: Readonly<Record<string, unknown>> }) => void;
+  /**
+   * Report problems the renderer finds that the form's own validation cannot
+   * (checks across list items, say). While the list is not empty the form is
+   * INVALID: the page's `onValidChange` reports false and Save is blocked, like
+   * any other field error. Paths are relative to the field. Pass `[]` to clear.
+   * Call it whenever your own list of problems changes (it ignores a repeat),
+   * and `[]` when the renderer unmounts. Absent in a host without validation.
+   */
+  reportIssues?: (issues: readonly FieldIssue[]) => void;
+  /**
+   * The host form's template completion (`environment.*`, ...), when the page
+   * has one. Offer it in your template inputs, next to your own fields.
+   */
+  completionProvider?: FieldCompletionProvider;
   required: boolean;
   /** The field currently shows an error. */
   invalid: boolean;
@@ -58,6 +109,12 @@ export interface FieldRendererProps<T = unknown> {
    * sibling strategy config a collector field depends on.
    */
   hostValues: Readonly<Record<string, unknown>>;
+  /**
+   * Names of the stored secrets the user may reference, when the host knows
+   * them (empty when none exist or the caller may not list them). A field that
+   * lets the user pick a secret offers these.
+   */
+  secretNames: readonly string[];
   /**
    * Set when the form accepts `{{ ... }}` templates for this field (the
    * automation editor). A picker should then offer "pick or write a template",

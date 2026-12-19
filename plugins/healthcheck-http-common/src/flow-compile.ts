@@ -111,6 +111,9 @@ export function compileStepRules({ step }: { step: FlowStep }): RuleInput[] {
       ...(assertion.expectedType === undefined
         ? {}
         : { expectedType: assertion.expectedType }),
+      ...(assertion.match === undefined ? {} : { match: assertion.match }),
+      ...(assertion.index === undefined ? {} : { index: assertion.index }),
+      ...(assertion.optional === undefined ? {} : { optional: assertion.optional }),
       severity: assertion.severity ?? "unhealthy",
     };
   });

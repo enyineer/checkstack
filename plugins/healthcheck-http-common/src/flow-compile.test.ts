@@ -98,4 +98,32 @@ describe("compileFlowRules", () => {
     });
     expect(evaluation.verdict).toBe("unhealthy");
   });
+
+  it("passes match mode, index and optional through to the compiled rule and keeps the editor's id out of it", () => {
+    const rules = compileFlowRules({
+      steps: [
+        {
+          type: "request",
+          id: "list",
+          name: "List",
+          method: "GET",
+          url: "https://x.test/items",
+          assertions: [
+            {
+              id: "rule-1",
+              field: "body",
+              jsonPath: "$.items[*].status",
+              operator: "equals",
+              value: "ok",
+              match: "every",
+              optional: true,
+            },
+            { field: "body", jsonPath: "$.items[*].id", operator: "isNotEmpty", match: "index", index: 2 },
+          ],
+        },
+      ],
+    });
+    expect(rules[0]).toMatchObject({ id: "list:0", match: "every", optional: true });
+    expect(rules[1]).toMatchObject({ id: "list:1", match: "index", index: 2 });
+  });
 });
