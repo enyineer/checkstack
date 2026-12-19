@@ -10,7 +10,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 ## Listings
 
 - [Frontend slots](/checkstack/developer-guide/reference/extension-catalog/all-slots/): 71 definitions, one line each.
-- [Backend extension points](/checkstack/developer-guide/reference/extension-catalog/all-extension-points/): 66 definitions, one line each.
+- [Backend extension points](/checkstack/developer-guide/reference/extension-catalog/all-extension-points/): 67 definitions, one line each.
 
 ## Plugins
 
@@ -30,7 +30,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 - [frontend-api, part 1](/checkstack/developer-guide/reference/extension-catalog/frontend-api/) · [frontend-api, part 2](/checkstack/developer-guide/reference/extension-catalog/frontend-api-part-2/): 24 slots, 0 extension points
 - [gitops-backend-api](/checkstack/developer-guide/reference/extension-catalog/gitops-backend-api/): 0 slots, 2 extension points
 - [healthcheck](/checkstack/developer-guide/reference/extension-catalog/healthcheck/): 6 slots, 0 extension points
-- [healthcheck-backend-api](/checkstack/developer-guide/reference/extension-catalog/healthcheck-backend-api/): 0 slots, 2 extension points
+- [healthcheck-backend-api](/checkstack/developer-guide/reference/extension-catalog/healthcheck-backend-api/): 0 slots, 3 extension points
 - [incident](/checkstack/developer-guide/reference/extension-catalog/incident/): 1 slot, 0 extension points
 - [integration](/checkstack/developer-guide/reference/extension-catalog/integration/): 0 slots, 1 extension point
 - [logstream](/checkstack/developer-guide/reference/extension-catalog/logstream/): 1 slot, 0 extension points

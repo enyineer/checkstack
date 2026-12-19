@@ -180,6 +180,11 @@ type HealthCheckStrategyCapabilities = RegistryCapabilities & { satellite?: bool
 interface HealthCheckStrategyExtensionPoint { register<S extends HealthCheckStrategy>(strategy: S): { dispose(): void; }; }
 ```
 
+### HealthCheckTemplateExtensionPoint
+```ts
+interface HealthCheckTemplateExtensionPoint { registerTemplates(args: { strategyId: string; templates: ReadonlyArray<StrategyTemplate>; }): { dispose(): void; }; }
+```
+
 ### InferAggregatedResult
 ```ts
 type InferAggregatedResult<T extends AggregatedResultShape> = { [K in keyof T]: InferFieldState<T[K]>; };
@@ -227,7 +232,7 @@ type StrategyReadiness = { ready: true; } | { ready: false; reason: string; };
 
 ### StrategyTemplate
 ```ts
-interface StrategyTemplate { id: string; label: Text; description?: Text; icon?: PluginIcon; featured?: number; config?: Record<string, unknown>; collectors: ReadonlyArray<{ collectorId: string; config?: Record<string, unknown>; }>; }
+interface StrategyTemplate { id: string; label: Text; description?: Text; icon?: PluginIcon; featured?: number; config?: Record<string, unknown>; collectors: ReadonlyArray<{ collectorId: string; config?: Record<string, unknown>; assertions?: AssertionSetInput; }>; }
 ```
 
 ### TransportTimings
@@ -318,6 +323,11 @@ const healthCheckHooks: { readonly assignmentChanged: Hook<{ systemId: string; c
 ### healthCheckStrategyExtensionPoint
 ```ts
 const healthCheckStrategyExtensionPoint: ExtensionPoint<HealthCheckStrategyExtensionPoint>
+```
+
+### healthCheckTemplateExtensionPoint
+```ts
+const healthCheckTemplateExtensionPoint: ExtensionPoint<HealthCheckTemplateExtensionPoint>
 ```
 
 ### healthcheckServices

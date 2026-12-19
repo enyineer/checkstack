@@ -64,6 +64,7 @@ Every backend extension point, grouped by plugin. Each plugin heading links to t
 
 - `healthcheck.collector` (`@checkstack/healthcheck-backend-api`): Register a health-check collector, an extra metric probe that runs inside a check's transport.
 - `healthcheck.strategy` (`@checkstack/healthcheck-backend-api`): Register a health-check strategy, a kind of check (HTTP, TCP, SQL, ...) with its config schema and transport.
+- `healthcheck.template` (`@checkstack/healthcheck-backend-api`): Register templates for an existing strategy (see the interface).
 
 ### [integration](/checkstack/developer-guide/reference/extension-catalog/integration/)
 

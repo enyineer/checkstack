@@ -10,8 +10,22 @@ import type { SnmpConfig } from "./schemas";
  */
 export interface SnmpSession {
   get(oid: string): Promise<RawSnmpVarbind>;
+  /** Several OIDs, chunked so an agent's PDU size limit is respected. */
+  getMany(oids: string[]): Promise<RawSnmpVarbindWithOid[]>;
+  /** A subtree, stopping once more than `maxEntries` rows were seen. */
+  walk(args: {
+    oid: string;
+    maxEntries: number;
+  }): Promise<{ varbinds: RawSnmpVarbindWithOid[]; truncated: boolean }>;
   close(): void;
 }
+
+export interface RawSnmpVarbindWithOid extends RawSnmpVarbind {
+  oid: string;
+}
+
+/** OIDs per GET request: well below the PDU size every agent accepts. */
+const GET_CHUNK_SIZE = 10;
 
 /** Builds an {@link SnmpSession} from validated strategy config (injectable for tests). */
 export type SnmpSessionFactory = (config: SnmpConfig) => SnmpSession;
@@ -26,6 +40,12 @@ export interface RawSnmpSession {
   get(
     oids: string[],
     callback: (error: Error | null, varbinds: Varbind[]) => void,
+  ): void;
+  subtree(
+    oid: string,
+    maxRepetitions: number,
+    feedCallback: (varbinds: Varbind[]) => boolean | void,
+    doneCallback: (error: Error | null) => void,
   ): void;
   on(event: "error", listener: (error: Error) => void): void;
   removeListener(event: "error", listener: (error: Error) => void): void;
@@ -125,7 +145,66 @@ export function createSnmpSession({
   // Contain stray inbound errors so they cannot become an unhandled-error crash.
   session.on("error", swallowSessionError);
 
+  const getChunk = (oids: string[]): Promise<RawSnmpVarbindWithOid[]> =>
+    new Promise((resolve, reject) => {
+      session.get(oids, (error, varbinds) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+        resolve(
+          varbinds.map((varbind) => ({
+            oid: varbind.oid,
+            type: varbind.type,
+            value: varbind.value,
+          })),
+        );
+      });
+    });
+
   return {
+    async getMany(oids: string[]): Promise<RawSnmpVarbindWithOid[]> {
+      const all: RawSnmpVarbindWithOid[] = [];
+      for (let index = 0; index < oids.length; index += GET_CHUNK_SIZE) {
+        all.push(...(await getChunk(oids.slice(index, index + GET_CHUNK_SIZE))));
+      }
+      return all;
+    },
+    walk({
+      oid,
+      maxEntries,
+    }: {
+      oid: string;
+      maxEntries: number;
+    }): Promise<{ varbinds: RawSnmpVarbindWithOid[]; truncated: boolean }> {
+      return new Promise((resolve, reject) => {
+        const varbinds: RawSnmpVarbindWithOid[] = [];
+        let truncated = false;
+        session.subtree(
+          oid,
+          Math.min(20, maxEntries + 1),
+          (batch) => {
+            for (const varbind of batch) {
+              if (varbinds.length >= maxEntries) {
+                // One more row than allowed exists: the walk is capped.
+                truncated = true;
+                return true;
+              }
+              varbinds.push({
+                oid: varbind.oid,
+                type: varbind.type,
+                value: varbind.value,
+              });
+            }
+            return false;
+          },
+          (error) => {
+            if (error) reject(error);
+            else resolve({ varbinds, truncated });
+          },
+        );
+      });
+    },
     get(oid: string): Promise<RawSnmpVarbind> {
       return new Promise<RawSnmpVarbind>((resolve, reject) => {
         session.get([oid], (error, varbinds) => {

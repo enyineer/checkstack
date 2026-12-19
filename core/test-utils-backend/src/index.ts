@@ -98,6 +98,7 @@ export {
   createVendorRedirect,
   describeIt,
   describeItInProcess,
+  describeItOptIn,
   describeItService,
   encodeRconPacket,
   freePort,

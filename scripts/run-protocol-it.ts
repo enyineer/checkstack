@@ -29,7 +29,10 @@ const files = listed
   .filter((file) => file.length > 0 && !file.includes("node_modules/"))
   .filter((file) => {
     const source = readFileSync(file, "utf8");
-    return source.includes("describeItService(") || source.includes("describeItInProcess(");
+    return (
+      source.includes("describeItService(") || source.includes("describeItInProcess(") ||
+      source.includes("describeItOptIn(")
+    );
   })
   .filter((file) => filters.length === 0 || filters.some((filter) => file.includes(filter)));
 

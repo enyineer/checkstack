@@ -47,6 +47,8 @@ export const StrategyTemplateDtoSchema = z.object({
     z.object({
       collectorId: z.string(),
       config: z.record(z.string(), z.unknown()).optional(),
+      /** Rules the item starts with, instead of the collector's default rules. */
+      assertions: AssertionSetInputSchema.optional(),
     }),
   ),
 });

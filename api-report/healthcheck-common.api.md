@@ -352,7 +352,7 @@ const HEALTH_STATUS_COLUMNS: TableColumn[]
 
 ### HealthCheckApi
 ```ts
-const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; descripti ...[len=99300 sha1=91d739108d9b]
+const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; descripti ...[len=102072 sha1=3e63663ec759]
 ```
 
 ### HealthCheckConfigDetailsSlot
@@ -477,7 +477,7 @@ type HealthCheckStrategyDto = z.infer<typeof HealthCheckStrategyDtoSchema>;
 
 ### HealthCheckStrategyDtoSchema
 ```ts
-const HealthCheckStrategyDtoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; category: z.ZodString; categoryLabel: z.ZodString; categoryOrder: z.ZodNumber; templates: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString;  ...[len=1657 sha1=c44f54e51cbf]
+const HealthCheckStrategyDtoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; category: z.ZodString; categoryLabel: z.ZodString; categoryOrder: z.ZodNumber; templates: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString;  ...[len=4429 sha1=82250a83b9dd]
 ```
 
 ### HealthMetric
@@ -828,7 +828,7 @@ type StrategyTemplateDto = z.infer<typeof StrategyTemplateDtoSchema>;
 
 ### StrategyTemplateDtoSchema
 ```ts
-const StrategyTemplateDtoSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; featured: z.ZodOptional<z.ZodNumber>; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; collectors: z.ZodArray<z.ZodObject<{ collectorId: z.ZodString; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>>; }, z.core.$strip>
+const StrategyTemplateDtoSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; featured: z.ZodOptional<z.ZodNumber>; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; collectors: z.ZodArray<z.ZodObject<{ collectorId: z.ZodString; config: z.Z ...[len=3261 sha1=99638efe34ab]
 ```
 
 ### SystemBindingSchema
@@ -1128,7 +1128,7 @@ const healthCheckAccess: { status: AccessRule; configuration: ResourceRules<{ re
 
 ### healthCheckContract
 ```ts
-const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; description: string;  ...[len=99287 sha1=1cc1d23535cb]
+const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; description: string;  ...[len=102059 sha1=cb4e7bfd3034]
 ```
 
 ### healthCheckEditorSectionAnchor

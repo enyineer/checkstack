@@ -65,7 +65,7 @@ describe("DNS config bounds", () => {
  */
 describe("labelled enums", () => {
   test("lookup: recordType rejects a value outside the enum and labels every value", () => {
-    expectRejected({ role: "lookup", base: { hostname: "example.com" }, patch: { recordType: "SRV" } });
+    expectRejected({ role: "lookup", base: { hostname: "example.com" }, patch: { recordType: "DNSKEY" } });
     const schema = schemas["lookup"];
     if (!schema) throw new Error("unknown role lookup");
     const json = toJsonSchema(schema) as {

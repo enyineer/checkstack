@@ -13,8 +13,12 @@ import {
 import {
   type HealthCheckRegistry,
   type CollectorRegistry,
+  type StrategyTemplate,
 } from "@checkstack/healthcheck-backend-api";
-import { healthCheckContract } from "@checkstack/healthcheck-common";
+import {
+  healthCheckContract,
+  type StrategyTemplateDto,
+} from "@checkstack/healthcheck-common";
 import {
   describeDraftIssue,
   draftForTest,
@@ -148,11 +152,45 @@ function pickRegistryExtras({ meta }: { meta: RegistryMetaDto }) {
   };
 }
 
+/** A strategy's own templates followed by the ones other plugins contributed, as DTOs. */
+function strategyTemplates({
+  own,
+  contributed,
+}: {
+  own: ReadonlyArray<StrategyTemplate> | undefined;
+  contributed: ReadonlyArray<StrategyTemplate> | undefined;
+}): StrategyTemplateDto[] | undefined {
+  const all = [...(own ?? []), ...(contributed ?? [])];
+  if (own === undefined && all.length === 0) return undefined;
+  return all.map((template) => ({
+    id: template.id,
+    label: resolveText(template.label),
+    description: resolveOptionalText(template.description),
+    icon: template.icon,
+    featured: template.featured,
+    config: template.config,
+    collectors: template.collectors.map((collector) => ({
+      collectorId: collector.collectorId,
+      config: collector.config,
+      assertions: collector.assertions,
+    })),
+  }));
+}
+
 export const createHealthCheckRouter = (opts: {
   database: SafeDatabase<typeof schema>;
   /** Bulk heartbeat reads (shared-cache backed). Optional so tests can omit it. */
   heartbeatReader?: HeartbeatReader;
   registry: HealthCheckRegistry;
+  /**
+   * Templates other plugins contributed to a strategy (see
+   * `healthCheckTemplateExtensionPoint`), appended to the strategy's own.
+   * Optional so tests can omit it.
+   */
+  contributedTemplates?: (args: {
+    strategyId: string;
+    takenIds: string[];
+  }) => StrategyTemplate[];
   collectorRegistry: CollectorRegistry;
   getEmitHook: () => EmitHookFn | undefined;
   cache: HealthCheckCache;
@@ -367,18 +405,13 @@ export const createHealthCheckRouter = (opts: {
         category: category.id,
         categoryLabel: category.label,
         categoryOrder: category.sortOrder,
-        templates: r.strategy.templates?.map((template) => ({
-          id: template.id,
-          label: resolveText(template.label),
-          description: resolveOptionalText(template.description),
-          icon: template.icon,
-          featured: template.featured,
-          config: template.config,
-          collectors: template.collectors.map((collector) => ({
-            collectorId: collector.collectorId,
-            config: collector.config,
-          })),
-        })),
+        templates: strategyTemplates({
+          own: r.strategy.templates,
+          contributed: opts.contributedTemplates?.({
+            strategyId: r.qualifiedId,
+            takenIds: (r.strategy.templates ?? []).map((template) => template.id),
+          }),
+        }),
         setupInstructions: resolveOptionalText(r.strategy.setupInstructions),
         ...(state && !state.ready ? { unavailableReason: state.reason.slice(0, 2000) } : {}),
         configSchema: toJsonSchema(r.strategy.config.schema),

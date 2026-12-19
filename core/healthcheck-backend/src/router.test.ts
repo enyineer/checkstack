@@ -118,6 +118,59 @@ describe("HealthCheck Router", () => {
     expect(result[0].id).toBe("healthcheck-http.http");
   });
 
+  it("getStrategies appends templates other plugins contributed, with their starting rules", async () => {
+    const contributed = {
+      id: "preset",
+      label: "Preset",
+      collectors: [
+        {
+          collectorId: "healthcheck-http.request",
+          config: { url: "http://x/health" },
+          assertions: [{ id: "r1", field: "statusCode", operator: "equals" as const, value: 200 }],
+        },
+      ],
+    };
+    const contributedTemplates = mock(
+      (_args: { strategyId: string; takenIds: string[] }) => [contributed],
+    );
+    const withTemplates = createHealthCheckRouter({
+      database: mockDb as never,
+      registry: {
+        ...mockRegistry,
+        getStrategiesWithMeta: mock().mockReturnValue([
+          {
+            strategy: {
+              id: "http",
+              label: "HTTP",
+              category: "networking",
+              templates: [{ id: "own", label: "Own", collectors: [] }],
+              config: { version: 1, schema: z.object({}) },
+              aggregatedResult: { schema: z.object({}) },
+            },
+            qualifiedId: "healthcheck-http.http",
+            ownerPluginId: "healthcheck-http",
+          },
+        ]),
+      } as never,
+      contributedTemplates,
+      collectorRegistry: mockCollectorRegistry as never,
+      getEmitHook: () => undefined,
+      cache: passthroughCache,
+      settings: mockConfigService as never,
+      catalogClient: mockCatalogClient as never,
+      maintenanceClient: mockMaintenanceClient as never,
+      logger: mockLogger as never,
+    });
+    const context = createMockRpcContext({ user: mockUser });
+    const result = await call(withTemplates.getStrategies, undefined, { context });
+    expect(contributedTemplates).toHaveBeenCalledWith({
+      strategyId: "healthcheck-http.http",
+      takenIds: ["own"],
+    });
+    expect(result[0].templates?.map((template) => template.id)).toEqual(["own", "preset"]);
+    expect(result[0].templates?.[1]?.collectors[0]?.assertions).toEqual(contributed.collectors[0]?.assertions);
+  });
+
   it("getStrategies serves a plugin's own category and the registry metadata without failing the picker", async () => {
     Object.assign(mockRegistry, {
       getStrategiesWithMeta: mock().mockReturnValue([

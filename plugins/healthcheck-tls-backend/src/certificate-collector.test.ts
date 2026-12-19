@@ -1,5 +1,8 @@
 import { describe, expect, it, mock } from "bun:test";
-import { CertificateCollector } from "./certificate-collector";
+import {
+  CertificateCollector,
+  parseTlsProtocolVersion,
+} from "./certificate-collector";
 import type {
   TlsTransportClient,
   TlsCertificateInfo,
@@ -182,5 +185,64 @@ describe("CertificateCollector", () => {
       expect(collector.allowMultiple).toBe(false);
       expect(collector.supportedPlugins).toHaveLength(1);
     });
+  });
+});
+
+describe("TLS protocol and hostname metrics", () => {
+  it("maps the negotiated protocol to a comparable version number", () => {
+    expect(parseTlsProtocolVersion({ protocol: "TLSv1.3" })).toBe(1.3);
+    expect(parseTlsProtocolVersion({ protocol: "TLSv1.2" })).toBe(1.2);
+    expect(parseTlsProtocolVersion({ protocol: "TLSv1.1" })).toBe(1.1);
+    expect(parseTlsProtocolVersion({ protocol: "TLSv1" })).toBe(1);
+    expect(parseTlsProtocolVersion({ protocol: "SSLv3" })).toBeUndefined();
+  });
+
+  it("forwards protocol, cipher and hostname match as metrics without an error", async () => {
+    const collector = new CertificateCollector();
+    const client: TlsTransportClient = {
+      exec: mock(() =>
+        Promise.resolve({
+          isValid: true,
+          isSelfSigned: false,
+          subject: "example.com",
+          issuer: "CA",
+          validFrom: "a",
+          validTo: "b",
+          daysUntilExpiry: 90,
+          daysRemaining: 90,
+          protocol: "TLSv1.0",
+          cipher: "AES128-SHA",
+          hostnameMatch: false,
+        }),
+      ),
+    };
+    const result = await collector.execute({ config: {}, client, pluginId: "t" });
+    // A legacy protocol and a name mismatch are metrics, never a failure.
+    expect(result.error).toBeUndefined();
+    expect(result.result.protocol).toBe("TLSv1.0");
+    expect(result.result.protocolVersion).toBe(1);
+    expect(result.result.cipher).toBe("AES128-SHA");
+    expect(result.result.hostnameMatch).toBe(false);
+  });
+
+  it("omits the metrics when the client reports none", async () => {
+    const collector = new CertificateCollector();
+    const client: TlsTransportClient = {
+      exec: mock(() =>
+        Promise.resolve({
+          isValid: true,
+          isSelfSigned: false,
+          subject: "s",
+          issuer: "i",
+          validFrom: "a",
+          validTo: "b",
+          daysUntilExpiry: 5,
+          daysRemaining: 5,
+        }),
+      ),
+    };
+    const result = await collector.execute({ config: {}, client, pluginId: "t" });
+    expect(result.result.protocol).toBeUndefined();
+    expect(result.result.hostnameMatch).toBeUndefined();
   });
 });

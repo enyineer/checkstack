@@ -157,7 +157,7 @@ export default createBackendPlugin({
     });
     env.registerCapabilities(Object.values(healthcheckCapabilities));
 
-    registerHealthCheckRegistries({ env });
+    const { templates: contributedTemplates } = registerHealthCheckRegistries({ env });
 
     env.registerInit({
       clients: { catalog: CatalogApi, incident: IncidentApi, maintenance: MaintenanceApi, notification: NotificationApi, satellite: SatelliteApi },
@@ -631,6 +631,8 @@ export default createBackendPlugin({
           database: database as SafeDatabase<typeof schema>,
           heartbeatReader,
           registry: healthCheckRegistry,
+          contributedTemplates: ({ strategyId, takenIds }) =>
+            contributedTemplates.templatesFor({ strategyId, takenIds }),
           collectorRegistry,
           getEmitHook: () => storedEmitHook,
           cache,

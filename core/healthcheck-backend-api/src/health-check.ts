@@ -1,4 +1,5 @@
 import type {
+  AssertionSetInput,
   PluginIcon,
   RegistryCapabilities,
   RegistryDefinition,
@@ -267,8 +268,41 @@ export interface StrategyTemplate {
   collectors: ReadonlyArray<{
     collectorId: string;
     config?: Record<string, unknown>;
+    /**
+     * The rules the check item starts with, instead of the collector's
+     * default rules. Same shape the editor stores (rules and groups).
+     */
+    assertions?: AssertionSetInput;
   }>;
 }
+
+/**
+ * Contribute ready-made templates to ANOTHER plugin's strategy: presets such as
+ * "Elasticsearch cluster health" that are an HTTP check with a URL path and
+ * rules already filled in. The contributing plugin depends on the health-check
+ * platform only; it names the target strategy by its qualified id
+ * (`<plugin>.<strategy>`) and never imports the strategy's package.
+ */
+export interface HealthCheckTemplateExtensionPoint {
+  /**
+   * Offer `templates` for the strategy `strategyId`. Template ids must be
+   * unique within that strategy (a clash with the strategy's own template wins
+   * for the strategy). Returns a handle that withdraws them again.
+   */
+  registerTemplates(args: {
+    strategyId: string;
+    templates: ReadonlyArray<StrategyTemplate>;
+  }): { dispose(): void };
+}
+
+/** Register templates for an existing strategy (see the interface). */
+export const healthCheckTemplateExtensionPoint =
+  createExtensionPoint<HealthCheckTemplateExtensionPoint>({
+    id: "healthcheck.template",
+    description:
+      "Contribute ready-made templates (a preset config plus starting rules) to a health-check strategy owned by another plugin.",
+    since: "1.0.0",
+  });
 
 /**
  * A registered strategy with its owning plugin metadata and qualified ID.

@@ -1,0 +1,26 @@
+$ORIGIN it.test.
+$TTL 60
+@       IN SOA ns1.it.test. hostmaster.it.test. ( 2024010102 3600 600 86400 60 )
+@       IN NS  ns1.it.test.
+ns1     IN A   10.99.0.53
+@       IN A   10.99.0.1
+@       IN A   10.99.0.2
+www     IN CNAME it.test.
+host    IN A   10.99.0.10
+host    IN AAAA fd00:99::10
+v6only  IN AAAA fd00:99::20
+@       IN MX  10 mail.it.test.
+@       IN MX  20 mail2.it.test.
+mail    IN A   10.99.0.25
+mail2   IN A   10.99.0.26
+@       IN TXT "v=spf1 -all"
+txt     IN TXT "checkstack-it=hello world"
+_sip._tcp IN SRV 10 60 5060 sip.it.test.
+_sip._tcp IN SRV 20 40 5061 sip2.it.test.
+sip     IN A   10.99.0.30
+sip2    IN A   10.99.0.31
+@       IN CAA 0 issue "letsencrypt.org"
+@       IN CAA 0 iodef "mailto:security@it.test"
+ptr     IN PTR host.it.test.
+; Differs between this zone and the drift zone (it-drift.test.zone):
+drift   IN A   10.99.0.41

@@ -1,0 +1,23 @@
+{
+  "extends": "@checkstack/tsconfig/backend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../core/backend-api"
+    },
+    {
+      "path": "../../core/common"
+    },
+    {
+      "path": "../../core/healthcheck-backend-api"
+    },
+    {
+      "path": "../../core/healthcheck-common"
+    },
+    {
+      "path": "../../core/test-utils-backend"
+    }
+  ]
+}

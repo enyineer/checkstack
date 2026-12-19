@@ -13,6 +13,8 @@ function strategyWithVarbind(varbind: RawSnmpVarbind): {
   const close = mock(() => {});
   const session: SnmpSession = {
     get: () => Promise.resolve(varbind),
+    getMany: () => Promise.resolve([]),
+    walk: () => Promise.resolve({ varbinds: [], truncated: false }),
     close,
   };
   const factory: SnmpSessionFactory = () => session;
@@ -23,6 +25,8 @@ function strategyWithVarbind(varbind: RawSnmpVarbind): {
 function strategyWithError(error: Error): SnmpHealthCheckStrategy {
   const session: SnmpSession = {
     get: () => Promise.reject(error),
+    getMany: () => Promise.reject(error),
+    walk: () => Promise.reject(error),
     close: () => {},
   };
   const factory: SnmpSessionFactory = () => session;

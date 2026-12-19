@@ -592,6 +592,9 @@
       "path": "./plugins/healthcheck-dns-backend"
     },
     {
+      "path": "./plugins/healthcheck-domain-backend"
+    },
+    {
       "path": "./plugins/healthcheck-grpc-backend"
     },
     {
@@ -605,6 +608,9 @@
     },
     {
       "path": "./plugins/healthcheck-jenkins-backend"
+    },
+    {
+      "path": "./plugins/healthcheck-kubernetes-backend"
     },
     {
       "path": "./plugins/healthcheck-ldap-backend"
@@ -626,6 +632,9 @@
     },
     {
       "path": "./plugins/healthcheck-postgres-backend"
+    },
+    {
+      "path": "./plugins/healthcheck-presets-backend"
     },
     {
       "path": "./plugins/healthcheck-rcon-backend"

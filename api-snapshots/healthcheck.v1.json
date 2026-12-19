@@ -6493,6 +6493,259 @@
                     "items": {
                       "additionalProperties": false,
                       "properties": {
+                        "assertions": {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "id": {
+                                    "maxLength": 64,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "const": "group",
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "maxLength": 200,
+                                    "type": "string"
+                                  },
+                                  "mode": {
+                                    "enum": [
+                                      "all",
+                                      "any",
+                                      "none"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "rules": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "expectedType": {
+                                          "enum": [
+                                            "any",
+                                            "string",
+                                            "number",
+                                            "boolean"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        "field": {
+                                          "maxLength": 200,
+                                          "minLength": 1,
+                                          "type": "string"
+                                        },
+                                        "id": {
+                                          "maxLength": 64,
+                                          "minLength": 1,
+                                          "type": "string"
+                                        },
+                                        "index": {
+                                          "maximum": 100000,
+                                          "minimum": 0,
+                                          "type": "integer"
+                                        },
+                                        "jsonPath": {
+                                          "maxLength": 500,
+                                          "type": "string"
+                                        },
+                                        "match": {
+                                          "enum": [
+                                            "every",
+                                            "any",
+                                            "none",
+                                            "index"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        "operator": {
+                                          "enum": [
+                                            "equals",
+                                            "notEquals",
+                                            "lessThan",
+                                            "lessThanOrEqual",
+                                            "greaterThan",
+                                            "greaterThanOrEqual",
+                                            "contains",
+                                            "notContains",
+                                            "startsWith",
+                                            "endsWith",
+                                            "matches",
+                                            "notMatches",
+                                            "includes",
+                                            "notIncludes",
+                                            "lengthEquals",
+                                            "lengthGreaterThan",
+                                            "lengthLessThan",
+                                            "exists",
+                                            "notExists",
+                                            "isNull",
+                                            "isNotNull",
+                                            "isEmpty",
+                                            "isNotEmpty",
+                                            "isTrue",
+                                            "isFalse"
+                                          ],
+                                          "type": "string"
+                                        },
+                                        "optional": {
+                                          "type": "boolean"
+                                        },
+                                        "value": {
+                                          "anyOf": [
+                                            {
+                                              "maxLength": 2000,
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "boolean"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "operator"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 50,
+                                    "minItems": 1,
+                                    "type": "array"
+                                  },
+                                  "severity": {
+                                    "enum": [
+                                      "unhealthy",
+                                      "degraded"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "mode",
+                                  "rules"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "expectedType": {
+                                    "enum": [
+                                      "any",
+                                      "string",
+                                      "number",
+                                      "boolean"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "field": {
+                                    "maxLength": 200,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "id": {
+                                    "maxLength": 64,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "index": {
+                                    "maximum": 100000,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "jsonPath": {
+                                    "maxLength": 500,
+                                    "type": "string"
+                                  },
+                                  "match": {
+                                    "enum": [
+                                      "every",
+                                      "any",
+                                      "none",
+                                      "index"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "operator": {
+                                    "enum": [
+                                      "equals",
+                                      "notEquals",
+                                      "lessThan",
+                                      "lessThanOrEqual",
+                                      "greaterThan",
+                                      "greaterThanOrEqual",
+                                      "contains",
+                                      "notContains",
+                                      "startsWith",
+                                      "endsWith",
+                                      "matches",
+                                      "notMatches",
+                                      "includes",
+                                      "notIncludes",
+                                      "lengthEquals",
+                                      "lengthGreaterThan",
+                                      "lengthLessThan",
+                                      "exists",
+                                      "notExists",
+                                      "isNull",
+                                      "isNotNull",
+                                      "isEmpty",
+                                      "isNotEmpty",
+                                      "isTrue",
+                                      "isFalse"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "optional": {
+                                    "type": "boolean"
+                                  },
+                                  "severity": {
+                                    "enum": [
+                                      "unhealthy",
+                                      "degraded"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "anyOf": [
+                                      {
+                                        "maxLength": 2000,
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "field",
+                                  "operator"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "maxItems": 100,
+                          "type": "array"
+                        },
                         "collectorId": {
                           "type": "string"
                         },

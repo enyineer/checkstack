@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test";
-import { StrategyRegistry } from "./strategy-registry";
+import { StrategyRegistry, StrategyTemplateStore } from "./strategy-registry";
 import { Versioned, secret } from "@checkstack/backend-api";
 import {
   HealthCheckStrategy,
@@ -204,5 +204,31 @@ describe("StrategyRegistry", () => {
         registry.getStrategy(`${mockOwner.pluginId}.${mockStrategy2.id}`),
       ).toBe(mockStrategy2);
     });
+  });
+});
+
+describe("StrategyTemplateStore", () => {
+  const preset = (id: string) => ({ id, label: id, collectors: [{ collectorId: "p.c" }] });
+
+  it("serves contributed templates for the named strategy only, in order", () => {
+    const store = new StrategyTemplateStore();
+    store.register({ strategyId: "healthcheck-http.http", templates: [preset("es"), preset("rabbit")], owner: { pluginId: "presets" } as never });
+    store.register({ strategyId: "healthcheck-tcp.tcp", templates: [preset("other")], owner: { pluginId: "presets" } as never });
+    expect(store.templatesFor({ strategyId: "healthcheck-http.http" }).map((t) => t.id)).toEqual(["es", "rabbit"]);
+    expect(store.templatesFor({ strategyId: "nobody.none" })).toEqual([]);
+  });
+
+  it("skips ids the strategy already has and earlier contributions used", () => {
+    const store = new StrategyTemplateStore();
+    store.register({ strategyId: "a.a", templates: [preset("x"), preset("y")], owner: { pluginId: "one" } as never });
+    store.register({ strategyId: "a.a", templates: [preset("y"), preset("z")], owner: { pluginId: "two" } as never });
+    expect(store.templatesFor({ strategyId: "a.a", takenIds: ["x"] }).map((t) => t.id)).toEqual(["y", "z"]);
+  });
+
+  it("dispose withdraws a contribution", () => {
+    const store = new StrategyTemplateStore();
+    const handle = store.register({ strategyId: "a.a", templates: [preset("x")], owner: { pluginId: "one" } as never });
+    handle.dispose();
+    expect(store.templatesFor({ strategyId: "a.a" })).toEqual([]);
   });
 });

@@ -269,6 +269,11 @@ export interface TlsConnection {
   getPeerCertificate(): CertificateInfo;
   getProtocol(): string | null;
   getCipher(): { name: string } | null;
+  /**
+   * Does the peer certificate cover `hostname` (SAN first, CN fallback, per
+   * RFC 6125)? Optional: a test double may not implement it.
+   */
+  matchesHostname?(hostname: string): boolean;
   end(): void;
 }
 
@@ -323,6 +328,9 @@ const defaultTlsClient: TlsClient = {
                 socket.getPeerCertificate(true) as unknown as CertificateInfo,
               getProtocol: () => socket.getProtocol(),
               getCipher: () => socket.getCipher(),
+              matchesHostname: (hostname) =>
+                tls.checkServerIdentity(hostname, socket.getPeerCertificate()) ===
+                undefined,
               end: () => socket.end(),
             },
             // TCP connect: socket `connect` to first byte of the handshake.
@@ -481,6 +489,13 @@ export class TlsHealthCheckStrategy extends HealthCheckStrategyBase<
       daysRemaining: daysUntilExpiry,
       protocol: connection.getProtocol() ?? undefined,
       cipher: connection.getCipher()?.name,
+      ...(connection.matchesHostname
+        ? {
+            hostnameMatch: connection.matchesHostname(
+              validatedConfig.servername || host.data,
+            ),
+          }
+        : {}),
       chain: JSON.stringify(buildCertificateChain(cert)),
     };
 

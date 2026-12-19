@@ -2,12 +2,14 @@ import type { BackendPluginRegistry } from "@checkstack/backend-api";
 import {
   healthCheckStrategyExtensionPoint,
   healthCheckCollectorExtensionPoint,
+  healthCheckTemplateExtensionPoint,
   healthcheckServices,
 } from "@checkstack/healthcheck-backend-api";
 import {
   createHealthCheckRegistries,
   type StrategyRegistry,
   type CollectorRegistryStore,
+  type StrategyTemplateStore,
 } from "@checkstack/healthcheck-execution";
 
 /**
@@ -25,9 +27,19 @@ export function registerHealthCheckRegistries({
     BackendPluginRegistry,
     "registerExtensionPoint" | "registerService"
   >;
-}): { strategies: StrategyRegistry; collectors: CollectorRegistryStore } {
-  const { strategies, collectors, strategyPoint, collectorPoint } =
-    createHealthCheckRegistries();
+}): {
+  strategies: StrategyRegistry;
+  collectors: CollectorRegistryStore;
+  templates: StrategyTemplateStore;
+} {
+  const {
+    strategies,
+    collectors,
+    templates,
+    strategyPoint,
+    collectorPoint,
+    templatePoint,
+  } = createHealthCheckRegistries();
   env.registerExtensionPoint({
     ref: healthCheckStrategyExtensionPoint,
     create: strategyPoint,
@@ -35,6 +47,10 @@ export function registerHealthCheckRegistries({
   env.registerExtensionPoint({
     ref: healthCheckCollectorExtensionPoint,
     create: collectorPoint,
+  });
+  env.registerExtensionPoint({
+    ref: healthCheckTemplateExtensionPoint,
+    create: templatePoint,
   });
   env.registerService({
     ref: healthcheckServices.healthCheckRegistry,
@@ -44,5 +60,5 @@ export function registerHealthCheckRegistries({
     ref: healthcheckServices.collectorRegistry,
     impl: collectors,
   });
-  return { strategies, collectors };
+  return { strategies, collectors, templates };
 }

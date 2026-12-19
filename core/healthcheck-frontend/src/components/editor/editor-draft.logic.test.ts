@@ -80,6 +80,29 @@ describe("applyType", () => {
     ]);
   });
 
+  it("a template item that names its own rules seeds them instead of the collector defaults", () => {
+    counter = 0;
+    const rule = { id: "r1", field: "statusCode", operator: "equals" as const, value: 204, severity: "degraded" as const };
+    const withRules: HealthCheckStrategyDto = {
+      ...http,
+      templates: [
+        {
+          id: "preset",
+          label: "Preset",
+          collectors: [{ collectorId: "healthcheck-http.request", config: { url: "/x" }, assertions: [rule] }],
+        },
+      ],
+    };
+    const { draft } = applyType({
+      draft: emptyDraft(),
+      strategy: withRules,
+      template: withRules.templates?.[0],
+      collectorDefs: [collector("healthcheck-http.request", [statusRule])],
+      newId,
+    });
+    expect(draft.collectors[0]?.assertions).toEqual([rule]);
+  });
+
   it("keeps compatible check items and reports the removed ones for Undo", () => {
     const start = {
       ...emptyDraft(),

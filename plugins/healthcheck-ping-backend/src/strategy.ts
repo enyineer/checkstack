@@ -206,20 +206,69 @@ type PingAggregatedResult = InferAggregatedResult<typeof pingAggregatedFields>;
  * timeout is converted per platform; passing seconds to macOS would wait only
  * a few milliseconds and report a healthy remote host as 100% packet loss.
  */
+export type PingIpVersion = "auto" | "4" | "6";
+
 export function buildPingArgs({
   platform,
   host,
   count,
   timeoutMs,
+  ipVersion = "auto",
 }: {
   platform: NodeJS.Platform;
   host: string;
   count: number;
   timeoutMs: number;
+  ipVersion?: PingIpVersion;
 }): string[] {
+  const family = resolvePingIpVersion({ host, ipVersion });
   const wait =
     platform === "darwin" ? timeoutMs : Math.ceil(timeoutMs / 1000);
-  return ["-c", String(count), "-W", String(wait), host];
+  if (platform === "darwin") {
+    // macOS `ping6` has no per-reply wait flag (and rejects `-W`): the runner
+    // bounds it with an overall deadline instead. macOS `ping` is IPv4-only.
+    return family === "6"
+      ? ["-c", String(count), host]
+      : ["-c", String(count), "-W", String(wait), host];
+  }
+  const familyFlag = family === "auto" ? [] : [`-${family}`];
+  return [...familyFlag, "-c", String(count), "-W", String(wait), host];
+}
+
+/**
+ * The effective address family. `auto` follows the host: an IPv6 literal (it
+ * contains a colon) is pinged over IPv6, everything else lets the system
+ * `ping` pick (hostnames keep the platform's own resolution behaviour).
+ */
+export function resolvePingIpVersion({
+  host,
+  ipVersion,
+}: {
+  host: string;
+  ipVersion: PingIpVersion;
+}): "4" | "6" | "auto" {
+  if (ipVersion === "4" || ipVersion === "6") return ipVersion;
+  return host.includes(":") ? "6" : "auto";
+}
+
+/**
+ * The executable for the effective family. macOS has no `ping -6`: IPv6 goes
+ * through the separate `ping6` binary there. Linux (iputils and busybox) take
+ * `-6` on the normal `ping`.
+ */
+export function pingExecutable({
+  platform,
+  host,
+  ipVersion,
+}: {
+  platform: NodeJS.Platform;
+  host: string;
+  ipVersion: PingIpVersion;
+}): string {
+  return platform === "darwin" &&
+    resolvePingIpVersion({ host, ipVersion }) === "6"
+    ? "ping6"
+    : "ping";
 }
 
 export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
@@ -304,11 +353,12 @@ export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
   ): Promise<ConnectedClient<PingTransportClient>> {
     const client: PingTransportClient = {
       exec: async (request: PingRequest): Promise<PingResultType> => {
-        return this.runPing(
-          request.host,
-          request.count,
-          request.timeout ?? validatedConfig.timeout,
-        );
+        return this.runPing({
+          host: request.host,
+          count: request.count,
+          timeout: request.timeout ?? validatedConfig.timeout,
+          ipVersion: request.ipVersion ?? "auto",
+        });
       },
     };
 
@@ -320,11 +370,17 @@ export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
     };
   }
 
-  private async runPing(
-    host: string,
-    count: number,
-    timeout: number,
-  ): Promise<PingResultType> {
+  private async runPing({
+    host,
+    count,
+    timeout,
+    ipVersion,
+  }: {
+    host: string;
+    count: number;
+    timeout: number;
+    ipVersion: PingIpVersion;
+  }): Promise<PingResultType> {
     // Defense in depth against argument injection: the host is a POSITIONAL
     // argument to `ping`, so a value starting with `-` would be parsed as an
     // option. The collector already rejects it post-render; never spawn it.
@@ -342,11 +398,17 @@ export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
       host,
       count,
       timeoutMs: timeout,
+      ipVersion,
+    });
+    const executable = pingExecutable({
+      platform: process.platform,
+      host,
+      ipVersion,
     });
 
     try {
       const proc = Bun.spawn({
-        cmd: ["ping", ...args],
+        cmd: [executable, ...args],
         stdout: "pipe",
         stderr: "pipe",
         env: {
@@ -357,8 +419,21 @@ export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
         },
       });
 
-      const output = await new Response(proc.stdout).text();
-      const exitCode = await proc.exited;
+      // Bound the whole run. The system `ping` already honours the per-reply
+      // wait, but macOS `ping6` has no such flag. SIGINT makes ping print the
+      // statistics it collected so far instead of dying silently.
+      const deadline = setTimeout(
+        () => proc.kill("SIGINT"),
+        timeout * count + 2000,
+      );
+      let output: string;
+      let exitCode: number;
+      try {
+        output = await new Response(proc.stdout).text();
+        exitCode = await proc.exited;
+      } finally {
+        clearTimeout(deadline);
+      }
 
       return this.parsePingOutput(output, count, exitCode);
     } catch (error_) {
@@ -396,7 +471,7 @@ export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
     // macOS: round-trip min/avg/max/stddev = 0.043/0.059/0.082/0.016 ms
     // Linux: rtt min/avg/max/mdev = 0.039/0.049/0.064/0.009 ms
     const latencyMatch = output.match(
-      /(?:round-trip|rtt) min\/avg\/max\/(?:stddev|mdev) = ([\d.]+)\/([\d.]+)\/([\d.]+)/,
+      /(?:round-trip|rtt) min\/avg\/max\/(?:std-dev|stddev|mdev) = ([\d.]+)\/([\d.]+)\/([\d.]+)/,
     );
 
     let minLatency: number | undefined;
