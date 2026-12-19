@@ -324,6 +324,7 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
         queueManager,
         catalogClient,
         logger,
+        registry,
         systemId,
       });
     }

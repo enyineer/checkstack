@@ -70,7 +70,7 @@ import type {
 } from "@checkstack/secrets-backend";
 import { inflateConfigSecrets } from "./config-secrets";
 import { HealthCheckService } from "./service";
-import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
+import { healthCheckHooks, isPushStrategy } from "@checkstack/healthcheck-backend-api";
 import { incrementHourlyAggregate } from "./realtime-aggregation";
 import type { HealthCheckCache } from "./cache";
 import {
@@ -507,6 +507,12 @@ export async function persistRunAndReact(params: {
    * stays honest - only the per-check alert is withheld.
    */
   suppressSubscriberNotification?: boolean;
+  /**
+   * Stamp the run ROW with `runTimestamp` instead of the insert time. For a
+   * run whose moment is not "now": a synthesized missed-ping run is stamped at
+   * the deadline the call was due, not when the sweeper noticed.
+   */
+  stampRowTimestamp?: boolean;
 }): Promise<void> {
   const {
     db,
@@ -530,6 +536,7 @@ export async function persistRunAndReact(params: {
     sourceLabel,
     runTimestamp,
     suppressSubscriberNotification = false,
+    stampRowTimestamp = false,
   } = params;
   // The raw responses captured before ephemeral stripping travel inside the
   // result; lift them out FIRST so neither the run row, the aggregate, the
@@ -576,6 +583,7 @@ export async function persistRunAndReact(params: {
               result,
               sourceId,
               sourceLabel,
+              ...(stampRowTimestamp ? { timestamp: runTimestamp } : {}),
             })
             .returning({ id: healthCheckRuns.id });
           if (captures && inserted) {
@@ -876,6 +884,17 @@ async function executeHealthCheckJob(props: {
     if (configRow.paused) {
       logger.debug(
         `Health check ${configId} is paused, skipping execution for system ${systemId}`,
+      );
+      return;
+    }
+
+    // A PUSH check is called BY its job: there is nothing to probe, no client to
+    // build, no timeout to adapt and no lane to admit. The owning plugin records
+    // its runs (a received ping, or a synthesized miss). A stale recurring job
+    // from before the strategy was push is cancelled by the reconciler.
+    if (isPushStrategy({ strategy: registry.getStrategy(configRow.strategyId) })) {
+      logger.debug(
+        `Health check ${configId} is a push check, not executing it for system ${systemId}`,
       );
       return;
     }

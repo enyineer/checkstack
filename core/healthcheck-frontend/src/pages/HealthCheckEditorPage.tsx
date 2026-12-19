@@ -1413,6 +1413,7 @@ const HealthCheckEditorPageContent = () => {
                     showInlineErrors={showAllIssues}
                     environments={environmentList}
                     satellites={satellites}
+                    push={strategy?.capabilities?.execution === "push"}
                     platformNotificationPolicy={platformNotificationPolicy}
                     checkReadOnly={checkReadOnly}
                     canAddSystems

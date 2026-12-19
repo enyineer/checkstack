@@ -44,6 +44,8 @@ import {
   normalizedEntries,
 } from "./assertion-sets";
 import { gradeSatelliteResult } from "./satellite-grading";
+import { assertNoSatellitesForPush } from "./push-guards";
+import { isPushStrategy } from "@checkstack/healthcheck-backend-api";
 import { resolveCheckSecretValues } from "./check-secret-values";
 import {
   liftRunCaptures,
@@ -348,6 +350,10 @@ export class HealthCheckService {
       collectors: input.collectors,
       collectorRegistry: this.collectorRegistry,
     });
+    assertNoSatellitesForPush({
+      strategy: this.registry.getStrategy(input.strategyId),
+      satelliteIds: input.assignmentDefaults?.satelliteIds,
+    });
     const data = {
       ...input,
       collectors: normalizedEntries(input.collectors),
@@ -599,6 +605,30 @@ export class HealthCheckService {
       collectors: input.collectors,
       collectorRegistry: this.collectorRegistry,
     });
+    // Check-level defaults may name satellites; a push check has none.
+    if (input.assignmentDefaults?.satelliteIds?.length) {
+      const stored = input.strategyId ? undefined : await this.getConfiguration(id);
+      const strategyId = input.strategyId ?? stored?.strategyId;
+      assertNoSatellitesForPush({
+        strategy: strategyId ? this.registry.getStrategy(strategyId) : undefined,
+        satelliteIds: input.assignmentDefaults.satelliteIds,
+      });
+    }
+    // Turning a check into a push check while satellites are assigned to it
+    // would leave assignments nothing can run.
+    const nextStrategy = input.strategyId
+      ? this.registry.getStrategy(input.strategyId)
+      : undefined;
+    if (isPushStrategy({ strategy: nextStrategy })) {
+      const assigned = await this.db
+        .select({ satelliteIds: systemHealthChecks.satelliteIds })
+        .from(systemHealthChecks)
+        .where(eq(systemHealthChecks.configurationId, id));
+      assertNoSatellitesForPush({
+        strategy: nextStrategy,
+        satelliteIds: assigned.flatMap((row) => row.satelliteIds ?? []),
+      });
+    }
     const data: UpdateHealthCheckConfiguration = input.collectors
       ? { ...input, collectors: normalizedEntries(input.collectors) }
       : input;
@@ -987,7 +1017,10 @@ export class HealthCheckService {
       // inheriting assignments under the same row lock, so this write either
       // sees the new defaults or is rewritten by that change.
       const [configuration] = await tx
-        .select({ assignmentDefaults: healthCheckConfigurations.assignmentDefaults })
+        .select({
+          assignmentDefaults: healthCheckConfigurations.assignmentDefaults,
+          strategyId: healthCheckConfigurations.strategyId,
+        })
         .from(healthCheckConfigurations)
         .where(eq(healthCheckConfigurations.id, configurationId))
         .for("update");
@@ -1006,6 +1039,13 @@ export class HealthCheckService {
         inherit,
         defaults: readAssignmentDefaults(configuration?.assignmentDefaults),
       });
+      // A push check is called BY its job: no satellite can probe it.
+      if (configuration) {
+        assertNoSatellitesForPush({
+          strategy: this.registry.getStrategy(configuration.strategyId),
+          satelliteIds: values.satelliteIds,
+        });
+      }
       const columns = {
         ...assignmentValueColumns(values),
         inheritedFields,
@@ -1156,6 +1196,10 @@ export class HealthCheckService {
       body: props,
       inherit,
       defaults: assignmentDefaults,
+    });
+    assertNoSatellitesForPush({
+      strategy: this.registry.getStrategy(configuration.strategyId),
+      satelliteIds: assignment.values.satelliteIds,
     });
 
     // Extract inline secrets into the encrypted internal store BEFORE insert -

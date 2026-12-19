@@ -22,6 +22,7 @@ import {
   healthcheckServices,
 } from "@checkstack/healthcheck-backend-api";
 import { registerHealthCheckRegistries } from "./registries";
+import { createPushRunRecorder } from "./push-run-recorder";
 import { reconcileHealthCheckJobs } from "./schedule-reconciler";
 import { SatelliteApi } from "@checkstack/satellite-common";
 import { createRetentionJob } from "./retention-job";
@@ -158,6 +159,16 @@ export default createBackendPlugin({
     env.registerCapabilities(Object.values(healthcheckCapabilities));
 
     registerHealthCheckRegistries({ env });
+
+    // The recorder push plugins use to turn a received ping (or a missed call)
+    // into a run through the same post-run path as a pulled one. Registered
+    // here so a push plugin resolves it whatever the init order; its deps are
+    // bound in `init()` below.
+    const pushRunRecorder = createPushRunRecorder();
+    env.registerService({
+      ref: healthcheckServices.pushRunRecorder,
+      impl: pushRunRecorder.recorder,
+    });
 
     env.registerInit({
       clients: { catalog: CatalogApi, incident: IncidentApi, maintenance: MaintenanceApi, notification: NotificationApi, satellite: SatelliteApi },
@@ -613,6 +624,21 @@ export default createBackendPlugin({
         // reactive entity write, cache reconcile, signals, automation hooks,
         // transition, and notification. The caller only supplies the per-run
         // fields, so the two callers cannot drift.
+        pushRunRecorder.bind({
+          db: database,
+          service,
+          cache,
+          signalService,
+          getHealthEntity: () => healthEntity,
+          getEmitHook: () => storedEmitHook,
+          registry: healthCheckRegistry,
+          collectorRegistry,
+          advisoryLock,
+          logger,
+          catalogClient,
+          maintenanceClient,
+        });
+
         const reactToSatelliteRun = (run: HealthRunReaction) =>
           persistRunAndReact({
             db: database,
@@ -832,6 +858,7 @@ export default createBackendPlugin({
           queueManager,
           catalogClient: reconcileCatalogClient,
           logger,
+          registry: healthCheckRegistry,
           advisoryLock,
         });
 

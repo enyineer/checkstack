@@ -18,6 +18,7 @@ import type {
 } from "./aggregated-result";
 import type { BaseStrategyConfig } from "./base-strategy-config";
 import type { CollectorRegistry } from "./collector-registry";
+import type { HealthCheckExecution, PushRunRecorder } from "./push-execution";
 
 /**
  * Raw run data for aggregation (passed to mergeResult function).
@@ -123,6 +124,13 @@ export type HealthCheckStrategyCapabilities = RegistryCapabilities & {
   satellite?: boolean;
   /** Probes outward over the network from the runner (egress policy applies). Absent means `true`. */
   egress?: boolean;
+  /**
+   * How runs come into being (see {@link HealthCheckExecution}). Absent means
+   * `"pull"`; a `"push"` strategy is skipped by the executor, the schedule
+   * reconciler, adaptive timeouts, the slow-check classifier and satellite
+   * assignment.
+   */
+  execution?: HealthCheckExecution;
 };
 
 /**
@@ -177,6 +185,26 @@ export interface HealthCheckStrategy<
 
   /** Optional result schema with versioning and migrations */
   result?: Versioned<TResult>;
+
+  /**
+   * PUSH strategies only (`capabilities.execution === "push"`): expose ONE
+   * received observation (a ping the monitored job sent) as the transport
+   * client the strategy's collectors read from. The platform calls it instead
+   * of `createClient`, so collector execution, templating and rule evaluation
+   * are the SAME code path a pulled run takes. `observation` is whatever the
+   * owning plugin stored for the ping; the strategy narrows it.
+   */
+  createObservationClient?(observation: unknown): ConnectedClient<TClient>;
+
+  /**
+   * PUSH strategies only: the latest observation stored for a slice ("Test
+   * now" reads it instead of probing). `undefined` when no ping arrived yet.
+   */
+  loadLastObservation?(args: {
+    configurationId: string;
+    systemId: string;
+    environmentId: string | null;
+  }): Promise<{ observation: unknown; receivedAt: Date } | undefined>;
 
   /** Aggregated result schema for long-term bucket storage with automatic merging */
   aggregatedResult: VersionedAggregated<TAggregatedFields>;
@@ -306,6 +334,10 @@ export const healthcheckServices = {
   collectorRegistry: createServiceRef<CollectorRegistry>(
     "healthcheck.collectorRegistry",
   ),
+  /** Records runs for `execution: "push"` strategies (see {@link PushRunRecorder}). */
+  pushRunRecorder: createServiceRef<PushRunRecorder>(
+    "healthcheck.pushRunRecorder",
+  ),
 };
 
 /**
@@ -354,6 +386,15 @@ export abstract class HealthCheckStrategyBase<
   declare categoryLabel?: Text;
   declare setupInstructions?: Text;
   declare templates?: ReadonlyArray<StrategyTemplate>;
+  declare createObservationClient?: (
+    observation: unknown,
+  ) => ConnectedClient<TClient>;
+  declare loadLastObservation?: HealthCheckStrategy<
+    TConfig,
+    TClient,
+    TResult,
+    TAggregatedFields
+  >["loadLastObservation"];
   abstract config: Versioned<TConfig>;
   declare result?: Versioned<TResult>;
   abstract aggregatedResult: VersionedAggregated<TAggregatedFields>;

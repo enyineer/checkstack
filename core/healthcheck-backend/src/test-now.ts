@@ -4,12 +4,15 @@ import type {
   RateLimiterService,
   RateLimitVerdict,
 } from "@checkstack/backend-api";
-import type {
-  BaseStrategyConfig,
-  CollectorRegistry,
-  CollectorRunContext,
-  HealthCheckRegistry,
+import {
+  isPushStrategy,
+  type BaseStrategyConfig,
+  type CollectorRegistry,
+  type CollectorRunContext,
+  type HealthCheckRegistry,
 } from "@checkstack/healthcheck-backend-api";
+import { PUSH_SATELLITE_MESSAGE } from "./push-guards";
+import { observationStrategy } from "./push-observation";
 import { extractErrorMessage, type ResultEnvelope } from "@checkstack/common";
 import {
   runToResultEnvelope,
@@ -185,6 +188,31 @@ export async function runTestNow({
     MAX_TEST_TIMEOUT_MS,
   );
 
+  // A PUSH check is not probed: "Test now" grades the LAST ping the job sent,
+  // through the same collectors and rules a recorded run uses.
+  let coreStrategy = strategy;
+  let observedAt: Date | undefined;
+  if (isPushStrategy({ strategy })) {
+    if (draft.satelliteId) throw new TestNowRequestError(PUSH_SATELLITE_MESSAGE);
+    if (!draft.existingConfigurationId || !draft.system) {
+      throw new TestNowRequestError(
+        "Save the check and pick the system it monitors to test it: a push check is graded on the last ping that system's job sent.",
+      );
+    }
+    const last = await strategy.loadLastObservation?.({
+      configurationId: draft.existingConfigurationId,
+      systemId: draft.system.id,
+      environmentId: draft.environment?.id ?? null,
+    });
+    if (!last) {
+      throw new TestNowRequestError(
+        "No ping has arrived for this system yet. Call the check's URL from your job, then test again.",
+      );
+    }
+    coreStrategy = observationStrategy({ strategy, observation: last.observation });
+    observedAt = last.receivedAt;
+  }
+
   const raw = draft.satelliteId
     ? await runOnSatellite({
         draft: { ...draft, satelliteId: draft.satelliteId },
@@ -195,7 +223,7 @@ export async function runTestNow({
       })
     : await runOnCore({
         draft,
-        strategy,
+        strategy: coreStrategy,
         strategyConfig,
         configurationId,
         timeoutMs,
@@ -209,7 +237,7 @@ export async function runTestNow({
   const { result, captures } = liftRunCaptures(masked as Record<string, unknown>);
   return runToResultEnvelope({
     run: result,
-    at: new Date().toISOString(),
+    at: (observedAt ?? new Date()).toISOString(),
     location: draft.satelliteId
       ? { id: draft.satelliteId, label: `Satellite ${draft.satelliteId}` }
       : { label: "Local" },
