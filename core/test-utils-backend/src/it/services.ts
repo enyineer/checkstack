@@ -130,6 +130,67 @@ const LdapService = Endpoint.extend({
   groups: z.object({ admins: LdapGroup, operators: LdapGroup }),
 });
 
+const MailAccount = z.object({
+  /** The login name a client sends. */
+  user: z.string(),
+  password: z.string(),
+  /** The mail address (SMTP recipient / sender). */
+  address: z.string(),
+});
+
+/**
+ * GreenMail: SMTP + POP3 + IMAP plus the implicit-TLS variants (self-signed
+ * certificate), one mailbox. Mail sent over SMTP lands in that mailbox.
+ */
+const GreenmailService = z.object({
+  host: z.string().min(1),
+  smtpPort: Port,
+  pop3Port: Port,
+  imapPort: Port,
+  smtpsPort: Port,
+  imapsPort: Port,
+  pop3sPort: Port,
+  account: MailAccount,
+});
+
+/**
+ * Dovecot: IMAP + POP3 that REQUIRE TLS before login (STARTTLS / STLS on the
+ * plain ports, or the implicit-TLS ports). Test-only CA:
+ * `test-fixtures/it/mailpit/it_test_only_ca.crt`; certificate names
+ * `localhost`, `127.0.0.1`. Any username logs in with the shared password.
+ */
+const DovecotService = z.object({
+  host: z.string().min(1),
+  imapPort: Port,
+  imapsPort: Port,
+  pop3Port: Port,
+  pop3sPort: Port,
+  user: z.string(),
+  password: z.string(),
+  caPath: z.string(),
+});
+
+/** Mosquitto: password listener, anonymous listener and a TLS listener. */
+const MosquittoService = z.object({
+  host: z.string().min(1),
+  /** Password required. */
+  port: Port,
+  anonymousPort: Port,
+  tlsPort: Port,
+  user: z.string(),
+  password: z.string(),
+  caPath: z.string(),
+});
+
+/** The directory of `ldap`, with StartTLS on `port` and LDAPS on `ldapsPort`. */
+const LdapTlsService = Endpoint.extend({
+  ldapsPort: Port,
+  baseDn: z.string(),
+  adminDn: z.string(),
+  adminPassword: z.string(),
+  usersDn: z.string(),
+});
+
 const KeycloakService = Endpoint.extend({
   /** Management port (health endpoints). */
   managementPort: Port,
@@ -207,6 +268,10 @@ export const ItServicesSchema = z.object({
   mailpit: MailpitService,
   gotify: GotifyService,
   ldap: LdapService,
+  greenmail: GreenmailService,
+  dovecot: DovecotService,
+  mosquitto: MosquittoService,
+  ldapTls: LdapTlsService,
   keycloak: KeycloakService,
   jenkins: JenkinsService,
   goalert: GoAlertService,
@@ -229,6 +294,10 @@ export const IT_SERVICE_NAMES: readonly ItServiceName[] = [
   "mailpit",
   "gotify",
   "ldap",
+  "greenmail",
+  "dovecot",
+  "mosquitto",
+  "ldapTls",
   "keycloak",
   "jenkins",
   "goalert",
@@ -267,6 +336,12 @@ export function loadItServices({ env }: { env: Env }): ItServices {
   const snmp = endpoint({ service: "SNMP", port: 25_161 });
   const gotify = endpoint({ service: "GOTIFY", port: 25_080 });
   const ldap = endpoint({ service: "LDAP", port: 25_389 });
+  const ldapTls = endpoint({ service: "LDAP_TLS", port: 25_390 });
+  const greenmail = endpoint({ service: "GREENMAIL", port: 25_035 });
+  const dovecot = endpoint({ service: "DOVECOT", port: 25_143 });
+  const mosquitto = endpoint({ service: "MOSQUITTO", port: 25_883 });
+  const portOf = ({ name, fallback }: { name: string; fallback: number }) =>
+    envNumber({ env, name: `CHECKSTACK_IT_${name}`, fallback });
   const keycloak = endpoint({ service: "KEYCLOAK", port: 25_081 });
   const jenkins = endpoint({ service: "JENKINS", port: 25_082 });
   const goalert = endpoint({ service: "GOALERT", port: 25_083 });
@@ -400,6 +475,47 @@ export function loadItServices({ env }: { env: Env }): ItServices {
           memberDns: [aliceDn, bobDn],
         },
       },
+    },
+    greenmail: {
+      host: greenmail.host,
+      smtpPort: greenmail.port,
+      pop3Port: portOf({ name: "GREENMAIL_POP3_PORT", fallback: 25_036 }),
+      imapPort: portOf({ name: "GREENMAIL_IMAP_PORT", fallback: 25_037 }),
+      smtpsPort: portOf({ name: "GREENMAIL_SMTPS_PORT", fallback: 25_038 }),
+      imapsPort: portOf({ name: "GREENMAIL_IMAPS_PORT", fallback: 25_039 }),
+      pop3sPort: portOf({ name: "GREENMAIL_POP3S_PORT", fallback: 25_040 }),
+      account: {
+        user: "ituser",
+        password: "it-mail-pass",
+        address: "ituser@it.test",
+      },
+    },
+    dovecot: {
+      host: dovecot.host,
+      imapPort: dovecot.port,
+      imapsPort: portOf({ name: "DOVECOT_IMAPS_PORT", fallback: 25_993 }),
+      pop3Port: portOf({ name: "DOVECOT_POP3_PORT", fallback: 25_110 }),
+      pop3sPort: portOf({ name: "DOVECOT_POP3S_PORT", fallback: 25_995 }),
+      user: "ituser",
+      password: "it-dovecot-pass",
+      caPath: path.join(REPO_ROOT, "test-fixtures/it/mailpit/it_test_only_ca.crt"),
+    },
+    mosquitto: {
+      host: mosquitto.host,
+      port: mosquitto.port,
+      anonymousPort: portOf({ name: "MOSQUITTO_ANONYMOUS_PORT", fallback: 25_884 }),
+      tlsPort: portOf({ name: "MOSQUITTO_TLS_PORT", fallback: 25_885 }),
+      user: "ituser",
+      password: "it-mqtt-pass",
+      caPath: path.join(REPO_ROOT, "test-fixtures/it/mailpit/it_test_only_ca.crt"),
+    },
+    ldapTls: {
+      ...ldapTls,
+      ldapsPort: portOf({ name: "LDAP_TLS_LDAPS_PORT", fallback: 25_636 }),
+      baseDn,
+      adminDn: `cn=admin,${baseDn}`,
+      adminPassword: "it-ldap-admin-pass",
+      usersDn,
     },
     keycloak: {
       ...keycloak,

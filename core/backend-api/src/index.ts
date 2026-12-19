@@ -100,6 +100,9 @@ export {
   type ResolvedTarget,
 } from "./ssrf-guard";
 export * from "./guarded-fetch";
+// The proxy (from HTTP(S)_PROXY / NO_PROXY) that applies to a URL, for
+// protocol checks that open their own connection (WebSocket).
+export { resolveEgressProxy } from "./external-fetch";
 export {
   forwardableAuthHeadersFrom,
   createUserScopedRpcClient,

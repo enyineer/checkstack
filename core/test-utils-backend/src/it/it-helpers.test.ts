@@ -27,6 +27,17 @@ describe("loadItServices", () => {
     expect(services.ssh.keyPath.endsWith("test-fixtures/it/ssh/it_test_only_ed25519")).toBe(true);
   });
 
+  it("defaults for the mail, MQTT and TLS-LDAP services match docker-compose-it.yml", () => {
+    const services = loadItServices({ env: {} });
+    expect(services.greenmail.smtpPort).toBe(25_035);
+    expect(services.greenmail.imapsPort).toBe(25_039);
+    expect(services.dovecot.imapPort).toBe(25_143);
+    expect(services.dovecot.pop3sPort).toBe(25_995);
+    expect(services.mosquitto.tlsPort).toBe(25_885);
+    expect(services.ldapTls.port).toBe(25_390);
+    expect(services.ldapTls.ldapsPort).toBe(25_636);
+  });
+
   it("overrides host and port per service", () => {
     const services = loadItServices({
       env: { CHECKSTACK_IT_MYSQL_HOST: "db.local", CHECKSTACK_IT_MYSQL_PORT: "3307" },

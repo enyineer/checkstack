@@ -1405,6 +1405,11 @@ function resolveAndValidateHost({ host, denyCidrs, lookupFn, }: { host: string; 
 function resolveCallerReadScope({ context, rule, }: { context: Pick<RpcContext, "auth" | "user">; rule: Pick<AccessRule, "qualifiedId" | "pluginId" | "resource" | "level">; }): Promise<ReadScope>
 ```
 
+### resolveEgressProxy
+```ts
+function resolveEgressProxy({ url, proxyUrl, noProxy, env, }: { url: URL; proxyUrl: string | undefined; noProxy: string | undefined; env?: ProxyEnv; }): { proxy: string | undefined; source: "settings" | "environment" | "none"; }
+```
+
 ### resolveJobNames
 ```ts
 function resolveJobNames({ pluginId, id, names, }: { pluginId: string; id: string; names?: JobNames; }): ResolvedJobNames

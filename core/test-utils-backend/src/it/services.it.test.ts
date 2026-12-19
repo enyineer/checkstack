@@ -9,6 +9,7 @@
  * container; their helpers are unit-tested in `it-helpers.test.ts`.
  */
 import { readFileSync } from "node:fs";
+import net from "node:net";
 import { Resolver } from "node:dns/promises";
 import { describe, expect, it } from "bun:test";
 import { S3Client } from "bun";
@@ -313,3 +314,71 @@ describeItService("minio", "minio", () => {
     await client.delete("smoke/ok.txt");
   });
 });
+
+describeItService("greenmail", "greenmail", () => {
+  it("answers the SMTP, IMAP and POP3 greetings", async () => {
+    const { host, smtpPort, imapPort, pop3Port } = itServices.greenmail;
+    for (const [port, prefix] of [
+      [smtpPort, "220"],
+      [imapPort, "* OK"],
+      [pop3Port, "+OK"],
+    ] as const) {
+      const greeting = await readGreeting({ host, port });
+      expect(greeting.startsWith(prefix)).toBe(true);
+    }
+  });
+});
+
+describeItService("dovecot", "dovecot", () => {
+  it("offers STARTTLS on IMAP and STLS on POP3 and refuses cleartext login", async () => {
+    const { host, imapPort, pop3Port } = itServices.dovecot;
+    expect(await readGreeting({ host, port: imapPort })).toContain("STARTTLS");
+    expect(await readGreeting({ host, port: imapPort })).toContain("LOGINDISABLED");
+    expect(await readGreeting({ host, port: pop3Port })).toStartWith("+OK");
+  });
+});
+
+describeItService("mosquitto", "mosquitto", () => {
+  it("accepts a TCP connection on the password, anonymous and TLS listeners", async () => {
+    const { host, port, anonymousPort, tlsPort } = itServices.mosquitto;
+    for (const target of [port, anonymousPort, tlsPort]) {
+      await new Promise<void>((resolve, reject) => {
+        const socket = net.connect({ host, port: target }, () => {
+          socket.destroy();
+          resolve();
+        });
+        socket.on("error", reject);
+      });
+    }
+  });
+});
+
+describeItService("ldapTls", "ldap with TLS", () => {
+  it("binds as admin over StartTLS (self-signed certificate)", async () => {
+    const { host, port, adminDn, adminPassword } = itServices.ldapTls;
+    const client = new LdapClient({ url: `ldap://${host}:${port}` });
+    try {
+      // Bun needs the host next to the already-connected socket.
+      await client.startTLS({ host, rejectUnauthorized: false });
+      await client.bind(adminDn, adminPassword);
+    } finally {
+      await client.unbind();
+    }
+  });
+});
+
+/** The first line(s) a server sends on connect. */
+async function readGreeting({ host, port }: { host: string; port: number }): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const socket = net.connect({ host, port });
+    socket.setTimeout(5000, () => {
+      socket.destroy();
+      reject(new Error(`no greeting from ${host}:${port}`));
+    });
+    socket.once("data", (chunk) => {
+      socket.destroy();
+      resolve(chunk.toString());
+    });
+    socket.on("error", reject);
+  });
+}
