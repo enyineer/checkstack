@@ -57,6 +57,12 @@ export function evaluateSlowCheckAdmission(props: {
   systemId: string;
   environmentId: string | null;
   executionTimeoutMs: number;
+  /**
+   * The strategy declares `capabilities.heavy` (a browser): EVERY run is
+   * admitted through the lane (single-flight per slice, capped per pod) at the
+   * full timeout, not only a suspect one.
+   */
+  heavy?: boolean;
 }): SlowCheckDecision {
   const {
     runtime,
@@ -65,6 +71,7 @@ export function evaluateSlowCheckAdmission(props: {
     systemId,
     environmentId,
     executionTimeoutMs,
+    heavy = false,
   } = props;
 
   const { perEnv } = classifySlowCheck({
@@ -77,7 +84,17 @@ export function evaluateSlowCheckAdmission(props: {
   const classification = perEnv.get(environmentId ?? ENV_LESS_KEY);
 
   if (!classification?.suspect) {
-    return { kind: "run", effectiveTimeoutMs: executionTimeoutMs };
+    if (!heavy) return { kind: "run", effectiveTimeoutMs: executionTimeoutMs };
+    const heavyKey = slowCheckLaneKey({ configId, systemId, environmentId });
+    const heavyAdmission = runtime.lane.tryAdmit(heavyKey);
+    if (!heavyAdmission.admitted) {
+      return { kind: "defer", reason: heavyAdmission.reason };
+    }
+    return {
+      kind: "run",
+      laneKey: heavyKey,
+      effectiveTimeoutMs: executionTimeoutMs,
+    };
   }
 
   const laneKey = slowCheckLaneKey({ configId, systemId, environmentId });

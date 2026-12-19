@@ -61,6 +61,14 @@ export interface BaseHealthResultMeta {
    */
   "x-ephemeral"?: boolean;
   /**
+   * An ephemeral STRING field holding a JSON array of images (`[{ label,
+   * mimeType, base64, width, height }]`). The core captures each as an image
+   * section of the run's capture (size-capped, kept like any capture: failing
+   * runs and the last healthy run), then strips the field. Used by the browser
+   * check for per-step screenshots.
+   */
+  "x-capture-images"?: boolean;
+  /**
    * Sensitivity multiplier for this field (default: 1.0).
    * Higher values = fewer alerts (wider threshold).
    * Lower values = more alerts (tighter threshold).

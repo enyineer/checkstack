@@ -50,6 +50,19 @@ export const CaptureSectionSchema = z.discriminatedUnion("kind", [
     entries: z.array(z.tuple([z.string(), z.string()])),
     masked: z.array(z.string()),
   }),
+  z.object({
+    kind: z.literal("image"),
+    field: z.string(),
+    /** What the picture shows (e.g. the step it was taken after). */
+    label: z.string().max(200),
+    mimeType: z.enum(["image/jpeg", "image/png"]),
+    /** The encoded image, base64. */
+    base64: z.string(),
+    /** Size of the encoded image in bytes. */
+    byteLength: z.number().int().nonnegative(),
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+  }),
 ]);
 export type CaptureSection = z.infer<typeof CaptureSectionSchema>;
 
@@ -229,6 +242,18 @@ export function runToResultEnvelope({
           byteLength: section.byteLength,
           ...(section.truncatedAt === undefined ? {} : { truncatedAt: section.truncatedAt }),
           ...(section.contentType ? { contentType: section.contentType } : {}),
+        });
+      } else if (section.kind === "image") {
+        // The result viewer shows binary bodies as a download-sized placeholder;
+        // the bytes ride in `text` as base64 with the image content type.
+        sections.push({
+          kind: "body",
+          id: `${id}:${section.label}`,
+          label: clipLabel(`${fieldLabel} · ${section.label}`),
+          text: section.base64,
+          byteLength: section.byteLength,
+          contentType: section.mimeType,
+          binary: true,
         });
       } else {
         sections.push({

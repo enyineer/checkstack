@@ -6032,6 +6032,58 @@
                           "masked"
                         ],
                         "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "base64": {
+                            "type": "string"
+                          },
+                          "byteLength": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "field": {
+                            "type": "string"
+                          },
+                          "height": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          "kind": {
+                            "const": "image",
+                            "type": "string"
+                          },
+                          "label": {
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "mimeType": {
+                            "enum": [
+                              "image/jpeg",
+                              "image/png"
+                            ],
+                            "type": "string"
+                          },
+                          "width": {
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "field",
+                          "label",
+                          "mimeType",
+                          "base64",
+                          "byteLength",
+                          "width",
+                          "height"
+                        ],
+                        "type": "object"
                       }
                     ]
                   },
@@ -6518,6 +6570,10 @@
                 "type": "object"
               },
               "type": "array"
+            },
+            "unavailableReason": {
+              "maxLength": 2000,
+              "type": "string"
             }
           },
           "required": [

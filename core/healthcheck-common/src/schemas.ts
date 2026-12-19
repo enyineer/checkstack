@@ -93,6 +93,11 @@ export const HealthCheckStrategyDtoSchema = z.object({
    * for strategies that need host-side setup (e.g. a container runtime proxy).
    */
   setupInstructions: z.string().optional(),
+  /**
+   * Set when the node that served this list cannot run the strategy (a browser
+   * check on a node without a browser): why, in words. Absent when it can.
+   */
+  unavailableReason: z.string().max(2000).optional(),
   configSchema: z.record(z.string(), z.unknown()),
   /** JSON Schema for per-run result metadata (with chart annotations) */
   resultSchema: z.record(z.string(), z.unknown()).optional(),

@@ -1152,6 +1152,7 @@ async function executeHealthCheckJob(props: {
           systemId,
           environmentId: sliceEnvironmentId,
           executionTimeoutMs: executionTimeout,
+          heavy: strategy.capabilities?.heavy === true,
         });
         if (decision.kind === "defer") {
           healthcheckDeferredCounter().add(1, { reason: decision.reason });

@@ -8,6 +8,52 @@ import { z } from "zod";
 /** Stored body cap: the runs viewer shows at most this much of a body. */
 export const CAPTURE_BODY_LIMIT_BYTES = 64 * 1024;
 
+/** Most images one field may capture, and the most encoded bytes they may total. */
+export const CAPTURE_IMAGES_MAX_COUNT = 40;
+export const CAPTURE_IMAGES_MAX_BYTES = 2 * 1024 * 1024;
+
+const CapturedImageSchema = z.object({
+  label: z.string().max(200),
+  mimeType: z.enum(["image/jpeg", "image/png"]),
+  base64: z.string(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+});
+
+/**
+ * The image sections of a field that carries `x-capture-images`: its value is a
+ * JSON array of images. Malformed entries are dropped, and the count and the
+ * total encoded size are capped so one run can never store an unbounded blob.
+ */
+export function captureImages({
+  field,
+  value,
+}: {
+  field: string;
+  value: string;
+}): CaptureSection[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  const sections: CaptureSection[] = [];
+  let total = 0;
+  for (const candidate of parsed) {
+    if (sections.length >= CAPTURE_IMAGES_MAX_COUNT) break;
+    const image = CapturedImageSchema.safeParse(candidate);
+    if (!image.success) continue;
+    // Base64 encodes 3 bytes in 4 characters.
+    const byteLength = Math.floor((image.data.base64.length * 3) / 4);
+    if (total + byteLength > CAPTURE_IMAGES_MAX_BYTES) continue;
+    total += byteLength;
+    sections.push({ kind: "image", field, byteLength, ...image.data });
+  }
+  return sections;
+}
+
 /**
  * Header-name fragments whose values are never stored. Matched ANYWHERE in the
  * lower-cased name with `-`, `_`, `.` and spaces removed, so every vendor
@@ -110,7 +156,9 @@ export function buildCollectorCapture({
     const meta = getHealthResultMeta(fieldSchema);
     if (!meta?.["x-ephemeral"] && !meta?.["x-jsonpath"]) continue;
     const value = result[field];
-    if (typeof value === "string") {
+    if (meta["x-capture-images"] && typeof value === "string") {
+      sections.push(...captureImages({ field, value }));
+    } else if (typeof value === "string") {
       const capped = capUtf8({ text: value, limit: CAPTURE_BODY_LIMIT_BYTES });
       sections.push({
         kind: "body",

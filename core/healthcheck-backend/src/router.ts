@@ -1,4 +1,5 @@
 import type { HeartbeatReader } from "./heartbeat";
+import { readStrategyReadiness } from "./strategy-readiness";
 import { ORPCError } from "@orpc/server";
 import {
   toJsonSchema,
@@ -336,7 +337,18 @@ export const createHealthCheckRouter = (opts: {
 
   return os.router({
     getStrategies: os.getStrategies.handler(async () => {
+      const readiness = new Map(
+        await Promise.all(
+          opts.registry
+            .getStrategiesWithMeta()
+            .map(
+              async (r) =>
+                [r.qualifiedId, await readStrategyReadiness({ strategy: r.strategy })] as const,
+            ),
+        ),
+      );
       return opts.registry.getStrategiesWithMeta().map((r) => {
+        const state = readiness.get(r.qualifiedId);
         const category = describeStrategyCategory({
           category: r.strategy.category,
           categoryLabel: r.strategy.categoryLabel,
@@ -367,6 +379,7 @@ export const createHealthCheckRouter = (opts: {
           })),
         })),
         setupInstructions: resolveOptionalText(r.strategy.setupInstructions),
+        ...(state && !state.ready ? { unavailableReason: state.reason.slice(0, 2000) } : {}),
         configSchema: toJsonSchema(r.strategy.config.schema),
         resultSchema: r.strategy.result
           ? toJsonSchemaWithChartMeta(r.strategy.result.schema)

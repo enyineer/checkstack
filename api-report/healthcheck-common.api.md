@@ -127,7 +127,7 @@ type CaptureSection = z.infer<typeof CaptureSectionSchema>;
 
 ### CaptureSectionSchema
 ```ts
-const CaptureSectionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"body">; field: z.ZodString; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; contentType: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"headers">; field: z.ZodString; entries: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>; masked: z.ZodArray<z.ZodString>; }, z.core.$strip>], "kind">
+const CaptureSectionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"body">; field: z.ZodString; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; contentType: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"headers">; field: z.ZodString; entries: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>; masked: z.ZodArray<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"image">; field: z.ZodString; label: z.ZodString; mimeType: z.ZodEnum<{ "image/jpeg": "image/jpeg"; "image/png": "image/png"; }>; base64: z.ZodString; byteLength: z.ZodNumber; width: z.ZodNumber; height: z.ZodNumber; }, z.core.$strip>], "kind">
 ```
 
 ### CheckBuckets
@@ -162,7 +162,7 @@ type CollectorCapture = z.infer<typeof CollectorCaptureSchema>;
 
 ### CollectorCaptureSchema
 ```ts
-const CollectorCaptureSchema: z.ZodObject<{ sections: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"body">; field: z.ZodString; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; contentType: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"headers">; field: z.ZodString; entries: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>; masked: z.ZodArray<z.ZodString>; }, z.core.$strip>], "kind">>; }, z.core.$strip>
+const CollectorCaptureSchema: z.ZodObject<{ sections: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"body">; field: z.ZodString; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; contentType: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"headers">; field: z.ZodString; entries: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>; masked: z.ZodArray<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"image">; field: z.ZodString; label: z.ZodString; mimeType: z.ZodEnum<{ "image/jpeg": "image/jpeg"; "image/png": "image/png"; }>; base64: z.ZodString; byteLength: z.ZodNumber; width: z.ZodNumber; height: z.ZodNumber; }, z.core.$strip>], "kind">>; }, z.core.$strip>
 ```
 
 ### CollectorConfigEntry
@@ -352,7 +352,7 @@ const HEALTH_STATUS_COLUMNS: TableColumn[]
 
 ### HealthCheckApi
 ```ts
-const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; descripti ...[len=98874 sha1=315f2a0102ec]
+const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; descripti ...[len=99190 sha1=67e9f3bcdbb2]
 ```
 
 ### HealthCheckConfigDetailsSlot
@@ -477,7 +477,7 @@ type HealthCheckStrategyDto = z.infer<typeof HealthCheckStrategyDtoSchema>;
 
 ### HealthCheckStrategyDtoSchema
 ```ts
-const HealthCheckStrategyDtoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; category: z.ZodString; categoryLabel: z.ZodString; categoryOrder: z.ZodNumber; templates: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString;  ...[len=1610 sha1=9724f17d09d9]
+const HealthCheckStrategyDtoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; category: z.ZodString; categoryLabel: z.ZodString; categoryOrder: z.ZodNumber; templates: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString;  ...[len=1657 sha1=c44f54e51cbf]
 ```
 
 ### HealthMetric
@@ -702,7 +702,7 @@ type RunCaptures = z.infer<typeof RunCapturesSchema>;
 
 ### RunCapturesSchema
 ```ts
-const RunCapturesSchema: z.ZodRecord<z.ZodString, z.ZodObject<{ sections: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"body">; field: z.ZodString; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; contentType: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"headers">; field: z.ZodString; entries: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>; masked: z.ZodArray<z.ZodString>; }, z.core.$strip>], "kind">>; }, z.core.$strip>>
+const RunCapturesSchema: z.ZodRecord<z.ZodString, z.ZodObject<{ sections: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"body">; field: z.ZodString; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; contentType: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"headers">; field: z.ZodString; entries: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>; masked: z.ZodArray<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"image">; field: z.ZodString; label: z.ZodString; mimeType: z.ZodEnum<{ "image/jpeg": "image/jpeg"; "image/png": "image/png"; }>; base64: z.ZodString; byteLength: z.ZodNumber; width: z.ZodNumber; height: z.ZodNumber; }, z.core.$strip>], "kind">>; }, z.core.$strip>>
 ```
 
 ### RunDetailExtrasSlot
@@ -1118,7 +1118,7 @@ const healthCheckAccess: { status: AccessRule; configuration: ResourceRules<{ re
 
 ### healthCheckContract
 ```ts
-const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; description: string;  ...[len=98861 sha1=7ca9438f6a37]
+const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; description: string;  ...[len=99177 sha1=822b3642648a]
 ```
 
 ### healthCheckEditorSectionAnchor

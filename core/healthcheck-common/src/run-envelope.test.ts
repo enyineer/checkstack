@@ -129,3 +129,41 @@ describe("runToResultEnvelope", () => {
     expect(envelope.decidedBy).toEqual(["e1#0"]);
   });
 });
+
+describe("runToResultEnvelope with image captures", () => {
+  it("carries a screenshot as a binary body section a viewer can offer", () => {
+    const envelope = runToResultEnvelope({
+      run: {
+        status: "unhealthy",
+        metadata: { connected: true, collectors: { e1: { _collectorId: "healthcheck-browser.flow", passed: false } } },
+      },
+      captures: {
+        e1: {
+          sections: [
+            {
+              kind: "image",
+              field: "screenshots",
+              label: "3. Click Sign in",
+              mimeType: "image/jpeg",
+              base64: "QUJD",
+              byteLength: 3,
+              width: 10,
+              height: 10,
+            },
+          ],
+        },
+      },
+    });
+    expect(ResultEnvelopeSchema.safeParse(envelope).success).toBe(true);
+    expect(envelope.sections).toContainEqual(
+      expect.objectContaining({
+        kind: "body",
+        binary: true,
+        contentType: "image/jpeg",
+        text: "QUJD",
+        byteLength: 3,
+        label: expect.stringContaining("3. Click Sign in"),
+      }),
+    );
+  });
+});

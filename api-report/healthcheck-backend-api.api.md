@@ -162,7 +162,7 @@ interface HealthCheckRunForAggregation<TResultMetadata = Record<string, unknown>
 
 ### HealthCheckStrategy
 ```ts
-interface HealthCheckStrategy<TConfig extends BaseStrategyConfig = BaseStrategyConfig, TClient extends TransportClient<never, unknown> = TransportClient<never, unknown>, TResult = unknown, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> { category?: string; categoryLabel?: Text; setupInstructions?: Text; templates?: ReadonlyArray<StrategyTemplate>; result?: Versioned<TResult>; aggregatedResult: VersionedAggregated<TAggregatedFields>; createClient(params: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; mergeResult(params: HealthCheckMergeResultParams<Record<string, unknown>, TResult>): Record<string, unknown>; }
+interface HealthCheckStrategy<TConfig extends BaseStrategyConfig = BaseStrategyConfig, TClient extends TransportClient<never, unknown> = TransportClient<never, unknown>, TResult = unknown, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> { category?: string; categoryLabel?: Text; setupInstructions?: Text; templates?: ReadonlyArray<StrategyTemplate>; readiness?(): StrategyReadiness | Promise<StrategyReadiness>; result?: Versioned<TResult>; aggregatedResult: VersionedAggregated<TAggregatedFields>; createClient(params: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; mergeResult(params: HealthCheckMergeResultParams<Record<string, unknown>, TResult>): Record<string, unknown>; }
 ```
 
 ### HealthCheckStrategyBase
@@ -172,7 +172,7 @@ class HealthCheckStrategyBase<TConfig, TClient, TResult, TAggregatedFields> { ag
 
 ### HealthCheckStrategyCapabilities
 ```ts
-type HealthCheckStrategyCapabilities = RegistryCapabilities & { satellite?: boolean; egress?: boolean; };
+type HealthCheckStrategyCapabilities = RegistryCapabilities & { satellite?: boolean; egress?: boolean; heavy?: boolean; };
 ```
 
 ### HealthCheckStrategyExtensionPoint
@@ -218,6 +218,11 @@ interface RegisteredCollector { qualifiedId: string; collector: CollectorStrateg
 ### RegisteredStrategy
 ```ts
 interface RegisteredStrategy { strategy: HealthCheckStrategy; ownerPluginId: string; qualifiedId: string; }
+```
+
+### StrategyReadiness
+```ts
+type StrategyReadiness = { ready: true; } | { ready: false; reason: string; };
 ```
 
 ### StrategyTemplate

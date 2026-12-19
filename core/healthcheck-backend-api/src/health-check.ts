@@ -123,7 +123,24 @@ export type HealthCheckStrategyCapabilities = RegistryCapabilities & {
   satellite?: boolean;
   /** Probes outward over the network from the runner (egress policy applies). Absent means `true`. */
   egress?: boolean;
+  /**
+   * Every run is expensive (a browser: hundreds of MB, several cores). The
+   * executor admits each run of such a strategy through the single-flight lane,
+   * so one slice never stacks runs and a pod runs at most the lane's capacity at
+   * once. Absent means `false`.
+   */
+  heavy?: boolean;
 };
+
+/**
+ * Whether the node running the strategy can run it right now. A strategy that
+ * needs something the node may lack (a browser binary, kernel namespaces)
+ * answers here, so the platform says "unavailable, and why" instead of failing
+ * runs one by one without a word.
+ */
+export type StrategyReadiness =
+  | { ready: true }
+  | { ready: false; reason: string };
 
 /**
  * Health check strategy definition with typed config and transport client.
@@ -174,6 +191,13 @@ export interface HealthCheckStrategy<
    * `getStrategies`, never hard-coded in a frontend.
    */
   templates?: ReadonlyArray<StrategyTemplate>;
+
+  /**
+   * Optional: can THIS node run the strategy? Absent means always ready. Cheap
+   * and side-effect free (it is read for every strategy listing). A run on a
+   * node that is not ready must still fail with the same reason.
+   */
+  readiness?(): StrategyReadiness | Promise<StrategyReadiness>;
 
   /** Optional result schema with versioning and migrations */
   result?: Versioned<TResult>;
