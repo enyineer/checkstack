@@ -38,27 +38,27 @@ export const LOCATOR_STRATEGY_PRIORITY: Record<LocatorStrategy, number> = {
 
 const locatorShape = {
   /** ARIA role (`button`, `link`, `textbox`, ...). Pair with `name`. */
-  role: z.string().min(1).max(64).optional(),
+  role: z.string().min(1).max(64).optional().describe("ARIA role of the element, such as button, link or textbox. Pair it with name."),
   /** Accessible name for `role`. */
-  name: z.string().max(500).optional(),
+  name: z.string().max(500).optional().describe("Accessible name of the element, used with role."),
   /** Match `name` / `label` / `text` / `placeholder` exactly (default: substring, case-insensitive). */
-  exact: z.boolean().optional(),
+  exact: z.boolean().optional().describe("Match the name, label, text or placeholder exactly instead of as a case-insensitive substring."),
   /** Form control label text. */
-  label: z.string().min(1).max(500).optional(),
+  label: z.string().min(1).max(500).optional().describe("Label text of a form control."),
   /** Visible text. */
-  text: z.string().min(1).max(500).optional(),
+  text: z.string().min(1).max(500).optional().describe("Visible text of the element."),
   /** `data-testid` value. */
-  testId: z.string().min(1).max(200).optional(),
+  testId: z.string().min(1).max(200).optional().describe("Value of the data-testid attribute."),
   /** Input placeholder text. */
-  placeholder: z.string().min(1).max(500).optional(),
+  placeholder: z.string().min(1).max(500).optional().describe("Placeholder text of an input."),
   /** CSS selector (advanced). */
-  css: z.string().min(1).max(1000).optional(),
+  css: z.string().min(1).max(1000).optional().describe("CSS selector (advanced; prefer role, label or test id)."),
   /** XPath expression (advanced). */
-  xpath: z.string().min(1).max(1000).optional(),
+  xpath: z.string().min(1).max(1000).optional().describe("XPath expression (advanced; prefer role, label or test id)."),
   /** Pick the nth match (0-based); `-1` is the last match. */
-  nth: z.number().int().min(-1).max(1000).optional(),
+  nth: z.number().int().min(-1).max(1000).optional().describe("Pick the nth match, counted from 0. -1 is the last match."),
   /** Narrow to elements containing this text. */
-  hasText: z.string().min(1).max(500).optional(),
+  hasText: z.string().min(1).max(500).optional().describe("Narrow the match to elements that contain this text."),
 };
 
 type StrategyFields = {
@@ -96,7 +96,11 @@ export const targetSchema = z
   .object({
     ...locatorShape,
     /** Further locators tried in order when the primary does not match. */
-    fallbacks: z.array(locatorSchema).max(8).optional(),
+    fallbacks: z
+      .array(locatorSchema)
+      .max(8)
+      .optional()
+      .describe("Further locators tried in order when the primary one matches nothing."),
   })
   .strict()
   .refine((l) => hasStrategy(l), { message: HAS_STRATEGY_MESSAGE });

@@ -28,7 +28,7 @@ describe("looksLikeToken", () => {
     "correct horse battery staple",
     "short",
     "ultrabook",
-    "${{ secrets.API_KEY_123456789012 }}",
+    "${{ env.API_KEY_123456789012 }}",
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "ThisIsAPlainLongWordWithoutDigits",
   ];
@@ -59,6 +59,6 @@ describe("detectSensitiveFill", () => {
     expect(detectSensitiveFill({ value: "hello", hints: ["Search"] })).toBeUndefined();
   });
   it("never flags a value that already references a secret", () => {
-    expect(detectSensitiveFill({ value: "${{ secrets.PW }}", hints: ["Password"] })).toBeUndefined();
+    expect(detectSensitiveFill({ value: "${{ env.PW }}", hints: ["Password"] })).toBeUndefined();
   });
 });

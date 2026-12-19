@@ -18,7 +18,7 @@ function capitalize({ text }: { text: string }): string {
 /**
  * Plain-language sentence for a step, e.g. "Click button 'Sign in'" or
  * "Check that the page URL matches /dashboard/". Secret references are shown
- * as typed (`${{ secrets.X }}`), never resolved.
+ * as typed (`${{ env.X }}`), never resolved.
  */
 export function describeStep({ step }: { step: BrowserStep }): string {
   switch (step.type) {

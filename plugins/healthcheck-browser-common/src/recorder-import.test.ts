@@ -86,7 +86,7 @@ describe("import: login recording", () => {
     expect(JSON.stringify(result)).not.toContain("hunter2");
     // Saving is blocked until a secret is bound.
     expect(browserStepSchema.safeParse(password).success).toBe(false);
-    const bound = { ...password, value: "${{ secrets.APP_PASSWORD }}" };
+    const bound = { ...password, value: "${{ env.APP_PASSWORD }}" };
     expect(browserStepSchema.safeParse(bound).success).toBe(true);
   });
 
@@ -94,7 +94,7 @@ describe("import: login recording", () => {
     const result = await importFixture({ name: "recorder-login.json" });
     const bound = result.steps.map((step) =>
       step.type === "fill" && step.sensitive
-        ? { ...step, value: "${{ secrets.APP_PASSWORD }}" }
+        ? { ...step, value: "${{ env.APP_PASSWORD }}" }
         : step,
     );
     expect(browserStepsConfigSchema.safeParse({ steps: bound }).success).toBe(true);
@@ -473,10 +473,10 @@ describe("export and round trip", () => {
   it("exports secret references as typed, never as resolved values", () => {
     const { recording } = exportChromeRecording({
       steps: [
-        { id: "p", type: "fill", target: { label: "Password" }, value: "${{ secrets.PW }}", sensitive: true },
+        { id: "p", type: "fill", target: { label: "Password" }, value: "${{ env.PW }}", sensitive: true },
       ],
     });
-    expect(recording.steps[0].value).toBe("${{ secrets.PW }}");
+    expect(recording.steps[0].value).toBe("${{ env.PW }}");
   });
 
   it("exports check/text assertions as element waits and imports them back", () => {

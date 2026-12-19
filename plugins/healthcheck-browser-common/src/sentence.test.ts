@@ -10,7 +10,7 @@ const cases: [BrowserStep, string][] = [
   [{ id: "a", type: "dblclick", target: { text: "Row" } }, "Double-click text 'Row'"],
   [{ id: "a", type: "fill", target: { label: "Email" }, value: "a@b.c" }, "Type 'a@b.c' into field labeled 'Email'"],
   [
-    { id: "a", type: "fill", target: { label: "Password" }, value: "${{ secrets.P }}", sensitive: true },
+    { id: "a", type: "fill", target: { label: "Password" }, value: "${{ env.P }}", sensitive: true },
     "Type a secret value into field labeled 'Password'",
   ],
   [{ id: "a", type: "select", target: { label: "Country" }, value: "DE" }, "Select 'DE' in field labeled 'Country'"],
@@ -48,7 +48,7 @@ describe("describeStep", () => {
 
   it("never reveals a sensitive value", () => {
     const sentence = describeStep({
-      step: { id: "a", type: "fill", target: { label: "p" }, value: "${{ secrets.TOPSECRET }}", sensitive: true },
+      step: { id: "a", type: "fill", target: { label: "p" }, value: "${{ env.TOPSECRET }}", sensitive: true },
     });
     expect(sentence).not.toContain("TOPSECRET");
   });

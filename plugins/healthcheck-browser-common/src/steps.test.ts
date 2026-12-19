@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import {
-  BROWSER_STEPS_EDITOR_KIND,
+  BROWSER_STEPS_KIND_ID,
   BROWSER_STEP_TYPES,
   browserStepSchema,
   browserStepsConfigSchema,
@@ -26,7 +26,7 @@ const validSteps: BrowserStep[] = [
     id: "password",
     type: "fill",
     target: { label: "Password" },
-    value: "${{ secrets.APP_PASSWORD }}",
+    value: "${{ env.APP_PASSWORD }}",
     sensitive: true,
   },
   { id: "pick", type: "select", target: { label: "Country" }, value: "DE", by: "value" },
@@ -112,8 +112,8 @@ describe("browserStepSchema", () => {
     }
   });
 
-  it("accepts a secret reference with spaces or hyphenated names", () => {
-    for (const value of ["${{secrets.A}}", "${{ secrets.my-pass }}", "pre-${{ secrets.X }}"]) {
+  it("accepts an env reference with or without spaces", () => {
+    for (const value of ["${{env.A}}", "${{ env.my_pass }}", "pre-${{ env.X }}"]) {
       expect(
         browserStepSchema.safeParse({
           id: "pw",
@@ -295,10 +295,11 @@ describe("browserStepsJsonSchema", () => {
   const schema = browserStepsJsonSchema();
   const text = JSON.stringify(schema);
 
-  it("declares the browserSteps editor kind on the steps field", () => {
+  it("declares the browserSteps field kind on the steps field", () => {
     const properties = schema.properties as Record<string, Record<string, unknown>>;
-    expect(properties.steps["x-editor-kind"]).toBe(BROWSER_STEPS_EDITOR_KIND);
-    expect(BROWSER_STEPS_EDITOR_KIND).toBe("browserSteps");
+    expect(properties.steps["x-field-kind"]).toBe(BROWSER_STEPS_KIND_ID);
+    expect(properties.steps["x-editor-kind"]).toBeUndefined();
+    expect(BROWSER_STEPS_KIND_ID).toBe("browserSteps");
   });
 
   it("is fully inlined and non-recursive", () => {
