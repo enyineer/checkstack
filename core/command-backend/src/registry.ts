@@ -1,301 +1,215 @@
-import type { SearchResult } from "@checkstack/command-common";
-import type { FilterAccessibleIds } from "./search-access";
+import { createOwnedRegistry } from "@checkstack/backend-api";
+import type {
+  CommandDefinition,
+  ProviderSearchResult,
+  RegisterSearchProviderOptions,
+  SearchContext,
+  SearchProviderDefinition,
+} from "@checkstack/command-backend-api";
 import {
-  qualifyAccessRuleId,
+  COMMAND_CATEGORY,
+  type SearchResult,
+} from "@checkstack/command-common";
+import {
+  assertQualifiedBy,
+  qualifyId,
+  resolveOptionalText,
+  resolveText,
   type PluginMetadata,
-  type AccessRule,
-  type LucideIconName,
 } from "@checkstack/common";
+import {
+  registerSettings,
+  unregisterSettingsByPluginId,
+} from "./settings-registry";
 
-// =============================================================================
-// TYPES
-// =============================================================================
-
-/**
- * Context provided to search providers during search operations.
- */
-export interface SearchContext {
-  /** The user's access rule IDs for filtering results */
-  userAccessRules: string[];
-  /**
-   * Narrow entity ids to the ones the CALLER may access (global rule + team
-   * grants + team-private visibility; anonymous callers via the anonymous
-   * role). The palette endpoints carry no contract access rule, so every
-   * provider returning ENTITY results MUST filter them through this - the
-   * registry cannot know which entity type a result refers to.
-   */
-  filterAccessibleIds: FilterAccessibleIds;
-}
-
-/**
- * A command definition for simple registration.
- * Access rules will be automatically qualified using the plugin's metadata.
- */
-export interface CommandDefinition {
-  /** Unique command ID (will be prefixed with plugin ID) */
+/** A provider as the registry stores it: results already resolved to wire form. */
+export interface RegisteredSearchProvider {
+  /** Qualified id (`<pluginId>.<providerId>`). */
   id: string;
-  title: string;
-  subtitle?: string;
-  /** Icon name (Lucide PascalCase, e.g., 'AlertCircle') */
-  iconName?: LucideIconName;
-  /** Keyboard shortcuts, e.g. ["meta+shift+i", "ctrl+shift+i"] */
-  shortcuts?: string[];
-  /** Route to navigate to when executed */
-  route: string;
-  /** Access rules required (will be auto-qualified with plugin ID) */
-  requiredAccessRules?: AccessRule[];
-  /**
-   * Team-capability gate, mirroring a route's `manageCapability`. When set, a
-   * team-scoped caller who can create/manage `objectType` (or its `parentType`)
-   * still sees this command even without the global `requiredAccessRules`.
-   * Declare it on any command whose target surface is team-scopable, or the
-   * palette hides the action from the people allowed to run it.
-   */
-  manageCapability?: { objectType: string; parentType?: string };
-}
-
-/**
- * A backend search provider that contributes results to the command palette.
- */
-export interface BackendSearchProvider {
-  /** Unique identifier for this provider */
-  id: string;
-  /** Display name for the provider category */
   name: string;
-  /** Higher priority = appears first in results (default: 0) */
-  priority?: number;
-  /**
-   * Search function that returns results matching the query.
-   * `requiredAccessRules` on results are enforced by the registry, but ENTITY
-   * visibility is the provider's job: filter entity ids through
-   * `context.filterAccessibleIds` before returning them.
-   */
-  search: (
-    query: string,
-    context: SearchContext
-  ) => Promise<SearchResult[]> | SearchResult[];
+  priority: number;
+  search(args: {
+    query: string;
+    context: SearchContext;
+  }): Promise<SearchResult[]>;
 }
 
 /**
- * Options for registering a search provider.
+ * Convert a provider result to the wire result, enforcing the namespace rule
+ * (an unqualified id gets the plugin prefix, a dotted id must be the plugin's
+ * own or one of the provider's declared aliases) and flattening `Text` and
+ * `AccessRule` objects. Rule ids are NOT prefixed: a plugin may require
+ * another plugin's rule, and a rule object already carries its qualified id.
  */
-export interface RegisterSearchProviderOptions {
-  /** The plugin's metadata - used to qualify access rule IDs */
-  pluginMetadata: PluginMetadata;
-
-  /**
-   * Simple command definitions. These will be automatically:
-   * - Converted to a search provider
-   * - Have access rules qualified with pluginId
-   * - Be searchable by title, subtitle, and category
-   */
-  commands?: CommandDefinition[];
-
-  /**
-   * Custom search provider for more complex search logic.
-   * Use this for entity search (e.g., catalog systems).
-   * Access rules in returned results will be auto-qualified.
-   */
-  provider?: Omit<BackendSearchProvider, "id"> & {
-    /** Provider ID (will be prefixed with plugin ID) */
-    id: string;
+export function toSearchResult({
+  pluginId,
+  aliasNamespaces,
+  result,
+}: {
+  pluginId: string;
+  aliasNamespaces?: readonly string[];
+  result: ProviderSearchResult;
+}): SearchResult {
+  const { id, title, subtitle, category, requiredAccessRules, ...rest } =
+    result;
+  return {
+    ...rest,
+    id: qualifyResultId({ pluginId, id, aliasNamespaces }),
+    title: resolveText(title),
+    subtitle: resolveOptionalText(subtitle),
+    category: resolveText(category),
+    requiredAccessRules: requiredAccessRules?.map((rule) => rule.qualifiedId),
   };
 }
 
-// =============================================================================
-// INTERNAL REGISTRY
-// =============================================================================
-
-const searchProviders = new Map<string, BackendSearchProvider>();
-
-/**
- * Register a search provider with the command palette.
- *
- * This is the main API for plugins to contribute to command palette search.
- * Access rules are automatically qualified with the plugin's ID.
- *
- * @example Simple command registration:
- * ```ts
- * registerSearchProvider({
- *   pluginMetadata,
- *   commands: [
- *     {
- *       id: "create",
- *       title: "Create Incident",
- *       subtitle: "Report a new incident",
- *       iconName: "AlertCircle",
- *       shortcuts: ["meta+shift+i", "ctrl+shift+i"],
- *       route: "/incidents?action=create",
- *       requiredAccessRules: [access.incidentManage],
- *     },
- *   ],
- * });
- * ```
- *
- * @example Custom entity provider:
- * ```ts
- * registerSearchProvider({
- *   pluginMetadata,
- *   provider: {
- *     id: "systems",
- *     name: "Systems",
- *     priority: 100,
- *     search: async (query, { filterAccessibleIds }) => {
- *       const systems = await db.select().from(schema.systems);
- *       const readable = await filterAccessibleIds({
- *         pluginMetadata,
- *         rule: catalogAccess.system.read,
- *         ids: systems.map((s) => s.id),
- *       });
- *       return systems
- *         .filter(s => readable.has(s.id) && s.name.includes(query))
- *         .map(s => ({
- *         id: s.id,
- *         type: "entity",
- *         title: s.name,
- *         category: "Systems",
- *         route: `/catalog/systems/${s.id}`,
- *       }));
- *     },
- *   },
- * });
- * ```
- */
-export function registerSearchProvider(
-  options: RegisterSearchProviderOptions
-): void {
-  const { pluginMetadata, commands, provider } = options;
-
-  // Register commands as a search provider
-  if (commands && commands.length > 0) {
-    const commandProvider = createCommandProvider(pluginMetadata, commands);
-    searchProviders.set(commandProvider.id, commandProvider);
-  }
-
-  // Register custom provider with auto-qualified access rules
-  if (provider) {
-    const qualifiedProvider = createQualifiedProvider(pluginMetadata, provider);
-    searchProviders.set(qualifiedProvider.id, qualifiedProvider);
-  }
+function qualifyResultId({
+  pluginId,
+  id,
+  aliasNamespaces,
+}: {
+  pluginId: string;
+  id: string;
+  aliasNamespaces?: readonly string[];
+}): string {
+  if (!id.includes(".")) return qualifyId({ pluginId, localId: id });
+  assertQualifiedBy({
+    id,
+    pluginId,
+    kind: "command search result",
+    allowedNamespaces: aliasNamespaces,
+  });
+  return id;
 }
 
-/**
- * Create a search provider from command definitions.
- */
-function createCommandProvider(
-  pluginMetadata: PluginMetadata,
-  commands: CommandDefinition[]
-): BackendSearchProvider {
-  // Pre-qualify all access rules and build SearchResult objects
-  const searchableCommands: SearchResult[] = commands.map((cmd) => ({
-    id: `${pluginMetadata.pluginId}.${cmd.id}`,
-    type: "command" as const,
-    title: cmd.title,
-    subtitle: cmd.subtitle,
-    iconName: cmd.iconName,
-    category: capitalize(pluginMetadata.pluginId),
-    shortcuts: cmd.shortcuts,
-    route: cmd.route,
-    requiredAccessRules: cmd.requiredAccessRules?.map((rule) =>
-      qualifyAccessRuleId(pluginMetadata, rule)
-    ),
-    manageCapability: cmd.manageCapability,
-  }));
-
+function commandProvider({
+  plugin,
+  commands,
+}: {
+  plugin: PluginMetadata;
+  commands: CommandDefinition[];
+}): RegisteredSearchProvider {
+  const seen = new Set<string>();
+  for (const command of commands) {
+    if (seen.has(command.id)) {
+      throw new Error(
+        `Duplicate command "${plugin.pluginId}.${command.id}": plugin '${plugin.pluginId}' registered it twice.`,
+      );
+    }
+    seen.add(command.id);
+  }
+  const searchable = commands.map((command) =>
+    toSearchResult({
+      pluginId: plugin.pluginId,
+      result: {
+        id: command.id,
+        type: "command",
+        title: command.title,
+        subtitle: command.subtitle,
+        iconName: command.iconName,
+        // One glossary group for every command, never the plugin id.
+        category: COMMAND_CATEGORY,
+        shortcuts: command.shortcuts,
+        route: command.route,
+        requiredAccessRules: command.requiredAccessRules,
+        manageCapability: command.manageCapability,
+      },
+    }),
+  );
   return {
-    id: `${pluginMetadata.pluginId}.commands`,
-    name: `${capitalize(pluginMetadata.pluginId)} Commands`,
-    priority: 80, // Commands have medium-high priority
-    search: (query) => {
+    id: qualifyId({ pluginId: plugin.pluginId, localId: "commands" }),
+    name: `${plugin.pluginId} commands`,
+    priority: 80,
+    search: async ({ query }) => {
       const q = query.toLowerCase();
+      if (!q) return searchable;
+      return searchable.filter(
+        (command) =>
+          command.title.toLowerCase().includes(q) ||
+          command.subtitle?.toLowerCase().includes(q) ||
+          command.category.toLowerCase().includes(q),
+      );
+    },
+  };
+}
 
-      // Return all if no query
-      if (!q) return searchableCommands;
-
-      // Filter by title, subtitle, or category
-      return searchableCommands.filter(
-        (cmd) =>
-          cmd.title.toLowerCase().includes(q) ||
-          cmd.subtitle?.toLowerCase().includes(q) ||
-          cmd.category.toLowerCase().includes(q)
+function wrapProvider({
+  plugin,
+  provider,
+}: {
+  plugin: PluginMetadata;
+  provider: SearchProviderDefinition;
+}): RegisteredSearchProvider {
+  return {
+    id: qualifyId({ pluginId: plugin.pluginId, localId: provider.id }),
+    name: resolveText(provider.name),
+    priority: provider.priority ?? 0,
+    search: async ({ query, context }) => {
+      const results = await provider.search({ query, context });
+      return results.map((result) =>
+        toSearchResult({
+          pluginId: plugin.pluginId,
+          aliasNamespaces: provider.aliasNamespaces,
+          result,
+        }),
       );
     },
   };
 }
 
 /**
- * Wrap a custom provider to auto-qualify access rules in results.
+ * The palette's provider registry. Instance-owned (created by the command
+ * plugin's `register`), so tests and duplicate package copies never share
+ * state. Providers are keyed `<pluginId>.<providerId>`; a duplicate id throws
+ * naming both plugins and uninstall removes a plugin's providers.
  */
-function createQualifiedProvider(
-  pluginMetadata: PluginMetadata,
-  provider: BackendSearchProvider
-): BackendSearchProvider {
-  return {
-    ...provider,
-    id: `${pluginMetadata.pluginId}.${provider.id}`,
-    search: async (query, context) => {
-      const results = await provider.search(query, context);
+export function createCommandRegistry() {
+  const providers = createOwnedRegistry<RegisteredSearchProvider>({
+    name: "command.searchProvider",
+    idMode: "verify",
+  });
 
-      // Auto-qualify access rule IDs in results
-      return results.map((result) => ({
-        ...result,
-        id: result.id.includes(".")
-          ? result.id
-          : `${pluginMetadata.pluginId}.${result.id}`,
-        requiredAccessRules: result.requiredAccessRules?.map((ruleId) =>
-          // If already qualified (contains the plugin ID prefix), leave it
-          ruleId.startsWith(`${pluginMetadata.pluginId}.`)
-            ? ruleId
-            : `${pluginMetadata.pluginId}.${ruleId}`
-        ),
-      }));
+  return {
+    /** Register everything one plugin contributes. */
+    register({
+      plugin,
+      contribution,
+    }: {
+      plugin: PluginMetadata;
+      contribution: RegisterSearchProviderOptions;
+    }): void {
+      const { commands, providers: custom, settings } = contribution;
+      if (settings) {
+        registerSettings({
+          pluginId: plugin.pluginId,
+          pages: settings.pages,
+          sections: settings.sections,
+          keywords: settings.keywords,
+        });
+      }
+      const owner = { pluginId: plugin.pluginId };
+      if (commands && commands.length > 0) {
+        providers.register({
+          owner,
+          definition: commandProvider({ plugin, commands }),
+        });
+      }
+      for (const provider of custom ?? []) {
+        providers.register({
+          owner,
+          definition: wrapProvider({ plugin, provider }),
+        });
+      }
+    },
+    /** Remove a plugin's providers and settings; returns the provider count. */
+    unregisterByPluginId({ pluginId }: { pluginId: string }): number {
+      unregisterSettingsByPluginId(pluginId);
+      return providers.unregisterByOwner({ pluginId }).length;
+    },
+    /** Every provider, highest priority first. */
+    list(): RegisteredSearchProvider[] {
+      return providers.list().toSorted((a, b) => b.priority - a.priority);
     },
   };
 }
 
-/**
- * Capitalize first letter of a string.
- */
-function capitalize(str: string): string {
-  return str.charAt(0).toUpperCase() + str.slice(1);
-}
-
-/**
- * Unregister a search provider.
- */
-export function unregisterSearchProvider(providerId: string): void {
-  searchProviders.delete(providerId);
-}
-
-/**
- * Unregister all search providers for a given plugin ID.
- * Called automatically when a plugin is deregistered.
- * @returns The number of providers removed
- */
-export function unregisterProvidersByPluginId(pluginId: string): number {
-  let removed = 0;
-  for (const [id] of searchProviders) {
-    if (id.startsWith(`${pluginId}.`)) {
-      searchProviders.delete(id);
-      removed++;
-    }
-  }
-  return removed;
-}
-
-/**
- * Get all registered search providers, sorted by priority (descending).
- * @internal Used by the command router
- */
-export function getSearchProviders(): BackendSearchProvider[] {
-  return [...searchProviders.values()].toSorted(
-    (a, b) => (b.priority ?? 0) - (a.priority ?? 0)
-  );
-}
-
-/**
- * Clear all registrations. Useful for testing.
- */
-export function clearRegistry(): void {
-  searchProviders.clear();
-}
+export type CommandRegistry = ReturnType<typeof createCommandRegistry>;

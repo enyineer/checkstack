@@ -1,0 +1,129 @@
+import { decrypt, encrypt } from "@checkstack/backend-api/host";
+import type { GitOpsProviderType } from "@checkstack/gitops-backend-api";
+import { secretFieldsOf } from "./provider-types";
+
+/**
+ * The provider's type-specific JSON config (plan v2, decision 3).
+ *
+ * A provider type may declare config fields beyond the shared columns (for
+ * example a Backstage namespace/kind allow-list). Those live in the provider's
+ * JSON `config` column. A field the type names in `secretFields` is encrypted
+ * at rest and never returned to a caller.
+ */
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The version a provider row's type-specific config is written at. */
+export function currentConfigVersion({
+  type,
+}: {
+  type: Pick<GitOpsProviderType, "storedConfig">;
+}): number {
+  return type.storedConfig?.version ?? 1;
+}
+
+/**
+ * The stored type-specific config carried forward to the type's CURRENT
+ * version. A row written before the type changed its stored shape (its
+ * `config_version` is older) runs the type's migration chain; a row at the
+ * current version, or a type with no `storedConfig`, passes through unchanged.
+ * Secret fields are still encrypted here: a migration moves them as opaque
+ * strings.
+ */
+export async function migrateStoredConfig({
+  type,
+  config,
+  version,
+}: {
+  type: Pick<GitOpsProviderType, "storedConfig">;
+  config: unknown;
+  /** The row's `config_version`. */
+  version: number;
+}): Promise<unknown> {
+  const stored = type.storedConfig;
+  if (!stored || version >= stored.version) return config;
+  const migrated = await stored.migrateRecord({
+    version,
+    data: isRecord(config) ? config : {},
+  });
+  return migrated.data;
+}
+
+/**
+ * Merge the parsed extras and secret changes into the stored JSON config.
+ * `existing` is the provider's current config; an extra field overrides it, a
+ * secret field with an empty string is cleared, a non-empty one is encrypted,
+ * and an absent secret field keeps its stored value.
+ */
+export function serializeProviderConfig({
+  type,
+  extra,
+  secrets,
+  existing,
+}: {
+  type: Pick<GitOpsProviderType, "configForm">;
+  extra: Record<string, unknown>;
+  secrets: Record<string, string>;
+  existing: unknown;
+}): Record<string, unknown> {
+  const base = isRecord(existing) ? { ...existing } : {};
+  const config: Record<string, unknown> = { ...base, ...extra };
+  const secretSet = new Set(secretFieldsOf({ type }));
+  for (const [key, value] of Object.entries(secrets)) {
+    if (!secretSet.has(key)) continue;
+    if (value === "") {
+      delete config[key];
+    } else {
+      config[key] = encrypt(value);
+    }
+  }
+  return config;
+}
+
+/** The config as a caller may see it: secret fields are dropped, never returned. */
+export function publicProviderConfig({
+  type,
+  config,
+}: {
+  type: Pick<GitOpsProviderType, "configForm">;
+  config: unknown;
+}): Record<string, unknown> {
+  if (!isRecord(config)) return {};
+  const secretSet = new Set(secretFieldsOf({ type }));
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(config)) {
+    if (secretSet.has(key)) continue;
+    out[key] = value;
+  }
+  return out;
+}
+
+/** The config with its secret fields decrypted, for a sync run. */
+export function resolveProviderConfig({
+  type,
+  config,
+}: {
+  type: Pick<GitOpsProviderType, "configForm">;
+  config: unknown;
+}): Record<string, unknown> {
+  if (!isRecord(config)) return {};
+  const secretSet = new Set(secretFieldsOf({ type }));
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(config)) {
+    if (secretSet.has(key)) {
+      if (typeof value === "string") {
+        try {
+          out[key] = decrypt(value);
+        } catch {
+          // A config secret that cannot be decrypted is omitted; the sync fails
+          // loudly if the scraper needs it.
+        }
+      }
+      continue;
+    }
+    out[key] = value;
+  }
+  return out;
+}

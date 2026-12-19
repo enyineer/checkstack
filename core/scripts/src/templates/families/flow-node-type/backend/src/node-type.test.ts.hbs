@@ -1,0 +1,74 @@
+import { describe, expect, it } from "bun:test";
+import { flowNodeTypeExtensionPoint } from "@checkstack/voice-backend-api";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+import plugin from "./index";
+import { {{localNameCamel}}NodeType } from "./node-type";
+
+const ctx = {
+  locale: "en",
+  variables: { "system.name": "Billing" },
+  render: ({ text }: { text: Record<string, string> | undefined }) =>
+    (text?.en ?? "").replaceAll("\{{system.name}}", "Billing"),
+};
+
+const runContext = {
+  composed: undefined,
+  messages: { invalidKey: "That key is not valid.", notUnderstood: "Sorry?" },
+};
+
+/** The node as the interpreter receives it: the envelope plus the compiled fields. */
+function compiledNode() {
+  const compiled = {{localNameCamel}}NodeType.compile({
+    config: { prompt: { en: "Press 1 to confirm for \{{system.name}}" }, retries: 1 },
+    ctx,
+  });
+  return { id: "confirm", type: "{{pluginBaseName}}.{{localName}}", routes: {}, endPorts: [], ...compiled };
+}
+
+describe("{{pluginBaseName}} call-flow node type", () => {
+  it("registers the node type through the extension point", async () => {
+    const t = createTestPlugin({ plugin });
+    await t.init();
+    const [contribution] = t.contributionsTo(flowNodeTypeExtensionPoint);
+    expect(contribution?.args[0]).toBe({{localNameCamel}}NodeType);
+  });
+
+  it("declares its output ports as data", () => {
+    expect({{localNameCamel}}NodeType.ports.map((port) => port.port)).toEqual([
+      "confirmed",
+      "declined",
+      "no-answer",
+    ]);
+    expect({{localNameCamel}}NodeType.asksCaller).toBe(true);
+  });
+
+  it("asks the question with the call's variables filled in", () => {
+    const step = {{localNameCamel}}NodeType.enter({ node: compiledNode(), ctx: runContext });
+    expect(step).toMatchObject({
+      kind: "wait",
+      maxVisits: 2,
+      command: { type: "gather", prompt: "Press 1 to confirm for Billing" },
+    });
+  });
+
+  it("routes the caller's answer", () => {
+    const answer = (digits: string) =>
+      {{localNameCamel}}NodeType.onEvent({
+        node: compiledNode(),
+        event: { type: "digits", stepId: "confirm", digits },
+        ctx: runContext,
+      });
+    expect(answer("1")).toEqual({ kind: "leave", port: "confirmed" });
+    expect(answer("2")).toEqual({ kind: "leave", port: "declined" });
+    expect(answer("")).toEqual({ kind: "leave", port: "no-answer" });
+    expect(answer("7")).toEqual({ kind: "ask-again" });
+  });
+
+  it("flags a prompt nobody wrote", () => {
+    expect(
+      {{localNameCamel}}NodeType.validate({
+        config: {{localNameCamel}}NodeType.defaultConfig,
+      }),
+    ).toHaveLength(1);
+  });
+});

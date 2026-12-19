@@ -6,9 +6,18 @@
  *   - `--scope <name>` / `--no-scope` to control the npm scope;
  *   - `--version-tag <tag>` (default `latest`) for the dist-tag to resolve;
  *   - `--registry <url>` (env fallback `CHECKSTACK_SCAFFOLD_REGISTRY`);
+ *   - `--packages` for the three-package layout (default: one package);
+ *   - `--with-backend-api` to add the `*-backend-api` contract package (implies
+ *     `--packages`: a contract package is its own package);
+ *   - `--family <id>` to start from a plugin family (a working example that
+ *     contributes to a host extension point, see `@checkstack/scripts`); the
+ *     family decides the packages, so it excludes `--packages` and
+ *     `--with-backend-api`;
  *   - `--no-git` to skip `git init`;
  *   - `--yes` to accept defaults non-interactively (used by the e2e test).
  */
+
+import { FAMILY_IDS, familyIdSchema } from "@checkstack/scripts/scaffold";
 
 export interface CliArgs {
   /** Positional target directory, if given. */
@@ -18,6 +27,22 @@ export interface CliArgs {
   versionTag: string;
   registry?: string;
   git: boolean;
+  /**
+   * `single` (default): ONE package with `src/{common,backend,frontend}`.
+   * `packages` (`--packages`): the common/backend/frontend trio.
+   */
+  layout: "single" | "packages";
+  /**
+   * Also scaffold `<name>-backend-api`, the backend contract package other
+   * plugins' backends depend on instead of this plugin's backend. Implies the
+   * three-package layout.
+   */
+  withBackendApi: boolean;
+  /**
+   * Start from a plugin family (`healthcheck-strategy`, `notification-channel`,
+   * ...). The workspace then holds the family's packages under `packages/`.
+   */
+  family?: (typeof FAMILY_IDS)[number];
   /** Skip prompts and use defaults / provided flags. */
   yes: boolean;
   help: boolean;
@@ -34,6 +59,8 @@ export function parseCliArgs({
     versionTag: "latest",
     registry: env.CHECKSTACK_SCAFFOLD_REGISTRY,
     git: true,
+    layout: "single",
+    withBackendApi: false,
     yes: false,
     help: false,
   };
@@ -57,6 +84,25 @@ export function parseCliArgs({
         args.registry = argv[++i];
         break;
       }
+      case "--packages": {
+        args.layout = "packages";
+        break;
+      }
+      case "--with-backend-api": {
+        args.withBackendApi = true;
+        args.layout = "packages";
+        break;
+      }
+      case "--family": {
+        const parsed = familyIdSchema.safeParse(argv[++i]);
+        if (!parsed.success) {
+          throw new Error(
+            `--family needs one of: ${FAMILY_IDS.join(", ")}.`,
+          );
+        }
+        args.family = parsed.data;
+        break;
+      }
       case "--no-git": {
         args.git = false;
         break;
@@ -78,6 +124,12 @@ export function parseCliArgs({
         break;
       }
     }
+  }
+
+  if (args.family !== undefined && args.layout === "packages") {
+    throw new Error(
+      `--family ${args.family} decides the packages itself; it cannot be combined with --packages or --with-backend-api.`,
+    );
   }
 
   return args;

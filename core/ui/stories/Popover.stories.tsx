@@ -8,6 +8,7 @@ import {
 
 const meta: Meta = {
   title: "Components/Overlays/Popover",
+  tags: ["autodocs"],
 };
 
 export default meta;
@@ -17,7 +18,7 @@ export const Default: Story = {
   render: () => (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline">Open popover</Button>
+        <Button variant="secondary">Open popover</Button>
       </PopoverTrigger>
       <PopoverContent className="w-80 p-4">
         <h4 className="font-medium leading-none mb-2">Filter</h4>

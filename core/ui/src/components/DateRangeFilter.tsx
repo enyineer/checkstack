@@ -115,7 +115,7 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
                   ? "primary"
                   : preset.id === DateRangePreset.Custom && showCustom
                     ? "primary"
-                    : "outline"
+                    : "secondary"
               }
               size="sm"
               onClick={() => handlePresetClick(preset.id)}

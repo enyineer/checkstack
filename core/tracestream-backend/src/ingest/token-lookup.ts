@@ -16,7 +16,7 @@
 import {
   createPushTokenLookup,
   type PushTokenVerifier,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import type { IngestTokenLookup } from "@checkstack/ingest-utils";
 import { TRACESTREAM_PUSH_SOURCE_TYPE_ID } from "./push-source-type";
 

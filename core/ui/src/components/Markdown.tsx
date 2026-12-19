@@ -1,8 +1,8 @@
-import type { ComponentProps } from "react";
+import { TableScroller } from "./TableScroller";
+import { useEffect, useState, type ComponentProps } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import { cn } from "../utils";
 import { MENTION_SCHEME, parseMentionHref } from "@checkstack/common";
@@ -46,10 +46,67 @@ const mentionSafeSchema = {
   },
 };
 
-const rehypePlugins: ComponentProps<typeof ReactMarkdown>["rehypePlugins"] = [
-  rehypeRaw,
-  [rehypeSanitize, mentionSafeSchema],
-];
+type RehypePlugins = ComponentProps<typeof ReactMarkdown>["rehypePlugins"];
+
+/** Sanitize-only pipeline: markdown without embedded HTML needs nothing else. */
+const sanitizeOnlyPlugins: RehypePlugins = [[rehypeSanitize, mentionSafeSchema]];
+
+/**
+ * `rehype-raw` drags in parse5 (~195 KB) and is only needed when the source
+ * actually embeds HTML, so it is loaded on first use instead of sitting on the
+ * boot path of every page that can render markdown. Once loaded it is cached
+ * module-wide, so later renders are synchronous.
+ */
+let rawPipeline: RehypePlugins | undefined;
+let rawPipelineLoading: Promise<void> | undefined;
+
+function loadRawPipeline(): Promise<void> {
+  rawPipelineLoading ??= import("rehype-raw").then((module) => {
+    // Order matters: raw MUST run before sanitize.
+    rawPipeline = [module.default, [rehypeSanitize, mentionSafeSchema]];
+  });
+  return rawPipelineLoading;
+}
+
+/**
+ * Start loading the raw-HTML plugin now. Pages that commonly render markdown
+ * with embedded HTML (incident and maintenance updates, status-page events)
+ * call it when their code loads, so the plugin is usually cached before the
+ * first update is drawn. Safe to call repeatedly and on the server.
+ */
+export function preloadMarkdownHtml(): void {
+  void loadRawPipeline();
+}
+
+/** Whether the markdown could contain an HTML tag, comment or declaration. */
+export function mayContainHtml(source: string): boolean {
+  return /<[A-Za-z/!]/.test(source);
+}
+
+/**
+ * The rehype plugins for `source`, and whether raw HTML must be left out for
+ * now. Plain markdown renders immediately with the sanitize-only pipeline. A
+ * source with embedded HTML renders WITHOUT its raw HTML nodes (`skipHtml`:
+ * never the tags as literal text, never executed) until `rehype-raw` has
+ * loaded, then re-renders with the HTML parsed.
+ */
+function useRehypePlugins(source: string): {
+  rehypePlugins: RehypePlugins;
+  skipHtml: boolean;
+} {
+  const needsRaw = mayContainHtml(source);
+  const [, setLoaded] = useState(rawPipeline !== undefined);
+  useEffect(() => {
+    if (needsRaw && !rawPipeline) {
+      void loadRawPipeline().then(() => setLoaded(true));
+    }
+  }, [needsRaw]);
+  const ready = needsRaw && rawPipeline !== undefined;
+  return {
+    rehypePlugins: ready ? rawPipeline : sanitizeOnlyPlugins,
+    skipHtml: needsRaw && !ready,
+  };
+}
 
 /**
  * Keep the mention scheme intact through react-markdown's OWN url filter.
@@ -171,6 +228,7 @@ export function Markdown({
   size = "base",
   resolveMention,
 }: MarkdownProps) {
+  const { rehypePlugins, skipHtml } = useRehypePlugins(children);
   const sizeClasses = {
     sm: "text-sm",
     base: "text-base",
@@ -188,6 +246,12 @@ export function Markdown({
 
     // Italic text
     em: ({ children }) => <em className="italic">{children}</em>,
+
+    // Images without alt text are decorative: expose an empty alt so assistive
+    // tech skips them instead of reading the file name.
+    img: ({ alt, src, title }) => (
+      <img alt={alt ?? ""} {...(src ? { src } : {})} {...(title ? { title } : {})} />
+    ),
 
     // Links (including cross-entity mentions)
     a: makeAnchorRenderer({
@@ -215,6 +279,7 @@ export function Markdown({
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={rehypePlugins}
+        skipHtml={skipHtml}
         urlTransform={urlTransform}
         components={components}
       >
@@ -254,6 +319,7 @@ export function MarkdownBlock({
   prose = true,
   resolveMention,
 }: MarkdownBlockProps) {
+  const { rehypePlugins, skipHtml } = useRehypePlugins(children);
   const sizeClasses = {
     sm: "text-sm",
     base: "text-base",
@@ -265,8 +331,10 @@ export function MarkdownBlock({
     p: ({ children }) => <p className="mb-4 last:mb-0">{children}</p>,
 
     // Headers
+    // Markdown renders inside a page whose title is the page's one h1, so a
+    // "# heading" in content is an h2 that looks like a top-level heading.
     h1: ({ children }) => (
-      <h1 className="text-2xl font-bold mb-4 text-foreground">{children}</h1>
+      <h2 className="text-2xl font-bold mb-4 text-foreground">{children}</h2>
     ),
     h2: ({ children }) => (
       <h2 className="text-xl font-semibold mb-3 text-foreground">{children}</h2>
@@ -282,6 +350,12 @@ export function MarkdownBlock({
 
     // Italic text
     em: ({ children }) => <em className="italic">{children}</em>,
+
+    // Images without alt text are decorative: expose an empty alt so assistive
+    // tech skips them instead of reading the file name.
+    img: ({ alt, src, title }) => (
+      <img alt={alt ?? ""} {...(src ? { src } : {})} {...(title ? { title } : {})} />
+    ),
 
     // Links (including cross-entity mentions)
     a: makeAnchorRenderer({
@@ -299,7 +373,7 @@ export function MarkdownBlock({
 
     // Blockquotes
     blockquote: ({ children }) => (
-      <blockquote className="border-l-4 border-muted pl-4 italic text-muted-foreground mb-4">
+      <blockquote className="border-l border-border-strong pl-4 italic text-muted-foreground mb-4">
         {children}
       </blockquote>
     ),
@@ -334,8 +408,10 @@ export function MarkdownBlock({
     // GFM tables (enabled via remark-gfm). Styled to the design tokens; the
     // wrapper scrolls horizontally so a wide table never overflows its bubble.
     table: ({ children }) => (
-      <div className="mb-4 overflow-x-auto">
-        <table className="w-full border-collapse text-sm">{children}</table>
+      <div className="mb-4">
+        <TableScroller>
+          <table className="w-full border-collapse text-sm">{children}</table>
+        </TableScroller>
       </div>
     ),
     thead: ({ children }) => <thead className="bg-muted">{children}</thead>,
@@ -365,6 +441,7 @@ export function MarkdownBlock({
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={rehypePlugins}
+        skipHtml={skipHtml}
         urlTransform={urlTransform}
         components={components}
       >

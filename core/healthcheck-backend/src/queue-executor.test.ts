@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { describe, it, expect, beforeEach } from "bun:test";
 import {
   setupHealthCheckWorker,
@@ -6,6 +7,7 @@ import {
   type HealthCheckJobPayload,
 } from "./queue-executor";
 import { createStubHealthCheckCache } from "./cache-test-stub";
+import { setHealthProblemHandle } from "./problem-reporter";
 import { SuspectLane } from "./suspect-lane";
 import type { SlowCheckRuntime } from "./slow-check-config";
 
@@ -24,23 +26,25 @@ import {
   createMockLogger,
   createMockQueueManager,
   createMockDb,
-  createMockSignalService,
-} from "@checkstack/test-utils-backend";
+  createMockSignalService, createWorkerRegistrar } from "@checkstack/test-utils-backend";
+import {
+  Versioned,
+  migrationChain,
+  configString,
+} from "@checkstack/backend-api";
 import {
   type HealthCheckRegistry,
-  Versioned,
   VersionedAggregated,
   aggregatedCounter,
-  configString,
-  z,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { mock } from "bun:test";
+import { healthResultString } from "@checkstack/healthcheck-common";
 
 // Helper to create mock health check registry with createClient pattern
 const createMockRegistry = (): HealthCheckRegistry => ({
   getStrategy: mock((id: string) => ({
     id,
-    displayName: "Mock Strategy",
+    label: "Mock Strategy",
     description: "Mock",
     config: new Versioned({
       version: 1,
@@ -58,30 +62,27 @@ const createMockRegistry = (): HealthCheckRegistry => ({
       client: {
         exec: mock(async () => ({})),
       },
-      close: mock(() => {}),
+      close: async () => mock(() => {})(),
     })),
     mergeResult: mock(() => ({})),
   })),
-  register: mock(() => {}),
   getStrategies: mock(() => []),
   getStrategiesWithMeta: mock(() => []),
 });
 
 // Helper to create mock collector registry
 const createMockCollectorRegistry = () => ({
-  register: mock(() => {}),
   getCollector: mock(() => undefined),
   getCollectors: mock(() => []),
 });
 
 // Helper to create mock catalog client for notification delegation
 const createMockCatalogClient = () => ({
-  notifySystemSubscribers: mock(async () => ({ notifiedCount: 0 })),
   // Other methods not used in queue-executor
   getEntities: mock(async () => ({ systems: [], groups: [] })),
-  getSystems: mock(async () => ({ systems: [] })),
+  listSystems: mock(async () => ({ systems: [] })),
   getSystem: mock(async () => null),
-  getGroups: mock(async () => []),
+  listGroups: mock(async () => []),
   createSystem: mock(async () => ({})),
   updateSystem: mock(async () => ({})),
   deleteSystem: mock(async () => ({ success: true })),
@@ -90,42 +91,8 @@ const createMockCatalogClient = () => ({
   deleteGroup: mock(async () => ({ success: true })),
   addSystemToGroup: mock(async () => ({ success: true })),
   removeSystemFromGroup: mock(async () => ({ success: true })),
-  getViews: mock(async () => []),
+  listViews: mock(async () => []),
   createView: mock(async () => ({})),
-});
-
-// Helper to create mock maintenance client for notification suppression checks
-const createMockMaintenanceClient = () => ({
-  hasActiveMaintenanceWithSuppression: mock(async () => ({
-    suppressed: false,
-  })),
-  // Other methods not used in queue-executor
-  listMaintenances: mock(async () => ({ maintenances: [] })),
-  getMaintenance: mock(async () => null),
-  getMaintenancesForSystem: mock(async () => []),
-  getBulkMaintenancesForSystems: mock(async () => ({ maintenances: {} })),
-  createMaintenance: mock(async () => ({})),
-  updateMaintenance: mock(async () => ({})),
-  addUpdate: mock(async () => ({})),
-  closeMaintenance: mock(async () => ({})),
-  deleteMaintenance: mock(async () => ({ success: true })),
-});
-
-// Helper to create mock incident client for notification suppression checks
-const createMockIncidentClient = () => ({
-  hasActiveIncidentWithSuppression: mock(async () => ({
-    suppressed: false,
-  })),
-  // Other methods not used in queue-executor
-  listIncidents: mock(async () => ({ incidents: [] })),
-  getIncident: mock(async () => null),
-  getIncidentsForSystem: mock(async () => []),
-  getBulkIncidentsForSystems: mock(async () => ({ incidents: {} })),
-  createIncident: mock(async () => ({})),
-  updateIncident: mock(async () => ({})),
-  addUpdate: mock(async () => ({})),
-  resolveIncident: mock(async () => ({})),
-  deleteIncident: mock(async () => ({ success: true })),
 });
 
 describe("Queue-Based Health Check Executor", () => {
@@ -182,8 +149,6 @@ describe("Queue-Based Health Check Executor", () => {
       const mockLogger = createMockLogger();
       const mockQueueManager = createMockQueueManager();
       const mockCatalogClient = createMockCatalogClient();
-      const mockMaintenanceClient = createMockMaintenanceClient();
-      const mockIncidentClient = createMockIncidentClient();
 
       await setupHealthCheckWorker({
         db: mockDb as unknown as Parameters<
@@ -196,20 +161,14 @@ describe("Queue-Based Health Check Executor", () => {
             typeof setupHealthCheckWorker
           >[0]["collectorRegistry"],
         logger: mockLogger,
+        registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
         queueManager: mockQueueManager,
+      }),
         signalService: createMockSignalService(),
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
-        notificationClient: { notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }) } as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["notificationClient"],
-        maintenanceClient: mockMaintenanceClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["maintenanceClient"],
-        incidentClient: mockIncidentClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["incidentClient"],
         getEmitHook: () => undefined,
         cache: passthroughCache,
         slowCheckRuntime: null,
@@ -234,8 +193,6 @@ describe("Queue-Based Health Check Executor", () => {
       const mockLogger = createMockLogger();
       const mockQueueManager = createMockQueueManager();
       const mockCatalogClient = createMockCatalogClient();
-      const mockMaintenanceClient = createMockMaintenanceClient();
-      const mockIncidentClient = createMockIncidentClient();
       const mockSignalService = createMockSignalService();
 
       // Mock the database to return a paused configuration
@@ -282,9 +239,11 @@ describe("Queue-Based Health Check Executor", () => {
         | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
-        async (
-          handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
-        ) => {
+        async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
           capturedHandler = handler;
         },
       );
@@ -300,20 +259,14 @@ describe("Queue-Based Health Check Executor", () => {
             typeof setupHealthCheckWorker
           >[0]["collectorRegistry"],
         logger: mockLogger,
+        registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
         queueManager: mockQueueManager,
+      }),
         signalService: mockSignalService,
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
-        notificationClient: { notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }) } as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["notificationClient"],
-        maintenanceClient: mockMaintenanceClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["maintenanceClient"],
-        incidentClient: mockIncidentClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["incidentClient"],
         getEmitHook: () => undefined,
         cache: passthroughCache,
         slowCheckRuntime: null,
@@ -346,11 +299,14 @@ describe("Queue-Based Health Check Executor", () => {
       /** Override the assignment shape to model a configuration change. */
       configRow?: Partial<{
         includeLocal: boolean;
-        satelliteIds: string[];
+        satelliteIds: string[] | null;
         paused: boolean;
+        strategyId: string;
       }>;
-      /** Records every subscriber notification the run would deliver. */
-      onNotify?: (input: unknown) => void;
+      /** Records every problem report the run makes. */
+      onReport?: (input: unknown) => void;
+      /** Replaces the registry (e.g. one that has no strategies). */
+      registry?: HealthCheckRegistry;
     }) => {
       const mockDb = createMockDb();
       const mockLogger = createMockLogger();
@@ -400,43 +356,45 @@ describe("Queue-Based Health Check Executor", () => {
         | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
-        async (
-          handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
-        ) => {
+        async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
           capturedHandler = handler;
         },
       );
+
+      setHealthProblemHandle({
+        report: async (input) => {
+          opts.onReport?.(input);
+          return { problemId: null, href: null, state: null };
+        },
+        findActive: async () => null,
+        findActiveMany: async () => new Map(),
+      dedupeKeyOf: () => "k",
+        deleteForSubject: async () => 0,
+      });
 
       await setupHealthCheckWorker({
         db: mockDb as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["db"],
         advisoryLock: mockAdvisoryLock,
-        registry: createMockRegistry(),
+        registry: opts.registry ?? createMockRegistry(),
         collectorRegistry:
           createMockCollectorRegistry() as unknown as Parameters<
             typeof setupHealthCheckWorker
           >[0]["collectorRegistry"],
         logger: mockLogger,
+        registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
         queueManager: mockQueueManager,
+      }),
         signalService: mockSignalService,
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
-        notificationClient: {
-          notifyForSubscription: (input: unknown) => {
-            opts.onNotify?.(input);
-            return Promise.resolve({ notifiedCount: 0 });
-          },
-        } as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["notificationClient"],
-        maintenanceClient: createMockMaintenanceClient() as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["maintenanceClient"],
-        incidentClient: createMockIncidentClient() as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["incidentClient"],
         getEmitHook: () => undefined,
         cache: passthroughCache,
         slowCheckRuntime: null,
@@ -522,6 +480,31 @@ describe("Queue-Based Health Check Executor", () => {
       );
     });
 
+    it("records an unhealthy run, not silence, when the stored strategy is not registered", async () => {
+      // The regression this guards: a check whose strategy id resolves to
+      // nothing (uninstalled plugin, or a typo such as `healthcheck-tcp` for
+      // `healthcheck-tcp.tcp`) used to log and return, so the system stayed
+      // `unknown` forever. A probe that cannot run is a transport failure.
+      const emptyRegistry = {
+        ...createMockRegistry(),
+        getStrategy: mock(() => undefined),
+      } as unknown as HealthCheckRegistry;
+      const { capturedHandler, mockLogger } = await setupSatelliteOnlyWorker({
+        registry: emptyRegistry,
+        configRow: { includeLocal: true, satelliteIds: null, strategyId: "healthcheck-tcp" },
+      });
+
+      // Same mock limit as the satellite case: `persistRunAndReact` needs the
+      // full insert chain, so it throws HERE. What is pinned is that the
+      // executor took the RECORD path; the recorded values are pinned by
+      // `missing-strategy.test.ts`.
+      await run(capturedHandler).catch(() => {});
+
+      expect(mockLogger.warn).toHaveBeenCalledWith(
+        expect.stringContaining("recording an unhealthy run"),
+      );
+    });
+
     it("stays silent when no liveness resolver is wired at all", async () => {
       // Pre-existing behaviour for a deployment without the resolver: the core
       // says nothing and lets the satellites report.
@@ -585,16 +568,16 @@ describe("Queue-Based Health Check Executor", () => {
       );
     });
 
-    it("does NOT notify subscribers for the unobservable run", async () => {
+    it("does NOT report a problem for the unobservable run", async () => {
       // One offline satellite degrades EVERY check assigned to it in the same
       // tick, and healthy -> degraded is an escalation, so notifying per check
       // turns a single root cause into one alert per check. The satellite's own
       // connectivity subscription reports the cause once. The RUN is still
       // recorded - only the per-check alert is withheld.
-      const notified: unknown[] = [];
+      const reported: unknown[] = [];
       const { capturedHandler, mockLogger } = await setupSatelliteOnlyWorker({
         getOnlineSatelliteIds: async () => [],
-        onNotify: (input) => notified.push(input),
+        onReport: (input) => reported.push(input),
       });
 
       await run(capturedHandler).catch(() => {});
@@ -602,7 +585,8 @@ describe("Queue-Based Health Check Executor", () => {
       expect(mockLogger.warn).toHaveBeenCalledWith(
         expect.stringContaining("no online satellite"),
       );
-      expect(notified).toHaveLength(0);
+      expect(reported).toHaveLength(0);
+      setHealthProblemHandle(undefined);
     });
   });
 
@@ -613,8 +597,6 @@ describe("Queue-Based Health Check Executor", () => {
       const mockLogger = createMockLogger();
       const mockQueueManager = createMockQueueManager();
       const mockCatalogClient = createMockCatalogClient();
-      const mockMaintenanceClient = createMockMaintenanceClient();
-      const mockIncidentClient = createMockIncidentClient();
       const mockSignalService = createMockSignalService();
 
       // Catalog resolves the system name + free-form metadata.
@@ -672,7 +654,6 @@ describe("Queue-Based Health Check Executor", () => {
         },
       );
       const mockCollectorRegistry = {
-        register: mock(() => {}),
         getCollector: mock(() => ({
           collector: {
             id: "test-collector",
@@ -690,9 +671,11 @@ describe("Queue-Based Health Check Executor", () => {
         | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
-        async (
-          handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
-        ) => {
+        async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
           capturedHandler = handler;
         },
       );
@@ -707,22 +690,14 @@ describe("Queue-Based Health Check Executor", () => {
           typeof setupHealthCheckWorker
         >[0]["collectorRegistry"],
         logger: mockLogger,
+        registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
         queueManager: mockQueueManager,
+      }),
         signalService: mockSignalService,
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
-        notificationClient: {
-          notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }),
-        } as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["notificationClient"],
-        maintenanceClient: mockMaintenanceClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["maintenanceClient"],
-        incidentClient: mockIncidentClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["incidentClient"],
         getEmitHook: () => undefined,
         cache: passthroughCache,
         slowCheckRuntime: null,
@@ -754,8 +729,6 @@ describe("Queue-Based Health Check Executor", () => {
       const mockLogger = createMockLogger();
       const mockQueueManager = createMockQueueManager();
       const mockCatalogClient = createMockCatalogClient();
-      const mockMaintenanceClient = createMockMaintenanceClient();
-      const mockIncidentClient = createMockIncidentClient();
       const mockSignalService = createMockSignalService();
 
       // A strategy whose config migrates v1 -> v2 by STRIPPING a moved field
@@ -766,44 +739,41 @@ describe("Queue-Based Health Check Executor", () => {
       const strategyMigratingRegistry: HealthCheckRegistry = {
         getStrategy: mock(() => ({
           id: "migrating-strategy",
-          displayName: "Migrating",
+          label: "Migrating",
           config: new Versioned({
             version: 2,
             schema: z.object({ timeout: z.number() }),
-            migrations: [
-              {
-                fromVersion: 1,
-                toVersion: 2,
-                description: "strip endpoint",
-                migrate: (data: unknown): unknown => {
-                  if (
-                    typeof data === "object" &&
-                    data !== null &&
-                    "endpoint" in data
-                  ) {
-                    const timeout = (data as { timeout?: unknown }).timeout;
-                    return { timeout: typeof timeout === "number" ? timeout : 0 };
-                  }
-                  return data;
-                },
+            // Declared stored shapes: a genuine v1 blob carries `endpoint`;
+            // an already-v2 blob passes through untouched (idempotent).
+            migrations: migrationChain<
+              { endpoint: unknown; timeout?: unknown } | { timeout: number }
+            >().step({
+              fromVersion: 1,
+              toVersion: 2,
+              description: "strip endpoint",
+              migrate: (data) => {
+                if ("endpoint" in data) {
+                  const timeout = data.timeout;
+                  return { timeout: typeof timeout === "number" ? timeout : 0 };
+                }
+                return data;
               },
-            ],
+            }),
           }),
           result: new Versioned({ version: 1, schema: z.object({}) }),
           aggregatedResult: new VersionedAggregated({
             version: 1,
             fields: { count: aggregatedCounter({}) },
           }),
-          createClient: mock(async (config: unknown) => {
+          createClient: mock(async ({ config }: { config: unknown }) => {
             capturedStrategyConfig = config;
             return {
               client: { exec: mock(async () => ({})) },
-              close: mock(() => {}),
+              close: async () => mock(() => {})(),
             };
           }),
           mergeResult: mock(() => ({})),
         })),
-        register: mock(() => {}),
         getStrategies: mock(() => []),
         getStrategiesWithMeta: mock(() => []),
       };
@@ -815,7 +785,6 @@ describe("Queue-Based Health Check Executor", () => {
         return { result: {} };
       });
       const migratingCollectorRegistry = {
-        register: mock(() => {}),
         getCollector: mock(() => ({
           collector: {
             id: "migrating-collector",
@@ -823,25 +792,20 @@ describe("Queue-Based Health Check Executor", () => {
             config: new Versioned({
               version: 2,
               schema: z.object({ value: z.string() }),
-              migrations: [
-                {
-                  fromVersion: 1,
-                  toVersion: 2,
-                  description: "rename cmd -> value",
-                  migrate: (data: unknown): unknown => {
-                    if (
-                      typeof data === "object" &&
-                      data !== null &&
-                      "cmd" in data &&
-                      !("value" in data)
-                    ) {
-                      const cmd = (data as { cmd?: unknown }).cmd;
-                      return { value: typeof cmd === "string" ? cmd : "" };
-                    }
-                    return data;
-                  },
+              migrations: migrationChain<
+                { cmd: unknown; value?: undefined } | { value: string }
+              >().step({
+                fromVersion: 1,
+                toVersion: 2,
+                description: "rename cmd -> value",
+                migrate: (data) => {
+                  if ("cmd" in data && data.value === undefined) {
+                    const cmd = data.cmd;
+                    return { value: typeof cmd === "string" ? cmd : "" };
+                  }
+                  return data;
                 },
-              ],
+              }),
             }),
             result: new Versioned({ version: 1, schema: z.object({}) }),
             mergeResult: mock(() => ({})),
@@ -899,9 +863,11 @@ describe("Queue-Based Health Check Executor", () => {
         | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
-        async (
-          handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
-        ) => {
+        async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
           capturedHandler = handler;
         },
       );
@@ -916,22 +882,14 @@ describe("Queue-Based Health Check Executor", () => {
           typeof setupHealthCheckWorker
         >[0]["collectorRegistry"],
         logger: mockLogger,
+        registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
         queueManager: mockQueueManager,
+      }),
         signalService: mockSignalService,
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
-        notificationClient: {
-          notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }),
-        } as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["notificationClient"],
-        maintenanceClient: mockMaintenanceClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["maintenanceClient"],
-        incidentClient: mockIncidentClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["incidentClient"],
         getEmitHook: () => undefined,
         cache: passthroughCache,
         slowCheckRuntime: null,
@@ -999,8 +957,6 @@ describe("Queue-Based Health Check Executor", () => {
       const mockLogger = createMockLogger();
       const mockQueueManager = createMockQueueManager();
       const mockCatalogClient = createMockCatalogClient();
-      const mockMaintenanceClient = createMockMaintenanceClient();
-      const mockIncidentClient = createMockIncidentClient();
       const mockSignalService = createMockSignalService();
 
       (mockCatalogClient.getSystem as any) = mock(async () => ({
@@ -1075,7 +1031,6 @@ describe("Queue-Based Health Check Executor", () => {
         },
       );
       const mockCollectorRegistry = {
-        register: mock(() => {}),
         getCollector: mock(() => ({
           collector: {
             id: "test-collector",
@@ -1096,9 +1051,11 @@ describe("Queue-Based Health Check Executor", () => {
         | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
-        async (
-          handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
-        ) => {
+        async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
           capturedHandler = handler;
         },
       );
@@ -1113,22 +1070,14 @@ describe("Queue-Based Health Check Executor", () => {
           typeof setupHealthCheckWorker
         >[0]["collectorRegistry"],
         logger: mockLogger,
+        registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
         queueManager: mockQueueManager,
+      }),
         signalService: mockSignalService,
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
-        notificationClient: {
-          notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }),
-        } as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["notificationClient"],
-        maintenanceClient: mockMaintenanceClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["maintenanceClient"],
-        incidentClient: mockIncidentClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["incidentClient"],
         getEmitHook: () => undefined,
         cache: passthroughCache,
         slowCheckRuntime: null,
@@ -1417,8 +1366,6 @@ describe("Queue-Based Health Check Executor", () => {
       const mockLogger = createMockLogger();
       const mockQueueManager = createMockQueueManager();
       const mockCatalogClient = createMockCatalogClient();
-      const mockMaintenanceClient = createMockMaintenanceClient();
-      const mockIncidentClient = createMockIncidentClient();
 
       (mockCatalogClient.getSystem as any) = mock(async () => ({
         id: "system-1",
@@ -1487,7 +1434,6 @@ describe("Queue-Based Health Check Executor", () => {
         },
       );
       const mockCollectorRegistry = {
-        register: mock(() => {}),
         getCollector: mock(() => ({
           collector: {
             id: "test-collector",
@@ -1505,9 +1451,11 @@ describe("Queue-Based Health Check Executor", () => {
         | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
         | undefined;
       (queue.consume as any) = mock(
-        async (
-          handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
-        ) => {
+        async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
           capturedHandler = handler;
         },
       );
@@ -1522,22 +1470,14 @@ describe("Queue-Based Health Check Executor", () => {
           typeof setupHealthCheckWorker
         >[0]["collectorRegistry"],
         logger: mockLogger,
+        registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
         queueManager: mockQueueManager,
+      }),
         signalService,
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
         >[0]["catalogClient"],
-        notificationClient: {
-          notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }),
-        } as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["notificationClient"],
-        maintenanceClient: mockMaintenanceClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["maintenanceClient"],
-        incidentClient: mockIncidentClient as unknown as Parameters<
-          typeof setupHealthCheckWorker
-        >[0]["incidentClient"],
         getEmitHook: () => undefined,
         cache: passthroughCache,
         slowCheckRuntime: null,
@@ -1620,8 +1560,6 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
     const mockLogger = createMockLogger();
     const mockQueueManager = createMockQueueManager();
     const mockCatalogClient = createMockCatalogClient();
-    const mockMaintenanceClient = createMockMaintenanceClient();
-    const mockIncidentClient = createMockIncidentClient();
     const mockSignalService = createMockSignalService();
 
     (mockCatalogClient.getSystem as any) = mock(async () => ({
@@ -1690,7 +1628,6 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
     }));
 
     const mockCollectorRegistry = {
-      register: mock(() => {}),
       getCollector: mock(() => ({
         collector: {
           id: "test-collector",
@@ -1712,9 +1649,11 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
       | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
       | undefined;
     (queue.consume as any) = mock(
-      async (
-        handler: (job: { data: HealthCheckJobPayload }) => Promise<void>,
-      ) => {
+      async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
         capturedHandler = handler;
       },
     );
@@ -1729,22 +1668,14 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
         typeof setupHealthCheckWorker
       >[0]["collectorRegistry"],
       logger: mockLogger,
-      queueManager: mockQueueManager,
+      registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
+        queueManager: mockQueueManager,
+      }),
       signalService: mockSignalService,
       catalogClient: mockCatalogClient as unknown as Parameters<
         typeof setupHealthCheckWorker
       >[0]["catalogClient"],
-      notificationClient: {
-        notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }),
-      } as unknown as Parameters<
-        typeof setupHealthCheckWorker
-      >[0]["notificationClient"],
-      maintenanceClient: mockMaintenanceClient as unknown as Parameters<
-        typeof setupHealthCheckWorker
-      >[0]["maintenanceClient"],
-      incidentClient: mockIncidentClient as unknown as Parameters<
-        typeof setupHealthCheckWorker
-      >[0]["incidentClient"],
       getEmitHook: () => undefined,
       cache: passthroughCache,
       slowCheckRuntime: null,
@@ -1781,7 +1712,7 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
       };
     };
     const entry = runResult.metadata.collectors["col-1"];
-    expect(entry._assertionFailed).toBe("code equals 200");
+    expect(entry._assertionFailed).toBe("code should be 200, but was 404");
     expect(entry._assertions?.length).toBe(2);
     expect(entry._assertions?.[0]).toMatchObject({
       field: "ok",
@@ -1837,8 +1768,6 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
     const mockLogger = createMockLogger();
     const mockQueueManager = createMockQueueManager();
     const mockCatalogClient = createMockCatalogClient();
-    const mockMaintenanceClient = createMockMaintenanceClient();
-    const mockIncidentClient = createMockIncidentClient();
     const mockSignalService = createMockSignalService();
 
     (mockCatalogClient.getSystem as any) = mock(async () => ({ id: "system-1", name: "web-01" }));
@@ -1906,7 +1835,6 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
       return { result: {} };
     });
     const mockCollectorRegistry = {
-      register: mock(() => {}),
       getCollector: mock(() => ({
         collector: {
           id: "test-collector",
@@ -1923,7 +1851,11 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
       | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
       | undefined;
     (queue.consume as any) = mock(
-      async (handler: (job: { data: HealthCheckJobPayload }) => Promise<void>) => {
+      async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
         capturedHandler = handler;
       },
     );
@@ -1936,20 +1868,14 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
         typeof setupHealthCheckWorker
       >[0]["collectorRegistry"],
       logger: mockLogger,
-      queueManager: mockQueueManager,
+      registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
+        queueManager: mockQueueManager,
+      }),
       signalService: mockSignalService,
       catalogClient: mockCatalogClient as unknown as Parameters<
         typeof setupHealthCheckWorker
       >[0]["catalogClient"],
-      notificationClient: {
-        notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }),
-      } as unknown as Parameters<typeof setupHealthCheckWorker>[0]["notificationClient"],
-      maintenanceClient: mockMaintenanceClient as unknown as Parameters<
-        typeof setupHealthCheckWorker
-      >[0]["maintenanceClient"],
-      incidentClient: mockIncidentClient as unknown as Parameters<
-        typeof setupHealthCheckWorker
-      >[0]["incidentClient"],
       getEmitHook: () => undefined,
       cache: passthroughCache,
       slowCheckRuntime,
@@ -2003,5 +1929,183 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
     // Healthy slices never touch the lane, so a full lane doesn't defer them.
     expect(collectorRan).toBe(true);
     expect(runInserted).toBe(true);
+  });
+});
+
+describe("executeHealthCheckJob - run captures", () => {
+  async function runOnce({ statusCode }: { statusCode: number }) {
+    const mockDb = createMockDb();
+    const mockQueueManager = createMockQueueManager();
+    const mockCatalogClient = createMockCatalogClient();
+    (mockCatalogClient.getSystem as any) = mock(async () => ({
+      id: "system-1",
+      name: "web-01",
+    }));
+
+    let selectCallCount = 0;
+    (mockDb.select as any) = mock(() => {
+      selectCallCount++;
+      if (selectCallCount === 1) {
+        return {
+          from: mock(() => ({
+            innerJoin: mock(() => ({
+              where: mock(() =>
+                Promise.resolve([
+                  {
+                    configId: "config-1",
+                    configName: "checkout",
+                    strategyId: "test-strategy",
+                    config: { timeout: 5000 },
+                    collectors: [
+                      {
+                        id: "col-1",
+                        collectorId: "test-collector",
+                        config: {},
+                        assertions: [
+                          { field: "code", operator: "equals", value: 200 },
+                        ],
+                      },
+                    ],
+                    interval: 45,
+                    enabled: true,
+                    paused: false,
+                    includeLocal: true,
+                    satelliteIds: [],
+                  },
+                ]),
+              ),
+            })),
+          })),
+        };
+      }
+      return {
+        from: mock(() => ({
+          innerJoin: mock(() => ({
+            where: mock(() => Promise.resolve([])),
+          })),
+        })),
+      };
+    });
+
+    const insertedValues: Record<string, unknown>[] = [];
+    (mockDb.insert as any) = mock(() => ({
+      values: mock((vals: Record<string, unknown>) => {
+        insertedValues.push(vals);
+        return Object.assign(Promise.resolve(), {
+          onConflictDoUpdate: mock(() => Promise.resolve()),
+          onConflictDoNothing: mock(() => Promise.resolve()),
+          returning: mock(() => Promise.resolve([{ id: "run-1" }])),
+        });
+      }),
+    }));
+    const deletes: unknown[] = [];
+    (mockDb.delete as any) = mock((table: unknown) => {
+      deletes.push(table);
+      return { where: mock(() => Promise.resolve()) };
+    });
+
+    const resultSchema = z.object({
+      code: z.number(),
+      body: healthResultString({ "x-ephemeral": true }),
+    });
+    const mockCollectorRegistry = {
+      getCollector: mock(() => ({
+        collector: {
+          id: "test-collector",
+          execute: mock(async () => ({
+            result: { code: statusCode, body: "<h1>hello</h1>" },
+          })),
+          config: new Versioned({ version: 1, schema: z.object({}) }),
+          result: new Versioned({ version: 1, schema: resultSchema }),
+          mergeResult: mock(() => ({})),
+        },
+      })),
+      getCollectors: mock(() => []),
+    };
+
+    const queue =
+      mockQueueManager.getQueue<HealthCheckJobPayload>("health-checks");
+    let capturedHandler:
+      | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
+      | undefined;
+    (queue.consume as any) = mock(
+      async ({
+          consumer: handler,
+        }: {
+          consumer: (job: { data: HealthCheckJobPayload }) => Promise<void>;
+        }) => {
+        capturedHandler = handler;
+      },
+    );
+
+    await setupHealthCheckWorker({
+      db: mockDb as unknown as Parameters<
+        typeof setupHealthCheckWorker
+      >[0]["db"],
+      advisoryLock: mockAdvisoryLock,
+      registry: createMockRegistry(),
+      collectorRegistry: mockCollectorRegistry as unknown as Parameters<
+        typeof setupHealthCheckWorker
+      >[0]["collectorRegistry"],
+      logger: createMockLogger(),
+      registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
+        queueManager: mockQueueManager,
+      }),
+      signalService: createMockSignalService(),
+      catalogClient: mockCatalogClient as unknown as Parameters<
+        typeof setupHealthCheckWorker
+      >[0]["catalogClient"],
+      getEmitHook: () => undefined,
+      cache: passthroughCache,
+      slowCheckRuntime: null,
+    });
+    await capturedHandler?.({
+      data: { configId: "config-1", systemId: "system-1", environmentId: null },
+    }).catch(() => {});
+
+    const runInsert = insertedValues.find(
+      (vals) => "status" in vals && "result" in vals && "latencyMs" in vals,
+    );
+    const captureInsert = insertedValues.find(
+      (vals) => "captures" in vals && "runId" in vals,
+    );
+    return { runInsert, captureInsert, deletes };
+  }
+
+  it("lifts the raw response out of the run row into a capture row", async () => {
+    const { runInsert, captureInsert } = await runOnce({ statusCode: 500 });
+    expect(runInsert?.status).toBe("unhealthy");
+    const entry = (
+      runInsert?.result as {
+        metadata: { collectors: Record<string, Record<string, unknown>> };
+      }
+    ).metadata.collectors["col-1"];
+    // Neither the transient capture nor the ephemeral body reach the run row.
+    expect(entry).not.toHaveProperty("_capture");
+    expect(entry).not.toHaveProperty("body");
+    expect(captureInsert).toMatchObject({
+      runId: "run-1",
+      configurationId: "config-1",
+      systemId: "system-1",
+      healthy: false,
+      captures: {
+        "col-1": {
+          sections: [{ kind: "body", field: "body", text: "<h1>hello</h1>" }],
+        },
+      },
+    });
+  });
+
+  it("a healthy run's capture replaces the previous healthy capture of the slice", async () => {
+    const { captureInsert, deletes } = await runOnce({ statusCode: 200 });
+    expect(captureInsert).toMatchObject({ runId: "run-1", healthy: true });
+    // The previous healthy capture of the slice is deleted first.
+    expect(deletes.length).toBeGreaterThan(0);
+  });
+
+  it("a failing run never deletes another capture", async () => {
+    const { deletes } = await runOnce({ statusCode: 503 });
+    expect(deletes).toEqual([]);
   });
 });

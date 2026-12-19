@@ -7,7 +7,6 @@ import {
   hasActiveTraceFilters,
   maxTraceDuration,
   mergeOlderTraces,
-  parseDurationInput,
   toTraceSearchInput,
 } from "./trace-search";
 
@@ -120,14 +119,5 @@ describe("maxTraceDuration", () => {
   it("returns the largest duration, or 0 when empty", () => {
     expect(maxTraceDuration([summary("a", 10), summary("b", 42)])).toBe(42);
     expect(maxTraceDuration([])).toBe(0);
-  });
-});
-
-describe("parseDurationInput", () => {
-  it("parses non-negative numbers, else null", () => {
-    expect(parseDurationInput("250")).toBe(250);
-    expect(parseDurationInput("  ")).toBeNull();
-    expect(parseDurationInput("-5")).toBeNull();
-    expect(parseDurationInput("abc")).toBeNull();
   });
 });

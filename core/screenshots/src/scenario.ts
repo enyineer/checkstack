@@ -1,3 +1,4 @@
+import type { AssertionSetInput } from "@checkstack/common";
 /**
  * The demo world. A small but believable SaaS stack - a payments company -
  * whose shape lights up every surface: grouped systems across prod/staging, a
@@ -33,12 +34,8 @@ export interface CheckSpec {
   collectors?: {
     collectorId: string;
     config: Record<string, unknown>;
-    assertions?: {
-      field: string;
-      operator: string;
-      jsonPath?: string;
-      value?: unknown;
-    }[];
+    /** Rules in the v2 assertion model (a flat list of rules is fine). */
+    assertions?: AssertionSetInput;
   }[];
   intervalSeconds: number;
   healthProfile: HealthProfile;
@@ -68,7 +65,9 @@ export const ENVIRONMENTS = [
 const httpCollector = (url: string, status = 200) => ({
   collectorId: "healthcheck-http.request",
   config: { url, method: "GET", timeout: 30_000 },
-  assertions: [{ field: "statusCode", operator: "eq", value: status }],
+  assertions: [
+    { field: "statusCode", operator: "equals", value: status },
+  ] satisfies AssertionSetInput,
 });
 
 export const SYSTEMS: SystemSpec[] = [
@@ -140,6 +139,8 @@ export const SYSTEMS: SystemSpec[] = [
           port: 5432,
           database: "payments",
           user: "monitor",
+          // A made-up value: the strategy requires one; no probe ever connects.
+          password: "demo-monitor-password",
         },
         intervalSeconds: 30,
         healthProfile: "solid",

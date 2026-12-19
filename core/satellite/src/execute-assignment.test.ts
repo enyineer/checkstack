@@ -4,7 +4,7 @@ import { configString } from "@checkstack/backend-api";
 import type {
   HealthCheckRegistry,
   CollectorRegistry,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import type { SatelliteAssignment } from "@checkstack/satellite-common";
 import { executeAssignment } from "./execute-assignment";
 
@@ -41,11 +41,11 @@ function makeRegistries(props?: {
       config: {
         schema: z.object({ url: configString({ "x-templatable": true }) }),
       },
-      createClient: mock(async (config: unknown) => {
+      createClient: mock(async ({ config }: { config: unknown }) => {
         connectedWith.value = config;
         return {
           client: { kind: "fake" },
-          close: () => {},
+          close: async () => {},
           ...(props?.timings ? { timings: props.timings } : {}),
         };
       }),

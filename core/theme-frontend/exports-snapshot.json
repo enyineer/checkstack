@@ -1,0 +1,12 @@
+{
+  "package": "@checkstack/theme-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "UseUiPreferencesResult": "interface",
+      "themePlugin": "const",
+      "useUiPreferences": "const"
+    }
+  },
+  "patterns": []
+}

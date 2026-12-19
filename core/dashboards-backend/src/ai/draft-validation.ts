@@ -1,13 +1,18 @@
+import { resolveText } from "@checkstack/common";
 import { z } from "zod";
 import {
   BUILTIN_VISUALIZATION_SPECS,
   DASHBOARD_GRID_COLUMNS,
   DASHBOARD_WIDGET_PANEL_TYPE,
+  migrateStoredDocument,
   WidgetPanelOptionsSchema,
   type DashboardVisualizationSpec,
   type Panel,
 } from "@checkstack/dashboards-common";
-import type { BuildingBlocksRegistry } from "../building-blocks";
+import {
+  parseStoredQuery,
+  type BuildingBlocksRegistry,
+} from "../building-blocks";
 import { renderToolNames } from "./tool-names";
 
 /**
@@ -95,7 +100,7 @@ function validateQueries({
   if (panel.queries.length === 0) {
     warnings.push({
       path: `${path}.queries`,
-      message: `"${viz.label}" panel has no queries, so it shows no data. Add a query (see dashboards_getBuildingBlocks for data sources).`,
+      message: `"${resolveText(viz.label)}" panel has no queries, so it shows no data. Add a query (see dashboards_getBuildingBlocks for data sources).`,
     });
     return;
   }
@@ -122,12 +127,13 @@ function validateQueries({
         message: "This dashboard has no system, so every query needs its own systemId (find it with catalog_listSystems).",
       });
     }
-    const parsed = source.querySchema.safeParse(query.query);
+    const current = parseStoredQuery({ spec: source, query: query.query });
+    const parsed = source.querySchema.safeParse(current);
     if (!parsed.success) {
       errors.push(...zodIssues({ error: parsed.error, prefix: `${qPath}.query` }));
       continue;
     }
-    for (const key of unknownKeys({ schema: source.querySchema, value: query.query })) {
+    for (const key of unknownKeys({ schema: source.querySchema, value: current })) {
       warnings.push({
         path: `${qPath}.query.${key}`,
         message: `"${key}" is not a field of ${source.dataSourceId} and is ignored.`,
@@ -146,7 +152,7 @@ function validateQueries({
     if (!source.produces.some((kind) => viz.accepts.includes(kind))) {
       warnings.push({
         path: qPath,
-        message: `${source.dataSourceId} produces ${source.produces.join("/")} data, which "${viz.label}" does not render well. Better: ${source.ai.visualizations.join(", ")}.`,
+        message: `${source.dataSourceId} produces ${source.produces.join("/")} data, which "${resolveText(viz.label)}" does not render well. Better: ${source.ai.visualizations.join(", ")}.`,
       });
     }
   }
@@ -193,16 +199,20 @@ function validatePanelBody({
     errors.push({ path: `${path}.type`, message: `Unknown panel type "${panel.type}". Use one of: ${knownPanelTypes().join(", ")}.` });
     return;
   }
-  const options = viz.optionsSchema.safeParse(panel.options);
+  const currentOptions = migrateStoredDocument({
+    document: panel.options,
+    versioning: { version: viz.optionsVersion, migrations: viz.optionsMigrations },
+  });
+  const options = viz.optionsSchema.safeParse(currentOptions);
   if (!options.success) {
     errors.push(...zodIssues({ error: options.error, prefix: `${path}.options` }));
   }
-  for (const key of unknownKeys({ schema: viz.optionsSchema, value: panel.options })) {
+  for (const key of unknownKeys({ schema: viz.optionsSchema, value: currentOptions })) {
     warnings.push({ path: `${path}.options.${key}`, message: `"${key}" is not an option of ${viz.visualizationId} and is ignored.` });
   }
   if (!viz.acceptsQueries) {
     if (panel.queries.length > 0) {
-      errors.push({ path: `${path}.queries`, message: `"${viz.label}" panels take no queries; remove them.` });
+      errors.push({ path: `${path}.queries`, message: `"${resolveText(viz.label)}" panels take no queries; remove them.` });
     }
     if (viz.id === "section" && panel.title.trim() === "") {
       warnings.push({ path: `${path}.title`, message: "A section header shows its title; set one." });

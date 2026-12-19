@@ -6,12 +6,12 @@ import {
   humanizeKey,
   isFieldRequired,
   extractDefaults,
+  applySchemaDefaults,
   getCleanDescription,
   isValueEmpty,
   nestedChildrenRequired,
   isFieldHiddenByCondition,
   NONE_SENTINEL,
-  parseSelectValue,
   serializeFormData,
   parseFormData,
   detectEditorType,
@@ -251,28 +251,6 @@ describe("NONE_SENTINEL", () => {
   });
 });
 
-describe("parseSelectValue", () => {
-  it("returns undefined for NONE_SENTINEL", () => {
-    expect(parseSelectValue(NONE_SENTINEL)).toBeUndefined();
-  });
-
-  it("returns undefined for '__none__' string", () => {
-    expect(parseSelectValue("__none__")).toBeUndefined();
-  });
-
-  it("returns the value as-is for regular strings", () => {
-    expect(parseSelectValue("some-role-id")).toBe("some-role-id");
-  });
-
-  it("returns empty string as-is", () => {
-    expect(parseSelectValue("")).toBe("");
-  });
-
-  it("returns whitespace as-is", () => {
-    expect(parseSelectValue("  ")).toBe("  ");
-  });
-});
-
 // =============================================================================
 // Multi-Type Editor Utility Tests
 // =============================================================================
@@ -395,6 +373,19 @@ describe("detectEditorType", () => {
 
     it("should detect valid JSON array", () => {
       expect(detectEditorType("[1, 2, 3]", allTypes)).toBe("json");
+    });
+
+    // Regression: the webhook body's own documented example reopened as
+    // "Plain text" because bare `{{ x | json }}` is not valid JSON as stored.
+    it("detects JSON that contains template expressions", () => {
+      const body =
+        '{\n  "title": {{ trigger.payload.title | json }},\n  "severity": "{{ trigger.payload.severity }}"\n}';
+      expect(detectEditorType(body, allTypes)).toBe("json");
+      expect(detectEditorType("[{{ a | json }}, {{ b | json }}]", allTypes)).toBe("json");
+    });
+
+    it("still rejects text that is not JSON after filling templates", () => {
+      expect(detectEditorType("{ title: {{ x }} }", allTypes)).toBe("raw");
     });
 
     it("should not detect invalid JSON", () => {
@@ -672,5 +663,28 @@ describe("isFieldRequired", () => {
     expect(isFieldRequired({ key: "a", required: ["a"], propSchema: { default: false } })).toBe(false);
     expect(isFieldRequired({ key: "a", required: [], propSchema: {} })).toBe(false);
     expect(isFieldRequired({ key: "a", required: undefined, propSchema: {} })).toBe(false);
+  });
+});
+
+describe("applySchemaDefaults (UX critic M8)", () => {
+  const schema: JsonSchema = {
+    type: "object",
+    properties: {
+      limit: { type: "number", default: 5 },
+      includePast: { type: "boolean", default: true },
+    },
+  };
+
+  it("leaves a value that has every key unchanged, whatever the key order", () => {
+    const value = { includePast: false, limit: 3 };
+    const result = applySchemaDefaults({ schema, value });
+    expect(result.changed).toBe(false);
+    expect(result.value).toBe(value);
+  });
+
+  it("fills only the missing keys", () => {
+    const result = applySchemaDefaults({ schema, value: { limit: 3 } });
+    expect(result.changed).toBe(true);
+    expect(result.value).toEqual({ limit: 3, includePast: true });
   });
 });

@@ -1,9 +1,13 @@
-import { describe, it, expect, mock } from "bun:test";
+import { describe, it, expect } from "bun:test";
 import {
   deleteAutomationEntity,
   GITOPS_MANAGED_BY,
   reconcileAutomation,
 } from "./gitops-kinds";
+import {
+  createRecordingAutomationStore,
+  createTestWrites,
+} from "./automation-writes.test-fakes";
 
 const logger = { info: () => {} };
 
@@ -16,128 +20,124 @@ const spec = {
   max_runs: 10,
 };
 
-function insertMockDb(newId: string) {
-  const values = mock((_input: Record<string, unknown>) => ({
-    returning: mock(() => Promise.resolve([{ id: newId }])),
-  }));
-  return { db: { insert: mock(() => ({ values })) }, values };
-}
-
-function updateMockDb(rows: Array<{ id: string }>) {
-  const set = mock((_input: Record<string, unknown>) => ({
-    where: mock(() => ({ returning: mock(() => Promise.resolve(rows)) })),
-  }));
-  return { db: { update: mock(() => ({ set })) }, set };
+function harness() {
+  const store = createRecordingAutomationStore();
+  const writes = createTestWrites({ automationStore: store });
+  return { store, writes };
 }
 
 describe("reconcileAutomation", () => {
   it("creates a new automation on first reconcile, tagging managed_by=gitops", async () => {
-    const { db, values } = insertMockDb("auto-1");
-    const result = await reconcileAutomation(db as never, {
+    const { store, writes } = harness();
+    const result = await reconcileAutomation({
+      writes,
       entity: { metadata: { name: "notify" }, spec: spec as never },
       logger,
     });
-    expect(result.entityId).toBe("auto-1");
-    const inserted = values.mock.calls[0]?.[0] as unknown as {
-      managedBy: string;
-      name: string;
-      status: string;
-    };
-    expect(inserted.managedBy).toBe(GITOPS_MANAGED_BY);
-    expect(inserted.status).toBe("enabled");
+    const row = store.rows.get(result.entityId);
+    expect(row?.managedBy).toBe(GITOPS_MANAGED_BY);
+    expect(row?.status).toBe("enabled");
+    expect(row?.runAs).toBeNull();
   });
 
   it("uses metadata.title for the name when present", async () => {
-    const { db, values } = insertMockDb("auto-1");
-    await reconcileAutomation(db as never, {
+    const { store, writes } = harness();
+    const result = await reconcileAutomation({
+      writes,
       entity: {
         metadata: { name: "notify", title: "Notify on incident" },
         spec: spec as never,
       },
       logger,
     });
-    const inserted = values.mock.calls[0]?.[0] as unknown as { name: string };
-    expect(inserted.name).toBe("Notify on incident");
+    expect(store.rows.get(result.entityId)?.name).toBe("Notify on incident");
   });
 
   it("updates in place when an existingEntityId is given", async () => {
-    const { db, set } = updateMockDb([{ id: "auto-1" }]);
-    const result = await reconcileAutomation(db as never, {
+    const { store, writes } = harness();
+    const first = await reconcileAutomation({
+      writes,
       entity: { metadata: { name: "notify" }, spec: spec as never },
-      existingEntityId: "auto-1",
       logger,
     });
-    expect(result.entityId).toBe("auto-1");
-    const updated = set.mock.calls[0]?.[0] as unknown as { managedBy: string };
-    expect(updated.managedBy).toBe(GITOPS_MANAGED_BY);
+    const result = await reconcileAutomation({
+      writes,
+      entity: { metadata: { name: "notify", title: "Renamed" }, spec: spec as never },
+      existingEntityId: first.entityId,
+      logger,
+    });
+    expect(result.entityId).toBe(first.entityId);
+    expect(store.calls.map((call) => call.op)).toEqual(["create", "update"]);
+    const row = store.rows.get(first.entityId);
+    expect(row?.name).toBe("Renamed");
+    expect(row?.managedBy).toBe(GITOPS_MANAGED_BY);
   });
 
-  it("falls back to insert when the existing row has vanished", async () => {
-    // update returns no rows → re-create
-    const set = mock(() => ({
-      where: mock(() => ({ returning: mock(() => Promise.resolve([])) })),
-    }));
-    const values = mock(() => ({
-      returning: mock(() => Promise.resolve([{ id: "auto-new" }])),
-    }));
-    const db = {
-      update: mock(() => ({ set })),
-      insert: mock(() => ({ values })),
-    };
-    const result = await reconcileAutomation(db as never, {
+  it("falls back to create when the existing row has vanished", async () => {
+    const { store, writes } = harness();
+    const result = await reconcileAutomation({
+      writes,
       entity: { metadata: { name: "notify" }, spec: spec as never },
       existingEntityId: "gone",
       logger,
     });
-    expect(result.entityId).toBe("auto-new");
-    expect(db.insert).toHaveBeenCalledTimes(1);
+    expect(result.entityId).not.toBe("gone");
+    expect(store.calls.map((call) => call.op)).toEqual(["create"]);
   });
 
-  it("carries the group from metadata.labels.group on insert", async () => {
-    const { db, values } = insertMockDb("auto-1");
-    await reconcileAutomation(db as never, {
+  it("carries the group from metadata.labels.group on create and update", async () => {
+    const { store, writes } = harness();
+    const created = await reconcileAutomation({
+      writes,
       entity: {
         metadata: { name: "notify", labels: { group: "Alerting" } },
         spec: spec as never,
       },
       logger,
     });
-    const inserted = values.mock.calls[0]?.[0] as unknown as { group: string };
-    expect(inserted.group).toBe("Alerting");
-  });
-
-  it("carries the group from metadata.labels.group on update", async () => {
-    const { db, set } = updateMockDb([{ id: "auto-1" }]);
-    await reconcileAutomation(db as never, {
+    expect(store.rows.get(created.entityId)?.group).toBe("Alerting");
+    await reconcileAutomation({
+      writes,
       entity: {
         metadata: { name: "notify", labels: { group: "Networking" } },
         spec: spec as never,
       },
-      existingEntityId: "auto-1",
+      existingEntityId: created.entityId,
       logger,
     });
-    const updated = set.mock.calls[0]?.[0] as unknown as { group: string };
-    expect(updated.group).toBe("Networking");
+    expect(store.rows.get(created.entityId)?.group).toBe("Networking");
   });
 
-  it("sets group to null when the label is absent or blank", async () => {
-    const { db, values } = insertMockDb("auto-1");
-    await reconcileAutomation(db as never, {
+  it("leaves the group unset when the label is absent or blank", async () => {
+    const { store, writes } = harness();
+    const result = await reconcileAutomation({
+      writes,
       entity: {
         metadata: { name: "notify", labels: { group: "  " } },
         spec: spec as never,
       },
       logger,
     });
-    const inserted = values.mock.calls[0]?.[0] as unknown as {
-      group: string | null;
-    };
-    expect(inserted.group).toBeNull();
+    expect(store.rows.get(result.entityId)?.group).toBeUndefined();
+  });
+
+  it("binds the run-as application from metadata.labels.run-as", async () => {
+    const { store, writes } = harness();
+    const result = await reconcileAutomation({
+      writes,
+      entity: {
+        metadata: { name: "notify", labels: { "run-as": "app-1" } },
+        spec: spec as never,
+      },
+      logger,
+    });
+    expect(store.rows.get(result.entityId)?.runAs).toBe("app-1");
   });
 
   it("fills schema defaults (mode / concurrency_scope) from the spec", async () => {
-    const { db, values } = insertMockDb("auto-1");
-    await reconcileAutomation(db as never, {
+    const { store, writes } = harness();
+    const result = await reconcileAutomation({
+      writes,
       // spec omits mode/concurrency_scope → defaults applied on parse.
       entity: {
         metadata: { name: "notify" },
@@ -149,26 +149,39 @@ describe("reconcileAutomation", () => {
       },
       logger,
     });
-    const inserted = values.mock.calls[0]?.[0] as unknown as {
-      definition: { mode: string; concurrency_scope: string };
-    };
-    expect(inserted.definition.mode).toBe("single");
-    expect(inserted.definition.concurrency_scope).toBe("automation");
+    const definition = store.rows.get(result.entityId)?.definition;
+    expect(definition?.mode).toBe("single");
+    expect(definition?.concurrency_scope).toBe("automation");
   });
 });
 
 describe("deleteAutomationEntity", () => {
-  it("deletes the row (guarded to managed_by=gitops)", async () => {
-    const where = mock(() => Promise.resolve());
-    const db = { delete: mock(() => ({ where })) };
-    await deleteAutomationEntity(db as never, { entityId: "auto-1", logger });
-    expect(db.delete).toHaveBeenCalledTimes(1);
-    expect(where).toHaveBeenCalledTimes(1);
+  it("deletes a GitOps-managed row", async () => {
+    const { store, writes } = harness();
+    const { entityId } = await reconcileAutomation({
+      writes,
+      entity: { metadata: { name: "notify" }, spec: spec as never },
+      logger,
+    });
+    await deleteAutomationEntity({ writes, entityId, logger });
+    expect(store.rows.has(entityId)).toBe(false);
+  });
+
+  it("leaves a row an operator took over (no gitops marker)", async () => {
+    const { store, writes } = harness();
+    const created = await store.create({
+      name: "manual",
+      status: "enabled",
+      definition: spec as never,
+      runAs: null,
+    });
+    await deleteAutomationEntity({ writes, entityId: created.id, logger });
+    expect(store.rows.has(created.id)).toBe(true);
   });
 
   it("no-ops when no entityId is given", async () => {
-    const db = { delete: mock(() => ({ where: mock() })) };
-    await deleteAutomationEntity(db as never, { logger });
-    expect(db.delete).not.toHaveBeenCalled();
+    const { store, writes } = harness();
+    await deleteAutomationEntity({ writes, logger });
+    expect(store.calls).toEqual([]);
   });
 });

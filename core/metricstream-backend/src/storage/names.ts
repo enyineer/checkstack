@@ -1,3 +1,4 @@
+import { containsPattern } from "@checkstack/backend-api";
 import type { ScopedQueryRunner } from "@checkstack/backend-api";
 import { and, eq, ilike, sql } from "drizzle-orm";
 import type {
@@ -112,7 +113,7 @@ export async function listMetricNames({
   limit: number;
 }): Promise<MetricNameInfo[]> {
   const where = query
-    ? and(eq(metricNames.streamId, streamId), ilike(metricNames.name, `%${query}%`))
+    ? and(eq(metricNames.streamId, streamId), ilike(metricNames.name, containsPattern(query)))
     : eq(metricNames.streamId, streamId);
   const rows = await runner
     .select()

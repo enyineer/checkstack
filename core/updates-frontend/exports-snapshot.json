@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/updates-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "updatesPlugin": "const"
+    }
+  },
+  "patterns": []
+}

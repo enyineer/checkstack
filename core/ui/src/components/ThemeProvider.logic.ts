@@ -49,3 +49,43 @@ export function parseStoredTheme({
     ? value
     : fallback;
 }
+
+/**
+ * Arbitrates the `<html>` theme class between the app's normal ThemeProvider
+ * and any provider with a `forcedTheme` (kiosk). While at least one forced
+ * provider is mounted, the forced theme wins; when the last one unmounts, the
+ * normal provider's latest theme is restored. A normal provider changing its
+ * theme meanwhile (e.g. the server-side preference arriving) is remembered,
+ * not painted.
+ */
+export interface RootThemeArbiter {
+  /** The normal provider's theme changed; returns the class to paint, if any. */
+  setBase: (theme: ResolvedTheme) => ResolvedTheme | undefined;
+  /** A forced provider mounted; returns the class to paint. */
+  pushForced: (theme: ResolvedTheme) => ResolvedTheme;
+  /** A forced provider unmounted; returns the class to paint. */
+  popForced: () => ResolvedTheme;
+}
+
+export function createRootThemeArbiter({
+  initial,
+}: {
+  initial: ResolvedTheme;
+}): RootThemeArbiter {
+  let base = initial;
+  const forced: ResolvedTheme[] = [];
+  return {
+    setBase: (theme) => {
+      base = theme;
+      return forced.length === 0 ? base : undefined;
+    },
+    pushForced: (theme) => {
+      forced.push(theme);
+      return theme;
+    },
+    popForced: () => {
+      forced.pop();
+      return forced.at(-1) ?? base;
+    },
+  };
+}

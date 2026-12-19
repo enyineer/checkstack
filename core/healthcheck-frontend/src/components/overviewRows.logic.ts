@@ -71,7 +71,7 @@ export interface OverviewCheckLike {
  *
  * A check that only ever runs on the core needs no label - "where" is not a
  * question anyone is asking. It becomes worth naming as soon as the check is
- * probed from more than one place, or is probed from a satellite instead of the
+ * probed from more than one location, or is probed from a satellite instead of the
  * core, because then a row's verdict belongs to ONE location and reading it as
  * the whole check's verdict is exactly the confusion this fix is about.
  */

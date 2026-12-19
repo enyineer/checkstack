@@ -1,3 +1,4 @@
+import { type SandboxPolicy } from "@checkstack/common";
 import {
   assessSandboxHostReadiness,
   detectSandboxCapabilities,
@@ -5,8 +6,7 @@ import {
   logSandboxCapabilitiesAtStartup,
   type SandboxCapabilities,
   type SandboxLogger,
-  type SandboxPolicy,
-} from "@checkstack/backend-api";
+} from "@checkstack/backend-api/sandbox";
 
 /**
  * The startup logger surface this module needs: the narrow {@link SandboxLogger}

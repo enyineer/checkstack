@@ -1,16 +1,12 @@
-import { createRoutes } from "@checkstack/common";
+import { settingsRouteMap } from "@checkstack/common";
+import { scriptPackagesSettingsPage } from "./settings";
 
 /**
- * Route definitions for the script-packages admin UI (Settings -> Script
- * Packages).
+ * Route definitions for the script-packages plugin (Settings > Platform >
+ * Script packages), derived from the settings page descriptor. The sandbox
+ * policy is the page's second section and keeps its own static route
+ * (`sandbox`), which outranks the `:section` route.
  */
-export const scriptPackagesRoutes = createRoutes("script-packages", {
-  /** Admin settings page: allowlist, registry, storage, sync status. */
-  settings: "/",
-  /**
-   * Admin-only global script-sandbox policy editor (resource caps,
-   * filesystem, network egress, privilege). Gated by the dedicated
-   * `script-sandbox.manage` permission, distinct from `script-packages.manage`.
-   */
-  sandbox: "/sandbox",
-});
+export const scriptPackagesRoutes = settingsRouteMap(
+  scriptPackagesSettingsPage,
+);

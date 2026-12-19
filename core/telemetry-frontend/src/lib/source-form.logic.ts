@@ -102,7 +102,7 @@ function resolveInterval<TNull extends null | undefined>({
 }
 
 /**
- * The mutable editor state shared by the create and edit dialogs. `config` is
+ * The mutable state of the source editor (create and edit). `config` is
  * whatever DynamicForm (or a source-config slot) currently holds; secret values
  * a stored instance reads back OMITTED, so a blank secret input means "keep".
  */
@@ -182,6 +182,46 @@ export function buildCreatePayload({
     }),
     teamId: teamId ?? undefined,
   };
+}
+
+/** Inline problems of the source editor, by the field they belong to. */
+export interface SourceEditorErrors {
+  name?: string;
+  config?: string;
+  intervalSeconds?: string;
+  bindings?: string;
+}
+
+/**
+ * Every problem that keeps the source editor from saving, at once and by
+ * field, so each shows inline next to its field. `configValid` is the config
+ * form's own verdict (its fields show their messages themselves).
+ */
+export function validateSourceEditor({
+  descriptor,
+  values,
+  configValid,
+}: {
+  descriptor: SourceTypeDescriptor;
+  values: SourceEditorValues;
+  configValid: boolean;
+}): SourceEditorErrors {
+  const errors: SourceEditorErrors = {};
+  if (values.name.trim().length === 0) errors.name = "Enter a name.";
+  if (!configValid) errors.config = "Fix the highlighted configuration fields.";
+  const min = descriptor.pull?.minIntervalSeconds;
+  if (
+    isPullType(descriptor) &&
+    values.intervalSeconds !== null &&
+    min !== undefined &&
+    values.intervalSeconds < min
+  ) {
+    errors.intervalSeconds = `The poll interval must be at least ${min} seconds.`;
+  }
+  if (bindingsToArray({ descriptor, selection: values.bindings }).length === 0) {
+    errors.bindings = "Route at least one signal to a stream.";
+  }
+  return errors;
 }
 
 /**

@@ -1,5 +1,7 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
+import { pickResource } from "./support/pickers";
+import { createSystemViaEditor } from "./support/catalog";
 
 /**
  * Authenticated E2E for the Incidents area.
@@ -21,7 +23,7 @@ import type { Page } from "@playwright/test";
  *   OUR namespaced incident only)
  *
  * Selectors are derived from the real component source (IncidentConfigPage,
- * IncidentEditor, IncidentDetailPage, SystemIncidentHistoryPage, CatalogConfigPage,
+ * IncidentEditorPage, IncidentDetailPage, SystemIncidentHistoryPage, CatalogConfigPage,
  * SystemEditor) - no invented strings.
  */
 test.describe.configure({ mode: "serial" });
@@ -43,28 +45,11 @@ const NAV_TIMEOUT = 30_000;
  * member count ("… 1 system" / "… N systems"). Mirrors catalog.spec.ts.
  */
 async function expandBrowseSections(page: Page): Promise<void> {
-  const main = page.getByRole("main");
-  const headers = main.getByRole("button", { name: /\d+ systems?$/ });
-  await expect(headers.first()).toBeVisible({ timeout: NAV_TIMEOUT });
-
-  // The health rollup applies asynchronously and collapses all-healthy sections.
-  // We can't wait on the rollup badge to know it settled: a system with no
-  // health data reads "unknown" now and renders NO rollup pill at all. Instead,
-  // poll - open every still-collapsed section until none remain collapsed. A
-  // manual open stores an override that wins over the all-healthy auto-collapse,
-  // so each opened section sticks; one the async rollup collapses later is
-  // re-opened next iteration, and the settle assertion catches it.
-  const collapsed = main.getByRole("button", {
-    name: /\d+ systems?$/,
-    expanded: false,
-  });
-  await expect(async () => {
-    while ((await collapsed.count()) > 0) {
-      await collapsed.first().click();
-    }
-    // SHORT: inside a `toPass` loop, so it must fail fast enough to retry.
-    await expect(collapsed).toHaveCount(0, { timeout: 5000 });
-  }).toPass({ timeout: NAV_TIMEOUT });
+  // The Systems landing is a flat table now (worst status first); there are
+  // no collapsible group sections to open. Wait for the rows to render.
+  await expect(
+    page.getByRole("main").getByTestId("systems-table-row").first(),
+  ).toBeVisible();
 }
 
 /**
@@ -72,50 +57,45 @@ async function expandBrowseSections(page: Page): Promise<void> {
  * catalog browse rows: that view re-renders continuously from the background
  * health slot, detaching freshly-mounted links mid-click. Reading the row's
  * detail href (a stable attribute read) and navigating to it is robust, then
- * the system detail page's incident panel links to history.
+ * the hub's Incidents tab lists the history.
  */
 async function gotoSystemIncidentHistory(page: Page): Promise<void> {
-  await page.goto("/catalog/", { timeout: NAV_TIMEOUT });
+  await page.goto("/systems", { timeout: NAV_TIMEOUT });
   await expandBrowseSections(page);
 
-  const detailLink = page.getByRole("link", { name: SYSTEM_NAME });
+  // Scoped to the page body: the sidebar's "Recent" list also links the
+  // system once it was visited (its status icon's name is not always part of
+  // the link name yet, so `exact` alone cannot tell them apart).
+  const detailLink = page.locator("#main-content").getByRole("link", { name: SYSTEM_NAME, exact: true });
   await expect(detailLink).toBeVisible({ timeout: NAV_TIMEOUT });
   const href = await detailLink.getAttribute("href");
-  expect(href).toMatch(/^\/catalog\/system\//);
+  expect(href).toMatch(/^\/systems\/(?!config|map)/);
   await page.goto(href ?? "", { timeout: NAV_TIMEOUT });
 
   await expect(
     page.getByRole("heading", { name: SYSTEM_NAME }),
   ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-  // The incident panel on the system detail page links to history ("View" when
-  // there are active incidents, "History" once none remain). Read the link's
-  // href and navigate, avoiding the panel's live re-render churn.
-  const historyLink = page
-    .getByRole("link", { name: /^(View|History)$/ })
-    .first();
-  await expect(historyLink).toBeVisible({ timeout: NAV_TIMEOUT });
-  const historyHref = await historyLink.getAttribute("href");
-  expect(historyHref).toMatch(/\/incident\/system\/.+\/incidents/);
-  await page.goto(historyHref ?? "", { timeout: NAV_TIMEOUT });
-
-  await expect(
-    page.getByRole("heading", { name: /Incident History/ }),
-  ).toBeVisible({ timeout: NAV_TIMEOUT });
+  // The system hub's Incidents tab lists the system's incident history.
+  await page.goto(`${href}/incidents`, { timeout: NAV_TIMEOUT });
+  await expect(page.getByTestId("system-incidents-tab")).toBeVisible({
+    timeout: NAV_TIMEOUT,
+  });
 }
 
 test.describe("incidents", () => {
   test("validates that an incident requires at least one system", async ({
     page,
   }) => {
-    await page.goto("/incident/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/incidents", { timeout: NAV_TIMEOUT });
 
-    await page.getByRole("button", { name: "Report Incident", exact: true }).click();
+    await page.getByRole("button", { name: "Report incident", exact: true }).click();
 
-    // The create dialog opens.
-    const dialog = page.getByRole("dialog");
+    // The full-page create editor opens.
+    await expect(page).toHaveURL(/\/incidents\/new(\?|$)/, { timeout: NAV_TIMEOUT });
+    const editor = page.getByRole("main");
     await expect(
-      dialog.getByRole("heading", { name: "Create Incident" }),
+      page.getByRole("heading", { name: "Report incident", level: 1 }),
     ).toBeVisible();
 
     // Provide a title but select NO system, then attempt to create. (We do not
@@ -123,87 +103,74 @@ test.describe("incidents", () => {
     // systems created by other parallel specs. The validation under test fires
     // purely from having zero systems *selected*, independent of how many
     // exist.)
-    await dialog.getByLabel("Title").fill(`Premature incident-${NS}`);
-    await dialog.getByRole("button", { name: "Create" }).click();
+    await editor.getByLabel("Title").fill(`Premature incident-${NS}`);
+    await editor.getByRole("button", { name: "Report incident", exact: true }).click();
 
-    // Validation now surfaces as an inline error and the dialog stays open.
+    // Save names the blocker (inline and in the save bar) and stays on the page.
     await expect(
-      page.getByText("At least one system must be selected"),
+      page.getByText("At least one system must be selected").first(),
     ).toBeVisible();
-    await expect(
-      dialog.getByRole("heading", { name: "Create Incident" }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/incidents\/new(\?|$)/);
 
-    // The form is dirty (title filled), so Cancel opens the discard-confirm
-    // modal instead of closing immediately. Confirm the discard, then the
-    // editor dialog closes. Scope to the discard modal (title "Discard
-    // changes?", confirm button "Discard") to avoid the two-dialog strict-mode
-    // ambiguity while both are mounted.
-    await dialog.getByRole("button", { name: "Cancel" }).click();
+    // The form is dirty (title filled), so Cancel asks before discarding.
+    // Confirm, then the editor is left.
+    await editor.getByRole("button", { name: "Cancel" }).click();
     const discard = page.getByRole("dialog", { name: "Discard changes?" });
     await expect(discard).toBeVisible();
     await discard.getByRole("button", { name: "Discard" }).click();
-    await expect(
-      page.getByRole("dialog", { name: "Create Incident" }),
-    ).toBeHidden();
+    await expect(page).not.toHaveURL(/\/incidents\/new/, { timeout: NAV_TIMEOUT });
   });
 
   test("creates a system via the catalog so incidents can target it", async ({
     page,
   }) => {
-    await page.goto("/catalog/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Catalog Management" }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible();
 
-    // Empty catalog → "Add your first system"; fall back to "Add System".
-    const addFirst = page.getByRole("button", {
-      name: "Add your first system",
-    });
-    const addFirstVisible = await addFirst
-      .isVisible()
-      .catch(() => false);
-    await (addFirstVisible
-      ? addFirst.click()
-      : page.getByRole("button", { name: "Add System" }).click());
-
-    const dialog = page.getByRole("dialog");
-    await expect(
-      dialog.getByRole("heading", { name: "Create System" }),
-    ).toBeVisible();
-
-    await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await dialog.getByRole("button", { name: "Create System" }).click();
-
-    await expect(dialog).toBeHidden();
-    // The new system appears in the management list. Scope to the desktop table:
-    // the ResponsiveTable's display:none MobileCardList duplicates the name.
-    await expect(page.getByRole("table").getByText(SYSTEM_NAME)).toBeVisible();
+    // The full-page "New system" editor; the new system appears in the
+    // management list it returns to.
+    await createSystemViaEditor({ page, name: SYSTEM_NAME });
   });
 
   test("creates an incident against the system", async ({ page }) => {
-    await page.goto("/incident/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/incidents", { timeout: NAV_TIMEOUT });
 
-    await page.getByRole("button", { name: "Report Incident", exact: true }).click();
+    await page.getByRole("button", { name: "Report incident", exact: true }).click();
 
-    const dialog = page.getByRole("dialog");
+    await expect(page).toHaveURL(/\/incidents\/new(\?|$)/, { timeout: NAV_TIMEOUT });
+    const editor = page.getByRole("main");
     await expect(
-      dialog.getByRole("heading", { name: "Create Incident" }),
+      page.getByRole("heading", { name: "Report incident", level: 1 }),
     ).toBeVisible();
 
-    await dialog.getByLabel("Title").fill(INCIDENT_TITLE);
-    await dialog.getByLabel("Description").fill(INCIDENT_DESCRIPTION);
+    await editor.getByLabel("Title").fill(INCIDENT_TITLE);
+    await editor.getByLabel("Description").fill(INCIDENT_DESCRIPTION);
 
-    // Select the system we created (rows are clickable, labelled by name).
-    await dialog.getByText(SYSTEM_NAME).click();
-    await expect(dialog.getByText("1 system(s) selected")).toBeVisible();
+    // Select the system we created by searching the picker for it.
+    await pickResource({
+      page,
+      scope: editor,
+      label: "Affected systems",
+      name: SYSTEM_NAME,
+    });
 
-    await dialog.getByRole("button", { name: "Create" }).click();
-    await expect(dialog).toBeHidden();
+    await editor.getByRole("button", { name: "Report incident", exact: true }).click();
 
-    // The incident is now in the table with an "Investigating" status badge
-    // (the default status for a freshly reported incident).
+    // A new incident opens on its own page, where updates are posted, with
+    // no "Discard changes?" prompt in the way (UX re-check N2).
+    await expect(page).toHaveURL(/\/incidents\/(?!config|new)[^/]+(\?|$)/, {
+      timeout: NAV_TIMEOUT,
+    });
+    await expect(
+      page.getByRole("dialog", { name: "Discard changes?" }),
+    ).toHaveCount(0);
+
+    // It is in the table with an "Investigating" status badge (the default
+    // status for a freshly reported incident).
+    await page.goto("/incidents", { timeout: NAV_TIMEOUT });
     const row = page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) });
     await expect(row).toBeVisible();
     await expect(row.getByText("Investigating")).toBeVisible();
@@ -216,10 +183,13 @@ test.describe("incidents", () => {
     // of a generic "1 active incident" count. The summarising logic is unit
     // tested; nothing proved the title actually reaches the rendered card -
     // the same shape of gap that let inline mentions ship inert.
-    await page.goto("/catalog/", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems", { timeout: NAV_TIMEOUT });
     await expandBrowseSections(page);
 
-    const detailLink = page.getByRole("link", { name: SYSTEM_NAME });
+    // Scoped to the page body: the sidebar's "Recent" list also links the
+  // system once it was visited (its status icon's name is not always part of
+  // the link name yet, so `exact` alone cannot tell them apart).
+  const detailLink = page.locator("#main-content").getByRole("link", { name: SYSTEM_NAME, exact: true });
     await expect(detailLink).toBeVisible({ timeout: NAV_TIMEOUT });
     const href = await detailLink.getAttribute("href");
     await page.goto(href ?? "", { timeout: NAV_TIMEOUT });
@@ -241,7 +211,7 @@ test.describe("incidents", () => {
 
     // Click the incident entry to open its detail page.
     await page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) }).click();
-    await expect(page).toHaveURL(/\/incident\/[^/]+(\?|$)/, {
+    await expect(page).toHaveURL(/\/incidents\/(?!config|new)[^/]+(\?|$)/, {
       timeout: NAV_TIMEOUT,
     });
 
@@ -251,11 +221,11 @@ test.describe("incidents", () => {
     ).toBeVisible();
     await expect(page.getByText(INCIDENT_DESCRIPTION)).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Incident Details" }),
+      page.getByRole("heading", { name: "Incident details" }),
     ).toBeVisible();
     // The affected system is listed.
     await expect(
-      page.getByText(SYSTEM_NAME, { exact: false }),
+      page.getByText(SYSTEM_NAME, { exact: false }).first(),
     ).toBeVisible();
   });
 
@@ -284,7 +254,7 @@ test.describe("incidents", () => {
   test("resolved incident is hidden by default and visible via 'Show resolved'", async ({
     page,
   }) => {
-    await page.goto("/incident/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/incidents", { timeout: NAV_TIMEOUT });
 
     await expect(
       page.getByRole("heading", { name: "Incidents", exact: true }),

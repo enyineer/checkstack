@@ -1,4 +1,3 @@
-import type { PluginMetadata } from "@checkstack/common";
 import { createExtensionPoint } from "./extension-point";
 
 /**
@@ -19,11 +18,18 @@ export interface PublicPathExtensionPoint {
    * must render via the lean public bundle. A request whose pathname equals the
    * prefix or starts with `${prefix}/` is treated as public.
    */
-  registerPublicPath(
-    def: { pathPrefix: string },
-    pluginMetadata: PluginMetadata,
-  ): void;
+  register(def: { pathPrefix: string }): void;
+  /** Drop one of this plugin's prefixes; a no-op for an unknown prefix. */
+  unregister(args: { pathPrefix: string }): void;
 }
 
+/**
+ * Declare a same-origin path prefix whose pages are public and render through
+ * the lean public bundle.
+ */
 export const publicPathExtensionPoint =
-  createExtensionPoint<PublicPathExtensionPoint>("core.publicPath");
+createExtensionPoint<PublicPathExtensionPoint>({
+    id: "core.publicPath",
+    description: "Declare a same-origin path prefix whose pages are public and render through the lean public bundle.",
+    since: "1.0.0",
+  });

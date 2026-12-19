@@ -1,5 +1,10 @@
 import { describe, it, expect } from "bun:test";
-import { evaluateAccess, type ObjectTuple } from "./relation-tuple-store";
+import {
+  evaluateAccess,
+  pickObjectTeams,
+  relationsForTypeGrants,
+  type ObjectTuple,
+} from "./relation-tuple-store";
 
 /**
  * Security-critical decision logic. These cases pin the EXACT behaviour the old
@@ -123,5 +128,65 @@ describe("evaluateAccess", () => {
     expect(
       evaluateAccess({ tuples, userTeamIds: ["t"], action: "read", hasGlobalAccess: false }),
     ).toBe(false);
+  });
+});
+
+describe("relationsForTypeGrants", () => {
+  it("manage counts creator, editor and owner (the nav/route surface gate)", () => {
+    expect(
+      relationsForTypeGrants({ action: "manage", objectGrantsOnly: false }),
+    ).toEqual(["creator", "editor", "owner"]);
+  });
+
+  it("manage on concrete objects drops the type-wide creator grant", () => {
+    expect(
+      relationsForTypeGrants({ action: "manage", objectGrantsOnly: true }),
+    ).toEqual(["editor", "owner"]);
+  });
+
+  it("read counts viewers too and never the creator grant", () => {
+    expect(
+      relationsForTypeGrants({ action: "read", objectGrantsOnly: true }),
+    ).toEqual(["viewer", "responder", "editor", "owner"]);
+    expect(
+      relationsForTypeGrants({ action: "read", objectGrantsOnly: false }),
+    ).toEqual(["viewer", "responder", "editor", "owner"]);
+  });
+});
+
+describe("pickObjectTeams (the team that stands for an object)", () => {
+  const row = (objectId: string, teamName: string, relation: string) => ({
+    objectId,
+    teamId: `id-${teamName}`,
+    teamName,
+    relation,
+  });
+
+  it("without the fallback only owners count", () => {
+    expect(
+      pickObjectTeams({
+        rows: [row("s1", "Payments", "owner"), row("s2", "Edge", "editor")],
+        fallbackToEditors: false,
+      }),
+    ).toEqual([
+      { objectId: "s1", teamId: "id-Payments", teamName: "Payments", relation: "owner" },
+    ]);
+  });
+
+  it("with the fallback an editor team stands in only when no team owns the object", () => {
+    const picked = pickObjectTeams({
+      rows: [
+        row("s1", "Zeta", "editor"),
+        row("s1", "Payments", "owner"),
+        row("s2", "Zeta", "editor"),
+        row("s2", "Alpha", "editor"),
+        row("s3", "Viewers", "viewer"),
+      ],
+      fallbackToEditors: true,
+    });
+    expect(picked.map((o) => [o.objectId, o.teamName, o.relation])).toEqual([
+      ["s1", "Payments", "owner"],
+      ["s2", "Alpha", "editor"],
+    ]);
   });
 });

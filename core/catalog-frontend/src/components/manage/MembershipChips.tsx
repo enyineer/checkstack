@@ -103,7 +103,7 @@ export function MembershipChips({
   const triggerClassName =
     count === 0
       ? "inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-dashed border-border px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-      : "inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-secondary px-2 py-0.5 text-xs text-secondary-foreground transition-colors hover:bg-secondary/80";
+      : "inline-flex items-center gap-1 whitespace-nowrap rounded border border-border bg-card px-2 py-0.5 text-xs text-foreground transition-colors hover:bg-hover";
   const triggerInner =
     count === 0 ? (
       <>
@@ -168,7 +168,7 @@ export function MembershipChips({
                 return (
                   <span
                     key={item.id}
-                    className="inline-flex max-w-full items-center gap-1 rounded-full bg-surface-inset px-2 py-0.5 text-xs text-foreground"
+                    className="inline-flex max-w-full items-center gap-1 rounded bg-surface-inset px-2 py-0.5 text-xs text-foreground"
                   >
                     <span className="truncate">{item.label}</span>
                     {removable && (

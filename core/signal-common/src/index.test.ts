@@ -12,6 +12,7 @@ describe("createSignal", () => {
     const signal = createSignal({
       pluginMetadata: testPlugin,
       event: "test",
+      scope: "plugin",
       payloadSchema: schema,
     });
 
@@ -24,11 +25,13 @@ describe("createSignal", () => {
     const stringSignal = createSignal({
       pluginMetadata: testPlugin,
       event: "string",
+      scope: "plugin",
       payloadSchema: z.string(),
     });
     const numberSignal = createSignal({
       pluginMetadata: otherPlugin,
       event: "number",
+      scope: "plugin",
       payloadSchema: z.number(),
     });
 
@@ -42,6 +45,7 @@ describe("createSignal", () => {
     const signal = createSignal({
       pluginMetadata: testPlugin,
       event: "received",
+      scope: "plugin",
       payloadSchema: z.object({
         id: z.string(),
         title: z.string(),
@@ -67,6 +71,7 @@ describe("createSignal", () => {
     const signal = createSignal({
       pluginMetadata: { pluginId: "healthcheck" },
       event: "system.status_changed",
+      scope: "plugin",
       payloadSchema: z.object({ systemId: z.string() }),
     });
 
@@ -80,6 +85,7 @@ describe("Signal type inference", () => {
     const signal = createSignal({
       pluginMetadata: testPlugin,
       event: "typed",
+      scope: "plugin",
       payloadSchema: z.object({ count: z.number(), name: z.string() }),
     });
 
@@ -111,16 +117,19 @@ describe("Signal ID conventions", () => {
       createSignal({
         pluginMetadata: { pluginId: "notification" },
         event: "received",
+        scope: "plugin",
         payloadSchema: z.string(),
       }),
       createSignal({
         pluginMetadata: { pluginId: "notification" },
         event: "read",
+        scope: "plugin",
         payloadSchema: z.string(),
       }),
       createSignal({
         pluginMetadata: { pluginId: "system" },
         event: "maintenance.scheduled",
+        scope: "plugin",
         payloadSchema: z.string(),
       }),
     ];
@@ -128,5 +137,43 @@ describe("Signal ID conventions", () => {
     for (const signal of signals) {
       expect(signal.id).toMatch(/^[a-z]+(\.[a-z_]+)+$/);
     }
+  });
+});
+
+describe("signal scope is required", () => {
+  it("rejects a signal that does not choose how the frontend refreshes (type error)", () => {
+    // Forgetting `scope` used to fall back to a plugin-wide refetch silently.
+    // It is now a compile error; the directive below fails `bun run typecheck`
+    // if the requirement is ever dropped.
+    expect(() =>
+      createSignal(
+        // @ts-expect-error - `scope` is required
+        {
+          pluginMetadata: { pluginId: "scoped" },
+          event: "forgot",
+          payloadSchema: z.string(),
+        },
+      ),
+    ).toThrow();
+  });
+
+  it("puts a resourceKey extractor on the signal for a scoped one", () => {
+    const signal = createSignal({
+      pluginMetadata: { pluginId: "scoped" },
+      event: "one",
+      payloadSchema: z.object({ id: z.string() }),
+      scope: { resourceKey: (payload) => payload.id },
+    });
+    expect(signal.resourceKey?.({ id: "x" })).toBe("x");
+  });
+
+  it("has no extractor for a plugin-wide one", () => {
+    const signal = createSignal({
+      pluginMetadata: { pluginId: "scoped" },
+      event: "wide",
+      payloadSchema: z.string(),
+      scope: "plugin",
+    });
+    expect(signal.resourceKey).toBeUndefined();
   });
 });

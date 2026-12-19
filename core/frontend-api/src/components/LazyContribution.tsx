@@ -1,4 +1,10 @@
-import React, { Suspense, type ComponentType } from "react";
+import React, {
+  Suspense,
+  createContext,
+  useContext,
+  type ComponentType,
+} from "react";
+import { reportCaughtError } from "../caught-errors";
 
 /**
  * Framework-owned wrapper for a lazily-loaded plugin contribution (a route page
@@ -15,10 +21,12 @@ import React, { Suspense, type ComponentType } from "react";
  *
  * Components are cached by a stable `id` so the same `React.lazy` instance is
  * reused across renders (recreating it would discard its loaded state and
- * remount on every parent render).
+ * remount on every parent render). The entry is tied to the `load` function it
+ * was built from: a plugin reinstalled at another version registers new loaders
+ * under the same ids, and must get components that load its new code.
  */
 
-interface PluginErrorBoundaryProps {
+export interface PluginErrorBoundaryProps {
   /** Human-readable contribution id, used in the console error + fallback. */
   label: string;
   fallback?: React.ReactNode;
@@ -55,7 +63,13 @@ interface PluginErrorBoundaryState {
   hasError: boolean;
 }
 
-class PluginErrorBoundary extends React.Component<
+/**
+ * Error boundary around ONE plugin contribution. Lazy contributions get it
+ * from {@link getLazyContribution}; eager slot components get it from
+ * `ExtensionComponent`, so a filler that throws is contained to its own spot
+ * and never unmounts the slot, its siblings or the host.
+ */
+export class PluginErrorBoundary extends React.Component<
   PluginErrorBoundaryProps,
   PluginErrorBoundaryState
 > {
@@ -70,6 +84,8 @@ class PluginErrorBoundary extends React.Component<
       `❌ Plugin contribution "${this.props.label}" failed to load/render:`,
       error,
     );
+    // Observable by opt-in usage reporting (a no-op without a subscriber).
+    reportCaughtError({ error });
   }
 
   render() {
@@ -80,6 +96,27 @@ class PluginErrorBoundary extends React.Component<
   }
 }
 
+/**
+ * What a lazy contribution shows while its chunk loads. Lazy components are
+ * shared across call sites (cached by `load`), so the fallback cannot be baked
+ * into the component; the host that renders it provides one through this
+ * context (see `ExtensionComponent`'s `fallback`). Nothing by default.
+ */
+export const ContributionFallbackContext = createContext<React.ReactNode>(null);
+
+/**
+ * Clears the provided fallback for everything inside it: only the contribution
+ * the host asked about shows the host's fallback, never a lazy contribution
+ * nested in it (or in the fallback itself, which would recurse).
+ */
+const NoContributionFallback: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => (
+  <ContributionFallbackContext.Provider value={null}>
+    {children}
+  </ContributionFallbackContext.Provider>
+);
+
 /** Props a plugin contribution component may receive (slot context, or none). */
 type ContributionProps = Record<string, unknown>;
 
@@ -89,7 +126,10 @@ interface GetLazyContributionArgs {
   /** Stable identity for caching (route path or extension id). */
   id: string;
   load: LazyLoader;
-  /** Shown while the chunk loads. Defaults to nothing (invisible). */
+  /**
+   * Shown while the chunk loads. Defaults to what the rendering host provides
+   * through {@link ContributionFallbackContext} (nothing when it provides none).
+   */
   suspenseFallback?: React.ReactNode;
   /**
    * Shown if the chunk fails to load/render. Defaults to a small, visible
@@ -99,37 +139,72 @@ interface GetLazyContributionArgs {
 }
 
 // Cache keyed by `id` so the lazy component (and its loaded state) is stable
-// across renders. Contributions have heterogeneous prop shapes, so the cache is
-// typed by the shared `ContributionProps` upper bound.
-const lazyComponentCache = new Map<string, ComponentType<ContributionProps>>();
+// across renders, valid only for the `load` it was built from. Contributions
+// have heterogeneous prop shapes, so the cache is typed by the shared
+// `ContributionProps` upper bound.
+const lazyComponentCache = new Map<
+  string,
+  { load: LazyLoader; component: ComponentType<ContributionProps> }
+>();
+
+// The same `load` function always yields the same component, whatever the id.
+// Two routes that render one page (a list and the list with a row selected)
+// pass one shared `load`, so moving between them keeps the page mounted - and
+// its pagination, date range and scroll - instead of remounting a fresh copy.
+const lazyComponentByLoad = new WeakMap<
+  LazyLoader,
+  ComponentType<ContributionProps>
+>();
 
 /**
  * Return a stable component that lazily loads `load` and renders it inside a
- * Suspense + error boundary. Safe to call on every render — memoised by `id`.
+ * Suspense + error boundary. Safe to call on every render: memoised by `id`
+ * while `load` is the same function, rebuilt when it changes. Calls that pass
+ * the SAME `load` function (under any id) share one component, so React keeps
+ * the rendered page when navigation moves between their routes; the first
+ * call's fallbacks and error label apply.
  */
 export function getLazyContribution({
   id,
   load,
-  suspenseFallback = null,
+  suspenseFallback,
   // Left undefined when the caller passes nothing, so `PluginErrorBoundary`
   // falls back to its visible default notice rather than rendering nothing.
   errorFallback,
 }: GetLazyContributionArgs): ComponentType<ContributionProps> {
   const cached = lazyComponentCache.get(id);
-  if (cached) {
-    return cached;
+  if (cached?.load === load) {
+    return cached.component;
+  }
+  const shared = lazyComponentByLoad.get(load);
+  if (shared) {
+    lazyComponentCache.set(id, { load, component: shared });
+    return shared;
   }
 
   const Lazy = React.lazy(load);
-  const Wrapped: ComponentType<ContributionProps> = (props) => (
-    <PluginErrorBoundary label={id} fallback={errorFallback}>
-      <Suspense fallback={suspenseFallback}>
-        <Lazy {...props} />
-      </Suspense>
-    </PluginErrorBoundary>
-  );
+  const Wrapped: ComponentType<ContributionProps> = (props) => {
+    const hostFallback = useContext(ContributionFallbackContext);
+    const fallback = suspenseFallback ?? hostFallback;
+    return (
+      <PluginErrorBoundary label={id} fallback={errorFallback}>
+        <Suspense
+          fallback={
+            fallback === null ? null : (
+              <NoContributionFallback>{fallback}</NoContributionFallback>
+            )
+          }
+        >
+          <NoContributionFallback>
+            <Lazy {...props} />
+          </NoContributionFallback>
+        </Suspense>
+      </PluginErrorBoundary>
+    );
+  };
   Wrapped.displayName = `LazyContribution(${id})`;
 
-  lazyComponentCache.set(id, Wrapped);
+  lazyComponentCache.set(id, { load, component: Wrapped });
+  lazyComponentByLoad.set(load, Wrapped);
   return Wrapped;
 }

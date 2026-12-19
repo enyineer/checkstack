@@ -10,7 +10,7 @@ This guide walks you through deploying Checkstack using Docker.
 - Docker installed and running
 - PostgreSQL database (or use a managed service like Supabase, Neon, etc.)
 
-## Required Environment Variables
+## Required environment variables
 
 Checkstack requires four environment variables to run:
 
@@ -21,7 +21,7 @@ Checkstack requires four environment variables to run:
 | `BETTER_AUTH_SECRET` | Signs session cookies and OAuth states | Minimum 32 characters |
 | `BASE_URL` | Exact URL used to access Checkstack in the browser | e.g. `http://192.168.1.123:3000` or `https://status.example.com` |
 
-## Generating Secrets
+## Generating secrets
 
 ### ENCRYPTION_MASTER_KEY
 
@@ -49,7 +49,28 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 openssl rand -base64 32
 ```
 
-## Quick Start
+## Script sandbox requirements
+
+Script and shell health checks and the script automation actions run inside a sandbox that is fail-closed by default: if the container runtime does not allow it, Checkstack refuses every script run instead of running it unconfined. The image ships every tool the sandbox needs. The runtime must allow two things:
+
+- **A seccomp profile that permits unprivileged user namespaces.** Docker's default profile blocks the `clone`, `unshare`, `mount` and `pivot_root` calls the sandbox uses. Use the bundled tuned profile, which still blocks the dangerous calls (kernel modules, `reboot`, `kexec`, `ptrace`, ...): `--security-opt seccomp=checkstack-userns.json`.
+- **An unmasked `/proc`.** Docker masks paths under `/proc`, so the sandbox cannot mount a fresh `/proc` for the script: `--security-opt systempaths=unconfined`. The script still never sees the host `/proc`.
+
+Docker reads the profile from a file on the host when the container starts. Download it once, from the same release as your image:
+
+```bash
+curl -fsSLo checkstack-userns.json \
+  https://raw.githubusercontent.com/enyineer/checkstack/main/deploy/seccomp/checkstack-userns.json
+```
+
+The satellite image also bundles it (`docker run --rm ghcr.io/enyineer/checkstack-satellite:latest print-seccomp > checkstack-userns.json`), which works offline.
+
+> [!NOTE]
+> If you allow scripts to reach specific hosts (a non-empty network allow list in **Settings > Platform > Script packages > Sandbox**), the sandbox plumbs that egress with `slirp4netns`, which needs the TUN device: add `--device /dev/net/tun`. The default policy denies all script egress and does not need it.
+
+If you cannot mount the profile file, `--security-opt seccomp=unconfined` works too (scripts stay non-root and namespaced, with a looser syscall filter). If your platform allows neither relaxation, set the sandbox policy to `degrade` in **Settings > Platform > Script packages > Sandbox**; scripts then run with only a timeout and output limits, which is not a security boundary. See [Script sandbox](/checkstack/developer-guide/security/script-sandbox/) for the full model.
+
+## Quick start
 
 ```bash
 # Pull the latest image
@@ -63,10 +84,12 @@ docker run -d \
   -e BETTER_AUTH_SECRET="<your-32-char-secret>" \
   -e BASE_URL="http://192.168.1.123:3000" \
   -p 3000:3000 \
+  --security-opt seccomp=checkstack-userns.json \
+  --security-opt systempaths=unconfined \
   ghcr.io/enyineer/checkstack:latest
 ```
 
-## Docker Compose (Recommended)
+## Docker Compose (recommended)
 
 The Checkstack repository includes a ready-to-use `docker-compose.yml` in the project root that runs both Checkstack and PostgreSQL:
 
@@ -89,7 +112,7 @@ EOF
 docker compose up -d
 ```
 
-### Updating the Checkstack Image
+### Updating the Checkstack image
 
 To update to a newer version:
 
@@ -107,7 +130,7 @@ docker compose up -d
 > image: ghcr.io/enyineer/checkstack:<version>
 > ```
 
-## Quick Start (Single Container)
+## Quick start (single container)
 
 If you already have a PostgreSQL database, you can run Checkstack as a single container:
 
@@ -119,10 +142,12 @@ docker run -d \
   -e BETTER_AUTH_SECRET="<your-32-char-secret>" \
   -e BASE_URL="http://192.168.1.123:3000" \
   -p 3000:3000 \
+  --security-opt seccomp=checkstack-userns.json \
+  --security-opt systempaths=unconfined \
   ghcr.io/enyineer/checkstack:latest
 ```
 
-## Optional Environment Variables
+## Optional environment variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -137,7 +162,7 @@ docker run -d \
 >
 > Upon opening the page eg. at `http://localhost:3000` you'll be greeted with a signup form.
 
-## Health Check
+## Health check
 
 Verify Checkstack is running:
 
@@ -189,7 +214,7 @@ docker compose up -d --force-recreate
 - Ensure PostgreSQL is running and accepting connections
 - Check firewall rules allow connections between containers
 
-## Next Steps
+## Next steps
 
 - [Configure authentication strategies](/checkstack/user-guide/reference/authentication-strategies/)
 - [Set up notification channels](/checkstack/developer-guide/backend/notifications/strategies/)

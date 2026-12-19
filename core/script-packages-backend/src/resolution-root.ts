@@ -1,10 +1,7 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
-import type { SafeDatabase } from "@checkstack/backend-api";
-import { storePaths, resolveScriptPackagesDir } from "./data-dir";
+import { storePaths } from "./data-dir";
 import { readCurrentTarget } from "./atomic-symlink";
-import { createInstallStateStore } from "./install-state-store";
-import { scriptPackageInstallState } from "./schema";
 
 /**
  * What a script-execution call site should do about package resolution.
@@ -101,27 +98,4 @@ export async function resolveResolutionRootFromStore(
     return { mode: "ready", root: paths.current };
   }
   return { mode: "none" };
-}
-
-/**
- * Convenience for central-backend call sites: read the desired hash from the
- * install state and resolve the local resolution-root status against the
- * default `<dataDir>/script-packages` store. Plugins that execute user
- * scripts call this per run.
- */
-export async function resolveResolutionRootForHost({
-  db,
-  hostLabel = "central backend",
-}: {
-  db: SafeDatabase<{
-    scriptPackageInstallState: typeof scriptPackageInstallState;
-  }>;
-  hostLabel?: string;
-}): Promise<ResolutionRootStatus> {
-  const state = await createInstallStateStore(db).load();
-  return resolveResolutionRoot({
-    desiredLockfileHash: state.lockfileHash,
-    storeRoot: resolveScriptPackagesDir(),
-    hostLabel,
-  });
 }

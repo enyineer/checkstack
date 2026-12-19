@@ -1,3 +1,4 @@
+import { type ResolvedTimeRange, type TimeRange } from "@checkstack/common";
 import React, { useCallback, useMemo, useState } from "react";
 import ReactGridLayout, {
   noCompactor,
@@ -8,14 +9,7 @@ import ReactGridLayout, {
 import "react-grid-layout/css/styles.css";
 import "./dashboard-grid.css";
 import { cn, usePerformance } from "@checkstack/ui";
-import {
-  DASHBOARD_WIDGET_PANEL_TYPE,
-  DASHBOARD_GRID_COLUMNS,
-  DASHBOARD_MAX_PANEL_HEIGHT,
-  type Panel,
-  type ResolvedTimeRange,
-  type TimeRange,
-} from "@checkstack/dashboards-common";
+import { DASHBOARD_WIDGET_PANEL_TYPE, DASHBOARD_GRID_COLUMNS, DASHBOARD_MAX_PANEL_HEIGHT, type Panel } from "@checkstack/dashboards-common";
 import type {
   RegisteredDataSource,
   RegisteredVisualization,
@@ -27,8 +21,8 @@ import {
   rowsForHeight,
   setWidgetHeightMode,
   widgetHeightMode,
-} from "../lib/home";
-import { fitLayout } from "../lib/fit-layout";
+} from "../lib/widget-panels";
+import { collapsedPanelIds, fitLayout } from "../lib/fit-layout";
 import { DashboardPanel, PANEL_DRAG_HANDLE } from "./DashboardPanel";
 import { WidgetPanel, widgetForPanel } from "./WidgetPanel";
 
@@ -157,6 +151,12 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
     return fitLayout({ panels, fitted });
   }, [panels, contentHeights, editing]);
 
+  // Widgets that render nothing: hidden outright (see `collapsedPanelIds`).
+  const collapsed = useMemo(
+    () => collapsedPanelIds({ positions: fittedPositions }),
+    [fittedPositions],
+  );
+
   const layout: Layout = useMemo(
     () =>
       panels.map((p) => {
@@ -272,7 +272,17 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
           onLayoutChange={handleLayoutChange}
         >
           {panels.map((panel) => (
-            <div key={panel.id}>{renderPanel(panel, false)}</div>
+            <div
+              key={panel.id}
+              // Still mounted so the widget can report content later.
+              className={
+                collapsed.has(panel.id)
+                  ? "!h-0 overflow-hidden"
+                  : undefined
+              }
+            >
+              {renderPanel(panel, false)}
+            </div>
           ))}
         </ReactGridLayout>
       )}

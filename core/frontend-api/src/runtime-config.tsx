@@ -51,6 +51,37 @@ interface RuntimeConfigContextValue {
 // Module-level cache for synchronous access from non-React code
 let cachedConfig: RuntimeConfig | undefined;
 
+/** The one in-flight `/api/config` request of this page load. */
+let configRequest: Promise<RuntimeConfig> | undefined;
+
+/**
+ * Fetch `/api/config` ONCE per page load: the boot entry (`main.tsx`, to pick
+ * a bundle) and {@link RuntimeConfigProvider} (also run twice by StrictMode)
+ * share this request instead of sending three (UX re-check M13). A failed
+ * request is forgotten so a later call retries.
+ */
+export function fetchRuntimeConfigOnce(): Promise<RuntimeConfig> {
+  configRequest ??= (async () => {
+    const response = await fetch("/api/config", { credentials: "include" });
+    if (!response.ok) {
+      throw new Error(`Failed to fetch runtime config: ${response.status}`);
+    }
+    // Trusted same-origin backend payload.
+    return (await response.json()) as RuntimeConfig;
+  })();
+  const request = configRequest;
+  request.catch(() => {
+    if (configRequest === request) configRequest = undefined;
+  });
+  return request;
+}
+
+/** Test seam: forget the shared request (each test boots a fresh page). */
+export function resetRuntimeConfigRequestForTests(): void {
+  configRequest = undefined;
+  cachedConfig = undefined;
+}
+
 /**
  * Get the cached runtime config synchronously.
  * Returns undefined if config hasn't been loaded yet.
@@ -155,12 +186,9 @@ export const RuntimeConfigProvider: React.FC<RuntimeConfigProviderProps> = ({
 
     const fetchConfig = async () => {
       try {
-        // Step 1: Fetch config from same-origin backend (always succeeds).
-        const response = await fetch("/api/config");
-        if (!response.ok) {
-          throw new Error(`Failed to fetch runtime config: ${response.status}`);
-        }
-        const data = (await response.json()) as RuntimeConfig;
+        // Step 1: Fetch config from same-origin backend (always succeeds),
+        // sharing the boot entry's request.
+        const data = await fetchRuntimeConfigOnce();
 
         // Step 2: Validate the returned baseUrl is actually reachable.
         // We only need to probe when baseUrl differs from the current page

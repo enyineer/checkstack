@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { toInputJsonSchema, toJsonSchema, configString } from "@checkstack/backend-api";
-import type { RegisteredAiTool } from "./tool-registry";
+import {
+  toInputJsonSchema,
+  toJsonSchema,
+  secret,
+} from "@checkstack/backend-api";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { serializeTool, serializeTools } from "./serializer";
 
 describe("serializeTool", () => {
@@ -118,7 +122,7 @@ describe("serializeTool", () => {
       name: "thing.configure",
       description: "Configure a thing.",
       effect: "read",
-      input: z.object({ apiKey: configString({ "x-secret": true }) }),
+      input: z.object({ apiKey: secret() }),
       requiredAccessRules: ["ai.tools.manage"],
       execute: () => Promise.resolve({}),
     };

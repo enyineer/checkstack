@@ -35,8 +35,6 @@ export function generateTypeDefinitions(options: GenerateTypesOptions): string {
 interface IntegrationScriptResult {
   /** Optional external ID for tracking (e.g., ticket number, message ID) */
   id?: string;
-  /** Optional external ID alias */
-  externalId?: string;
 }
 
 /** Event being delivered to this integration script */

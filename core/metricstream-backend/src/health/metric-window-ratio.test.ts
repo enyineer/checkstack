@@ -1,5 +1,4 @@
 import { describe, it, expect } from "bun:test";
-import { evaluateAssertions } from "@checkstack/backend-api";
 import type {
   CounterKind,
   LabelFilter,
@@ -9,6 +8,24 @@ import type { SeriesCumulativePoint, SeriesWindowAggregate } from "../storage";
 import type { MetricStreamHealthReader } from "./reader";
 import type { MetricStreamHealthClient } from "./strategy";
 import { MetricWindowCollector } from "./metric-window-collector";
+import { evaluateAssertionSet, normalizeAssertionSet } from "@checkstack/common";
+/** First failing rule's message (v2 engine), or null when every rule passes. */
+function firstRuleFailure({
+  rules,
+  result,
+}: {
+  rules: unknown;
+  result: Record<string, unknown>;
+}): string | null {
+  const evaluation = evaluateAssertionSet({
+    set: normalizeAssertionSet(rules),
+    result,
+  });
+  return evaluation.verdict === "healthy"
+    ? null
+    : (evaluation.summary ?? "Rule failed");
+}
+
 
 // Ratio mode of the metric-window collector, end to end over an IN-MEMORY reader
 // (the DB-backed reader is covered by health.it.test.ts). Each scenario seeds
@@ -269,17 +286,11 @@ describe("metric-window ratio mode", () => {
     expect(result.ratio).toBe(0);
     // A skipped ratio does not fail a `ratio < 0.02` error-rate assertion ...
     expect(
-      evaluateAssertions(
-        [{ field: "ratio", operator: "lessThan", value: 0.02 }],
-        result,
-      ),
+      firstRuleFailure({ rules: [{ field: "ratio", operator: "lessThan", value: 0.02 }], result: result }),
     ).toBeNull();
     // ... and the documented pairing makes it explicit when wanted.
     expect(
-      evaluateAssertions(
-        [{ field: "ratioEvaluated", operator: "isTrue" }],
-        result,
-      ),
+      firstRuleFailure({ rules: [{ field: "ratioEvaluated", operator: "isTrue" }], result: result }),
     ).not.toBeNull();
   });
 
@@ -435,10 +446,7 @@ describe("metric-window ratio groupBy", () => {
     expect(result.ratio).toBeCloseTo(24 / 204, 6);
     expect(result.ratioEvaluated).toBe(true);
     expect(
-      evaluateAssertions(
-        [{ field: "worstGroupRatio", operator: "lessThan", value: 0.05 }],
-        result,
-      ),
+      firstRuleFailure({ rules: [{ field: "worstGroupRatio", operator: "lessThan", value: 0.05 }], result: result }),
     ).not.toBeNull();
   });
 
@@ -559,9 +567,9 @@ describe("metric-window ratio aggregation", () => {
         ratioEvaluated,
       },
     });
-    const first = collector.mergeResult(undefined, run(0.1, true));
-    const second = collector.mergeResult(first, run(0, false));
-    const third = collector.mergeResult(second, run(0.3, true));
+    const first = collector.mergeResult({ existing: undefined, run: run(0.1, true) });
+    const second = collector.mergeResult({ existing: first, run: run(0, false) });
+    const third = collector.mergeResult({ existing: second, run: run(0.3, true) });
     expect(third.avgRatio.avg).toBeCloseTo(0.2, 6);
   });
 });

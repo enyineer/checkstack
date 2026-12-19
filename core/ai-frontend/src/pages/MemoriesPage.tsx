@@ -1,5 +1,4 @@
 import { PageLayout, Card, CardContent } from "@checkstack/ui";
-import { Brain } from "lucide-react";
 import { MemoryList } from "../components/MemoryList";
 
 /**
@@ -12,7 +11,6 @@ export function MemoriesPage() {
     <PageLayout
       title="Assistant memory"
       subtitle="Durable notes the assistant recalls across conversations: your preferences and lasting facts about your systems. Delete any that are stale."
-      icon={Brain}
     >
       <Card>
         <CardContent className="p-4">

@@ -5,8 +5,10 @@ import {
   Checkbox,
   DataTable,
   type DataTableColumn,
+  CreateActionOwnerContext,
   EmptyState,
   ListEmptyState,
+  useCreateActionScope,
   RowAction,
   RowActions,
 } from "@checkstack/ui";
@@ -26,7 +28,7 @@ import {
   catalogAccess,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
-import { Plus, Boxes, Pencil, Copy, Trash2, Trash, Eye } from "lucide-react";
+import { Plus, Boxes, Pencil, Copy, Trash, Eye } from "lucide-react";
 import type { Environment, System } from "../../api";
 import { AssignMenu } from "./AssignMenu";
 import { MembershipChips } from "./MembershipChips";
@@ -72,7 +74,7 @@ export function EnvironmentsTab(
   // edited or deleted (the backend `enforceNotGitOpsLocked` rejects both).
   const { getLock } = useProvenanceLocks();
 
-  // `Add Environment` is gated on the create verdict (true for env creators AND,
+  // `Add environment` is gated on the create verdict (true for env creators AND,
   // via `alsoAcceptCreatorOf`, system creators); per-row edit/delete are gated on
   // a manage grant for THAT environment. Resolved once for the whole tab.
   const accessApi = useApi(accessApiRef);
@@ -144,6 +146,7 @@ export function EnvironmentsTab(
     [allSystems, canManageSystem],
   );
 
+  const createScope = useCreateActionScope();
   const header = (
     <div className="mb-4 flex items-center justify-between gap-2">
       <div>
@@ -162,10 +165,10 @@ export function EnvironmentsTab(
           can edit or delete one.
         </p>
       </div>
-      {canCreate && (
+      {canCreate && createScope.visible && (
         <Button size="sm" onClick={onAddEnvironment}>
           <Plus className="mr-2 h-4 w-4" />
-          Add Environment
+          Add environment
         </Button>
       )}
     </div>
@@ -174,7 +177,7 @@ export function EnvironmentsTab(
   const columns: DataTableColumn<Environment>[] = [
     {
       id: "select",
-      headClassName: "w-10",
+      width: "2.5rem",
       header: (
         <Checkbox
           checked={allSelected}
@@ -249,7 +252,7 @@ export function EnvironmentsTab(
     {
       id: "fields",
       header: "Fields",
-      headClassName: "w-20",
+      width: "5rem",
       cellClassName: "text-sm text-muted-foreground",
       sortValue: (environment) =>
         Object.keys(environment.metadata ?? {}).length,
@@ -264,7 +267,8 @@ export function EnvironmentsTab(
     {
       id: "actions",
       header: "Actions",
-      headClassName: "w-px text-right",
+      width: "1px",
+      headClassName: "text-right",
       cell: (environment) => (
         <EnvironmentActions
           environment={environment}
@@ -284,9 +288,10 @@ export function EnvironmentsTab(
 
   if (totalCount === 0) {
     return (
-      <div>
+      <CreateActionOwnerContext.Provider value={createScope.value}>
         {header}
         <EmptyState
+          ownsCreateAction
           icon={<Boxes className="size-10" />}
           title="No environments yet"
           description="Environments (prod, staging, eu-west, …) hold custom fields you can attach to systems and reference in templates."
@@ -294,17 +299,17 @@ export function EnvironmentsTab(
             canCreate ? (
               <Button onClick={onAddEnvironment}>
                 <Plus className="mr-2 h-4 w-4" />
-                Add your first environment
+                Add environment
               </Button>
             ) : undefined
           }
         />
-      </div>
+      </CreateActionOwnerContext.Provider>
     );
   }
 
   return (
-    <div>
+    <CreateActionOwnerContext.Provider value={createScope.value}>
       {header}
       <EnvironmentFieldsDialog
         environment={viewingEnvironment}
@@ -330,7 +335,7 @@ export function EnvironmentsTab(
             resourceType={catalogResourceTypes.environment}
             resources={selectedVisible.map((id) => ({
               id,
-              name: environments.find((e) => e.id === id)?.name ?? id,
+              name: environments.find((e) => e.id === id)?.name ?? "Unknown environment",
             }))}
             onDone={clearSelection}
           />
@@ -361,7 +366,7 @@ export function EnvironmentsTab(
             resource="environments"
             description="No environments match the current search."
             actions={
-              <Button variant="outline" onClick={props.onClearFilters}>
+              <Button variant="secondary" onClick={props.onClearFilters}>
                 Clear filters
               </Button>
             }
@@ -448,7 +453,7 @@ export function EnvironmentsTab(
           );
         }}
       />
-    </div>
+    </CreateActionOwnerContext.Provider>
   );
 }
 
@@ -583,7 +588,7 @@ function EnvironmentActions({
       )}
       {canManage && (
         <RowAction
-          icon={Trash2}
+          icon={Trash}
           tone="destructive"
           label={`Delete ${environment.name}`}
           disabled={isLocked}

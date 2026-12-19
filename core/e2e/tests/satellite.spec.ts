@@ -1,7 +1,7 @@
-import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { test, expect, findUuids } from "@checkstack/test-utils-frontend/playwright";
 
 /**
- * Satellites read/create UI (route `/satellite/`).
+ * Satellites read/create UI (route `/settings/satellites`).
  *
  * Boot-once variant: the backend boots and the DB is reset ONCE, then all
  * boot-once specs run in PARALLEL against that single shared DB. The DB is
@@ -37,21 +37,26 @@ test.describe("satellites", () => {
   test("renders the page chrome with title, subtitle and create action", async ({
     page,
   }) => {
-    await page.goto("/satellite/", { waitUntil: "load", timeout: 30_000 });
+    await page.goto("/settings/satellites", { waitUntil: "load", timeout: 30_000 });
 
-    // PageLayout renders the title as an <h2> heading.
+    // The settings shell titles the page from its descriptor (label and
+    // description) as an <h2> heading.
     await expect(
-      page.getByRole("heading", { name: "Satellites" }),
+      page.getByRole("heading", { name: "Satellites", level: 1, exact: true }),
     ).toBeVisible();
     await expect(
       page.getByText(
-        "Manage distributed satellite nodes for remote health check execution",
+        "Remote agents that run health checks from other networks.",
       ),
     ).toBeVisible();
 
-    // The header action button to register a satellite.
+    // Exactly ONE "Add satellite" button: in the header when satellites
+    // exist, in the empty state (header action hidden) when none do.
     await expect(
-      page.getByRole("button", { name: "Create Satellite", exact: true }),
+      page.getByRole("button", { name: "Add satellite", exact: true }),
+    ).toHaveCount(1);
+    await expect(
+      page.getByRole("button", { name: "Add satellite", exact: true }),
     ).toBeVisible();
 
     // We must NOT be on the catch-all 404.
@@ -61,20 +66,23 @@ test.describe("satellites", () => {
   test("the create affordance opens the registration dialog", async ({
     page,
   }) => {
-    await page.goto("/satellite/", { waitUntil: "load", timeout: 30_000 });
+    await page.goto("/settings/satellites", { waitUntil: "load", timeout: 30_000 });
 
-    await page
-      .getByRole("button", { name: "Create Satellite", exact: true })
-      .click();
+    const createButton = page.getByRole("button", {
+      name: "Add satellite",
+      exact: true,
+    });
+    await expect(createButton).toHaveCount(1);
+    await createButton.click();
 
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(
-      dialog.getByRole("heading", { name: "Create Satellite" }),
+      dialog.getByRole("heading", { name: "Add satellite" }),
     ).toBeVisible();
     await expect(
       dialog.getByText(
-        "Deploy a satellite node to run health checks from a remote location.",
+        /Register a satellite to run health checks from a remote location\./,
       ),
     ).toBeVisible();
 
@@ -94,11 +102,14 @@ test.describe("satellites", () => {
   });
 
   test("creates a namespaced satellite and lists it", async ({ page }) => {
-    await page.goto("/satellite/", { waitUntil: "load", timeout: 30_000 });
+    await page.goto("/settings/satellites", { waitUntil: "load", timeout: 30_000 });
 
-    await page
-      .getByRole("button", { name: "Create Satellite", exact: true })
-      .click();
+    const createButton = page.getByRole("button", {
+      name: "Add satellite",
+      exact: true,
+    });
+    await expect(createButton).toHaveCount(1);
+    await createButton.click();
 
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -106,16 +117,16 @@ test.describe("satellites", () => {
     await dialog.getByLabel("Name").fill(SATELLITE_NAME);
     await dialog.getByLabel("Region").fill(SATELLITE_REGION);
 
-    // The dialog's submit button shares the "Create Satellite" label with the
-    // header action, so scope the click to the dialog.
+    // The dialog's submit button shares the "Add satellite" label with the
+    // page's create action, so scope the click to the dialog.
     await dialog
-      .getByRole("button", { name: "Create Satellite", exact: true })
+      .getByRole("button", { name: "Add satellite", exact: true })
       .click();
 
     // On success the dialog switches to the credentials view (it does not
     // auto-close); the one-time token must be acknowledged via "Done".
     await expect(
-      dialog.getByRole("heading", { name: "Satellite Created" }),
+      dialog.getByRole("heading", { name: "Satellite created" }),
     ).toBeVisible({ timeout: 30_000 });
     await dialog.getByRole("button", { name: "Done" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -125,5 +136,22 @@ test.describe("satellites", () => {
     await expect(satelliteName(page, SATELLITE_NAME)).toBeVisible({
       timeout: 30_000,
     });
+  });
+
+  test("a satellite row shows its name and region, never its id, and the region stays on one line", async ({
+    page,
+  }) => {
+    await page.goto("/settings/satellites", { waitUntil: "load", timeout: 30_000 });
+    const name = satelliteName(page, SATELLITE_NAME);
+    await expect(name).toBeVisible({ timeout: 30_000 });
+    const row = page.getByRole("row").filter({ hasText: SATELLITE_NAME });
+    // The generic id-leak scan exempts <IdText>, so check the row's text
+    // directly: a UUID here is the id shown as a subtitle under the name.
+    expect(findUuids({ text: (await row.textContent()) ?? "" })).toEqual([]);
+    expect(await row.locator("[data-id-display]").count()).toBe(0);
+    // The region is one line: its cell is no taller than a one-line cell.
+    const region = row.getByText(SATELLITE_REGION, { exact: true });
+    const box = (await region.boundingBox())!;
+    expect(box.height).toBeLessThan(24);
   });
 });

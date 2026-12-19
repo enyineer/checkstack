@@ -11,22 +11,25 @@
   },
   "checkstack": {
     "type": "common",
-    "pluginId": "{{pluginBaseName}}"
+    "engines": "{{hostEngines}}",
+    "apiVersion": {{apiVersion}}
   },
   "scripts": {
     "pack": "checkstack-scripts plugin-pack",
     "typecheck": "tsgo -b",
     "lint": "bun run lint:code",
-    "lint:code": "eslint . --max-warnings 0"
+    "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test"
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
     "@orpc/contract": "^1.13.2",
-    "zod": "^3.23.0"
+    "zod": "^4.2.1"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.4.4",
     "typescript": "^5.7.2"
   }
 }

@@ -51,7 +51,9 @@ function makeBatchMockDb(tables: {
     delete: mock((table: unknown) => ({
       where: mock((cond: unknown) => {
         deleted.push({ table, cond });
-        return Promise.resolve();
+        return Object.assign(Promise.resolve(), {
+          returning: () => Promise.resolve([{ id: "row" }]),
+        });
       }),
     })),
   };
@@ -83,7 +85,9 @@ describe("EntityService", () => {
       })),
     })),
     delete: mock(() => ({
-      where: mock(() => Promise.resolve()),
+      where: mock(() => ({
+        returning: mock(() => Promise.resolve([{ id: "test" }])),
+      })),
     })),
   } as unknown as SafeDatabase<typeof schema>;
 

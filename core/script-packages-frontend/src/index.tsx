@@ -1,20 +1,26 @@
-import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { scriptPackageVulnerabilityEvidence } from "./problem-evidence";
 import {
-  scriptPackagesRoutes,
-  scriptPackagesAccess,
-  scriptSandboxAccess,
+  scriptPackagesSettingsPage,
   pluginMetadata,
 } from "@checkstack/script-packages-common";
-import { Package, ShieldCheck } from "lucide-react";
+
+const loadLandingPage = () =>
+  import("./pages/ScriptPackagesLanding").then((m) => ({
+    default: m.ScriptPackagesLanding,
+  }));
 
 /**
  * Frontend plugin for script-package management.
  *
  * Routes:
- *  - `/script-packages/` -> the admin settings page (allowlist,
- *    registry/storage summary, install state + size, satellite sync). Gated
- *    on `script-packages.manage`.
- *  - `/script-packages/sandbox` -> the global script-sandbox policy editor,
+ *  - `/settings/script-packages` -> the admin settings page (allowlist,
+ *    registry/storage summary, install state + size, satellite sync). The
+ *    Packages section is gated on `script-packages.read` (read-only; each
+ *    control is gated on its own procedure) and the Sandbox
+ *    section on `script-sandbox.manage` by the settings shell; the route has
+ *    no rule of its own so either permission reaches the page.
+ *  - `/settings/script-packages/sandbox` -> the global script-sandbox policy editor,
  *    gated on the dedicated admin `script-sandbox.manage` permission.
  *
  * The `useScriptPackageTypeAcquisition()` hook (exported below) gives editor
@@ -24,38 +30,25 @@ import { Package, ShieldCheck } from "lucide-react";
  */
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  routes: [
-    {
-      route: scriptPackagesRoutes.routes.settings,
-      load: () =>
-        import("./pages/ScriptPackagesSettingsPage").then((m) => ({
-          default: m.ScriptPackagesSettingsPage,
-        })),
-      title: "Script packages",
-      accessRule: scriptPackagesAccess.manage,
-      nav: {
-        group: NavGroups.developer,
-        order: 0,
-        icon: Package,
-        label: "Script Packages",
+  settings: {
+    pages: [
+      {
+        descriptor: scriptPackagesSettingsPage,
+        sectionLayout: "tabs",
+        // The page route is gated by the union of its sections, so either
+        // permission reaches it; the settings shell then shows each section
+        // only to who may change it.
+        load: loadLandingPage,
+        sectionLoads: {
+          sandbox: () =>
+            import("./pages/SandboxSettingsPage").then((m) => ({
+              default: m.SandboxSettingsPage,
+            })),
+        },
       },
-    },
-    {
-      route: scriptPackagesRoutes.routes.sandbox,
-      load: () =>
-        import("./pages/SandboxSettingsPage").then((m) => ({
-          default: m.SandboxSettingsPage,
-        })),
-      title: "Script sandbox",
-      accessRule: scriptSandboxAccess.manage,
-      nav: {
-        group: NavGroups.developer,
-        order: 1,
-        icon: ShieldCheck,
-        label: "Script Sandbox",
-      },
-    },
-  ],
+    ],
+  },
+  extensions: [scriptPackageVulnerabilityEvidence],
 });
 
 export { useScriptPackageTypeAcquisition } from "./useScriptPackageTypeAcquisition";

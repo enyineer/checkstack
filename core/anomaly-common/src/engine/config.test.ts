@@ -47,7 +47,7 @@ describe("Anomaly Engine - Config Override Mechanism", () => {
       ...defaultTemplate,
       fieldOverrides: {
         "some.field": {
-          sensitivity: 2,
+          sensitivity: "low",
           confirmationWindow: 5,
           driftEnabled: false,
           driftThreshold: 4,
@@ -64,10 +64,10 @@ describe("Anomaly Engine - Config Override Mechanism", () => {
   test("assignment field override beats template field override", () => {
     const template: AnomalySettings = {
       ...defaultTemplate,
-      fieldOverrides: { "some.field": { sensitivity: 2 } },
+      fieldOverrides: { "some.field": { sensitivity: "low" } },
     };
     const assignment: Partial<AnomalySettings> = {
-      fieldOverrides: { "some.field": { sensitivity: 0.5 } },
+      fieldOverrides: { "some.field": { sensitivity: "very-high" } },
     };
     const result = resolveEffectiveConfig("some.field", template, assignment);
     expect(result.sensitivity).toBe(0.5);
@@ -98,7 +98,7 @@ describe("Anomaly Engine - Config Override Mechanism", () => {
   test("field override beats schema defaults", () => {
     const template: AnomalySettings = {
       ...defaultTemplate,
-      fieldOverrides: { "some.field": { sensitivity: 0.7 } },
+      fieldOverrides: { "some.field": { sensitivity: "high" } },
     };
     const result = resolveEffectiveConfig(
       "some.field",
@@ -128,9 +128,9 @@ describe("Anomaly Engine - Config Override Mechanism", () => {
   test("preserves explicit falsy values", () => {
     const template: AnomalySettings = {
       ...defaultTemplate,
-      fieldOverrides: { "some.field": { sensitivity: 0 } },
+      fieldOverrides: { "some.field": { driftEnabled: false } },
     };
-    expect(resolveEffectiveConfig("some.field", template).sensitivity).toBe(0);
+    expect(resolveEffectiveConfig("some.field", template).driftEnabled).toBe(false);
   });
 
   test("explicit 0 floor from field override re-enables noise (overrides schema default)", () => {

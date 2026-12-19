@@ -1,0 +1,81 @@
+import type { CacheProvider } from "@checkstack/cache-api";
+
+interface Entry {
+  value: unknown;
+  expiresAt: number | undefined;
+}
+
+/**
+ * A cache provider: key-value storage with an optional TTL. A teaching
+ * implementation of {@link CacheProvider}: replace the `Map` with calls to your
+ * store (Redis, Memcached, ...). Keep the contract: `get` never returns an
+ * expired value, `set` replaces value AND TTL, and every method is explicit
+ * (all arguments are one object).
+ */
+export function createMemoryCache({
+  maxEntries,
+  now = Date.now,
+}: {
+  maxEntries: number;
+  /** The clock; tests inject their own. */
+  now?: () => number;
+}): CacheProvider {
+  const store = new Map<string, Entry>();
+
+  const live = ({ key }: { key: string }): Entry | undefined => {
+    const entry = store.get(key);
+    if (entry?.expiresAt !== undefined && now() >= entry.expiresAt) {
+      store.delete(key);
+      return undefined;
+    }
+    return entry;
+  };
+
+  return {
+    async get<T>({ key }: { key: string }) {
+      return live({ key })?.value as T | undefined;
+    },
+    async set<T>({
+      key,
+      value,
+      ttlMs,
+    }: {
+      key: string;
+      value: T;
+      ttlMs?: number;
+    }) {
+      store.delete(key);
+      // Evict the oldest entry (insertion order) when the cache is full.
+      if (store.size >= maxEntries) {
+        const oldest = store.keys().next();
+        if (!oldest.done) store.delete(oldest.value);
+      }
+      store.set(key, {
+        value,
+        expiresAt: ttlMs === undefined ? undefined : now() + ttlMs,
+      });
+    },
+    async delete({ key }) {
+      store.delete(key);
+    },
+    async deleteByPrefix({ prefix }) {
+      let removed = 0;
+      for (const key of [...store.keys()]) {
+        if (key.startsWith(prefix)) {
+          store.delete(key);
+          removed++;
+        }
+      }
+      return removed;
+    },
+    async has({ key }) {
+      return live({ key }) !== undefined;
+    },
+    async testConnection() {
+      return { ok: true, message: "The in-memory cache is ready." };
+    },
+    async close() {
+      store.clear();
+    },
+  };
+}

@@ -17,7 +17,16 @@
       "path": "../notification-common"
     },
     {
+      "path": "../problems-common"
+    },
+    {
       "path": "../signal-common"
+    },
+    {
+      "path": "../status-page-common"
+    },
+    {
+      "path": "../tips-common"
     }
   ]
 }

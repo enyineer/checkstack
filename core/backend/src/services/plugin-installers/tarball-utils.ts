@@ -4,6 +4,7 @@ import {
   type InstallPackageMetadata,
   type PluginBundleManifest,
 } from "@checkstack/common";
+import { gunzipSync } from "node:zlib";
 
 // Import tar lazily (only when readTarEntries is actually invoked) so the
 // module loads after Bun's test-preload mock chain has settled; in production
@@ -19,6 +20,43 @@ async function getTarEntries(): Promise<typeof import("tar").entries> {
  * authoritatively enforces; this is a quick rejection before bytes hit DB.
  */
 export const MAX_TARBALL_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
+
+/**
+ * Upper bound on the UNCOMPRESSED size of a gzipped tarball. Caps a small
+ * compression bomb: `gunzipSync` stops and throws once the output would
+ * exceed this, so it can never expand without bound.
+ */
+export const MAX_UNCOMPRESSED_TARBALL_BYTES = 4 * MAX_TARBALL_SIZE_BYTES;
+
+/** True when the bytes start with the gzip magic number (1f 8b). */
+export function isGzip(bytes: Uint8Array): boolean {
+  return bytes.byteLength >= 2 && bytes[0] === 0x1F && bytes[1] === 0x8B;
+}
+
+/**
+ * Gunzip with Node's zlib under a hard output cap. We do NOT let `tar`
+ * decompress: its gzip codec uses the web `DecompressionStream`, whose
+ * `writable` Bun intermittently returns without `getWriter`, failing the
+ * read with "getWriter is not a function" depending on what ran earlier in
+ * the process.
+ */
+export function gunzipCapped(bytes: Uint8Array): Uint8Array {
+  try {
+    return new Uint8Array(
+      gunzipSync(bytes, { maxOutputLength: MAX_UNCOMPRESSED_TARBALL_BYTES }),
+    );
+  } catch (error) {
+    if (
+      error instanceof RangeError ||
+      (error as { code?: string }).code === "ERR_BUFFER_TOO_LARGE"
+    ) {
+      throw new Error(
+        `Tarball expands beyond the maximum uncompressed size of ${MAX_UNCOMPRESSED_TARBALL_BYTES} bytes`,
+      );
+    }
+    throw error;
+  }
+}
 
 const TAR_PREFIX = "package/"; // npm pack always wraps content in `package/`
 
@@ -40,9 +78,10 @@ export async function readTarEntries(
   const result: Array<{ path: string; bytes: Uint8Array }> = [];
   const entries = await getTarEntries();
 
-  // `entries()` detects gzip itself and caps the decompression ratio, so a
-  // small compressed bomb cannot expand without bound.
-  for await (const entry of entries(tarball, { strict: false })) {
+  // Decompress ourselves (see `gunzipCapped`); `tar` then only parses a
+  // plain archive.
+  const plain = isGzip(tarball) ? gunzipCapped(tarball) : tarball;
+  for await (const entry of entries(plain, { strict: false })) {
     if (entry.type !== "File" && entry.type !== "OldFile") continue;
     result.push({ path: entry.path, bytes: await entry.bytes() });
   }

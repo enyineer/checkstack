@@ -16,14 +16,14 @@
     "pack": "bunx @checkstack/scripts plugin-pack"
   },
   "dependencies": {
-    "@checkstack/backend-api": "workspace:*",
-    "@checkstack/automation-backend": "workspace:*",
+    "@checkstack/automation-backend-api": "workspace:*",
     "@checkstack/automation-common": "workspace:*",
+    "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/script-packages-backend": "workspace:*",
     "@checkstack/script-packages-common": "workspace:*",
-    "@checkstack/secrets-common": "workspace:*",
     "@checkstack/secrets-backend": "workspace:*",
+    "@checkstack/secrets-common": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {

@@ -2,7 +2,45 @@ import { describe, it, expect } from "bun:test";
 import {
   entityEnvelopeSchema,
   CHECKSTACK_API_VERSION,
+  CHECKSTACK_API_VERSION_ALIASES,
+  normalizeApiVersion,
+  isKnownApiVersion,
 } from "./entity-envelope";
+
+describe("apiVersion alias", () => {
+  it("is the stable v1 spelling, not the alpha one", () => {
+    expect(CHECKSTACK_API_VERSION).toBe("checkstack.io/v1");
+    expect(CHECKSTACK_API_VERSION_ALIASES).toContain("checkstack.io/v1alpha1");
+    expect(CHECKSTACK_API_VERSION_ALIASES).not.toContain(CHECKSTACK_API_VERSION);
+  });
+
+  it("normalizes the alias to the current version and leaves others alone", () => {
+    expect(normalizeApiVersion("checkstack.io/v1alpha1")).toBe(
+      CHECKSTACK_API_VERSION,
+    );
+    expect(normalizeApiVersion(CHECKSTACK_API_VERSION)).toBe(
+      CHECKSTACK_API_VERSION,
+    );
+    expect(normalizeApiVersion("checkstack.io/v2")).toBe("checkstack.io/v2");
+  });
+
+  it("knows the current version and its aliases, and rejects the rest", () => {
+    expect(isKnownApiVersion(CHECKSTACK_API_VERSION)).toBe(true);
+    expect(isKnownApiVersion("checkstack.io/v1alpha1")).toBe(true);
+    expect(isKnownApiVersion("checkstack.io/v2")).toBe(false);
+    expect(isKnownApiVersion("other.io/v1")).toBe(false);
+  });
+
+  it("accepts a document written with the alias", () => {
+    const result = entityEnvelopeSchema.safeParse({
+      apiVersion: "checkstack.io/v1alpha1",
+      kind: "System",
+      metadata: { name: "payment-service" },
+      spec: {},
+    });
+    expect(result.success).toBe(true);
+  });
+});
 
 describe("entityEnvelopeSchema", () => {
   it("accepts a valid entity envelope", () => {

@@ -1,0 +1,1481 @@
+{
+  "pluginId": "anomaly",
+  "procedures": {
+    "getAnomalies": {
+      "input": {
+        "properties": {
+          "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "spike",
+              "drift"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "suspicious",
+              "anomaly",
+              "recovered"
+            ],
+            "type": "string"
+          },
+          "suppression": {
+            "enum": [
+              "active",
+              "suppressed",
+              "all"
+            ],
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "baselineStdDev": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "baselineValue": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "configurationId": {
+              "type": "string"
+            },
+            "confirmationThreshold": {
+              "type": "number"
+            },
+            "confirmedAt": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "deviation": {
+              "type": "number"
+            },
+            "direction": {
+              "enum": [
+                "above",
+                "below",
+                "changed"
+              ],
+              "type": "string"
+            },
+            "environmentId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "fieldPath": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "spike",
+                "drift"
+              ],
+              "type": "string"
+            },
+            "metadata": {
+              "anyOf": [
+                {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "observedValue": {
+              "type": "string"
+            },
+            "recoveredAt": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "startedAt": {
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "suspicious",
+                "anomaly",
+                "recovered"
+              ],
+              "type": "string"
+            },
+            "suppressedAt": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "suppressedBaseline": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "suppressedValue": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "suspiciousRunCount": {
+              "type": "number"
+            },
+            "systemId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "systemId",
+            "configurationId",
+            "environmentId",
+            "fieldPath",
+            "kind",
+            "state",
+            "direction",
+            "baselineValue",
+            "baselineStdDev",
+            "observedValue",
+            "deviation",
+            "suspiciousRunCount",
+            "confirmationThreshold",
+            "startedAt",
+            "confirmedAt",
+            "recoveredAt",
+            "suppressedAt",
+            "suppressedValue",
+            "suppressedBaseline",
+            "metadata"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getAnomalyAssignmentConfig": {
+      "input": {
+        "properties": {
+          "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId",
+          "configurationId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "additionalProperties": false,
+                "properties": {
+                  "baselineWindow": {
+                    "maxLength": 20,
+                    "type": "string"
+                  },
+                  "confirmationWindow": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "driftEnabled": {
+                    "type": "boolean"
+                  },
+                  "driftThreshold": {
+                    "type": "number"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "fieldOverrides": {
+                    "additionalProperties": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "confirmationWindow": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "direction": {
+                          "enum": [
+                            "higher-is-better",
+                            "lower-is-better",
+                            "deviation",
+                            "dominance"
+                          ],
+                          "type": "string"
+                        },
+                        "driftEnabled": {
+                          "type": "boolean"
+                        },
+                        "driftThreshold": {
+                          "type": "number"
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "minAbsoluteDelta": {
+                          "minimum": 0,
+                          "type": "number"
+                        },
+                        "minRelativeDelta": {
+                          "minimum": 0,
+                          "type": "number"
+                        },
+                        "sensitivity": {
+                          "enum": [
+                            "very-high",
+                            "high",
+                            "normal",
+                            "reduced",
+                            "low",
+                            "very-low",
+                            "minimal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "notify": {
+                    "type": "boolean"
+                  },
+                  "sensitivity": {
+                    "enum": [
+                      "very-high",
+                      "high",
+                      "normal",
+                      "reduced",
+                      "low",
+                      "very-low",
+                      "minimal"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "migratedAt": {},
+              "originalVersion": {
+                "type": "number"
+              },
+              "version": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "version",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "getAnomalyBaselines": {
+      "input": {
+        "properties": {
+          "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId",
+          "configurationId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "computedAt": {
+              "type": "string"
+            },
+            "configurationId": {
+              "type": "string"
+            },
+            "dominantRatio": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "dominantValue": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "environmentId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "fieldPath": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "mean": {
+              "type": "number"
+            },
+            "sampleCount": {
+              "type": "number"
+            },
+            "stdDev": {
+              "type": "number"
+            },
+            "systemId": {
+              "type": "string"
+            },
+            "trendSlope": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "systemId",
+            "configurationId",
+            "environmentId",
+            "fieldPath",
+            "mean",
+            "stdDev",
+            "trendSlope",
+            "sampleCount",
+            "computedAt",
+            "dominantValue",
+            "dominantRatio"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getAnomalyConfig": {
+      "input": {
+        "properties": {
+          "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "configurationId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "baselineWindow": {
+                "maxLength": 20,
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "fieldOverrides": {
+                "additionalProperties": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "confirmationWindow": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "direction": {
+                      "enum": [
+                        "higher-is-better",
+                        "lower-is-better",
+                        "deviation",
+                        "dominance"
+                      ],
+                      "type": "string"
+                    },
+                    "driftEnabled": {
+                      "type": "boolean"
+                    },
+                    "driftThreshold": {
+                      "type": "number"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "minAbsoluteDelta": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "minRelativeDelta": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "sensitivity": {
+                      "enum": [
+                        "very-high",
+                        "high",
+                        "normal",
+                        "reduced",
+                        "low",
+                        "very-low",
+                        "minimal"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "notify": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled",
+              "baselineWindow",
+              "notify"
+            ],
+            "type": "object"
+          },
+          "migratedAt": {},
+          "originalVersion": {
+            "type": "number"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "version",
+          "data"
+        ],
+        "type": "object"
+      }
+    },
+    "getAnomalyCounts": {
+      "input": {
+        "properties": {
+          "systemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "suppressed": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "suspicious": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active",
+          "suspicious",
+          "suppressed"
+        ],
+        "type": "object"
+      }
+    },
+    "listAnomaliesPage": {
+      "input": {
+        "properties": {
+          "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "cursor": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "endDate": {},
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "spike",
+              "drift"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "startDate": {},
+          "states": {
+            "items": {
+              "enum": [
+                "suspicious",
+                "anomaly",
+                "recovered"
+              ],
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "suppression": {
+            "enum": [
+              "active",
+              "suppressed",
+              "all"
+            ],
+            "type": "string"
+          },
+          "systemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "baselineStdDev": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "baselineValue": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "configurationId": {
+                  "type": "string"
+                },
+                "confirmationThreshold": {
+                  "type": "number"
+                },
+                "confirmedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "deviation": {
+                  "type": "number"
+                },
+                "direction": {
+                  "enum": [
+                    "above",
+                    "below",
+                    "changed"
+                  ],
+                  "type": "string"
+                },
+                "environmentId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fieldPath": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "spike",
+                    "drift"
+                  ],
+                  "type": "string"
+                },
+                "metadata": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": {},
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "observedValue": {
+                  "type": "string"
+                },
+                "recoveredAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startedAt": {
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "suspicious",
+                    "anomaly",
+                    "recovered"
+                  ],
+                  "type": "string"
+                },
+                "suppressedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "suppressedBaseline": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "suppressedValue": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "suspiciousRunCount": {
+                  "type": "number"
+                },
+                "systemId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "systemId",
+                "configurationId",
+                "environmentId",
+                "fieldPath",
+                "kind",
+                "state",
+                "direction",
+                "baselineValue",
+                "baselineStdDev",
+                "observedValue",
+                "deviation",
+                "suspiciousRunCount",
+                "confirmationThreshold",
+                "startedAt",
+                "confirmedAt",
+                "recoveredAt",
+                "suppressedAt",
+                "suppressedValue",
+                "suppressedBaseline",
+                "metadata"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      }
+    },
+    "listAnomalyNotificationMutes": {
+      "input": {
+        "properties": {
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fieldPath": {
+              "type": "string"
+            },
+            "mutedAt": {
+              "type": "string"
+            },
+            "systemId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "systemId",
+            "fieldPath",
+            "mutedAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "listAnomalyRules": {
+      "input": {
+        "properties": {},
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "rules": {
+            "additionalProperties": {
+              "additionalProperties": false,
+              "properties": {
+                "activeAnomalyCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "configurationId": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "exceptions": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "overriddenSettings": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "systemId": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "systemId",
+                      "overriddenSettings"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "hasTemplate": {
+                  "type": "boolean"
+                },
+                "settingsSummary": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "configurationId",
+                "hasTemplate",
+                "enabled",
+                "settingsSummary",
+                "exceptions",
+                "activeAnomalyCount"
+              ],
+              "type": "object"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "type": "object"
+      }
+    },
+    "muteAnomalyNotification": {
+      "input": {
+        "properties": {
+          "fieldPath": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "suppressAnomaly": {
+      "input": {
+        "properties": {
+          "anomalyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId",
+          "anomalyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "unmuteAnomalyNotification": {
+      "input": {
+        "properties": {
+          "fieldPath": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "unsuppressAnomaly": {
+      "input": {
+        "properties": {
+          "anomalyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId",
+          "anomalyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "updateAnomalyAssignmentConfig": {
+      "input": {
+        "properties": {
+          "config": {
+            "properties": {
+              "baselineWindow": {
+                "maxLength": 20,
+                "type": "string"
+              },
+              "confirmationWindow": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "driftEnabled": {
+                "type": "boolean"
+              },
+              "driftThreshold": {
+                "type": "number"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "fieldOverrides": {
+                "additionalProperties": {
+                  "properties": {
+                    "confirmationWindow": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "direction": {
+                      "enum": [
+                        "higher-is-better",
+                        "lower-is-better",
+                        "deviation",
+                        "dominance"
+                      ],
+                      "type": "string"
+                    },
+                    "driftEnabled": {
+                      "type": "boolean"
+                    },
+                    "driftThreshold": {
+                      "type": "number"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "minAbsoluteDelta": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "minRelativeDelta": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "sensitivity": {
+                      "enum": [
+                        "very-high",
+                        "high",
+                        "normal",
+                        "reduced",
+                        "low",
+                        "very-low",
+                        "minimal"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "notify": {
+                "type": "boolean"
+              },
+              "sensitivity": {
+                "enum": [
+                  "very-high",
+                  "high",
+                  "normal",
+                  "reduced",
+                  "low",
+                  "very-low",
+                  "minimal"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId",
+          "configurationId",
+          "config"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "baselineWindow": {
+                "maxLength": 20,
+                "type": "string"
+              },
+              "confirmationWindow": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "driftEnabled": {
+                "type": "boolean"
+              },
+              "driftThreshold": {
+                "type": "number"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "fieldOverrides": {
+                "additionalProperties": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "confirmationWindow": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "direction": {
+                      "enum": [
+                        "higher-is-better",
+                        "lower-is-better",
+                        "deviation",
+                        "dominance"
+                      ],
+                      "type": "string"
+                    },
+                    "driftEnabled": {
+                      "type": "boolean"
+                    },
+                    "driftThreshold": {
+                      "type": "number"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "minAbsoluteDelta": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "minRelativeDelta": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "sensitivity": {
+                      "enum": [
+                        "very-high",
+                        "high",
+                        "normal",
+                        "reduced",
+                        "low",
+                        "very-low",
+                        "minimal"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "notify": {
+                "type": "boolean"
+              },
+              "sensitivity": {
+                "enum": [
+                  "very-high",
+                  "high",
+                  "normal",
+                  "reduced",
+                  "low",
+                  "very-low",
+                  "minimal"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "migratedAt": {},
+          "originalVersion": {
+            "type": "number"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "version",
+          "data"
+        ],
+        "type": "object"
+      }
+    },
+    "updateAnomalyConfig": {
+      "input": {
+        "properties": {
+          "config": {
+            "properties": {
+              "baselineWindow": {
+                "maxLength": 20,
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "fieldOverrides": {
+                "additionalProperties": {
+                  "properties": {
+                    "confirmationWindow": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "direction": {
+                      "enum": [
+                        "higher-is-better",
+                        "lower-is-better",
+                        "deviation",
+                        "dominance"
+                      ],
+                      "type": "string"
+                    },
+                    "driftEnabled": {
+                      "type": "boolean"
+                    },
+                    "driftThreshold": {
+                      "type": "number"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "minAbsoluteDelta": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "minRelativeDelta": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "sensitivity": {
+                      "enum": [
+                        "very-high",
+                        "high",
+                        "normal",
+                        "reduced",
+                        "low",
+                        "very-low",
+                        "minimal"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "notify": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "configurationId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "configurationId",
+          "config"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "baselineWindow": {
+                "maxLength": 20,
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "fieldOverrides": {
+                "additionalProperties": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "confirmationWindow": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "direction": {
+                      "enum": [
+                        "higher-is-better",
+                        "lower-is-better",
+                        "deviation",
+                        "dominance"
+                      ],
+                      "type": "string"
+                    },
+                    "driftEnabled": {
+                      "type": "boolean"
+                    },
+                    "driftThreshold": {
+                      "type": "number"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "minAbsoluteDelta": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "minRelativeDelta": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "sensitivity": {
+                      "enum": [
+                        "very-high",
+                        "high",
+                        "normal",
+                        "reduced",
+                        "low",
+                        "very-low",
+                        "minimal"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "notify": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled",
+              "baselineWindow",
+              "notify"
+            ],
+            "type": "object"
+          },
+          "migratedAt": {},
+          "originalVersion": {
+            "type": "number"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "version",
+          "data"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

@@ -31,6 +31,10 @@ services:
       - "3000:3000"
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-checkstack}:${POSTGRES_PASSWORD:-checkstack}@postgres:5432/${POSTGRES_DB:-checkstack}
+    # Required by the fail-closed script sandbox (see "Script sandbox" below).
+    security_opt:
+      - seccomp=./checkstack-userns.json
+      - systempaths=unconfined
     depends_on:
       postgres:
         condition: service_healthy
@@ -59,6 +63,9 @@ services:
   # satellite:
   #   image: ghcr.io/enyineer/checkstack-satellite:<version>
   #   restart: unless-stopped
+  #   security_opt:
+  #     - seccomp=./checkstack-userns.json
+  #     - systempaths=unconfined
   #   environment:
   #     CHECKSTACK_CORE_URL: http://checkstack:3000
   #     CHECKSTACK_SATELLITE_CLIENT_ID: ${SATELLITE_CLIENT_ID}
@@ -78,6 +85,35 @@ A few things worth noting:
 - **Postgres has a healthcheck.** `depends_on` with `service_healthy` waits for Postgres to be ready before starting Checkstack.
 - **The Checkstack healthcheck probes `/.checkstack/ready`.** This is the readiness probe and returns 200 only when plugins have finished loading. See [Health probes](/checkstack/user-guide/reference/health-probes/).
 - **A single named volume** (`postgres_data`) holds your database. Back this up.
+- **`security_opt` enables the script sandbox.** Without it Checkstack refuses every script and shell health check. See the next section.
+
+## Script sandbox
+
+Script and shell health checks and the script automation actions run in a sandbox that is fail-closed by default: when the runtime does not allow it, Checkstack refuses the run instead of running the script unconfined. The two `security_opt` lines allow it:
+
+- `seccomp=./checkstack-userns.json` is the bundled tuned seccomp profile. Docker's default profile blocks the unprivileged user-namespace calls the sandbox needs; this one permits them and still blocks the dangerous set (kernel modules, `reboot`, `kexec`, `ptrace`, ...).
+- `systempaths=unconfined` unmasks `/proc` so the sandbox can mount a fresh `/proc` for the script. The script never sees the host `/proc`.
+
+Docker reads the profile from the host, relative to the compose file. Download it next to `docker-compose.yml`, from the same release as your image:
+
+```bash
+curl -fsSLo checkstack-userns.json \
+  https://raw.githubusercontent.com/enyineer/checkstack/main/deploy/seccomp/checkstack-userns.json
+```
+
+The satellite image bundles the same file: `docker run --rm ghcr.io/enyineer/checkstack-satellite:<version> print-seccomp > checkstack-userns.json` works offline.
+
+> [!NOTE]
+> A non-empty network allow list for scripts (**Settings > Platform > Script packages > Sandbox**) is plumbed with `slirp4netns`, which needs the TUN device. Add it to the service when you allow script egress:
+>
+> ```yaml
+>     devices:
+>       - /dev/net/tun
+> ```
+>
+> The default policy denies all script egress and does not need it.
+
+If you cannot ship the profile file, use `seccomp=unconfined` instead (scripts stay non-root and namespaced, with a looser syscall filter). If your platform allows neither line, set the sandbox policy to `degrade` in **Settings > Platform > Script packages > Sandbox**; scripts then run with only a timeout and output limits, which is not a security boundary. See [Script sandbox](/checkstack/developer-guide/security/script-sandbox/) for the full model.
 
 ## The `.env` file
 
@@ -194,13 +230,13 @@ Store the dump and your `.env` somewhere safe. You need both to restore: the dum
 
 The compose file ships with a commented `satellite:` block. To use it:
 
-1. Create a satellite record in the Checkstack UI (**Infrastructure -> Satellites -> Add satellite**). Copy the client ID and token shown after creation.
+1. Create a satellite record in the Checkstack UI (**Settings > Platform > Satellites**, then **Add satellite**). Copy the client ID and token shown after creation.
 2. Add the values to your `.env`:
    ```env
    SATELLITE_CLIENT_ID=<uuid-from-ui>
    SATELLITE_TOKEN=<one-time-token-from-ui>
    ```
-3. Uncomment the `satellite:` service in `docker-compose.yml`.
+3. Uncomment the `satellite:` service in `docker-compose.yml`. It keeps the same `security_opt` lines as the core, because a satellite runs script checks in the same sandbox.
 4. `docker compose up -d` again.
 
 For more on what satellites do and when to use them, see [Satellites](/checkstack/user-guide/concepts/satellites/) and [Connect a satellite](/checkstack/user-guide/guides/connect-a-satellite/).
@@ -227,4 +263,4 @@ For Nginx / Traefik examples and TLS handling, see [Installation troubleshooting
 
 - [First-run setup](/checkstack/user-guide/installation/first-run-setup/) walks through the onboarding flow once the stack is up.
 - [Configuration reference](/checkstack/user-guide/reference/) lists every supported environment variable.
-- [Upgrading](/checkstack/user-guide/installation/upgrading/) covers safe upgrade paths and the BETA versioning policy.
+- [Upgrading](/checkstack/user-guide/installation/upgrading/) covers safe upgrade paths and the versioning policy.

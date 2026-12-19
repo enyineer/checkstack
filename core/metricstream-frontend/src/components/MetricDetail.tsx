@@ -1,5 +1,6 @@
 import { usePluginClient } from "@checkstack/frontend-api";
-import { Badge, Skeleton, formatNumber } from "@checkstack/ui";
+import { Badge, Skeleton } from "@checkstack/ui";
+import { countLabel } from "@checkstack/common";
 import {
   MetricstreamApi,
   type MetricSeriesInfo,
@@ -24,50 +25,58 @@ function seriesLabels(series: MetricSeriesInfo): string {
  */
 export function MetricDetail({ streamId, metricName }: MetricDetailProps) {
   const client = usePluginClient(MetricstreamApi);
-  const { data: keys, isLoading: keysLoading } = client.listLabelKeys.useQuery({
+  const keysRead = client.listLabelKeys.useGatedQuery({
     streamId,
     metricName,
   });
-  const { data: series, isLoading: seriesLoading } =
-    client.listMetricSeries.useQuery({ streamId, metricName, limit: 20 });
+  const seriesRead = client.listMetricSeries.useGatedQuery({
+    streamId,
+    metricName,
+    limit: 20,
+  });
 
   return (
     <div className="space-y-4 pl-2">
       <div>
-        <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="mb-1.5 text-xs font-medium text-muted-foreground">
           Label keys
         </p>
-        {keysLoading ? (
-          <Skeleton variant="text" className="h-5 w-40" />
-        ) : (keys?.keys ?? []).length === 0 ? (
+        {keysRead.state === "error" ? (
+          <p className="text-sm text-destructive">
+            Label keys could not be loaded.
+          </p>
+        ) : keysRead.state === "ready" ? keysRead.data.keys.length === 0 ? (
           <p className="text-sm text-muted-foreground">No labels on this metric.</p>
         ) : (
           <div className="flex flex-wrap gap-1.5">
-            {keys?.keys.map((key) => (
+            {keysRead.data.keys.map((key) => (
               <Badge key={key} variant="secondary">
                 {key}
               </Badge>
             ))}
           </div>
+        ) : (
+          keysRead.state === "loading" ? (
+            <Skeleton variant="text" className="h-5 w-40" />
+          ) : null
         )}
       </div>
 
       <div>
-        <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="mb-1.5 text-xs font-medium text-muted-foreground">
           Sample series
         </p>
-        {seriesLoading ? (
-          <div className="space-y-1.5" aria-busy="true">
-            <Skeleton variant="text" className="h-4 w-3/4" />
-            <Skeleton variant="text" className="h-4 w-2/3" />
-          </div>
-        ) : (series?.series ?? []).length === 0 ? (
+        {seriesRead.state === "error" ? (
+          <p className="text-sm text-destructive">
+            Series could not be loaded.
+          </p>
+        ) : seriesRead.state === "ready" ? seriesRead.data.series.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No series recorded yet.
           </p>
         ) : (
           <ul className="space-y-1">
-            {series?.series.map((s) => (
+            {seriesRead.data.series.map((s) => (
               <li
                 key={s.id}
                 className="truncate font-mono text-xs text-muted-foreground"
@@ -77,10 +86,17 @@ export function MetricDetail({ streamId, metricName }: MetricDetailProps) {
               </li>
             ))}
           </ul>
+        ) : (
+          seriesRead.state === "loading" ? (
+            <div className="space-y-1.5" aria-busy="true">
+              <Skeleton variant="text" className="h-4 w-3/4" />
+              <Skeleton variant="text" className="h-4 w-2/3" />
+            </div>
+          ) : null
         )}
-        {series && series.series.length >= 20 && (
+        {seriesRead.state === "ready" && seriesRead.data.series.length >= 20 && (
           <p className="mt-1 text-xs text-muted-foreground">
-            Showing the first {formatNumber(20)} series.
+            Showing the first {countLabel({ count: 20, singular: "series", plural: "series" })}.
           </p>
         )}
       </div>

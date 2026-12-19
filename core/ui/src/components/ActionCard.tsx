@@ -5,12 +5,12 @@ import {
   GripVertical,
   AlertTriangle,
   MoreVertical,
-  Trash2,
+  Trash,
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "./Card";
 import { Button } from "./Button";
 import { Toggle } from "./Toggle";
-import { DynamicIcon, type IconName } from "./DynamicIcon";
+import { DynamicIcon, type PluginIcon } from "./DynamicIcon";
 import { Badge, type BadgeProps } from "./Badge";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
 import { DropdownMenuItem, MenuCloseContext } from "./Menu";
@@ -23,7 +23,7 @@ import { cn } from "../utils";
  */
 export interface ActionCardMenuItem {
   label: string;
-  icon?: IconName;
+  icon?: PluginIcon;
   onClick: () => void;
   /** `destructive` tints the item red (e.g. Delete). Defaults to neutral. */
   variant?: "default" | "destructive";
@@ -32,14 +32,14 @@ export interface ActionCardMenuItem {
 export interface ActionCardProps {
   /** Stable identifier used for drag-reorder + React key. */
   id: string;
-  /** Bold header label, e.g. "Notify User". */
+  /** Bold header label, e.g. "Notify user". */
   title: string;
   /** Operator-supplied description (the action's `id`/`description` field). */
   description?: string;
   /** Plugin/category label rendered as a subdued badge. */
   category?: string;
   /** Icon (PascalCase) shown to the left of the title - lucide or brand. */
-  icon?: IconName;
+  icon?: PluginIcon;
   /** Toggle for the action's `enabled` flag. Omit to hide the toggle. */
   enabled?: boolean;
   onEnabledChange?: (enabled: boolean) => void;
@@ -95,7 +95,7 @@ export interface ActionCardProps {
  * Collapsible card that wraps a single automation action in the visual
  * editor.
  *
- * Mirrors the visual layout of `StrategyConfigCard` but stays decoupled
+ * Mirrors the visual layout of a connector card but stays decoupled
  * from `DynamicForm` so containers (`ChooseBlock`, `ParallelBlock`,
  * `RepeatBlock`) can supply their own children — typically nested lists
  * of `ActionCard`s rather than a flat config schema.
@@ -162,10 +162,14 @@ export const ActionCard: React.FC<ActionCardProps> = ({
     onExpandedChange?.(next);
   };
   const hasErrors = errors !== undefined && errors.length > 0;
+  // ONE value for the toggle's state AND its label: an action with no
+  // `enabled` flag is on, so the toggle shows on and offers "Disable".
+  const isEnabled = enabled ?? true;
 
   return (
     <Card
       data-action-id={id}
+      data-has-errors={hasErrors ? "true" : undefined}
       className={cn(
         "transition-opacity",
         enabled === false && "opacity-60",
@@ -242,9 +246,9 @@ export const ActionCard: React.FC<ActionCardProps> = ({
         </button>
         {onEnabledChange && (
           <Toggle
-            checked={enabled ?? true}
+            checked={isEnabled}
             onCheckedChange={onEnabledChange}
-            aria-label={enabled ? "Disable action" : "Enable action"}
+            aria-label={isEnabled ? "Disable action" : "Enable action"}
           />
         )}
         {actions && actions.length > 0 && (
@@ -295,7 +299,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
             className="w-8 h-8 text-destructive hover:text-destructive/90 hover:bg-destructive/10 shrink-0"
             aria-label="Delete action"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash className="w-4 h-4" />
           </Button>
         )}
       </CardHeader>

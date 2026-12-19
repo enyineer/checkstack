@@ -20,8 +20,8 @@ const KNOWN_LABELS: Record<string, string> = {
   ai_listDocs: "Browsing documentation",
   ai_getDoc: "Reading documentation",
   ai_probeUrl: "Probing a URL",
-  // Cross-cutting issue aggregation.
-  system_issues: "Gathering system issues",
+  // Cross-cutting problem aggregation.
+  system_issues: "Gathering system problems",
   // Health checks.
   healthcheck_status: "Checking health status",
   healthcheck_runHistory: "Reading health-check history",

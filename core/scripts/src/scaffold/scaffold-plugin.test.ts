@@ -4,6 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import {
   scaffoldPlugin,
+  scaffoldPluginSet,
+  scaffoldSinglePackage,
   refreshMonorepoReferences,
   resolveTargetDir,
   type ScaffoldIo,
@@ -24,6 +26,17 @@ afterEach(() => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+/** A monorepo root whose release is `version` (what a scaffold derives `engines` from). */
+function makeMonorepo({ version = "1.4.2" }: { version?: string } = {}): string {
+  const root = makeTmpDir();
+  fs.mkdirSync(path.join(root, "core", "release"), { recursive: true });
+  fs.writeFileSync(
+    path.join(root, "core", "release", "package.json"),
+    JSON.stringify({ name: "@checkstack/release", version }),
+  );
+  return root;
+}
 
 const constantResolver =
   (version: string): VersionResolver =>
@@ -67,9 +80,10 @@ describe("scaffoldPlugin — mode parameterization", () => {
   it("renders the matching template dir into the monorepo target", async () => {
     const { spy, calls } = recordingCopyTemplate();
     const io: Partial<ScaffoldIo> = { copyTemplate: spy };
+    const repo = makeMonorepo();
 
     const result = await scaffoldPlugin({
-      mode: { kind: "monorepo", rootDir: "/repo", location: "core" },
+      mode: { kind: "monorepo", rootDir: repo, location: "core" },
       baseName: "widget",
       description: "Widget plugin",
       pluginType: "backend",
@@ -79,14 +93,15 @@ describe("scaffoldPlugin — mode parameterization", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].templateDir).toEndWith(path.join("templates", "backend"));
     expect(calls[0].targetDir).toBe(
-      path.join("/repo", "core", "widget-backend"),
+      path.join(repo, "core", "widget-backend"),
     );
+    expect(result.templateData.hostEngines).toBe("^1.0.0");
     expect(result.templateData.pluginName).toBe("widget-backend");
     expect(result.templateData.pluginId).toBe("widget-backend");
   });
 
   it("does not rewrite versions in monorepo mode", async () => {
-    const targetRoot = makeTmpDir();
+    const targetRoot = makeMonorepo();
     // Real render so a package.json with workspace:* lands on disk.
     await scaffoldPlugin({
       mode: { kind: "monorepo", rootDir: targetRoot, location: "core" },
@@ -163,7 +178,8 @@ describe("scaffoldPlugin — mode parameterization", () => {
 
   it("fails loudly if a workspace dep cannot be resolved in standalone mode", async () => {
     const out = makeTmpDir();
-    const failing: VersionResolver = () => Promise.resolve(undefined);
+    const failing: VersionResolver = ({ packageName }) =>
+      Promise.resolve(packageName === "@checkstack/sdk" ? "^1.0.0" : undefined);
     await expect(
       scaffoldPlugin({
         mode: { kind: "standalone", targetDir: out },
@@ -205,5 +221,209 @@ describe("refreshMonorepoReferences — gated by mode", () => {
     });
     expect(called).toBe(0);
     expect(status).toBe(0);
+  });
+});
+
+describe("scaffoldSinglePackage", () => {
+  it("renders the package files plus the three part templates under src/<part>", async () => {
+    const { spy, calls } = recordingCopyTemplate();
+    const root = makeMonorepo();
+    const result = await scaffoldSinglePackage({
+      mode: { kind: "monorepo", rootDir: root, location: "plugins" },
+      baseName: "widget",
+      description: "Widget plugin",
+      io: { copyTemplate: spy },
+    });
+
+    const target = path.join(root, "plugins", "widget");
+    expect(result.targetDir).toBe(target);
+    expect(
+      calls.map((call) => [
+        path.relative(path.join(import.meta.dir, "..", "templates"), call.templateDir),
+        path.relative(target, call.targetDir),
+      ]),
+    ).toEqual([
+      ["plugin", ""],
+      [path.join("common", "src"), path.join("src", "common")],
+      [path.join("backend", "src"), path.join("src", "backend")],
+      [path.join("backend", "drizzle"), "drizzle"],
+      [path.join("frontend", "src"), path.join("src", "frontend")],
+    ]);
+    expect(result.templateData.layout).toBe("single");
+    expect(result.templateData.pluginName).toBe("widget");
+  });
+
+  it("monorepo mode keeps workspace:* ranges; standalone mode requires a resolver", async () => {
+    const root = makeMonorepo();
+    const { targetDir } = await scaffoldSinglePackage({
+      mode: { kind: "monorepo", rootDir: root, location: "plugins" },
+      baseName: "widget",
+      description: "Widget plugin",
+      io: { log: () => {}, warn: () => {} },
+    });
+    const pkg = JSON.parse(
+      fs.readFileSync(path.join(targetDir, "package.json"), "utf8"),
+    ) as { name: string; dependencies: Record<string, string> };
+    expect(pkg.name).toBe("@checkstack/widget");
+    expect(pkg.dependencies["@checkstack/common"]).toBe("workspace:*");
+
+    await expect(
+      scaffoldSinglePackage({
+        mode: { kind: "standalone", targetDir: makeTmpDir() },
+        baseName: "widget",
+        description: "Widget plugin",
+        io: { log: () => {}, warn: () => {} },
+      }),
+    ).rejects.toThrow("resolveVersion");
+  });
+});
+
+describe("host engines in a scaffolded package.json", () => {
+  const engines = (file: string): string | undefined =>
+    (JSON.parse(fs.readFileSync(file, "utf8")) as {
+      checkstack: { engines?: string };
+    }).checkstack.engines;
+
+  it("derives ^<major>.0.0 from the checkout's release in a monorepo", async () => {
+    const root = makeMonorepo({ version: "2.7.1" });
+    const { targetDir } = await scaffoldPlugin({
+      mode: { kind: "monorepo", rootDir: root, location: "plugins" },
+      baseName: "widget",
+      description: "Widget plugin",
+      pluginType: "backend",
+      io: { log: () => {}, warn: () => {} },
+    });
+    expect(engines(path.join(targetDir, "package.json"))).toBe("^2.0.0");
+  });
+
+  it("derives it from the registry's SDK (the stamped release) standalone", async () => {
+    const asked: string[] = [];
+    const resolveVersion: VersionResolver = ({ packageName }) => {
+      asked.push(packageName);
+      return Promise.resolve(packageName === "@checkstack/sdk" ? "^3.1.0" : "^0.5.0");
+    };
+    const { targetDir } = await scaffoldSinglePackage({
+      mode: { kind: "standalone", targetDir: makeTmpDir() },
+      baseName: "widget",
+      description: "Widget plugin",
+      resolveVersion,
+      io: { log: () => {}, warn: () => {} },
+    });
+    expect(asked).toContain("@checkstack/sdk");
+    expect(engines(path.join(targetDir, "package.json"))).toBe("^3.0.0");
+  });
+
+  it("refuses to scaffold when the host version cannot be determined", async () => {
+    await expect(
+      scaffoldSinglePackage({
+        mode: { kind: "standalone", targetDir: makeTmpDir() },
+        baseName: "widget",
+        description: "Widget plugin",
+        resolveVersion: () => Promise.resolve(undefined),
+        io: { log: () => {}, warn: () => {} },
+      }),
+    ).rejects.toThrow(/host version/);
+  });
+});
+
+describe("scaffoldPluginSet - the backend-api contract package", () => {
+  const readPkg = (file: string) =>
+    JSON.parse(fs.readFileSync(file, "utf8")) as {
+      checkstack: { type: string; bundle?: string[] };
+      dependencies: Record<string, string>;
+    };
+
+  it("renders the contract before the backend and wires the backend to it", async () => {
+    const root = makeMonorepo();
+    const result = await scaffoldPluginSet({
+      mode: { kind: "monorepo", rootDir: root, location: "plugins" },
+      baseName: "widget",
+      description: "Widget plugin",
+      types: ["frontend", "backend", "backend-api", "common"],
+      io: { log: () => {}, warn: () => {} },
+    });
+    expect(result.packageNames).toEqual([
+      "@checkstack/widget-common",
+      "@checkstack/widget-backend-api",
+      "@checkstack/widget-backend",
+      "@checkstack/widget-frontend",
+    ]);
+
+    const contract = readPkg(
+      path.join(root, "plugins", "widget-backend-api", "package.json"),
+    );
+    expect(contract.checkstack.type).toBe("backend-api");
+    expect(Object.keys(contract.dependencies).toSorted()).toEqual([
+      "@checkstack/backend-api",
+      "@checkstack/common",
+      "@checkstack/widget-common",
+      "zod",
+    ]);
+    const contractSource = fs.readFileSync(
+      path.join(root, "plugins", "widget-backend-api", "src", "index.ts"),
+      "utf8",
+    );
+    expect(contractSource).toContain("createExtensionPoint");
+    expect(contractSource).toContain("defineHook");
+    expect(contractSource).toContain("export interface WidgetContributor");
+
+    const backend = readPkg(
+      path.join(root, "plugins", "widget-backend", "package.json"),
+    );
+    expect(backend.dependencies["@checkstack/widget-backend-api"]).toBe("workspace:*");
+    expect(backend.checkstack.bundle).toEqual([
+      "@checkstack/widget-common",
+      "@checkstack/widget-backend-api",
+      "@checkstack/widget-frontend",
+    ]);
+    const backendSource = fs.readFileSync(
+      path.join(root, "plugins", "widget-backend", "src", "index.ts"),
+      "utf8",
+    );
+    expect(backendSource).toContain('from "@checkstack/widget-backend-api"');
+    expect(backendSource).toContain("ref: widgetExtensionPoint");
+  });
+
+  it("leaves the backend without a contract import when no contract package exists", async () => {
+    const root = makeMonorepo();
+    await scaffoldPluginSet({
+      mode: { kind: "monorepo", rootDir: root, location: "plugins" },
+      baseName: "widget",
+      description: "Widget plugin",
+      types: ["common", "backend"],
+      io: { log: () => {}, warn: () => {} },
+    });
+    const backend = readPkg(
+      path.join(root, "plugins", "widget-backend", "package.json"),
+    );
+    expect(backend.dependencies["@checkstack/widget-backend-api"]).toBeUndefined();
+    expect(backend.checkstack.bundle).toEqual(["@checkstack/widget-common"]);
+    const source = fs.readFileSync(
+      path.join(root, "plugins", "widget-backend", "src", "index.ts"),
+      "utf8",
+    );
+    expect(source).not.toContain("widget-backend-api");
+  });
+
+  it("picks up an existing contract sibling when only the backend is scaffolded", async () => {
+    const root = makeMonorepo();
+    await scaffoldPluginSet({
+      mode: { kind: "monorepo", rootDir: root, location: "plugins" },
+      baseName: "widget",
+      description: "Widget plugin",
+      types: ["common", "backend-api"],
+      io: { log: () => {}, warn: () => {} },
+    });
+    await scaffoldPluginSet({
+      mode: { kind: "monorepo", rootDir: root, location: "plugins" },
+      baseName: "widget",
+      description: "Widget plugin",
+      types: ["backend"],
+      io: { log: () => {}, warn: () => {} },
+    });
+    const backend = readPkg(
+      path.join(root, "plugins", "widget-backend", "package.json"),
+    );
+    expect(backend.dependencies["@checkstack/widget-backend-api"]).toBe("workspace:*");
   });
 });

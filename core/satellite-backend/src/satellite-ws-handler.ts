@@ -1,15 +1,14 @@
+import { type WebSocketRouteHandler, type WsConnection, type WsConnectionHandlers } from "@checkstack/backend-api/host";
 import type { Logger } from "@checkstack/backend-api";
-import type {
-  WebSocketRouteHandler,
-  WsConnection,
-  WsConnectionHandlers,
-} from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+
+import { countLabel, extractErrorMessage } from "@checkstack/common";
 import type { SatelliteService } from "./service";
 import type { ConfigRelay } from "./config-relay";
 import type { SatelliteConnectionEvent } from "./entity";
 import {
   SatelliteToCoreMessageSchema,
+  SATELLITE_PROTOCOL_BASELINE,
+  SATELLITE_PROTOCOL_VERSION,
   TELEMETRY_DEDUPE_WINDOW,
   TELEMETRY_BUDGET_BYTES_PER_MIN,
   type CoreToSatelliteMessage,
@@ -18,11 +17,14 @@ import {
   type TelemetryBatchMessage,
   type CapabilityStatusMessage,
   type CapabilitySecretRequestMessage,
+  type TestResultMessage,
+  type TestRunMessage,
 } from "@checkstack/satellite-common";
 import type { SandboxPolicy } from "@checkstack/common";
-import type {
-  SatelliteCapabilityHandler,
-  SatelliteCapabilityRouter,
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
+import {
+  checkCapabilityPayload,
+  type SatelliteCapabilityRouter,
 } from "./capability-registry";
 
 /**
@@ -43,6 +45,13 @@ export interface SatelliteConnectionEntitySink {
     satelliteId: string;
     lastEvent: SatelliteConnectionEvent;
     lastHeartbeatAt: Date | null;
+    /**
+     * The authenticated socket writing the edge (random per connection). A
+     * `disconnected` edge is applied only while it is still the satellite's
+     * current connection, so a late close of an old socket on another pod
+     * cannot mark a satellite that already reconnected as disconnected.
+     */
+    connectionId: string;
   }) => Promise<void>;
 }
 
@@ -92,6 +101,14 @@ export interface SatelliteScriptPackageSink {
  * assignment (the satellite does not choose which secrets), resolves ONLY
  * those refs, and returns the env map. Resolved values are never persisted.
  */
+/** Receives `test_result` messages (see `test-run-router.ts`). */
+export interface SatelliteTestRunSink {
+  complete(input: {
+    satelliteId: string;
+    message: TestResultMessage;
+  }): Promise<boolean>;
+}
+
 export interface SatelliteSecretSink {
   resolveRunSecrets(input: {
     satelliteId: string;
@@ -150,6 +167,8 @@ type TelemetryDedupeEntry =
 interface SatelliteConnection {
   satellite: SatelliteWithStatus;
   ws: WsConnection;
+  /** Random id of this authenticated socket (see {@link SatelliteConnectionEntitySink}). */
+  connectionId: string;
   allowedResults: Set<string>;
   /**
    * Per-connection telemetry batchId dedupe window. An entry is created at
@@ -212,6 +231,12 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
    * transport infrastructure, not state.
    */
   private connections = new Map<string, SatelliteConnection>();
+  /**
+   * Message handlers and disconnect mirrors still running on this pod. Tracked
+   * so a graceful shutdown can wait for them before the database closes
+   * (pod-local, in-flight work only, never a source of truth).
+   */
+  private inflight = new Set<Promise<unknown>>();
 
   constructor(
     private service: SatelliteService,
@@ -251,7 +276,25 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
      * updates are dropped - the health-result path is unaffected either way.
      */
     private capabilityRouter?: SatelliteCapabilityRouter,
+    /**
+     * Optional. Receives a satellite's `test_result` ("Test now" on a
+     * satellite location) and hands it to the waiting pod. When unset, test
+     * results are dropped.
+     */
+    private testRunSink?: SatelliteTestRunSink,
   ) {}
+
+  /** Whether THIS pod holds the satellite's socket. */
+  isConnectedHere(satelliteId: string): boolean {
+    return this.connections.has(satelliteId);
+  }
+
+  /** Send an ad-hoc `test_run` to a satellite connected to THIS pod. */
+  sendTestRun(satelliteId: string, message: TestRunMessage): void {
+    const conn = this.connections.get(satelliteId);
+    if (!conn) return;
+    this.sendMessage(conn.ws, message);
+  }
 
   /**
    * Handle a new WebSocket connection (pre-authentication).
@@ -260,6 +303,8 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
    */
   onConnection(ws: WsConnection): WsConnectionHandlers {
     let authenticatedSatellite: SatelliteWithStatus | undefined;
+    // Random id of this socket once authenticated (see SatelliteConnection).
+    let connectionId = "";
     // Set once the socket was rejected (failed / missing auth, deadline). Frames
     // already queued behind the rejection are ignored, so a single socket can
     // never trigger more than ONE token verification after a failure.
@@ -327,6 +372,16 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
         if (rejected) return; // deadline fired while verifying
 
         authenticatedSatellite = satellite;
+        // Core and agent deploy independently: an agent AHEAD of this core is
+        // legal (every field beyond the baseline is optional) but worth saying.
+        const agentProtocol =
+          parsed.protocolVersion ?? SATELLITE_PROTOCOL_BASELINE;
+        if (agentProtocol > SATELLITE_PROTOCOL_VERSION) {
+          this.logger.warn(
+            `Satellite ${satellite.name} speaks protocol ${agentProtocol}, newer than this core's ${SATELLITE_PROTOCOL_VERSION}; fields it adds are ignored. Upgrade the core.`,
+          );
+        }
+        connectionId = crypto.randomUUID();
         clearTimeout(authDeadline);
 
         // Fetch the authoritative assignment set up-front: it both feeds the
@@ -341,6 +396,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
         this.connections.set(satellite.id, {
           satellite,
           ws,
+          connectionId,
           allowedResults: buildAllowedResults(assignments),
           telemetryDedupe: new Map(),
           telemetryBudgetWindowStart: Date.now(),
@@ -376,6 +432,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
               satelliteId: satellite.id,
               lastEvent: "connected",
               lastHeartbeatAt: new Date(),
+              connectionId,
             });
           } catch (error) {
             this.logger.error(
@@ -404,6 +461,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
             ? {}
             : { scriptPackagesLockfileHash }),
           ...(sandboxPolicy === undefined ? {} : { sandboxPolicy }),
+          protocolVersion: SATELLITE_PROTOCOL_VERSION,
         });
 
         this.logger.info(
@@ -420,9 +478,25 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
       // Post-authentication: handle all message types
       switch (parsed.type) {
         case "heartbeat": {
-          await this.service.updateHeartbeat(authenticatedSatellite.id, {
+          const recorded = await this.service.updateHeartbeat(authenticatedSatellite.id, {
             version: parsed.version,
           });
+          // A heartbeat proves this socket is live. A record that says
+          // otherwise is stale (the monitor saw a pause longer than the
+          // offline threshold, or another pod's late close landed): re-apply
+          // the connected edge, which also clears the offline problem.
+          if (
+            recorded &&
+            recorded.lastConnectionEvent !== "connected" &&
+            this.connectionEntitySink
+          ) {
+            await this.connectionEntitySink.mirror({
+              satelliteId: authenticatedSatellite.id,
+              lastEvent: "connected",
+              lastHeartbeatAt: new Date(),
+              connectionId,
+            });
+          }
           // Re-advertised capabilities converge without a reconnect.
           if (parsed.capabilities !== undefined) {
             await this.service.updateCapabilities(
@@ -474,6 +548,19 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
             sourceLabel: `${authenticatedSatellite.name} (${authenticatedSatellite.region})`,
             result: parsed,
           });
+          break;
+        }
+        case "test_result": {
+          const accepted =
+            (await this.testRunSink?.complete({
+              satelliteId: authenticatedSatellite.id,
+              message: parsed,
+            })) ?? false;
+          if (!accepted) {
+            this.logger.warn(
+              `Satellite ${authenticatedSatellite.name} sent a test result for an unknown run; dropping`,
+            );
+          }
           break;
         }
         case "strategy_error": {
@@ -600,7 +687,10 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
       }
     };
 
-    const onMessage = async (message: string) => {
+    const onMessage = (message: string): Promise<void> =>
+      this.track(processMessage(message));
+
+    const processMessage = async (message: string) => {
       try {
         await handleMessage(message);
       } catch (error) {
@@ -619,7 +709,11 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
       clearTimeout(authDeadline);
       if (authenticatedSatellite) {
         const closedSatellite = authenticatedSatellite;
-        this.connections.delete(closedSatellite.id);
+        // The satellite may already have reconnected to THIS pod on a new
+        // socket; only forget the entry when it is this socket's.
+        if (this.connections.get(closedSatellite.id)?.connectionId === connectionId) {
+          this.connections.delete(closedSatellite.id);
+        }
         this.logger.info(
           `Satellite disconnected: ${closedSatellite.name} (${closedSatellite.region})`,
         );
@@ -633,18 +727,21 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
           // "never connected" representation, but `lastConnectionEvent` stays
           // `"disconnected"` (non-null), so the entity still HAS state — the
           // read only omits a satellite whose `lastConnectionEvent` is null.
-          void this.connectionEntitySink
-            .mirror({
-              satelliteId: closedSatellite.id,
-              lastEvent: "disconnected",
-              lastHeartbeatAt: null,
-            })
-            .catch((error: unknown) => {
-              this.logger.error(
-                `Failed to mirror satellite-connection (disconnected) for ${closedSatellite.name}:`,
-                error,
-              );
-            });
+          void this.track(
+            this.connectionEntitySink
+              .mirror({
+                satelliteId: closedSatellite.id,
+                lastEvent: "disconnected",
+                lastHeartbeatAt: null,
+                connectionId,
+              })
+              .catch((error: unknown) => {
+                this.logger.error(
+                  `Failed to mirror satellite-connection (disconnected) for ${closedSatellite.name}:`,
+                  error,
+                );
+              }),
+          );
         }
       }
     };
@@ -678,7 +775,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
     });
 
     this.logger.debug(
-      `Pushed config update to satellite ${conn.satellite.name}: ${assignments.length} assignments`,
+      `Pushed config update to satellite ${conn.satellite.name}: ${countLabel({ count: assignments.length, singular: "assignment" })}`,
     );
   }
 
@@ -798,9 +895,29 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
     // instead of being processed a second time.
     conn.telemetryDedupe.set(msg.batchId, { status: "processing" });
 
+    const checked = checkCapabilityPayload({
+      handler,
+      version: msg.version,
+      payload: msg.payload,
+    });
+    if (!checked.ok) {
+      // A payload the handler cannot read will never be readable on a resend:
+      // terminal, non-retryable, and loud.
+      this.logger.warn(
+        `Satellite ${satellite.name} sent a telemetry batch core cannot accept: ${checked.reason}`,
+      );
+      this.finalizeTelemetry(conn, msg.batchId, {
+        accepted: 0,
+        rejected: 0,
+        retryable: false,
+      });
+      return;
+    }
+
     try {
       const outcome = await handler.handleTelemetryBatch({
         satelliteId: satellite.id,
+        version: checked.version,
         payload: msg.payload,
         // Forward the envelope's per-group in-transit drop counts so the handler
         // can attribute the loss to the exact stream (a satellite-buffer drop,
@@ -884,9 +1001,23 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
       });
       return;
     }
+    const checked = checkCapabilityPayload({
+      handler,
+      version: msg.version,
+      payload: msg.payload,
+    });
+    if (!checked.ok) {
+      this.sendMessage(conn.ws, {
+        type: "capability_secret_response",
+        requestId: msg.requestId,
+        error: checked.reason,
+      });
+      return;
+    }
     try {
       const resolved = await handler.resolveSecret({
         satelliteId: satellite.id,
+        version: checked.version,
         payload: msg.payload,
       });
       this.sendMessage(conn.ws, {
@@ -916,9 +1047,21 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
   ): Promise<void> {
     const handler = this.capabilityRouter?.getHandler(msg.kind);
     if (!handler?.handleCapabilityStatus) return;
+    const checked = checkCapabilityPayload({
+      handler,
+      version: msg.version,
+      payload: msg.payload,
+    });
+    if (!checked.ok) {
+      this.logger.warn(
+        `Satellite ${satellite.name} sent a capability status core cannot accept: ${checked.reason}`,
+      );
+      return;
+    }
     try {
       await handler.handleCapabilityStatus({
         satelliteId: satellite.id,
+        version: checked.version,
         payload: msg.payload,
       });
     } catch (error) {
@@ -979,6 +1122,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
       this.sendMessage(conn.ws, {
         type: "capability_config",
         kind: handler.kind,
+        version: handler.payloadVersion,
         payload,
       });
     } catch (error) {
@@ -1020,6 +1164,69 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
     } catch (error) {
       this.logger.error("Failed to resolve desired lockfile hash:", error);
       return undefined;
+    }
+  }
+
+  /** Registers an in-flight task so {@link shutdown} can wait for it. */
+  private track<T>(task: Promise<T>): Promise<T> {
+    this.inflight.add(task);
+    const forget = () => void this.inflight.delete(task);
+    task.then(forget, forget);
+    return task;
+  }
+
+  /**
+   * Graceful process shutdown. Sends every connected satellite a close frame
+   * (1001 "going away", so it reconnects to another pod at once), waits briefly
+   * for the sockets to close, then waits for the in-flight message handlers
+   * and the "disconnected" liveness mirrors so they are written before the
+   * database closes. Only this pod's own connections are touched. Idempotent.
+   */
+  async shutdown({
+    signal,
+    graceMs = 1500,
+  }: {
+    signal?: AbortSignal;
+    graceMs?: number;
+  } = {}): Promise<void> {
+    for (const { ws } of this.connections.values()) {
+      try {
+        ws.close(1001, "Server shutting down");
+      } catch {
+        // Already closing.
+      }
+    }
+    const graceEnd = Date.now() + graceMs;
+    while (
+      this.connections.size > 0 &&
+      Date.now() < graceEnd &&
+      !signal?.aborted
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    // A peer that never answers the close frame: record it as disconnected now.
+    const stragglers = [...this.connections.values()];
+    this.connections.clear();
+    for (const conn of stragglers) {
+      if (!this.connectionEntitySink) continue;
+      void this.track(
+        this.connectionEntitySink
+          .mirror({
+            satelliteId: conn.satellite.id,
+            lastEvent: "disconnected",
+            lastHeartbeatAt: null,
+            connectionId: conn.connectionId,
+          })
+          .catch((error: unknown) => {
+            this.logger.error(
+              `Failed to mirror satellite-connection (disconnected) for ${conn.satellite.name}:`,
+              error,
+            );
+          }),
+      );
+    }
+    while (this.inflight.size > 0 && !signal?.aborted) {
+      await Promise.allSettled(this.inflight);
     }
   }
 

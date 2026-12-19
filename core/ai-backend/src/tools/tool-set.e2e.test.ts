@@ -1,13 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
 import { aiAccess, pluginMetadata as aiPluginMetadata } from "@checkstack/ai-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import { createAiToolRegistry } from "../tool-registry";
 import type { AiToolRegistry } from "../tool-registry";
 import { createAiToolResolver } from "../resolver";
 import { buildCompositeTools } from "./composite-tools";
 
-const CHAT_READ_RULE = qualifyAccessRuleId(aiPluginMetadata, aiAccess.chatUse);
+const CHAT_READ_RULE = aiAccess.chatUse.qualifiedId;
 
 /**
  * ai-backend's OWN platform tools, built from the SAME shared `buildCompositeTools`

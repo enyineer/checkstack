@@ -23,7 +23,7 @@ export function RowActions({
 
 export interface RowActionProps {
   /**
-   * The action's icon component (e.g. a lucide `Trash2`). Rendered at a fixed
+   * The action's icon component (e.g. a lucide `Trash`). Rendered at a fixed
    * size so actions never differ in size between tables.
    */
   icon: React.ComponentType<{ className?: string }>;
@@ -75,7 +75,7 @@ export const RowAction = React.forwardRef<HTMLButtonElement, RowActionProps>(
     >
       <Icon className="h-3.5 w-3.5" />
       {badge != null && (
-        <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-muted px-1 text-[10px] font-semibold text-muted-foreground">
+        <span className="flex h-4 min-w-4 items-center justify-center rounded bg-muted px-1 text-[10px] font-semibold text-muted-foreground">
           {badge}
         </span>
       )}

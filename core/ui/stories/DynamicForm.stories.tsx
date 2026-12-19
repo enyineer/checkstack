@@ -10,6 +10,7 @@ import {
 
 const meta: Meta = {
   title: "Components/Forms/DynamicForm",
+  tags: ["autodocs"],
 };
 
 export default meta;
@@ -82,6 +83,32 @@ const KvDemo = () => {
 };
 
 export const KeyValue: Story = { render: () => <KvDemo /> };
+
+// Custom labels and a repeated key: the later row is flagged inline, because a
+// record cannot hold a key twice (only the last value would be saved).
+const KvDuplicateDemo = () => {
+  const [pairs, setPairs] = useState<KeyValuePair[]>([
+    { key: "region", value: "eu-west-1" },
+    { key: "region", value: "us-east-1" },
+  ]);
+  return (
+    <div className="max-w-xl">
+      <KeyValueEditor
+        id="custom-fields"
+        value={pairs}
+        onChange={setPairs}
+        keyLabel="Field key"
+        valueLabel="Field value"
+        keyPlaceholder="key"
+        valuePlaceholder="value"
+        addLabel="Add field"
+        emptyText="No custom fields yet."
+      />
+    </div>
+  );
+};
+
+export const KeyValueDuplicateKey: Story = { render: () => <KvDuplicateDemo /> };
 
 // Array-of-objects where each row's dropdowns are dynamic AND a row's `value`
 // options depend on the row's OWN `key` plus the top-level `metricName`. This

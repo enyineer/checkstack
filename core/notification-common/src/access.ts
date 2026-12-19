@@ -1,4 +1,4 @@
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -8,35 +8,17 @@ export const notificationAccess = {
   /**
    * Configure notification settings and send broadcasts.
    */
-  admin: access(
-    "notification",
-    "manage",
-    "Configure notification settings and send broadcasts",
-    {
-      pluginId: pluginMetadata.pluginId,
-    }
-  ),
+  admin: defineAccessRule(pluginMetadata, { resource: "notification", level: "manage", description: "Configure notification settings and send broadcasts" }),
   /**
-   * Send transactional notifications and notify subscribers. Granted to
+   * Send transactional notifications and notify followers. Granted to
    * service-account identities (e.g. an automation's `runAs`) so they can
-   * call `sendTransactional` / `notifyForSubscription` without the broad
+   * call `sendTransactional` / `notifyFollowers` without the broad
    * `admin` capability. Trusted backend services bypass access checks and do
    * not need this rule.
+   *
+   * An OPERATE rule on the same `notification` noun as `admin` (it was
+   * `notification.send.manage`, a verb hidden in the resource name), so
+   * `notification.notification.manage` implies it.
    */
-  send: access(
-    "notification.send",
-    "manage",
-    "Send transactional notifications and notify subscribers",
-    {
-      pluginId: pluginMetadata.pluginId,
-    }
-  ),
+  send: defineAccessRule(pluginMetadata, { resource: "notification", level: "operate", description: "Send transactional notifications and notify followers" }),
 };
-
-/**
- * All access rules for registration with the plugin system.
- */
-export const notificationAccessRules = [
-  notificationAccess.admin,
-  notificationAccess.send,
-];

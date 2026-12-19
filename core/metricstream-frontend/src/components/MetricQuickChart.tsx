@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   ChartCard,
   TimeSeriesChart,
@@ -12,8 +12,9 @@ import {
   SelectContent,
   SelectItem,
   EmptyState,
+  QueryErrorState,
   Skeleton,
-  formatNumber,
+  formatMetricUnitValue,
   usePerformance,
   useToast,
   type DateRange,
@@ -23,7 +24,7 @@ import { LineChart } from "lucide-react";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
 import {
   TracestreamApi,
-  buildViewTraceHref,
+  buildSignalsTraceHref,
 } from "@checkstack/tracestream-common";
 import { useDebouncedValue } from "@checkstack/ui";
 import { toMetricSeries, hasMetricSamples } from "../lib/metric-series";
@@ -66,40 +67,64 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
   // sampled/retained). The lookup is keyed on the traceId, so switching markers
   // never navigates with a stale match.
   const [pendingTraceId, setPendingTraceId] = useState<string | null>(null);
-  const { data: traceMatches } = traceClient.findTraceById.useQuery(
+  const traceRead = traceClient.findTraceById.useGatedQuery(
     { traceId: pendingTraceId ?? "" },
     { enabled: pendingTraceId !== null },
   );
+  const traceFailed = traceRead.state === "error";
+  const traceDenied = traceRead.state === "denied";
+  const traceMatches = readyData(traceRead);
   useEffect(() => {
-    if (pendingTraceId === null || traceMatches === undefined) return;
+    if (pendingTraceId === null) return;
+    // A failed or denied lookup must not read as "not sampled".
+    if (traceFailed) {
+      toast.error("The trace lookup failed. Try again.");
+      setPendingTraceId(null);
+      return;
+    }
+    if (traceDenied) {
+      toast.info("You do not have access to traces.");
+      setPendingTraceId(null);
+      return;
+    }
+    if (traceMatches === undefined) return;
     const match = traceMatches.matches[0];
     if (match) {
-      navigate(buildViewTraceHref({ streamId: match.id, traceId: pendingTraceId }));
+      navigate(
+        buildSignalsTraceHref({
+          streamId: match.id,
+          traceId: pendingTraceId,
+          startTs: match.summary.startTs,
+          endTs: match.summary.lastSpanAt,
+        }),
+      );
     } else {
       toast.info(
         "No trace found for this exemplar. It may not have been sampled or has expired.",
       );
     }
     setPendingTraceId(null);
-  }, [pendingTraceId, traceMatches, navigate, toast]);
+  }, [pendingTraceId, traceFailed, traceDenied, traceMatches, navigate, toast]);
 
-  const { data: names, isLoading: namesLoading } =
-    client.listMetricNames.useQuery({
+  const namesRead = client.listMetricNames.useGatedQuery({
+    streamId,
+    query: debouncedSearch.trim() || undefined,
+    limit: PICKER_LIMIT,
+  });
+  // Picker options (neutral fallback); a failed read is shown below.
+  const names = readyData(namesRead);
+  const namesLoading = namesRead.state === "loading";
+
+  const bucketsRead = client.getMetricBuckets.useGatedQuery(
+    {
       streamId,
-      query: debouncedSearch.trim() || undefined,
-      limit: PICKER_LIMIT,
-    });
-
-  const { data: buckets, isLoading: bucketsLoading } =
-    client.getMetricBuckets.useQuery(
-      {
-        streamId,
-        metricName: metricName ?? "",
-        from: range.startDate,
-        to: range.endDate,
-      },
-      { enabled: !!metricName },
-    );
+      metricName: metricName ?? "",
+      from: range.startDate,
+      to: range.endDate,
+    },
+    { enabled: !!metricName },
+  );
+  const buckets = readyData(bucketsRead);
 
   const avgSeries: TimeSeries = useMemo(
     () => ({
@@ -136,6 +161,7 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
   );
 
   const hasData = hasMetricSamples(avgSeries.points);
+  const metricUnit = names?.names.find((m) => m.name === metricName)?.unit;
 
   return (
     <ChartCard
@@ -170,15 +196,21 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
       }
     >
       {metricName ? (
-        bucketsLoading ? (
-          <Skeleton variant="chart" />
-        ) : hasData ? (
+        bucketsRead.state === "error" ? (
+          <QueryErrorState
+            error={bucketsRead.error}
+            resource="metric samples"
+            onRetry={() => void bucketsRead.refetch()}
+          />
+        ) : bucketsRead.state === "ready" ? hasData ? (
           <>
             <TimeSeriesChart
               primary={avgSeries}
               secondary={maxSeries}
               ariaLabel={`${metricName} average and max over time`}
-              formatY={(v) => formatNumber(v)}
+              formatY={(value) =>
+                formatMetricUnitValue({ value, unit: metricUnit ?? undefined })
+              }
               // Same 192px footprint as the `chart` Skeleton / EmptyState, so
               // swapping between the three states never shifts the layout.
               height={192}
@@ -198,7 +230,15 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
             description="This metric has no data in the selected time range. Widen the range or check that the source is sending."
             footprint="chart"
           />
+        ) : (
+          <Skeleton variant="chart" />
         )
+      ) : namesRead.state === "error" ? (
+        <QueryErrorState
+          error={namesRead.error}
+          resource="metrics"
+          onRetry={() => void namesRead.refetch()}
+        />
       ) : (
         <EmptyState
           icon={<LineChart className="h-6 w-6" />}

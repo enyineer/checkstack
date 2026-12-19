@@ -3,7 +3,6 @@ import {
   compareIncidentHistory,
   deriveIncidentFieldErrors,
   sortIncidentHistory,
-  validateIncidentForm,
   validateIncidentUpdate,
   type SortableIncident,
 } from "./incident.logic";
@@ -80,26 +79,6 @@ describe("sortIncidentHistory", () => {
 
   test("empty list returns empty", () => {
     expect(sortIncidentHistory([])).toEqual([]);
-  });
-});
-
-describe("validateIncidentForm", () => {
-  test("accepts a title and at least one system", () => {
-    expect(
-      validateIncidentForm({ title: "Outage", selectedSystemCount: 1 }),
-    ).toEqual({ ok: true });
-  });
-
-  test("rejects a blank title before checking systems", () => {
-    expect(
-      validateIncidentForm({ title: "  ", selectedSystemCount: 0 }),
-    ).toEqual({ ok: false, error: "Title is required" });
-  });
-
-  test("requires at least one system", () => {
-    expect(
-      validateIncidentForm({ title: "Outage", selectedSystemCount: 0 }),
-    ).toEqual({ ok: false, error: "At least one system must be selected" });
   });
 });
 

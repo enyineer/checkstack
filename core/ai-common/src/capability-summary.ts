@@ -113,7 +113,7 @@ export function applyCapabilitySizeGate({
   const overCap = entries.length > entryCap;
   const gated: CapabilityEntry[] = entries.map((entry) => {
     if (overCap) {
-      const { configSummary: _omit, ...rest } = entry;
+      const { configSummary: _omit, example: _example, ...rest } = entry;
       return rest;
     }
     return entry;

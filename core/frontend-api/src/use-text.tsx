@@ -1,0 +1,39 @@
+import { createContext, useContext, type ReactNode } from "react";
+import { resolveText, type Text } from "@checkstack/common";
+
+/** Turns a `Text` (plain string or message ref) into the string to show. */
+export type TextResolver = (text: Text) => string;
+
+const TextResolverContext = createContext<TextResolver>(resolveText);
+
+/**
+ * Supplies the resolver every `useText()` call uses. The host needs no
+ * provider in 1.0 (the default is the English-only `resolveText`); a
+ * translation layer wraps the app in one after 1.0 without any type change.
+ */
+export function TextResolverProvider({
+  resolver,
+  children,
+}: {
+  resolver: TextResolver;
+  children: ReactNode;
+}): ReactNode {
+  return (
+    <TextResolverContext.Provider value={resolver}>
+      {children}
+    </TextResolverContext.Provider>
+  );
+}
+
+/**
+ * The resolver for definition labels (`ia.label`, capability titles, strategy
+ * names, ...). Call it wherever a `Text` is rendered, sorted or searched:
+ *
+ * ```tsx
+ * const t = useText();
+ * return <span>{t(route.ia.label)}</span>;
+ * ```
+ */
+export function useText(): TextResolver {
+  return useContext(TextResolverContext);
+}

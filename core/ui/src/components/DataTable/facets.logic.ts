@@ -13,7 +13,7 @@
  */
 
 import { compareSortValues, rowMatchesSearch } from "./helpers";
-import type { StatusPillTone } from "../status-tone";
+import type { StatusKind } from "@checkstack/common";
 
 /**
  * The "no constraint" selection for a facet.
@@ -34,7 +34,7 @@ export interface DataTableFacetOption {
   label: string;
   /**
    * Semantic hue for this option when the facet renders as `pills`, drawn from
-   * the shared status tones.
+   * the one status model (`StatusKind`).
    *
    * Reserved for a dimension that genuinely IS a status: on a health surface,
    * green "Healthy" and red "Failing" are the product's vocabulary, and a
@@ -44,9 +44,9 @@ export interface DataTableFacetOption {
    *
    * Leave it unset everywhere else - a neutral selected state is correct for a
    * dimension like "enabled/disabled" or a run's trigger, and colouring those
-   * would dilute the tones that mean something.
+   * would dilute the statuses that mean something.
    */
-  tone?: StatusPillTone;
+  status?: StatusKind;
 }
 
 /**

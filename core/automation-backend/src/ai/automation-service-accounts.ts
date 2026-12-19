@@ -1,12 +1,9 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import {
-  automationAccess,
-  pluginMetadata as automationPluginMetadata,
-} from "@checkstack/automation-common";
+  automationAccess } from "@checkstack/automation-common";
 import { z } from "zod";
-import type { RegisteredAiTool } from "@checkstack/ai-backend";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 /**
  * The automation read rule gates this discovery tool, identically to the
@@ -14,10 +11,7 @@ import type { RegisteredAiTool } from "@checkstack/ai-backend";
  * goes through the USER-SCOPED client passed at call time, so handler-side
  * authorization is enforced exactly as a direct UI/RPC call.
  */
-const AUTOMATION_READ_RULE = qualifyAccessRuleId(
-  automationPluginMetadata,
-  automationAccess.read,
-);
+const AUTOMATION_READ_RULE = automationAccess.read.qualifiedId;
 
 const AutomationListServiceAccountsInputSchema = z.object({});
 type AutomationListServiceAccountsInput = z.infer<

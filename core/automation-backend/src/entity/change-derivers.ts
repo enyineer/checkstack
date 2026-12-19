@@ -19,49 +19,33 @@
  * It returns an empty array when the change fires nothing.
  */
 import type { EntityChanged } from "@checkstack/automation-common";
+import { createOwnedList } from "@checkstack/backend-api";
 
-/**
- * Derive the qualified trigger event id(s) a change of one entity kind
- * should route to. Pure + synchronous. Returns `[]` for "no trigger event".
- */
-export type EntityChangeDeriver = (
-  changed: EntityChanged,
-) => ReadonlyArray<string>;
-
-/**
- * Map an entity change to the DOMAIN-named trigger payload (`trigger.payload`)
- * a fresh run sees. Pure + synchronous.
- *
- * The generic `EntityChanged` shape (`{ kind, id, prev, next, delta, ... }`)
- * is editor/engine-internal; operators author filters and templates against
- * the domain-named `payloadSchema` a trigger declares (incident `incidentId`,
- * health `systemId` / `previousStatus`, …). Without a mapper the runtime
- * payload would NOT carry those documented keys and `trigger.payload.incidentId`
- * etc. would silently resolve to `undefined` (a regression vs the legacy hook
- * payloads). A domain registers `toPayload` alongside its deriver so the
- * runtime payload matches its declared `payloadSchema`. Stage-2 falls back to
- * the generic shape for kinds without a mapper.
- */
-export type EntityChangePayloadMapper = (
-  changed: EntityChanged,
-) => Record<string, unknown>;
+import type {
+  EntityChangeDeriver,
+  EntityChangePayloadBuilder,
+  EntityTriggerPayloadResult,
+} from "@checkstack/automation-backend-api";
 
 export interface ChangeDeriverRegistry {
   /**
-   * Register a deriver (and optional payload mapper) for an entity `kind`.
+   * Register a deriver (and optional payload builders) for an entity `kind`.
    * Multiple derivers may be registered per kind (their outputs union);
    * registering the same deriver twice is harmless.
    *
-   * `toPayload`, when supplied, maps a change of this kind to the domain-named
-   * `trigger.payload` shape the kind's `payloadSchema` declares (see
-   * {@link EntityChangePayloadMapper}). At most one payload mapper may be
-   * registered per kind — a second distinct mapper throws (the payload shape
-   * for a kind must be unambiguous).
+   * `toPayload` builds the kind's domain payload (used for outcome triggers
+   * and for any trigger of the kind without its own builder). At most one may
+   * be registered per kind — a second distinct one throws (the domain payload
+   * of a kind must be unambiguous). `triggerPayloads` maps a QUALIFIED trigger
+   * id to that trigger's own validated payload builder.
    */
   register(args: {
+    /** The contributing plugin; its derivers leave on uninstall. */
+    owner: { pluginId: string };
     kind: string;
     derive: EntityChangeDeriver;
-    toPayload?: EntityChangePayloadMapper;
+    toPayload?: EntityChangePayloadBuilder;
+    triggerPayloads?: ReadonlyMap<string, EntityChangePayloadBuilder>;
   }): void;
 
   /**
@@ -72,52 +56,76 @@ export interface ChangeDeriverRegistry {
   derive(changed: EntityChanged): ReadonlyArray<string>;
 
   /**
-   * Map a change to its domain-named `trigger.payload`, using the payload
-   * mapper registered for `changed.kind`. Returns `undefined` when the kind
-   * has no registered mapper (the caller falls back to the generic payload
-   * shape).
+   * Build the `trigger.payload` a change produces for `triggerId`: the
+   * trigger's own builder when it has one, else the kind's domain payload.
+   * `undefined` when neither is registered (the caller falls back to the
+   * generic change shape); `{ ok: false, reason }` when the change or the
+   * mapped payload failed validation (the caller logs and skips).
    */
-  payload(changed: EntityChanged): Record<string, unknown> | undefined;
+  payload(args: {
+    changed: EntityChanged;
+    triggerId?: string;
+  }): EntityTriggerPayloadResult | undefined;
 
   /** Kinds that have at least one registered deriver. */
   kinds(): ReadonlyArray<string>;
 }
 
+interface DeriverRegistration {
+  kind: string;
+  derive: EntityChangeDeriver;
+  toPayload?: EntityChangePayloadBuilder;
+  triggerPayloads?: ReadonlyMap<string, EntityChangePayloadBuilder>;
+}
+
 export function createChangeDeriverRegistry(): ChangeDeriverRegistry {
-  const byKind = new Map<string, EntityChangeDeriver[]>();
-  const payloadByKind = new Map<string, EntityChangePayloadMapper>();
+  // Owner-tracked list (`automation.changeDeriver`): derivers have no id of
+  // their own, but an uninstalled plugin's derivers and payload builders must
+  // leave with it. The lookup structures are derived from the list on read
+  // (a handful of registrations), so removal needs no secondary state.
+  const registrations = createOwnedList<DeriverRegistration>({
+    name: "automation.changeDeriver",
+  });
 
   return {
-    register({ kind, derive, toPayload }) {
+    register({ owner, kind, derive, toPayload, triggerPayloads }) {
       if (typeof kind !== "string" || kind.trim().length === 0) {
         throw new Error("registerChangeDeriver: `kind` must be a non-empty string");
       }
-      const list = byKind.get(kind);
-      if (list) {
-        if (!list.includes(derive)) list.push(derive);
-      } else {
-        byKind.set(kind, [derive]);
-      }
+      const all = registrations.list();
       if (toPayload) {
-        const existing = payloadByKind.get(kind);
+        const existing = all.find(
+          (entry) => entry.kind === kind && entry.toPayload !== undefined,
+        )?.toPayload;
         if (existing && existing !== toPayload) {
           throw new Error(
             `registerChangeDeriver: a payload mapper is already registered for kind "${kind}"`,
           );
         }
-        payloadByKind.set(kind, toPayload);
       }
+      // Registering the same deriver twice for a kind is harmless: keep one.
+      const duplicate = all.some(
+        (entry) =>
+          entry.kind === kind &&
+          entry.derive === derive &&
+          entry.toPayload === toPayload &&
+          entry.triggerPayloads === triggerPayloads,
+      );
+      if (duplicate) return;
+      registrations.add({
+        owner,
+        item: { kind, derive, toPayload, triggerPayloads },
+      });
     },
 
     derive(changed) {
-      const derivers = byKind.get(changed.kind);
-      if (!derivers || derivers.length === 0) return [];
       const seen = new Set<string>();
       const out: string[] = [];
-      for (const derive of derivers) {
+      for (const registration of registrations.list()) {
+        if (registration.kind !== changed.kind) continue;
         let ids: ReadonlyArray<string>;
         try {
-          ids = derive(changed);
+          ids = registration.derive(changed);
         } catch {
           // A misbehaving deriver must not wedge routing for the others.
           continue;
@@ -131,13 +139,24 @@ export function createChangeDeriverRegistry(): ChangeDeriverRegistry {
       return out;
     },
 
-    payload(changed) {
-      const mapper = payloadByKind.get(changed.kind);
-      return mapper ? mapper(changed) : undefined;
+    payload({ changed, triggerId }) {
+      // Later registrations win, as the previous map-based store did.
+      const all = registrations.list().toReversed();
+      let build: EntityChangePayloadBuilder | undefined;
+      if (triggerId !== undefined) {
+        for (const entry of all) {
+          build = entry.triggerPayloads?.get(triggerId);
+          if (build) break;
+        }
+      }
+      build ??= all.find(
+        (entry) => entry.kind === changed.kind && entry.toPayload !== undefined,
+      )?.toPayload;
+      return build ? build(changed) : undefined;
     },
 
     kinds() {
-      return [...byKind.keys()];
+      return [...new Set(registrations.list().map((entry) => entry.kind))];
     },
   };
 }

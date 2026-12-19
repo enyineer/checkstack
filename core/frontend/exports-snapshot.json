@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    "./tailwind-preset": {}
+  },
+  "patterns": [
+    "./*"
+  ]
+}

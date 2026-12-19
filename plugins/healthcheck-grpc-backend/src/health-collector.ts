@@ -1,6 +1,11 @@
+import { z } from "zod";
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
-  z,
+  configString,
+  MAX_IDENTIFIER_CHARS,
+} from "@checkstack/backend-api";
+import {
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -9,17 +14,19 @@ import {
   VersionedAggregated,
   aggregatedAverage,
   aggregatedRate,
-  configString,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+  quoteInstanceValue,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
   healthResultBoolean,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { GrpcTransportClient } from "./transport-client";
+import {
+  grpcTransportPlugin,
+  type GrpcTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -29,6 +36,7 @@ const healthConfigSchema = z.object({
   // Templatable and optional: an empty render legitimately means "check the
   // overall server health", so no post-render presence guard is applied.
   service: configString({ "x-templatable": true })
+    .max(MAX_IDENTIFIER_CHARS)
     .default("")
     .describe(
       "Service name to check (empty for overall). Supports templating, e.g. {{ environment.service }}",
@@ -68,7 +76,7 @@ const grpcHealthResultSchema = healthResultSchema({
   }),
   responseTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Response Time",
+    "x-chart-label": "Response time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -86,7 +94,7 @@ export type HealthResult = z.infer<typeof grpcHealthResultSchema>;
 const healthAggregatedFields = {
   avgResponseTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Response Time",
+    "x-chart-label": "Avg response time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -98,7 +106,7 @@ const healthAggregatedFields = {
   }),
   servingRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Serving Rate",
+    "x-chart-label": "Serving rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -117,6 +125,19 @@ export type HealthAggregatedResult = InferAggregatedResult<
 // HEALTH COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const grpcHealthResultContract = defineCollectorResult({
+  schema: grpcHealthResultSchema,
+  assertable: {
+    status: { label: "Status", kind: "enum", enumLabels: {"SERVING": "Serving", "NOT_SERVING": "Not serving", "UNKNOWN": "Unknown", "SERVICE_UNKNOWN": "Service unknown"} },
+    serving: { label: "Serving", kind: "boolean" },
+    responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
+  },
+  defaults: [
+    { field: "status", operator: "equals", value: "SERVING", expectedType: "string" },
+  ],
+});
+
 /**
  * Built-in gRPC health collector.
  * Checks gRPC health status using the standard Health Checking Protocol.
@@ -125,18 +146,31 @@ export class HealthCollector implements CollectorStrategy<
   GrpcTransportClient,
   HealthConfig,
   HealthResult,
-  HealthAggregatedResult
+  typeof healthAggregatedFields
 > {
   id = "health";
-  displayName = "gRPC Health Check";
-  description = "Check gRPC service health status";
+  label = "gRPC health";
+  description = "Ask a gRPC service for its health status";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [grpcTransportPlugin];
 
   allowMultiple = true;
 
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: HealthConfig | undefined;
+    result: HealthResult | undefined;
+  }): string | undefined {
+    if (!config) return undefined;
+    const quoted = quoteInstanceValue({ value: config.service });
+    return quoted ? `Service ${quoted}` : "Server health";
+  }
+
   config = new Versioned({ version: 1, schema: healthConfigSchema });
   result = new Versioned({ version: 1, schema: grpcHealthResultSchema });
+  resultContract = grpcHealthResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: healthAggregatedFields,
@@ -179,17 +213,15 @@ export class HealthCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: HealthAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<HealthResult>,
+    { existing, run }: { existing: HealthAggregatedResult | undefined; run: HealthCheckRunForAggregation<HealthResult> },
   ): HealthAggregatedResult {
     const metadata = run.metadata;
 
     return {
       avgResponseTimeMs: mergeAverage(
-        existing?.avgResponseTimeMs,
-        metadata?.responseTimeMs,
+        { existing: existing?.avgResponseTimeMs, value: metadata?.responseTimeMs },
       ),
-      servingRate: mergeRate(existing?.servingRate, metadata?.serving),
+      servingRate: mergeRate({ existing: existing?.servingRate, success: metadata?.serving }),
     };
   }
 }

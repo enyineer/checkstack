@@ -1,3 +1,4 @@
+import type { CleanupHandler } from "@checkstack/backend-api";
 import { describe, it, expect, beforeEach, afterEach, spyOn } from "bun:test";
 import { createBackendPlugin } from "@checkstack/backend-api";
 import type { AccessRule, PluginMetadata } from "@checkstack/common";
@@ -32,11 +33,16 @@ function makeDeps(registry: ServiceRegistry): PluginLoaderDeps {
     extensionPointManager: createExtensionPointManager(),
     registeredAccessRules: [] as (AccessRule & { pluginId: string })[],
     getAllAccessRules: () => [],
+    registerContractAccessRules: () => {},
+    registerReadinessCheck: () => {},
+    registeredCapabilities: [],
+    shutdownHooks: new Map(),
+    getAllCapabilities: () => [],
     getResourceKinds: () => [],
     getAnonymousUsableAccessRuleIds: () => [],
     db: {} as PluginLoaderDeps["db"],
     pluginMetadataRegistry: new Map<string, PluginMetadata>(),
-    cleanupHandlers: new Map<string, Array<() => Promise<void>>>(),
+    cleanupHandlers: new Map<string, CleanupHandler[]>(),
     pluginContractRegistry: new Map<string, AnyContractRouter>(),
   };
 }
@@ -58,10 +64,10 @@ describe("registerPlugin skip diagnostic", () => {
     warnSpy.mockRestore();
   });
 
-  it("names the package by its database-row name (never 'unknown') when the default export is missing", () => {
+  it("names the package by its database-row name (never 'unknown') when the default export is missing", async () => {
     const pendingInits: PendingInit[] = [];
 
-    registerPlugin({
+    await registerPlugin({
       backendPlugin: missingDefaultExport,
       pluginPath: "/workspace/core/signal-backend",
       pluginName: "@checkstack/signal-backend",
@@ -77,10 +83,10 @@ describe("registerPlugin skip diagnostic", () => {
     expect(message).not.toContain("unknown");
   });
 
-  it("falls back to the plugin path when no name is available", () => {
+  it("falls back to the plugin path when no name is available", async () => {
     const pendingInits: PendingInit[] = [];
 
-    registerPlugin({
+    await registerPlugin({
       backendPlugin: missingDefaultExport,
       pluginPath: "/workspace/core/mystery-backend",
       pendingInits,
@@ -94,7 +100,7 @@ describe("registerPlugin skip diagnostic", () => {
     expect(message).not.toContain("unknown");
   });
 
-  it("does not warn when a valid plugin with register() is registered", () => {
+  it("does not warn when a valid plugin with register() is registered", async () => {
     const pendingInits: PendingInit[] = [];
     const plugin = createBackendPlugin({
       metadata: { pluginId: "valid-plugin" },
@@ -103,7 +109,7 @@ describe("registerPlugin skip diagnostic", () => {
       },
     });
 
-    registerPlugin({
+    await registerPlugin({
       backendPlugin: plugin,
       pluginPath: "/workspace/core/valid-backend",
       pluginName: "@checkstack/valid-backend",

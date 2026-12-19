@@ -24,11 +24,13 @@ per the platform's
 [dependency rules](/checkstack/developer-guide/tooling/dependency-linter/).
 It inverts the dependency with an extension point: it routes generic envelopes by
 a stable `kind` string and lets the owning plugin supply the handler for that
-kind. `satellite-backend` never learns what a `kind` means. The forward paths are
-owned by the stream plugins (`logstream`, `metricstream`, `tracestream`); the
-pull-execution path (`telemetry-pull`) is owned by the telemetry PLATFORM
-(`telemetry-backend`), which contributes its handler the same way a domain plugin
-does.
+kind. `satellite-backend` never learns what a `kind` means. A kind is qualified
+by the contributing plugin (`<pluginId>.<id>`), and the registry rejects a kind
+whose prefix is not the registering plugin's id. The forward paths are owned by
+the stream plugins (`logstream.forward`, `metricstream.forward`,
+`tracestream.forward`); the pull-execution path (`telemetry.pull`) is owned by the
+telemetry PLATFORM (`telemetry-backend`), which contributes its handler the same
+way a domain plugin does.
 
 The agent obeys the same rule. The pure parsers a receiver needs (OTLP logs and
 metrics decode, Prometheus text parse, syslog framing, native JSON) were
@@ -57,8 +59,18 @@ contract between a domain and the telemetry channel:
 
 ```ts
 export interface SatelliteCapabilityHandler {
-  /** The capability kind this handler owns (e.g. "logstream"). */
+  /** The capability kind this handler owns, qualified by the registering plugin (e.g. "logstream.forward"). */
   kind: string;
+
+  /**
+   * The newest payload version this handler understands (>= 1). Inbound
+   * payloads stamped with a NEWER version are refused (terminally); older ones
+   * are passed with their `version` so the handler migrates them.
+   */
+  payloadVersion: number;
+
+  /** Optional schema the platform validates inbound payloads against. */
+  payloadSchema?: z.ZodType<unknown>;
 
   /**
    * Ingest one forwarded telemetry batch. Return the per-item outcome. Set
@@ -68,12 +80,14 @@ export interface SatelliteCapabilityHandler {
    */
   handleTelemetryBatch?(ctx: {
     satelliteId: string;
+    /** The version the satellite stamped on `payload` (1 when it sent none). */
+    version: number;
     payload: unknown;
     /** Items the satellite dropped from its bounded buffer since the last
      * batch of this kind (a disconnect / slow-consumer episode), keyed by the
      * group the loss belongs to (a domain string the handler interprets - the
      * stream token for the forward paths, the source instance id for
-     * `telemetry-pull`) so it is attributed to the exact stream. */
+     * `telemetry.pull`) so it is attributed to the exact stream. */
     droppedByGroup?: Record<string, number>;
   }): Promise<{ accepted: number; rejected: number; retryable?: boolean }>;
 
@@ -87,6 +101,7 @@ export interface SatelliteCapabilityHandler {
   /** Handle a fire-and-forget status update from a satellite (no ack). */
   handleCapabilityStatus?(ctx: {
     satelliteId: string;
+    version: number;
     payload: unknown;
   }): Promise<void>;
 
@@ -99,10 +114,41 @@ export interface SatelliteCapabilityHandler {
    */
   resolveSecret?(ctx: {
     satelliteId: string;
+    version: number;
     payload: unknown;
   }): Promise<{ payload?: unknown; error?: string }>;
 }
 ```
+
+### Describing the capabilities your agent advertises
+
+A satellite agent advertises opaque capability ids when it authenticates (`log-receivers`, `telemetry-pull`, ...). The satellite plugin knows none of them: the plugin that serves an id describes it on its handler with `advertises`, and the satellite pages show that label and explainer on the badges.
+
+```ts
+satelliteCapabilities.register({
+  kind: "acme.forward",
+  advertises: [
+    {
+      id: "acme-receivers",
+      label: "Acme receivers",
+      description: "Runs a local Acme listener so shippers in this zone send to the satellite.",
+      order: 50,
+    },
+  ],
+  payloadVersion: 1,
+  // ...
+});
+```
+
+`label` and `description` are `Text`. `order` sorts ascending (default 0). The first description of an id wins. An advertised id nobody describes still renders as a badge with its raw id, so a newer agent never breaks the page. The descriptions are served by `satellite.listCapabilityDescriptions`.
+
+### Payload versions
+
+Core and agent are deployed independently, so every capability payload carries a version. The sender stamps the version it produced in the optional `version` field of `telemetry_batch`, `capability_status` and `capability_secret_request` (absent means 1, a pre-versioning peer). The handler declares the newest `payloadVersion` it understands:
+
+- A payload with a version NEWER than the handler's is refused as a terminal rejection (the agent drops it and counts the loss) instead of being misread.
+- A payload with an OLDER version is passed to the handler together with `version`, so the handler migrates the shape. Keep migrating older shapes when you bump `payloadVersion`.
+- With a `payloadSchema`, the platform validates the payload before the handler sees it; without one the handler validates itself.
 
 Every method is optional: a forward-only domain implements
 `handleTelemetryBatch`; the telemetry platform's pull handler also implements
@@ -114,14 +160,17 @@ The owning plugin contributes in its `register()` by resolving the extension
 point and registering its handler:
 
 ```ts
-import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
+import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend-api";
 
-env
-  .getExtensionPoint(satelliteCapabilityExtensionPoint)
-  .registerCapability(ingest.satelliteCapabilityHandler, pluginMetadata);
+env.getExtensionPoint(satelliteCapabilityExtensionPoint).register({
+  kind: "logstream.forward", // qualified by this plugin's id
+  payloadVersion: 1,
+  payloadSchema: logBatchPayloadSchema,
+  handleTelemetryBatch: ingest.handleTelemetryBatch,
+});
 ```
 
-The registry also exposes `notifyCapabilityConfigChanged({ kind, satelliteId? })`
+The registry also exposes `notifyCapabilityConfigChanged({ kind, satelliteId? })` (the kind is the qualified one, for example `telemetry.pull`)
 so the owning plugin can ask the core to rebuild and re-push a kind's
 `capability_config` when its underlying data changes (for example after a
 pull source instance CRUD mutation). `satellite-backend` fans this out across pods via a
@@ -155,6 +204,16 @@ re-advertises on `heartbeat` so a config change converges without a reconnect) a
 a `capabilities: string[]`. Both fields are optional for version-skew safety: an
 older agent omits them and the core treats it as no advertised capabilities.
 
+The advertised capability names (`telemetry-pull`, `log-receivers`, ...) are a
+separate vocabulary from the wire kinds above: the capability is stored on the
+satellite row and tells the core what the agent can do, while the kind
+(`telemetry.pull`) routes an envelope to a handler.
+
+`authenticate` and `authenticated` also announce the protocol version
+(`SATELLITE_PROTOCOL_VERSION` from `@checkstack/satellite-common`, optional; a peer
+that omits it counts as the baseline, 1). It is bumped only for a change older
+peers cannot ignore; every additive optional field keeps it.
+
 ## Local receiver routes
 
 Each forwarding domain advertises its own receiver capability and serves its
@@ -165,9 +224,9 @@ with the token and forwards it under the telemetry `kind`.
 
 | Signal | Capability flag | Routes | Token | Kind |
 | --- | --- | --- | --- | --- |
-| Logs | `CHECKSTACK_SATELLITE_LOG_RECEIVERS` | `/v1/logs` (OTLP), `/ingest` (native) | `ckls_` | `logstream` |
-| Metrics | `CHECKSTACK_SATELLITE_LOG_RECEIVERS` | `/v1/metrics` (OTLP), `/ingest/metrics` (native) | `ckms_` | `metricstream` |
-| Traces | `CHECKSTACK_SATELLITE_TRACE_RECEIVERS` | `/v1/traces` (OTLP), `/ingest/traces` (native) | `cktr_` | `tracestream` |
+| Logs | `CHECKSTACK_SATELLITE_LOG_RECEIVERS` | `/v1/logs` (OTLP), `/ingest` (native) | `ckls_` | `logstream.forward` |
+| Metrics | `CHECKSTACK_SATELLITE_LOG_RECEIVERS` | `/v1/metrics` (OTLP), `/ingest/metrics` (native) | `ckms_` | `metricstream.forward` |
+| Traces | `CHECKSTACK_SATELLITE_TRACE_RECEIVERS` | `/v1/traces` (OTLP), `/ingest/traces` (native) | `cktr_` | `tracestream.forward` |
 
 Trace receivers are a per-signal opt-in with their own flag rather than
 piggybacking on the log receiver, mirroring the per-signal token and endpoint
@@ -185,9 +244,9 @@ pull telemetry sources at the edge. This is the generic replacement for the old
 private `metric-scrape` capability: it runs any pull source type that ships a
 statically-linked executor, not just Prometheus scraping.
 
-| Capability flag | Capability | Kind | Owner |
+| Capability flag | Advertised capability | Wire kind | Owner |
 | --- | --- | --- | --- |
-| `CHECKSTACK_SATELLITE_TELEMETRY_PULL` | `telemetry-pull` | `telemetry-pull` | `telemetry-backend` (platform) |
+| `CHECKSTACK_SATELLITE_TELEMETRY_PULL` | `telemetry-pull` | `telemetry.pull` | `telemetry-backend` (platform) |
 
 The mechanics on both sides:
 
@@ -202,7 +261,7 @@ The mechanics on both sides:
   source-type id from `telemetryPullExecutorRegistry`
   (`core/satellite/src/telemetry/pull/executor-registry.ts`), runs it under an
   `AbortController` timeout, filters emitted records to the bound signals, and
-  enqueues them as a `telemetry-pull` batch. A pushed instance whose source-type
+  enqueues them as a `telemetry.pull` batch. A pushed instance whose source-type
   id has NO registered executor is a per-instance status error
   (`"source type not available on this satellite build"`), never a crash.
 - **Re-ingestion.** The handler's `handleTelemetryBatch` resolves the bound source

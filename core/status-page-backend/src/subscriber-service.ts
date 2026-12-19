@@ -1,4 +1,4 @@
-import { and, count, eq, gte } from "drizzle-orm";
+import { and, count, eq, gte, sql } from "drizzle-orm";
 import type {
   SafeDatabase,
   Logger,
@@ -10,12 +10,9 @@ import { extractErrorMessage } from "@checkstack/common";
 import {
   DEFAULT_EMAIL_SUBSCRIBERS_HOURLY_QUOTA,
   clampSubscriptionCategories,
-  DEFAULT_SUBSCRIPTION_CATEGORIES,
+  defaultSubscriptionCategories,
   clampSubscriptionSystemIds,
-  sourcePluginIdToCategory,
-  SubscriptionCategorySchema,
   type StatusPageLayout,
-  type SubscriptionCategory,
   type StatusPageSubscriber,
 } from "@checkstack/status-page-common";
 import * as schema from "./schema";
@@ -30,9 +27,11 @@ import {
   subscriberUrls,
   type SubscriberMailer,
 } from "./subscriber-mailer";
-import type {
-  WidgetResolveContext,
-  WidgetTypeRegistry,
+import type { WidgetResolveContext } from "@checkstack/status-page-backend-api";
+import {
+  subscriptionCategoryForSource,
+  subscriptionCategoryIdOf,
+  type WidgetTypeRegistry,
 } from "./widget-registry";
 
 /** A public-safe notification summary for the email fan-out (no internal fields). */
@@ -43,7 +42,7 @@ export interface SystemsFanoutEvent {
   /** Concrete affected catalog system ids. */
   systemIds: string[];
   /**
-   * The notification's SOURCE plugin id (the subscription spec's `ownerPlugin`),
+   * The notification's SOURCE plugin id (the alert type's `ownerPlugin`),
    * mapped to a subscriber category to honor each subscriber's category scope.
    */
   sourcePluginId: string;
@@ -149,7 +148,13 @@ export class SubscriberService {
   private makeCache(
     memo: Map<string, Promise<unknown>>,
   ): WidgetResolveContext["cache"] {
-    return <T,>(key: string, loader: () => Promise<T>): Promise<T> => {
+    return <T,>({
+      key,
+      loader,
+    }: {
+      key: string;
+      loader: () => Promise<T>;
+    }): Promise<T> => {
       const existing = memo.get(key);
       if (existing) return existing as Promise<T>;
       const created = loader();
@@ -168,6 +173,8 @@ export class SubscriberService {
     return {
       rpcClient: this.deps.rpcClient,
       cache: this.makeCache(new Map<string, Promise<unknown>>()),
+      locale: "en",
+      now: new Date(),
       publishedEnvironmentIds: envIds,
     };
   }
@@ -196,11 +203,16 @@ export class SubscriberService {
     // Categories: explicit -> clamp; omitted + existing -> preserve; else default.
     let categories: string[] | null;
     if (input.categories !== undefined) {
-      categories = clampSubscriptionCategories(input.categories);
+      categories = clampSubscriptionCategories({
+        raw: input.categories,
+        available: this.deps.registry.listSubscriptionCategories(),
+      });
     } else if (input.existing) {
       categories = input.existing.categories;
     } else {
-      categories = [...DEFAULT_SUBSCRIPTION_CATEGORIES];
+      categories = defaultSubscriptionCategories({
+        available: this.deps.registry.listSubscriptionCategories(),
+      });
     }
 
     // Systems: explicit -> clamp to surfaced; omitted + existing -> preserve;
@@ -482,45 +494,48 @@ export class SubscriberService {
       // All four steps are pure db with no email between them, so the token
       // lookup, page-enabled check, sibling activation, and global-registry
       // upsert share ONE scoped transaction (single SET LOCAL search_path).
-      await withScopedTransaction(this.deps.db, async (tx) => {
-        const [sub] = await tx
-          .select({
-            id: statusPageSubscribers.id,
-            statusPageId: statusPageSubscribers.statusPageId,
-            email: statusPageSubscribers.email,
-          })
-          .from(statusPageSubscribers)
-          .where(eq(statusPageSubscribers.verificationToken, input.token))
-          .limit(1);
-        // Fail closed when the owning page disabled subscriptions.
-        if (
-          !sub ||
-          !(await this.tokenPageEnabled({
-            runner: tx,
-            subscriberId: sub.id,
-            statusPageId: sub.statusPageId,
-          }))
-        ) {
-          return;
-        }
-        const now = new Date();
-        // Activate THIS row plus every other still-pending row for the same
-        // address (global-once confirmation). A single update covers both.
-        await tx
-          .update(statusPageSubscribers)
-          .set({ verified: true, verifiedAt: now, verificationToken: null })
-          .where(
-            and(
-              eq(statusPageSubscribers.email, sub.email),
-              eq(statusPageSubscribers.verified, false),
-            ),
-          );
-        // Register global ownership of the address. Idempotent: keep the
-        // earliest verifiedAt on a repeat confirmation.
-        await tx
-          .insert(statusPageVerifiedEmails)
-          .values({ email: sub.email, verifiedAt: now })
-          .onConflictDoNothing({ target: statusPageVerifiedEmails.email });
+      await withScopedTransaction({
+        db: this.deps.db,
+        run: async (tx) => {
+          const [sub] = await tx
+            .select({
+              id: statusPageSubscribers.id,
+              statusPageId: statusPageSubscribers.statusPageId,
+              email: statusPageSubscribers.email,
+            })
+            .from(statusPageSubscribers)
+            .where(eq(statusPageSubscribers.verificationToken, input.token))
+            .limit(1);
+          // Fail closed when the owning page disabled subscriptions.
+          if (
+            !sub ||
+            !(await this.tokenPageEnabled({
+              runner: tx,
+              subscriberId: sub.id,
+              statusPageId: sub.statusPageId,
+            }))
+          ) {
+            return;
+          }
+          const now = new Date();
+          // Activate THIS row plus every other still-pending row for the same
+          // address (global-once confirmation). A single update covers both.
+          await tx
+            .update(statusPageSubscribers)
+            .set({ verified: true, verifiedAt: now, verificationToken: null })
+            .where(
+              and(
+                eq(statusPageSubscribers.email, sub.email),
+                eq(statusPageSubscribers.verified, false),
+              ),
+            );
+          // Register global ownership of the address. Idempotent: keep the
+          // earliest verifiedAt on a repeat confirmation.
+          await tx
+            .insert(statusPageVerifiedEmails)
+            .values({ email: sub.email, verifiedAt: now })
+            .onConflictDoNothing({ target: statusPageVerifiedEmails.email });
+        },
       });
     } catch (error) {
       this.deps.logger.warn("status-page verify failed", { error });
@@ -533,27 +548,30 @@ export class SubscriberService {
     try {
       // Token lookup, page-enabled check, and delete are all pure db: one
       // scoped transaction pays a single SET LOCAL search_path.
-      await withScopedTransaction(this.deps.db, async (tx) => {
-        const [sub] = await tx
-          .select({
-            id: statusPageSubscribers.id,
-            statusPageId: statusPageSubscribers.statusPageId,
-          })
-          .from(statusPageSubscribers)
-          .where(eq(statusPageSubscribers.unsubscribeToken, input.token))
-          .limit(1);
-        if (
-          sub &&
-          (await this.tokenPageEnabled({
-            runner: tx,
-            subscriberId: sub.id,
-            statusPageId: sub.statusPageId,
-          }))
-        ) {
-          await tx
-            .delete(statusPageSubscribers)
-            .where(eq(statusPageSubscribers.id, sub.id));
-        }
+      await withScopedTransaction({
+        db: this.deps.db,
+        run: async (tx) => {
+          const [sub] = await tx
+            .select({
+              id: statusPageSubscribers.id,
+              statusPageId: statusPageSubscribers.statusPageId,
+            })
+            .from(statusPageSubscribers)
+            .where(eq(statusPageSubscribers.unsubscribeToken, input.token))
+            .limit(1);
+          if (
+            sub &&
+            (await this.tokenPageEnabled({
+              runner: tx,
+              subscriberId: sub.id,
+              statusPageId: sub.statusPageId,
+            }))
+          ) {
+            await tx
+              .delete(statusPageSubscribers)
+              .where(eq(statusPageSubscribers.id, sub.id));
+          }
+        },
       });
     } catch (error) {
       this.deps.logger.warn("status-page unsubscribe failed", { error });
@@ -574,15 +592,9 @@ export class SubscriberService {
       createdAt: r.createdAt.toISOString(),
       verifiedAt: r.verifiedAt ? r.verifiedAt.toISOString() : null,
       // NULL categories = legacy row that receives every category; expose as-is
-      // so the admin can see "All" vs a specific opt-in. Stored values are
-      // written valid, but narrow defensively to the enum (no cast) so a stray
-      // value can never break the DTO.
-      categories: r.categories
-        ? r.categories.filter(
-            (c): c is SubscriptionCategory =>
-              SubscriptionCategorySchema.safeParse(c).success,
-          )
-        : null,
+      // so the admin can see "All" vs a specific opt-in. A stored id whose
+      // owning plugin is no longer installed is kept (it just matches nothing).
+      categories: r.categories ?? null,
       systemIds: r.systemIds ?? null,
     }));
   }
@@ -620,6 +632,49 @@ export class SubscriberService {
   }
 
   /**
+   * Reconcile subscriber filters with a deleted catalog system.
+   *
+   * `system_ids` is a narrowing filter where NULL or EMPTY means "all systems
+   * the page surfaces". So stripping the dead id from a filter that named ONLY
+   * that system must NOT leave an empty list: that would silently widen the
+   * subscription to every system, emailing someone about things they never
+   * asked for. The subscription's one subject is gone, so the row is deleted
+   * (an unsubscribe: the email address is dropped from that page, no tokens
+   * outlive it). A filter that also named other systems just loses the dead id.
+   *
+   * Idempotent, so a retried once-per-cluster delivery is harmless.
+   */
+  async removeSystemReferences({
+    systemId,
+  }: {
+    systemId: string;
+  }): Promise<{ narrowed: number; removed: number }> {
+    return withScopedTransaction({
+      db: this.deps.db,
+      run: async (tx) => {
+        // Delete first: a row whose filter is exactly the deleted system(s).
+        const removed = await tx
+          .delete(statusPageSubscribers)
+          .where(
+            and(
+              sql`${systemId} = ANY(${statusPageSubscribers.systemIds})`,
+              sql`cardinality(array_remove(${statusPageSubscribers.systemIds}, ${systemId})) = 0`,
+            ),
+          )
+          .returning({ id: statusPageSubscribers.id });
+        const narrowed = await tx
+          .update(statusPageSubscribers)
+          .set({
+            systemIds: sql`array_remove(${statusPageSubscribers.systemIds}, ${systemId})`,
+          })
+          .where(sql`${systemId} = ANY(${statusPageSubscribers.systemIds})`)
+          .returning({ id: statusPageSubscribers.id });
+        return { narrowed: narrowed.length, removed: removed.length };
+      },
+    });
+  }
+
+  /**
    * Fan a notification (incident / maintenance / health) out to the VERIFIED
    * email subscribers of every PUBLISHED, public, email-ENABLED page that
    * CURRENTLY surfaces at least one of the affected systems through a widget OF
@@ -628,7 +683,7 @@ export class SubscriberService {
    * SEND-TIME SCOPING IS THE PRIVACY BOUNDARY, and it is SINGLE-SOURCE: for each
    * page we ask every event-feed widget for its CURRENT effective system scope
    * via the widget's own `resolveScopedSystems`, which expands catalog groups
-   * from the SAME live source (`getGroups`) the widget renders from. So the
+   * from the SAME live source (`listGroups`) the widget renders from. So the
    * fan-out can never over- or under-deliver relative to what the page actually
    * shows: a removed system, disabled page, emptied/removed widget, changed group
    * membership, or deleted page is honored by construction, never off a stale
@@ -664,7 +719,7 @@ export class SubscriberService {
       .from(statusPages);
 
     // One memo for the WHOLE fan-out: the widget scope resolvers read the catalog
-    // (e.g. getGroups) through this cache, so the fan-out issues a single catalog
+    // (e.g. listGroups) through this cache, so the fan-out issues a single catalog
     // fetch shared across every page instead of one per page. Per-page env scope
     // is applied via a per-page ctx that shares this cache (env-visible-system
     // lookups are cache-keyed by their env set, so same-env pages still share).
@@ -674,7 +729,10 @@ export class SubscriberService {
     // The subscriber-facing category this notification maps to (null for an
     // uncategorized source): a scoped subscriber only receives its opted-in
     // categories; a legacy (NULL categories) subscriber receives everything.
-    const category = sourcePluginIdToCategory(event.sourcePluginId);
+    const category = subscriptionCategoryForSource({
+      categories: this.deps.registry.listSubscriptionCategories(),
+      sourcePluginId: event.sourcePluginId,
+    });
 
     let sent = 0;
     for (const page of pages) {
@@ -700,6 +758,8 @@ export class SubscriberService {
       const ctx: WidgetResolveContext = {
         rpcClient: this.deps.rpcClient,
         cache,
+        locale: "en",
+        now: new Date(),
         publishedEnvironmentIds: pubEnvs,
       };
       // The affected systems this page CURRENTLY surfaces through its event-feed
@@ -717,7 +777,10 @@ export class SubscriberService {
         // widgets of its own category (a health change through a health widget,
         // an incident through an incident widget). An uncategorized source
         // (category === null) falls back to every scoping widget.
-        if (category !== null && widget.subscriptionCategory !== category) {
+        if (
+          category !== null &&
+          subscriptionCategoryIdOf({ widget }) !== category
+        ) {
           continue;
         }
         try {

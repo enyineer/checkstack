@@ -95,20 +95,59 @@ describe("healthcheckScriptContext", () => {
     expect(ctx.typeDefinitions).toContain("readonly host: string");
   });
 
-  it("exposes inline TS + shell starters", () => {
+  it("exposes named inline TS + shell starters (first one seeds)", () => {
     const ctx = healthcheckScriptContext({});
-    expect(ctx.starterTemplates.typescript).toBeDefined();
-    expect(ctx.starterTemplates.javascript).toBeDefined();
-    expect(ctx.starterTemplates.shell).toBeDefined();
-    expect(ctx.starterTemplates.typescript).toContain('import { loadavg } from "node:os"');
-    expect(ctx.starterTemplates.typescript).toContain("defineHealthCheck");
+    const { HEALTHCHECK_INLINE_STARTERS, HEALTHCHECK_SHELL_STARTERS } = _internals;
+    expect(ctx.starterTemplates.typescript).toBe(HEALTHCHECK_INLINE_STARTERS);
+    expect(ctx.starterTemplates.shell).toBe(HEALTHCHECK_SHELL_STARTERS);
+    expect(HEALTHCHECK_INLINE_STARTERS.map((choice) => choice.label)).toEqual([
+      "Return success",
+      "Fetch a URL and check JSON",
+      "Read a value",
+    ]);
+    // Every inline starter uses the typed helper.
+    for (const choice of HEALTHCHECK_INLINE_STARTERS) {
+      expect(choice.content).toContain("defineHealthCheck");
+    }
+    // Plain JS never gets the starter with a TS-only type annotation.
+    const js = ctx.starterTemplates.javascript;
+    expect(Array.isArray(js) && js.map((choice) => choice.id)).toEqual([
+      "return-success",
+      "read-value",
+    ]);
+    expect(_internals.HEALTHCHECK_INLINE_TS_STARTER).toContain(
+      'import { loadavg } from "node:os"',
+    );
     // Portable load-average read via `uptime` (works on Linux + macOS).
-    expect(ctx.starterTemplates.shell).toContain("uptime");
-    expect(ctx.starterTemplates.shell).toContain("load average");
-    expect(ctx.starterTemplates.shell).toContain("awk");
+    const shell = _internals.HEALTHCHECK_SHELL_STARTER;
+    expect(shell).toContain("uptime");
+    expect(shell).toContain("load average");
+    expect(shell).toContain("awk");
     // Guard against a Linux-only regression: /proc/loadavg doesn't
     // exist on macOS, so the starter must not depend on it.
-    expect(ctx.starterTemplates.shell).not.toContain("/proc/loadavg");
+    expect(shell).not.toContain("/proc/loadavg");
+    // Shell starters describe the exit code as a graded result, never as
+    // "anything else = unhealthy" hard-coded in the collector.
+    for (const choice of HEALTHCHECK_SHELL_STARTERS) {
+      expect(choice.content).not.toContain("anything else = unhealthy");
+    }
+  });
+
+  it("types declared secret env names on process.env and offers them after `$`", () => {
+    const ctx = healthcheckScriptContext({
+      secretEnv: { API_TOKEN: "${{ secrets.token }}", "bad-name": "x" },
+    });
+    expect(ctx.typeDefinitions).toContain("interface ProcessEnv");
+    expect(ctx.typeDefinitions).toContain('readonly "API_TOKEN": string;');
+    expect(ctx.typeDefinitions).not.toContain("bad-name");
+    expect(ctx.shellEnvVars.map((v) => v.name)).toContain("API_TOKEN");
+    expect(ctx.shellEnvVars.map((v) => v.name)).not.toContain("bad-name");
+  });
+
+  it("declares no process.env augmentation without secrets", () => {
+    expect(healthcheckScriptContext({}).typeDefinitions).not.toContain(
+      "ProcessEnv",
+    );
   });
 
   it("exposes the safe-env-vars whitelist for shell completion", () => {

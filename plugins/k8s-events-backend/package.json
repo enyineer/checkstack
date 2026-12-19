@@ -20,9 +20,8 @@
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/k8s-events-common": "workspace:*",
-    "@checkstack/telemetry-backend": "workspace:*",
-    "@checkstack/telemetry-common": "workspace:*",
-    "zod": "^4.2.1"
+    "@checkstack/telemetry-backend-api": "workspace:*",
+    "@checkstack/telemetry-common": "workspace:*"
   },
   "devDependencies": {
     "@checkstack/tsconfig": "workspace:*",

@@ -150,3 +150,98 @@ describe("TriggerFilterEditor", () => {
     expect(onEmit).toHaveBeenLastCalledWith('trigger.payload.severity != "low"');
   });
 });
+
+describe("TriggerFilterEditor sample event preview", () => {
+  const sample = {
+    event: "incident.created",
+    payload: { severity: "high", title: "API down" },
+  };
+  const renderWith = (value: string | undefined) =>
+    render(
+      <TriggerFilterEditor
+        id="f"
+        value={value}
+        onChange={() => {}}
+        fields={fields}
+        expressionCompletion={expressionCompletion}
+        sample={sample}
+      />,
+    );
+
+  it("hides the panel without a sample", () => {
+    const { queryByText } = render(
+      <TriggerFilterEditor
+        id="f"
+        value={undefined}
+        onChange={() => {}}
+        fields={fields}
+        expressionCompletion={expressionCompletion}
+      />,
+    );
+    expect(queryByText("Test with a sample event")).toBeNull();
+  });
+
+  it("says the example event matches", () => {
+    const { getByText, getByTestId } = renderWith(
+      'trigger.payload.severity == "high"',
+    );
+    fireEvent.click(getByText("Test with a sample event"));
+    expect(getByTestId("filter-sample-result").getAttribute("data-result")).toBe(
+      "match",
+    );
+  });
+
+  it("updates to no-match when the example payload is edited", () => {
+    const { getByText, getByTestId, getByLabelText } = renderWith(
+      'trigger.payload.severity == "high"',
+    );
+    fireEvent.click(getByText("Test with a sample event"));
+    typeInto(
+      getByLabelText("Example event payload (JSON)"),
+      JSON.stringify({ severity: "low" }),
+    );
+    expect(getByTestId("filter-sample-result").getAttribute("data-result")).toBe(
+      "no-match",
+    );
+  });
+
+  it("explains an empty filter and invalid JSON", () => {
+    const { getByText, getByTestId, getByLabelText } = renderWith(undefined);
+    fireEvent.click(getByText("Test with a sample event"));
+    expect(getByTestId("filter-sample-result").getAttribute("data-result")).toBe(
+      "empty",
+    );
+    // An empty filter is "empty" even before the payload is checked.
+    typeInto(getByLabelText("Example event payload (JSON)"), "{oops");
+    expect(getByTestId("filter-sample-result").getAttribute("data-result")).toBe(
+      "empty",
+    );
+  });
+
+  it("flags invalid JSON when there is a filter", () => {
+    const { getByText, getByTestId, getByLabelText } = renderWith(
+      'trigger.payload.severity == "high"',
+    );
+    fireEvent.click(getByText("Test with a sample event"));
+    typeInto(getByLabelText("Example event payload (JSON)"), "{oops");
+    expect(getByTestId("filter-sample-result").getAttribute("data-result")).toBe(
+      "bad-payload",
+    );
+  });
+});
+
+describe("TriggerFilterEditor field help", () => {
+  it("offers an 'i' button next to the Filter label", () => {
+    const { getByRole } = render(
+      <TriggerFilterEditor
+        id="f"
+        value={undefined}
+        onChange={() => {}}
+        fields={fields}
+        expressionCompletion={expressionCompletion}
+      />,
+    );
+    fireEvent.click(getByRole("button", { name: "Help: Filter" }));
+    expect(getByRole("link", { name: /Learn more/ })).toBeTruthy();
+  });
+});

@@ -1,34 +1,45 @@
 import { describe, expect, it } from "bun:test";
-import { accessPair } from "./access-utils";
-import type { InstanceAccessConfig } from "./access-utils";
-import type { ProcedureMetadata } from "./types";
+import { defineResource, foreignResourceType } from "./access-utils";
+import type { InstanceAccess } from "./access-utils";
+import type { ProcedureMetadataBase } from "./types";
 import {
+  resolveCallGate,
   resolveProcedureGate,
+  type ProcedureGate,
   type ProcedureWithMeta,
 } from "./procedure-gate";
+
+/** A rule gate, failing the test if the procedure resolved to the rule-less one. */
+function ruleGate(args: Parameters<typeof resolveProcedureGate>[0]): ProcedureGate {
+  const gate = resolveProcedureGate(args);
+  if (gate.kind === "noRule") throw new Error("expected a procedure with an access rule");
+  return gate;
+}
+
+function ruleCallGate(args: Parameters<typeof resolveCallGate>[0]): ProcedureGate {
+  const gate = resolveCallGate(args);
+  if (gate.kind === "noRule") throw new Error("expected a procedure with an access rule");
+  return gate;
+}
 
 const PLUGIN_ID = "automation";
 
 // The `manage` rule for resource "automation" — its qualified type is
 // `automation.automation` (the value the backend keys team grants on).
-const automationAccess = accessPair(
-  "automation",
-  { read: { description: "read" }, manage: { description: "manage" } },
-  { pluginId: PLUGIN_ID },
-);
+const automationAccess = defineResource({ pluginId: PLUGIN_ID }, "automation", { label: "Automation", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
 
 /**
  * Build a minimal contract-procedure stand-in carrying the given metadata under
  * oRPC's `~orpc.meta`, exactly the shape `resolveProcedureGate` reads.
  */
-function procedure(meta: ProcedureMetadata): ProcedureWithMeta {
+function procedure(meta: ProcedureMetadataBase): ProcedureWithMeta {
   return { "~orpc": { meta } };
 }
 
 function meta(
-  access: ProcedureMetadata["access"],
-  instanceAccess?: InstanceAccessConfig,
-): ProcedureMetadata {
+  access: ProcedureMetadataBase["access"],
+  instanceAccess?: InstanceAccess,
+): ProcedureMetadataBase {
   return {
     userType: "authenticated",
     operationType: "mutation",
@@ -39,7 +50,7 @@ function meta(
 
 describe("resolveProcedureGate", () => {
   it("classifies a missing instanceAccess as a global-rule gate", () => {
-    const gate = resolveProcedureGate({
+    const gate = ruleGate({
       procedure: procedure(meta([automationAccess.manage])),
     });
     expect(gate.kind).toBe("global");
@@ -49,28 +60,46 @@ describe("resolveProcedureGate", () => {
   });
 
   it("classifies explicit global:true as a global-rule gate", () => {
-    const gate = resolveProcedureGate({
-      procedure: procedure(meta([automationAccess.manage], { global: true })),
+    const gate = ruleGate({
+      procedure: procedure(meta([automationAccess.manage], { by: "global" })),
     });
     expect(gate.kind).toBe("global");
   });
 
-  it("classifies listKey / recordKey / bulkManage as open (post-filtered)", () => {
+  it("classifies listFilter / record / bulk as open (server-scoped)", () => {
     for (const ia of [
-      { listKey: "items" },
-      { recordKey: "byId" },
-      { bulkManage: { idsParam: "ids" } },
-    ] satisfies InstanceAccessConfig[]) {
-      const gate = resolveProcedureGate({
+      { by: "listFilter" },
+      { by: "record", key: "byId" },
+      { by: "bulk", idsParam: "ids" },
+    ] satisfies InstanceAccess[]) {
+      const gate = ruleGate({
         procedure: procedure(meta([automationAccess.read], ia)),
       });
       expect(gate.kind).toBe("open");
     }
   });
 
+  it("gates a CALL of a listFilter list like the backend: global rule or a readable object", () => {
+    // The surface stays open; the call throws without a readable object (G11).
+    const list = procedure(meta([automationAccess.read], { by: "listFilter" }));
+    const gate = ruleCallGate({ procedure: list });
+    expect(gate.kind).toBe("recordScoped");
+    expect(gate.objectType).toBe("automation.automation");
+    expect(gate.action).toBe("read");
+    // record / bulk calls are post-filtered and stay open.
+    for (const ia of [
+      { by: "record", key: "byId" },
+      { by: "bulk", idsParam: "ids" },
+    ] satisfies InstanceAccess[]) {
+      expect(ruleCallGate({ procedure: procedure(meta([automationAccess.read], ia)) }).kind).toBe(
+        "open",
+      );
+    }
+  });
+
   it("classifies idParam and resolves the resource id from the input", () => {
-    const gate = resolveProcedureGate({
-      procedure: procedure(meta([automationAccess.manage], { idParam: "id" })),
+    const gate = ruleGate({
+      procedure: procedure(meta([automationAccess.manage], { by: "id", param: "id" })),
       input: { id: "auto-1" },
     });
     expect(gate.kind).toBe("idParam");
@@ -79,9 +108,9 @@ describe("resolveProcedureGate", () => {
   });
 
   it("resolves a nested dot-notation idParam path", () => {
-    const gate = resolveProcedureGate({
+    const gate = ruleGate({
       procedure: procedure(
-        meta([automationAccess.read], { idParam: "params.systemId" }),
+        meta([automationAccess.read], { by: "id", param: "params.systemId" }),
       ),
       input: { params: { systemId: "sys-9" } },
     });
@@ -89,8 +118,8 @@ describe("resolveProcedureGate", () => {
   });
 
   it("leaves resourceId undefined when the input omits the id", () => {
-    const gate = resolveProcedureGate({
-      procedure: procedure(meta([automationAccess.manage], { idParam: "id" })),
+    const gate = ruleGate({
+      procedure: procedure(meta([automationAccess.manage], { by: "id", param: "id" })),
       input: {},
     });
     expect(gate.kind).toBe("idParam");
@@ -98,30 +127,26 @@ describe("resolveProcedureGate", () => {
   });
 
   it("uses the rule's own level for idParam action (read stays read)", () => {
-    const gate = resolveProcedureGate({
-      procedure: procedure(meta([automationAccess.read], { idParam: "id" })),
+    const gate = ruleGate({
+      procedure: procedure(meta([automationAccess.read], { by: "id", param: "id" })),
       input: { id: "auto-1" },
     });
     expect(gate.action).toBe("read");
   });
 
   it("classifies create and surfaces the parent type when present", () => {
-    const plain = resolveProcedureGate({
+    const plain = ruleGate({
       procedure: procedure(
-        meta([automationAccess.manage], {
-          create: { teamIdParam: "teamId", idField: "id" },
-        }),
+        meta([automationAccess.manage], { by: "create", teamIdParam: "teamId", idField: "id" }),
       ),
     });
     expect(plain.kind).toBe("create");
     expect(plain.parentType).toBeUndefined();
     expect(plain.action).toBe("manage");
 
-    const parented = resolveProcedureGate({
+    const parented = ruleGate({
       procedure: procedure(
-        meta([automationAccess.manage], {
-          create: { parent: { resourceType: "catalog.system", idParam: "systemId" } },
-        }),
+        meta([automationAccess.manage], { by: "create", parent: { type: foreignResourceType({ qualified: "catalog.system" }), idParam: "systemId" } }),
       ),
     });
     expect(parented.kind).toBe("create");
@@ -135,11 +160,9 @@ describe("resolveProcedureGate", () => {
   });
 
   it("leaves parentAccessRule undefined for a create without a parent gate", () => {
-    const gate = resolveProcedureGate({
+    const gate = ruleGate({
       procedure: procedure(
-        meta([automationAccess.manage], {
-          create: { teamIdParam: "teamId", idField: "id" },
-        }),
+        meta([automationAccess.manage], { by: "create", teamIdParam: "teamId", idField: "id" }),
       ),
     });
     expect(gate.parentAccessRule).toBeUndefined();
@@ -147,14 +170,13 @@ describe("resolveProcedureGate", () => {
   });
 
   it("surfaces create.alsoAcceptCreatorOf sibling types on the gate", () => {
-    const gate = resolveProcedureGate({
+    const gate = ruleGate({
       procedure: procedure(
         meta([automationAccess.manage], {
-          create: {
-            teamIdParam: "teamId",
-            idField: "id",
-            alsoAcceptCreatorOf: ["catalog.system"],
-          },
+          by: "create",
+          teamIdParam: "teamId",
+          idField: "id",
+          alsoAcceptCreatorOf: [foreignResourceType({ qualified: "catalog.system" })],
         }),
       ),
     });
@@ -163,75 +185,96 @@ describe("resolveProcedureGate", () => {
   });
 
   it("classifies typeScoped and defaults its action to the rule level", () => {
-    const gate = resolveProcedureGate({
-      procedure: procedure(meta([automationAccess.read], { typeScoped: {} })),
+    const gate = ruleGate({
+      procedure: procedure(meta([automationAccess.read], { by: "type" })),
     });
     expect(gate.kind).toBe("typeScoped");
     expect(gate.action).toBe("read");
 
-    const explicit = resolveProcedureGate({
+    const explicit = ruleGate({
       procedure: procedure(
-        meta([automationAccess.read], { typeScoped: { action: "manage" } }),
+        meta([automationAccess.read], { by: "type", action: "manage" }),
       ),
     });
     expect(explicit.action).toBe("manage");
   });
 
-  it("normalizes parentScope+idParam into an idParam gate on a synthetic parent rule", () => {
-    const gate = resolveProcedureGate({
+  it("parent+id: own rule is the accessRule, parent access is carried separately", () => {
+    const gate = ruleGate({
       procedure: procedure(
-        meta([automationAccess.manage], {
-          parentScope: {
-            resourceType: "catalog.system",
-            action: "manage",
-            idParam: "systemId",
-          },
-        }),
+        meta([automationAccess.manage], { by: "parent", type: foreignResourceType({ qualified: "catalog.system" }), action: "manage", idParam: "systemId" }),
       ),
       input: { systemId: "sys-1" },
     });
-    expect(gate.kind).toBe("idParam");
-    // The team-grant check keys on the PARENT type.
+    expect(gate.kind).toBe("parentScope");
+    // The procedure's OWN rule is still required.
+    expect(gate.accessRule.id).toBe(automationAccess.manage.id);
+    // Team grants key on the PARENT type, at the action the own rule maps to.
     expect(gate.objectType).toBe("catalog.system");
     expect(gate.action).toBe("manage");
-    expect(gate.resourceId).toBe("sys-1");
-    // The synthetic parent rule reconstructs exactly the parent grant the backend
-    // checks: qualified id `catalog.system.manage`.
-    expect(gate.accessRule.pluginId).toBe("catalog");
-    expect(gate.accessRule.resource).toBe("system");
-    expect(gate.accessRule.level).toBe("manage");
-    expect(gate.accessRule.id).toBe("system.manage");
+    // Parent access: reconstructs exactly the parent grant the backend checks.
+    expect(gate.parent?.resourceId).toBe("sys-1");
+    expect(gate.parent?.action).toBe("manage");
+    expect(gate.parent?.accessRule.pluginId).toBe("catalog");
+    expect(gate.parent?.accessRule.resource).toBe("system");
+    expect(gate.parent?.accessRule.level).toBe("manage");
+    expect(gate.parent?.accessRule.id).toBe("system.manage");
   });
 
-  it("defaults a parentScope action to read", () => {
-    const gate = resolveProcedureGate({
+  it("defaults the parent action to read and derives the own-rule team action from its level", () => {
+    const readGate = ruleGate({
       procedure: procedure(
-        meta([automationAccess.read], {
-          parentScope: { resourceType: "catalog.system", idParam: "systemId" },
-        }),
+        meta([automationAccess.read], { by: "parent", type: foreignResourceType({ qualified: "catalog.system" }), idParam: "systemId" }),
       ),
       input: { systemId: "sys-1" },
     });
-    expect(gate.kind).toBe("idParam");
-    expect(gate.action).toBe("read");
-    expect(gate.accessRule.id).toBe("system.read");
+    expect(readGate.kind).toBe("parentScope");
+    expect(readGate.parent?.action).toBe("read");
+    expect(readGate.parent?.accessRule.id).toBe("system.read");
+    expect(readGate.action).toBe("read");
+
+    // A manage-level rule over a READ-gated parent: the team must still MANAGE
+    // the parent to satisfy the own rule, but only read it to reach it.
+    const manageGate = ruleGate({
+      procedure: procedure(
+        meta([automationAccess.manage], { by: "parent", type: foreignResourceType({ qualified: "catalog.system" }), idParam: "systemId" }),
+      ),
+      input: { systemId: "sys-1" },
+    });
+    expect(manageGate.parent?.action).toBe("read");
+    expect(manageGate.action).toBe("manage");
   });
 
-  it("normalizes the parentScope recordKey (post-filter) variant into open", () => {
-    const gate = resolveProcedureGate({
+  it("classifies the parentRecord mode as recordScoped on the parent type, keeping the own rule", () => {
+    const gate = ruleGate({
       procedure: procedure(
-        meta([automationAccess.read], {
-          parentScope: { resourceType: "catalog.system", recordKey: "systems" },
-        }),
+        meta([automationAccess.read], { by: "parentRecord", type: foreignResourceType({ qualified: "catalog.system" }), key: "systems" }),
       ),
     });
-    expect(gate.kind).toBe("open");
+    expect(gate.kind).toBe("recordScoped");
     expect(gate.objectType).toBe("catalog.system");
+    expect(gate.accessRule.id).toBe(automationAccess.read.id);
+    // A read-level own rule needs a read-level team grant on some parent.
+    expect(gate.action).toBe("read");
   });
 
-  it("throws when the procedure declares no access rule", () => {
-    expect(() =>
-      resolveProcedureGate({ procedure: procedure(meta([])) }),
-    ).toThrow(/no access rule/);
+  it("recordScoped uses the team action of the own rule level (manage and operate -> manage)", () => {
+    const manageGate = ruleGate({
+      procedure: procedure(
+        meta([automationAccess.manage], { by: "parentRecord", type: foreignResourceType({ qualified: "catalog.system" }), key: "systems" }),
+      ),
+    });
+    expect(manageGate.kind).toBe("recordScoped");
+    expect(manageGate.action).toBe("manage");
+  });
+
+  // rc.5: the system Checks tab and the guest Home crashed because this threw.
+  // A rule-less procedure is now its own gate variant that callers must narrow.
+  it("returns the rule-less gate (never throws) when the procedure declares no access rule", () => {
+    expect(resolveProcedureGate({ procedure: procedure(meta([])) })).toEqual({
+      kind: "noRule",
+      userType: "authenticated",
+    });
+    expect(resolveCallGate({ procedure: procedure(meta([])) }).kind).toBe("noRule");
   });
 });

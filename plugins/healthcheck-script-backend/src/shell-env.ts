@@ -118,8 +118,7 @@ function buildFieldShellEnv({
  */
 export function buildEnvironmentShellEnv(
   fields: Record<string, unknown>,
-  onCollision: (message: string) => void = (message) =>
-    console.warn(message),
+  onCollision: (message: string) => void = (message) => console.warn(message),
 ): Record<string, string> {
   return buildFieldShellEnv({
     fields,
@@ -137,8 +136,7 @@ export function buildEnvironmentShellEnv(
  */
 export function buildSystemShellEnv(
   fields: Record<string, unknown>,
-  onCollision: (message: string) => void = (message) =>
-    console.warn(message),
+  onCollision: (message: string) => void = (message) => console.warn(message),
 ): Record<string, string> {
   return buildFieldShellEnv({
     fields,

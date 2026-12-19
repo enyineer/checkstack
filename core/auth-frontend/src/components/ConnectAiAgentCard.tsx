@@ -6,7 +6,7 @@ import {
   CardHeader,
   CardTitle,
   CopyableValue,
-  Tabs,
+  SegmentedControl,
 } from "@checkstack/ui";
 import { Bot } from "lucide-react";
 import { usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
@@ -29,10 +29,13 @@ export const McpClientSetupGuide: React.FC<{ url: string }> = ({ url }) => {
 
   return (
     <div className="space-y-4">
-      <Tabs
-        items={setups.map(({ id, label }) => ({ id, label }))}
-        activeTab={active?.id ?? ""}
-        onTabChange={setActiveId}
+      {/* A segmented control, not tabs: this guide sits inside a settings
+          section whose page already has the one tab row. */}
+      <SegmentedControl
+        ariaLabel="Client"
+        options={setups.map(({ id, label }) => ({ value: id, label }))}
+        value={active?.id ?? ""}
+        onValueChange={setActiveId}
       />
       {active && (
         <div className="space-y-3">
@@ -67,12 +70,14 @@ export const McpClientSetupGuide: React.FC<{ url: string }> = ({ url }) => {
 export const ConnectAiAgentCard: React.FC = () => {
   const authClient = usePluginClient(AuthApi);
   const { baseUrl } = useRuntimeConfig();
-  const { data } = authClient.getMcpConnectionInfo.useQuery({});
+  const info = authClient.getMcpConnectionInfo.useGatedQuery({});
 
-  if (!data?.enabled) return;
+  // Hidden unless the server is known to be on (a failed read hides it too:
+  // there is nothing to connect to that we know of).
+  if (info.state !== "ready" || !info.data.enabled) return;
 
   return (
-    <Card className="w-full max-w-2xl bg-card">
+    <Card className="w-full bg-card">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Bot className="h-5 w-5" />

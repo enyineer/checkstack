@@ -1,39 +1,53 @@
-import { z } from "zod";
 import type { CacheProvider } from "./cache-provider";
-import type { Logger, Migration } from "@checkstack/common";
+import type { Logger, RegistryDefinition } from "@checkstack/common";
 
 /**
- * Plugin interface for cache backend implementations.
- * Mirrors the QueuePlugin pattern — each cache backend (in-memory, Redis, etc.)
- * implements this interface and registers with the CachePluginRegistry.
+ * What a cache backend declares about itself. The platform and the settings UI
+ * decide behaviour (the "per pod, can go stale" warning, whether the runtime
+ * panel can show stats) from these flags and NEVER from the backend's id.
  */
-export interface CachePlugin<Config = unknown> {
-  id: string;
-  displayName: string;
-  description?: string;
-
-  /** Current version of the configuration schema */
-  configVersion: number;
-
-  /** Validation schema for the plugin-specific config */
-  configSchema: z.ZodType<Config>;
-
-  /** Optional migrations for backward compatibility */
-  migrations?: Migration<unknown, unknown>[];
-
+export type CacheCapabilities = {
   /**
-   * Create a new CacheProvider instance with the given config.
-   * Unlike QueuePlugin.createQueue, there's only one provider per backend (not named instances).
+   * Every replica of the deployment reads and writes the SAME cache (Redis): a
+   * delete on one pod is visible on all. `false` means each pod has its own
+   * copy, so cross-pod invalidation does not work: single instance only.
    */
-  createProvider(config: Config, logger: Logger): CacheProvider;
+  distributed: boolean;
+  /** Cached values survive a restart of the process. */
+  persistent: boolean;
+  /** The provider implements `getStats`. */
+  stats: boolean;
+  /** The provider implements `listEntries`. */
+  listEntries: boolean;
+};
+
+/**
+ * The inputs of {@link CachePlugin.createProvider}.
+ */
+export interface CreateProviderArgs<Config> {
+  /** The backend's validated stored config. */
+  config: Config;
+  logger: Logger;
 }
 
 /**
- * Registry for cache plugin implementations.
- * Cache backend plugins register themselves here during initialization.
+ * Plugin interface for cache backend implementations. Each cache backend
+ * (in-memory, Redis, etc.) implements this interface and is contributed through
+ * the cache backend extension point, from an `init` that declares
+ * `contributes: [cacheBackendExtensionPoint]`.
  */
-export interface CachePluginRegistry {
-  register(plugin: CachePlugin<unknown>): void;
-  getPlugin(id: string): CachePlugin<unknown> | undefined;
-  getPlugins(): CachePlugin<unknown>[];
+export interface CachePlugin<Config = unknown>
+  extends RegistryDefinition<Config, CacheCapabilities> {
+  /** Required: the platform decides from these flags, never from the id. */
+  capabilities: CacheCapabilities;
+  /**
+   * `true` on the backend the platform starts with when nothing is stored yet
+   * (the in-process one). At most one registered backend may declare it.
+   */
+  isDefault?: boolean;
+  /**
+   * Create the CacheProvider for the given config. There is one provider per
+   * active backend (unlike queues, which are named).
+   */
+  createProvider(args: CreateProviderArgs<Config>): CacheProvider;
 }

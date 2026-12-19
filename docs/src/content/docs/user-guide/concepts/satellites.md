@@ -33,7 +33,7 @@ A satellite identifies itself with two pieces of credential material:
 
 The pairing flow:
 
-1. An admin clicks **Add satellite** in the Checkstack UI under **Infrastructure -> Satellites**. They give it a name and a region label.
+1. An admin clicks **Add satellite** in the Checkstack UI under **Settings > Platform > Satellites** (`/settings/satellites`). They give it a name and a region label.
 2. Checkstack generates the client ID and a fresh token. The token is shown only once; copy it now or rotate later.
 3. The admin deploys the satellite container with three environment variables:
    - `CHECKSTACK_CORE_URL`: the URL of the core Checkstack instance.
@@ -43,15 +43,15 @@ The pairing flow:
 5. The core marks the satellite **online** and starts sending it check execution jobs.
 
 > [!IMPORTANT]
-> Tokens are stored as bcrypt hashes server-side. If a token is lost, you cannot recover it. Rotate the token from the satellite detail page; the rotation invalidates the old token and shows a fresh one.
+> Tokens are stored as bcrypt hashes server-side. If a token is lost, you cannot recover it. Rotate the token with the satellite's **Rotate token** action in the satellites list; the rotation invalidates the old token and shows a fresh one.
 
 ## Assigning checks to satellites
 
-By default a health check assignment runs locally on the core. To use satellites, edit the assignment on a system's detail page:
+By default a health check runs locally on the core. To use satellites, open the check in the health check editor (from the system's **Checks** tab or from **Monitors > Health checks**) and set **Locations** under **Where it runs**: **For all systems**, or for one system by selecting its row and choosing **Override**.
 
-- **Satellite IDs.** Pick one or more satellites to run the check from.
-- **Include local.** When satellites are selected, you can decide whether the core also continues running the check locally in parallel. Default is on.
-- **Environments per satellite.** Once a satellite is assigned, you can scope it to specific environments. The default is all of them.
+- **Satellites.** Tick one or more satellites to run the check from.
+- **Local (the Checkstack server).** Decide whether the core also keeps running the check itself, in parallel with the satellites. Default is on. At least one location must stay enabled.
+- **Satellite environments.** In a system's panel, once a satellite is assigned, you can scope it to **All**, **Only these** or **None** of the environments. The default is all of them.
 
 Each result is tagged with its **source**: `null` for local execution, the satellite's UUID otherwise. The UI shows a human-readable source label (for example, "EU West (eu-west-1)") on each run row and aggregates per-source for charts.
 
@@ -76,12 +76,12 @@ A satellite can only ever narrow the assignment's own environment selector, neve
 
 Every **(environment, location)** pair is evaluated independently against the check's thresholds, and the worst result decides the check's status. A check that passes from the core but fails from a satellite is **unhealthy**, not healthy - the service is unreachable for whoever that satellite speaks for.
 
-The system overview names the location on each row once a check runs from more than one place, so you can see which one is failing without opening run history. The dashboard's "X of Y checks failing" counts these slices, so a check probing one environment from the core and one satellite counts as two.
+The system overview names the location on each row once a check runs from more than one location, so you can see which one is failing without opening run history. Home reports one issue per failing check and environment, and names the failing locations in its detail (for example "Unhealthy from EU West (1 of 2 locations)"), so a check probing one environment from the core and one satellite never shows as two rows.
 
 > [!WARNING]
 > Do not assign a satellite to a check it has no route to. A satellite that fails every run makes the check unhealthy - which is correct, and is the whole point - so scope satellites to the environments they can actually reach (above) rather than leaving a permanently-failing probe in place.
 
-Retiring a location retires its verdict with it: remove a satellite from the check (or turn **Include local** off) and its slice stops counting immediately. Its history is preserved under **Old checks** in the system overview.
+Retiring a location retires its verdict with it: remove a satellite from the check (or turn **Run locally** off) and its slice stops counting immediately. Its history is preserved under **Old checks** in the system overview.
 
 ## Forwarding telemetry and scraping metrics
 
@@ -105,7 +105,7 @@ There are two shapes to this:
   and forwards the records. This is the pull model, executed from inside the zone.
 
 A satellite advertises which of these it can do as **capabilities**, shown as
-badges on its detail page: `telemetry` (the forwarding channel is enabled),
+badges in the satellites list: `telemetry` (the forwarding channel is enabled),
 `log-receivers` (the HTTP log and metric receivers are listening), `syslog` (the
 syslog receiver is listening), and `telemetry-pull` (satellite-side execution of
 bound pull sources is enabled). Capabilities come from the satellite's environment
@@ -153,7 +153,7 @@ The satellite emits a heartbeat on its WebSocket connection. The core keeps a `l
 
 ### What happens to the checks it was running
 
-A check assigned only to satellites (**Include local** off) is executed by those satellites and not by the core. If every satellite assigned to it is offline, nobody runs it - so the core records a **degraded** run carrying a "no assigned satellite is online" message.
+A check assigned only to satellites (**Run locally** off) is executed by those satellites and not by the core. If every satellite assigned to it is offline, nobody runs it - so the core records a **degraded** run carrying a "no assigned satellite is online" message.
 
 Degraded, not unhealthy: the target may be perfectly fine, and what actually failed is our ability to observe it. Marking it unhealthy would raise incident-grade alarms about healthy services every time a satellite host reboots.
 
@@ -163,9 +163,9 @@ Degraded, not unhealthy: the target may be perfectly fine, and what actually fai
 Checks also surface how old their last run is. When a check has been silent for five intervals (and at least ten minutes), its **last run** stat is highlighted and labelled stale, so an ageing status is visible even when no run was recorded to explain it. A paused check is never stale, and neither is a retired slice - one whose environment was removed from the system, or whose satellite was unassigned - because it stopped on purpose.
 
 > [!NOTE]
-> These degraded runs do **not** send a notification each. One satellite going offline degrades every check assigned to it at once, so alerting per check would bury the actual cause under its own symptoms. The satellite's **Satellite connectivity** subscription reports the offline satellite once; the degraded runs are still recorded, so the dashboard and the check's history stay accurate.
+> These degraded runs do **not** send a notification each. One satellite going offline degrades every check assigned to it at once, so alerting per check would bury the actual cause under its own symptoms. The satellite's **Satellite connectivity** alert reports the offline satellite once; the degraded runs are still recorded, so the dashboard and the check's history stay accurate.
 
-The satellites list in **Infrastructure -> Satellites** shows current online state, last heartbeat timestamp, satellite version, and tags.
+The satellites list in **Settings > Platform > Satellites** shows current online state, last heartbeat timestamp, satellite version, and tags.
 
 ### How long before a satellite counts as offline
 
@@ -180,9 +180,11 @@ The value is a property of the link, not of the platform. Raising it for one fla
 
 A satellite going quiet is consequential and easy to miss: the checks it executes simply stop producing runs, so the systems it probes keep displaying their last known status.
 
-Subscribe to it directly. Under **Notification settings**, each satellite offers a **Satellite connectivity** subscription that notifies you when it stops heartbeating (a warning) and when it comes back (informational). Notifications are collapsed per satellite, so a flapping link replaces its own previous notice instead of stacking one per transition.
+A satellite that disconnects cleanly (a restart) is not a problem while it comes back within its **Offline after** time; one that stays away longer is reported offline like one that went silent.
 
-If you want different routing or richer conditions, the same transitions are also available as automation triggers - `satellite.connected`, `satellite.disconnected`, and `satellite.heartbeat_lost` - which you can wire to any automation action. Use a subscription for "tell me", and an automation for "do something".
+Follow it directly. Use the **Follow** button on a satellite's row or in its edit dialog, or **Follow satellite connectivity** in the **Satellites** page header for every satellite. The **Satellite connectivity** alert notifies you when a satellite stops heartbeating and when it is back, as a "Satellite offline" [problem](/checkstack/user-guide/concepts/problems/): one message when it goes offline, one when it has been back for two minutes, and a flapping link sends one "flapping" message instead of one per transition. Holders of the satellite read rule get it without following anything.
+
+If you want different routing or richer conditions, the same transitions are also available as automation triggers - `satellite.connected`, `satellite.disconnected`, and `satellite.heartbeat_lost` - which you can wire to any automation action. Use a follow for "tell me", and an automation for "do something".
 
 ## Tags
 
@@ -209,9 +211,9 @@ Satellites report their version on connect. The core does not auto-update satell
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Infrastructure -> Satellites** | List, create, delete, and rotate tokens for satellites. |
-| **Satellite detail** | See online status, last heartbeat, version, tags, and capability badges. Rotate the token. |
-| **System detail -> Health check assignment** | Pick which satellites execute the check. Toggle `Include local`. |
+| **Settings > Platform > Satellites** (`/settings/satellites`) | List, create, delete, and rotate tokens for satellites. |
+| **Edit satellite** (row action) | Change the name, tags and **Offline after** tolerance. Capability badges and the online status show in the list. |
+| **Health check editor > Assignment > Execution** | Pick which satellites execute the check. Toggle **Run locally**. |
 | **Health check run row** | See the source label per result (Local, EU West, ...). |
 
 ## Where to go next

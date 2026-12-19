@@ -46,6 +46,7 @@ const noopLogger: Logger = {
 
 const inertRegistry: WidgetTypeRegistry = {
   register: () => {},
+    listSubscriptionCategories: () => [],
   get: () => undefined,
   list: () => [],
 };

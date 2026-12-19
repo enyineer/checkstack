@@ -5,25 +5,21 @@
  * Uses the provider's connectionSchema with DynamicForm for the configuration UI.
  */
 import { useState } from "react";
-import { useParams, useNavigate } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import {
   Plus,
   Settings2,
-  Trash2,
+  Trash,
   TestTube2,
-  CheckCircle2,
-  XCircle,
 } from "lucide-react";
 import {
-  PageLayout,
-  cn,
+  AccessDenied,
+  QueryErrorState,
+  SettingsPageLayout,
+  SettingsSection,
+  StatusBadge,
+  ResultVerdictLine,
   Button,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
   DynamicIcon,
   EmptyState,
   ListEmptyState,
@@ -31,254 +27,139 @@ import {
   type DataTableColumn,
   RowActions,
   RowAction,
-  DynamicForm,
-  Input,
-  Label,
   useToast,
-  ConfirmationModal,
-  BackLink,
-  toastError,
+  useConfirm,
   Spinner,
-  deriveServerFieldErrors,
-  parseServerValidationData,
-  omitKeepExistingSecrets,
-  listSecretFieldKeys,
-  type FieldErrorMap,
   type LucideIconName,
+  DateTimeText,
+  formatDate,
 } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import {
+  resolveRoute,
+  simpleTestEnvelope,
+  type ConnectionTestResult,
+} from "@checkstack/common";
+import {
+  accessApiRef,
+  mergeReads,
+  readyData,
+  useApi,
+  usePluginClient,
+  useBreadcrumbLabel,
+} from "@checkstack/frontend-api";
 import {
   IntegrationApi,
+  integrationContract,
   integrationRoutes,
   type ProviderConnectionRedacted,
 } from "@checkstack/integration-common";
-import {
-  connectionToneStyles,
-  presentConnectionStatus,
-} from "../components/connectionStatus.logic";
+import { presentConnectionStatus } from "../components/connectionStatus.logic";
 
 export const ProviderConnectionsPage = () => {
   const { providerId } = useParams<{ providerId: string }>();
-  const navigate = useNavigate();
 
   const client = usePluginClient(IntegrationApi);
   const toast = useToast();
-
-  // Dialog states
-  const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [selectedConnection, setSelectedConnection] = useState<
-    ProviderConnectionRedacted | undefined
-  >();
-
-  // Form state
-  const [formName, setFormName] = useState("");
-  const [formConfig, setFormConfig] = useState<Record<string, unknown>>({});
-  const [saving, setSaving] = useState(false);
+  const confirm = useConfirm();
+  // Creating and editing a connection happen on their own page below this list.
+  const navigate = useNavigate();
+  const openCreate = () => {
+    if (providerId) void navigate(resolveRoute(integrationRoutes.routes.connectionCreate, { providerId }));
+  };
+  const openEdit = (connection: ProviderConnectionRedacted) =>
+    void navigate(
+      resolveRoute(integrationRoutes.routes.connectionEdit, {
+        providerId: connection.providerId,
+        connectionId: connection.id,
+      }),
+    );
 
   // Test state
   const [testingId, setTestingId] = useState<string | undefined>();
   const [testResults, setTestResults] = useState<
-    Record<string, { success: boolean; message?: string }>
+    Record<string, ConnectionTestResult>
   >({});
 
-  // Form validation state
-  const [configValid, setConfigValid] = useState(false);
-  // Server validation errors mapped to form fields (cleared on each submit).
-  const [serverFieldErrors, setServerFieldErrors] = useState<FieldErrorMap>({});
-
   // Queries using hooks
-  const { data: providers = [], isLoading: providersLoading } =
-    client.listProviders.useQuery({});
-
-  const {
-    data: connections = [],
-    isLoading: connectionsLoading,
-    refetch: refetchConnections,
-  } = client.listConnections.useQuery(
+  const providersRead = client.listProviders.useGatedQuery({});
+  const connectionsRead = client.listConnections.useGatedQuery(
     { providerId: providerId ?? "" },
     { enabled: !!providerId },
   );
+  // The page renders from both reads: a failed or denied read shows an error
+  // or access state below, never "Provider not found" / "No connections".
+  const pageRead = mergeReads<unknown, null>({
+    reads: [providersRead, connectionsRead],
+    combine: () => null,
+  });
+  const providers = readyData(providersRead) ?? [];
+  const connections = readyData(connectionsRead) ?? [];
 
-  const loading = providersLoading || connectionsLoading;
+  const loading = pageRead.state === "loading";
   const provider = providers.find((p) => p.qualifiedId === providerId);
+  // The breadcrumb names the provider (Integrations / Webex), not a generic
+  // "Connections".
+  useBreadcrumbLabel({
+    routeId: "integration.connections",
+    label: provider?.displayName,
+  });
   // Provider glyph used as the leading identity chip on each connection row.
   const providerIcon: LucideIconName =
     (provider?.icon as LucideIconName | undefined) ?? "Settings2";
 
-  // Try to surface a mutation error INLINE on the offending form fields. The
-  // backend attaches structured zod issues (field path + message) to the
-  // error `data` for connection-config validation failures; parse that
-  // payload (typed, via the shared schema) and map each issue to its field.
-  // Anything not field-mappable (generic / unknown errors, or issues whose
-  // root is not a rendered field) falls back to the existing toast so nothing
-  // is swallowed.
-  const handleMutationError = (action: string, error: unknown): void => {
-    const schema = provider?.connectionSchema;
-    const data =
-      error && typeof error === "object" && "data" in error
-        ? error.data
-        : undefined;
-    const parsed = schema ? parseServerValidationData(data) : undefined;
+  // The editor page saves; the list only needs its gates for the buttons.
+  const accessApi = useApi(accessApiRef);
+  const createAccess = accessApi.useProcedureAccess(integrationContract.createConnection);
+  const updateAccess = accessApi.useProcedureAccess(integrationContract.updateConnection);
 
-    if (schema && parsed) {
-      const { mapped, unmapped } = deriveServerFieldErrors({
-        issues: parsed.issues,
-        schema,
-      });
-      if (Object.keys(mapped).length > 0) {
-        setServerFieldErrors(mapped);
-      }
-      // Surface any non-mappable issues (and a fully-unmappable payload) via
-      // the toast so they are never silently dropped.
-      if (unmapped.length > 0 || Object.keys(mapped).length === 0) {
-        toastError(toast, action, error);
-      }
-      return;
-    }
-
-    toastError(toast, action, error);
-  };
-
-  // Mutations
-  const createMutation = client.createConnection.useMutation({
-    onSuccess: () => {
-      void refetchConnections();
-      setCreateDialogOpen(false);
-      setFormName("");
-      setFormConfig({});
-      toast.success("Connection created successfully");
-      setSaving(false);
-    },
-    onError: (error) => {
-      handleMutationError("Failed to create connection", error);
-      setSaving(false);
-    },
+  const deleteMutation = client.deleteConnection.useGatedMutation({
+    toast: { ok: "Connection deleted", fail: "Failed to delete connection" },
   });
 
-  const updateMutation = client.updateConnection.useMutation({
-    onSuccess: () => {
-      void refetchConnections();
-      setEditDialogOpen(false);
-      setSelectedConnection(undefined);
-      toast.success("Connection updated successfully");
-      setSaving(false);
-    },
-    onError: (error) => {
-      handleMutationError("Failed to update connection", error);
-      setSaving(false);
-    },
-  });
-
-  const deleteMutation = client.deleteConnection.useMutation({
-    onSuccess: () => {
-      void refetchConnections();
-      setDeleteConfirmOpen(false);
-      setSelectedConnection(undefined);
-      toast.success("Connection deleted");
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete connection", error);
-    },
-  });
-
-  const testMutation = client.testConnection.useMutation({
+  const testMutation = client.testConnection.useGatedMutation({
+    toast: { fail: "Connection test failed" },
     onSuccess: (result, variables) => {
       setTestResults((prev) => ({
         ...prev,
-        [variables.connectionId]: result,
+        [variables.id]: result,
       }));
-      if (result.success) {
-        toast.success(result.message ?? "Connection test successful");
+      if (result.ok) {
+        toast.success(result.message);
       } else {
-        toast.error(result.message ?? "Connection test failed");
+        toast.error(result.message);
       }
       setTestingId(undefined);
     },
-    onError: (error, variables) => {
+    onError: (_error, variables) => {
       setTestResults((prev) => ({
         ...prev,
-        [variables.connectionId]: { success: false, message: "Test failed" },
+        [variables.id]: { ok: false, message: "Test failed" },
       }));
-      toastError(toast, "Connection test failed", error);
       setTestingId(undefined);
     },
   });
 
-  // In EDIT mode every `x-secret` field defined by the provider schema may
-  // already hold a stored value (secrets are redacted out of the loaded
-  // preview), so a blank input means "keep existing" and is valid. In CREATE
-  // mode no secret is stored yet, so this is empty and blank secrets stay
-  // required.
-  const keepExistingSecretFields = provider?.connectionSchema
-    ? listSecretFieldKeys(provider.connectionSchema)
-    : [];
-
-  const handleCreate = () => {
-    if (!providerId || !formName.trim()) return;
-    setServerFieldErrors({});
-    setSaving(true);
-    createMutation.mutate({
-      providerId,
-      name: formName.trim(),
-      config: formConfig,
-    });
-  };
-
-  // Reset form when creating
-  const openCreateDialog = () => {
-    setFormName("");
-    setFormConfig({});
-    setConfigValid(false);
-    setServerFieldErrors({});
-    setCreateDialogOpen(true);
-  };
-
-  const handleUpdate = () => {
-    if (!selectedConnection || !provider?.connectionSchema) return;
-    setServerFieldErrors({});
-    setSaving(true);
-    // Drop blank keep-existing secrets so an empty input does not clear the
-    // stored secret on update.
-    const config = omitKeepExistingSecrets({
-      schema: provider.connectionSchema,
-      value: formConfig,
-      keepExistingSecretFields,
-    });
-    updateMutation.mutate({
-      connectionId: selectedConnection.id,
-      updates: {
-        name: formName.trim() || selectedConnection.name,
-        config,
-      },
-    });
-  };
-
-  const handleDelete = () => {
-    if (!selectedConnection) return;
-    deleteMutation.mutate({ connectionId: selectedConnection.id });
-  };
-
   const handleTest = (connectionId: string) => {
     setTestingId(connectionId);
-    testMutation.mutate({ connectionId });
+    testMutation.mutate({ id: connectionId });
   };
 
-  const openEditDialog = (connection: ProviderConnectionRedacted) => {
-    setSelectedConnection(connection);
-    setFormName(connection.name);
-    setFormConfig(connection.configPreview);
-    setConfigValid(true); // Existing connections should have valid config
-    setServerFieldErrors({});
-    setEditDialogOpen(true);
+  const openDeleteConfirm = async (connection: ProviderConnectionRedacted) => {
+    const confirmed = await confirm({
+      title: "Delete connection",
+      description: `Are you sure you want to delete "${connection.name}"? This action cannot be undone.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: connection.id });
   };
 
-  const openDeleteConfirm = (connection: ProviderConnectionRedacted) => {
-    setSelectedConnection(connection);
-    setDeleteConfirmOpen(true);
+  const connectionActionGates: ConnectionActionGates = {
+    test: testMutation.allowed,
+    edit: updateAccess.allowed,
+    delete: deleteMutation.allowed,
   };
+  const canCreate = createAccess.allowed;
 
   const columns: DataTableColumn<ProviderConnectionRedacted>[] = [
     {
@@ -288,7 +169,7 @@ export const ProviderConnectionsPage = () => {
       searchValue: (conn) => conn.name,
       cell: (conn) => (
         <div className="flex items-center gap-3">
-          <span className="grid size-8 shrink-0 place-items-center rounded-[calc(var(--d-card-r)-4px)] border border-border/60 bg-surface-inset text-primary">
+          <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface-inset text-muted-foreground">
             <DynamicIcon name={providerIcon} className="h-4 w-4" />
           </span>
           <span className="font-medium text-foreground">{conn.name}</span>
@@ -300,7 +181,7 @@ export const ProviderConnectionsPage = () => {
       header: "Created",
       sortValue: (conn) => new Date(conn.createdAt).getTime(),
       cellClassName: "text-xs text-muted-foreground",
-      cell: (conn) => new Date(conn.createdAt).toLocaleDateString(),
+      cell: (conn) => <DateTimeText value={conn.createdAt} mode="date" />,
     },
     {
       id: "status",
@@ -316,9 +197,10 @@ export const ProviderConnectionsPage = () => {
         <ConnectionActions
           connection={conn}
           isTesting={testingId === conn.id}
+          can={connectionActionGates}
           onTest={handleTest}
-          onEdit={openEditDialog}
-          onDelete={openDeleteConfirm}
+          onEdit={openEdit}
+          onDelete={(connection) => void openDeleteConfirm(connection)}
         />
       ),
     },
@@ -326,54 +208,74 @@ export const ProviderConnectionsPage = () => {
 
   if (!providerId) {
     return (
-      <PageLayout title="Error" icon={Settings2}>
+      <SettingsPageLayout title="Error">
         Missing provider ID
-      </PageLayout>
+      </SettingsPageLayout>
+    );
+  }
+
+  if (pageRead.state === "denied") {
+    return (
+      <SettingsPageLayout title="Connections">
+        <AccessDenied />
+      </SettingsPageLayout>
+    );
+  }
+  if (pageRead.state === "error") {
+    return (
+      <SettingsPageLayout title="Connections">
+        <QueryErrorState
+          error={pageRead.error}
+          resource="connections"
+          onRetry={() => void pageRead.refetch()}
+        />
+      </SettingsPageLayout>
     );
   }
 
   if (!loading && !provider) {
     return (
-      <PageLayout title="Provider Not Found" icon={Settings2}>
+      <SettingsPageLayout title="Provider not found">
         <EmptyState
           icon={<Settings2 className="h-12 w-12" />}
           title="Provider not found"
-          description={`No provider found with ID: ${providerId}`}
+          description={"No such provider is installed."}
         />
-      </PageLayout>
+      </SettingsPageLayout>
     );
   }
 
-  if (!loading && !provider?.hasConnectionSchema) {
+  if (!loading && !provider?.connectionSchema) {
     return (
-      <PageLayout title={provider?.displayName ?? "Provider"} icon={Settings2}>
+      <SettingsPageLayout title={provider?.displayName ?? "Provider"}>
         <EmptyState
           icon={<Settings2 className="h-12 w-12" />}
           title="No connection management"
           description="This provider does not support site-wide connections"
         />
-      </PageLayout>
+      </SettingsPageLayout>
     );
   }
 
   return (
-    <PageLayout
-      title={`${provider?.displayName ?? "Provider"} Connections`}
-      subtitle="Manage site-wide connections for this integration provider"
-      icon={Settings2}
+    <SettingsPageLayout
+      title={`${provider?.displayName ?? "Provider"} connections`}
+      description="Site-wide connections for this integration provider."
       loading={loading}
-      actions={
-        <div className="flex items-center gap-2">
-          <BackLink onClick={() => navigate(resolveRoute(integrationRoutes.routes.list))}>
-            Back to Integrations
-          </BackLink>
-          <Button onClick={openCreateDialog}>
+      createAction={
+        canCreate ? (
+          <Button onClick={openCreate}>
             <Plus className="h-4 w-4 mr-2" />
-            New Connection
+            New connection
           </Button>
-        </div>
+        ) : undefined
       }
     >
+      <SettingsSection
+        id="connections"
+        title="Connections"
+        description="Each connection holds the credentials and base configuration this provider needs. Automations and subscriptions pick one by name."
+      >
       {connections.length === 0 ? (
         <EmptyState
           icon={
@@ -385,18 +287,25 @@ export const ProviderConnectionsPage = () => {
             />
           }
           title="No connections configured"
-          description={`A connection holds the credentials and base configuration that ${provider?.displayName ?? "this provider"} needs in order to deliver events from Checkstack. Once a connection exists you can subscribe to events from the Integrations page.`}
-          steps={[
-            "Click “Create Connection” and fill in the credentials this provider needs.",
-            "Give the connection a name that says where it points (e.g. “Prod Jira” vs. “Sandbox Jira”).",
-            "Head back to Integrations and create a webhook subscription that uses this connection.",
-          ]}
-          actions={
-            <Button onClick={openCreateDialog}>
-              <Plus className="h-4 w-4 mr-2" />
-              Create connection
-            </Button>
+          description={`A connection holds the credentials and base configuration that ${provider?.displayName ?? "this provider"} needs in order to deliver events from Checkstack. Once a connection exists automations and subscriptions can use it.`}
+          steps={
+            canCreate
+              ? [
+                  "Click “New connection” and fill in the credentials this provider needs.",
+                  "Give the connection a name that says where it points (for example “Prod Jira” and “Sandbox Jira”).",
+                  "Use the connection from an automation or an integration subscription.",
+                ]
+              : undefined
           }
+          actions={
+            canCreate ? (
+              <Button onClick={openCreate}>
+                <Plus className="h-4 w-4 mr-2" />
+                New connection
+              </Button>
+            ) : undefined
+          }
+          ownsCreateAction
         />
       ) : (
         <DataTable
@@ -404,6 +313,8 @@ export const ProviderConnectionsPage = () => {
           columns={columns}
           getRowId={(conn) => conn.id}
           searchPlaceholder="Search connections..."
+          // Inside the opaque SettingsSection: no second panel surface.
+          surface={false}
           noResultsState={
             <ListEmptyState
               resource="connections"
@@ -413,18 +324,12 @@ export const ProviderConnectionsPage = () => {
           renderMobileCard={(conn) => {
             const testResult = testResults[conn.id];
             const isTesting = testingId === conn.id;
-            const { tone } = presentConnectionStatus({ testResult });
-            const { accent } = connectionToneStyles({ tone });
 
             return (
-              <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-                <span
-                  className={cn("absolute inset-y-0 left-0 w-1", accent)}
-                  aria-hidden
-                />
-                <div className="flex items-start justify-between gap-2 pl-2">
+              <div className="rounded-lg border border-border bg-card p-[var(--d-pad)]">
+                <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid size-8 shrink-0 place-items-center rounded-[calc(var(--d-card-r)-4px)] border border-border/60 bg-surface-inset text-primary">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface-inset text-muted-foreground">
                       <DynamicIcon name={providerIcon} className="h-4 w-4" />
                     </span>
                     <div className="flex min-w-0 flex-col">
@@ -432,19 +337,20 @@ export const ProviderConnectionsPage = () => {
                         {conn.name}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {new Date(conn.createdAt).toLocaleDateString()}
+                        {formatDate(conn.createdAt)}
                       </span>
                     </div>
                   </div>
                   <ConnectionStatus testResult={testResult} />
                 </div>
-                <div className="mt-3 flex justify-end pl-2">
+                <div className="mt-3 flex justify-end">
                   <ConnectionActions
                     connection={conn}
                     isTesting={isTesting}
+                    can={connectionActionGates}
                     onTest={handleTest}
-                    onEdit={openEditDialog}
-                    onDelete={openDeleteConfirm}
+                    onEdit={openEdit}
+                    onDelete={(connection) => void openDeleteConfirm(connection)}
                   />
                 </div>
               </div>
@@ -453,146 +359,52 @@ export const ProviderConnectionsPage = () => {
         />
       )}
 
-      {/* Create Dialog */}
-      <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>New Connection</DialogTitle>
-            <DialogDescription>
-              Create a new {provider?.displayName} connection
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="connection-name">Connection Name</Label>
-              <Input
-                id="connection-name"
-                placeholder="e.g., Production Server"
-                value={formName}
-                onChange={(e) => setFormName(e.target.value)}
-              />
-            </div>
-            {provider?.connectionSchema && (
-              <DynamicForm
-                schema={provider.connectionSchema}
-                value={formConfig}
-                onChange={setFormConfig}
-                onValidChange={setConfigValid}
-                showInlineErrors
-                fieldErrors={serverFieldErrors}
-              />
-            )}
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setCreateDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleCreate}
-              disabled={!formName.trim() || !configValid || saving}
-            >
-              {saving && <Spinner size="sm" className="mr-2" />}
-              Create
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      </SettingsSection>
 
-      {/* Edit Dialog */}
-      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Edit Connection</DialogTitle>
-            <DialogDescription>Update connection settings</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="edit-connection-name">Connection Name</Label>
-              <Input
-                id="edit-connection-name"
-                value={formName}
-                onChange={(e) => setFormName(e.target.value)}
-              />
-            </div>
-            {provider?.connectionSchema && (
-              <DynamicForm
-                schema={provider.connectionSchema}
-                value={formConfig}
-                onChange={setFormConfig}
-                onValidChange={setConfigValid}
-                showInlineErrors
-                fieldErrors={serverFieldErrors}
-                keepExistingSecretFields={keepExistingSecretFields}
-              />
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleUpdate} disabled={!configValid || saving}>
-              {saving && <Spinner size="sm" className="mr-2" />}
-              Save Changes
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
-      {/* Delete Confirmation */}
-      <ConfirmationModal
-        isOpen={deleteConfirmOpen}
-        onClose={() => setDeleteConfirmOpen(false)}
-        title="Delete Connection"
-        message={`Are you sure you want to delete "${selectedConnection?.name}"? This action cannot be undone.`}
-        confirmText="Delete"
-        variant="danger"
-        onConfirm={() => void handleDelete()}
-      />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 };
 
 interface ConnectionStatusProps {
-  testResult: { success: boolean; message?: string } | undefined;
+  testResult: ConnectionTestResult | undefined;
 }
 
 /**
  * Shared connection status indicator, rendered in both the desktop table cell
- * and the mobile card. Always meaningful via the colorblind-safe triad: a
- * resting "Untested" pill before any test runs, "Connected" on success, and
- * "Failed" on failure - each multi-encoded with a status dot plus (for the
- * tested states) the existing CheckCircle2 / XCircle glyph.
+ * and the mobile card: a neutral "Untested" word before any test runs,
+ * "Connected" (up) on success and "Failed" (down) on failure, each as a
+ * Porcelain status glyph plus word. A failure adds the ResultVerdictLine
+ * with the reason.
  */
 const ConnectionStatus = ({ testResult }: ConnectionStatusProps) => {
-  const { label, tone } = presentConnectionStatus({ testResult });
-  const { pill, dot } = connectionToneStyles({ tone });
-
+  const { label, status } = presentConnectionStatus({ testResult });
+  if (!testResult || testResult.ok || !testResult.message) {
+    return <StatusBadge size="sm" status={status} label={label} />;
+  }
+  // A failed test keeps its reason on the row, not only in a toast.
   return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
-        pill,
-      )}
-    >
-      {testResult ? (
-        testResult.success ? (
-          <CheckCircle2 className="h-3.5 w-3.5" />
-        ) : (
-          <XCircle className="h-3.5 w-3.5" />
-        )
-      ) : (
-        <span className={cn("size-1.5 rounded-full", dot)} aria-hidden />
-      )}
-      {label}
-    </span>
+    <div className="flex flex-col gap-1">
+      <StatusBadge size="sm" status={status} label={label} />
+      <ResultVerdictLine
+        subject="Connection test"
+        className="text-xs"
+        result={simpleTestEnvelope({ success: false, message: testResult.message })}
+      />
+    </div>
   );
 };
 
+/** Which per-connection actions the caller may use (from the procedure gates). */
+interface ConnectionActionGates {
+  test: boolean;
+  edit: boolean;
+  delete: boolean;
+}
+
 interface ConnectionActionsProps {
   connection: ProviderConnectionRedacted;
+  can: ConnectionActionGates;
   isTesting: boolean;
   onTest: (connectionId: string) => void;
   onEdit: (connection: ProviderConnectionRedacted) => void;
@@ -605,28 +417,36 @@ interface ConnectionActionsProps {
  */
 const ConnectionActions = ({
   connection,
+  can,
   isTesting,
   onTest,
   onEdit,
   onDelete,
-}: ConnectionActionsProps) => (
-  <RowActions>
-    <RowAction
-      icon={isTesting ? Spinner : TestTube2}
-      label={`Test ${connection.name}`}
-      disabled={isTesting}
-      onClick={() => onTest(connection.id)}
-    />
-    <RowAction
-      icon={Settings2}
-      label={`Edit ${connection.name}`}
-      onClick={() => onEdit(connection)}
-    />
-    <RowAction
-      icon={Trash2}
-      label={`Delete ${connection.name}`}
-      tone="destructive"
-      onClick={() => onDelete(connection)}
-    />
-  </RowActions>
-);
+}: ConnectionActionsProps) =>
+  can.test || can.edit || can.delete ? (
+    <RowActions>
+      {can.test && (
+        <RowAction
+          icon={isTesting ? Spinner : TestTube2}
+          label={`Test ${connection.name}`}
+          disabled={isTesting}
+          onClick={() => onTest(connection.id)}
+        />
+      )}
+      {can.edit && (
+        <RowAction
+          icon={Settings2}
+          label={`Edit ${connection.name}`}
+          onClick={() => onEdit(connection)}
+        />
+      )}
+      {can.delete && (
+        <RowAction
+          icon={Trash}
+          label={`Delete ${connection.name}`}
+          tone="destructive"
+          onClick={() => onDelete(connection)}
+        />
+      )}
+    </RowActions>
+  ) : null;

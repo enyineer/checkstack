@@ -41,7 +41,15 @@ export interface DataTableColumn<TData>
    * column (a name / description) that can be arbitrarily long.
    */
   truncate?: boolean;
-  /** Extra class names for the `<th>` (e.g. width, text alignment). */
+  /**
+   * The column's width as a CSS length (`"14rem"`). Use this, not a `w-*`
+   * class in `headClassName`: the table derives its minimum width from it, so
+   * it scrolls sideways on a narrow screen instead of squeezing the other
+   * columns to nothing. A column without one is flexible and takes the spare
+   * width (never less than `FLEX_COLUMN_MIN`).
+   */
+  width?: string;
+  /** Extra class names for the `<th>` (e.g. text alignment). */
   headClassName?: string;
   /** Extra class names for the `<td>`. */
   cellClassName?: string;
@@ -139,6 +147,12 @@ export interface DataTableProps<TData> {
    * `true` - this is the readable, non-transparent panel look.
    */
   surface?: boolean;
+  /**
+   * Use a fixed table layout: column widths come from each column's `width`
+   * instead of the cell contents. Set it when
+   * several tables are stacked (one per group) so their columns line up.
+   */
+  fixedLayout?: boolean;
   /** Extra class names for the outer wrapper. */
   className?: string;
 }

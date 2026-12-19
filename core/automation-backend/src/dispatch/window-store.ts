@@ -55,29 +55,32 @@ export function createWindowStore(db: SafeDatabase<Schema>): WindowStore {
       const windowStart = new Date(
         occurredAt.getTime() - windowMinutes * 60_000,
       );
-      const newCount = await withScopedTransaction(db, async (tx) => {
-        // (1) Append the qualifying occurrence. One INSERT per claimed
-        // emission, so the count below can't double-count across pods.
-        await tx.insert(automationWindowEvents).values({
-          automationId,
-          triggerId,
-          eventId,
-          contextKey,
-          occurredAt,
-        });
+      const newCount = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          // (1) Append the qualifying occurrence. One INSERT per claimed
+          // emission, so the count below can't double-count across pods.
+          await tx.insert(automationWindowEvents).values({
+            automationId,
+            triggerId,
+            eventId,
+            contextKey,
+            occurredAt,
+          });
 
-        // (2) Count rows in the trailing window (inclusive of the row just
-        // inserted) — a pure DB read, identical on every pod.
-        const result = await tx
-          .select({ count: sql<number>`COUNT(*)::int` })
-          .from(automationWindowEvents)
-          .where(
-            and(
-              keyWhere(automationId, triggerId, contextKey),
-              gte(automationWindowEvents.occurredAt, windowStart),
-            ),
-          );
-        return result[0]?.count ?? 0;
+          // (2) Count rows in the trailing window (inclusive of the row just
+          // inserted) — a pure DB read, identical on every pod.
+          const result = await tx
+            .select({ count: sql<number>`COUNT(*)::int` })
+            .from(automationWindowEvents)
+            .where(
+              and(
+                keyWhere(automationId, triggerId, contextKey),
+                gte(automationWindowEvents.occurredAt, windowStart),
+              ),
+            );
+          return result[0]?.count ?? 0;
+        },
       });
 
       // (3) Apply the re-fire policy.

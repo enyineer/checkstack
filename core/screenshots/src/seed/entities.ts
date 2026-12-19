@@ -7,7 +7,9 @@ import {
   SYSTEMS,
   type HealthProfile,
 } from "../scenario.ts";
-import type { SeedRefs } from "./types.ts";
+import type { SatelliteCredentials, SeedRefs } from "./types.ts";
+import { seedNotificationChannels } from "./notification-channels.ts";
+import { seedStatusPage } from "./status-page.ts";
 
 /**
  * A health check that was created and assigned to a system, carrying exactly
@@ -50,13 +52,15 @@ export interface SeedResult {
    * Refs known at entity-creation time. `historyRunId` is filled in later, from
    * the synthesized runs in the DB phase, so it is omitted here.
    */
-  refs: Omit<SeedRefs, "historyRunId">;
+  refs: Omit<SeedRefs, "historyRunId" | "dashboardId" | "wallToken">;
   checks: RunnableCheck[];
   slos: RunnableSlo[];
   /** The seeded admin's user id - owner of the seeded chat and notifications. */
   adminUserId: string;
   aiIntegration: AiIntegrationSeed;
   notificationSystems: NotificationSystem[];
+  /** Credentials of the satellite a real agent process connects as. */
+  satellite: SatelliteCredentials;
 }
 
 /**
@@ -198,12 +202,18 @@ export async function seedEntities({
     throw new Error("Scenario invariant broken: flagship systems missing");
   }
 
+  const profile = await client.auth.getCurrentUserProfile();
   const incidentId = await seedIncidents({ client, checkoutId, paymentsId });
   const maintenanceId = await seedMaintenance({
     client,
     systemId: systemIdByKey.get("postgres-primary") ?? checkoutId,
   });
-  await seedSatellites({ client });
+  await seedHomeStripSources({
+    client,
+    checkoutId,
+    userId: profile.id,
+  });
+  const satellite = await seedSatellites({ client });
   await seedAnnouncements({ client });
   await seedAutomation({ client });
   await seedNotifications({ client });
@@ -211,7 +221,19 @@ export async function seedEntities({
   await seedTeams({ client });
   await seedGitOps({ client });
   const aiIntegration = await seedAiIntegration({ client });
-  const profile = await client.auth.getCurrentUserProfile();
+  const statusPageSlug = await seedStatusPage({
+    client,
+    systems: [
+      { key: "checkout-api", label: "Checkout" },
+      { key: "payments-service", label: "Payments" },
+      { key: "web-storefront", label: "Storefront" },
+      { key: "search-service", label: "Search" },
+      { key: "auth-service", label: "Sign-in" },
+    ].flatMap(({ key, label }) => {
+      const systemId = systemIdByKey.get(key);
+      return systemId ? [{ systemId, label }] : [];
+    }),
+  });
 
   const flagshipCheck = checks.find((c) => c.systemId === checkoutId);
   const flagshipSlo = slos.find((s) => s.systemId === checkoutId);
@@ -239,12 +261,14 @@ export async function seedEntities({
       sloId: flagshipSlo.sloId,
       incidentId,
       maintenanceId,
+      statusPageSlug,
     },
     checks,
     slos,
     adminUserId: profile.id,
     aiIntegration,
     notificationSystems,
+    satellite,
   };
 }
 
@@ -336,12 +360,48 @@ async function seedMaintenance({
   return scheduled.id;
 }
 
+/**
+ * What fills the Home task strip besides acknowledgements and snoozes (those
+ * are written later, see `home-strip.ts`): the demo user is the on-call
+ * contact of the flagship system, and a maintenance window starts in two hours
+ * (the "needs action" task for a manager, "Maintenance in 2 h" in the strip).
+ */
+async function seedHomeStripSources({
+  client,
+  checkoutId,
+  userId,
+}: {
+  client: CheckstackClient;
+  checkoutId: string;
+  userId: string;
+}): Promise<void> {
+  const hour = 60 * 60 * 1000;
+  await client.catalog.addSystemContact({
+    systemId: checkoutId,
+    type: "user",
+    userId,
+    label: "On-Call",
+  });
+  await client.maintenance.createMaintenance({
+    title: "Checkout TLS certificate rotation",
+    description: "Rotate the edge certificate; connections reconnect once.",
+    startAt: new Date(Date.now() + 2 * hour),
+    endAt: new Date(Date.now() + 3 * hour),
+    systemIds: [checkoutId],
+  });
+}
+
+/**
+ * Two satellites. The pipeline boots a real agent process as "EU West" (see
+ * `boot.ts`), so it shows online with the capabilities it advertises; "US
+ * East" stays offline for contrast.
+ */
 async function seedSatellites({
   client,
 }: {
   client: CheckstackClient;
-}): Promise<void> {
-  await client.satellite.createSatellite({
+}): Promise<SatelliteCredentials> {
+  const { satellite, token } = await client.satellite.createSatellite({
     name: "EU West",
     region: "eu-west-1",
     tags: { provider: "aws" },
@@ -351,6 +411,32 @@ async function seedSatellites({
     region: "us-east-1",
     tags: { provider: "aws" },
   });
+  return { clientId: satellite.id, token };
+}
+
+/**
+ * A custom role holding only the capabilities an application needs, so the
+ * applications screen shows least-privilege service accounts, never admin.
+ */
+async function createLeastPrivilegeRole({
+  client,
+  name,
+  description,
+  capabilities,
+}: {
+  client: CheckstackClient;
+  name: string;
+  description: string;
+  capabilities: string[];
+}): Promise<string> {
+  const { id } = await client.auth.createCustomRole({
+    name,
+    description,
+    basePreset: "none",
+    addedCapabilities: capabilities,
+    removedCapabilities: [],
+  });
+  return id;
 }
 
 async function seedAnnouncements({
@@ -375,11 +461,17 @@ async function seedAutomation({
 }: {
   client: CheckstackClient;
 }): Promise<void> {
+  const roleId = await createLeastPrivilegeRole({
+    client,
+    name: "Incident responder bot",
+    description: "Opens and updates incidents and sends notifications",
+    capabilities: ["catalog.viewSystems", "healthcheck.viewStatus", "incident.respond", "notification.send"],
+  });
   const { application } = await client.auth.createApplication({
     name: "Automation runner",
     description: "Service account for demo automations",
   });
-  await client.auth.updateApplication({ id: application.id, roles: ["admin"] });
+  await client.auth.updateApplication({ id: application.id, roles: [roleId] });
   await client.automation.createAutomation({
     name: "Notify on-call when a tier-1 system goes unhealthy",
     description: "Fan out a Slack alert and open an incident on sustained failure.",
@@ -398,32 +490,15 @@ async function seedNotifications({
 }: {
   client: CheckstackClient;
 }): Promise<void> {
-  // Best-effort: enable a couple of delivery strategies and subscribe the admin
-  // so the notification settings surfaces render populated. Strategy ids vary by
-  // installed plugins, so we resolve them at runtime and ignore any that reject.
-  try {
-    const strategies = await client.notification.getDeliveryStrategies();
-    const wanted = strategies.filter((s) =>
-      /email|slack|discord/i.test(s.qualifiedId),
-    );
-    for (const strategy of wanted.slice(0, 3)) {
-      await client.notification
-        .updateDeliveryStrategy({
-          strategyId: strategy.qualifiedId,
-          enabled: true,
-          config: {},
-        })
-        .catch(() => {});
-    }
-    const groups = await client.notification.getGroups().catch(() => []);
-    for (const group of groups.slice(0, 3)) {
-      await client.notification
-        .subscribe({ groupId: group.id })
-        .catch(() => {});
-    }
-  } catch {
-    // Notification wiring is decorative for screenshots; never fail the seed.
-  }
+  // Channels with clearly fake, never-resolving endpoints, quiet hours and
+  // digests (see notification-channels.ts).
+  await seedNotificationChannels({ client });
+  // Follow incidents everywhere, so the Follow buttons show a followed state.
+  await client.notification.setFollow({
+    targetTypeId: "notification.everything",
+    resourceKey: "all",
+    setting: { mode: "follow", alertTypeIds: null, minImportance: "info" },
+  });
 }
 
 async function seedApplications({
@@ -431,11 +506,24 @@ async function seedApplications({
 }: {
   client: CheckstackClient;
 }): Promise<void> {
-  const { application } = await client.auth.createApplication({
-    name: "CI pipeline",
-    description: "Deploys and syncs monitoring config from CI",
+  const deployerRoleId = await createLeastPrivilegeRole({
+    client,
+    name: "GitOps deployer",
+    description: "Triggers GitOps syncs and reads what they manage",
+    capabilities: ["gitops.view", "gitops.sync", "catalog.viewSystems", "healthcheck.viewConfigurations"],
   });
-  await client.auth.updateApplication({ id: application.id, roles: ["admin"] });
+  const { application: ci } = await client.auth.createApplication({
+    name: "CI pipeline",
+    description: "Syncs monitoring config from Git after each merge",
+  });
+  await client.auth.updateApplication({ id: ci.id, roles: [deployerRoleId] });
+
+  // A read-only exporter on the built-in Viewer preset.
+  const { application: exporter } = await client.auth.createApplication({
+    name: "Grafana exporter",
+    description: "Reads health and SLO data for the NOC wallboard",
+  });
+  await client.auth.updateApplication({ id: exporter.id, roles: ["viewer"] });
 }
 
 async function seedTeams({
@@ -458,11 +546,11 @@ async function seedGitOps({
 }: {
   client: CheckstackClient;
 }): Promise<void> {
-  // Seed a GitOps secret so the Secrets tab renders populated. We deliberately
+  // Seed a secret so the Secrets page renders populated. We deliberately
   // do NOT create a Git provider: a provider needs a real reachable repo to show
   // a clean state, and a demo repo yields a sync-error card. The provider/sync
   // surfaces are omitted from the capture set; the kind registry covers GitOps.
-  await client.gitops
+  await client.secrets
     .createSecret({
       name: "PROD_DB_PASSWORD",
       value: "demo-value-not-a-real-secret",

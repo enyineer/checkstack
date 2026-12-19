@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
 import { CodeEditor } from "../src/components/CodeEditor";
+import { TypefoxEditor } from "../src/components/CodeEditor/TypefoxEditor";
 
 const meta: Meta<typeof CodeEditor> = {
   title: "Components/Inputs/CodeEditor",
@@ -110,3 +111,25 @@ curl -fsS "$TARGET_URL" > /dev/null && echo "up" || echo "down"`}
     />
   ),
 };
+
+const TypefoxDemo = () => {
+  const [value, setValue] = useState(
+    "export default async function check(context) {\n  return { ok: true };\n}\n",
+  );
+  return (
+    <TypefoxEditor
+      id="typefox-story"
+      value={value}
+      onChange={setValue}
+      language="typescript"
+      minHeight={240}
+    />
+  );
+};
+
+/**
+ * The editor implementation behind `CodeEditor` (VS Code language services via
+ * monaco-languageclient). `CodeEditor` loads it lazily and adds the pop-out;
+ * use `CodeEditor` in pages.
+ */
+export const TypefoxImplementation: Story = { render: () => <TypefoxDemo /> };

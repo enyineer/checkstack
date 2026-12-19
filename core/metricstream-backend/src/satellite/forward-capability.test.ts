@@ -63,7 +63,7 @@ describe("metricstream forward capability handler", () => {
     const handler = build(sink, fakeAuth({ ckms_good: { streamId: "stream-1" } }));
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-a",
+      satelliteId: "sat-a", version: 1,
       payload: [{ streamToken: "ckms_good", datapoints: [dp("cpu", 1), dp("cpu", 2)] }],
     });
 
@@ -84,7 +84,7 @@ describe("metricstream forward capability handler", () => {
     );
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-a",
+      satelliteId: "sat-a", version: 1,
       payload: [
         { streamToken: "ckms_a", datapoints: [dp("cpu", 1)] },
         { streamToken: "ckms_b", datapoints: [dp("cpu", 2), dp("cpu", 3)] },
@@ -103,7 +103,7 @@ describe("metricstream forward capability handler", () => {
     const handler = build(sink, fakeAuth({ ckms_good: { streamId: "stream-1" } }));
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-a",
+      satelliteId: "sat-a", version: 1,
       payload: [
         { streamToken: "ckms_nope", datapoints: [dp("cpu", 9)] },
         { streamToken: "ckms_good", datapoints: [dp("cpu", 1)] },
@@ -119,7 +119,7 @@ describe("metricstream forward capability handler", () => {
     const handler = build(sink, fakeAuth({ ckms_dead: "revoked" }));
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-a",
+      satelliteId: "sat-a", version: 1,
       payload: [{ streamToken: "ckms_dead", datapoints: [dp("cpu", 1), dp("cpu", 2)] }],
     });
 
@@ -140,7 +140,7 @@ describe("metricstream forward capability handler", () => {
     });
 
     await handler.handleTelemetryBatch!({
-      satelliteId: "sat-a",
+      satelliteId: "sat-a", version: 1,
       payload: [
         { streamToken: "ckms_good", datapoints: [dp("cpu", 1)] },
         { streamToken: "ckms_nope", datapoints: [dp("cpu", 2)] },
@@ -156,7 +156,7 @@ describe("metricstream forward capability handler", () => {
     const handler = build(sink, fakeAuth({ ckms_good: { streamId: "stream-1" } }));
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-a",
+      satelliteId: "sat-a", version: 1,
       payload: { nonsense: true },
     });
 

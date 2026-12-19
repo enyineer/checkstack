@@ -17,6 +17,9 @@ import type {
   ProviderAction,
   RepeatInput,
   SequenceInput,
+  SetSubjectInput,
+  FindArtifactInput,
+  CloseArtifactInput,
   StopInput,
   Trigger,
   VariablesInput,
@@ -26,6 +29,13 @@ import type {
 import { appendTemplateSegment } from "@checkstack/automation-common";
 import { actionKindOf } from "./action-helpers";
 import { kindOf } from "./condition-kind";
+import {
+  summarizeOutcomeCondition,
+  summarizeOutcomeTrigger,
+  type SubjectCardinality,
+  type TargetNameLookup,
+} from "./outcomes.logic";
+import type { OutcomeCondition } from "@checkstack/automation-common";
 
 /** Collapse internal whitespace and clip to `max` chars with an ellipsis. */
 function clip(text: string, max = 80): string {
@@ -45,8 +55,28 @@ function localName(qualified: string): string {
  * One-line summary for a trigger's collapsed card: the event id, plus a hint
  * of the gating filter / dwell window when set. Returns `undefined` when there
  * is nothing meaningful to show beyond the title (no event picked yet).
+ *
+ * An outcome trigger (its registry entry is an outcome, or it carries a
+ * target) reads as a sentence: "When group payments -> System becomes
+ * unhealthy · trigger when: each".
  */
-export function summarizeTrigger(trigger: Trigger): string | undefined {
+export function summarizeTrigger(
+  trigger: Trigger,
+  {
+    outcomeLabel,
+    names,
+  }: {
+    outcomeLabel?: string;
+    /** Display names of target ids (shared lookup), for "group Payments". */
+    names?: TargetNameLookup;
+  } = {},
+): string | undefined {
+  if (outcomeLabel !== undefined || trigger.target !== undefined) {
+    return clip(
+      summarizeOutcomeTrigger({ trigger, label: outcomeLabel ?? trigger.event, names }),
+      120,
+    );
+  }
   const parts: string[] = [];
   // The id is what `choose` branches test (`trigger.id == 'opened'`), so show
   // it up front - otherwise that string has no visible anchor in the editor.
@@ -116,6 +146,52 @@ function summarizeWaitForTrigger(value: WaitForTriggerInput): string {
   return `wait for ${event}`;
 }
 
+/**
+ * `text` without a leading `{{` / trailing `}}` and the whitespace next to
+ * them: `text.replaceAll(/^\{\{\s*|\s*\}\}$/g, "")` without the regex, whose
+ * `\s*\}\}$` branch rescans every whitespace run quadratically.
+ */
+export function unwrapTemplate(text: string): string {
+  let inner = text;
+  if (inner.startsWith("{{")) inner = inner.slice(2).trimStart();
+  if (inner.endsWith("}}")) inner = inner.slice(0, -2).trimEnd();
+  return inner;
+}
+
+/** "this run's system ← artifacts.open_incident.incident" / "add 2 systems". */
+function summarizeSetSubject(value: SetSubjectInput): string {
+  const { from, systems, mode } = value.set_subject;
+  const verb = mode === "add" ? "add to this run's systems" : "this run's system";
+  if (from) return `${verb} ← ${unwrapTemplate(from)}`;
+  const count = systems?.length ?? 0;
+  return `${verb} ← ${count} ${count === 1 ? "system" : "systems"}`;
+}
+
+/** "open integration-jira.issue for this run's system" / "… from any automation". */
+function summarizeFindArtifact(value: FindArtifactInput): string {
+  const { type, from, key, state } = value.find_artifact;
+  const what = `${state === "any" ? "" : `${state ?? "open"} `}${type || "artifact"}`;
+  const about =
+    key === undefined
+      ? ""
+      : key.trim() === "subject"
+        ? " for this run's system"
+        : ` for ${unwrapTemplate(key)}`;
+  const source =
+    from === "any_automation"
+      ? " from any automation"
+      : from && from !== "this_automation"
+        ? ` from automation ${from}`
+        : "";
+  return `${what}${about}${source}`;
+}
+
+/** "close artifacts.open_issue.issue". */
+function summarizeCloseArtifact(value: CloseArtifactInput): string {
+  const ref = unwrapTemplate(value.close_artifact.artifact);
+  return ref ? `close ${ref}` : "close …";
+}
+
 function summarizeWaitUntil(value: WaitUntilInput): string {
   return `wait until ${summarizeCondition(value.wait_until.condition)}`;
 }
@@ -161,6 +237,15 @@ export function summarizeAction(action: ActionInput): string | undefined {
     case "wait_until": {
       return clip(summarizeWaitUntil(action as WaitUntilInput));
     }
+    case "set_subject": {
+      return clip(summarizeSetSubject(action as SetSubjectInput));
+    }
+    case "find_artifact": {
+      return clip(summarizeFindArtifact(action as FindArtifactInput));
+    }
+    case "close_artifact": {
+      return clip(summarizeCloseArtifact(action as CloseArtifactInput));
+    }
     case "condition": {
       return undefined;
     }
@@ -173,7 +258,21 @@ export function summarizeAction(action: ActionInput): string | undefined {
  * a child count. Always returns a non-empty string (a bare empty expression
  * reads as "empty expression").
  */
-export function summarizeCondition(condition: ConditionInput): string {
+export function summarizeCondition(
+  condition: ConditionInput,
+  {
+    outcomeLabel,
+    names,
+    subjectCardinality,
+  }: {
+    /** Condition label of an outcome id ("System is in maintenance"). */
+    outcomeLabel?: (outcomeId: string) => string | undefined;
+    /** Display names of target ids (shared lookup). */
+    names?: TargetNameLookup;
+    /** Whether runs are about one system or several ("any of this run's systems"). */
+    subjectCardinality?: SubjectCardinality;
+  } = {},
+): string {
   const kind = kindOf(condition);
   switch (kind) {
     case "expr": {
@@ -209,6 +308,18 @@ export function summarizeCondition(condition: ConditionInput): string {
       const s = (condition as { state: { entity: string; status: string } })
         .state;
       return clip(`${s.entity || "system"} is ${s.status}`);
+    }
+    case "outcome": {
+      const outcome = condition as OutcomeCondition;
+      return clip(
+        summarizeOutcomeCondition({
+          condition: outcome,
+          label: outcomeLabel?.(outcome.outcome.id),
+          names,
+          provision: subjectCardinality,
+        }),
+        120,
+      );
     }
   }
 }

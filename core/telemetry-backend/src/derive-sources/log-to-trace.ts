@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 /**
  * Built-in DERIVE source type: synthesize spans from correlated log records.
  * Platform-generic (consumes only {@link NormalizedLogRecord}), so it lives in
@@ -17,13 +18,15 @@
  */
 
 import { z } from "zod";
+import { field } from "@checkstack/common";
 import {
+  DERIVE_INPUT_LOG_STREAM_TYPE,
   LOG_TO_TRACE_LOCAL_ID,
   type NormalizedLogRecord,
   type NormalizedSpan,
   type TelemetrySignal,
 } from "@checkstack/telemetry-common";
-import { defineTelemetrySourceType } from "../extension-points";
+import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 import { getLabelByPath, getNumberByPath } from "./attribute-path";
 
 /** OTel severity number at/above which a span is marked `error` (ERROR=17). */
@@ -36,18 +39,60 @@ export const SERVICE_NAME_FROM_RESOURCE = "resource";
 
 export const LogToTraceConfigSchema = z.object({
   /** The INPUT log stream this instance derives from (a log stream id). */
-  inputStreamId: z.string().min(1),
+  inputStreamId: field
+    .resource({
+      type: DERIVE_INPUT_LOG_STREAM_TYPE,
+      action: "manage",
+      label: "Input log stream",
+      description:
+        "The log stream to derive spans from. Only records that already carry a W3C trace id and span id become spans; you must be able to manage the stream to read it.",
+    })
+    .max(100),
   /** Dot-path to a numeric duration in MILLISECONDS; span start = ts - duration. */
-  durationAttribute: z.string().min(1).optional(),
+  durationAttribute: field
+    .text({
+      label: "Duration attribute",
+      description:
+        "Dot-path to a numeric duration in milliseconds; the span starts this long before the log timestamp (else it is zero-width).",
+      placeholder: "duration_ms",
+      minLength: 1,
+      maxLength: 500,
+    })
+    .optional(),
   /** Dot-path whose string value names the span (wins over fixedName). */
-  nameAttribute: z.string().min(1).optional(),
+  nameAttribute: field
+    .text({
+      label: "Name attribute",
+      description: "Dot-path whose value names the span; falls back to the fixed name.",
+      placeholder: "http.route",
+      minLength: 1,
+      maxLength: 500,
+    })
+    .optional(),
   /** Constant span name used when nameAttribute is absent/unresolved. */
-  fixedName: z.string().min(1).optional(),
+  fixedName: field
+    .text({
+      label: "Fixed name",
+      description: "Constant span name when no name attribute resolves.",
+      placeholder: "log span",
+      minLength: 1,
+      maxLength: 200,
+    })
+    .optional(),
   /**
    * Where the span's service name comes from: the literal "resource" (the
    * record's resource.serviceName, the default) or an attribute dot-path.
    */
-  serviceNameFrom: z.string().min(1).optional(),
+  serviceNameFrom: field
+    .text({
+      label: "Service name source",
+      description:
+        "Where the service name comes from: resource (the record's service, the default) or an attribute path.",
+      placeholder: "resource",
+      minLength: 1,
+      maxLength: 500,
+    })
+    .optional(),
 });
 
 export type LogToTraceConfig = z.infer<typeof LogToTraceConfigSchema>;
@@ -152,13 +197,13 @@ export function foldLogsToTrace({
 export function createLogToTraceSourceType() {
   return defineTelemetrySourceType<LogToTraceConfig>({
     id: LOG_TO_TRACE_LOCAL_ID,
-    displayName: "Logs to trace",
+    label: "Logs to trace",
     description:
       "Synthesize spans from log records that carry W3C trace and span ids, " +
       "correlating logs into your trace view.",
     icon: "Spline",
     signals: ["traces"] satisfies TelemetrySignal[],
-    configSchema: LogToTraceConfigSchema,
+    config: new Versioned({ version: 1, schema: LogToTraceConfigSchema }),
     derive: {
       fromSignal: "logs",
       getInputStreamId: (config) => config.inputStreamId,
@@ -172,7 +217,7 @@ export function createLogToTraceSourceType() {
             `telemetry log-to-trace: skipped ${skippedNoTrace} record(s) with no trace context`,
           );
         }
-        if (spans.length > 0) await sink.emit("traces", spans);
+        if (spans.length > 0) await sink.emit({ signal: "traces", records: spans });
       },
     },
   });

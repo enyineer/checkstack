@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { configSecret } from "@checkstack/backend-api";
+import { secret } from "@checkstack/backend-api";
 import { SECRET_CLEAR_SENTINEL } from "@checkstack/common";
 import {
   createMaskingContext,
@@ -60,13 +60,13 @@ const fakeResolver: Pick<SecretResolverService, "resolveForRun"> = {
 const strategySchema = z.object({
   timeout: z.number().optional(),
   authUsername: z.string().optional(),
-  authPassword: configSecret({ id: "authPassword" }).optional(),
-  authToken: configSecret({ id: "authToken" }).optional(),
+  authPassword: secret({ id: "authPassword" }).optional(),
+  authToken: secret({ id: "authToken" }).optional(),
 });
 
 const collectorSchema = z.object({
   url: z.string(),
-  apiKey: configSecret({ id: "apiKey" }).optional(),
+  apiKey: secret({ id: "apiKey" }).optional(),
 });
 
 const CONFIG_ID = "cfg-1";
@@ -301,7 +301,7 @@ describe("redactSecretFields", () => {
       targets: z.array(
         z.object({
           host: z.string(),
-          password: configSecret({ id: "password" }),
+          password: secret({ id: "password" }),
         }),
       ),
     });
@@ -711,7 +711,7 @@ describe("union-typed secret fields (redact + merge descend unions)", () => {
       z.object({ type: z.literal("none") }),
       z.object({
         type: z.literal("basic"),
-        password: configSecret({ id: "password" }),
+        password: secret({ id: "password" }),
       }),
     ]),
   });

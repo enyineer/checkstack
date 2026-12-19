@@ -1,3 +1,9 @@
+import { z } from "zod";
+import {
+  MAX_RESOURCE_ID_CHARS,
+  field,
+  defineCollectorResult,
+} from "@checkstack/common";
 /**
  * `pattern-metric` collector: assert on the numeric `<*>` wildcard values of a
  * single Drain pattern - e.g. a template `response time <*>ms` whose variable at
@@ -12,35 +18,41 @@
  * apart from a genuine zero reading.
  */
 
+import { Versioned, configString, configNumber } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
   mergeAverage,
   mergeMinMax,
-  configString,
-  configNumber,
+  quoteInstanceValue,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
   type CollectorRunContext,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
+  healthResultString,
   healthResultSchema,
   computeWindowBounds,
   MIN_WINDOW_SECONDS,
 } from "@checkstack/healthcheck-common";
 import {
-  pluginMetadata,
   LOGSTREAM_PATTERN_OPTIONS_RESOLVER,
   LOGSTREAM_VARIABLE_OPTIONS_RESOLVER,
 } from "@checkstack/logstream-common";
-import type { LogStreamHealthClient } from "./strategy";
-import { buildPatternMetric, type PatternMetricResult } from "./window";
+import {
+  logstreamTransportPlugin,
+  type LogStreamHealthClient,
+} from "./strategy";
+import type { ResolvePatternTemplates } from "./pattern-templates";
+import {
+  buildPatternMetric,
+  patternEvidence,
+  type PatternMetricResult,
+} from "./window";
 
 export const PATTERN_METRIC_COLLECTOR_ID = "pattern-metric";
 
@@ -50,16 +62,17 @@ export const PATTERN_METRIC_COLLECTOR_ID = "pattern-metric";
 
 const patternMetricConfigSchema = z.object({
   patternId: configString({
-    "x-options-resolver": LOGSTREAM_PATTERN_OPTIONS_RESOLVER,
+    "x-options-resolver": LOGSTREAM_PATTERN_OPTIONS_RESOLVER.id,
   })
     .min(1)
+    .max(MAX_RESOURCE_ID_CHARS)
     .describe(
       "The log pattern (Drain template) whose numeric variable to evaluate. " +
         "Select the log stream under General first - this list offers the " +
         "patterns discovered on that stream.",
     ),
   variableIndex: configNumber({
-    "x-options-resolver": LOGSTREAM_VARIABLE_OPTIONS_RESOLVER,
+    "x-options-resolver": LOGSTREAM_VARIABLE_OPTIONS_RESOLVER.id,
     // The variable picker resolves against the pattern chosen in the SAME
     // form; without this the options fetch runs once at mount (patternId
     // still empty) and never again, leaving the picker permanently empty.
@@ -67,6 +80,7 @@ const patternMetricConfigSchema = z.object({
   })
     .int()
     .min(0)
+    .max(1000)
     .describe(
       "Which standalone `<*>` wildcard of the pattern to aggregate (0-based, " +
         "left to right, counting only whole-word `<*>` tokens). A wildcard " +
@@ -76,13 +90,20 @@ const patternMetricConfigSchema = z.object({
         "surrounding template text and a few recent sample values - only " +
         "numeric samples are aggregated.",
     ),
-  windowSeconds: configNumber({})
+  // Stored in seconds (unchanged); edited as a duration. The 1m minimum is
+  // MIN_WINDOW_SECONDS and the 24h maximum the window cap.
+  windowSeconds: field
+    .duration({
+      label: "Window",
+      description:
+        "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
+      storedAs: "s",
+      presets: ["5m", "15m", "1h", "24h"],
+      min: "1m",
+      max: "24h",
+    })
     .int()
-    .min(MIN_WINDOW_SECONDS)
-    .optional()
-    .describe(
-      "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
-    ),
+    .optional(),
 });
 
 export type PatternMetricConfig = z.infer<typeof patternMetricConfigSchema>;
@@ -132,6 +153,15 @@ const patternMetricResultSchema = healthResultSchema({
       "no line with a numeric value at this position - the value fields then " +
       "report 0, so guard value assertions with `sampleCount > 0`.",
   ),
+  // Which pattern the run read, so the run names its check item. Optional, so
+  // runs stored before it still parse.
+  pattern: healthResultString({
+    "x-chart-type": "text",
+    "x-chart-label": "Pattern",
+    "x-anomaly-enabled": false,
+  })
+    .optional()
+    .describe("The pattern's template, `<*>` marking each variable part."),
 });
 
 export type PatternMetricResultShape = z.infer<
@@ -180,31 +210,48 @@ export type PatternMetricAggregatedResult = InferAggregatedResult<
 // COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const patternMetricResultContract = defineCollectorResult({
+  schema: patternMetricResultSchema,
+  assertable: {
+    avgValue: { label: "Average value", kind: "number" },
+    minValue: { label: "Minimum value", kind: "number" },
+    maxValue: { label: "Maximum value", kind: "number" },
+    sampleCount: { label: "Sample count", kind: "number" },
+    pattern: { label: "Pattern", kind: "string" },
+  },
+});
+
 export class PatternMetricCollector
   implements
     CollectorStrategy<
       LogStreamHealthClient,
       PatternMetricConfig,
       PatternMetricResultShape,
-      PatternMetricAggregatedResult
+      typeof patternMetricAggregatedFields
     >
 {
   id = PATTERN_METRIC_COLLECTOR_ID;
-  displayName = "Pattern Metric";
+  label = "Pattern metric";
   description =
-    "Aggregate one log pattern's numeric `<*>` value over a window (assertable)";
+    "Aggregate one log pattern's numeric `<*>` value over a window";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [logstreamTransportPlugin];
   allowMultiple = true;
 
   config = new Versioned({ version: 1, schema: patternMetricConfigSchema });
   result = new Versioned({ version: 1, schema: patternMetricResultSchema });
+  resultContract = patternMetricResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: patternMetricAggregatedFields,
   });
 
-  constructor(private readonly now: () => Date = () => new Date()) {}
+  constructor(
+    private readonly now: () => Date = () => new Date(),
+    /** Batch-resolves a pattern id to its template (old-run naming). */
+    private readonly resolvePatternTemplates?: ResolvePatternTemplates,
+  ) {}
 
   async execute({
     config,
@@ -229,27 +276,71 @@ export class PatternMetricCollector
     // Include the in-progress minute (`readTo`), like the sibling collectors,
     // so a fresh burst counts immediately. Any REJECTION propagates as a
     // transport failure (the DB could not answer); an empty window is a metric.
-    const window = await reader.readPatternVariableWindow({
-      patternId: config.patternId,
-      varIndex: config.variableIndex,
-      from,
-      to: readTo,
-    });
+    const [window, detail] = await Promise.all([
+      reader.readPatternVariableWindow({
+        patternId: config.patternId,
+        varIndex: config.variableIndex,
+        from,
+        to: readTo,
+      }),
+      reader.readPatternDetail({ patternId: config.patternId }),
+    ]);
 
     const result: PatternMetricResult = buildPatternMetric({ window });
-    return { result };
+    const { pattern } = patternEvidence({ detail });
+    return { result: { ...result, ...(pattern ? { pattern } : {}) } };
+  }
+
+  /**
+   * `variable 2 of “Request took <*> ms”`, from the template the run read. An
+   * old run whose result lacks `pattern` falls back to the CURRENT config's
+   * template ({@link resolveInstanceText}).
+   */
+  describeInstance({
+    config,
+    result,
+    instanceText,
+  }: {
+    config: PatternMetricConfig | undefined;
+    result: PatternMetricResultShape | undefined;
+    instanceText?: string;
+  }): string | undefined {
+    const quoted = quoteInstanceValue({
+      value: result?.pattern ?? instanceText,
+      max: 64,
+    });
+    if (!quoted) return undefined;
+    return config ? `variable ${config.variableIndex + 1} of ${quoted}` : `${quoted} pattern`;
+  }
+
+  /**
+   * The CURRENT config's pattern template per instance, resolved in ONE batch
+   * (see {@link ResolvePatternTemplates}), so an old run reads by its real
+   * pattern instead of "Pattern metric #2".
+   */
+  async resolveInstanceText({
+    configs,
+  }: {
+    configs: ReadonlyArray<PatternMetricConfig | undefined>;
+  }): Promise<ReadonlyArray<string | undefined>> {
+    const ids = configs.flatMap((config) => (config?.patternId ? [config.patternId] : []));
+    const templates = this.resolvePatternTemplates
+      ? await this.resolvePatternTemplates(ids)
+      : new Map<string, string>();
+    return configs.map((config) =>
+      config ? templates.get(config.patternId) : undefined,
+    );
   }
 
   mergeResult(
-    existing: PatternMetricAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<PatternMetricResultShape>,
+    { existing, run: newRun }: { existing: PatternMetricAggregatedResult | undefined; run: HealthCheckRunForAggregation<PatternMetricResultShape> },
   ): PatternMetricAggregatedResult {
     const m = newRun.metadata;
     return {
-      avgValue: mergeAverage(existing?.avgValue, m?.avgValue),
-      minValue: mergeMinMax(existing?.minValue, m?.minValue),
-      maxValue: mergeMinMax(existing?.maxValue, m?.maxValue),
-      avgSampleCount: mergeAverage(existing?.avgSampleCount, m?.sampleCount),
+      avgValue: mergeAverage({ existing: existing?.avgValue, value: m?.avgValue }),
+      minValue: mergeMinMax({ existing: existing?.minValue, value: m?.minValue }),
+      maxValue: mergeMinMax({ existing: existing?.maxValue, value: m?.maxValue }),
+      avgSampleCount: mergeAverage({ existing: existing?.avgSampleCount, value: m?.sampleCount }),
     };
   }
 }

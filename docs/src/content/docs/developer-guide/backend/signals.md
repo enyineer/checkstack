@@ -25,6 +25,7 @@ import { pluginMetadata } from "./plugin-metadata"; // pluginId: "notification"
 export const NOTIFICATION_RECEIVED = createSignal({
   pluginMetadata,
   event: "received",
+  scope: "plugin",
   payloadSchema: z.object({
     id: z.string(),
     title: z.string(),
@@ -34,6 +35,36 @@ export const NOTIFICATION_RECEIVED = createSignal({
 });
 // → { id: "notification.received", pluginId: "notification", payloadSchema: ... }
 ```
+
+### Scope and automatic invalidation
+
+`scope` is required. It tells the frontend how narrowly to refetch, and the backend sends the resulting `resourceKey` in the signal envelope, so there is no per-plugin registry on the frontend.
+
+- `scope: "plugin"` refetches every query of the plugin.
+- `scope: { resourceKey: (payload) => payload.systemId }` is about one resource: detail queries of that resource refetch, and so do list queries. A query counts as a list query when its input contains no resource id, or when the query opts in with `meta: { signalScope: "plugin" }` in its `useGatedQuery` options.
+
+Forgetting to choose is a type error, not a silent blanket invalidation.
+
+### Broadcasting from a procedure
+
+A mutation that always announces itself declares it in `meta.emits`; the framework broadcasts after the handler succeeds and a failed broadcast never fails the call.
+
+```typescript
+import { emitsSignal } from "@checkstack/signal-common";
+
+updateSatellite: proc({
+  userType: "authenticated",
+  access: [satelliteAccess.satellite.manage],
+  emits: emitsSignal({
+    signal: SATELLITE_CONFIG_CHANGED,
+    payload: ({ output }: { input: unknown; output: { id: string } }) => ({
+      satelliteId: output.id,
+    }),
+  }),
+}),
+```
+
+`emits: SIGNAL` (no helper) builds the payload from the output merged over the input. Keep a manual `signalService.broadcast` for events no call causes (a heartbeat, a check result) or that depend on conditions inside the handler.
 
 ### Signal ID Naming Convention
 
@@ -46,6 +77,25 @@ The id is always `${pluginId}.${event}`, enforced by the factory. Use lower-snak
 - `dependency.warnings.changed`
 
 > **Don't hand-roll signal ids.** Always use `createSignal({...})`. The id and `pluginId` field are what the auto-invalidator routes on; off-convention ids would break invalidation silently.
+
+### Signals and anonymous visitors
+
+A broadcast reaches **anonymous** sockets only when the signal declares the rule a reader needs (`accessRule`) and the Anonymous role holds it (or the matching manage rule). A signal without `accessRule` never reaches anonymous visitors, whatever its payload. Signed-in sockets receive every broadcast. Declare the read rule of the data the payload describes:
+
+```typescript
+import { createSignal } from "@checkstack/signal-common";
+import { healthCheckAccess } from "./access";
+
+export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
+  pluginMetadata,
+  event: "run.completed",
+  // Guests get live runs only after an admin grants this rule to the Anonymous role.
+  accessRule: healthCheckAccess.status,
+  payloadSchema: z.object({ systemId: z.string(), status: z.string() }),
+});
+```
+
+Each pod decides for its own anonymous sockets (anonymous sockets join `signals:broadcast:anonymous`, signed-in ones `signals:broadcast`), reading the Anonymous role's rules from the shared platform cache only while an anonymous socket is open. If the rules cannot be read, the signal is not sent to anonymous sockets (fail closed).
 
 ### Framework-Level Signals
 
@@ -89,9 +139,12 @@ The broadcast / sendToUser / sendToUsers / sendToAuthorizedUsers methods all rea
 import { SYSTEM_MAINTENANCE } from "@checkstack/system-common";
 
 // All connected clients receive this
-await signalService.broadcast(SYSTEM_MAINTENANCE, {
-  message: "System maintenance in 5 minutes",
-  scheduledAt: new Date().toISOString(),
+await signalService.broadcast({
+  signal: SYSTEM_MAINTENANCE,
+  payload: {
+    message: "System maintenance in 5 minutes",
+    scheduledAt: new Date().toISOString(),
+  },
 });
 ```
 
@@ -101,22 +154,30 @@ await signalService.broadcast(SYSTEM_MAINTENANCE, {
 import { NOTIFICATION_RECEIVED } from "@checkstack/notification-common";
 
 // Only this user's connections receive it
-await signalService.sendToUser(NOTIFICATION_RECEIVED, userId, {
-  id: notificationId,
-  title: "New message",
-  body: "You have a new notification",
-  importance: "info",
+await signalService.sendToUser({
+  signal: NOTIFICATION_RECEIVED,
+  userId,
+  payload: {
+    id: notificationId,
+    title: "New message",
+    body: "You have a new notification",
+    importance: "info",
+  },
 });
 ```
 
 #### To Multiple Users
 
 ```typescript
-await signalService.sendToUsers(NOTIFICATION_RECEIVED, [user1, user2], {
-  id: notificationId,
-  title: "Team alert",
-  body: "Important update for the team",
-  importance: "warning",
+await signalService.sendToUsers({
+  signal: NOTIFICATION_RECEIVED,
+  userIds: [user1, user2],
+  payload: {
+    id: notificationId,
+    title: "Team alert",
+    body: "Important update for the team",
+    importance: "warning",
+  },
 });
 ```
 
@@ -131,23 +192,23 @@ sequenceDiagram
     participant Auth as AuthApi (RPC)
     participant WS as WebSocket
 
-    Plugin->>Signal: sendToAuthorizedUsers(signal, userIds, payload, accessRule)
+    Plugin->>Signal: sendToAuthorizedUsers({ signal, userIds, payload, pluginMetadata, accessRule })
     Signal->>Auth: filterUsersByAccessRule(userIds, accessRule)
     Auth-->>Signal: authorizedUserIds[]
-    Signal->>WS: sendToUsers(signal, authorizedUserIds, payload)
+    Signal->>WS: sendToUsers({ signal, userIds: authorizedUserIds, payload })
 ```
 
 ```typescript
 import { pluginMetadata, access, HEALTH_STATE_CHANGED } from "@checkstack/healthcheck-common";
 
 // Only users with the access rule receive the signal
-await signalService.sendToAuthorizedUsers(
-  HEALTH_STATE_CHANGED,
-  subscriberUserIds,
-  { systemId, newState: "degraded" },
+await signalService.sendToAuthorizedUsers({
+  signal: HEALTH_STATE_CHANGED,
+  userIds: subscriberUserIds,
+  payload: { systemId, newState: "degraded" },
   pluginMetadata,
-  access.healthcheckStatusRead
-);
+  accessRule: access.healthcheckStatusRead,
+});
 ```
 
 > **Note**: This method uses S2S RPC to filter users via the `auth` plugin's `filterUsersByAccessRule` endpoint. Users with the `admin` role receive the signal because all access rules are synced to the admin role.
@@ -178,43 +239,52 @@ await signalService.sendToAuthorizedUsers(
 
 ### Default behaviour: do nothing
 
-For typical "I want my data to update when something changes" cases, plugin code does **not** need to subscribe to signals. Just write a normal `useQuery`:
+For typical "I want my data to update when something changes" cases, plugin code does **not** need to subscribe to signals. Just write a normal `useGatedQuery`:
 
 ```tsx
-const { data } = anomalyClient.getAnomalies.useQuery({ systemId });
+const anomalies = anomalyClient.getAnomalies.useGatedQuery({ systemId });
 ```
 
 When the backend broadcasts `anomaly.state_changed`, the auto-invalidator will invalidate every query keyed `[["anomaly"]]`, and React Query refetches whatever is currently mounted. No `useSignal` call needed.
 
-### Cross-plugin reactivity: `foreignSignals`
+### Cross-plugin reactivity: `ForeignSignalsSlot`
 
-Sometimes one plugin's data depends on another plugin's signal. The classic example is the dependency map: dependency queries embed system health, so they must refetch when `healthcheck.system.status_changed` fires. Declare this on the plugin:
+Sometimes one plugin's data depends on another plugin's signal. The classic example is the dependency map: dependency queries embed system health, so they must refetch when `healthcheck.system.status_changed` fires. Contribute it to `ForeignSignalsSlot` from your plugin's `extensions`:
 
 ```tsx
 // core/dependency-frontend/src/index.tsx
-import { createFrontendPlugin } from "@checkstack/frontend-api";
+import {
+  createFrontendPlugin,
+  extensionScope,
+  ForeignSignalsSlot,
+} from "@checkstack/frontend-api";
 import { pluginMetadata } from "@checkstack/dependency-common";
 import { SYSTEM_STATUS_CHANGED } from "@checkstack/healthcheck-common";
 
+const ext = extensionScope(pluginMetadata); // pluginId: "dependency"
+
 export default createFrontendPlugin({
-  metadata: pluginMetadata, // pluginId: "dependency"
-
-  // SYSTEM_STATUS_CHANGED is owned by `healthcheck`. Listing it here means
-  // [["dependency"]] queries will ALSO be invalidated when it fires.
-  // Same-plugin signals (DEPENDENCY_*) must NOT be listed — they are
-  // auto-invalidated already.
-  foreignSignals: [SYSTEM_STATUS_CHANGED],
-
-  // ...routes, extensions, apis
+  metadata: pluginMetadata,
+  extensions: [
+    // SYSTEM_STATUS_CHANGED is owned by `healthcheck`. Listing it here means
+    // [["dependency"]] queries will ALSO be invalidated when it fires.
+    // Same-plugin signals (DEPENDENCY_*) must NOT be listed: they are
+    // auto-invalidated already.
+    ext.metadata(ForeignSignalsSlot, {
+      id: "foreign-signals",
+      metadata: { signals: [SYSTEM_STATUS_CHANGED] },
+    }),
+  ],
+  // ...routes, apis
 });
 ```
 
 Rules:
 - **Pass actual `Signal` objects, not strings.** This stays type-safe through refactors.
 - **Do not list your own signals.** They are auto-invalidated; listing them here would no-op (still gets invalidated once) but adds noise.
-- **Use only when needed.** If your plugin's queries don't embed another plugin's data, you don't need `foreignSignals`.
+- **Use only when needed.** If your plugin's queries don't embed another plugin's data, you do not need a `ForeignSignalsSlot` contribution.
 
-`foreignSignals` declarations are picked up immediately when a plugin is registered - including dynamically-loaded plugins via `PLUGIN_INSTALLED`.
+`ForeignSignalsSlot` contributions are picked up immediately when a plugin is registered - including dynamically-loaded plugins via `PLUGIN_INSTALLED`.
 
 ### `useSignal` - for genuine UI state, not for refetching
 
@@ -284,9 +354,28 @@ ws://{backend-url}/api/signals/ws
 
 ### Authentication
 
-- **Anonymous connections allowed** - receive broadcast signals
-- **Authenticated connections** - receive broadcasts + private user channel
+- **Anonymous connections allowed** - receive only the broadcasts whose signal declares an `accessRule` the Anonymous role holds (see below). A signal without one never reaches them.
+- **Authenticated connections** - receive every broadcast + private user channel
 - Authentication uses the session cookie (same as HTTP requests)
+
+### Closing and reconnecting
+
+When a backend pod shuts down (a rolling deploy) it sends a WebSocket close frame with code `1001` ("going away") on every open signal socket. A client must treat `1001` as a planned restart: reconnect right away, with a little random jitter, and do not count it as a failed attempt. `SignalProvider` does this; any other close reconnects with exponential backoff (1s, 2s, 4s, up to 30s).
+
+```ts
+import { computeReconnect } from "./reconnect-delay.logic";
+
+ws.addEventListener("close", (event) => {
+  const { delayMs, nextAttempts } = computeReconnect({
+    attempts,
+    closeCode: event.code, // 1001: reconnect within one second, backoff stays reset
+  });
+  attempts = nextAttempts;
+  setTimeout(connect, delayMs);
+});
+```
+
+`SignalProvider` keeps this logic in `openSignalConnection` (`core/signal-frontend/src/signal-connection.ts`). It opens the first socket on the next task, so React's StrictMode mount, unmount and mount in development opens one socket, not two. Disposing a socket that is still connecting closes it once it opens instead of aborting the handshake, which the browser would log as "WebSocket is closed before the connection is established". Render `SignalProvider` above `PlaceholderApiBoundary`: the boundary remounts everything below it when the auth plugin replaces the placeholder AccessApi, and `scripts/placeholder-api-boundary.test.ts` fails when a connection-opening provider sits below it.
 
 ### Message Types
 
@@ -346,7 +435,7 @@ graph TB
 ```
 
 When a signal is emitted:
-1. `SignalService.sendToUser()` emits to EventBus
+1. `SignalService.sendToUser({ ... })` emits to EventBus
 2. EventBus broadcasts via the queue system
 3. All backend instances receive the event
 4. Each instance's WebSocket handler publishes to local clients
@@ -397,9 +486,9 @@ const NOTIFICATION_EVENT = createSignal({
 });
 ```
 
-### 4. Use `foreignSignals` sparingly
+### 4. Use `ForeignSignalsSlot` sparingly
 
-If your plugin's `[[pluginId]]` queries truly embed data owned by another plugin (e.g. dependency map embedding system health), declare a `foreignSignals` entry. Don't use it as a hammer - most of the time, each plugin's data is independent.
+If your plugin's `[[pluginId]]` queries truly embed data owned by another plugin (e.g. dependency map embedding system health), contribute to `ForeignSignalsSlot`. Don't use it as a hammer - most of the time, each plugin's data is independent.
 
 ### 5. Emit Signals Asynchronously
 
@@ -407,7 +496,11 @@ Use `void` to emit signals without blocking:
 
 ```typescript
 if (signalService) {
-  void signalService.sendToUser(NOTIFICATION_RECEIVED, userId, payload);
+  void signalService.sendToUser({
+    signal: NOTIFICATION_RECEIVED,
+    userId,
+    payload,
+  });
 }
 ```
 
@@ -453,15 +546,15 @@ Before this architecture, components manually subscribed to signals just to inva
 
 ```tsx
 // ❌ Before — pure cache invalidation, redundant
-const { data, refetch } = client.getThing.useQuery({ systemId });
+const thing = client.getThing.useGatedQuery({ systemId });
 useSignal(THING_CHANGED, ({ systemIds }) => {
-  if (systemIds.includes(systemId)) void refetch();
+  if (systemIds.includes(systemId)) void thing.refetch();
 });
 ```
 
 ```tsx
 // ✅ After — auto-invalidator handles it
-const { data } = client.getThing.useQuery({ systemId });
+const thing = client.getThing.useGatedQuery({ systemId });
 ```
 
 If you find a `useSignal` handler whose body is only a `refetch()` or `queryClient.invalidateQueries(...)`, delete it. If the signal is owned by a different plugin than the query you want to refresh, add it to `foreignSignals` on your plugin instead.
@@ -497,16 +590,16 @@ interface SignalMessage<T> {
 
 // SignalService interface
 interface SignalService {
-  broadcast<T>(signal: Signal<T>, payload: T): Promise<void>;
-  sendToUser<T>(signal: Signal<T>, userId: string, payload: T): Promise<void>;
-  sendToUsers<T>(signal: Signal<T>, userIds: string[], payload: T): Promise<void>;
-  sendToAuthorizedUsers<T>(
-    signal: Signal<T>,
-    userIds: string[],
-    payload: T,
-    pluginMetadata: PluginMetadata,
-    accessRule: AccessRule,
-  ): Promise<void>;
+  broadcast<T>(args: { signal: Signal<T>; payload: T }): Promise<void>;
+  sendToUser<T>(args: { signal: Signal<T>; userId: string; payload: T }): Promise<void>;
+  sendToUsers<T>(args: { signal: Signal<T>; userIds: string[]; payload: T }): Promise<void>;
+  sendToAuthorizedUsers<T>(args: {
+    signal: Signal<T>;
+    userIds: string[];
+    payload: T;
+    pluginMetadata: PluginMetadata;
+    accessRule: AccessRule;
+  }): Promise<void>;
 }
 ```
 
@@ -541,20 +634,16 @@ function useSignalConnection(): { isConnected: boolean };
 ### frontend-api
 
 ```typescript
-// Plugin definition gains a foreignSignals field
-interface FrontendPlugin {
-  metadata: PluginMetadata;
-  apis?: ApiFactory<unknown>[];
-  extensions?: Extension[];
-  routes?: PluginRoute[];
-
+// Cross-plugin reactivity is a slot, not a field of FrontendPlugin.
+interface ForeignSignalsMetadata extends SlotOrdering {
   /**
-   * Foreign signals that should ALSO invalidate this plugin's [[pluginId]]
-   * cache when received. Same-plugin signals are auto-invalidated and must
-   * NOT be listed here.
+   * Foreign signals that should ALSO invalidate the contributing plugin's
+   * [[pluginId]] cache when received. Same-plugin signals are auto-invalidated
+   * and must NOT be listed here.
    */
-  foreignSignals?: Signal<unknown>[];
+  signals: readonly Signal<unknown>[];
 }
+const ForeignSignalsSlot: SlotDefinition<undefined, ForeignSignalsMetadata>; // "core.signals.foreign"
 ```
 
 ---

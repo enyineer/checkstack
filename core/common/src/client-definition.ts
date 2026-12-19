@@ -1,6 +1,6 @@
 import type { ContractRouterClient, AnyContractRouter } from "@orpc/contract";
 import type { PluginMetadata } from "./plugin-metadata";
-import type { ProcedureMetadata } from "./types";
+import { declareClientApiVersion, resolveApiVersion } from "./api-version";
 
 /**
  * A client definition that bundles an RPC contract with its plugin metadata.
@@ -22,6 +22,11 @@ export interface ClientDefinition<
   readonly pluginId: string;
   readonly contract: TContract;
   /**
+   * Contract version this definition was built against (default 1). Clients
+   * address `/api/<pluginId>/v<version>/...`.
+   */
+  readonly version?: number;
+  /**
    * Phantom type for contract type inference.
    * This property doesn't exist at runtime - it's only used by TypeScript
    * to carry the contract type information for type inference.
@@ -40,27 +45,6 @@ export interface ClientDefinition<
  */
 export type InferClient<T extends ClientDefinition> =
   T extends ClientDefinition<infer C> ? ContractRouterClient<C> : never;
-
-/**
- * Type helper to extract operationType from a procedure's metadata.
- */
-export type ExtractOperationType<TProcedure> = TProcedure extends {
-  "~orpc": { meta: { operationType: infer T } };
-}
-  ? T
-  : "query"; // Default to query if not specified
-
-/**
- * Extracts the contract's metadata for a specific procedure path.
- */
-export type InferProcedureMetadata<
-  TContract extends AnyContractRouter,
-  TPath extends keyof TContract
-> = TContract[TPath] extends { "~orpc": { meta: infer M } }
-  ? M extends ProcedureMetadata
-    ? M
-    : never
-  : never;
 
 /**
  * Create a typed client definition for a plugin's RPC contract.
@@ -89,10 +73,14 @@ export type InferProcedureMetadata<
  */
 export function createClientDefinition<TContract extends AnyContractRouter>(
   contract: TContract,
-  metadata: PluginMetadata
+  metadata: PluginMetadata,
+  options: { version?: number } = {},
 ): ClientDefinition<TContract> {
+  const version = options.version ?? resolveApiVersion({ metadata });
+  declareClientApiVersion({ pluginId: metadata.pluginId, version });
   return {
     pluginId: metadata.pluginId,
     contract,
+    version,
   } as ClientDefinition<TContract>;
 }

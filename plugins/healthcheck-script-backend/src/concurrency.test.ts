@@ -32,9 +32,8 @@ async function isolatedScope(): Promise<{
   cleanup: () => Promise<void>;
 }> {
   const base = await mkdtemp(join(tmpdir(), "cs-concurrency-test-"));
-  const collector = new InlineScriptCollector(
-    undefined,
-    () => Promise.resolve({ mode: "ready" as const, root: base }),
+  const collector = new InlineScriptCollector(undefined, () =>
+    Promise.resolve({ mode: "ready" as const, root: base }),
   );
   return {
     collector,
@@ -150,7 +149,9 @@ describe("shell-script concurrency", () => {
     // exercises the spawn-per-call guarantee. Each script echoes the
     // value of its own MY_RUN env var; we check no crossed values.
     const strategy = new ScriptHealthCheckStrategy();
-    const connected = await strategy.createClient({ timeout: 5000 });
+    const connected = await strategy.createClient({
+      config: { timeout: 5000 },
+    });
 
     const runs = Array.from({ length: PARALLELISM }, (_, i) => i);
 

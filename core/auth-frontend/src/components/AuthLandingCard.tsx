@@ -7,26 +7,15 @@ export interface AuthLandingCardProps {
 }
 
 /**
- * The premium shell of the auth-landing surface (Login): a layered-shadow,
- * gradient card with a thin primary top accent so the first screen an operator
- * sees carries a quiet brand cue rather than a stock framework form. (Profile
- * uses plain cards so its sections match each other.) The top accent
- * is purely decorative (aria-hidden); all content lives in {children}.
+ * The shell of the auth-landing surface (Login): a flat Porcelain card (1px
+ * border on the opaque surface, no shadow, no gradient) at a fixed reading
+ * width. All content lives in {children}.
  */
 export const AuthLandingCard: React.FC<AuthLandingCardProps> = ({
   children,
   className,
 }) => (
-  <Card
-    className={cn(
-      "relative w-full max-w-md overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]",
-      className,
-    )}
-  >
-    <span
-      className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary/0 via-primary/60 to-primary/0"
-      aria-hidden
-    />
+  <Card className={cn("relative w-full max-w-md overflow-hidden", className)}>
     {children}
   </Card>
 );

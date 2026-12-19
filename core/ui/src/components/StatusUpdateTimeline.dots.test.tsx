@@ -1,4 +1,4 @@
-import "@checkstack/test-utils-frontend/setup";
+import "@checkstack/test-dom-setup";
 import { describe, expect, it, mock } from "bun:test";
 import { render } from "@testing-library/react";
 import { StatusUpdateTimeline, TimelineDot } from "./StatusUpdateTimeline";
@@ -10,7 +10,7 @@ import { StatusUpdateTimeline, TimelineDot } from "./StatusUpdateTimeline";
  * `StatusUpdateTimeline` FORWARDING a caller's `renderDot` instead of always
  * drawing the default. That forwarding is a one-line pass-through, which is
  * exactly the kind of wiring that unit-tested colour helpers cannot observe:
- * `pillToneStyles` and the per-domain tone functions can all be correct while
+ * `statusKindStyles` and the per-domain tone functions can all be correct while
  * every dot silently renders the default.
  *
  * The domain colour CHOICE (severity for incidents, lifecycle for maintenance)

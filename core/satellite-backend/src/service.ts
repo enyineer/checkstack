@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { satellites } from "./schema";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
@@ -29,10 +29,27 @@ const DECOY_TOKEN_HASH =
   "$2b$10$C5yFDCdJ9bpPgF8MIqBKMO1IrYwobQF5oAiHKmrr8lmCV6bfNbgUW";
 
 /**
+ * Keeps the notification platform's satellite resources in step with the
+ * table, so follows show the current name and a deleted satellite's follows
+ * are removed. Wired once the notification client is available; failures are
+ * reported, never thrown (a satellite write must not fail on it).
+ */
+export interface SatelliteFollowResourceSync {
+  upsert: (props: { id: string; name: string }) => Promise<void>;
+  remove: (props: { id: string }) => Promise<void>;
+}
+
+/**
  * Service for managing satellite records.
  */
 export class SatelliteService {
+  private followSync: SatelliteFollowResourceSync | undefined;
+
   constructor(private db: Db) {}
+
+  setFollowResourceSync(sync: SatelliteFollowResourceSync): void {
+    this.followSync = sync;
+  }
 
   /**
    * Create a new satellite.
@@ -83,6 +100,7 @@ export class SatelliteService {
       status: "offline",
     };
 
+    await this.followSync?.upsert({ id: satellite.id, name: satellite.name });
     return { satellite, plaintextToken };
   }
 
@@ -91,6 +109,7 @@ export class SatelliteService {
    */
   async deleteSatellite(id: string): Promise<void> {
     await this.db.delete(satellites).where(eq(satellites.id, id));
+    await this.followSync?.remove({ id });
   }
 
   /**
@@ -123,6 +142,9 @@ export class SatelliteService {
       .set(updates)
       .where(eq(satellites.id, props.id))
       .returning();
+    if (row && props.name !== undefined) {
+      await this.followSync?.upsert({ id: row.id, name: row.name });
+    }
     return row ? this.toSatelliteWithStatus(row) : undefined;
   }
 
@@ -223,19 +245,26 @@ export class SatelliteService {
   }
 
   /**
-   * Update heartbeat timestamp and version for a satellite.
+   * Update heartbeat timestamp and version for a satellite. Returns the
+   * satellite's recorded `lastConnectionEvent` (undefined when it no longer
+   * exists): a heartbeat on a live socket while the record says anything but
+   * `connected` means the record is stale (the heartbeat monitor flipped it
+   * during a pause, or a late close of an old socket landed), and the caller
+   * re-applies the `connected` edge.
    */
   async updateHeartbeat(
     id: string,
     props: { version?: string },
-  ): Promise<void> {
-    await this.db
+  ): Promise<{ lastConnectionEvent: SatelliteConnectionEvent | null } | undefined> {
+    const [row] = await this.db
       .update(satellites)
       .set({
         lastHeartbeatAt: new Date(),
         version: props.version ?? undefined,
       })
-      .where(eq(satellites.id, id));
+      .where(eq(satellites.id, id))
+      .returning({ lastConnectionEvent: satellites.lastConnectionEvent });
+    return row;
   }
 
   /**
@@ -332,6 +361,7 @@ export class SatelliteService {
       lastHeartbeatAt: Date | null;
       offlineThresholdMs: number | null;
       lastConnectionEvent: SatelliteConnectionEvent | null;
+      lastConnectionEventAt: Date | null;
     }>
   > {
     return this.db
@@ -342,6 +372,7 @@ export class SatelliteService {
         lastHeartbeatAt: satellites.lastHeartbeatAt,
         offlineThresholdMs: satellites.offlineThresholdMs,
         lastConnectionEvent: satellites.lastConnectionEvent,
+        lastConnectionEventAt: satellites.lastConnectionEventAt,
       })
       .from(satellites);
   }
@@ -369,40 +400,55 @@ export class SatelliteService {
     lastEvent: SatelliteConnectionEvent;
     /** New heartbeat timestamp, or `null` to clear it. Omit to leave unchanged. */
     lastHeartbeatAt?: Date | null;
+    /**
+     * The socket writing the edge. `connected` records it as the satellite's
+     * current connection; `disconnected` is applied ONLY when it is still the
+     * current one (a late close of an old socket is a no-op that returns the
+     * unchanged state). Omit for `heartbeat_lost` (any pod writes it).
+     */
+    connectionId?: string;
   }): Promise<SatelliteConnectionState> {
-    const { satelliteId, lastEvent, lastHeartbeatAt } = props;
+    const { satelliteId, lastEvent, lastHeartbeatAt, connectionId } = props;
 
     const updates: Partial<typeof satellites.$inferInsert> = {
       lastConnectionEvent: lastEvent,
+      lastConnectionEventAt: new Date(),
     };
     if (lastHeartbeatAt !== undefined) {
       updates.lastHeartbeatAt = lastHeartbeatAt;
     }
+    if (lastEvent === "connected" && connectionId !== undefined) {
+      updates.connectionId = connectionId;
+    }
+    const staleGuard =
+      lastEvent === "disconnected" && connectionId !== undefined
+        ? eq(satellites.connectionId, connectionId)
+        : undefined;
 
     const [row] = await this.db
       .update(satellites)
       .set(updates)
-      .where(eq(satellites.id, satelliteId))
+      .where(and(eq(satellites.id, satelliteId), staleGuard))
       .returning();
 
     if (!row) {
+      const current = staleGuard ? await this.getConnectionRow(satelliteId) : undefined;
+      if (current) return connectionStateOf({ row: current });
       throw new Error(
         `Cannot apply connection state: satellite ${satelliteId} not found`,
       );
     }
 
-    return {
-      status: computeStatus({
-        lastHeartbeatAt: row.lastHeartbeatAt,
-        offlineThresholdMs: row.offlineThresholdMs,
-      }),
-      name: row.name,
-      region: row.region,
-      lastSeenAt: row.lastHeartbeatAt
-        ? row.lastHeartbeatAt.toISOString()
-        : null,
-      lastEvent,
-    };
+    return connectionStateOf({ row });
+  }
+
+  /** The satellite row, for a no-op edge that returns the unchanged state. */
+  private async getConnectionRow(satelliteId: string) {
+    const [row] = await this.db
+      .select()
+      .from(satellites)
+      .where(eq(satellites.id, satelliteId));
+    return row;
   }
 
   /**
@@ -427,4 +473,25 @@ export class SatelliteService {
       }),
     };
   }
+}
+
+/**
+ * The reactive connection view of a satellite row (status COMPUTED from
+ * `lastHeartbeatAt`). A row that never had an edge reads as `disconnected`.
+ */
+function connectionStateOf({
+  row,
+}: {
+  row: typeof satellites.$inferSelect;
+}): SatelliteConnectionState {
+  return {
+    status: computeStatus({
+      lastHeartbeatAt: row.lastHeartbeatAt,
+      offlineThresholdMs: row.offlineThresholdMs,
+    }),
+    name: row.name,
+    region: row.region,
+    lastSeenAt: row.lastHeartbeatAt ? row.lastHeartbeatAt.toISOString() : null,
+    lastEvent: row.lastConnectionEvent ?? "disconnected",
+  };
 }

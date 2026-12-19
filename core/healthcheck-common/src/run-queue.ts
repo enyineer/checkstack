@@ -9,16 +9,25 @@
  * can never drift.
  */
 
+import { z } from "zod";
+
 /** The shared health-check run queue (healthcheck-backend consumes it). */
 export const HEALTH_CHECK_QUEUE = "health-checks";
 
-/** One-off / scheduled run payload consumed by healthcheck-backend's executor. */
-export interface HealthCheckJobPayload {
-  configId: string;
-  systemId: string;
+/**
+ * One-off / scheduled run payload consumed by healthcheck-backend's executor.
+ * The executor parses every job with it. Recurring schedules persist it in the
+ * queue backend across releases: a schedule written before per-environment
+ * jobs carries no `environmentId` and reads as the env-less slice (`null`),
+ * which the executor validates against the system's current environments.
+ */
+export const HealthCheckJobPayloadSchema = z.object({
+  configId: z.string(),
+  systemId: z.string(),
   /** null runs the env-less slice. */
-  environmentId: string | null;
-}
+  environmentId: z.string().nullable().default(null),
+});
+export type HealthCheckJobPayload = z.infer<typeof HealthCheckJobPayloadSchema>;
 
 /** Debounce bucket width for ingest fast-paths (ms): <=1 evaluation per 15s. */
 export const FAST_PATH_DEBOUNCE_MS = 15_000;

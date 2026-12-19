@@ -7,6 +7,7 @@ import {
 
 const meta: Meta = {
   title: "Components/Forms/PluginConfigForm",
+  tags: ["autodocs"],
 };
 
 export default meta;
@@ -15,7 +16,7 @@ type Story = StoryObj;
 const plugins: PluginOption[] = [
   {
     id: "http-probe",
-    displayName: "HTTP Probe",
+    label: "HTTP Probe",
     description: "Probes a public HTTP endpoint and asserts a 2xx response.",
     configSchema: {
       type: "object",
@@ -28,7 +29,7 @@ const plugins: PluginOption[] = [
   },
   {
     id: "tcp-probe",
-    displayName: "TCP Probe",
+    label: "TCP Probe",
     description: "Opens a TCP connection to verify the port is reachable.",
     configSchema: {
       type: "object",

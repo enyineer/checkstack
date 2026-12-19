@@ -1,4 +1,4 @@
-import { accessPair } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -8,22 +8,16 @@ export const cacheAccess = {
   /**
    * Cache settings access.
    */
-  settings: accessPair(
-    "cache",
-    {
-      read: { description: "Read Cache Settings" },
-      manage: { description: "Update Cache Settings" },
-    },
-    {
-      pluginId: pluginMetadata.pluginId,
-    },
-  ),
+  settings: {
+    read: defineAccessRule(pluginMetadata, {
+      resource: "cache",
+      level: "read",
+      description: "Read cache settings",
+    }),
+    manage: defineAccessRule(pluginMetadata, {
+      resource: "cache",
+      level: "manage",
+      description: "Update cache settings",
+    }),
+  },
 };
-
-/**
- * All access rules for registration with the plugin system.
- */
-export const cacheAccessRules = [
-  cacheAccess.settings.read,
-  cacheAccess.settings.manage,
-];

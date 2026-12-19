@@ -49,9 +49,7 @@ const ListNotificationsOutput = PaginatedResult(NotificationSchema);
    layer in the handler.
 4. **No `1-vs-0` indexing confusion.** Offsets are always zero-based.
 
-The page-based shape that previously lived in `integration-common`
-(`{ page, pageSize }`) has been removed; there is no `page` /
-`pageSize` alias on the canonical schema.
+There is no `page` / `pageSize` alias on the canonical schema.
 
 ## Extending with domain extras
 
@@ -87,46 +85,16 @@ next to the procedure that owns them.
   canonical four-field result without also returning `limit` and
   `offset`. The echoed pagination state is part of the contract.
 
-## Status: rollout
+## Adoption
 
 The canonical schema is exported from `@checkstack/common` and is the
 single source of truth for paginated list inputs and outputs across
-every `*-common` package. The deprecated `PaginationInputSchema`,
-`paginatedOutput`, and `PaginatedResponse` symbols have been removed -
-new code must consume the canonical exports above.
+every `*-common` package. For example, `notification.getNotifications`
+takes `PaginationInput.extend({ unreadOnly })` (exported as
+`ListNotificationsInputSchema`) and returns
+`PaginatedResult(NotificationSchema)`.
 
-## Migrated procedures
-
-The following procedures were converted to the canonical
-`{ limit, offset }` input and `{ items, total, limit, offset }` output
-in the v1 pagination sweep:
-
-### `@checkstack/notification-common`
-
-- `getNotifications` - input was the legacy `PaginationInputSchema`
-  (`{ limit, offset, unreadOnly }`) with output
-  `{ notifications, total }`. Now consumes
-  `PaginationInput.extend({ unreadOnly })` (exported as
-  `ListNotificationsInputSchema`) and returns
-  `PaginatedResult(NotificationSchema)`. The output key renamed from
-  `notifications` to `items`.
-
-### `@checkstack/integration-common`
-
-- `listSubscriptions` - input was inline page-based
-  `{ page, pageSize, providerId?, eventType?, enabled? }` with output
-  `{ subscriptions, total }`. Now consumes
-  `PaginationInput.extend({ providerId?, eventType?, enabled? })` and
-  returns `PaginatedResult(WebhookSubscriptionSchema)`. The output key
-  renamed from `subscriptions` to `items`.
-- `getDeliveryLogs` - input was `DeliveryLogQueryInputSchema`
-  (`{ subscriptionId?, eventType?, status?, page, pageSize }`) with
-  output `{ logs, total }`. The schema now extends `PaginationInput`
-  with the same domain filters and returns
-  `PaginatedResult(DeliveryLogSchema)`. The output key renamed from
-  `logs` to `items`.
-
-### Out of scope for v1
+### Lists not on the canonical contract
 
 - `slo-common` `getDowntimeEvents` / `getRecentMilestones` and
   `anomaly-common` `getAnomalies` - bare-`limit` top-N feeds, not
@@ -140,6 +108,81 @@ in the v1 pagination sweep:
 - `healthcheck-common` `getHistory` / `getDetailedHistory` - already
   use `{ limit, offset }` with `total` in the response. Output key is
   `runs` (semantically meaningful) and the input default is
-  `limit=10` rather than the canonical `20`. Migration is deferred to
-  avoid churning every history call site for a contract that is
-  already substantively correct.
+  `limit=10` rather than the canonical `20`. The contract is
+  already substantively correct, so it keeps this shape.
+
+### Bounded lists in the monitoring plugins (1.0)
+
+Every list read in the monitoring area has a default AND a maximum, so no
+procedure returns an unbounded result:
+
+| Procedure | Bound |
+|---|---|
+| `healthcheck.getHistory`, `getDetailedHistory` | `limit` 1-100 (default 10), `offset` >= 0 |
+| `healthcheck.getRunsForAnalysis` | `limitPerAssignment` 1-1000 (default 200) |
+| `incident.listIncidents`, `maintenance.listMaintenances` | canonical `{ limit, offset }` (limit 1-100, default 20), newest first, `{ items, total, limit, offset }` with `total` counting the rows the caller may read |
+| `anomaly.getAnomalies` | `limit` 1-500 (default 50) |
+| `slo.getDowntimeEvents` | `limit` 1-500 (default 50) |
+| `slo.getRecentMilestones` | `limit` 1-100 (default 20) |
+| bulk reads keyed by `systemIds` | at most 1000 ids (`MAX_BULK_SYSTEM_IDS`; the heartbeat read keeps 200) |
+
+## Reading every page
+
+A paginated list caps `limit` at 100, so a consumer that genuinely needs the
+whole set (a status-page widget, a dashboard snapshot, a searchable table, a
+per-system tab badge) pages through it. Do not raise the cap or loop by hand;
+use the shared helpers. Both page in chunks of 100, stop when `total` rows are
+collected or a page comes back empty, and cap at 10000 rows. When the cap is
+hit, `truncated` is `true` and `total` still reports the real size, so the
+caller can say the list is partial instead of presenting it as whole.
+
+### Backend: `collectAllPages`
+
+`collectAllPages` is exported from `@checkstack/common`:
+
+```ts
+import { collectAllPages } from "@checkstack/common";
+
+const { items, total, truncated } = await collectAllPages({
+  fetchPage: ({ limit, offset }) =>
+    incidentClient.listIncidents({ includeResolved: true, limit, offset }),
+  // maxItems: 10_000 (default)
+});
+```
+
+### Frontend: `useAllPagesQuery`
+
+`useAllPagesQuery` is exported from `@checkstack/frontend-api` and wraps
+`collectAllPages` in one gate-fused read. Pass the list procedure of the plugin
+client as `query` and the filters (everything except `limit` and `offset`): the
+filters become part of the cache key and the gate input, so the read never
+fires for a caller who may not list. The key starts with `[[pluginId, name]]`,
+so the plugin's own mutations invalidate it like any other query. The result is
+a `GatedRead<{ items, total, truncated }>` (see
+[Query error vs empty](/checkstack/developer-guide/frontend/list-states/#query-error-vs-empty)).
+
+```tsx
+import { useAllPagesQuery, usePluginClient } from "@checkstack/frontend-api";
+import { IncidentApi } from "@checkstack/incident-common";
+import { QueryBoundary } from "@checkstack/ui";
+
+const client = usePluginClient(IncidentApi);
+const incidents = useAllPagesQuery({
+  pluginId: IncidentApi.pluginId,
+  name: "listIncidents",
+  query: client.listIncidents,
+  filters: { includeResolved: true },
+});
+
+<QueryBoundary
+  query={incidents}
+  resource="incidents"
+  empty={{ description: "Nothing has been reported yet." }}
+  isEmpty={(data) => data.items.length === 0}
+>
+  {(data) => <IncidentTable incidents={data.items} truncated={data.truncated} />}
+</QueryBoundary>;
+```
+
+Prefer a single page with Previous / Next controls when the user only looks at
+part of the list; read every page only when the surface works over the whole set.

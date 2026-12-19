@@ -1,24 +1,27 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 import { linkUrlSchema } from "@checkstack/catalog-common";
 
 /**
  * Incident status enum values.
  * Represents the lifecycle stages of an incident.
  */
-export const IncidentStatusEnum = z.enum([
+export const INCIDENT_STATUSES = [
   "investigating",
   "identified",
   "fixing",
   "monitoring",
   "resolved",
-]);
+] as const;
+export const IncidentStatusEnum = z.enum(INCIDENT_STATUSES);
 export type IncidentStatus = z.infer<typeof IncidentStatusEnum>;
 
 /**
  * Incident severity enum values.
  * Represents the impact level of an incident.
  */
-export const IncidentSeverityEnum = z.enum(["minor", "major", "critical"]);
+export const INCIDENT_SEVERITIES = ["minor", "major", "critical"] as const;
+export const IncidentSeverityEnum = z.enum(INCIDENT_SEVERITIES);
 export type IncidentSeverity = z.infer<typeof IncidentSeverityEnum>;
 
 /**
@@ -61,6 +64,13 @@ export type IncidentVisibility = z.infer<typeof IncidentVisibilityEnum>;
  */
 export const IncidentSchema = z.object({
   id: z.string(),
+  /**
+   * Per-instance sequence number, assigned at creation (existing incidents
+   * were numbered in creation order). Shown as {@link reference}.
+   */
+  number: z.number().int().positive(),
+  /** Human reference, `INC-<number>`; accepted by `incident.get` and search. */
+  reference: z.string(),
   title: z.string(),
   description: z.string().optional(),
   status: IncidentStatusEnum,
@@ -114,8 +124,8 @@ export type IncidentUpdateEditSnapshot = z.infer<
  * Incident update schema - status updates posted to an incident
  */
 export const IncidentUpdateSchema = z.object({
-  id: z.string(),
-  incidentId: z.string(),
+  id: ResourceIdSchema,
+  incidentId: ResourceIdSchema,
   message: z.string(),
   statusChange: IncidentStatusEnum.optional(),
   /** Audience for this update; see {@link IncidentVisibilityEnum}. */
@@ -149,7 +159,7 @@ export const IncidentLinkSchema = z.object({
 export type IncidentLink = z.infer<typeof IncidentLinkSchema>;
 
 export const AddIncidentLinkInputSchema = z.object({
-  incidentId: z.string(),
+  incidentId: ResourceIdSchema,
   label: z.string().max(120).optional(),
   url: linkUrlSchema,
   // Optional at the boundary; the service defaults an omitted value to "public".
@@ -163,8 +173,8 @@ export type AddIncidentLinkInput = z.infer<typeof AddIncidentLinkInputSchema>;
  * field leaves it unchanged.
  */
 export const UpdateIncidentLinkInputSchema = z.object({
-  id: z.string(),
-  incidentId: z.string(),
+  id: ResourceIdSchema,
+  incidentId: ResourceIdSchema,
   label: z.string().max(120).optional(),
   url: linkUrlSchema.optional(),
   visibility: IncidentVisibilityEnum.optional(),
@@ -184,8 +194,8 @@ export type IncidentDetail = z.infer<typeof IncidentDetailSchema>;
 
 // Input schemas for mutations
 export const CreateIncidentInputSchema = z.object({
-  title: z.string().min(1, "Title is required"),
-  description: z.string().optional(),
+  title: z.string().min(1, "Title is required").max(200),
+  description: z.string().max(10_000).optional(),
   severity: IncidentSeverityEnum,
   suppressNotifications: z.boolean().optional().default(false),
   /**
@@ -193,9 +203,13 @@ export const CreateIncidentInputSchema = z.object({
    * is active. Omit or pass `null` to leave derived system health untouched.
    */
   healthOverride: IncidentHealthOverrideEnum.nullable().optional(),
-  systemIds: z.array(z.string()).min(1, "At least one system is required"),
+  systemIds: z
+      .array(ResourceIdSchema)
+      .min(1, "At least one system is required")
+      .max(200),
   initialMessage: z
     .string()
+    .max(10_000)
     .optional()
     .describe("Optional initial status update message"),
   /**
@@ -206,14 +220,44 @@ export const CreateIncidentInputSchema = z.object({
    * incident row — the router handler ignores this field before delegating to
    * the service.
    */
-  teamId: z.string().optional(),
+  teamId: ResourceIdSchema.optional(),
+  /**
+   * Problems this incident is opened from. Each is linked to the new incident
+   * (both pages show the link to readers of the other side), and an INTERNAL
+   * update plus an internal link name the problems; nothing about them goes
+   * into the public title, description or first update. The caller must be
+   * able to read every problem, or nothing is created.
+   */
+  fromProblemIds: z
+    .array(ResourceIdSchema)
+    .max(20)
+    .optional()
+    .describe(
+      "Problem ids (from the problems read tools) the incident is opened from. They are linked to the incident and listed in an internal update; keep the title and messages system-level.",
+    ),
 });
 export type CreateIncidentInput = z.infer<typeof CreateIncidentInputSchema>;
 
+/** Link existing problems to an incident. */
+export const LinkIncidentProblemsInputSchema = z.object({
+  incidentId: ResourceIdSchema,
+  problemIds: z
+    .array(ResourceIdSchema)
+    .min(1, "Pick at least one problem")
+    .max(20)
+    .describe("Problem ids to link (from the problems read tools)."),
+});
+
+/** Remove the link between an incident and one problem. */
+export const UnlinkIncidentProblemInputSchema = z.object({
+  incidentId: ResourceIdSchema,
+  problemId: ResourceIdSchema,
+});
+
 export const UpdateIncidentInputSchema = z.object({
-  id: z.string(),
-  title: z.string().min(1).optional(),
-  description: z.string().nullable().optional(),
+  id: ResourceIdSchema,
+  title: z.string().min(1).max(200).optional(),
+  description: z.string().max(10_000).nullable().optional(),
   severity: IncidentSeverityEnum.optional(),
   suppressNotifications: z.boolean().optional(),
   /**
@@ -222,13 +266,13 @@ export const UpdateIncidentInputSchema = z.object({
    * clearing semantics as `description`).
    */
   healthOverride: IncidentHealthOverrideEnum.nullable().optional(),
-  systemIds: z.array(z.string()).min(1).optional(),
+  systemIds: z.array(ResourceIdSchema).min(1).max(200).optional(),
 });
 export type UpdateIncidentInput = z.infer<typeof UpdateIncidentInputSchema>;
 
 export const AddIncidentUpdateInputSchema = z.object({
-  incidentId: z.string(),
-  message: z.string().min(1, "Message is required"),
+  incidentId: ResourceIdSchema,
+  message: z.string().min(1, "Message is required").max(10_000),
   statusChange: IncidentStatusEnum.optional(),
   // Optional at the boundary; the service defaults an omitted value to "public".
   visibility: IncidentVisibilityEnum.optional(),
@@ -246,9 +290,9 @@ export type AddIncidentUpdateInput = z.infer<
  * "edited" and offer a history disclosure.
  */
 export const EditIncidentUpdateInputSchema = z.object({
-  id: z.string(),
-  incidentId: z.string(),
-  message: z.string().min(1, "Message is required").optional(),
+  id: ResourceIdSchema,
+  incidentId: ResourceIdSchema,
+  message: z.string().min(1, "Message is required").max(10_000).optional(),
   statusChange: IncidentStatusEnum.optional(),
   visibility: IncidentVisibilityEnum.optional(),
   /**
@@ -264,12 +308,9 @@ export type EditIncidentUpdateInput = z.infer<
 
 /** Delete a published update. Scoped by `incidentId` in the handler. */
 export const DeleteIncidentUpdateInputSchema = z.object({
-  id: z.string(),
-  incidentId: z.string(),
+  id: ResourceIdSchema,
+  incidentId: ResourceIdSchema,
 });
-export type DeleteIncidentUpdateInput = z.infer<
-  typeof DeleteIncidentUpdateInputSchema
->;
 
 /**
  * Per-id outcome of a bulk incident action (mass delete / mass resolve).
@@ -277,7 +318,7 @@ export type DeleteIncidentUpdateInput = z.infer<
  * - `deleted` / `resolved`: the action succeeded for this incident.
  * - `notFound`: no incident with this id exists (or it vanished mid-batch).
  * - `forbidden`: the caller cannot MANAGE this incident (filtered out by the
- *   `bulkManage` instance-access mode before the handler ran).
+ *   `bulk` instance-access mode before the handler ran).
  * - `error`: the per-id operation threw; the batch continued past it.
  */
 export const BulkIncidentActionStatusEnum = z.enum([
@@ -287,9 +328,6 @@ export const BulkIncidentActionStatusEnum = z.enum([
   "forbidden",
   "error",
 ]);
-export type BulkIncidentActionStatus = z.infer<
-  typeof BulkIncidentActionStatusEnum
->;
 
 export const BulkIncidentActionResultSchema = z.object({
   id: z.string(),
@@ -301,15 +339,11 @@ export type BulkIncidentActionResult = z.infer<
 
 /** Input for a bulk incident action: a non-empty set of incident ids. */
 export const BulkIncidentIdsInputSchema = z.object({
-  ids: z.array(z.string()).min(1, "At least one incident is required"),
+  ids: z.array(ResourceIdSchema).min(1, "At least one incident is required").max(200),
 });
-export type BulkIncidentIdsInput = z.infer<typeof BulkIncidentIdsInputSchema>;
 
 /** Input for bulk resolve: incident ids plus an optional shared message. */
 export const BulkResolveIncidentsInputSchema = z.object({
-  ids: z.array(z.string()).min(1, "At least one incident is required"),
-  message: z.string().optional(),
+  ids: z.array(ResourceIdSchema).min(1, "At least one incident is required").max(200),
+  message: z.string().max(10_000).optional(),
 });
-export type BulkResolveIncidentsInput = z.infer<
-  typeof BulkResolveIncidentsInputSchema
->;

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
   compareSortValues,
-  filterRows,
   rowMatchesSearch,
   toSortValue,
 } from "./helpers";
@@ -86,24 +85,5 @@ describe("rowMatchesSearch", () => {
     expect(
       rowMatchesSearch({ row: rows[0]!, searchAccessors, query: "payments" }),
     ).toBe(false);
-  });
-});
-
-describe("filterRows", () => {
-  it("returns the same reference when there is nothing to filter", () => {
-    expect(filterRows({ rows, searchAccessors, query: "" })).toBe(rows);
-    expect(filterRows({ rows, searchAccessors: [], query: "x" })).toBe(rows);
-  });
-
-  it("filters to matching rows across columns", () => {
-    expect(
-      filterRows({ rows, searchAccessors, query: "platform" }).map(
-        (r) => r.name,
-      ),
-    ).toEqual(["Alpha service", "Gamma cron"]);
-  });
-
-  it("returns an empty array when nothing matches", () => {
-    expect(filterRows({ rows, searchAccessors, query: "zzz" })).toEqual([]);
   });
 });

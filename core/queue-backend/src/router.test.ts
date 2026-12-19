@@ -1,8 +1,9 @@
 import { describe, it, expect, mock } from "bun:test";
 import { createQueueRouter } from "./router";
-import { createMockRpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { call } from "@orpc/server";
 import { z } from "zod";
+import { Versioned } from "@checkstack/common";
 
 describe("Queue Router", () => {
   const mockUser = {
@@ -14,20 +15,28 @@ describe("Queue Router", () => {
   const mockPlugins = [
     {
       id: "memory",
-      displayName: "In-Memory Queue",
+      label: "In-Memory Queue",
       description: "Simple in-memory queue for testing",
-      configVersion: 1,
-      configSchema: z.object({}),
+      isDefault: true,
+      capabilities: {
+        distributed: false,
+        persistent: false,
+        recurring: true,
+        delay: true,
+        priority: true,
+      },
+      config: new Versioned({ version: 1, schema: z.object({}) }),
     },
   ];
 
-  const mockRegistry: any = {
+  const mockManager: any = {
     getPlugins: mock(() => mockPlugins),
     getPlugin: mock((id: string) => mockPlugins.find((p) => p.id === id)),
-  };
-
-  const mockManager: any = {
     getActivePlugin: mock(() => "memory"),
+    getActiveState: mock(() => ({ status: "active", pluginId: "memory" })),
+    testBackend: mock(() =>
+      Promise.resolve({ ok: true, message: "ready", durationMs: 3 })
+    ),
     setActiveBackend: mock(() =>
       Promise.resolve({ success: true, migratedRecurringJobs: 0, warnings: [] })
     ),
@@ -52,34 +61,102 @@ describe("Queue Router", () => {
     set: mock(() => Promise.resolve()),
   };
 
-  const router = createQueueRouter(mockConfigService);
+  const mockSettings: any = {
+    get: mock(() =>
+      Promise.resolve({ warningThreshold: 100, criticalThreshold: 500 })
+    ),
+    set: mock(() => Promise.resolve()),
+  };
+
+  const router = createQueueRouter({
+    configService: mockConfigService,
+    settings: mockSettings,
+  });
 
   it("getPlugins returns list of plugins", async () => {
     const context = createMockRpcContext({
       user: mockUser,
-      queuePluginRegistry: mockRegistry,
+      queueManager: mockManager,
     });
 
     const result = await call(router.getPlugins, undefined, { context });
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe("memory");
+    // The declared capabilities and default travel to the settings page.
+    expect(result[0].label).toBe("In-Memory Queue");
+    expect(result[0].isDefault).toBe(true);
+    expect(result[0].capabilities).toEqual({
+      distributed: false,
+      persistent: false,
+      recurring: true,
+      delay: true,
+      priority: true,
+    });
+  });
+
+  it("getConfiguration reports an unavailable backend instead of failing", async () => {
+    const context = createMockRpcContext({
+      user: mockUser,
+      queueManager: {
+        ...mockManager,
+        getActivePlugin: mock(() => "bullmq"),
+        getPlugin: mock(() => undefined),
+        getActiveState: mock(() => ({
+          status: "unavailable",
+          pluginId: "bullmq",
+          reason: "plugin 'queue-bullmq' was uninstalled",
+        })),
+      },
+    });
+
+    const result = await call(router.getConfiguration, undefined, { context });
+    expect(result).toMatchObject({
+      pluginId: "bullmq",
+      status: "unavailable",
+      unavailableReason: "plugin 'queue-bullmq' was uninstalled",
+    });
+  });
+
+  it("testConnection returns the manager's result without saving", async () => {
+    const context = createMockRpcContext({
+      user: mockUser,
+      queueManager: mockManager,
+    });
+    const result = await call(
+      router.testConnection,
+      { pluginId: "memory", config: {} },
+      { context },
+    );
+    expect(result).toEqual({ ok: true, message: "ready", durationMs: 3 });
+    expect(mockManager.testBackend).toHaveBeenCalledWith({
+      pluginId: "memory",
+      config: {},
+    });
+  });
+
+  it("testConnection answers NOT_FOUND for an unknown backend", async () => {
+    const context = createMockRpcContext({
+      user: mockUser,
+      queueManager: mockManager,
+    });
+    await expect(
+      call(router.testConnection, { pluginId: "nope", config: {} }, { context }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   it("getConfiguration returns redacted config", async () => {
     const context = createMockRpcContext({
       user: mockUser,
-      queuePluginRegistry: mockRegistry,
       queueManager: mockManager,
     });
 
     const result = await call(router.getConfiguration, undefined, { context });
     expect(result.pluginId).toBe("memory");
     expect(result.config).toEqual({ concurrency: 10 });
-    expect(mockConfigService.getRedacted).toHaveBeenCalledWith(
-      "memory",
-      mockPlugins[0].configSchema,
-      mockPlugins[0].configVersion
-    );
+    expect(mockConfigService.getRedacted).toHaveBeenCalledWith({
+      id: "memory",
+      config: mockPlugins[0].config,
+    });
   });
 
   it("updateConfiguration updates active plugin", async () => {
@@ -94,7 +171,10 @@ describe("Queue Router", () => {
       { context }
     );
     expect(result.pluginId).toBe("memory");
-    expect(mockManager.setActiveBackend).toHaveBeenCalled();
+    expect(mockManager.setActiveBackend).toHaveBeenCalledWith({
+      pluginId: "memory",
+      config: {},
+    });
   });
 
   describe("Queue Stats", () => {
@@ -162,8 +242,8 @@ describe("Queue Router", () => {
     });
 
     it("getLagStatus uses custom thresholds from config", async () => {
-      const customConfigService = {
-        ...mockConfigService,
+      const customSettings: any = {
+        ...mockSettings,
         get: mock(() =>
           Promise.resolve({
             warningThreshold: 20,
@@ -171,7 +251,10 @@ describe("Queue Router", () => {
           })
         ),
       };
-      const customRouter = createQueueRouter(customConfigService);
+      const customRouter = createQueueRouter({
+        configService: mockConfigService,
+        settings: customSettings,
+      });
       const pendingManager = {
         ...mockManager,
         getAggregatedStats: mock(() => Promise.resolve({ pending: 30 })),
@@ -204,7 +287,7 @@ describe("Queue Router", () => {
 
       expect(result.warningThreshold).toBe(200);
       expect(result.criticalThreshold).toBe(1000);
-      expect(mockConfigService.set).toHaveBeenCalled();
+      expect(mockSettings.set).toHaveBeenCalled();
     });
 
     it("updateLagThresholds rejects if warning >= critical", async () => {

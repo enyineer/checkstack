@@ -18,12 +18,13 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * Tests within this file still run serially on one worker; parallelism is
  * ACROSS spec files.
  *
- * Routes: /announcement/manage (manage page). Active announcements with a
+ * Routes: /settings/announcements (manage page), /settings/announcements/new
+ * and /settings/announcements/:id/edit (the full-page editor). Active announcements with a
  * dashboard/both display mode also surface on the dashboard ("/").
  */
 test.describe.configure({ mode: "serial" });
 
-const MANAGE_ROUTE = "/announcement/manage";
+const MANAGE_ROUTE = "/settings/announcements";
 
 // Unique-per-run namespace so parallel boot-once spec files sharing one DB
 // never collide on persisted+asserted values (titles / messages).
@@ -36,46 +37,42 @@ test.describe("announcements (boot-once)", () => {
   test("validates that title and message are required", async ({ page }) => {
     await page.goto(MANAGE_ROUTE, { waitUntil: "domcontentloaded" });
 
-    // Page chrome from PageLayout.
+    // Page chrome: the settings shell titles the page "Announcements" (the
+    // list card repeats it, so take the first heading).
     await expect(
-      page.getByRole("heading", { name: "Announcement Management" }),
+      page
+        .getByRole("heading", { name: "Announcements", level: 1 })
+        .first(),
     ).toBeVisible({ timeout: 30_000 });
 
-    // The DB is shared/non-empty, so the "Create your first announcement"
-    // empty-state button may not exist. Use the header "New Announcement"
-    // action, which is always present, to open the create dialog.
-    await page.getByRole("button", { name: "New Announcement" }).click();
-
-    const dialog = page.getByRole("dialog");
+    // The DB is shared/non-empty, so the empty-state button may not exist.
+    // The header "New announcement" action is always present; it opens the
+    // full-page editor.
+    await page.getByRole("button", { name: "New announcement" }).click();
+    await expect(page).toHaveURL(/\/settings\/announcements\/new$/);
     await expect(
-      dialog.getByRole("heading", { name: "Create Announcement" }),
+      page.getByRole("heading", { name: "New announcement", level: 1 }),
     ).toBeVisible();
 
-    const titleInput = dialog.getByLabel("Title");
-    const messageInput = dialog.getByLabel("Message (Markdown)");
-    const createButton = dialog.getByRole("button", { name: "Create" });
+    // Save is never disabled: pressing it with an empty draft lists what to
+    // fix in the save bar (each a jump link) and creates nothing.
+    await page.getByRole("button", { name: "Create announcement" }).click();
+    await expect(page.getByRole("button", { name: "Enter a title" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Write a message" })).toBeVisible();
+    await expect(page).toHaveURL(/\/settings\/announcements\/new$/);
 
-    // The MESSAGE is a MarkdownEditor, which wraps its textarea and so cannot
-    // carry the native `required` attribute. Submission is gated explicitly
-    // instead, so an empty message leaves Create disabled - that disabled state
-    // IS the validation, and without it a blank announcement would save.
-    await expect(createButton).toBeDisabled();
+    // With a message, only the title is left to fix.
+    await page.getByRole("textbox", { name: "Message" }).fill("Some message");
+    await expect(page.getByRole("button", { name: "Write a message" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Enter a title" })).toBeVisible();
 
-    // With a message present, Create becomes reachable...
-    await messageInput.fill("Some message");
-    await expect(createButton).toBeEnabled();
-
-    // ...and the TITLE's native `required` then blocks the submit, keeping the
-    // dialog open with the field invalid.
-    await createButton.click();
-    await expect(
-      dialog.getByRole("heading", { name: "Create Announcement" }),
-    ).toBeVisible();
-    await expect(titleInput).toHaveJSProperty("validity.valid", false);
-
-    // Close the dialog without creating anything.
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    await expect(dialog).toBeHidden();
+    // Cancel goes back to the list after confirming the discard.
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Discard changes" })
+      .click();
+    await expect(page).toHaveURL(/\/settings\/announcements$/);
   });
 
   test("creates an announcement and it appears in the table", async ({
@@ -83,20 +80,25 @@ test.describe("announcements (boot-once)", () => {
   }) => {
     await page.goto(MANAGE_ROUTE, { waitUntil: "domcontentloaded" });
 
-    await page.getByRole("button", { name: "New Announcement" }).click();
-
-    const dialog = page.getByRole("dialog");
+    await page.getByRole("button", { name: "New announcement" }).click();
     await expect(
-      dialog.getByRole("heading", { name: "Create Announcement" }),
+      page.getByRole("heading", { name: "New announcement", level: 1 }),
     ).toBeVisible();
 
-    await dialog.getByLabel("Title").fill(TITLE);
-    await dialog.getByLabel("Message (Markdown)").fill(MESSAGE);
+    await page.getByLabel("Title", { exact: true }).fill(TITLE);
+    await page.getByRole("textbox", { name: "Message" }).fill(MESSAGE);
 
-    await dialog.getByRole("button", { name: "Create" }).click();
+    // The live preview follows the draft.
+    await expect(
+      page.getByRole("region", { name: "Preview" }).getByText(TITLE).first(),
+    ).toBeVisible();
 
-    // Dialog closes on success.
-    await expect(dialog).toBeHidden();
+    await page.getByRole("button", { name: "Create announcement" }).click();
+
+    // Saving returns to the list.
+    await expect(page).toHaveURL(/\/settings\/announcements$/, {
+      timeout: 30_000,
+    });
 
     // Our namespaced row is rendered with default Info severity and an Active
     // status (default active=true, no schedule window).
@@ -107,18 +109,18 @@ test.describe("announcements (boot-once)", () => {
     await expect(row.getByText("Active")).toBeVisible();
   });
 
-  test("surfaces the active announcement on the dashboard", async ({
-    page,
-  }) => {
+  test("surfaces the active announcement on Home", async ({ page }) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
 
-    // The dashboard renders active dashboard/both-mode announcements as
-    // compact cards under an "Announcements" section.
-    const card = page.getByRole("button", { name: new RegExp(TITLE) });
-    await expect(card).toBeVisible({ timeout: 30_000 });
+    // A new announcement shows as the banner above the app (Home's cards
+    // skip what the banner already shows, so it is listed once).
+    await expect(page.getByText(TITLE, { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByText(TITLE, { exact: true })).toHaveCount(1);
 
-    // Expanding the card reveals the markdown message body.
-    await card.click();
+    // Expanding the banner reveals the markdown message body.
+    await page.getByRole("button", { name: `Details of ${TITLE}` }).click();
     await expect(page.getByText(MESSAGE)).toBeVisible();
   });
 
@@ -132,18 +134,22 @@ test.describe("announcements (boot-once)", () => {
     // to other row buttons (e.g. the reorder Move up/down controls).
     await row.getByRole("button", { name: "Edit announcement" }).click();
 
-    const dialog = page.getByRole("dialog");
+    await expect(page).toHaveURL(/\/settings\/announcements\/[^/]+\/edit$/);
     await expect(
-      dialog.getByRole("heading", { name: "Edit Announcement" }),
+      page.getByRole("heading", { name: "Edit announcement", level: 1 }),
     ).toBeVisible();
 
-    // Existing values are pre-filled.
-    await expect(dialog.getByLabel("Title")).toHaveValue(TITLE);
+    // Existing values are pre-filled; nothing to save yet.
+    const title = page.getByLabel("Title", { exact: true });
+    await expect(title).toHaveValue(TITLE);
+    await expect(page.getByRole("button", { name: "No changes" })).toBeDisabled();
 
-    await dialog.getByLabel("Title").fill(EDITED_TITLE);
-    await dialog.getByRole("button", { name: "Update" }).click();
+    await title.fill(EDITED_TITLE);
+    await page.getByRole("button", { name: "Save changes" }).click();
 
-    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/\/settings\/announcements$/, {
+      timeout: 30_000,
+    });
     await expect(page.getByRole("cell", { name: EDITED_TITLE })).toBeVisible();
     await expect(
       page.getByRole("cell", { name: TITLE, exact: true }),
@@ -164,7 +170,7 @@ test.describe("announcements (boot-once)", () => {
 
     const confirm = page.getByRole("dialog");
     await expect(
-      confirm.getByRole("heading", { name: "Delete Announcement" }),
+      confirm.getByRole("heading", { name: "Delete announcement" }),
     ).toBeVisible();
     await expect(
       confirm.getByText(
@@ -181,7 +187,7 @@ test.describe("announcements (boot-once)", () => {
     await row.getByRole("button", { name: "Delete announcement" }).click();
     await expect(
       page.getByRole("dialog").getByRole("heading", {
-        name: "Delete Announcement",
+        name: "Delete announcement",
       }),
     ).toBeVisible();
     await page

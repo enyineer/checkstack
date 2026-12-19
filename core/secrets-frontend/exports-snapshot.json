@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/secrets-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "useSecretNames": "function"
+    }
+  },
+  "patterns": []
+}

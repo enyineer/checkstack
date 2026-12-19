@@ -5,8 +5,10 @@ import {
   Checkbox,
   DataTable,
   type DataTableColumn,
+  CreateActionOwnerContext,
   EmptyState,
   ListEmptyState,
+  useCreateActionScope,
   RowAction,
   RowActions,
 } from "@checkstack/ui";
@@ -22,17 +24,23 @@ import {
   BulkScopeToTeamAction,
   type ResourceOwnership,
 } from "@checkstack/auth-frontend";
-import { useApi, accessApiRef } from "@checkstack/frontend-api";
+import { ExtensionSlot, useApi, accessApiRef } from "@checkstack/frontend-api";
 import {
   CatalogApi,
+  CatalogGroupRowSlot,
   catalogAccess,
+  catalogGroupTarget,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
+import {
+  FollowButton,
+  FollowStatesProvider,
+} from "@checkstack/notification-frontend";
+import { followRef } from "@checkstack/notification-common";
 import {
   Plus,
   LayoutGrid,
   Pencil,
-  Trash2,
   Trash,
   ChevronUp,
   ChevronDown,
@@ -193,6 +201,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
     return { members, available };
   };
 
+  const createScope = useCreateActionScope();
   const header = (
     <div className="mb-4 flex items-start justify-between gap-2">
       <div>
@@ -208,19 +217,29 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
           the owning team (or a global admin) can rename or delete a group.
         </p>
       </div>
-      {canCreateGroup && (
+      {canCreateGroup && createScope.visible && (
         <Button size="sm" onClick={onAddGroup}>
           <Plus className="mr-2 h-4 w-4" />
-          Add Group
+          Add group
         </Button>
       )}
     </div>
   );
 
+  // Handed to the row slot so a filler reads for the whole table in ONE query
+  // (referentially stable: it keys the slot's per-row memo).
+  const visibleGroupIds = useMemo(() => groups.map((g) => g.id), [groups]);
+
+  // Every row's Follow button reads its state from ONE request.
+  const followItems = useMemo(
+    () => groups.map((group) => followRef(catalogGroupTarget, group.id)),
+    [groups],
+  );
+
   const columns: DataTableColumn<Group>[] = [
     {
       id: "select",
-      headClassName: "w-10",
+      width: "2.5rem",
       header: (
         <Checkbox
           checked={allSelected}
@@ -240,7 +259,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
     {
       id: "order",
       header: "Order",
-      headClassName: "w-24",
+      width: "6rem",
       sortValue: (group) => orderIndexById.get(group.id) ?? group.sortOrder,
       cell: (group) => {
         const index = orderIndexById.get(group.id) ?? 0;
@@ -291,9 +310,24 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
       },
     },
     {
+      id: "oncall",
+      header: "On call",
+      cell: (group) => (
+        <ExtensionSlot
+          slot={CatalogGroupRowSlot}
+          context={{
+            groupId: group.id,
+            groupName: group.name,
+            visibleGroupIds,
+          }}
+        />
+      ),
+    },
+    {
       id: "actions",
       header: "Actions",
-      headClassName: "w-px text-right",
+      width: "1px",
+      headClassName: "text-right",
       cell: (group) => (
         <GroupActions
           group={group}
@@ -308,32 +342,33 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
 
   if (totalCount === 0) {
     return (
-      <div>
+      <CreateActionOwnerContext.Provider value={createScope.value}>
         {header}
         <EmptyState
+          ownsCreateAction
           icon={<LayoutGrid className="size-10" />}
           title="No groups yet"
           description="Groups roll up the health of related systems into one status - useful per team, product, or environment."
           steps={[
             "Click “Add Group” and give it a meaningful name.",
             "Add systems to the group from here or the Systems tab.",
-            "Subscribe to the group to alert your team on rolled-up incidents.",
+            "Follow the group to hear about incidents and health changes on any of its systems.",
           ]}
           actions={
             canCreateGroup ? (
               <Button onClick={onAddGroup}>
                 <Plus className="mr-2 h-4 w-4" />
-                Add your first group
+                Add group
               </Button>
             ) : undefined
           }
         />
-      </div>
+      </CreateActionOwnerContext.Provider>
     );
   }
 
   return (
-    <div>
+    <CreateActionOwnerContext.Provider value={createScope.value}>
       {header}
 
       {selectedVisible.length > 0 && (
@@ -360,7 +395,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
             resourceType={catalogResourceTypes.group}
             resources={selectedVisible.map((id) => ({
               id,
-              name: groups.find((g) => g.id === id)?.name ?? id,
+              name: groups.find((g) => g.id === id)?.name ?? "Unknown group",
             }))}
             onDone={clearSelection}
           />
@@ -379,6 +414,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
         </div>
       )}
 
+      <FollowStatesProvider items={followItems}>
       <DataTable
         data={groups}
         columns={columns}
@@ -391,7 +427,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
             resource="groups"
             description="No groups match the current search."
             actions={
-              <Button variant="outline" onClick={props.onClearFilters}>
+              <Button variant="secondary" onClick={props.onClearFilters}>
                 Clear filters
               </Button>
             }
@@ -459,7 +495,8 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
           );
         }}
       />
-    </div>
+      </FollowStatesProvider>
+    </CreateActionOwnerContext.Provider>
   );
 }
 
@@ -605,6 +642,14 @@ function GroupActions({
   const lockTitle = isLocked ? "Managed by GitOps" : undefined;
   return (
     <RowActions>
+      {/* Follow the group: covers every system in it (server-side). Hidden for
+          guests; state comes from the tab's FollowStatesProvider. */}
+      <FollowButton
+        target={catalogGroupTarget}
+        resourceKey={group.id}
+        label={group.name}
+        compact
+      />
       {/* Managing the group's owning team is a teams-admin action (self-gated),
           independent of managing the group itself - so it can appear even for a
           team admin who doesn't own this group. */}
@@ -625,7 +670,7 @@ function GroupActions({
       )}
       {canManage && (
         <RowAction
-          icon={Trash2}
+          icon={Trash}
           tone="destructive"
           label={`Delete ${group.name}`}
           disabled={isLocked}

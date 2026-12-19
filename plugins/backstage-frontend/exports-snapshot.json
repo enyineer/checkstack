@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/backstage-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "backstagePlugin": "const",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

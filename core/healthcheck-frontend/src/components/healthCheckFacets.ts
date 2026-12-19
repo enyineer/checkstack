@@ -1,5 +1,6 @@
+import { SYSTEM_FILTER_PARAM } from "@checkstack/common";
 import { z } from "zod";
-import type { HealthCheckStrategyDto } from "@checkstack/healthcheck-common";
+import { checkTypeLabel, type HealthCheckStrategyDto } from "@checkstack/healthcheck-common";
 import {
   parsedFacetValue,
   type DataTableFacetControl,
@@ -35,7 +36,7 @@ import {
 export const HEALTHCHECK_FACET_ID = {
   strategy: "strategy",
   status: "status",
-  system: "system",
+  system: SYSTEM_FILTER_PARAM,
 } as const;
 
 /** Every facet id, for `useDataTableFilters`. */
@@ -75,7 +76,7 @@ export function strategyFilterOptions({
 }): DataTableFacetOption[] {
   return strategies.map((strategy) => ({
     value: strategy.id,
-    label: strategy.displayName,
+    label: checkTypeLabel({ strategy, collectorIds: [] }) ?? strategy.id,
   }));
 }
 

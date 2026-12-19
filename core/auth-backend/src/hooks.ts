@@ -1,25 +1,27 @@
-import { createHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/backend-api";
+import { z } from "zod";
 
 /**
- * Auth hooks for cross-plugin communication
+ * Hooks INTERNAL to auth-backend. Not exported from the package entry: a
+ * cluster-internal signal is not a contract other plugins may subscribe to.
+ * The public auth hooks live in `@checkstack/auth-common` (`authGrantHooks`,
+ * `authAuditHooks`).
  */
-export const authHooks = {
-  /**
-   * Emitted when a user is deleted.
-   * Plugins can subscribe (work-queue mode) to clean up related data.
-   */
-  userDeleted: createHook<{
-    userId: string;
-  }>("auth.user.deleted"),
-
+export const authInternalHooks = {
   /**
    * Emitted (broadcast) after an admin changed shared auth settings
    * (strategies, registration toggle, MCP / DCR). Every auth-backend instance
    * re-reads the settings and rebuilds its in-process better-auth instance, so
-   * all pods converge. Internal to auth-backend.
+   * all pods converge.
    */
-  authConfigChanged: createHook<{
-    /** Process-local id of the emitting instance (it skips its own event). */
-    originInstanceId: string;
-  }>("auth.config.reload-requested"),
+  authConfigChanged: defineHook({
+    id: "auth.config.reload-requested",
+    version: 1,
+    description: "An auth config reload was requested.",
+    internal: true,
+    payload: z.object({
+      /** Process-local id of the emitting instance (it skips its own event). */
+      originInstanceId: z.string(),
+    }),
+  }),
 } as const;

@@ -4,8 +4,9 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * Authenticated E2E coverage for operator-built status pages (plan §3.1).
  *
  * Routes under test:
- *   - `/statuspage`        the admin list (create + manage)
- *   - `/statuspage/:id`    the builder (add a content widget, publish)
+ *   - `/status-pages`        the admin list (manage)
+ *   - `/status-pages/new`    the create editor (lands in the builder)
+ *   - `/status-pages/:id`    the builder (add a content widget, publish)
  *   - `/statuspage/view/:slug`        the PUBLIC, same-origin render path
  *
  * The journey proves the security invariant end to end (the unit layer covers it
@@ -33,27 +34,30 @@ const PAGE_SLUG = `acme-${NS}`;
 const HEADING_TEXT = `All systems status-${NS}`;
 const UNPUBLISHED_TITLE = `Ghost-${NS}`;
 const UNPUBLISHED_SLUG = `ghost-${NS}`;
+// The builder of a page: `/status-pages/<id>`, never the `/status-pages/new` editor.
+const BUILDER_URL = /\/status-pages\/(?!new$)[^/]+$/;
 
 test.describe("Status pages", () => {
   test("an unpublished page is NOT served on the public route", async ({
     page,
   }) => {
     // Create a page but never publish it.
-    await page.goto("/statuspage", { waitUntil: "domcontentloaded" });
+    await page.goto("/status-pages", { waitUntil: "domcontentloaded" });
     await expect(
       page.getByRole("heading", { name: "Status pages" }),
     ).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole("button", { name: "New status page" }).click();
 
-    const dialog = page.getByRole("dialog");
-    await dialog.getByPlaceholder("Acme Status").fill(UNPUBLISHED_TITLE);
+    // The create editor is its own page.
+    await expect(page).toHaveURL(/\/status-pages\/new$/, { timeout: 30_000 });
+    await page.getByLabel("Title", { exact: true }).fill(UNPUBLISHED_TITLE);
     // The slug auto-follows the title; override it to a known value.
-    await dialog.getByPlaceholder("acme", { exact: true }).fill(UNPUBLISHED_SLUG);
-    await dialog.getByRole("button", { name: "Create" }).click();
+    await page.getByLabel("URL slug", { exact: true }).fill(UNPUBLISHED_SLUG);
+    await page.getByRole("button", { name: "Create status page" }).click();
 
     // Lands on the builder for the new page.
-    await expect(page).toHaveURL(/\/statuspage\/[^/]+$/, { timeout: 30_000 });
+    await expect(page).toHaveURL(BUILDER_URL, { timeout: 30_000 });
 
     // The public route must NOT serve an unpublished page. This assertion is
     // specific to our namespaced slug, so it stays correct on a shared DB.
@@ -69,16 +73,16 @@ test.describe("Status pages", () => {
     page,
   }) => {
     // 1. Create the page.
-    await page.goto("/statuspage", { waitUntil: "domcontentloaded" });
+    await page.goto("/status-pages", { waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: "New status page" }).click();
 
-    const dialog = page.getByRole("dialog");
-    await dialog.getByPlaceholder("Acme Status").fill(PAGE_TITLE);
-    await dialog.getByPlaceholder("acme", { exact: true }).fill(PAGE_SLUG);
-    await dialog.getByRole("button", { name: "Create" }).click();
+    await expect(page).toHaveURL(/\/status-pages\/new$/, { timeout: 30_000 });
+    await page.getByLabel("Title", { exact: true }).fill(PAGE_TITLE);
+    await page.getByLabel("URL slug", { exact: true }).fill(PAGE_SLUG);
+    await page.getByRole("button", { name: "Create status page" }).click();
 
     // 2. In the builder, add a Heading content widget and fill its text.
-    await expect(page).toHaveURL(/\/statuspage\/[^/]+$/, { timeout: 30_000 });
+    await expect(page).toHaveURL(BUILDER_URL, { timeout: 30_000 });
 
     // The "Add a block…" select lists the registered widget types. The "Add"
     // button is `disabled={!addType}`, so it only becomes clickable once the

@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { ShieldCheck } from "lucide-react";
 import { Button } from "../src/components/Button";
 import { PageLayout } from "../src/components/PageLayout";
 
@@ -18,7 +17,6 @@ export const Allowed: Story = {
       <PageLayout
         title="Access rules"
         subtitle="Define who can do what."
-        icon={ShieldCheck}
         allowed
         actions={<Button>New rule</Button>}
       >
@@ -34,7 +32,6 @@ export const Denied: Story = {
       <PageLayout
         title="Access rules"
         subtitle="Define who can do what."
-        icon={ShieldCheck}
         allowed={false}
       >
         <p>(Hidden)</p>
@@ -49,7 +46,6 @@ export const Loading: Story = {
       <PageLayout
         title="Access rules"
         subtitle="Define who can do what."
-        icon={ShieldCheck}
         loading
       >
         <p>(Hidden while loading)</p>

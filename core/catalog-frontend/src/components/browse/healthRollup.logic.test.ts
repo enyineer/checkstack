@@ -3,10 +3,8 @@ import type { CatalogHealthStatuses } from "@checkstack/catalog-common";
 import {
   computeGroupRollup,
   matchesHealth,
-  resolveSectionTone,
   resolveSystemHealth,
 } from "./healthRollup.logic";
-import type { GroupHealthRollup } from "./healthRollup.logic";
 
 describe("resolveSystemHealth", () => {
   test("returns the reported status", () => {
@@ -63,7 +61,8 @@ describe("computeGroupRollup", () => {
       statuses: undefined,
     });
     expect(rollup.hasData).toBe(false);
-    expect(rollup.worst).toBe("unknown");
+    expect(rollup.allHealthy).toBe(false);
+    expect(rollup.unhealthy + rollup.degraded).toBe(0);
     expect(rollup.allHealthy).toBe(false);
   });
 
@@ -125,53 +124,6 @@ describe("matchesHealth", () => {
   });
 });
 
-describe("resolveSectionTone", () => {
-  const base: GroupHealthRollup = {
-    worst: "unknown",
-    degraded: 0,
-    unhealthy: 0,
-    allHealthy: false,
-    hasData: false,
-  };
-
-  test("no reported data → unknown", () => {
-    expect(resolveSectionTone(base)).toBe("unknown");
-  });
-
-  test("all members healthy → ok", () => {
-    expect(
-      resolveSectionTone({ ...base, hasData: true, allHealthy: true }),
-    ).toBe("ok");
-  });
-
-  test("any unhealthy member → down (worst wins over degraded)", () => {
-    expect(
-      resolveSectionTone({
-        ...base,
-        hasData: true,
-        unhealthy: 1,
-        degraded: 2,
-        worst: "unhealthy",
-      }),
-    ).toBe("down");
-  });
-
-  test("degraded but no unhealthy → warn", () => {
-    expect(
-      resolveSectionTone({
-        ...base,
-        hasData: true,
-        degraded: 1,
-        worst: "degraded",
-      }),
-    ).toBe("warn");
-  });
-
-  test("mixed healthy + unknown with no failures → unknown", () => {
-    expect(resolveSectionTone({ ...base, hasData: true })).toBe("unknown");
-  });
-});
-
 /**
  * Regression (@stuajnht): a system that has never been healthy left its group
  * reading healthy on the catalog and "operational" on the status page.
@@ -193,14 +145,15 @@ describe("a member with no signal never makes a group healthy", () => {
     expect(rollup.allHealthy).toBe(false);
   });
 
-  it("resolves the section tone to unknown, not ok", () => {
+  it("shows neither a failure nor all-healthy", () => {
     // The visible symptom: the group header must not read green while one of
     // its systems has never been measured.
     const rollup = computeGroupRollup({
       memberIds: ["sys-ok", "sys-never-ran"],
       statuses,
     });
-    expect(resolveSectionTone(rollup)).toBe("unknown");
+    expect(rollup.allHealthy).toBe(false);
+    expect(rollup.unhealthy + rollup.degraded).toBe(0);
   });
 
   it("still surfaces a real failure over an unmeasured member", () => {
@@ -210,7 +163,7 @@ describe("a member with no signal never makes a group healthy", () => {
       statuses: { "sys-down": "unhealthy" },
     });
     expect(rollup.worst).toBe("unhealthy");
-    expect(resolveSectionTone(rollup)).toBe("down");
+    expect(rollup.unhealthy).toBe(1);
   });
 
   it("is all-healthy only when EVERY member reported healthy", () => {
@@ -219,6 +172,6 @@ describe("a member with no signal never makes a group healthy", () => {
       statuses: { "sys-ok": "healthy", "sys-ok-2": "healthy" },
     });
     expect(rollup.allHealthy).toBe(true);
-    expect(resolveSectionTone(rollup)).toBe("ok");
+    expect(rollup.worst).toBe("healthy");
   });
 });

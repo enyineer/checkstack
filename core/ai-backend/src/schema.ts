@@ -387,15 +387,8 @@ export const aiSkill = pgTable(
   }),
 );
 
-export type AiSpendRow = typeof aiSpend.$inferSelect;
-export type AiSpendInsert = typeof aiSpend.$inferInsert;
 export type AiSkillRow = typeof aiSkill.$inferSelect;
-export type AiSkillInsert = typeof aiSkill.$inferInsert;
 export type AiMemoryRow = typeof aiMemory.$inferSelect;
-export type AiMemoryInsert = typeof aiMemory.$inferInsert;
 export type AiToolCallRow = typeof aiToolCalls.$inferSelect;
-export type AiToolCallInsert = typeof aiToolCalls.$inferInsert;
 export type AiConversationRow = typeof aiConversations.$inferSelect;
-export type AiConversationInsert = typeof aiConversations.$inferInsert;
 export type AiMessageRow = typeof aiMessages.$inferSelect;
-export type AiMessageInsert = typeof aiMessages.$inferInsert;

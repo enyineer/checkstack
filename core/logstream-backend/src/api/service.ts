@@ -5,9 +5,21 @@ import type {
   Logger,
   RpcClient,
   EventBus,
+  EmitHookFn,
 } from "@checkstack/backend-api";
-import { withScopedTransaction } from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
+import {
+  emitResourceLifecycle,
+  readScopeSql,
+  withScopedTransaction,
+  notFound,
+  containsPattern,
+} from "@checkstack/backend-api";
+import type { ReadScope } from "@checkstack/common";
+import {
+  acceptAnyEnvironment,
+  type EnvironmentValidator,
+  type TelemetrySourceLifecycle,
+} from "@checkstack/telemetry-backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   LogStreamConfigSchema,
@@ -36,10 +48,7 @@ import {
   type IngestCounters,
   type StreamSeverityTotals,
   type SeverityBand,
-  type CreatePattern,
-  type DeletePattern,
   type ListPatterns,
-  type SetPatternHidden,
   type TestPattern,
   type TestPatternResult,
   type MaskLine,
@@ -63,6 +72,10 @@ import {
   type SystemLinkOperations,
 } from "./system-links";
 import type { FindReferencingChecks } from "../health/pattern-references";
+import {
+  createLogMultiStreamReads,
+  type LogMultiStreamReads,
+} from "./multi-stream";
 import * as schema from "../schema";
 import {
   logStreams,
@@ -106,27 +119,47 @@ export type IngestCountersReader = (streamId: string) => IngestCounters | null;
  * own) lives here. RLAC is enforced by the contract's `instanceAccess` in the
  * auth middleware, so the service does NOT re-check grants - it only reads/writes.
  */
-export interface LogstreamService {
-  createStream(input: CreateLogStream): Promise<LogStream>;
-  updateStream(input: { id: string; body: UpdateLogStream }): Promise<LogStream>;
-  deleteStream(input: { id: string }): Promise<void>;
-  listStreams(): Promise<{ streams: LogStream[] }>;
-  listStreamSummaries(): Promise<{ summaries: LogStreamSummary[] }>;
+export interface LogstreamService extends LogMultiStreamReads {
+  /**
+   * Stream writes record their `core.resource.*` lifecycle event through the
+   * SAME transaction as the write (`emitHook` with `tx`), so the event commits
+   * or rolls back with it. Side effects outside the database (grant cleanup,
+   * link-change announcement, source cascade) run after the commit.
+   */
+  createStream(
+    input: CreateLogStream,
+    options: { emitHook: EmitHookFn },
+  ): Promise<LogStream>;
+  updateStream(
+    input: { id: string; body: UpdateLogStream },
+    options: { emitHook: EmitHookFn },
+  ): Promise<LogStream>;
+  /** `deleted` is false when no such stream existed (nothing to announce). */
+  deleteStream(
+    input: { id: string },
+    options: { emitHook: EmitHookFn },
+  ): Promise<{ deleted: boolean }>;
+  /** `scope`: the caller's read scope, applied in the query (absent = trusted internal read). */
+  listStreams(input?: { scope?: ReadScope }): Promise<{ streams: LogStream[] }>;
+  listStreamSummaries(input?: {
+    scope?: ReadScope;
+  }): Promise<{ summaries: LogStreamSummary[] }>;
   getStream(input: { id: string }): Promise<LogStream>;
-  listStreamsForPicker(): Promise<StreamForPicker[]>;
+  /** Streams the caller can read (`scope` from `resolveCallerReadScope`). */
+  listStreamsForPicker(input: { scope: ReadScope }): Promise<StreamForPicker[]>;
 
   searchEvents(input: SearchEvents): Promise<SearchEventsResult>;
   findEventsByTraceId(
-    input: FindEventsByTraceId,
+    input: FindEventsByTraceId & { scope?: ReadScope },
   ): Promise<FindEventsByTraceIdResult>;
   getSeverityBuckets(input: GetBuckets): Promise<SeverityBucketsResult>;
   getPatternBuckets(input: GetBuckets): Promise<PatternBucketsResult>;
   listPatterns(input: ListPatterns): Promise<LogPattern[]>;
 
   // Custom patterns (see ./patterns).
-  createPattern(input: CreatePattern): Promise<LogPattern>;
-  deletePattern(input: DeletePattern): Promise<void>;
-  setPatternHidden(input: SetPatternHidden): Promise<LogPattern>;
+  createPattern: PatternOperations["createPattern"];
+  deletePattern: PatternOperations["deletePattern"];
+  setPatternHidden: PatternOperations["setPatternHidden"];
   setPatternMuted: PatternOperations["setPatternMuted"];
   testPattern(input: TestPattern): Promise<TestPatternResult>;
   maskLine(input: MaskLine): Promise<MaskLineResult>;
@@ -144,15 +177,14 @@ export interface LogstreamService {
   getSystemLinksForUpdate(input: {
     streamId: string;
   }): Promise<ListSystemLinksResult>;
-  setSystemLinks(input: {
-    streamId: string;
-    systemIds: string[];
-  }): Promise<void>;
+  setSystemLinks: SystemLinkOperations["setSystemLinks"];
   listStreamsForSystem(input: {
     systemId: string;
+    scope?: ReadScope;
   }): Promise<ListStreamsForSystemResult>;
   listLinkedStreamStatuses(input: {
     systemIds: string[];
+    scope?: ReadScope;
   }): Promise<ListLinkedStreamStatusesResult>;
   listServiceNames(input: {
     streamId: string;
@@ -168,6 +200,8 @@ export function createLogstreamService({
   eventBus,
   ingestCounters,
   findReferencingChecks,
+  validateEnvironment = acceptAnyEnvironment,
+  onLinksChanged,
   now = () => new Date(),
 }: {
   db: SafeDatabase<typeof schema>;
@@ -199,6 +233,17 @@ export function createLogstreamService({
   /** Optional per-pod ingest counter accessor (see {@link IngestCountersReader}). */
   ingestCounters?: IngestCountersReader;
   /**
+   * Gate for a stream's `environmentId` on create/update: rejects an id the
+   * catalog does not know. Optional so lightweight tests can omit it (any id
+   * is then accepted); `registerApi` wires the catalog-backed validator.
+   */
+  validateEnvironment?: EnvironmentValidator;
+  /**
+   * Announces a committed change to the stream -> system links (system links
+   * edited, a stream deleted) to the team-access inheritance edge.
+   */
+  onLinksChanged?: () => Promise<void>;
+  /**
    * Resolve the health-check names that reference a pattern, so `deletePattern`
    * can refuse (409) and name them. Defaults to "no references" (safe when the
    * platform has no health-check RPC wired - no checks can exist then).
@@ -218,6 +263,7 @@ export function createLogstreamService({
   const systemLinkOps: SystemLinkOperations = createSystemLinkOperations({
     db,
     now,
+    onLinksChanged,
   });
 
   async function getStreamRowOrThrow(id: string) {
@@ -227,7 +273,7 @@ export function createLogstreamService({
       .where(eq(logStreams.id, id))
       .limit(1);
     if (!row) {
-      throw new ORPCError("NOT_FOUND", { message: "Log stream not found" });
+      throw notFound({ what: "Log stream" });
     }
     return row;
   }
@@ -249,82 +295,121 @@ export function createLogstreamService({
   }): Promise<StreamSeverityTotals> {
     const boundary = rollupBoundary({ now: now(), minuteRetentionHours });
     const { coarse, fine } = partitionWindowAtBoundary({ from, to, boundary });
-    return withScopedTransaction(db, async (tx) => {
-      let totals = ZERO_SEVERITY_TOTALS;
-      if (coarse) {
-        totals = addSeverityTotals(
-          totals,
-          await storage.sumSeverityBands({
-            runner: tx,
-            streamId,
-            from: coarse.from,
-            to: coarse.to,
-            grain: "hour",
-          }),
-        );
-      }
-      if (fine) {
-        totals = addSeverityTotals(
-          totals,
-          await storage.sumSeverityBands({
-            runner: tx,
-            streamId,
-            from: fine.from,
-            to: fine.to,
-            grain: "minute",
-          }),
-        );
-      }
-      return totals;
+    return withScopedTransaction({
+      db,
+      run: async (tx) => {
+        let totals = ZERO_SEVERITY_TOTALS;
+        if (coarse) {
+          totals = addSeverityTotals(
+            totals,
+            await storage.sumSeverityBands({
+              runner: tx,
+              streamId,
+              from: coarse.from,
+              to: coarse.to,
+              grain: "hour",
+            }),
+          );
+        }
+        if (fine) {
+          totals = addSeverityTotals(
+            totals,
+            await storage.sumSeverityBands({
+              runner: tx,
+              streamId,
+              from: fine.from,
+              to: fine.to,
+              grain: "minute",
+            }),
+          );
+        }
+        return totals;
+      },
     });
   }
 
-  return {
-    async createStream(input) {
+  const singleStream: Omit<LogstreamService, keyof LogMultiStreamReads> = {
+    async createStream(input, { emitHook }) {
+      await validateEnvironment({ environmentId: input.environmentId });
       const config = LogStreamConfigSchema.parse(input.config ?? {});
       const id = crypto.randomUUID();
-      const [row] = await db
-        .insert(logStreams)
-        .values({
-          id,
-          name: input.name,
-          description: input.description ?? null,
-          config,
-        })
-        .returning();
-      if (!row) {
-        throw new ORPCError("INTERNAL_SERVER_ERROR", {
-          message: "Failed to create log stream",
-        });
-      }
+      const row = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const [inserted] = await tx
+            .insert(logStreams)
+            .values({
+              id,
+              name: input.name,
+              description: input.description ?? null,
+              environmentId: input.environmentId ?? null,
+              config,
+            })
+            .returning();
+          if (!inserted) {
+            throw new ORPCError("INTERNAL_SERVER_ERROR", {
+              message: "Failed to create log stream",
+            });
+          }
+          await emitResourceLifecycle({
+            emitHook,
+            event: "created",
+            resourceType: logstreamResourceTypes.stream,
+            ids: [inserted.id],
+            tx,
+          });
+          return inserted;
+        },
+      });
       return mapStreamRow(row);
     },
 
-    async updateStream({ id, body }) {
+    async updateStream({ id, body }, { emitHook }) {
       const existing = await getStreamRowOrThrow(id);
+      await validateEnvironment({ environmentId: body.environmentId });
       const nextConfig = body.config
         ? LogStreamConfigSchema.parse({ ...existing.config, ...body.config })
         : existing.config;
-      const [row] = await db
-        .update(logStreams)
-        .set({
-          name: body.name ?? existing.name,
-          description:
-            body.description === undefined
-              ? existing.description
-              : body.description,
-          config: nextConfig,
-          updatedAt: now(),
-        })
-        .where(eq(logStreams.id, id))
-        .returning();
-      if (!row) {
-        throw new ORPCError("NOT_FOUND", { message: "Log stream not found" });
-      }
+      const row = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const [updated] = await tx
+            .update(logStreams)
+            .set({
+              name: body.name ?? existing.name,
+              description:
+                body.description === undefined
+                  ? existing.description
+                  : body.description,
+              environmentId:
+                body.environmentId === undefined
+                  ? existing.environmentId
+                  : body.environmentId,
+              config: nextConfig,
+              updatedAt: now(),
+            })
+            .where(eq(logStreams.id, id))
+            .returning();
+          if (!updated) {
+            throw notFound({ what: "Log stream" });
+          }
+          await emitResourceLifecycle({
+            emitHook,
+            event: "updated",
+            resourceType: logstreamResourceTypes.stream,
+            ids: [updated.id],
+            changedFields: Object.entries(body)
+              .filter(([, value]) => value !== undefined)
+              .map(([field]) => field),
+            tx,
+          });
+          return updated;
+        },
+      });
       return mapStreamRow(row);
     },
 
-    async deleteStream({ id }) {
+    async deleteStream({ id }, { emitHook }) {
       // Explicit cascade: there are NO FKs (Foundation deviation #2), so every
       // stream-scoped table is cleared by hand in ONE transaction. The
       // high-volume raw table is deleted in bounded batches; the aggregate
@@ -334,49 +419,73 @@ export function createLogstreamService({
       // platform owns push-instance lifecycle (deleting a stream does not
       // cascade to its bound sources - the operator deletes/re-binds them in the
       // Sources UI), so this cascade only clears logstream's own tables.
-      await withScopedTransaction(db, async (tx) => {
-        // Batched delete of the raw lines (potentially millions of rows).
-        for (;;) {
-          const batch = await tx
-            .select({ eventId: logEvents.id })
-            .from(logEvents)
-            .where(eq(logEvents.streamId, id))
-            .limit(EVENT_DELETE_BATCH);
-          if (batch.length === 0) break;
-          await tx.delete(logEvents).where(
-            inArray(
-              logEvents.id,
-              batch.map((r) => r.eventId),
-            ),
-          );
-          if (batch.length < EVENT_DELETE_BATCH) break;
-        }
+      const deleted = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          // Batched delete of the raw lines (potentially millions of rows).
+          for (;;) {
+            const batch = await tx
+              .select({ eventId: logEvents.id })
+              .from(logEvents)
+              .where(eq(logEvents.streamId, id))
+              .limit(EVENT_DELETE_BATCH);
+            if (batch.length === 0) break;
+            await tx.delete(logEvents).where(
+              inArray(
+                logEvents.id,
+                batch.map((r) => r.eventId),
+              ),
+            );
+            if (batch.length < EVENT_DELETE_BATCH) break;
+          }
 
-        // Single-statement deletes for the bounded child tables.
-        await tx
-          .delete(logSeverityBuckets)
-          .where(eq(logSeverityBuckets.streamId, id));
-        await tx
-          .delete(logPatternBuckets)
-          .where(eq(logPatternBuckets.streamId, id));
-        await tx
-          .delete(logSeverityHourly)
-          .where(eq(logSeverityHourly.streamId, id));
-        await tx
-          .delete(logPatternHourly)
-          .where(eq(logPatternHourly.streamId, id));
-        await tx.delete(logPatterns).where(eq(logPatterns.streamId, id));
-        await tx
-          .delete(logImportantEvents)
-          .where(eq(logImportantEvents.streamId, id));
-        await tx
-          .delete(logStreamActivity)
-          .where(eq(logStreamActivity.streamId, id));
-        await tx
-          .delete(logStreamSystemLinks)
-          .where(eq(logStreamSystemLinks.streamId, id));
-        await tx.delete(logStreams).where(eq(logStreams.id, id));
+          // Single-statement deletes for the bounded child tables.
+          await tx
+            .delete(logSeverityBuckets)
+            .where(eq(logSeverityBuckets.streamId, id));
+          await tx
+            .delete(logPatternBuckets)
+            .where(eq(logPatternBuckets.streamId, id));
+          await tx
+            .delete(logSeverityHourly)
+            .where(eq(logSeverityHourly.streamId, id));
+          await tx
+            .delete(logPatternHourly)
+            .where(eq(logPatternHourly.streamId, id));
+          await tx.delete(logPatterns).where(eq(logPatterns.streamId, id));
+          await tx
+            .delete(logImportantEvents)
+            .where(eq(logImportantEvents.streamId, id));
+          await tx
+            .delete(logStreamActivity)
+            .where(eq(logStreamActivity.streamId, id));
+          await tx
+            .delete(logStreamSystemLinks)
+            .where(eq(logStreamSystemLinks.streamId, id));
+          const removed = await tx
+            .delete(logStreams)
+            .where(eq(logStreams.id, id))
+            .returning({ id: logStreams.id });
+          // Only a stream that actually existed is announced.
+          if (removed.length === 0) return false;
+          await emitResourceLifecycle({
+            emitHook,
+            event: "deleted",
+            resourceType: logstreamResourceTypes.stream,
+            ids: [id],
+            tx,
+          });
+          return true;
+        },
       });
+
+      // The stream's links went with it: announce so the inheritance edge drops
+      // what it derived from them (best-effort, never fails the delete).
+      try {
+        await onLinksChanged?.();
+      } catch (error) {
+        logger.warn(`logstream: link-change announcement failed: ${String(error)}`);
+      }
 
       // Also clear the stream's ReBAC team grants so they don't orphan (the
       // stream row is gone; a grant to `logstream.stream:<id>` would dangle in
@@ -394,80 +503,93 @@ export function createLogstreamService({
         streamId: id,
         logger,
       });
+
+      return { deleted };
     },
 
-    async listStreams() {
-      const rows = await db.select().from(logStreams);
+    async listStreams({ scope } = {}) {
+      const rows = await db
+        .select()
+        .from(logStreams)
+        .where(scope ? readScopeSql({ scope, column: logStreams.id }) : undefined);
       return { streams: rows.map((row) => mapStreamRow(row)) };
     },
 
-    async listStreamSummaries() {
+    async listStreamSummaries({ scope } = {}) {
       // ONE set-based batch, no per-stream loops: base the rows on every
       // stream (so a zero-activity stream still appears), then LEFT-fold three
       // grouped aggregates - the activity row, the last-24h error/warn severity
       // sums (cross-tier: minute AND hourly, summed - the two tiers never hold
       // the same physical row once rolled up), and the pattern count. All read
-      // under one scoped transaction. `listKey` then filters by each summary's
-      // `id` (the stream id) to the caller's readable set.
+      // under one scoped transaction. The caller's read scope is part of the
+      // stream query, so only readable streams are summarized.
       const to = now();
       const from = new Date(to.getTime() - 24 * 3_600_000);
       const bands: SeverityBand[] = ["error", "warn"];
-      const summaries = await withScopedTransaction(db, async (tx) => {
-        // SEQUENTIAL on purpose: all five queries share this transaction's ONE
-        // pg client, and pg serializes (and deprecates, removing in pg@9)
-        // concurrent client.query() calls - a Promise.all here is fake
-        // parallelism that emits DeprecationWarnings. Parallelize only across
-        // POOL clients (standalone scoped queries), never within a tx.
-        const streamRows = await tx
-          .select({ id: logStreams.id })
-          .from(logStreams);
-        const activityRows = await tx
-          .select({
-            streamId: logStreamActivity.streamId,
-            lastReceivedAt: logStreamActivity.lastReceivedAt,
-          })
-          .from(logStreamActivity);
-        const minuteRows = await tx
-          .select({
-            streamId: logSeverityBuckets.streamId,
-            band: logSeverityBuckets.band,
-            total: sql<string>`sum(${logSeverityBuckets.count})`,
-          })
-          .from(logSeverityBuckets)
-          .where(
-            and(
-              gte(logSeverityBuckets.bucketStart, from),
-              inArray(logSeverityBuckets.band, bands),
-            ),
-          )
-          .groupBy(logSeverityBuckets.streamId, logSeverityBuckets.band);
-        const hourlyRows = await tx
-          .select({
-            streamId: logSeverityHourly.streamId,
-            band: logSeverityHourly.band,
-            total: sql<string>`sum(${logSeverityHourly.count})`,
-          })
-          .from(logSeverityHourly)
-          .where(
-            and(
-              gte(logSeverityHourly.bucketStart, from),
-              inArray(logSeverityHourly.band, bands),
-            ),
-          )
-          .groupBy(logSeverityHourly.streamId, logSeverityHourly.band);
-        const patternRows = await tx
-          .select({
-            streamId: logPatterns.streamId,
-            count: sql<string>`count(*)`,
-          })
-          .from(logPatterns)
-          .groupBy(logPatterns.streamId);
-        return assembleStreamSummaries({
-          streamIds: streamRows.map((r) => r.id),
-          activity: activityRows,
-          severity: [...minuteRows, ...hourlyRows],
-          patternCounts: patternRows,
-        });
+      const summaries = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          // SEQUENTIAL on purpose: all five queries share this transaction's ONE
+          // pg client, and pg serializes (and deprecates, removing in pg@9)
+          // concurrent client.query() calls - a Promise.all here is fake
+          // parallelism that emits DeprecationWarnings. Parallelize only across
+          // POOL clients (standalone scoped queries), never within a tx.
+          const streamRows = await tx
+            .select({ id: logStreams.id })
+            .from(logStreams)
+            .where(
+              scope
+                ? readScopeSql({ scope, column: logStreams.id })
+                : undefined,
+            );
+          const activityRows = await tx
+            .select({
+              streamId: logStreamActivity.streamId,
+              lastReceivedAt: logStreamActivity.lastReceivedAt,
+            })
+            .from(logStreamActivity);
+          const minuteRows = await tx
+            .select({
+              streamId: logSeverityBuckets.streamId,
+              band: logSeverityBuckets.band,
+              total: sql<string>`sum(${logSeverityBuckets.count})`,
+            })
+            .from(logSeverityBuckets)
+            .where(
+              and(
+                gte(logSeverityBuckets.bucketStart, from),
+                inArray(logSeverityBuckets.band, bands),
+              ),
+            )
+            .groupBy(logSeverityBuckets.streamId, logSeverityBuckets.band);
+          const hourlyRows = await tx
+            .select({
+              streamId: logSeverityHourly.streamId,
+              band: logSeverityHourly.band,
+              total: sql<string>`sum(${logSeverityHourly.count})`,
+            })
+            .from(logSeverityHourly)
+            .where(
+              and(
+                gte(logSeverityHourly.bucketStart, from),
+                inArray(logSeverityHourly.band, bands),
+              ),
+            )
+            .groupBy(logSeverityHourly.streamId, logSeverityHourly.band);
+          const patternRows = await tx
+            .select({
+              streamId: logPatterns.streamId,
+              count: sql<string>`count(*)`,
+            })
+            .from(logPatterns)
+            .groupBy(logPatterns.streamId);
+          return assembleStreamSummaries({
+            streamIds: streamRows.map((r) => r.id),
+            activity: activityRows,
+            severity: [...minuteRows, ...hourlyRows],
+            patternCounts: patternRows,
+          });
+        },
       });
       return { summaries };
     },
@@ -476,10 +598,11 @@ export function createLogstreamService({
       return mapStreamRow(await getStreamRowOrThrow(id));
     },
 
-    async listStreamsForPicker() {
+    async listStreamsForPicker({ scope }) {
       const rows = await db
         .select({ id: logStreams.id, name: logStreams.name })
         .from(logStreams)
+        .where(readScopeSql({ scope, column: logStreams.id }))
         .orderBy(logStreams.name);
       return rows.map((r) => ({ id: r.id, name: r.name }));
     },
@@ -487,7 +610,7 @@ export function createLogstreamService({
     async searchEvents(input) {
       const conditions = [eq(logEvents.streamId, input.streamId)];
       if (input.text) {
-        conditions.push(ilike(logEvents.body, `%${escapeLikePattern(input.text)}%`));
+        conditions.push(ilike(logEvents.body, containsPattern(input.text)));
       }
       if (input.severityBands && input.severityBands.length > 0) {
         conditions.push(inArray(logEvents.band, input.severityBands));
@@ -529,7 +652,13 @@ export function createLogstreamService({
       return { events, nextCursor: nextCursorFor(events, input.limit) };
     },
 
-    async findEventsByTraceId({ traceId: rawTraceId, from, to, limitPerStream }) {
+    async findEventsByTraceId({
+      traceId: rawTraceId,
+      from,
+      to,
+      limitPerStream,
+      scope,
+    }) {
       // Stored ids are normalized at the flush seam; normalize the input the
       // SAME way so an operator pasting a dashed/uppercase id still matches. An
       // input that normalizes to nothing can match no row.
@@ -543,6 +672,8 @@ export function createLogstreamService({
         eq(logEvents.traceId, traceId),
         gte(logEvents.ts, from),
         lte(logEvents.ts, to),
+        // The caller's read scope: only streams they may read are correlated.
+        scope ? readScopeSql({ scope, column: logEvents.streamId }) : undefined,
       );
 
       // 1) The streams carrying this trace in-window, ranked by their newest
@@ -610,7 +741,7 @@ export function createLogstreamService({
       if (streamIds.length === 0) return { matches: [] };
 
       // Resolve stream names in one batch. `id` on each match IS the stream id -
-      // the field the `listKey` RLAC filter post-filters on.
+      // the field the `listFilter` RLAC filter post-filters on.
       const nameRows = await db
         .select({ id: logStreams.id, name: logStreams.name })
         .from(logStreams)
@@ -652,31 +783,34 @@ export function createLogstreamService({
         to: input.to,
         boundary,
       });
-      const points = await withScopedTransaction(db, async (tx) => {
-        const parts = [];
-        if (coarse) {
-          parts.push(
-            ...(await storage.readSeverityBuckets({
-              runner: tx,
-              streamId: input.streamId,
-              from: coarse.from,
-              to: coarse.to,
-              grain: "hour",
-            })),
-          );
-        }
-        if (fine) {
-          parts.push(
-            ...(await storage.readSeverityBuckets({
-              runner: tx,
-              streamId: input.streamId,
-              from: fine.from,
-              to: fine.to,
-              grain: "minute",
-            })),
-          );
-        }
-        return sumSeverityPointsByHour(parts);
+      const points = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const parts = [];
+          if (coarse) {
+            parts.push(
+              ...(await storage.readSeverityBuckets({
+                runner: tx,
+                streamId: input.streamId,
+                from: coarse.from,
+                to: coarse.to,
+                grain: "hour",
+              })),
+            );
+          }
+          if (fine) {
+            parts.push(
+              ...(await storage.readSeverityBuckets({
+                runner: tx,
+                streamId: input.streamId,
+                from: fine.from,
+                to: fine.to,
+                grain: "minute",
+              })),
+            );
+          }
+          return sumSeverityPointsByHour(parts);
+        },
       });
       return { grain: "hour", points };
     },
@@ -707,31 +841,34 @@ export function createLogstreamService({
         to: input.to,
         boundary,
       });
-      const points = await withScopedTransaction(db, async (tx) => {
-        const parts = [];
-        if (coarse) {
-          parts.push(
-            ...(await storage.readPatternBuckets({
-              runner: tx,
-              streamId: input.streamId,
-              from: coarse.from,
-              to: coarse.to,
-              grain: "hour",
-            })),
-          );
-        }
-        if (fine) {
-          parts.push(
-            ...(await storage.readPatternBuckets({
-              runner: tx,
-              streamId: input.streamId,
-              from: fine.from,
-              to: fine.to,
-              grain: "minute",
-            })),
-          );
-        }
-        return sumPatternPointsByHour(parts);
+      const points = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const parts = [];
+          if (coarse) {
+            parts.push(
+              ...(await storage.readPatternBuckets({
+                runner: tx,
+                streamId: input.streamId,
+                from: coarse.from,
+                to: coarse.to,
+                grain: "hour",
+              })),
+            );
+          }
+          if (fine) {
+            parts.push(
+              ...(await storage.readPatternBuckets({
+                runner: tx,
+                streamId: input.streamId,
+                from: fine.from,
+                to: fine.to,
+                grain: "minute",
+              })),
+            );
+          }
+          return sumPatternPointsByHour(parts);
+        },
       });
       return { grain: "hour", points };
     },
@@ -868,20 +1005,23 @@ export function createLogstreamService({
       };
     },
   };
+
+  return {
+    ...singleStream,
+    // Multi-stream reads for the Signals explorer (see ./multi-stream). The
+    // router authorizes the stream scope before calling them.
+    ...createLogMultiStreamReads({
+      db,
+      storage,
+      mapEventRow,
+      now,
+    }),
+  };
 }
 
 // =============================================================================
 // PURE HELPERS (unit-tested in service.test.ts)
 // =============================================================================
-
-/**
- * Escape LIKE/ILIKE metacharacters so a search term is matched literally
- * (Postgres uses `\` as the default ILIKE escape). Prevents a user's `%` / `_`
- * from turning into a wildcard.
- */
-export function escapeLikePattern(text: string): string {
-  return text.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
-}
 
 /**
  * Assemble the streams-list summaries from the batched grouped reads. Pure so
@@ -945,6 +1085,7 @@ function mapStreamRow(row: typeof logStreams.$inferSelect): LogStream {
     id: row.id,
     name: row.name,
     description: row.description,
+    environmentId: row.environmentId,
     config: row.config,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

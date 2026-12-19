@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import React from "react";
 import { Sparkline } from "../../src/components/charts";
 import { sparkValues } from "./sample-data";
 
@@ -92,6 +91,68 @@ export const LightAndDark: Story = {
           <Sparkline values={c} tone="primary" width={200} ariaLabel="latency trend" />
         </div>
       ))}
+    </div>
+  ),
+};
+
+export const SinglePoint: Story = {
+  render: () => <Sparkline values={[42]} ariaLabel="One sample" width={96} />,
+};
+
+export const AllZero: Story = {
+  render: () => (
+    <Sparkline values={[0, 0, 0, 0, 0, 0]} ariaLabel="No activity" width={96} />
+  ),
+};
+
+export const FlatNonZero: Story = {
+  render: () => (
+    <Sparkline values={[7, 7, 7, 7, 7, 7]} ariaLabel="Constant 7" width={96} />
+  ),
+};
+
+export const GapsAndNulls: Story = {
+  render: () => (
+    <Sparkline
+      values={[10, 12, null, null, 18, 16, null, 20, 22]}
+      ariaLabel="Series with gaps"
+      width={120}
+    />
+  ),
+};
+
+export const ManyPoints: Story = {
+  render: () => (
+    <Sparkline
+      values={sparkValues({ points: 1500, base: 80, jitter: 25, drift: 0.01 })}
+      ariaLabel="1500 samples"
+      width={160}
+    />
+  ),
+};
+
+export const VeryLargeAndVerySmallValues: Story = {
+  render: () => (
+    <div className="flex items-center gap-6">
+      <Sparkline
+        values={sparkValues({ base: 4_000_000_000, jitter: 600_000_000, drift: 1_000_000 })}
+        ariaLabel="Billions"
+      />
+      <Sparkline
+        values={sparkValues({ base: 40, jitter: 6 }).map((v) => v / 1_000_000)}
+        ariaLabel="Micro values"
+      />
+    </div>
+  ),
+};
+
+/** Thin and thick strokes are screen pixels, whatever the height. */
+export const StrokeWidths: Story = {
+  render: () => (
+    <div className="flex items-center gap-6">
+      <Sparkline values={a} strokeWidth={1} height={28} ariaLabel="1px" />
+      <Sparkline values={a} strokeWidth={1.6} height={28} ariaLabel="1.6px" />
+      <Sparkline values={a} strokeWidth={2.5} height={28} ariaLabel="2.5px" />
     </div>
   ),
 };

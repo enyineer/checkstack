@@ -5,19 +5,13 @@
   ],
   "references": [
     {
-      "path": "../ai-backend"
-    },
-    {
-      "path": "../ai-common"
-    },
-    {
       "path": "../auth-common"
     },
     {
       "path": "../automation-backend"
     },
     {
-      "path": "../automation-common"
+      "path": "../automation-backend-api"
     },
     {
       "path": "../backend-api"
@@ -29,40 +23,67 @@
       "path": "../cache-utils"
     },
     {
-      "path": "../catalog-backend"
+      "path": "../catalog-backend-api"
     },
     {
       "path": "../catalog-common"
     },
     {
-      "path": "../command-backend"
+      "path": "../command-backend-api"
     },
     {
       "path": "../common"
     },
     {
-      "path": "../dashboards-backend"
+      "path": "../dashboards-backend-api"
+    },
+    {
+      "path": "../dashboards-common"
     },
     {
       "path": "../drizzle-helper"
     },
     {
+      "path": "../embed-backend-api"
+    },
+    {
       "path": "../maintenance-common"
+    },
+    {
+      "path": "../notification-backend-api"
     },
     {
       "path": "../notification-common"
     },
     {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-backend-api"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
       "path": "../signal-common"
     },
     {
-      "path": "../status-page-backend"
+      "path": "../status-page-backend-api"
     },
     {
       "path": "../status-page-common"
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend-api"
+    },
+    {
+      "path": "../triage-backend-api"
+    },
+    {
+      "path": "../triage-common"
     }
   ]
 }

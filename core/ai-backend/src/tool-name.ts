@@ -4,6 +4,8 @@
  * LLM providers (and the MCP spec) require tool names to match
  * `^[a-zA-Z0-9_-]+$`.
  */
+import { mintToolName, type ToolName } from "@checkstack/common";
+
 export const PROVIDER_TOOL_NAME_PATTERN = /^[a-zA-Z0-9_-]+$/;
 
 /**
@@ -23,7 +25,7 @@ export const PROVIDER_TOOL_NAME_PATTERN = /^[a-zA-Z0-9_-]+$/;
  * call are all identical - the round-trip (name-out === name-in) holds without
  * any reverse lookup.
  */
-export function toProviderToolName(name: string): string {
+export function toProviderToolName(name: string): ToolName {
   const normalized = name.replaceAll(".", "_");
   if (!PROVIDER_TOOL_NAME_PATTERN.test(normalized)) {
     throw new Error(
@@ -33,5 +35,5 @@ export function toProviderToolName(name: string): string {
         `characters, with "." reserved for the <plugin>.<tool> separator.`,
     );
   }
-  return normalized;
+  return mintToolName(normalized);
 }

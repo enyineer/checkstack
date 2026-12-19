@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { ProcedureMetadata } from "@checkstack/common";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { dependencyContract } from "./rpc-contract";
-import { dependencyAccess } from "./access";
+import { dependencyAccess, dependencyResourceTypes } from "./access";
 
 /**
  * Reads the oRPC meta block from a contract procedure.
@@ -23,17 +24,17 @@ function metaFor(procName: keyof typeof dependencyContract): ProcedureMetadata {
 
 describe("dependencyContract instanceAccess wiring", () => {
   // -------------------------------------------------------------------------
-  // getWarnings — bulk record endpoint; keys ARE systemIds
+  // getBulkWarnings — bulk record endpoint; keys ARE systemIds
   // -------------------------------------------------------------------------
-  describe("getWarnings", () => {
-    test("carries instanceAccess.recordKey = 'warnings'", () => {
-      const meta = metaFor("getWarnings");
-      expect(meta.instanceAccess).toEqual({ recordKey: "warnings" });
-    });
-
-    test("does not carry idParam (would clash with recordKey semantics)", () => {
-      const meta = metaFor("getWarnings");
-      expect(meta.instanceAccess?.idParam).toBeUndefined();
+  describe("getBulkWarnings", () => {
+    test("is a record-keyed read on warnings, authorized on catalog.system", () => {
+      const meta = metaFor("getBulkWarnings");
+      expect(meta.instanceAccess).toEqual({
+        by: "parentRecord",
+        type: catalogResourceTypes.system,
+        action: "read",
+        key: "warnings",
+      });
     });
   });
 
@@ -41,118 +42,157 @@ describe("dependencyContract instanceAccess wiring", () => {
   // getWarningsForSystem — single-system endpoint, input has systemId
   // -------------------------------------------------------------------------
   describe("getWarningsForSystem", () => {
-    test("carries instanceAccess.idParam = 'systemId'", () => {
+    test("authorizes the systemId on catalog.system (parent read), never the dependency type", () => {
       const meta = metaFor("getWarningsForSystem");
-      expect(meta.instanceAccess).toEqual({ idParam: "systemId" });
-    });
-
-    test("does not carry recordKey or listKey", () => {
-      const meta = metaFor("getWarningsForSystem");
-      expect(meta.instanceAccess?.recordKey).toBeUndefined();
-      expect(meta.instanceAccess?.listKey).toBeUndefined();
-    });
-  });
-
-  // -------------------------------------------------------------------------
-  // getDependencies — already wired; regression guard
-  // -------------------------------------------------------------------------
-  describe("getDependencies (existing wiring — regression guard)", () => {
-    test("carries instanceAccess.idParam = 'systemId'", () => {
-      const meta = metaFor("getDependencies");
-      expect(meta.instanceAccess).toEqual({ idParam: "systemId" });
+      expect(meta.instanceAccess).toEqual({
+        by: "parent",
+        type: catalogResourceTypes.system,
+        action: "read",
+        idParam: "systemId",
+      });
     });
   });
 
   // -------------------------------------------------------------------------
-  // getAllDependencies — global topology map, intentionally unscoped
+  // listSystemDependencies — already wired; regression guard
   // -------------------------------------------------------------------------
-  describe("getAllDependencies (intentionally unscoped)", () => {
-    test("carries no instanceAccess (full topology, map-rule gated)", () => {
-      const meta = metaFor("getAllDependencies");
-      expect(meta.instanceAccess).toBeUndefined();
+  describe("listSystemDependencies (keyed by a system id: parent on catalog.system)", () => {
+    test("authorizes the systemId on catalog.system (parent read), never the dependency type", () => {
+      const meta = metaFor("listSystemDependencies");
+      expect(meta.instanceAccess).toEqual({
+        by: "parent",
+        type: catalogResourceTypes.system,
+        action: "read",
+        idParam: "systemId",
+      });
     });
   });
 
   // -------------------------------------------------------------------------
-  // The map is authenticated-only BY CONSTRUCTION: a rule is anonymous-usable
-  // iff at least one proc requiring it is `public` (plugin-manager's
-  // getAnonymousUsableAccessRuleIds). If any map-gated proc regresses to
-  // `public`, `dependency.map.read` becomes grantable to the anonymous role
-  // and the full system topology leaks to guests.
+  // listDependencies - the global topology map. Same data and the same rule as
+  // the per-system lists ("View dependencies"), so a guest holding the rule may
+  // open it; the handler narrows edges to systems the caller can read.
   // -------------------------------------------------------------------------
-  describe("map-rule procs are never public (anonymous cannot hold the map rule)", () => {
-    const procNames = Object.keys(dependencyContract) as Array<
-      keyof typeof dependencyContract
-    >;
-
-    test("every proc requiring dependency.map is a non-public userType", () => {
-      const mapGated = procNames.filter((name) =>
-        metaFor(name).access?.some(
-          (rule) => rule.id === dependencyAccess.map.id,
-        ),
-      );
-      // Guard the guard: the known map procs must actually be found, or the
-      // filter itself has gone stale.
-      expect(mapGated).toEqual(
-        expect.arrayContaining([
-          "getAllDependencies",
-          "getNodePositions",
-          "saveNodePositions",
-        ]),
-      );
-      for (const name of mapGated) {
-        expect(metaFor(name).userType).not.toBe("public");
-        expect(metaFor(name).userType).not.toBe("anonymous");
-      }
+  describe("listDependencies (the map, one capability with the per-system list)", () => {
+    test("is deliberately unscoped (handler narrows edges to readable systems)", () => {
+      const meta = metaFor("listDependencies");
+      expect(meta.instanceAccess).toEqual({ by: "global" });
     });
 
-    test("getAllDependencies stays 'authenticated' (users AND application principals for the AI projection)", () => {
-      expect(metaFor("getAllDependencies").userType).toBe("authenticated");
+    test("is public and needs dependency.read, like the per-system list", () => {
+      const meta = metaFor("listDependencies");
+      expect(meta.userType).toBe("public");
+      expect(meta.access?.map((rule) => rule.id)).toEqual([
+        dependencyAccess.dependency.read.id,
+      ]);
+    });
+
+    test("per-user node positions stay signed-in only", () => {
+      expect(metaFor("getNodePositions").userType).toBe("user");
+      expect(metaFor("saveNodePositions").userType).toBe("user");
     });
   });
 
   // -------------------------------------------------------------------------
-  // createDependency / updateDependency / deleteDependency — writes are
-  // authorized by MANAGE on the SOURCE system (catalog.system parentScope), NOT
-  // by a `dependency` grant keyed by the system id (which never exists and
-  // denied every team-scoped user). The target system is not access-checked.
+  // createDependency parent-scopes on the SOURCE system (the edge has no id yet;
+  // the handler additionally requires MANAGE on the TARGET). update / delete
+  // authorize the edge by its OWN id: it inherits through BOTH systems, so a
+  // team needs the Editor role on the source AND the target.
   // -------------------------------------------------------------------------
   describe("createDependency parent-scopes on the source system", () => {
-    test("carries parentScope catalog.system manage on 'sourceSystemId'", () => {
+    test("carries a parent catalog.system manage gate on 'sourceSystemId'", () => {
       const meta = metaFor("createDependency");
       expect(meta.instanceAccess).toEqual({
-        parentScope: {
-          resourceType: "catalog.system",
-          action: "manage",
-          idParam: "sourceSystemId",
-        },
+        by: "parent",
+        type: catalogResourceTypes.system,
+        action: "manage",
+        idParam: "sourceSystemId",
       });
     });
   });
 
-  describe("updateDependency parent-scopes on the source system", () => {
-    test("carries parentScope catalog.system manage on 'systemId'", () => {
-      const meta = metaFor("updateDependency");
-      expect(meta.instanceAccess).toEqual({
-        parentScope: {
-          resourceType: "catalog.system",
-          action: "manage",
-          idParam: "systemId",
-        },
+  describe("updateDependency / deleteDependency authorize the edge by its id", () => {
+    test("updateDependency authorizes on the 'id' input", () => {
+      expect(metaFor("updateDependency").instanceAccess).toEqual({
+        by: "id",
+        param: "id",
       });
+    });
+    test("deleteDependency authorizes on the 'id' input", () => {
+      expect(metaFor("deleteDependency").instanceAccess).toEqual({
+        by: "id",
+        param: "id",
+      });
+    });
+    test("the edge resource type is the access rule's keyed type", () => {
+      expect(String(dependencyResourceTypes.dependency)).toBe(
+        "dependency.dependency",
+      );
     });
   });
+});
 
-  describe("deleteDependency parent-scopes on the source system", () => {
-    test("carries parentScope catalog.system manage on 'systemId'", () => {
-      const meta = metaFor("deleteDependency");
-      expect(meta.instanceAccess).toEqual({
-        parentScope: {
-          resourceType: "catalog.system",
-          action: "manage",
-          idParam: "systemId",
-        },
-      });
-    });
+describe("dependencyContract input bounds and names", () => {
+  function inputFor(procName: keyof typeof dependencyContract) {
+    const procedure = dependencyContract[procName] as unknown as Record<
+      string,
+      unknown
+    >;
+    const orpc = procedure["~orpc"] as {
+      inputSchema?: { safeParse: (v: unknown) => { success: boolean } };
+    };
+    if (!orpc.inputSchema) throw new Error(`${String(procName)} has no input`);
+    return orpc.inputSchema;
+  }
+
+  test("getBulkWarnings caps systemIds at 500", () => {
+    const schema = inputFor("getBulkWarnings");
+    expect(
+      schema.safeParse({
+        systemIds: Array.from({ length: 501 }, (_, i) => `s${i}`),
+      }).success,
+    ).toBe(false);
+    expect(schema.safeParse({ systemIds: ["s1"] }).success).toBe(true);
+  });
+
+  test("createDependency bounds label and scope cells", () => {
+    const schema = inputFor("createDependency");
+    const base = {
+      sourceSystemId: "a",
+      targetSystemId: "b",
+      impactType: "degraded",
+    };
+    expect(schema.safeParse({ ...base, label: "l".repeat(501) }).success).toBe(
+      false,
+    );
+    expect(
+      schema.safeParse({
+        ...base,
+        healthCheckRules: Array.from({ length: 101 }, () => ({
+          overrideImpactType: "degraded",
+        })),
+      }).success,
+    ).toBe(false);
+    expect(schema.safeParse(base).success).toBe(true);
+  });
+
+  test("saveNodePositions rejects non-finite coordinates", () => {
+    const schema = inputFor("saveNodePositions");
+    expect(
+      schema.safeParse({ positions: [{ systemId: "a", x: Infinity, y: 0 }] })
+        .success,
+    ).toBe(false);
+    expect(
+      schema.safeParse({ positions: [{ systemId: "a", x: 1, y: 2 }] }).success,
+    ).toBe(true);
+  });
+
+  test("list reads are named list*", () => {
+    const keys = Object.keys(dependencyContract);
+    expect(keys).toContain("listDependencies");
+    expect(keys).toContain("listSystemDependencies");
+    expect(keys).not.toContain("getAllDependencies");
+    expect(keys).not.toContain("getDependencies");
+    expect(keys).not.toContain("getWarnings");
   });
 });

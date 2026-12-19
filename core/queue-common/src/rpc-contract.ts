@@ -1,4 +1,8 @@
-import { createClientDefinition, proc } from "@checkstack/common";
+import {
+  connectionTestResultSchema,
+  createClientDefinition,
+  proc,
+} from "@checkstack/common";
 import { z } from "zod";
 import { queueAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
@@ -6,6 +10,7 @@ import {
   QueuePluginDtoSchema,
   QueueConfigurationDtoSchema,
   UpdateQueueConfigurationSchema,
+  TestQueueConnectionInputSchema,
   QueueStatsDtoSchema,
   QueueLagStatusSchema,
   QueueLagThresholdsSchema,
@@ -22,7 +27,6 @@ export const queueContract = {
       description:
         "List the available queue backends (in-memory, BullMQ and so on) with their config schemas.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [queueAccess.settings.read],
   }).output(z.array(QueuePluginDtoSchema)),
@@ -33,7 +37,6 @@ export const queueContract = {
       description:
         "Get the active queue backend and its configuration, with secrets redacted.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [queueAccess.settings.read],
   }).output(QueueConfigurationDtoSchema),
@@ -45,13 +48,26 @@ export const queueContract = {
       description:
         "Switch the queue backend or change its configuration. Changing the backend affects how every background job runs; read {{tool:queue.getConfiguration}} first.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [queueAccess.settings.manage],
   })
     .route({ method: "PATCH" })
     .input(UpdateQueueConfigurationSchema)
     .output(QueueConfigurationDtoSchema),
+
+  // Test a candidate backend without saving it - Manage access (it connects)
+  testConnection: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Check that a queue backend can be reached with a candidate configuration, without saving it. Use it before {{tool:queue.updateConfiguration}}.",
+    },
+    operationType: "mutation",
+    userType: "authenticated",
+    access: [queueAccess.settings.manage],
+  })
+    .input(TestQueueConnectionInputSchema)
+    .output(connectionTestResultSchema),
 
   // Queue statistics - Read access
   getStats: proc({
@@ -60,7 +76,6 @@ export const queueContract = {
       description:
         "Get queue statistics: pending, active, completed and failed job counts.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [queueAccess.settings.read],
   }).output(QueueStatsDtoSchema),
@@ -72,7 +87,6 @@ export const queueContract = {
       description:
         "Get the current queue lag status (none, warning or critical) with the thresholds in effect. Use this when background work seems delayed.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [queueAccess.settings.read],
   }).output(QueueLagStatusSchema),
@@ -84,7 +98,6 @@ export const queueContract = {
       description:
         "Change the pending-job counts at which queue lag becomes a warning or critical. Read {{tool:queue.getLagStatus}} for the current values.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [queueAccess.settings.manage],
   })
@@ -99,16 +112,12 @@ export const queueContract = {
       description:
         "List jobs in one state (for example failed or waiting) with paging. Payloads are omitted. Use this to investigate stuck or failing background work.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [queueAccess.settings.read],
   })
     .input(ListJobsInputSchema)
     .output(ListJobsResultSchema),
 };
-
-// Export contract type
-export type QueueContract = typeof queueContract;
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(QueueApi);

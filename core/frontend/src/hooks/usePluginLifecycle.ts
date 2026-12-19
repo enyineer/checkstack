@@ -7,6 +7,52 @@ import {
 import { pluginRegistry } from "@checkstack/frontend-api";
 import { loadSinglePlugin, unloadPlugin } from "../plugin-loader";
 
+/** The loader operations the lifecycle signals drive (injectable for tests). */
+export interface PluginLifecycleLoader {
+  loadSinglePlugin: (args: {
+    packageName: string;
+    version?: string;
+  }) => Promise<void>;
+  unloadPlugin: (args: { packageName: string }) => void;
+}
+
+/**
+ * Handlers for the plugin lifecycle signals. Both carry the npm PACKAGE name of
+ * the frontend remote: loading resolves `/assets/plugins/<packageName>/`, and
+ * unloading maps the package back to the plugin id this browser registered.
+ */
+export function createPluginLifecycleHandlers({
+  loader,
+}: {
+  loader: PluginLifecycleLoader;
+}) {
+  return {
+    async onInstalled({
+      packageName,
+      version,
+    }: {
+      packageName: string;
+      version?: string;
+    }): Promise<void> {
+      console.log(`📥 Received PLUGIN_INSTALLED signal for: ${packageName}`);
+      try {
+        // The loader ignores a package this browser already loaded.
+        await loader.loadSinglePlugin({ packageName, version });
+      } catch (error) {
+        console.error(`❌ Failed to load plugin ${packageName}:`, error);
+      }
+    },
+    onDeregistered({ packageName }: { packageName: string }): void {
+      console.log(`📥 Received PLUGIN_DEREGISTERED signal for: ${packageName}`);
+      loader.unloadPlugin({ packageName });
+    },
+  };
+}
+
+const defaultHandlers = createPluginLifecycleHandlers({
+  loader: { loadSinglePlugin, unloadPlugin },
+});
+
 /**
  * Hook that listens to plugin lifecycle signals and dynamically loads/unloads plugins.
  * Must be used within SignalProvider context.
@@ -22,25 +68,8 @@ export function usePluginLifecycle(): { version: number } {
     return pluginRegistry.subscribe(forceUpdate);
   }, []);
 
-  // Listen for plugin installation signal
-  useSignal(PLUGIN_INSTALLED, async ({ pluginId }) => {
-    console.log(`📥 Received PLUGIN_INSTALLED signal for: ${pluginId}`);
-
-    // Only load if not already registered
-    if (!pluginRegistry.hasPlugin(pluginId)) {
-      try {
-        await loadSinglePlugin(pluginId);
-      } catch (error) {
-        console.error(`❌ Failed to load plugin ${pluginId}:`, error);
-      }
-    }
-  });
-
-  // Listen for plugin deregistration signal
-  useSignal(PLUGIN_DEREGISTERED, ({ pluginId }) => {
-    console.log(`📥 Received PLUGIN_DEREGISTERED signal for: ${pluginId}`);
-    unloadPlugin(pluginId);
-  });
+  useSignal(PLUGIN_INSTALLED, defaultHandlers.onInstalled);
+  useSignal(PLUGIN_DEREGISTERED, defaultHandlers.onDeregistered);
 
   return { version: pluginRegistry.getVersion() };
 }

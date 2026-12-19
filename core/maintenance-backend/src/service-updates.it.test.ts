@@ -11,24 +11,31 @@
  * skipped in the default `bun test` run, matching the other *.it.test.ts here.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
+import type { Pool } from "pg";
 import * as schema from "./schema";
 import { MaintenanceService } from "./service";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-const SCHEMA = "maintenance_it_updates";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
-let admin: Pool;
+let testDb: TestDb<typeof schema>;
 let pool: Pool;
 let service: MaintenanceService;
 
 async function insertMaintenance(id: string, status: string): Promise<void> {
   await pool.query(
-    `INSERT INTO "${SCHEMA}".maintenances (id, status) VALUES ($1, $2)`,
+    `INSERT INTO maintenances (id, title, status, start_at, end_at)
+     VALUES ($1, 'it', $2, now(), now() + interval '1 hour')`,
     [id, status],
   );
 }
@@ -40,7 +47,7 @@ async function insertUpdate(row: {
   createdAt: string;
 }): Promise<void> {
   await pool.query(
-    `INSERT INTO "${SCHEMA}".maintenance_updates
+    `INSERT INTO maintenance_updates
        (id, maintenance_id, message, status_change, created_at)
      VALUES ($1, $2, $3, $4, $5)`,
     [row.id, row.maintenanceId, "msg", row.statusChange, row.createdAt],
@@ -49,7 +56,7 @@ async function insertUpdate(row: {
 
 async function headerStatus(id: string): Promise<string> {
   const res = await pool.query(
-    `SELECT status FROM "${SCHEMA}".maintenances WHERE id = $1`,
+    `SELECT status FROM maintenances WHERE id = $1`,
     [id],
   );
   return res.rows[0]?.status as string;
@@ -62,7 +69,7 @@ async function updateRow(id: string): Promise<{
 }> {
   const res = await pool.query(
     `SELECT message, edited_at, edit_history
-       FROM "${SCHEMA}".maintenance_updates WHERE id = $1`,
+       FROM maintenance_updates WHERE id = $1`,
     [id],
   );
   const row = res.rows[0];
@@ -77,54 +84,22 @@ async function updateRow(id: string): Promise<{
   };
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "MaintenanceService edit/delete status re-derivation (shared Postgres)",
   () => {
     beforeAll(async () => {
-      admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      // Minimal DDL: only the columns edit/delete touch. `status` is text (not
-      // the enum); `start_at`/`end_at` are not referenced by these paths.
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".maintenances (
-          id text PRIMARY KEY,
-          status text NOT NULL DEFAULT 'scheduled',
-          updated_at timestamp NOT NULL DEFAULT now()
-        )`,
-      );
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".maintenance_updates (
-          id text PRIMARY KEY,
-          maintenance_id text NOT NULL,
-          message text NOT NULL,
-          status_change text,
-          visibility text NOT NULL DEFAULT 'public',
-          created_at timestamp NOT NULL DEFAULT now(),
-          edited_at timestamp,
-          edit_history jsonb NOT NULL DEFAULT '[]'::jsonb,
-          created_by text
-        )`,
-      );
-      pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
-      const db = drizzle(pool, {
-        schema,
-      }) as unknown as SafeDatabase<typeof schema>;
+      testDb = await withTestDb({ schema, migrationsFolder });
+      pool = testDb.pool;
+      const db = testDb.db;
       service = new MaintenanceService(db);
     });
 
     afterAll(async () => {
-      await pool?.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.end();
+      await testDb?.dispose();
     });
 
     beforeEach(async () => {
-      await pool.query(`TRUNCATE "${SCHEMA}".maintenances`);
-      await pool.query(`TRUNCATE "${SCHEMA}".maintenance_updates`);
+      await pool.query(`TRUNCATE maintenances, maintenance_updates CASCADE`);
     });
 
     it("deleting the LATEST status-bearing update re-derives the header", async () => {

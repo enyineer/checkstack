@@ -3,6 +3,7 @@
  * message. Both functions are total (never throw) so the fire-and-forget title
  * job can always fall back to a deterministic heuristic when the model errors.
  */
+import { trimCharsEnd } from "@checkstack/common";
 
 /** Max words kept in a derived/sanitized title. */
 const MAX_TITLE_WORDS = 6;
@@ -67,7 +68,7 @@ export function sanitizeGeneratedTitle(raw: string): string {
   value = value.replaceAll(/[*_`]+/g, "");
 
   // Collapse again after marker removal, then strip trailing punctuation.
-  value = collapseWhitespace(value).replace(/[.,!?;:]+$/, "");
+  value = trimCharsEnd({ value: collapseWhitespace(value), chars: ".,!?;:" });
   value = value.trim();
   if (!value) return "";
 

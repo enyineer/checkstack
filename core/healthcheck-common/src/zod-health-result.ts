@@ -75,7 +75,7 @@ export type HealthResultShape = Record<string, HealthResultFieldType>;
  * ```typescript
  * // ✅ Valid - all fields use factory functions
  * const schema = healthResultSchema({
- *   responseTime: healthResultNumber({ "x-chart-type": "line", "x-chart-label": "Response Time" }),
+ *   responseTime: healthResultNumber({ "x-chart-type": "line", "x-chart-label": "Response time" }),
  *   error: healthResultString({ "x-chart-type": "status" }).optional(),
  * });
  *
@@ -162,6 +162,23 @@ export function healthResultArray(
   const finalMeta = (meta["x-ephemeral"] ? { ...meta, "x-anomaly-enabled": false as const } : meta) as HealthResultMeta;
   schema.register(healthResultRegistry, finalMeta);
   return schema as HealthResultField<z.ZodArray<z.ZodString>>;
+}
+
+/**
+ * Create an EPHEMERAL header map field (`name -> value`): used for rules and
+ * captured (sensitive values masked) by the core before stripping, never
+ * stored on the run itself.
+ */
+export function healthResultHeaders(
+  meta: { "x-chart-label"?: string },
+): HealthResultField<z.ZodRecord<z.ZodString, z.ZodString>> {
+  const schema = z.record(z.string(), z.string());
+  schema.register(healthResultRegistry, {
+    ...meta,
+    "x-ephemeral": true,
+    "x-anomaly-enabled": false as const,
+  } as HealthResultMeta);
+  return schema as HealthResultField<z.ZodRecord<z.ZodString, z.ZodString>>;
 }
 
 /**

@@ -1,4 +1,5 @@
-import type { TransportClient } from "@checkstack/common";
+import { defineTransportPlugin, type TransportClient } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
 // ============================================================================
 // CONTAINER TRANSPORT TYPES
@@ -78,3 +79,11 @@ export type ContainerTransportClient = TransportClient<
   ContainerCommand,
   ContainerCommandResult
 >;
+
+/**
+ * The container strategy plugin, typed by its transport client. Collectors list
+ * it in `supportedPlugins`; the strategy declares it as its `transport`.
+ */
+export const containerTransportPlugin = defineTransportPlugin<ContainerTransportClient>({
+  pluginMetadata,
+});

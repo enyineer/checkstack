@@ -7,9 +7,9 @@ export const Card = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      // Soft layered elevation (token-aware via the foreground hue) reads as
-      // gentle depth in both light and dark instead of a flat hairline.
-      "rounded-lg border border-border bg-card text-card-foreground shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_8px_24px_-12px_hsl(var(--foreground)/0.10)]",
+      // Porcelain: a flat, opaque surface with a 1px border. Borders, not
+      // shadows; only floating layers (menus, dialogs) cast a shadow.
+      "rounded-lg border border-border bg-card text-card-foreground",
       className,
     )}
     {...props}
@@ -20,7 +20,7 @@ export const CardHeader = ({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn("flex flex-col space-y-1.5 p-6", className)} {...props} />
+  <div className={cn("flex flex-col space-y-1 px-4 py-3", className)} {...props} />
 );
 
 /**
@@ -41,13 +41,18 @@ export const CardHeaderRow = ({
   />
 );
 
-export const CardTitle = ({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLHeadingElement>) => (
-  <h3
+export interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
+  /**
+   * Heading level. A card that IS the screen (sign-in, onboarding: no
+   * PageHeader around it) passes "h1" so the page has its one h1.
+   */
+  as?: "h1" | "h2" | "h3";
+}
+
+export const CardTitle = ({ className, as: Heading = "h3", ...props }: CardTitleProps) => (
+  <Heading
     className={cn(
-      "text-2xl font-semibold leading-none tracking-tight",
+      "text-sm font-bold leading-snug",
       className,
     )}
     {...props}
@@ -65,12 +70,12 @@ export const CardContent = ({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn("p-6 pt-0", className)} {...props} />
+  <div className={cn("px-4 pb-3", className)} {...props} />
 );
 
 export const CardFooter = ({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn("flex items-center p-6 pt-0", className)} {...props} />
+  <div className={cn("flex items-center px-4 pb-3", className)} {...props} />
 );

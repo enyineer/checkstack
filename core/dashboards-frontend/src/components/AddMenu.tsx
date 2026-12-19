@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import {
   ChevronDown,
-  Heading,
+  LetterH,
   LayoutTemplate,
   LineChart,
   Minus,
@@ -38,7 +38,7 @@ export const AddMenu: React.FC<{
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="gap-1.5"
           disabled={disabled}
@@ -74,7 +74,7 @@ export const AddMenu: React.FC<{
           )}
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            icon={<Heading className="h-4 w-4" />}
+            icon={<LetterH className="h-4 w-4" />}
             onClick={run(onAddSection)}
           >
             Section header

@@ -1,48 +1,28 @@
-/**
- * Series colors, all theme tokens so charts follow light/dark mode. Ordered
- * for maximum adjacent contrast.
- */
-export const SERIES_COLORS: readonly string[] = [
-  "hsl(var(--chart-1))",
-  "hsl(var(--chart-2))",
-  "hsl(var(--chart-5))",
-  "hsl(var(--aurora-1))",
-  "hsl(var(--chart-4))",
-  "hsl(var(--aurora-3))",
-  "hsl(var(--status-ok))",
-  "hsl(var(--status-info))",
-  "hsl(var(--chart-3))",
-  "hsl(var(--status-down))",
-];
+import type { StatusOrNeutral } from "@checkstack/common";
+import { seriesStyle } from "@checkstack/ui";
+import type { LogEntry } from "@checkstack/dashboards-common";
 
+/**
+ * Series colour at `index`: the shared categorical chart palette (ten hues,
+ * no status hues, validated for contrast in light and dark; see
+ * `@checkstack/ui` `seriesStyle`, which also varies the dash pattern once the
+ * hues repeat).
+ */
 export function seriesColor(index: number): string {
-  return SERIES_COLORS[index % SERIES_COLORS.length];
+  return seriesStyle({ index }).color;
 }
 
-/** Colors of the dashboard status vocabulary. */
-export const STATUS_CSS = {
-  healthy: "hsl(var(--status-ok))",
-  degraded: "hsl(var(--status-warn))",
-  unhealthy: "hsl(var(--status-down))",
-  maintenance: "hsl(var(--status-info))",
-  unknown: "hsl(var(--status-unknown))",
-} as const;
-
-export const STATUS_LABEL = {
-  healthy: "Healthy",
-  degraded: "Degraded",
-  unhealthy: "Unhealthy",
-  maintenance: "Maintenance",
-  unknown: "Unknown",
-} as const;
-
-/** Log level colors. */
-export const LOG_LEVEL_CSS = {
-  trace: "hsl(var(--muted-foreground))",
-  debug: "hsl(var(--status-unknown))",
-  info: "hsl(var(--status-info))",
-  warn: "hsl(var(--status-warn))",
-  error: "hsl(var(--status-down))",
-  fatal: "hsl(var(--aurora-3))",
-  unknown: "hsl(var(--muted-foreground))",
-} as const;
+/**
+ * Log level status kinds: fatal/error down, warn degraded, the rest neutral
+ * (no glyph). Dashboard `status` columns map through dashboards-common's
+ * `dashboardStatusToKind` and render with `StatusBadge`.
+ */
+export const LOG_LEVEL_STATUS: Readonly<Record<LogEntry["level"], StatusOrNeutral>> = {
+  trace: "neutral",
+  debug: "neutral",
+  info: "neutral",
+  warn: "degraded",
+  error: "down",
+  fatal: "down",
+  unknown: "neutral",
+};

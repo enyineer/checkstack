@@ -1,45 +1,35 @@
-import { access, resourceType } from "@checkstack/common";
+import { defineAccessRule, defineResource } from "@checkstack/common";
 
 import { pluginMetadata } from "./plugin-metadata";
 
-/**
- * Plugin-qualified resource type ids for the automation plugin's resources.
- * Reference these (never a raw `"automation.automation"` string) at capability
- * call sites so a typo fails typecheck.
- */
+/** Automations: a team-scopable resource with read, operate and manage levels. */
+export const automationResource = defineResource(pluginMetadata, "automation", {
+  label: "Automation",
+  levels: {
+    read: { description: "View automations and run history" },
+    operate: { description: "Run an automation now and cancel a running one" },
+    manage: {
+      description:
+        "Create, edit, enable, disable, delete and test the scripts of automations",
+    },
+  },
+});
+
+/** Rules by level, for `proc({ access: [...] })`. */
+export const automationAccess = automationResource.rules;
+
+/** Resource types by name, for capability call sites (`useCanAccessType`, ...). */
 export const automationResourceTypes = {
-  automation: resourceType(pluginMetadata, "automation"),
+  automation: automationResource.type,
 };
 
 /**
- * Access rules for the Automation plugin.
+ * Instance-wide automation settings (how long finished runs and their
+ * artifacts are kept). A standalone rule, not team-scoped: the settings belong
+ * to no automation. Not granted by default (admins hold every rule).
  */
-export const automationAccess = {
-  /**
-   * Read access to automations and run history. Required to list automations
-   * and inspect past runs.
-   */
-  read: access(
-    "automation",
-    "read",
-    "View automations and run history",
-    { pluginId: pluginMetadata.pluginId },
-  ),
-  /**
-   * Manage automations: create, edit, enable/disable, delete, manually run.
-   */
-  manage: access(
-    "automation",
-    "manage",
-    "Create, edit, enable, disable, delete, and manually run automations",
-    { pluginId: pluginMetadata.pluginId },
-  ),
-};
-
-/**
- * All access rules for registration with the plugin system.
- */
-export const automationAccessRules = [
-  automationAccess.read,
-  automationAccess.manage,
-];
+export const automationSettingsAccess = defineAccessRule(pluginMetadata, {
+  resource: "settings",
+  level: "manage",
+  description: "Change instance-wide automation settings such as run retention",
+});

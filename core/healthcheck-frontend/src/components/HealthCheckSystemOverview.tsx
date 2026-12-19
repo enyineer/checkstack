@@ -1,13 +1,16 @@
-import React, { useState, useEffect, lazy, Suspense } from "react";
+import React, { useState, lazy, Suspense } from "react";
 import { useSearchParams } from "react-router";
+import { STATUS_WORD } from "@checkstack/common";
 import {
+  readyData,
   usePluginClient,
   type SlotContext,
 } from "@checkstack/frontend-api";
-import { SystemDetailsSlot, CatalogApi } from "@checkstack/catalog-common";
+import { SystemTabsSlot, CatalogApi } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {
   LoadingSpinner,
+  QueryErrorState,
   CardContent,
   CardHeader,
   CardTitle,
@@ -40,7 +43,7 @@ type HealthFilter = "all" | "failing" | "healthy";
 const FILTERS: { value: HealthFilter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "failing", label: "Failing" },
-  { value: "healthy", label: "Healthy" },
+  { value: "healthy", label: STATUS_WORD.up },
 ];
 
 function parseFilter(raw: string | null): HealthFilter {
@@ -62,11 +65,10 @@ function matchesFilter(
   return state !== "healthy";
 }
 
-type SlotProps = SlotContext<typeof SystemDetailsSlot>;
+type SlotProps = SlotContext<typeof SystemTabsSlot>;
 
 export function HealthCheckSystemOverview(props: SlotProps) {
   const systemId = props.system.id;
-  const { onLoadingChange } = props;
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const catalogClient = usePluginClient(CatalogApi);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -76,31 +78,45 @@ export function HealthCheckSystemOverview(props: SlotProps) {
     HealthCheckOverviewItem | undefined
   >();
 
-  // Fetch health check overview using useQuery — kept fresh via SignalAutoInvalidator.
-  const { data: overviewData, isLoading: initialLoading } =
-    healthCheckClient.getSystemHealthOverview.useQuery({
-      systemId,
-    });
+  // Fetch health check overview (gated) - kept fresh via SignalAutoInvalidator.
+  const overviewRead = healthCheckClient.getSystemHealthOverview.useGatedQuery({
+    systemId,
+  });
+  const overviewData = readyData(overviewRead);
 
   // Environments CURRENTLY ASSIGNED to this system — the source of truth for
   // which env slices are still live (orphan detection). Same query the drawer
   // issues, so the cache entry is shared when both surfaces mount. Disabled
   // when there is no systemId (can't happen here, but defensively typed so
   // React Query doesn't fetch in a unit test).
-  const { data: assignedEnvironments = [], isLoading: assignedEnvsLoading } =
-    catalogClient.getSystemEnvironments.useQuery(
-      { systemId },
-      { enabled: !!systemId },
-    );
+  const assignedEnvsRead = catalogClient.listSystemEnvironments.useGatedQuery(
+    { systemId },
+    { enabled: !!systemId },
+  );
+  const assignedEnvironments = React.useMemo(
+    () => readyData(assignedEnvsRead) ?? [],
+    [assignedEnvsRead],
+  );
   // ALL environments in the instance — used only to resolve display names, so a
   // check for an environment that was UNASSIGNED (but still exists) shows the
   // environment's name instead of its raw id. A truly DELETED environment isn't
   // here and falls back to a "Removed environment" label in the row.
-  const { data: allEnvironments = [], isLoading: allEnvsLoading } =
-    catalogClient.listEnvironments.useQuery();
+  // Gated: the full list needs the global environment rule, which a team-only
+  // reader of the system lacks (a guaranteed 403). The system's own
+  // environments still name its live slices for them.
+  // `readyData`: display names only (a missing name falls back to a label).
+  const allEnvsRead = catalogClient.listEnvironments.useGatedQuery({});
+  const allEnvironments = React.useMemo(
+    () => readyData(allEnvsRead) ?? [],
+    [allEnvsRead],
+  );
+  const allEnvsLoading = allEnvsRead.state === "loading";
   const envNameById = React.useMemo(
-    () => new Map(allEnvironments.map((e) => [e.id, e.name])),
-    [allEnvironments],
+    () =>
+      new Map(
+        [...assignedEnvironments, ...allEnvironments].map((e) => [e.id, e.name]),
+      ),
+    [assignedEnvironments, allEnvironments],
   );
 
   // Transform API response to component format. Flatten into one row per
@@ -151,16 +167,26 @@ export function HealthCheckSystemOverview(props: SlotProps) {
   // the full list decides display names, so rendering before they resolve would
   // flash live checks into "Old checks" or mislabel envs as "Removed".
   const overviewLoading =
-    initialLoading || assignedEnvsLoading || allEnvsLoading;
-
-  // Report load state so the detail page reveals all overview cards together
-  // instead of each popping in as its own fetch settles.
-  useEffect(() => {
-    onLoadingChange?.("healthcheck.overview", overviewLoading);
-  }, [overviewLoading, onLoadingChange]);
+    overviewRead.state === "loading" ||
+    assignedEnvsRead.state === "loading" ||
+    allEnvsLoading;
 
   if (overviewLoading) {
     return <LoadingSpinner />;
+  }
+  if (overviewRead.state === "denied") return;
+  // A failed read is never shown as "no checks": the overview, and the
+  // assigned environments that decide which slices are live.
+  if (overviewRead.state === "error" || assignedEnvsRead.state === "error") {
+    const failed =
+      overviewRead.state === "error" ? overviewRead : assignedEnvsRead;
+    return (
+      <QueryErrorState
+        error={failed.state === "error" ? failed.error : undefined}
+        onRetry={() => void failed.refetch()}
+        resource="health checks"
+      />
+    );
   }
 
   if (overview.length === 0) {
@@ -175,7 +201,7 @@ export function HealthCheckSystemOverview(props: SlotProps) {
             <div className="flex items-center gap-2">
               <Heart className="h-4 w-4 text-muted-foreground" />
               <CardTitle className="text-base font-semibold">
-                Health Checks
+                Health checks
               </CardTitle>
             </div>
             <div
@@ -240,7 +266,7 @@ export function HealthCheckSystemOverview(props: SlotProps) {
                       <span className="flex items-center gap-2">
                         <Archive className="h-3.5 w-3.5" />
                         Old checks
-                        <span className="rounded-full bg-surface-inset px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">
+                        <span className="rounded-sm bg-surface-inset px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">
                           {oldRows.length}
                         </span>
                       </span>

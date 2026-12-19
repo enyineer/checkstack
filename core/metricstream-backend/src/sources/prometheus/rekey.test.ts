@@ -1,5 +1,5 @@
 import { describe, it, expect, mock } from "bun:test";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockLogger, stubRpcClient } from "@checkstack/test-utils-backend";
 import type {
   AdvisoryLockService,
   RpcClient,
@@ -32,9 +32,9 @@ function buildDeps({
       return {};
     },
   );
-  const rpcClient = {
+  const rpcClient = stubRpcClient({
     forPlugin: () => ({ listSources, updateSource }),
-  } as unknown as RpcClient;
+  });
 
   const deletedKeys: string[] = [];
   const internalSecrets = {
@@ -204,9 +204,9 @@ describe("rekeyMigratedScrapeBearers", () => {
         return {};
       },
     );
-    const rpcClient = {
+    const rpcClient = stubRpcClient({
       forPlugin: () => ({ listSources, updateSource }),
-    } as unknown as RpcClient;
+    });
     const internalSecrets = {
       get: async ({ parts }: { parts: string[] }) => `plain-${parts[2]}`,
     } as unknown as InternalSecretsService;

@@ -1,0 +1,40 @@
+import { describe, it, expect } from "bun:test";
+import {
+  callRouterError,
+  createTestPlugin,
+  userPrincipal,
+} from "@checkstack/test-utils-backend";
+import { {{pluginNameCamel}}Contract } from "{{commonImport}}";
+import {{pluginNameCamel}}Backend from "./index";
+import type { create{{pluginNamePascal}}Router } from "./router";
+
+/**
+ * `createTestPlugin` runs the REAL `register()` and `init()` against fake core
+ * services, and `callRouterError` calls a procedure through the REAL middleware
+ * chain (user type, access rules) as a principal you choose.
+ */
+describe("{{pluginBaseName}} backend", () => {
+  it("registers its router for the contract", async () => {
+    const t = createTestPlugin({ plugin: {{pluginNameCamel}}Backend });
+
+    await t.init();
+
+    expect(t.routers.map((router) => router.contract)).toEqual([
+      {{pluginNameCamel}}Contract,
+    ]);
+  });
+
+  it("refuses a signed-in user who holds no rule", async () => {
+    const t = createTestPlugin({ plugin: {{pluginNameCamel}}Backend });
+    await t.init();
+    const router = t.routerAt<ReturnType<typeof create{{pluginNamePascal}}Router>>();
+
+    const error = await callRouterError({
+      procedure: router.listItems,
+      input: { limit: 10, offset: 0 },
+      as: userPrincipal({ id: "nobody", rules: [] }),
+    });
+
+    expect(error).toMatchObject({ code: "FORBIDDEN" });
+  });
+});

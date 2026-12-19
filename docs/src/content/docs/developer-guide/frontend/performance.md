@@ -3,12 +3,55 @@ title: "Performance degradation"
 description: "Gate animation and backdrop-blur classes behind usePerformance().isLowPower, enforced by the checkstack/no-unguarded-animation ESLint rule."
 ---
 
-Checkstack targets a wide range of devices, so expensive visual effects must
-degrade gracefully on low-power hardware. The `.agent/rules/performance.md`
-rule mandates that animations, backdrop blurs, and heavy transitions be
-disabled when the device reports a low-power tier. The
-`checkstack/no-unguarded-animation` ESLint rule is the forcing function that
-catches new effects that forget this.
+Checkstack targets a wide range of devices and users who ask for less motion,
+so expensive visual effects must degrade gracefully. The
+`.claude/rules/performance.md` rule mandates that animations, backdrop blurs,
+and heavy transitions be disabled when `usePerformance().isLowPower` is true.
+The `checkstack/no-unguarded-animation` ESLint rule is the forcing function
+that catches new effects that forget this.
+
+## When isLowPower is true
+
+`isLowPower` is true when either of these holds:
+
+- The user turned on **Reduce motion** (Settings > Appearance, or the top bar
+  toggle for anonymous visitors). For signed-in users the preference is stored on the
+  server through `theme.setUiPreferences` and follows them across devices; see
+  [Theming](/checkstack/developer-guide/frontend/theming/).
+- The operating system reports `prefers-reduced-motion: reduce`.
+
+There is no automatic hardware detection.
+
+```tsx
+const { isLowPower, reduceMotion, prefersReducedMotion } = usePerformance();
+// isLowPower === reduceMotion || prefersReducedMotion
+```
+
+> [!NOTE]
+> `setReduceMotion` only changes the local value. To save the preference for a
+> signed-in user, use `useUiPreferences()` from `@checkstack/theme-frontend`.
+
+## What is left to degrade after Porcelain
+
+The Porcelain design has no heavy effects to gate: there is no aurora
+background layer, no glass `backdrop-blur` panel, no glow shadow, gradient fill
+or radial gauge, and overlay scrims are a plain `bg-ink/40` with no blur. The status primitives (`StatusGlyph`,
+`StatusBadge`, `HeartbeatStrip`, `SloScale`, `CountPill`,
+`FreshnessIndicator`) are static by design: no pulse, no spin, no
+interpolation, so they need no fallback.
+
+What still moves, and therefore still needs the guard below:
+
+- spinners and skeleton shimmer;
+- dialog, sheet, popover and toast enter/exit transitions;
+- tab panel fades and the tab activation flash;
+- chart line/area animation and value counters (`AnimatedCounter`);
+- the notification bell ring.
+
+Do not reintroduce blur, glow or animated backgrounds: they are against the
+Porcelain visual rules (see
+[Theming system](/checkstack/developer-guide/frontend/theming/)), not just a
+performance concern.
 
 ## The canonical guard idiom
 
@@ -71,7 +114,6 @@ false positives:
 > [!NOTE]
 > The rule is `warn`-only and MUST NOT be escalated to `error` (nor forced
 > green via `--max-warnings 0`). It informs authors; it does not block CI.
-> See `.agent/rules/code-style-guide.md`.
 
 ### Options
 
@@ -97,3 +139,11 @@ the guard there is runtime class-swapping rather than a static expression.
 Covering that would need a separate stylelint pass or a class-name allow-list
 convention. Until then, guard CSS-driven animations by toggling the class that
 applies them behind `isLowPower`.
+
+## Related guard
+
+The `checkstack/porcelain-visual-rules` rule also flags infinite animations
+(`animate-pulse`, `animate-spin`, `animate-ping`, `animate-bounce`) that are not
+behind the guard in the same expression, together with blurs, glows and the
+other banned Porcelain effects. See
+[UI guards](/checkstack/developer-guide/frontend/ui-guards/).

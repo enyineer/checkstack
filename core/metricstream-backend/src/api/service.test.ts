@@ -4,12 +4,13 @@ import type {
   Logger,
   RpcClient,
 } from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
+import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend-api";
 import { metricstreamResourceTypes } from "@checkstack/metricstream-common";
 import { createMetricstreamService } from "./service";
 import type { Storage } from "../storage";
 import * as schema from "../schema";
 import { metricStreams } from "../schema";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 // =============================================================================
 // Test doubles
@@ -52,8 +53,11 @@ function emptyDb() {
   const tx = {
     select: () => ({ from: () => chain([]) }),
     delete: (table: unknown) => ({
-      where: async () => {
+      where: () => {
         deletedTables.push(table);
+        return Object.assign(Promise.resolve(), {
+          returning: async () => [{ id: "stream-1" }],
+        });
       },
     }),
   };
@@ -69,7 +73,7 @@ function recordingRpcClient(): {
   relationDeletes: Array<{ objectType: string; objectId: string }>;
 } {
   const relationDeletes: Array<{ objectType: string; objectId: string }> = [];
-  const rpcClient = {
+  const rpcClient = stubRpcClient({
     forPlugin: () => ({
       deleteObjectRelations: async (input: {
         objectType: string;
@@ -78,7 +82,7 @@ function recordingRpcClient(): {
         relationDeletes.push(input);
       },
     }),
-  } as unknown as RpcClient;
+  });
   return { rpcClient, relationDeletes };
 }
 
@@ -111,7 +115,7 @@ describe("deleteStream", () => {
       rpcClient,
     });
 
-    await service.deleteStream({ id: "stream-1" });
+    await service.deleteStream({ id: "stream-1" }, { emitHook: async () => {} });
 
     // The stream's ReBAC grants are cleared under the SAME qualified type the
     // access rule keys grants on (metricstream.stream), for this stream id.
@@ -130,7 +134,7 @@ describe("deleteStream", () => {
       sourceLifecycle,
     });
 
-    await service.deleteStream({ id: "stream-1" });
+    await service.deleteStream({ id: "stream-1" }, { emitHook: async () => {} });
 
     // The stream row itself is deleted, then the platform is told to strip this
     // stream's binding from every source.
@@ -154,7 +158,7 @@ describe("deleteStream", () => {
     });
 
     // The stream deletion already succeeded, so a failing cascade is logged.
-    await service.deleteStream({ id: "stream-1" });
+    await service.deleteStream({ id: "stream-1" }, { emitHook: async () => {} });
     expect(logger.warn).toHaveBeenCalled();
   });
 
@@ -168,7 +172,7 @@ describe("deleteStream", () => {
     });
 
     // No sourceLifecycle: the delete succeeds and the missing-service is warned.
-    await service.deleteStream({ id: "stream-1" });
+    await service.deleteStream({ id: "stream-1" }, { emitHook: async () => {} });
     expect(logger.warn).toHaveBeenCalled();
   });
 });

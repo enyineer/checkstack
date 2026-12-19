@@ -1,0 +1,16 @@
+{
+  "package": "@checkstack/integration-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "ProviderConfigExtension": "interface",
+      "ProviderConfigProps": "interface",
+      "default": "const",
+      "getProviderConfigExtension": "function",
+      "hasProviderConfigExtension": "function",
+      "integrationPlugin": "const",
+      "registerProviderConfigExtension": "function"
+    }
+  },
+  "patterns": []
+}

@@ -1,4 +1,4 @@
-import "@checkstack/test-utils-frontend/setup";
+import "@checkstack/test-dom-setup";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 import { TraceWaterfall } from "./TraceWaterfall";

@@ -1,5 +1,5 @@
 ---
-title: "Setting Up Secret Encryption"
+title: "Setting up secret encryption"
 description: "Checkstack automatically encrypts sensitive configuration data (like OAuth client secrets, API keys, database passwords) using AES-256-GCM encryption before storing them in the database."
 ---
 
@@ -8,11 +8,25 @@ Checkstack automatically encrypts sensitive configuration data (like OAuth clien
 > [!NOTE]
 > This page covers the AES-256-GCM encryption used for `x-secret` config fields (integration connections, the Vault auth credential, the local secret backend). For named secrets referenced via `${{ secrets.NAME }}`, backend selection (local or Vault), and the masking guarantee, see the [Secrets platform](/checkstack/developer-guide/backend/secrets/) reference.
 
-## Required Setup
+## Managing named secrets
+
+Named secrets live in **Settings > Organization > Secrets**, one list for health checks, automations, integrations, telemetry sources and GitOps.
+
+- **Used by**: each secret shows what references it. References in things you cannot open are counted ("2 items you cannot see") but never named, so a secret is never shown as unused while hidden references remain.
+- **Secret detail page**: click a secret's name to open `/settings/secrets/<name>`. It shows the storage backend, owner team, created, updated and last rotated dates, the rotation policy with its due state, and the full list of everything that uses the secret, grouped by kind and linked to each item. Set a new value, change the rotation policy or delete the secret from there. The value is never shown. The page needs the same access as the list.
+- **Named Used by chips**: in the list, the Used by column names the items (for example "API probe", "DB check") and collapses the rest into a "+N more" chip that opens a popover listing every item.
+- **Delete safety**: deleting a secret that is still referenced is refused with the list of references. Remove the references first, or delete with force when you accept that they break.
+- **Owner team**: a secret can be owned by a team. Team members with a grant on the secret can change it without the global secrets rule.
+- **Rotation**: set "Rotate every (days)" to get an ok, due or overdue status. Replacing a value records the rotation. For HashiCorp Vault, where values change outside Checkstack, record a rotation with "Mark rotated", otherwise the status stays unknown.
+
+- **Storage backend**: the strip under the page header shows where secret values are kept (the local encrypted store by default, or an external store such as HashiCorp Vault), whether the last check passed and when it ran. Click **Change backend** (or **Edit settings** when the active backend has settings) to open the setup page at `/settings/secrets/backend/setup`. Pick a backend, fill in its settings, and run **Run test** to check the draft without saving it. Saving without a test is allowed.
+- **Switching backend**: secrets are not copied or deleted. Your existing secrets stay in the old backend but stop resolving, because every `${{ secrets.NAME }}` reference now looks in the new one. A reference fails until a secret with that name exists there, so add the ones you still need (or, for a read-through store like Vault, make sure they already exist in it). Switching back makes the old secrets available again. The setup page explains this and asks you to tick a confirmation before it saves a switch.
+
+## Required setup
 
 You **must** set an `ENCRYPTION_MASTER_KEY` environment variable before using any features that store secrets.
 
-### Generate a New Key
+### Generate a new key
 
 ```bash
 # Generate a secure random 32-byte key
@@ -33,7 +47,7 @@ ENCRYPTION_MASTER_KEY=<your-generated-key-here>
 - Use different keys for development, staging, and production
 - Keep this key secure - if you lose it, encrypted secrets cannot be recovered
 
-### What Gets Encrypted?
+### What gets encrypted?
 
 Any configuration field marked with `configString({ "x-secret": true })` in the Zod schema will be automatically encrypted, including:
 - OAuth client secrets (GitHub, Google, etc.)
@@ -42,13 +56,13 @@ Any configuration field marked with `configString({ "x-secret": true })` in the 
 - SMTP passwords
 - Any other sensitive credentials
 
-### How It Works
+### How it works
 
 1. **On Save**: Secrets are automatically encrypted before being stored in the database
 2. **On Load**: Secrets are automatically decrypted when retrieved for use
 3. **For Frontend**: Secrets are redacted (completely removed) before being sent to the frontend
 
-### Decryption Failures Fail Loud
+### Decryption failures fail loud
 
 If a stored secret cannot be decrypted with any configured key (a wrong key, a missing key after rotation, or tampered ciphertext), the read fails closed:
 
@@ -57,7 +71,7 @@ If a stored secret cannot be decrypted with any configured key (a wrong key, a m
 
 This is deliberate. The platform never silently substitutes ciphertext for the real secret, so a broken key is surfaced to you immediately rather than letting a downstream consumer use ciphertext as if it were the secret.
 
-### Security Features
+### Security features
 
 - ✅ **AES-256-GCM** encryption (authenticated encryption)
 - ✅ **Unique IV per encryption** (prevents pattern analysis)  
@@ -77,7 +91,7 @@ This is deliberate. The platform never silently substitutes ciphertext for the r
 - Your key is not the correct length
 - Solution: Generate a new key using the command above (it will be the correct length)
 
-### Key Rotation
+### Key rotation
 
 Rotation is non-breaking: single-key setups (only `ENCRYPTION_MASTER_KEY` set) keep working unchanged, and the stored ciphertext format does not change.
 

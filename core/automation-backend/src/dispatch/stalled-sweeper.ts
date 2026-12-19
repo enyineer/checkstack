@@ -22,6 +22,12 @@
  * And expired `for:` dwell timers whose `automation-dwell` queue job was
  * lost: each is fired via `fireDwell` (which re-confirms state before
  * starting the run). Idempotent via the dwell row's delete-on-fire.
+ *
+ * And outcome-trigger latches (`first` / `all`) that went stale: the
+ * automation is gone or disabled, the trigger was removed or changed (a write
+ * that bypassed the latch-cleanup store, e.g. GitOps), or the aggregate is no
+ * longer met but the change that should have re-armed it was missed. The
+ * sweeper only ever DELETES a latch (re-arms); it never fires.
  */
 import type { Logger } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
@@ -29,7 +35,12 @@ import { extractErrorMessage } from "@checkstack/common";
 import type { AutomationStore } from "../automation-store";
 import { checkWaitUntil, recoverStalledRun, resumeRun } from "./engine";
 import { fireDwell } from "./dwell";
-import { startRunRespectingMode } from "./trigger-subscriber";
+import {
+  evaluateAggregate,
+  outcomeTriggerFingerprint,
+  parseOutcomeParams,
+} from "./outcome-gate";
+import { deriveTriggerId, startRunRespectingMode } from "./trigger-subscriber";
 import type { DispatchDeps } from "./types";
 
 export interface StalledSweeperArgs {
@@ -45,8 +56,14 @@ export interface StalledSweeperArgs {
 export interface StalledSweeper {
   /** Run one sweep cycle. Useful in tests. */
   sweep: () => Promise<void>;
-  /** Stop the periodic polling. */
+  /** Stop the periodic polling. A sweep already running is left to finish. */
   stop: () => void;
+  /**
+   * Stop the periodic polling AND wait for a sweep that is running right now
+   * to finish (graceful shutdown: no query may be left running when the
+   * database pool closes). Idempotent.
+   */
+  stopAndWait: () => Promise<void>;
 }
 
 const DEFAULT_STALE_MS = 60_000; // 1 minute
@@ -76,24 +93,39 @@ export function startStalledSweeper(
     await sweepExpiredWaitLocks(args);
     await sweepExpiredDwells(args);
     await sweepExpiredWindowEvents(args);
+    await sweepStaleLatches(args);
     await sweepStalledRuns(args, staleMs);
   };
 
+  let running: Promise<void> | undefined;
   let timer: ReturnType<typeof setInterval> | undefined = setInterval(() => {
-    sweep().catch((error) => {
-      args.logger.warn(
-        `automation stalled sweeper failed: ${extractErrorMessage(error)}`,
-      );
-    });
+    // A slow sweep never overlaps the next tick.
+    if (running) return;
+    const current = sweep()
+      .catch((error) => {
+        args.logger.warn(
+          `automation stalled sweeper failed: ${extractErrorMessage(error)}`,
+        );
+      })
+      .finally(() => {
+        if (running === current) running = undefined;
+      });
+    running = current;
   }, intervalMs);
+
+  const stop = () => {
+    if (timer) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+  };
 
   return {
     sweep,
-    stop: () => {
-      if (timer) {
-        clearInterval(timer);
-        timer = undefined;
-      }
+    stop,
+    stopAndWait: async () => {
+      stop();
+      await running;
     },
   };
 }
@@ -273,3 +305,80 @@ async function sweepExpiredWindowEvents(
   }
 }
 
+
+/**
+ * Latch backstop (outcome triggers with behavior first / all). Deletes a
+ * latch whose automation is gone / disabled, whose trigger no longer exists or
+ * changed (fingerprint), or whose aggregate is no longer met. Re-evaluation
+ * runs under the same per-trigger lock as the gate, so it never races a fire.
+ */
+export async function sweepStaleLatches(
+  args: Pick<StalledSweeperArgs, "deps" | "automationStore" | "logger">,
+): Promise<void> {
+  const outcomeDeps = args.deps.outcomes;
+  if (!outcomeDeps) return;
+  let latches;
+  try {
+    latches = await outcomeDeps.latchStore.listAll();
+  } catch (error) {
+    args.logger.warn(
+      `automation sweeper failed to list outcome latches: ${extractErrorMessage(error)}`,
+    );
+    return;
+  }
+  for (const latch of latches) {
+    try {
+      const automation = await args.automationStore.getById(latch.automationId);
+      if (!automation || automation.status !== "enabled") {
+        await outcomeDeps.latchStore.deleteForAutomation({
+          automationId: latch.automationId,
+        });
+        continue;
+      }
+      const trigger = automation.definition.triggers.find(
+        (t) => (t.id ?? deriveTriggerId(t)) === latch.triggerId,
+      );
+      const outcome = trigger
+        ? outcomeDeps.outcomes.getOutcome(trigger.event)
+        : undefined;
+      if (
+        !trigger ||
+        !outcome ||
+        !trigger.target ||
+        (trigger.behavior !== "first" && trigger.behavior !== "all") ||
+        outcomeTriggerFingerprint(trigger) !== latch.fingerprint ||
+        !automation.runAs
+      ) {
+        await outcomeDeps.latchStore.delete(latch);
+        continue;
+      }
+      const behavior = trigger.behavior;
+      const target = trigger.target;
+      const runAs = automation.runAs;
+      const lockKey = `automation.outcome-latch:${automation.id}:${latch.triggerId}`;
+      const recheck = async () => {
+        const verdict = await evaluateAggregate({
+          outcome,
+          target,
+          behavior,
+          params: await parseOutcomeParams(outcome, trigger.config),
+          outcomeDeps,
+          reader: await outcomeDeps.readerForApplication(runAs),
+          entityResolverFor: args.deps.entityResolverFor,
+        });
+        // An evaluation that fails (cap, broken provider) leaves the latch:
+        // the gate fails closed on the same input, so nothing can double-fire.
+        if (verdict.ok && !verdict.met) {
+          await outcomeDeps.latchStore.delete(latch);
+        }
+      };
+      await (outcomeDeps.withLatchLock
+        ? outcomeDeps.withLatchLock(lockKey, recheck)
+        : recheck());
+    } catch (error) {
+      args.logger.warn(
+        `automation sweeper failed to check outcome latch ${latch.automationId}/${latch.triggerId}: ${extractErrorMessage(error)}`,
+      );
+    }
+  }
+}

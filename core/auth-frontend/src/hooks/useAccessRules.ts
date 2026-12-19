@@ -11,7 +11,7 @@ export const useAccessRules = () => {
   // for authenticated users their own grants, for anonymous visitors the
   // configurable "anonymous" role's grants (the `accessRules` procedure is
   // public). Gating on these makes guest UI match what a guest may actually do.
-  const { data, isLoading } = authClient.accessRules.useQuery(
+  const { data, isLoading } = authClient.getMyAccessRules.useAccessFactQuery(
     {},
     {
       enabled: !sessionPending,
@@ -21,13 +21,15 @@ export const useAccessRules = () => {
   // `isAuthenticated` lets callers additionally gate logged-in-only UI (e.g.
   // Notification Settings) that needs a real user rather than a specific rule.
   // `isInAnyTeam` gates surfaces (the Teams page/nav) that a team member or
-  // manager should reach even without a global team rule.
+  // manager should reach even without a global team rule. `managesAnyTeam` is
+  // the change-level fact (settings show only what you can change).
   if (sessionPending) {
     return {
       accessRules: [],
       loading: true,
       isAuthenticated: false,
       isInAnyTeam: false,
+      managesAnyTeam: false,
     };
   }
 
@@ -36,5 +38,6 @@ export const useAccessRules = () => {
     loading: isLoading,
     isAuthenticated: !!session?.user,
     isInAnyTeam: data?.isInAnyTeam ?? false,
+    managesAnyTeam: data?.managesAnyTeam ?? false,
   };
 };

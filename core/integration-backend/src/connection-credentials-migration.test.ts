@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { configSecret } from "@checkstack/backend-api";
+import { secret } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import type {
   Logger,
@@ -18,7 +19,7 @@ import { inflateConnectionCredentials } from "./connection-credentials";
 
 const schema = z.object({
   baseUrl: z.string(),
-  apiToken: configSecret({ id: "apiToken" }),
+  apiToken: secret({ id: "apiToken" }),
 });
 
 function fakeInternal(): InternalSecretsService & { store: Map<string, string> } {
@@ -49,12 +50,12 @@ const noopResolver: SecretResolverService = {
 function fakeConfigService(): ConfigService {
   const store = new Map<string, unknown>();
   return {
-    get: async (id) => store.get(id) as never,
-    getRedacted: async (id) => store.get(id) as never,
-    set: async (id, _s, _v, data) => {
+    get: async ({ id }) => store.get(id) as never,
+    getRedacted: async ({ id }) => store.get(id) as never,
+    set: async ({ id, data }) => {
       store.set(id, data);
     },
-    delete: async (id) => {
+    delete: async ({ id }) => {
       store.delete(id);
     },
     list: async () => [...store.keys()],
@@ -95,11 +96,13 @@ describe("migrateConnectionCredentials", () => {
     expect(JSON.stringify(stored)).not.toContain("inline-secret-1");
 
     // Reversible: a backup of the original raw config exists.
-    const backup = await configService.get(
-      "integration_connection_credbackup_integration-jira_jira_c1",
-      z.object({ config: z.record(z.string(), z.unknown()) }),
-      1,
-    );
+    const backup = await configService.get({
+      id: "integration_connection_credbackup_integration-jira_jira_c1",
+      config: new Versioned({
+        version: 1,
+        schema: z.object({ config: z.record(z.string(), z.unknown()) }),
+      }),
+    });
     expect((backup as { config: Record<string, unknown> }).config.apiToken).toBe(
       "inline-secret-1",
     );

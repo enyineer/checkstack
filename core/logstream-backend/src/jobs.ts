@@ -1,0 +1,43 @@
+import type { JobSpec } from "@checkstack/backend-api";
+
+/**
+ * The `logstream-maintenance` recurring jobs. They share ONE queue and consumer group
+ * (the queue and group names below are persisted in the queue backend), each
+ * with a stable recurring-job key so every pod converges to one schedule per
+ * job. Persisted strings are pinned: they predate the naming convention.
+ * Pinned by `scripts/persisted-ids.test.ts`.
+ */
+const MAINTENANCE_NAMES = {
+  queue: "logstream-maintenance",
+  group: "logstream-maintenance-worker",
+} as const;
+
+/** A failing pass is retried by the queue (its default of 3 attempts). */
+const MAINTENANCE_RETRIES = 3;
+
+/** Silence detection (minutely). */
+export const silenceMaintenanceJob = {
+  id: "silence",
+  intervalSeconds: 60,
+  retries: MAINTENANCE_RETRIES,
+  names: { ...MAINTENANCE_NAMES, jobId: "logstream-silence-minutely" },
+} satisfies JobSpec;
+
+/** Minute to hourly rollup (hourly). */
+export const rollupMaintenanceJob = {
+  id: "rollup",
+  intervalSeconds: 60 * 60,
+  retries: MAINTENANCE_RETRIES,
+  names: { ...MAINTENANCE_NAMES, jobId: "logstream-rollup-hourly" },
+} satisfies JobSpec;
+
+/** Retention cleanup (daily). */
+export const cleanupMaintenanceJob = {
+  id: "cleanup",
+  intervalSeconds: 24 * 60 * 60,
+  retries: MAINTENANCE_RETRIES,
+  names: { ...MAINTENANCE_NAMES, jobId: "logstream-cleanup-daily" },
+} satisfies JobSpec;
+
+/** Every maintenance job spec of the plugin, for the persisted-ids test. */
+export const logstreamMaintenanceJobs = [silenceMaintenanceJob, rollupMaintenanceJob, cleanupMaintenanceJob] as const;

@@ -1,9 +1,3 @@
-import { definePluginMetadata } from "@checkstack/common";
-
-/**
- * Plugin metadata for the Queue BullMQ backend.
- * This is the single source of truth for the plugin ID.
- */
-export const pluginMetadata = definePluginMetadata({
-  pluginId: "queue-bullmq",
-});
+// The metadata is defined once, in the common package, so the plugin id and
+// display name cannot drift between the two.
+export { pluginMetadata } from "@checkstack/queue-bullmq-common";

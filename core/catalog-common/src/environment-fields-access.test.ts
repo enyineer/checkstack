@@ -8,7 +8,7 @@ import {
 
 /**
  * Behavioral pin for the handler-enforced environment-fields read rule
- * (documented on listEnvironments / getEnvironment / getSystemEnvironments via
+ * (documented on listEnvironments / getEnvironment / listSystemEnvironments via
  * `accessNote`). Fields are readable by exactly the callers who could ATTACH a
  * system to the environment (they manage any system), plus its editors.
  */

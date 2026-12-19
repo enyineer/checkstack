@@ -38,7 +38,7 @@ import type {
   IngestAuthResult,
   IngestAuthenticator,
 } from "@checkstack/ingest-utils";
-import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend";
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 import {
   SatelliteTraceBatchSchema,
   fromWireSpan,
@@ -50,7 +50,7 @@ import type { StreamConfigResolver } from "../ingest/stream-config";
 import type { ActivityStore } from "../storage/ports";
 
 /** The capability kind this handler owns (matches the agent-side receiver tag). */
-export const TRACESTREAM_CAPABILITY_KIND = "tracestream";
+export const TRACESTREAM_CAPABILITY_KIND = "tracestream.forward";
 
 export function createTracestreamSatelliteCapabilityHandler({
   auth,
@@ -98,6 +98,16 @@ export function createTracestreamSatelliteCapabilityHandler({
 
   return {
     kind: TRACESTREAM_CAPABILITY_KIND,
+    advertises: [
+      {
+        id: "trace-receivers",
+        label: "Trace receivers",
+        description:
+          "Runs local OTLP and native HTTP trace receivers, so span exporters in this zone send to the satellite instead of the core.",
+        order: 30,
+      },
+    ],
+    payloadVersion: 1,
     async handleTelemetryBatch({ satelliteId, payload, droppedByGroup }) {
       const parsed = SatelliteTraceBatchSchema.safeParse(payload);
       if (!parsed.success) {

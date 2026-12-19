@@ -2,6 +2,7 @@
   "extends": "@checkstack/tsconfig/frontend.json",
   "include": [
     "tests",
+    "manual",
     "playwright.config.ts",
     "satellite-telemetry.e2e.it.test.ts"
   ],

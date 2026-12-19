@@ -38,7 +38,12 @@ export function describeRunSubject({
  * Unknown shapes fall back to the raw path.
  */
 export function describeStepPath(actionPath: string): string {
-  const segments = [...actionPath.matchAll(/([a-z_]+)\[(\d+)\]|\.?([a-z_]+)(?=\.|$)/g)];
+  // `(?<![a-z_])`: a name only starts at the start of its run. A start inside a
+  // run fails exactly when the run's own start does, so this only skips the
+  // quadratic retries.
+  const segments = [
+    ...actionPath.matchAll(/(?<![a-z_])([a-z_]+)\[(\d+)\]|\.?(?<![a-z_])([a-z_]+)(?=\.|$)/g),
+  ];
   if (segments.length === 0) return actionPath;
   const parts: string[] = [];
   for (const [, name, indexText, bare] of segments) {

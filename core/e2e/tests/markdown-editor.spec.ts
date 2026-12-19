@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { pickResource } from "./support/pickers";
+import { createSystemViaEditor } from "./support/catalog";
 
 /**
  * Authenticated E2E for the markdown authoring surface: the Write/Preview
@@ -25,6 +27,20 @@ const SYSTEM_NAME = `Markdown E2E System-${NS}`;
 const MAINTENANCE_TITLE = `Database upgrade-${NS}`;
 const INCIDENT_TITLE = `Checkout degraded-${NS}`;
 
+/**
+ * Search terms that identify THIS run's records and nothing else.
+ *
+ * The e2e database is shared by every spec running in parallel, so a
+ * human-readable substring like "Database" matches a dozen other runs' records.
+ * The picker offers at most five results per record type (`limitPerType` in
+ * `searchMentions`), so with enough parallel runs this spec's own record is
+ * pushed clean off the list and the picker looks broken when it is not. These
+ * carry the namespaced suffix, which is unique per run, and stay whitespace-free
+ * because a mention query may not contain whitespace.
+ */
+const MAINTENANCE_QUERY = `upgrade-${NS}`;
+const INCIDENT_QUERY = `degraded-${NS}`;
+
 const NAV = 30_000;
 
 /**
@@ -40,39 +56,26 @@ test.describe("markdown editor", () => {
   test("seeds a system for the incident and maintenance to target", async ({
     page,
   }) => {
-    await page.goto("/catalog/config", { timeout: NAV });
+    await page.goto("/systems?configure=1", { timeout: NAV });
     await expect(
-      page.getByRole("heading", { name: "Catalog Management" }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV });
 
-    const addFirst = page.getByRole("button", { name: "Add your first system" });
-    const addFirstVisible = await addFirst.isVisible().catch(() => false);
-    await (addFirstVisible
-      ? addFirst.click()
-      : page.getByRole("button", { name: "Add System" }).click());
+    // The page header's "Add system" opens the full-page "New system" editor.
+    await createSystemViaEditor({ page, name: SYSTEM_NAME });
 
-    const dialog = page.getByRole("dialog");
+    // Resolve the system's id from the browse view.
+    await page.goto("/systems", { waitUntil: "commit" });
+    // The Systems landing is a flat table (worst status first); wait for
+    // its rows instead of expanding group sections.
     await expect(
-      dialog.getByRole("heading", { name: "Create System" }),
-    ).toBeVisible();
-    await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await dialog.getByRole("button", { name: "Create System" }).click();
-    await expect(dialog).toBeHidden({ timeout: NAV });
+      page.getByRole("main").getByTestId("systems-table-row").first(),
+    ).toBeVisible({ timeout: NAV });
 
-    // Resolve the system's id from the browse view. Systems sit inside
-    // collapsible group sections, so expand any collapsed one first.
-    await page.goto("/catalog/", { waitUntil: "commit" });
-    const groupHeaders = page.getByRole("button", { name: /\d+ systems?$/ });
-    await expect(groupHeaders.first()).toBeVisible({ timeout: NAV });
-    const headerCount = await groupHeaders.count();
-    for (let i = 0; i < headerCount; i++) {
-      const header = groupHeaders.nth(i);
-      if ((await header.getAttribute("aria-expanded")) !== "true") {
-        await header.click();
-      }
-    }
-
-    const systemLink = page.getByRole("link").filter({ hasText: SYSTEM_NAME });
+    const systemLink = page
+      .getByRole("main")
+      .getByRole("link")
+      .filter({ hasText: SYSTEM_NAME });
     await expect(systemLink.first()).toBeVisible({ timeout: NAV });
     const href = await systemLink.first().getAttribute("href");
     systemId = href?.split("/").pop() ?? "";
@@ -82,17 +85,21 @@ test.describe("markdown editor", () => {
   test("the description field offers a Preview tab that renders markdown", async ({
     page,
   }) => {
-    await page.goto("/maintenance/config", { timeout: NAV });
-
-    await page.getByRole("button", { name: "Create Maintenance" }).click();
-    const dialog = page.getByRole("dialog");
+    // The full-page maintenance editor (it replaced the dialog).
+    await page.goto("/maintenance/new", { timeout: NAV });
+    const dialog = page.locator("#main-content");
     await expect(
-      dialog.getByRole("heading", { name: "Create Maintenance" }),
+      dialog.getByRole("heading", { name: "Schedule maintenance", level: 1 }),
     ).toBeVisible({ timeout: NAV });
 
     await dialog.getByLabel("Title").fill(MAINTENANCE_TITLE);
     // A maintenance requires a system, same as an incident.
-    await dialog.getByText(SYSTEM_NAME, { exact: true }).click();
+    await pickResource({
+      page,
+      scope: dialog,
+      label: "Systems",
+      name: SYSTEM_NAME,
+    });
 
     // The description is a MarkdownEditor: a Write/Preview tablist plus a
     // toolbar, in place of the plain textarea it replaced.
@@ -121,26 +128,27 @@ test.describe("markdown editor", () => {
     await expect(dialog.getByLabel("Description")).toBeVisible();
 
 
-    await dialog.getByRole("button", { name: "Create", exact: true }).click();
-    await expect(dialog).toBeHidden({ timeout: NAV });
+    await dialog
+      .getByRole("button", { name: "Schedule maintenance", exact: true })
+      .click();
+    // The new window opens on its own page.
+    await expect(page).toHaveURL(/\/maintenance\/(?!new)[^/?]+(\?|$)/, {
+      timeout: NAV,
+    });
   });
 
   test("an empty editor says there is nothing to preview", async ({ page }) => {
-    await page.goto("/incident/config", { timeout: NAV });
-    await page
-      .getByRole("button", { name: "Report Incident", exact: true })
-      .click();
-
-    const dialog = page.getByRole("dialog");
+    // The full-page create editor (it replaced the dialog).
+    await page.goto("/incidents/new", { timeout: NAV });
+    const editor = page.getByRole("main");
     await expect(
-      dialog.getByRole("heading", { name: "Create Incident" }),
+      page.getByRole("heading", { name: "Report incident", level: 1 }),
     ).toBeVisible({ timeout: NAV });
 
-    // Retry the switch: clicking a tab while the dialog is still running its
-    // open animation can land before the handler is live, so a single click is
-    // flaky here (it passed one run and failed the next). Retrying proves the
-    // behaviour without pinning the test to animation timing.
-    const previewTab = dialog
+    // Retry the switch: a click right after navigation can land before the
+    // handler is live. Retrying proves the behaviour without pinning the test
+    // to timing.
+    const previewTab = editor
       .getByRole("tablist", { name: "Editor mode" })
       .getByRole("tab", { name: "preview" });
     await expect(async () => {
@@ -151,16 +159,7 @@ test.describe("markdown editor", () => {
       });
     }).toPass({ timeout: NAV });
 
-    await expect(dialog.getByText("Nothing to preview.")).toBeVisible();
-
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    const discard = page.getByRole("dialog", { name: "Discard changes?" });
-    if (await discard.isVisible().catch(() => false)) {
-      await discard.getByRole("button", { name: "Discard" }).click();
-    }
-    await expect(
-      page.getByRole("dialog", { name: "Create Incident" }),
-    ).toBeHidden();
+    await expect(editor.getByText("Nothing to preview.")).toBeVisible();
   });
 
   test("the DESCRIPTION field offers mentions too, not just update messages", async ({
@@ -175,25 +174,22 @@ test.describe("markdown editor", () => {
     // handled it (the description is one of the documents fed to
     // `useMentionResolution`), so a reference WOULD have resolved on the detail
     // page - there was simply no way to author one.
-    await page.goto("/incident/config", { timeout: NAV });
-    await page
-      .getByRole("button", { name: "Report Incident", exact: true })
-      .click();
-
-    const dialog = page.getByRole("dialog");
+    // The full-page create editor (it replaced the dialog).
+    await page.goto("/incidents/new", { timeout: NAV });
+    const editor = page.getByRole("main");
     await expect(
-      dialog.getByRole("heading", { name: "Create Incident" }),
+      page.getByRole("heading", { name: "Report incident", level: 1 }),
     ).toBeVisible({ timeout: NAV });
 
-    const description = dialog.getByLabel("Description");
+    const description = editor.getByLabel("Description");
     await description.fill("Follow-up to ");
     await description.press("#");
     // Human-paced: the trigger state is synced from key events, so
     // machine-speed input can leave it behind and insert over a stale range.
-    await description.pressSequentially("Database", { delay: 25 });
+    await description.pressSequentially(MAINTENANCE_QUERY, { delay: 25 });
 
-    // The picker is a portal, so it is NOT inside the dialog's subtree in the
-    // accessibility tree sense - query it from the page, not from `dialog`.
+    // The picker is a portal, so it is NOT inside the editor's subtree in the
+    // accessibility tree sense - query it from the page, not from `editor`.
     const suggestions = page.getByRole("listbox", {
       name: "Mention suggestions",
     });
@@ -211,35 +207,29 @@ test.describe("markdown editor", () => {
       ),
     );
 
-    // Leave the DB as we found it - this spec's chain creates its incident in
-    // the next test, and a stray extra one would confuse its row lookup.
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    const discard = page.getByRole("dialog", { name: "Discard changes?" });
-    if (await discard.isVisible().catch(() => false)) {
-      await discard.getByRole("button", { name: "Discard" }).click();
-    }
-    await expect(
-      page.getByRole("dialog", { name: "Create Incident" }),
-    ).toBeHidden();
+    // Nothing is saved: this spec's chain creates its incident in the next
+    // test, and a stray extra one would confuse its row lookup.
   });
 
   test("creates an incident to author updates against", async ({ page }) => {
-    await page.goto("/incident/config", { timeout: NAV });
-    await page
-      .getByRole("button", { name: "Report Incident", exact: true })
-      .click();
-
-    const dialog = page.getByRole("dialog");
+    // The full-page create editor (it replaced the dialog).
+    await page.goto("/incidents/new", { timeout: NAV });
+    const editor = page.getByRole("main");
     await expect(
-      dialog.getByRole("heading", { name: "Create Incident" }),
+      page.getByRole("heading", { name: "Report incident", level: 1 }),
     ).toBeVisible({ timeout: NAV });
 
-    await dialog.getByLabel("Title").fill(INCIDENT_TITLE);
-    // The affected-systems picker is a selectable row, not a button - same
-    // selector the maintenance spec uses.
-    await dialog.getByText(SYSTEM_NAME, { exact: true }).click();
-    await dialog.getByRole("button", { name: "Create", exact: true }).click();
-    await expect(dialog).toBeHidden({ timeout: NAV });
+    await editor.getByLabel("Title").fill(INCIDENT_TITLE);
+    // Search the affected-systems picker for the seeded system.
+    await pickResource({
+      page,
+      scope: editor,
+      label: "Affected systems",
+      name: SYSTEM_NAME,
+    });
+    await editor.getByRole("button", { name: "Report incident", exact: true }).click();
+    // A new incident opens on its own page.
+    await expect(page).toHaveURL(/\/incidents\/(?!new)[^/?]+(\?|$)/, { timeout: NAV });
 
     await expect(page.getByText(INCIDENT_TITLE).first()).toBeVisible({
       timeout: NAV,
@@ -268,7 +258,7 @@ test.describe("markdown editor", () => {
     await message.fill("Caused by ");
     // The picker triggers on a `#` that starts a word.
     await message.press("#");
-    await message.pressSequentially("Database");
+    await message.pressSequentially(MAINTENANCE_QUERY);
 
     const suggestions = page.getByRole("listbox", {
       name: "Mention suggestions",
@@ -390,6 +380,17 @@ test.describe("markdown editor", () => {
     // Only meaningful with something to move to.
     test.skip(optionCount < 2, "needs at least two mentionable records");
 
+    // The picker must START on the first suggestion. The popover can open UNDER
+    // a cursor the author has not moved (they left it on the button that opened
+    // the form), and the browser fires `mouseenter` on the option that lands
+    // under it. Honouring that `mouseenter` moved the highlight onto a record
+    // nobody pointed at, so ArrowDown then stepped from there and Enter inserted
+    // the wrong record - which is exactly how this test failed about one run in
+    // three under load. The stationary-pointer case itself is pinned
+    // deterministically in `MarkdownEditor.mentionPicker.test.tsx`, because
+    // Playwright cannot deliver a `mouseenter` without moving the mouse.
+    await expect(options.nth(0)).toHaveAttribute("aria-selected", "true");
+
     // Read the option TITLES from their label span. `textContent()` on the
     // option would concatenate the title and the description with no separator,
     // and only the title is inserted into the document.
@@ -413,6 +414,69 @@ test.describe("markdown editor", () => {
     await expect(message).not.toHaveValue(new RegExp(escapeRegex(firstTitle)));
   });
 
+  /**
+   * The change capture for the mention picker, kept apart from the keyboard test
+   * above on purpose: that one runs at the DEFAULT viewport, where the popover
+   * can open under the cursor the form left behind (the geometry that produced
+   * the flake). Resizing it would move the popover and quietly defuse the guard.
+   *
+   * Nothing here mutates data, so it sits anywhere in the chain after the
+   * incident exists.
+   */
+  test("captures the mention picker with the first option highlighted", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openIncidentDetail(page);
+
+    const message = await openUpdateForm(page);
+    // Capture the SETTLED state. The popover fades in over 150ms and the option
+    // rows transition their colour, so a screenshot taken mid-flight shows the
+    // page bleeding through the list with the highlight still in transit (and
+    // Playwright's screenshot does not fast-forward either). This is a capture
+    // concern only - the assertions below run against the real component.
+    await page.addStyleTag({
+      content:
+        "* { transition: none !important; animation: none !important; }",
+    });
+    await message.fill("See ");
+    await message.press("#");
+
+    const suggestions = page.getByRole("listbox", {
+      name: "Mention suggestions",
+    });
+    await expect(suggestions).toBeVisible({ timeout: NAV });
+
+    const options = suggestions.getByRole("option");
+    test.skip(
+      (await options.count()) < 2,
+      "needs at least two mentionable records",
+    );
+
+    // Park the pointer off the list. At this viewport the popover opens above
+    // the field, under the cursor the form left behind, and its hover tint would
+    // otherwise read as the highlight in the capture.
+    await page.mouse.move(0, 0);
+
+    // The picker opens on the first suggestion.
+    await expect(options.nth(0)).toHaveAttribute("aria-selected", "true");
+    await page.screenshot({
+      path: process.env.SHOTS_DIR
+        ? `${process.env.SHOTS_DIR}/mention-picker-first-option-highlighted.png`
+        : undefined,
+    });
+
+    // And ArrowDown moves it to the next one.
+    await message.press("ArrowDown");
+    await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(options.nth(0)).toHaveAttribute("aria-selected", "false");
+    await page.screenshot({
+      path: process.env.SHOTS_DIR
+        ? `${process.env.SHOTS_DIR}/mention-picker-second-option-highlighted.png`
+        : undefined,
+    });
+  });
+
   test("a posted mention renders as a link and appears in Referenced items", async ({
     page,
   }) => {
@@ -421,7 +485,7 @@ test.describe("markdown editor", () => {
     const message = await openUpdateForm(page);
     await message.fill("Related to ");
     await message.press("#");
-    await message.pressSequentially("Database");
+    await message.pressSequentially(MAINTENANCE_QUERY);
 
     const suggestions = page.getByRole("listbox", {
       name: "Mention suggestions",
@@ -431,11 +495,11 @@ test.describe("markdown editor", () => {
       .getByRole("option", { name: new RegExp(MAINTENANCE_TITLE) })
       .click();
 
-    await page.getByRole("button", { name: "Post Update" }).click();
+    await page.getByRole("button", { name: "Post update" }).click();
     // The form closes only in the mutation's onSuccess. Asserted on the message
     // FIELD, never the submit button, which relabels to "Posting..." the moment
     // submit starts and would make this pass before the post landed.
-    await expect(page.getByLabel("Update Message")).toBeHidden({
+    await expect(page.getByLabel("Update message")).toBeHidden({
       timeout: NAV,
     });
 
@@ -449,7 +513,9 @@ test.describe("markdown editor", () => {
     // dead text (react-markdown blanks any href outside its safe-protocol list
     // before the renderer sees it). Asserting the count is what distinguishes
     // "the mention resolved" from "the chip exists".
-    const mentionLinks = page.getByRole("link", { name: MAINTENANCE_TITLE });
+    const mentionLinks = page
+      .getByRole("main")
+      .getByRole("link", { name: MAINTENANCE_TITLE });
     await expect(mentionLinks).toHaveCount(2, { timeout: NAV });
     for (const link of await mentionLinks.all()) {
       await expect(link).toHaveAttribute("href", /\/maintenance\/[\w-]+/);
@@ -480,7 +546,7 @@ test.describe("markdown editor", () => {
     await message.press("#");
     // Human-paced: the picker's trigger state is synced from key events, so
     // machine-speed input can leave it behind and insert over a stale range.
-    await message.pressSequentially("Checkout", { delay: 25 });
+    await message.pressSequentially(INCIDENT_QUERY, { delay: 25 });
 
     const suggestions = page.getByRole("listbox", {
       name: "Mention suggestions",
@@ -491,16 +557,18 @@ test.describe("markdown editor", () => {
       .click();
     await expect(message).toHaveValue(/\(checkstack:incident\/[\w-]+\)/);
 
-    await page.getByRole("button", { name: "Post Update" }).click();
-    await expect(page.getByLabel("Update Message")).toBeHidden({
+    await page.getByRole("button", { name: "Post update" }).click();
+    await expect(page.getByLabel("Update message")).toBeHidden({
       timeout: NAV,
     });
 
     // Inline mention + "Referenced items" chip, both pointing at the incident.
-    const mentionLinks = page.getByRole("link", { name: INCIDENT_TITLE });
+    const mentionLinks = page
+      .getByRole("main")
+      .getByRole("link", { name: INCIDENT_TITLE });
     await expect(mentionLinks).toHaveCount(2, { timeout: NAV });
     for (const link of await mentionLinks.all()) {
-      await expect(link).toHaveAttribute("href", /\/incident\/[\w-]+/);
+      await expect(link).toHaveAttribute("href", /\/incidents\/[\w-]+/);
     }
   });
 
@@ -527,7 +595,7 @@ test.describe("markdown editor", () => {
     const message = await openUpdateForm(page);
     await message.fill("Recurrence of ");
     await message.press("#");
-    await message.pressSequentially("Checkout", { delay: 25 });
+    await message.pressSequentially(INCIDENT_QUERY, { delay: 25 });
 
     const suggestions = page.getByRole("listbox", {
       name: "Mention suggestions",
@@ -553,23 +621,23 @@ function escapeRegex(value: string): string {
 }
 
 /**
- * Opens the namespaced incident's detail page via its system's incident
- * history - the only UI path in (the incident list renders titles as text).
+ * Opens the namespaced incident's detail page via its system's Incidents tab
+ * - the only UI path in (the incident list renders titles as text).
  */
 async function openIncidentDetail(page: Page): Promise<void> {
   expect(systemId).not.toBe("");
-  await page.goto(`/incident/system/${systemId}/incidents`, {
+  await page.goto(`/systems/${systemId}/incidents`, {
     waitUntil: "commit",
   });
   await expect(
-    page.getByRole("heading", { name: /Incident History/ }),
+    page.getByTestId("system-incidents-tab"),
   ).toBeVisible({ timeout: NAV });
 
   const row = page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) });
   await expect(row).toBeVisible({ timeout: NAV });
   await row.click();
 
-  await expect(page).toHaveURL(/\/incident\/[^/]+(\?|$)/, { timeout: NAV });
+  await expect(page).toHaveURL(/\/incidents\/(?!config)[^/]+(\?|$)/, { timeout: NAV });
   await expect(
     page.getByRole("heading", { name: INCIDENT_TITLE }),
   ).toBeVisible({ timeout: NAV });
@@ -581,7 +649,7 @@ async function openIncidentDetail(page: Page): Promise<void> {
  */
 async function openMaintenanceDetail(page: Page): Promise<void> {
   expect(systemId).not.toBe("");
-  await page.goto(`/maintenance/system/${systemId}/history`, {
+  await page.goto(`/systems/${systemId}/incidents?kind=maintenance`, {
     waitUntil: "commit",
   });
   await page
@@ -594,11 +662,11 @@ async function openMaintenanceDetail(page: Page): Promise<void> {
 
 /** Opens the "add update" form and returns its message textarea. */
 async function openUpdateForm(page: Page) {
-  const addUpdate = page.getByRole("button", { name: /Add Update/i }).first();
+  const addUpdate = page.getByRole("button", { name: /Add update/i }).first();
   if (await addUpdate.isVisible().catch(() => false)) {
     await addUpdate.click();
   }
-  const message = page.getByLabel("Update Message");
+  const message = page.getByLabel("Update message");
   await expect(message).toBeVisible({ timeout: NAV });
   return message;
 }

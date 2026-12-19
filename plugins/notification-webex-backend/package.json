@@ -19,10 +19,11 @@
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/notification-backend": "workspace:*",
+    "@checkstack/notification-backend-api": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {
+    "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "typescript": "^5.7.2"
   },

@@ -1,4 +1,4 @@
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -8,15 +8,5 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const announcementAccess = {
   /** Manage announcements — create, edit, and delete. Admin-only. */
-  manage: access(
-    "announcement",
-    "manage",
-    "Manage announcements — create, edit, and delete",
-    { pluginId: pluginMetadata.pluginId },
-  ),
+  manage: defineAccessRule(pluginMetadata, { resource: "announcement", level: "manage", description: "Manage announcements — create, edit, and delete" }),
 };
-
-/**
- * All access rules for registration with the plugin system.
- */
-export const announcementAccessRules = [announcementAccess.manage];

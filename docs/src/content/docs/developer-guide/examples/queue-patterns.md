@@ -12,16 +12,21 @@ Use a shared consumer group when work should be processed by exactly one instanc
 ```typescript
 const queue = queueManager.getQueue<EmailJob>('emails');
 
-await queue.consume(async (job) => {
-  const { to, subject, body } = job.data;
-  await sendEmail({ to, subject, body });
-}, {
-  consumerGroup: 'emails',  // Shared across all instances
-  maxRetries: 3,
+await queue.consume({
+  consumer: async (job) => {
+    const { to, subject, body } = job.data;
+    await sendEmail({ to, subject, body });
+  },
+  options: {
+    consumerGroup: 'emails',  // Shared across all instances
+    maxRetries: 3,
+  },
 });
 
 // Any instance may pick this up
-await queue.enqueue({ to: 'user@example.com', subject: 'Welcome', body: '...' });
+await queue.enqueue({
+  data: { to: 'user@example.com', subject: 'Welcome', body: '...' },
+});
 ```
 
 **Key points:**
@@ -38,16 +43,19 @@ Use broadcast pattern when all instances must process each message.
 // Unique consumer group per instance = broadcast
 const queue = queueManager.getQueue<AccessRuleSyncData>('access-rule-sync');
 
-await queue.consume(async (job) => {
-  const { userId, roles } = job.data;
-  await accessCache.refresh(userId, roles);
-}, {
-  consumerGroup: `access-rule-sync:${instanceId}`, // Unique!
-  maxRetries: 3,
+await queue.consume({
+  consumer: async (job) => {
+    const { userId, roles } = job.data;
+    await accessCache.refresh(userId, roles);
+  },
+  options: {
+    consumerGroup: `access-rule-sync:${instanceId}`, // Unique!
+    maxRetries: 3,
+  },
 });
 
 // Trigger sync (all instances receive)
-await queue.enqueue({ userId: '123', roles: ['admin'] });
+await queue.enqueue({ data: { userId: '123', roles: ['admin'] } });
 ```
 
 **Key points:**
@@ -64,26 +72,29 @@ Use priority for user-triggered tasks that should jump the queue.
 ```typescript
 const queue = queueManager.getQueue<ExportJob>('exports');
 
-await queue.consume(async (job) => {
-  const { userId, systemIds, format } = job.data;
-  const filePath = await generateExport(systemIds, format);
-  await sendExportReady(userId, filePath);
-}, {
-  consumerGroup: 'exports',
-  maxRetries: 3,
+await queue.consume({
+  consumer: async (job) => {
+    const { userId, systemIds, format } = job.data;
+    const filePath = await generateExport(systemIds, format);
+    await sendExportReady(userId, filePath);
+  },
+  options: {
+    consumerGroup: 'exports',
+    maxRetries: 3,
+  },
 });
 
 // User-triggered = high priority
-await queue.enqueue(
-  { userId, systemIds, format: 'csv' },
-  { priority: 100 }
-);
+await queue.enqueue({
+  data: { userId, systemIds, format: 'csv' },
+  options: { priority: 100 },
+});
 
 // Background task = low priority
-await queue.enqueue(
-  { userId: 'system', systemIds: allIds, format: 'csv' },
-  { priority: 1 }
-);
+await queue.enqueue({
+  data: { userId: 'system', systemIds: allIds, format: 'csv' },
+  options: { priority: 1 },
+});
 ```
 
 **Key points:**
@@ -98,15 +109,18 @@ Schedule jobs to run after a delay.
 
 ```typescript
 // Send reminder email in 24 hours
-await queue.enqueue(
-  { userId, type: 'reminder' },
-  { startDelay: 86400 } // seconds
-);
+await queue.enqueue({
+  data: { userId, type: 'reminder' },
+  options: { startDelay: 86400 }, // seconds
+});
 
 // Rate-limited retries
-await queue.enqueue(data, { 
-  startDelay: 60,  // Wait 1 minute
-  priority: 5 
+await queue.enqueue({
+  data,
+  options: {
+    startDelay: 60, // Wait 1 minute
+    priority: 5,
+  },
 });
 ```
 
@@ -118,16 +132,16 @@ Prevent duplicate jobs using custom job IDs.
 
 ```typescript
 // Only one sync per user at a time
-await queue.enqueue(
-  { userId: '123', data: newData },
-  { jobId: `sync:user:123` }
-);
+await queue.enqueue({
+  data: { userId: '123', data: newData },
+  options: { jobId: 'sync:user:123' },
+});
 
 // Second call returns existing job ID (no duplicate)
-await queue.enqueue(
-  { userId: '123', data: newerData },
-  { jobId: `sync:user:123` }
-);
+await queue.enqueue({
+  data: { userId: '123', data: newerData },
+  options: { jobId: 'sync:user:123' },
+});
 ```
 
 ---

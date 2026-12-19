@@ -56,22 +56,19 @@ type ConfirmationVariant = NonNullable<ConfirmationModalProps["variant"]>;
 
 export const confirmationVariantStyles: Record<
   ConfirmationVariant,
-  { icon: string; iconBg: string; confirmClassName?: string }
+  { icon: string; confirmClassName?: string }
 > = {
+  // Porcelain: the icon carries the status colour on its own (no tinted
+  // circle), and the confirm button is the view's one filled button - ink,
+  // or solid red for a destructive confirm.
   danger: {
-    icon: "text-destructive",
-    iconBg: "bg-destructive/10",
+    icon: "text-status-down-text",
   },
   warning: {
-    icon: "text-warning",
-    iconBg: "bg-warning/10",
-    confirmClassName:
-      "bg-warning text-warning-foreground hover:bg-warning/90",
+    icon: "text-status-degraded-text",
   },
   info: {
-    icon: "text-info",
-    iconBg: "bg-info/10",
-    confirmClassName: "bg-info text-info-foreground hover:bg-info/90",
+    icon: "text-muted-foreground",
   },
 };
 
@@ -84,7 +81,8 @@ export const confirmationVariantStyles: Record<
  */
 export const confirmButtonVariant = (
   variant: ConfirmationVariant,
-): "destructive" | "primary" => (variant === "danger" ? "destructive" : "primary");
+): "destructiveSolid" | "primary" =>
+  variant === "danger" ? "destructiveSolid" : "primary";
 
 /**
  * Destructive/confirmation gate built on the accessible Radix {@link Dialog}
@@ -135,12 +133,20 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
       <DialogContent size="sm">
         <DialogHeader>
           <div className="flex items-start gap-4">
-            <div className={cn("rounded-full p-2 shrink-0", styles.iconBg)}>
-              <AlertTriangle className={cn("h-6 w-6", styles.icon)} />
+            <div className="shrink-0 pt-0.5">
+              <AlertTriangle className={cn("h-5 w-5", styles.icon)} />
             </div>
             <div className="flex-1 min-w-0">
               <DialogTitle>{title}</DialogTitle>
-              <DialogDescription className="mt-2">{message}</DialogDescription>
+              {typeof message === "string" || typeof message === "number" ? (
+                <DialogDescription className="mt-2">{message}</DialogDescription>
+              ) : (
+                // Rich messages hold paragraphs, lists and controls, which a
+                // <p> must not contain, so render the description as a div.
+                <DialogDescription asChild className="mt-2">
+                  <div>{message}</div>
+                </DialogDescription>
+              )}
             </div>
           </div>
         </DialogHeader>

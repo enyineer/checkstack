@@ -12,15 +12,17 @@
   "files": ["dist"],
   "checkstack": {
     "type": "frontend",
-    "pluginId": "{{pluginBaseName}}"
+    "engines": "{{hostEngines}}",
+    "apiVersion": {{apiVersion}}
   },
   "scripts": {
     "dev": "checkstack-dev",
-    "build": "vite build",
+    "build": "vite build --configLoader runner",
     "pack": "checkstack-scripts plugin-pack",
     "typecheck": "tsgo -b",
     "lint": "bun run lint:code",
     "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test",
     "test:e2e": "bunx playwright test"
   },
   "dependencies": {
@@ -31,14 +33,15 @@
     "@tanstack/react-query": "^5.100.14",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-router-dom": "^7.1.1",
-    "lucide-react": "^0.469.0"
+    "react-router": "^8.5.1",
+    "lucide-react": "^1.91.0"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/dev-server": "workspace:*",
     "@checkstack/frontend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.4.4",
     "@checkstack/test-utils-frontend": "workspace:*",
     "@module-federation/vite": "1.16.15",
     "@types/react": "^19.0.0",
@@ -46,6 +49,6 @@
     "@playwright/test": "^1.49.0",
     "@vitejs/plugin-react": "^6.0.2",
     "typescript": "^5.7.2",
-    "vite": "^8.0.16"
+    "vite": "^8.4.0"
   }
 }

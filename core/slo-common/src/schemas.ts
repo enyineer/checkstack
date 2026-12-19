@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { field } from "@checkstack/common";
 
 // =============================================================================
 // ENUMS
@@ -9,10 +10,8 @@ import { z } from "zod";
  * - strict: Count ALL downtime regardless of cause
  * - self-only: Only count self-caused downtime (upstream-attributed downtime is excluded)
  */
-export const DependencyExclusionModeSchema = z.enum([
-  "strict",
-  "self-only",
-]);
+export const DEPENDENCY_EXCLUSION_MODES = ["strict", "self-only"] as const;
+export const DependencyExclusionModeSchema = z.enum(DEPENDENCY_EXCLUSION_MODES);
 export type DependencyExclusionMode = z.infer<
   typeof DependencyExclusionModeSchema
 >;
@@ -28,7 +27,7 @@ export type AttributionType = z.infer<typeof AttributionTypeSchema>;
 /**
  * Cause of a downtime event (orthogonal to {@link AttributionTypeSchema}, which
  * is the dependency dimension). This records WHY the system was down:
- * - healthcheck: a failed health-check probe (the default/legacy cause).
+ * - healthcheck: a failed health-check probe (the default cause).
  * - incident: an active incident forced the system unhealthy/degraded via its
  *   `healthOverride`.
  *
@@ -62,11 +61,28 @@ export type AchievementType = z.infer<typeof AchievementTypeSchema>;
  * Burn rate alert thresholds, configurable per SLO objective.
  */
 export const BurnRateThresholdsSchema = z.object({
-  warningPercent: z.number().min(0).max(100).default(50),
-  criticalPercent: z.number().min(0).max(100).default(80),
-  fastBurnMultiplier: z.number().min(1).default(5),
+  warningPercent: field
+    .percent({
+      label: "Warn at budget spent",
+      description: "Percent of the error budget spent at which the SLO warns.",
+    })
+    .default(50),
+  criticalPercent: field
+    .percent({
+      label: "Critical at budget spent",
+      description: "Percent of the error budget spent at which the SLO is critical.",
+    })
+    .default(80),
+  fastBurnMultiplier: field
+    .number({
+      label: "Fast burn multiplier",
+      description:
+        "A burn rate this many times faster than sustainable counts as a fast burn.",
+      unit: "x",
+      min: 1,
+    })
+    .default(5),
 });
-export type BurnRateThresholds = z.infer<typeof BurnRateThresholdsSchema>;
 
 // =============================================================================
 // CORE ENTITIES
@@ -114,11 +130,10 @@ export const SloDowntimeEventSchema = z.object({
   upstreamSystemId: z.string().nullable(),
   upstreamSystemName: z.string().nullable(),
   /**
-   * What caused this downtime (see {@link DowntimeSourceSchema}). Optional for
-   * backward compatibility with events persisted before the column existed; the
-   * service maps a NULL row to `"healthcheck"`.
+   * What caused this downtime (see {@link DowntimeSourceSchema}). Always set;
+   * the service reads a NULL row as `"healthcheck"`.
    */
-  source: DowntimeSourceSchema.optional(),
+  source: DowntimeSourceSchema,
 });
 export type SloDowntimeEvent = z.infer<typeof SloDowntimeEventSchema>;
 
@@ -177,7 +192,6 @@ export const SloAttributionEntrySchema = z.object({
   systemName: z.string().optional(),
   minutes: z.number(),
 });
-export type SloAttributionEntry = z.infer<typeof SloAttributionEntrySchema>;
 
 /**
  * Computed SLO status for display, aggregated from downtime events.
@@ -204,77 +218,3 @@ export const SloStatusSchema = z.object({
   attribution: z.array(SloAttributionEntrySchema),
 });
 export type SloStatus = z.infer<typeof SloStatusSchema>;
-
-// =============================================================================
-// INPUT SCHEMAS
-// =============================================================================
-
-/**
- * SLO rolling-window length in days. Bounded on BOTH ends: at least 1 day, and
- * at most 10 years. The upper bound is load-bearing - the engine derives window
- * boundaries with `Date(now - windowDays * 86_400_000)`, so an unbounded value
- * (the API previously accepted any positive int up to 2^53) overflows past the
- * max representable Date and produces `Invalid Date`. That row commits fine but
- * then poisons EVERY read of the system's objectives (the serializer throws
- * `RangeError: Invalid time value`), a stored cluster-wide DoS. 3650 days keeps
- * all arithmetic well inside Date and int32 range.
- */
-export const SLO_MAX_WINDOW_DAYS = 3650;
-export const SloWindowDaysSchema = z
-  .number()
-  .int()
-  .positive("Window must be at least 1 day")
-  .max(SLO_MAX_WINDOW_DAYS, `Window must be at most ${SLO_MAX_WINDOW_DAYS} days`);
-
-/**
- * Input for creating a new SLO objective.
- *
- * `teamId` is an optional hint for the create-mode team-ownership middleware
- * (`instanceAccess.create.teamIdParam`). The backend handler and service layer
- * never read this field — the middleware consumes it before the handler runs
- * and writes the owning-team grant after the handler returns.
- */
-export const CreateSloObjectiveInputSchema = z.object({
-  systemId: z.string().min(1, "System is required"),
-  healthCheckConfigurationId: z.string().optional(),
-  target: z
-    .number()
-    .min(0, "Target must be >= 0")
-    .max(100, "Target must be <= 100"),
-  windowDays: SloWindowDaysSchema,
-  dependencyExclusion: DependencyExclusionModeSchema.optional().default(
-    "strict",
-  ),
-  excludedDependencyIds: z.array(z.string()).optional().default([]),
-  /**
-   * Exclude planned maintenance windows from the error budget. Defaults to
-   * false to preserve existing SLO numbers for callers that omit it.
-   */
-  excludeMaintenanceWindows: z.boolean().optional().default(false),
-  burnRateThresholds: BurnRateThresholdsSchema.optional().default({
-    warningPercent: 50,
-    criticalPercent: 80,
-    fastBurnMultiplier: 5,
-  }),
-  /** Optional owning-team id; consumed by autoAuthMiddleware, ignored by the handler. */
-  teamId: z.string().optional(),
-});
-export type CreateSloObjectiveInput = z.infer<
-  typeof CreateSloObjectiveInputSchema
->;
-
-/**
- * Input for updating an existing SLO objective.
- */
-export const UpdateSloObjectiveInputSchema = z.object({
-  id: z.string(),
-  target: z.number().min(0).max(100).optional(),
-  windowDays: SloWindowDaysSchema.optional(),
-  dependencyExclusion: DependencyExclusionModeSchema.optional(),
-  excludedDependencyIds: z.array(z.string()).optional(),
-  excludeMaintenanceWindows: z.boolean().optional(),
-  burnRateThresholds: BurnRateThresholdsSchema.optional(),
-});
-export type UpdateSloObjectiveInput = z.infer<
-  typeof UpdateSloObjectiveInputSchema
->;

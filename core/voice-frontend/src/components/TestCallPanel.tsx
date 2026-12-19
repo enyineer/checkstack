@@ -1,0 +1,144 @@
+import React from "react";
+import { PhoneCall } from "lucide-react";
+import { usePluginClient } from "@checkstack/frontend-api";
+import { VoiceApi, type FlowGraph } from "@checkstack/voice-common";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Button,
+  StatusPill,
+  formatDate,
+} from "@checkstack/ui";
+
+const ENDED = new Set(["completed", "no_answer", "busy", "failed"]);
+
+/**
+ * "Test call": places the CURRENT draft to your own saved number through the
+ * active provider and follows its status. Gated by the permission to place
+ * test calls; never dials anyone else.
+ */
+export function TestCallPanel({
+  graph,
+  blocked,
+}: {
+  graph: FlowGraph;
+  /** Why the draft cannot be called yet (it has blocking problems). */
+  blocked: string | undefined;
+}): React.ReactElement {
+  const client = usePluginClient(VoiceApi);
+  const status = client.getVoiceStatus.useGatedQuery();
+  const [callId, setCallId] = React.useState<string>();
+  const [ended, setEnded] = React.useState(false);
+
+  const place = client.testCall.useGatedMutation({
+    toast: { ok: "Calling you now", fail: "Could not place the test call" },
+    onSuccess: ({ callId: id }) => {
+      setCallId(id);
+      setEnded(false);
+    },
+  });
+  const call = client.getCall.useGatedQuery(
+    { callId: callId ?? "" },
+    { enabled: callId !== undefined && !ended, refetchInterval: 2000 },
+  );
+  const record = call.state === "ready" ? call.data : undefined;
+  React.useEffect(() => {
+    if (record && ENDED.has(record.status)) setEnded(true);
+  }, [record]);
+
+  if (!place.allowed) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        You do not have permission to place test calls.
+      </p>
+    );
+  }
+
+  const info = status.state === "ready" ? status.data : undefined;
+  const problems: string[] = [];
+  if (blocked) problems.push(blocked);
+  if (info && !info.tts.available) {
+    problems.push(info.tts.reason ?? "No text-to-speech engine is available.");
+  }
+  if (info && info.activeProviderId === null) {
+    problems.push(
+      "No voice provider is active. An administrator chooses one under Voice provider.",
+    );
+  }
+  if (info && !info.hasPhoneNumber) {
+    problems.push(
+      "Save your phone number first: Settings > Personal > Notifications.",
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          variant="secondary"
+          disabled={
+            problems.length > 0 ||
+            place.isPending ||
+            place.accessLoading ||
+            (callId !== undefined && !ended)
+          }
+          onClick={() => place.mutate({ graph })}
+        >
+          <PhoneCall className="mr-1.5 h-4 w-4" aria-hidden />
+          {place.isPending ? "Placing the call..." : "Test call"}
+        </Button>
+        <span className="text-sm text-muted-foreground">
+          Calls your own saved number with this flow, as it is now.
+        </span>
+      </div>
+      {problems.length > 0 && (
+        <Alert>
+          <AlertTitle>The test call is not ready</AlertTitle>
+          <AlertDescription>
+            <ul className="list-disc pl-5">
+              {problems.map((problem) => (
+                <li key={problem}>{problem}</li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
+      {record && (
+        <div
+          className="space-y-2 rounded-md border border-border bg-surface-inset p-3"
+          aria-live="polite"
+        >
+          <div className="flex items-center gap-2 text-sm">
+            <span className="font-medium">Last test call</span>
+            <StatusPill
+              status={
+                record.status === "completed"
+                  ? "up"
+                  : ["failed", "busy", "no_answer"].includes(record.status)
+                    ? "down"
+                    : "neutral"
+              }
+            >
+              {record.status.replaceAll("_", " ")}
+            </StatusPill>
+            {record.outcome && (
+              <span className="text-muted-foreground">
+                Outcome: {record.outcome}
+              </span>
+            )}
+          </div>
+          <ol className="space-y-0.5 text-xs text-muted-foreground">
+            {record.timeline.map((entry, index) => (
+              <li key={index}>
+                {formatDate(new Date(entry.at))}{" "}
+                {entry.status.replaceAll("_", " ")}
+                {entry.detail ? ` (${entry.detail})` : ""}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </div>
+  );
+}

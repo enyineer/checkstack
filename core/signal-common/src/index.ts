@@ -1,5 +1,9 @@
 import { z } from "zod";
-import type { AccessRule, PluginMetadata } from "@checkstack/common";
+import type {
+  AccessRule,
+  PluginMetadata,
+  ProcedureEmission,
+} from "@checkstack/common";
 
 // =============================================================================
 // SIGNAL DEFINITION
@@ -10,21 +14,37 @@ import type { AccessRule, PluginMetadata } from "@checkstack/common";
  * The `pluginId` field lets the realtime layer auto-invalidate
  * react-query caches keyed `[[pluginId]]` without per-consumer wiring.
  */
+/**
+ * The parts of an {@link AccessRule} a signal carries: enough to check it
+ * against a principal's granted rule ids, and serializable over the event bus.
+ */
+export type SignalAccessRule = Pick<
+  AccessRule,
+  "id" | "resource" | "level" | "pluginId"
+>;
+
 export interface Signal<T = unknown> {
   id: string;
   pluginId: string;
   payloadSchema: z.ZodType<T>;
   /**
-   * Optional per-resource scoping for cache invalidation. When present and it
-   * yields an id from the signal's payload, the frontend auto-invalidator
-   * narrows invalidation from the whole `[[pluginId]]` cache to only the
-   * queries whose key contains that id (plus any query that opted into the
-   * whole-plugin refresh via `meta: { signalScope: "plugin" }`). Signals
-   * WITHOUT this extractor keep the original blanket-plugin invalidation, so
-   * adding it to one signal never changes another's behavior.
+   * The rule a reader needs to receive this signal on an ANONYMOUS socket.
+   * Anonymous sockets get a broadcast only when the signal declares a rule and
+   * the Anonymous role holds it; a signal without one never reaches them.
+   * Declare the read rule of the data the payload describes (e.g. health
+   * check status for a run result). Signed-in sockets are not filtered.
+   */
+  accessRule?: SignalAccessRule;
+  /**
+   * Per-resource scoping for cache invalidation, declared through
+   * {@link createSignal}'s `scope`. The BACKEND runs it when the signal is
+   * sent and puts the id in the wire envelope as `resourceKey`, so the
+   * frontend needs no registry of signals: it narrows invalidation to the
+   * queries whose key contains that id (plus list queries, whose input names
+   * no resource).
    *
-   * Return `undefined` to fall back to blanket invalidation for a given
-   * payload (e.g. a payload variant that carries no resource id).
+   * Return `undefined` to broadcast a plugin-wide refresh for a given payload
+   * (e.g. a payload variant that carries no resource id).
    *
    * Stored as a `(payload: unknown) => ...` so `T` never appears in a
    * contravariant position on `Signal<T>` - that would break the covariant
@@ -36,27 +56,35 @@ export interface Signal<T = unknown> {
 }
 
 /**
- * Query `meta` value that opts a query into whole-plugin invalidation even when
- * a received signal is resource-scoped (has a `resourceKey`). Use it on
- * resource-agnostic list queries that must refresh on ANY resource's activity
- * (e.g. a "list all streams" query that shows per-row activity counters).
- * Detail queries whose input already contains the resource id do NOT need it -
- * they match the resource-scoped predicate on their own.
- *
- * @example
- * ```tsx
- * client.listStreams.useQuery({}, { meta: signalScopeMeta });
- * ```
+ * Query `meta` key that opts ONE query into whole-plugin invalidation even
+ * though its input names a resource (e.g. a list filtered by a parent id that
+ * must still refresh when any child resource of the plugin signals). List
+ * queries whose input names no resource are refreshed by every signal of their
+ * plugin automatically; most code never needs this.
  */
-export const PLUGIN_SIGNAL_SCOPE = "plugin" as const;
-
-/** The query-meta key the auto-invalidator inspects for the opt-in above. */
 export const SIGNAL_SCOPE_META_KEY = "signalScope" as const;
+
+/** The only value {@link SIGNAL_SCOPE_META_KEY} takes. */
+export const PLUGIN_SIGNAL_SCOPE = "plugin" as const;
 
 /** Ready-made `meta` object for the whole-plugin invalidation opt-in. */
 export const signalScopeMeta = {
   [SIGNAL_SCOPE_META_KEY]: PLUGIN_SIGNAL_SCOPE,
 } as const;
+
+/**
+ * How a signal narrows the frontend's cache invalidation. REQUIRED on every
+ * signal, so choosing is deliberate and forgetting is a type error rather than
+ * a silent plugin-wide refetch:
+ *
+ * - `{ resourceKey: (payload) => id }`: the signal is about ONE resource.
+ *   Only queries whose key contains that id (plus list queries) refresh.
+ * - `"plugin"`: the signal is plugin-wide, so every query of the owning
+ *   plugin refreshes.
+ */
+export type SignalScope<T> =
+  | "plugin"
+  | { resourceKey: (payload: T) => string | undefined };
 
 /**
  * Factory function for creating type-safe signals.
@@ -80,17 +108,30 @@ export function createSignal<T>(props: {
   pluginMetadata: PluginMetadata;
   event: string;
   payloadSchema: z.ZodType<T>;
-  /** See {@link Signal.resourceKey}. Omit for the default blanket invalidation. */
-  resourceKey?: (payload: T) => string | undefined;
+  /** How the frontend narrows its cache invalidation. See {@link SignalScope}. */
+  scope: SignalScope<T>;
+  /** See {@link Signal.accessRule}. Omit to keep the signal off anonymous sockets. */
+  accessRule?: SignalAccessRule;
 }): Signal<T> {
-  const { pluginMetadata, event, payloadSchema, resourceKey } = props;
+  const { pluginMetadata, event, payloadSchema, scope, accessRule } = props;
+  const resourceKey = scope === "plugin" ? undefined : scope.resourceKey;
   return {
     id: `${pluginMetadata.pluginId}.${event}`,
     pluginId: pluginMetadata.pluginId,
     payloadSchema,
+    ...(accessRule
+      ? {
+          accessRule: {
+            id: accessRule.id,
+            resource: accessRule.resource,
+            level: accessRule.level,
+            pluginId: accessRule.pluginId,
+          },
+        }
+      : {}),
     // Bridge the author's T-typed extractor to the stored `unknown`-typed one
     // by parsing the wire payload back to T through the payload schema - no
-    // cast, and a malformed payload throws (the caller degrades to blanket).
+    // cast, and a malformed payload throws (the sender degrades to plugin-wide).
     ...(resourceKey
       ? {
           resourceKey: (payload: unknown): string | undefined =>
@@ -115,27 +156,27 @@ export interface SignalMessage<T = unknown> {
   pluginId: string;
   payload: T;
   timestamp: string;
+  /**
+   * The id of the ONE resource the signal is about, computed by the sender from
+   * the signal's `scope`. Absent for a plugin-wide signal. The frontend scopes
+   * its cache invalidation with it, so it needs no registry of signals.
+   */
+  resourceKey?: string;
+  /**
+   * The signal's {@link Signal.accessRule}, carried on the internal event bus
+   * so every pod can decide whether its anonymous sockets may receive it.
+   * Never sent to clients.
+   */
+  accessRule?: SignalAccessRule;
 }
 
 // =============================================================================
 // CHANNEL TYPES
 // =============================================================================
 
-/**
- * Signal channels determine who receives the signal.
- */
-export type SignalChannel =
-  | { type: "broadcast" }
-  | { type: "user"; userId: string };
-
 // =============================================================================
 // WEBSOCKET PROTOCOL MESSAGES
 // =============================================================================
-
-/**
- * Messages sent from client to server over WebSocket.
- */
-export type ClientToServerMessage = { type: "ping" };
 
 /**
  * Messages sent from server to client over WebSocket.
@@ -149,6 +190,8 @@ export type ServerToClientMessage =
       pluginId: string;
       payload: unknown;
       timestamp: string;
+      /** See {@link SignalMessage.resourceKey}. */
+      resourceKey?: string;
     }
   | { type: "error"; message: string };
 
@@ -168,10 +211,13 @@ export interface SignalService {
    *
    * @example
    * ```typescript
-   * await signalService.broadcast(SYSTEM_STATUS_CHANGED, { status: "maintenance" });
+   * await signalService.broadcast({
+   *   signal: SYSTEM_STATUS_CHANGED,
+   *   payload: { status: "maintenance" },
+   * });
    * ```
    */
-  broadcast<T>(signal: Signal<T>, payload: T): Promise<void>;
+  broadcast<T>(args: { signal: Signal<T>; payload: T }): Promise<void>;
 
   /**
    * Emit a signal to a specific user.
@@ -179,55 +225,67 @@ export interface SignalService {
    *
    * @example
    * ```typescript
-   * await signalService.sendToUser(NOTIFICATION_RECEIVED, userId, { title: "New message" });
+   * await signalService.sendToUser({
+   *   signal: NOTIFICATION_RECEIVED,
+   *   userId,
+   *   payload: { title: "New message" },
+   * });
    * ```
    */
-  sendToUser<T>(signal: Signal<T>, userId: string, payload: T): Promise<void>;
+  sendToUser<T>(args: {
+    signal: Signal<T>;
+    userId: string;
+    payload: T;
+  }): Promise<void>;
 
   /**
    * Emit a signal to multiple users.
    *
    * @example
    * ```typescript
-   * await signalService.sendToUsers(NOTIFICATION_RECEIVED, [user1, user2], { title: "Alert" });
+   * await signalService.sendToUsers({
+   *   signal: NOTIFICATION_RECEIVED,
+   *   userIds: [user1, user2],
+   *   payload: { title: "Alert" },
+   * });
    * ```
    */
-  sendToUsers<T>(
-    signal: Signal<T>,
-    userIds: string[],
-    payload: T
-  ): Promise<void>;
+  sendToUsers<T>(args: {
+    signal: Signal<T>;
+    userIds: string[];
+    payload: T;
+  }): Promise<void>;
 
   /**
    * Emit a signal only to users from the provided list who have the required access.
    * Uses S2S RPC to filter users via AuthApi before sending.
    *
-   * @param signal - The signal to emit
-   * @param userIds - List of user IDs to potentially send to
-   * @param payload - Signal payload
-   * @param pluginMetadata - The plugin metadata (for constructing fully-qualified access rule ID)
-   * @param accessRule - Access rule object with native ID (will be prefixed with pluginId)
+   * - `signal`: the signal to emit
+   * - `userIds`: list of user IDs to potentially send to
+   * - `payload`: signal payload
+   * - `pluginMetadata`: the plugin metadata (for constructing fully-qualified access rule ID)
+   * - `accessRule`: access rule object with native ID (will be prefixed with pluginId)
    *
    * @example
    * ```typescript
    * import { pluginMetadata, healthCheckAccess } from "@checkstack/healthcheck-common";
    *
-   * await signalService.sendToAuthorizedUsers(
-   *   HEALTH_STATE_CHANGED,
-   *   subscriberUserIds,
-   *   { systemId, newState: "degraded" },
+   * await signalService.sendToAuthorizedUsers({
+   *   signal: HEALTH_STATE_CHANGED,
+   *   userIds: subscriberUserIds,
+   *   payload: { systemId, newState: "degraded" },
    *   pluginMetadata,
-   *   healthCheckAccess.status
-   * );
+   *   accessRule: healthCheckAccess.status,
+   * });
    * ```
    */
-  sendToAuthorizedUsers<T>(
-    signal: Signal<T>,
-    userIds: string[],
-    payload: T,
-    pluginMetadata: PluginMetadata,
-    accessRule: AccessRule
-  ): Promise<void>;
+  sendToAuthorizedUsers<T>(args: {
+    signal: Signal<T>;
+    userIds: string[];
+    payload: T;
+    pluginMetadata: PluginMetadata;
+    accessRule: AccessRule;
+  }): Promise<void>;
 }
 
 // =============================================================================
@@ -242,25 +300,74 @@ export interface SignalService {
 const coreSignalsPluginMetadata: PluginMetadata = { pluginId: "core" };
 
 /**
- * Broadcast to all frontends when a plugin has been fully installed on the backend.
- * Frontends should dynamically load the plugin's UI assets.
+ * Broadcast to all frontends when a plugin's FRONTEND remote has been installed
+ * on the backend (a `frontend` package of a bundle, or a single-package
+ * `plugin`). Frontends load it as a Module Federation remote by package name.
+ * Never sent for backend-only or common packages.
  */
 export const PLUGIN_INSTALLED = createSignal({
   pluginMetadata: coreSignalsPluginMetadata,
   event: "plugin.installed",
+  scope: "plugin",
   payloadSchema: z.object({
-    pluginId: z.string(),
+    /** npm package name of the frontend remote (resolves `/assets/plugins/<name>/`). */
+    packageName: z.string(),
+    /**
+     * The installed version. The remote is loaded from that version's own
+     * URLs, so a page that had an older version open loads the new code.
+     */
+    version: z.string(),
   }),
 });
 
 /**
- * Broadcast to all frontends when a plugin has been deregistered from the backend.
- * Frontends should remove the plugin's extensions and routes.
+ * Broadcast to all frontends when a plugin's FRONTEND remote has been
+ * deregistered from the backend. Frontends remove the plugin's extensions and
+ * routes; the browser maps the package name back to the frontend plugin id it
+ * registered when it loaded the remote.
  */
 export const PLUGIN_DEREGISTERED = createSignal({
   pluginMetadata: coreSignalsPluginMetadata,
   event: "plugin.deregistered",
+  scope: "plugin",
   payloadSchema: z.object({
-    pluginId: z.string(),
+    /** npm package name of the frontend remote that was removed. */
+    packageName: z.string(),
   }),
 });
+
+// =============================================================================
+// PROCEDURE EMISSION
+// =============================================================================
+
+/**
+ * Declare, in a procedure's `meta.emits`, that a successful call broadcasts
+ * `signal` with a payload built from the call. The payload type is checked
+ * against the signal; pass the procedure's input and output schemas to type
+ * `input` and `output`.
+ *
+ * @example
+ * ```typescript
+ * emits: emitsSignal({
+ *   signal: ANNOUNCEMENT_UPDATED,
+ *   input: DeleteInput,
+ *   payload: ({ input }) => ({ announcementId: input.id, action: "deleted" }),
+ * })
+ * ```
+ */
+export function emitsSignal<T, I = unknown, O = unknown>(props: {
+  signal: Signal<T>;
+  /** Only types `payload`'s `input`; never run. */
+  input?: z.ZodType<I>;
+  /** Only types `payload`'s `output`; never run. */
+  output?: z.ZodType<O>;
+  payload: (call: { input: I; output: O }) => T;
+}): ProcedureEmission {
+  const { signal, payload } = props;
+  return {
+    signal,
+    // The framework hands over the validated input and output of the very
+    // procedure the author typed `I` and `O` from.
+    payload: (call) => payload(call as { input: I; output: O }),
+  };
+}

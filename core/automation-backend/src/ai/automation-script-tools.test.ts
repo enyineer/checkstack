@@ -9,6 +9,7 @@ import {
   createAutomationGetScriptContextTool,
   createAutomationTestScriptTool,
 } from "./automation-script-tools";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const principal: AuthUser = {
   type: "user",
@@ -27,11 +28,11 @@ const CANNED_RESULT = ScriptTestResultSchema.parse({
 });
 
 function fakeAutomationRpcClient(): RpcClient {
-  return {
+  return stubRpcClient({
     forPlugin: () => ({
       testScript: mock(() => Promise.resolve(CANNED_RESULT)),
     }),
-  } as unknown as RpcClient;
+  });
 }
 
 describe("automation.getScriptContext tool", () => {
@@ -110,9 +111,9 @@ describe("automation.testScript tool", () => {
     const testScript = mock((_input: { kind: string }) =>
       Promise.resolve(CANNED_RESULT),
     );
-    const rpcClient = {
+    const rpcClient = stubRpcClient({
       forPlugin: () => ({ testScript }),
-    } as unknown as RpcClient;
+    });
     const tool = createAutomationTestScriptTool();
     await tool.execute({
       input: {
@@ -135,9 +136,9 @@ describe("automation.testScript tool", () => {
         secretOverrides?: unknown;
       }) => Promise.resolve(CANNED_RESULT),
     );
-    const rpcClient = {
+    const rpcClient = stubRpcClient({
       forPlugin: () => ({ testScript }),
-    } as unknown as RpcClient;
+    });
     const tool = createAutomationTestScriptTool();
     await tool.execute({
       input: {

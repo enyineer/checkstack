@@ -12,12 +12,14 @@ const testPluginMetadata = { pluginId: "test" };
 const TEST_SIGNAL_A = createSignal({
   pluginMetadata: testPluginMetadata,
   event: "signalA",
+  scope: "plugin",
   payloadSchema: z.object({ value: z.string() }),
 });
 
 const TEST_SIGNAL_B = createSignal({
   pluginMetadata: testPluginMetadata,
   event: "signalB",
+  scope: "plugin",
   payloadSchema: z.object({ count: z.number() }),
 });
 
@@ -30,7 +32,10 @@ describe("createMockSignalService", () => {
 
   describe("broadcast", () => {
     it("should record broadcast signals", async () => {
-      await mockService.broadcast(TEST_SIGNAL_A, { value: "hello" });
+      await mockService.broadcast({
+        signal: TEST_SIGNAL_A,
+        payload: { value: "hello" },
+      });
 
       const recorded = mockService.getRecordedSignals();
       expect(recorded).toHaveLength(1);
@@ -41,7 +46,10 @@ describe("createMockSignalService", () => {
 
     it("should record timestamp", async () => {
       const before = new Date();
-      await mockService.broadcast(TEST_SIGNAL_A, { value: "test" });
+      await mockService.broadcast({
+        signal: TEST_SIGNAL_A,
+        payload: { value: "test" },
+      });
       const after = new Date();
 
       const recorded = mockService.getRecordedSignals()[0];
@@ -54,7 +62,11 @@ describe("createMockSignalService", () => {
 
   describe("sendToUser", () => {
     it("should record user-targeted signals with userId", async () => {
-      await mockService.sendToUser(TEST_SIGNAL_B, "user-123", { count: 42 });
+      await mockService.sendToUser({
+        signal: TEST_SIGNAL_B,
+        userId: "user-123",
+        payload: { count: 42 },
+      });
 
       const recorded = mockService.getRecordedSignals();
       expect(recorded).toHaveLength(1);
@@ -67,7 +79,11 @@ describe("createMockSignalService", () => {
   describe("sendToUsers", () => {
     it("should record multi-user signals with all userIds", async () => {
       const userIds = ["user-1", "user-2", "user-3"];
-      await mockService.sendToUsers(TEST_SIGNAL_A, userIds, { value: "multi" });
+      await mockService.sendToUsers({
+        signal: TEST_SIGNAL_A,
+        userIds,
+        payload: { value: "multi" },
+      });
 
       const recorded = mockService.getRecordedSignals();
       expect(recorded).toHaveLength(1);
@@ -78,9 +94,18 @@ describe("createMockSignalService", () => {
 
   describe("getRecordedSignalsById", () => {
     it("should filter signals by ID", async () => {
-      await mockService.broadcast(TEST_SIGNAL_A, { value: "a1" });
-      await mockService.broadcast(TEST_SIGNAL_B, { count: 1 });
-      await mockService.broadcast(TEST_SIGNAL_A, { value: "a2" });
+      await mockService.broadcast({
+        signal: TEST_SIGNAL_A,
+        payload: { value: "a1" },
+      });
+      await mockService.broadcast({
+        signal: TEST_SIGNAL_B,
+        payload: { count: 1 },
+      });
+      await mockService.broadcast({
+        signal: TEST_SIGNAL_A,
+        payload: { value: "a2" },
+      });
 
       const signalARecords = mockService.getRecordedSignalsById("test.signalA");
       expect(signalARecords).toHaveLength(2);
@@ -96,9 +121,20 @@ describe("createMockSignalService", () => {
 
   describe("getRecordedSignalsForUser", () => {
     it("should return broadcasts and user-specific signals", async () => {
-      await mockService.broadcast(TEST_SIGNAL_A, { value: "broadcast" });
-      await mockService.sendToUser(TEST_SIGNAL_B, "user-1", { count: 10 });
-      await mockService.sendToUser(TEST_SIGNAL_B, "user-2", { count: 20 });
+      await mockService.broadcast({
+        signal: TEST_SIGNAL_A,
+        payload: { value: "broadcast" },
+      });
+      await mockService.sendToUser({
+        signal: TEST_SIGNAL_B,
+        userId: "user-1",
+        payload: { count: 10 },
+      });
+      await mockService.sendToUser({
+        signal: TEST_SIGNAL_B,
+        userId: "user-2",
+        payload: { count: 20 },
+      });
 
       const user1Signals = mockService.getRecordedSignalsForUser("user-1");
       expect(user1Signals).toHaveLength(2); // broadcast + user-specific
@@ -108,8 +144,12 @@ describe("createMockSignalService", () => {
     });
 
     it("should include multi-user signals", async () => {
-      await mockService.sendToUsers(TEST_SIGNAL_A, ["user-1", "user-2"], {
-        value: "multi",
+      await mockService.sendToUsers({
+        signal: TEST_SIGNAL_A,
+        userIds: ["user-1", "user-2"],
+        payload: {
+          value: "multi",
+        },
       });
 
       const user1Signals = mockService.getRecordedSignalsForUser("user-1");
@@ -122,8 +162,15 @@ describe("createMockSignalService", () => {
 
   describe("clearRecordedSignals", () => {
     it("should clear all recorded signals", async () => {
-      await mockService.broadcast(TEST_SIGNAL_A, { value: "test" });
-      await mockService.sendToUser(TEST_SIGNAL_B, "user-1", { count: 1 });
+      await mockService.broadcast({
+        signal: TEST_SIGNAL_A,
+        payload: { value: "test" },
+      });
+      await mockService.sendToUser({
+        signal: TEST_SIGNAL_B,
+        userId: "user-1",
+        payload: { count: 1 },
+      });
 
       expect(mockService.getRecordedSignals()).toHaveLength(2);
 
@@ -135,7 +182,10 @@ describe("createMockSignalService", () => {
 
   describe("wasSignalEmitted", () => {
     it("should return true if signal was emitted", async () => {
-      await mockService.broadcast(TEST_SIGNAL_A, { value: "test" });
+      await mockService.broadcast({
+        signal: TEST_SIGNAL_A,
+        payload: { value: "test" },
+      });
 
       expect(mockService.wasSignalEmitted("test.signalA")).toBe(true);
       expect(mockService.wasSignalEmitted("test.signalB")).toBe(false);
@@ -144,7 +194,11 @@ describe("createMockSignalService", () => {
 
   describe("wasSignalSentToUser", () => {
     it("should return true if signal was sent to specific user", async () => {
-      await mockService.sendToUser(TEST_SIGNAL_A, "user-123", { value: "hi" });
+      await mockService.sendToUser({
+        signal: TEST_SIGNAL_A,
+        userId: "user-123",
+        payload: { value: "hi" },
+      });
 
       expect(mockService.wasSignalSentToUser("test.signalA", "user-123")).toBe(
         true
@@ -158,8 +212,12 @@ describe("createMockSignalService", () => {
     });
 
     it("should work with sendToUsers", async () => {
-      await mockService.sendToUsers(TEST_SIGNAL_B, ["user-1", "user-2"], {
-        count: 5,
+      await mockService.sendToUsers({
+        signal: TEST_SIGNAL_B,
+        userIds: ["user-1", "user-2"],
+        payload: {
+          count: 5,
+        },
       });
 
       expect(mockService.wasSignalSentToUser("test.signalB", "user-1")).toBe(
@@ -177,13 +235,31 @@ describe("createMockSignalService", () => {
   describe("multiple signal mixtures", () => {
     it("should correctly track complex emission patterns", async () => {
       // Simulate realistic notification scenario
-      await mockService.broadcast(TEST_SIGNAL_A, { value: "system-alert" });
-      await mockService.sendToUser(TEST_SIGNAL_B, "admin-1", { count: 5 });
-      await mockService.sendToUser(TEST_SIGNAL_B, "admin-2", { count: 3 });
-      await mockService.sendToUsers(TEST_SIGNAL_A, ["user-1", "user-2"], {
-        value: "team-update",
+      await mockService.broadcast({
+        signal: TEST_SIGNAL_A,
+        payload: { value: "system-alert" },
       });
-      await mockService.broadcast(TEST_SIGNAL_B, { count: 100 });
+      await mockService.sendToUser({
+        signal: TEST_SIGNAL_B,
+        userId: "admin-1",
+        payload: { count: 5 },
+      });
+      await mockService.sendToUser({
+        signal: TEST_SIGNAL_B,
+        userId: "admin-2",
+        payload: { count: 3 },
+      });
+      await mockService.sendToUsers({
+        signal: TEST_SIGNAL_A,
+        userIds: ["user-1", "user-2"],
+        payload: {
+          value: "team-update",
+        },
+      });
+      await mockService.broadcast({
+        signal: TEST_SIGNAL_B,
+        payload: { count: 100 },
+      });
 
       // Total signals
       expect(mockService.getRecordedSignals()).toHaveLength(5);

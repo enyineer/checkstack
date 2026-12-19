@@ -1,12 +1,31 @@
-import "@checkstack/test-utils-frontend/setup";
+import "@checkstack/test-dom-setup";
 import { describe, expect, it, mock, jest } from "bun:test";
 import { act, fireEvent, render } from "@testing-library/react";
-import { Tabs } from "./Tabs";
+import { scrollEdges, scrollLeftToReveal, Tabs, wheelToStripScroll } from "./Tabs";
 
 const items = [
   { id: "one", label: "One", icon: <svg data-testid="icon-one" /> },
   { id: "two", label: "Two" },
 ];
+
+describe("tab strip overflow", () => {
+  it("reports which ends hide tabs", () => {
+    expect(scrollEdges({ scrollLeft: 0, scrollWidth: 300, clientWidth: 300 })).toEqual({ start: false, end: false });
+    expect(scrollEdges({ scrollLeft: 0, scrollWidth: 600, clientWidth: 300 })).toEqual({ start: false, end: true });
+    expect(scrollEdges({ scrollLeft: 150, scrollWidth: 600, clientWidth: 300 })).toEqual({ start: true, end: true });
+    expect(scrollEdges({ scrollLeft: 300, scrollWidth: 600, clientWidth: 300 })).toEqual({ start: true, end: false });
+  });
+
+  it("turns a vertical wheel into a sideways scroll only while the strip can move", () => {
+    const both = { start: true, end: true };
+    expect(wheelToStripScroll({ deltaX: 0, deltaY: 40, edges: both })).toBe(40);
+    expect(wheelToStripScroll({ deltaX: 0, deltaY: -40, edges: both })).toBe(-40);
+    // At the end the page scrolls instead.
+    expect(wheelToStripScroll({ deltaX: 0, deltaY: 40, edges: { start: true, end: false } })).toBeUndefined();
+    // A trackpad's sideways swipe is left to the browser.
+    expect(wheelToStripScroll({ deltaX: 30, deltaY: 5, edges: both })).toBeUndefined();
+  });
+});
 
 describe("Tabs", () => {
   it("changes the tab on click", () => {
@@ -38,15 +57,15 @@ describe("Tabs", () => {
         <Tabs items={items} activeTab="one" onTabChange={() => {}} />,
       );
       const tab = getByRole("tab", { name: "Two" });
-      expect(tab.className).not.toContain("ring-2 ring-primary/40");
+      expect(tab.className).not.toContain("ring-2 ring-ring/40");
       fireEvent.click(tab);
-      expect(tab.className).toContain("ring-2 ring-primary/40");
+      expect(tab.className).toContain("ring-2 ring-ring/40");
       // Past the flash window (the component clears at 250ms); wrap the timer
       // flush in act() so the resulting state update is applied.
       act(() => {
         jest.advanceTimersByTime(300);
       });
-      expect(tab.className).not.toContain("ring-2 ring-primary/40");
+      expect(tab.className).not.toContain("ring-2 ring-ring/40");
     } finally {
       jest.useRealTimers();
     }
@@ -73,5 +92,65 @@ describe("Tabs", () => {
       key: "ArrowRight",
     });
     expect(onTabChange).toHaveBeenCalledWith("two");
+  });
+
+  describe("href tabs", () => {
+    const linkItems = [
+      { id: "one", label: "One", href: "/x/one" },
+      { id: "two", label: "Two", href: "/x/two" },
+    ];
+
+    it("renders a link with tab semantics", () => {
+      const { getByRole } = render(
+        <Tabs items={linkItems} activeTab="one" onTabChange={() => {}} />,
+      );
+      const tab = getByRole("tab", { name: "Two" });
+      expect(tab.tagName).toBe("A");
+      expect(tab.getAttribute("href")).toBe("/x/two");
+      expect(tab.getAttribute("aria-selected")).toBe("false");
+    });
+
+    it("routes a plain click through onTabChange and suppresses navigation", () => {
+      const onTabChange = mock();
+      const { getByRole } = render(
+        <Tabs items={linkItems} activeTab="one" onTabChange={onTabChange} />,
+      );
+      const notPrevented = fireEvent.click(getByRole("tab", { name: "Two" }));
+      expect(onTabChange).toHaveBeenCalledWith("two");
+      expect(notPrevented).toBe(false);
+    });
+
+    it("leaves modified clicks to the browser", () => {
+      const onTabChange = mock();
+      const { getByRole } = render(
+        <Tabs items={linkItems} activeTab="one" onTabChange={onTabChange} />,
+      );
+      const notPrevented = fireEvent.click(getByRole("tab", { name: "Two" }), {
+        ctrlKey: true,
+      });
+      expect(onTabChange).not.toHaveBeenCalled();
+      expect(notPrevented).toBe(true);
+    });
+  });
+});
+
+describe("Tabs on a narrow screen (UX critic M14)", () => {
+  it("is one horizontal, scrollable strip, never a stacked list", () => {
+    const { getByRole } = render(
+      <Tabs items={items} activeTab="one" onTabChange={() => {}} />,
+    );
+    const list = getByRole("tablist");
+    expect(list.className).toContain("overflow-x-auto");
+    expect(list.className).not.toContain("flex-col");
+    expect(getByRole("tab", { name: "Two" }).className).toContain("shrink-0");
+  });
+
+  it("scrolls just enough to reveal the active tab", () => {
+    // In view: no move.
+    expect(scrollLeftToReveal({ scrollLeft: 0, viewWidth: 300, itemStart: 100, itemWidth: 50 })).toBe(0);
+    // Off to the right: align its end with the view's end.
+    expect(scrollLeftToReveal({ scrollLeft: 0, viewWidth: 300, itemStart: 400, itemWidth: 80 })).toBe(180);
+    // Off to the left: align its start.
+    expect(scrollLeftToReveal({ scrollLeft: 200, viewWidth: 300, itemStart: 120, itemWidth: 40 })).toBe(120);
   });
 });

@@ -6,7 +6,6 @@ import {
   classifyStreak,
   consumedBarWidthPercent,
   formatDowntimeDuration,
-  presentSloStatus,
   remainingBudgetPercent,
 } from "./sloDisplay.logic";
 
@@ -103,27 +102,6 @@ describe("classifySloStatus", () => {
   });
 });
 
-describe("presentSloStatus", () => {
-  test("maps each tier to its label + status-triad tone", () => {
-    expect(presentSloStatus({ tier: "breaching" })).toEqual({
-      label: "Breaching",
-      tone: "down",
-    });
-    expect(presentSloStatus({ tier: "degraded" })).toEqual({
-      label: "Degraded",
-      tone: "warn",
-    });
-    expect(presentSloStatus({ tier: "at-risk" })).toEqual({
-      label: "At risk",
-      tone: "warn",
-    });
-    expect(presentSloStatus({ tier: "healthy" })).toEqual({
-      label: "Healthy",
-      tone: "ok",
-    });
-  });
-});
-
 describe("remainingBudgetPercent", () => {
   test("complement of consumed", () => {
     expect(remainingBudgetPercent({ consumedPercent: 30 })).toBe(70);
@@ -168,13 +146,14 @@ describe("formatDowntimeDuration", () => {
     expect(formatDowntimeDuration({ durationSeconds: 0 })).toBeUndefined();
   });
 
-  test("under an hour renders rounded minutes", () => {
-    expect(formatDowntimeDuration({ durationSeconds: 90 })).toBe("2 min");
-    expect(formatDowntimeDuration({ durationSeconds: 59 * 60 })).toBe("59 min");
+  test("under an hour renders whole minutes in the shared compact style", () => {
+    expect(formatDowntimeDuration({ durationSeconds: 30 })).toBe("<1m");
+    expect(formatDowntimeDuration({ durationSeconds: 90 })).toBe("1m");
+    expect(formatDowntimeDuration({ durationSeconds: 59 * 60 })).toBe("59m");
   });
 
   test("an hour or more renders h/m", () => {
-    expect(formatDowntimeDuration({ durationSeconds: 60 * 60 })).toBe("1h 0m");
+    expect(formatDowntimeDuration({ durationSeconds: 60 * 60 })).toBe("1h");
     expect(formatDowntimeDuration({ durationSeconds: 90 * 60 })).toBe("1h 30m");
     expect(formatDowntimeDuration({ durationSeconds: 125 * 60 })).toBe("2h 5m");
   });

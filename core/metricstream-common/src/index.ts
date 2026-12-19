@@ -1,12 +1,10 @@
 // Access rules + resource types
-export {
-  metricstreamAccess,
-  metricstreamAccessRules,
-  metricstreamResourceTypes,
-} from "./access";
+export * from "./access";
+export { metricstreamCapabilities } from "./capabilities";
 
 // Routes
 export { metricstreamRoutes } from "./routes";
+export { metricstreamSettingsSection } from "./settings";
 
 // Plugin metadata
 export * from "./plugin-metadata";
@@ -15,7 +13,9 @@ export * from "./plugin-metadata";
 export * from "./token";
 
 // Schemas and inferred types
+export * from "./ids";
 export * from "./schemas";
+export * from "./multi-stream-schemas";
 
 // Dashboard signal event-type set (shared by the backend status query + the
 // frontend signals deriver so they cannot drift).
@@ -31,7 +31,6 @@ export * from "./health-resolvers";
 export {
   metricstreamContract,
   MetricstreamApi,
-  type MetricstreamContract,
 } from "./rpc-contract";
 
 // Satellite capability wire contracts (shared by the core handlers and the
@@ -51,3 +50,8 @@ export * from "./sources/otlp/json";
 export * from "./sources/native/parse";
 export * from "./ai-projections";
 export * from "./dashboard-data-source";
+export * from "./metric-frames";
+export * from "./status-kind";
+export * from "./tour";
+export * from "./problems";
+export * from "./settings-form";

@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/metricstream-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "MetricIngestSink": "interface",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

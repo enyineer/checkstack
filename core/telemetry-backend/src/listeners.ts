@@ -28,17 +28,13 @@
 
 import type { Logger, InstanceRuntime } from "@checkstack/backend-api";
 import type { EventBus, HookUnsubscribe } from "@checkstack/backend-api";
-import { pluginMetadata, type SourceBinding } from "@checkstack/telemetry-common";
+import type { SourceBinding } from "@checkstack/telemetry-common";
 import { createBoundSink } from "./bound-sink";
 import { resolveRunnableConfig } from "./service";
 import { truncateError } from "./runner";
 import { telemetrySourceReconcileHook } from "./events";
 import type { SourceSecretStore } from "./secrets";
-import type {
-  RegisteredTelemetrySourceType,
-  TelemetrySinkRegistry,
-  TelemetrySourceRegistry,
-} from "./extension-points";
+import type { RegisteredTelemetrySourceType, TelemetrySinkRegistry, TelemetrySourceRegistry } from "./extension-points";
 
 /** The row shape a listener needs to start. */
 export interface ListenerRow {
@@ -71,6 +67,11 @@ export interface ListenerManager {
   stop(): Promise<void>;
   /** Reconcile ONE source (stop, then start if it should run). Exposed for tests. */
   reconcileSource(input: { sourceId: string }): Promise<void>;
+  /**
+   * Stop every listener this pod runs for one source type (its plugin was
+   * uninstalled). The rows stay; a reinstall starts them again on reconcile.
+   */
+  stopForType(input: { sourceTypeId: string }): Promise<void>;
 }
 
 export function createListenerManager({
@@ -96,12 +97,15 @@ export function createListenerManager({
 }): ListenerManager {
   /** Pod-local: sourceId -> stop handle for a listener THIS pod holds. */
   const handles = new Map<string, () => void | Promise<void>>();
+  /** Pod-local: sourceId -> the source type its listener runs. */
+  const typeOfHandle = new Map<string, string>();
   let unsubscribe: HookUnsubscribe | null = null;
 
   async function stopHandle(sourceId: string): Promise<void> {
     const stop = handles.get(sourceId);
     if (!stop) return;
     handles.delete(sourceId);
+    typeOfHandle.delete(sourceId);
     try {
       await stop();
     } catch (error) {
@@ -132,6 +136,7 @@ export function createListenerManager({
       });
       const stop = await type.listener!.start({ config, sink, logger });
       handles.set(row.id, stop);
+      typeOfHandle.set(row.id, row.sourceTypeId);
     } catch (error) {
       // A start failure (EADDRINUSE, bad config) is recorded, never fatal.
       await store.markFailure({
@@ -162,6 +167,11 @@ export function createListenerManager({
 
   return {
     reconcileSource,
+    async stopForType({ sourceTypeId }) {
+      for (const [sourceId, typeId] of typeOfHandle) {
+        if (typeId === sourceTypeId) await stopHandle(sourceId);
+      }
+    },
     async start() {
       // A namespaced secondary instance (PR preview) shares the host with the
       // default instance; host-bound listener ports cannot be namespaced, so it
@@ -182,14 +192,13 @@ export function createListenerManager({
       }
       if (eventBus) {
         try {
-          unsubscribe = await eventBus.subscribe(
-            pluginMetadata.pluginId,
-            telemetrySourceReconcileHook,
-            async ({ sourceId }) => {
+          unsubscribe = await eventBus.subscribe({
+            hook: telemetrySourceReconcileHook,
+            listener: async ({ sourceId }) => {
               await reconcileSource({ sourceId });
             },
-            { mode: "broadcast" },
-          );
+            options: { mode: "broadcast" },
+          });
         } catch (error) {
           logger.warn(
             `telemetry: listener manager failed to subscribe to source-changed hook: ${String(error)}`,

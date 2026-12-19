@@ -7,13 +7,13 @@ import {
   DATE_FORMAT_INSTRUCTION,
   DISCOVERY_INSTRUCTION,
   DOCS_GROUNDING_INSTRUCTION,
-  HEADLESS_BASELINE_PROMPT,
   HEADLESS_PROMPT_SECTIONS,
   INVESTIGATION_INSTRUCTION,
   TOOL_PRIVACY_INSTRUCTION,
   ACTION_BIAS_INSTRUCTION,
   buildChatSystemPrompt,
   buildDateTimeContext,
+  buildHeadlessBaseline,
   buildHeadlessSystemPrompt,
   formatInstantInZone,
   hostTimeZone,
@@ -25,7 +25,6 @@ import { createAiToolRegistry } from "../tool-registry";
 import { buildCompositeTools } from "../tools/composite-tools";
 import { createFindToolsTool } from "../tools/find-tools";
 import { createMemoryTools } from "../tools/memory-tools";
-import { createSystemIssuesTool } from "../tools/system-issues";
 
 // A fixed instant used across the time-injection tests. 08:30 UTC is 10:30 in
 // Berlin (UTC+2 in June, DST) - so the zone math is visible in assertions.
@@ -266,13 +265,18 @@ describe("buildChatSystemPrompt", () => {
 });
 
 describe("tool placeholders in the prompt sections", () => {
-  /** A registry built from ai-backend's REAL tool set (platform + memory + discovery + issues). */
+  /** A registry built from ai-backend's REAL tool set (platform + memory + discovery + a system.issues stand-in). */
   function buildRealRegistry() {
     const registry = createAiToolRegistry();
     const tools = [
       ...buildCompositeTools(),
       ...createMemoryTools({ store: {} as never, resolver: {} as never }),
-      createSystemIssuesTool({ contributors: [] }),
+      // `system.issues` is now the projected `triage.getIssues` procedure; a
+      // stand-in with the same name is enough for placeholder resolution.
+      {
+        ...createFindToolsTool({ getCandidates: () => [] }),
+        name: "system.issues",
+      },
       createFindToolsTool({ getCandidates: () => [] }),
     ];
     for (const tool of tools) {
@@ -332,7 +336,7 @@ describe("tool placeholders in the prompt sections", () => {
     expect(buildHeadlessSystemPrompt({ availableNames })).not.toContain(
       "{{tool:",
     );
-    expect(HEADLESS_BASELINE_PROMPT).not.toContain("{{tool:");
+    expect(buildHeadlessBaseline({})).not.toContain("{{tool:");
   });
 });
 
@@ -363,7 +367,7 @@ describe("buildHeadlessSystemPrompt", () => {
     const override = "You are the Jira triage bot.";
     const prompt = buildHeadlessSystemPrompt({ override });
     // The baseline safety lines survive...
-    expect(prompt.startsWith(HEADLESS_BASELINE_PROMPT)).toBe(true);
+    expect(prompt.startsWith(buildHeadlessBaseline({}))).toBe(true);
     expect(prompt).toContain("takes effect immediately");
     // ...and the author's framing is added on top.
     expect(prompt).toContain(override);

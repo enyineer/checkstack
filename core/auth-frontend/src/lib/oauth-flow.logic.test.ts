@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
+  consentGrantedScopes,
+  consentWriteLevelOptions,
+  displayScopes,
   hasSignedOAuthQuery,
   readClientName,
   readOAuthRequestDetails,
@@ -60,5 +63,114 @@ describe("readClientName", () => {
     expect(readClientName({ client_id: "x" })).toBeUndefined();
     expect(readClientName({ client_name: "  " })).toBeUndefined();
     expect(readClientName(undefined)).toBeUndefined();
+  });
+});
+
+// A modern client requests every advertised scope, including all three write
+// level markers.
+const allScopes = [
+  "openid",
+  "checkstack:read",
+  "checkstack:write:none",
+  "checkstack:write:safe",
+  "checkstack:write",
+];
+
+describe("consentWriteLevelOptions", () => {
+  test("offers every level up to the ceiling, weakest first", () => {
+    expect(
+      consentWriteLevelOptions({ ceiling: "all", requestedScopes: allScopes }).map(
+        (option) => option.level,
+      ),
+    ).toEqual(["none", "non-destructive", "all"]);
+    expect(
+      consentWriteLevelOptions({
+        ceiling: "non-destructive",
+        requestedScopes: allScopes,
+      }).map((option) => option.level),
+    ).toEqual(["none", "non-destructive"]);
+    expect(
+      consentWriteLevelOptions({ ceiling: "none", requestedScopes: allScopes }).map(
+        (option) => option.level,
+      ),
+    ).toEqual(["none"]);
+  });
+
+  test("defaults to read-only: the first option is none", () => {
+    const options = consentWriteLevelOptions({
+      ceiling: "all",
+      requestedScopes: allScopes,
+    });
+    expect(options[0]?.level).toBe("none");
+  });
+
+  test("labels come from MCP_WRITE_TOOLS_LABELS", () => {
+    const options = consentWriteLevelOptions({
+      ceiling: "all",
+      requestedScopes: allScopes,
+    });
+    expect(options.map((option) => option.label)).toEqual([
+      "None (read-only)",
+      "Non-destructive (create and update)",
+      "All (including delete and revoke)",
+    ]);
+  });
+
+  test("drops a level the client did not request (it cannot be granted)", () => {
+    expect(
+      consentWriteLevelOptions({
+        ceiling: "all",
+        requestedScopes: ["checkstack:read", "checkstack:write"],
+      }).map((option) => option.level),
+    ).toEqual(["all"]);
+  });
+});
+
+describe("consentGrantedScopes", () => {
+  test("grants exactly one write-level marker, the chosen one", () => {
+    for (const level of ["none", "non-destructive", "all"] as const) {
+      const granted = consentGrantedScopes({
+        requestedScopes: allScopes,
+        level,
+      });
+      const markers = granted.filter((scope) =>
+        ["checkstack:write:none", "checkstack:write:safe", "checkstack:write"].includes(
+          scope,
+        ),
+      );
+      expect(markers).toEqual([
+        level === "none"
+          ? "checkstack:write:none"
+          : level === "non-destructive"
+            ? "checkstack:write:safe"
+            : "checkstack:write",
+      ]);
+      expect(granted).toContain("checkstack:read");
+      expect(granted).toContain("openid");
+    }
+  });
+
+  test("never grants a marker the client did not request", () => {
+    // A client that only requested the read scope cannot be granted a level:
+    // it stays read-only.
+    expect(
+      consentGrantedScopes({
+        requestedScopes: ["checkstack:read"],
+        level: "none",
+      }),
+    ).toEqual(["checkstack:read"]);
+    // A client that requested only the write bundle can be granted `all`.
+    expect(
+      consentGrantedScopes({
+        requestedScopes: ["checkstack:read", "checkstack:write"],
+        level: "all",
+      }),
+    ).toEqual(["checkstack:read", "checkstack:write"]);
+  });
+});
+
+describe("displayScopes", () => {
+  test("hides the internal write-level markers", () => {
+    expect(displayScopes(allScopes)).toEqual(["openid", "checkstack:read"]);
   });
 });

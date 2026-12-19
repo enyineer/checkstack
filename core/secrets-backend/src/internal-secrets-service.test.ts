@@ -2,40 +2,18 @@ import { describe, it, expect } from "bun:test";
 import { internalSecretName } from "@checkstack/secrets-common";
 import { createInternalSecretsService } from "./internal-secrets-service";
 import { createSecretAdminService } from "./admin-service";
-import type { SecretBackend } from "./secret-backend";
+import { createFakeSecretBackend } from "./testing/fake-backend";
 
 /** In-memory local-style backend (writable). */
-function memoryBackend(): SecretBackend & { store: Map<string, string> } {
-  const store = new Map<string, string>();
-  return {
-    id: "local",
-    store,
-    get: async ({ name }) => store.get(name),
-    set: async ({ name, value }) => {
-      store.set(name, value);
-    },
-    delete: async ({ name }) => {
-      store.delete(name);
-    },
-    list: async () =>
-      [...store.keys()].map((name) => ({
-        id: name,
-        name,
-        description: null,
-        hasValue: true,
-        backend: "local",
-        createdBy: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })),
-  };
+function memoryBackend() {
+  return createFakeSecretBackend({ localId: "local", isDefault: true });
 }
 
 describe("InternalSecretsService", () => {
   it("round-trips an internal secret on the local backend under the reserved prefix", async () => {
     const local = memoryBackend();
     const internal = createInternalSecretsService({
-      getLocalBackend: () => local,
+      getDefaultBackend: () => local,
     });
 
     await internal.set({
@@ -55,7 +33,7 @@ describe("InternalSecretsService", () => {
 
   it("delete is idempotent", async () => {
     const internal = createInternalSecretsService({
-      getLocalBackend: memoryBackend,
+      getDefaultBackend: memoryBackend,
     });
     await internal.delete({ parts: ["x", "y"] });
     expect(await internal.get({ parts: ["x", "y"] })).toBeUndefined();
@@ -66,11 +44,12 @@ describe("admin list hides internal secrets", () => {
   it("excludes reserved internal names from the user-facing list", async () => {
     const local = memoryBackend();
     const internal = createInternalSecretsService({
-      getLocalBackend: () => local,
+      getDefaultBackend: () => local,
     });
     const admin = createSecretAdminService({
       getActiveBackend: async () => local,
       onChanged: async () => {},
+      recordLifecycle: async () => {},
     });
 
     // A user-managed secret + an internal one.

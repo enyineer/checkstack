@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@checkstack/test-utils-frontend/playwright";
 import { seedPublishedStatusPage } from "./support/status-page-seed";
+import { fillDateTime, pickResource } from "./support/pickers";
+import { createSystemViaEditor } from "./support/catalog";
 
 /**
  * Public status-page rendering of incident / maintenance event feeds, reported by
@@ -55,23 +57,6 @@ const NAV_TIMEOUT = 30_000;
 /** Resolved from the catalog browse row; shared across tests in this file. */
 let systemId = "";
 
-async function fillDateTime({
-  page,
-  label,
-  date,
-}: {
-  page: Page;
-  label: string;
-  date: Date;
-}): Promise<void> {
-  const group = page.getByRole("group", { name: label });
-  const pad = (v: number): string => String(v).padStart(2, "0");
-  await group.getByPlaceholder("DD").fill(pad(date.getDate()));
-  await group.getByPlaceholder("MM").first().fill(pad(date.getMonth() + 1));
-  await group.getByPlaceholder("YYYY").fill(String(date.getFullYear()));
-  await group.getByPlaceholder("HH").fill(pad(date.getHours()));
-  await group.getByPlaceholder("MM").last().fill(pad(date.getMinutes()));
-}
 
 /** Post a PUBLIC update (default visibility) on the currently-open detail page. */
 async function postUpdate({
@@ -83,91 +68,89 @@ async function postUpdate({
   message: string;
   statusChange?: string;
 }): Promise<void> {
-  await page.getByRole("button", { name: "Add Update" }).click();
-  await page.getByLabel("Update Message").fill(message);
+  await page.getByRole("button", { name: "Add update" }).click();
+  await page.getByLabel("Update message").fill(message);
   if (statusChange) {
     // The status-change Select defaults its VALUE to "__keep_current__", so its
-    // trigger shows the selected item text "Keep Current (<status>)" - NOT the
-    // placeholder. It has no accessible name, so target it by that "Keep Current"
+    // trigger shows the selected item text "Keep current (<status>)" - NOT the
+    // placeholder. It has no accessible name, so target it by that "Keep current"
     // text (unique vs the sibling visibility combobox, which shows "Public").
     await page
       .getByRole("combobox")
-      .filter({ hasText: "Keep Current" })
+      .filter({ hasText: "Keep current" })
       .click();
     await page.getByRole("option", { name: statusChange, exact: true }).click();
   }
   // Visibility already defaults to "Public" - the only kind the public page shows.
-  await page.getByRole("button", { name: "Post Update" }).click();
+  await page.getByRole("button", { name: "Post update" }).click();
   // Durable outcome, not the auto-dismissing toast: both sections close the
   // update form only in the mutation's onSuccess, so the form disappearing IS
   // the success signal - and it stays gone, unlike a toast.
   //
   // Assert on the MESSAGE FIELD, never on the submit button: while the
   // mutation is in flight that button relabels to "Posting...", so
-  // `getByRole("button", { name: "Post Update" })` stops matching the instant
+  // `getByRole("button", { name: "Post update" })` stops matching the instant
   // submit starts. Waiting for THAT to be hidden returns before the post has
   // landed and asserts nothing about success.
-  await expect(page.getByLabel("Update Message")).toBeHidden({
+  await expect(page.getByLabel("Update message")).toBeHidden({
     timeout: NAV_TIMEOUT,
   });
 }
 
 test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
   test("create the prerequisite system + resolve its id", async ({ page }) => {
-    await page.goto("/catalog/config", { waitUntil: "commit" });
+    await page.goto("/systems?configure=1", { waitUntil: "commit" });
     await expect(
-      page.getByRole("heading", { name: "Catalog Management" }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await page.getByRole("button", { name: "Add System" }).click();
-    const dialog = page.getByRole("dialog");
-    await expect(
-      dialog.getByRole("heading", { name: "Create System" }),
-    ).toBeVisible();
-    await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await dialog.getByRole("button", { name: "Create System" }).click();
-    // Covers the create round-trip; the 15s global is not enough under
-    // parallel workers against the one shared backend.
-    await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
+    await createSystemViaEditor({ page, name: SYSTEM_NAME });
 
-    await page.goto("/catalog/", { waitUntil: "commit" });
-    const groupHeaders = page.getByRole("button", { name: /\d+ systems?$/ });
-    await expect(groupHeaders.first()).toBeVisible({ timeout: NAV_TIMEOUT });
-    const headerCount = await groupHeaders.count();
-    for (let i = 0; i < headerCount; i++) {
-      const header = groupHeaders.nth(i);
-      if ((await header.getAttribute("aria-expanded")) !== "true") {
-        await header.click();
-      }
-    }
-    const systemLink = page.getByRole("link").filter({ hasText: SYSTEM_NAME });
+    await page.goto("/systems", { waitUntil: "commit" });
+    // The Systems landing is a flat table (worst status first); wait for
+    // its rows instead of expanding group sections.
+    await expect(
+      page.getByRole("main").getByTestId("systems-table-row").first(),
+    ).toBeVisible({ timeout: NAV_TIMEOUT });
+    const systemLink = page
+      .getByRole("main")
+      .getByRole("link")
+      .filter({ hasText: SYSTEM_NAME });
     await expect(systemLink).toBeVisible({ timeout: NAV_TIMEOUT });
     const href = await systemLink.getAttribute("href");
-    systemId = href?.match(/\/catalog\/system\/([^/?#]+)/)?.[1] ?? "";
+    systemId = href?.match(/\/systems\/(?!config|map)([^/?#]+)/)?.[1] ?? "";
     expect(systemId).not.toBe("");
   });
 
   test("create an incident (markdown description) and post two public updates", async ({
     page,
   }) => {
-    await page.goto("/incident/config", { waitUntil: "commit" });
+    await page.goto("/incidents", { waitUntil: "commit" });
     await page
-      .getByRole("button", { name: "Report Incident", exact: true })
+      .getByRole("button", { name: "Report incident", exact: true })
       .click();
-    const dialog = page.getByRole("dialog");
+    // The full-page editor opens.
+    await expect(page).toHaveURL(/\/incidents\/new(\?|$)/, { timeout: NAV_TIMEOUT });
+    const editor = page.locator("#main-content");
     await expect(
-      dialog.getByRole("heading", { name: "Create Incident" }),
-    ).toBeVisible();
-    await dialog.getByLabel("Title").fill(INCIDENT_TITLE);
-    await dialog.getByLabel("Description").fill(INCIDENT_DESCRIPTION);
-    await dialog.getByText(SYSTEM_NAME, { exact: true }).click();
-    await expect(dialog.getByText("1 system(s) selected")).toBeVisible();
-    await dialog.getByRole("button", { name: "Create" }).click();
-    // Covers the create round-trip; the 15s global is not enough under
-    // parallel workers against the one shared backend.
-    await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
+      editor.getByRole("heading", { name: "Report incident", level: 1 }),
+    ).toBeVisible({ timeout: NAV_TIMEOUT });
+    await editor.getByLabel("Title").fill(INCIDENT_TITLE);
+    await editor.getByLabel("Description").fill(INCIDENT_DESCRIPTION);
+    await pickResource({
+      page,
+      scope: editor,
+      label: "Affected systems",
+      name: SYSTEM_NAME,
+    });
+    await editor.getByRole("button", { name: "Report incident", exact: true }).click();
+    // The new incident opens on its own page. Generous: the create round-trip
+    // under parallel workers against the one shared backend.
+    await expect(page).toHaveURL(/\/incidents\/(?!new)[^/?#]+(\?|$)/, {
+      timeout: NAV_TIMEOUT,
+    });
 
     // Open the incident detail via its system history, then post two updates.
-    await page.goto(`/incident/system/${systemId}/incidents`, {
+    await page.goto(`/systems/${systemId}/incidents`, {
       waitUntil: "commit",
     });
     await page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) }).click();
@@ -182,28 +165,40 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
   test("create a maintenance window (markdown description) and post a public update", async ({
     page,
   }) => {
-    await page.goto("/maintenance/config", { waitUntil: "commit" });
-    await page.getByRole("button", { name: "Create Maintenance" }).click();
-    const dialog = page.getByRole("dialog");
+    await page.goto("/maintenance", { waitUntil: "commit" });
+    await page.getByRole("button", { name: "Schedule maintenance" }).click();
+    await expect(page).toHaveURL(/\/maintenance\/new(\?|$)/, { timeout: NAV_TIMEOUT });
+    const editor = page.locator("#main-content");
     await expect(
-      dialog.getByRole("heading", { name: "Create Maintenance" }),
-    ).toBeVisible();
-    await dialog.getByLabel("Title").fill(WINDOW_TITLE);
-    await dialog.getByLabel("Description").fill(WINDOW_DESCRIPTION);
-    await dialog.getByText(SYSTEM_NAME, { exact: true }).click();
-    await expect(dialog.getByText("1 system(s) selected")).toBeVisible();
+      editor.getByRole("heading", { name: "Schedule maintenance", level: 1 }),
+    ).toBeVisible({ timeout: NAV_TIMEOUT });
+    await editor.getByLabel("Title").fill(WINDOW_TITLE);
+    await editor.getByLabel("Description").fill(WINDOW_DESCRIPTION);
+    await pickResource({
+      page,
+      scope: editor,
+      label: "Systems",
+      name: SYSTEM_NAME,
+    });
     await fillDateTime({
       page,
-      label: "Start Date & Time",
+      label: "Start",
       date: new Date(Date.now() + 60 * 60 * 1000),
     });
     await fillDateTime({
       page,
-      label: "End Date & Time",
+      label: "End",
       date: new Date(Date.now() + 2 * 60 * 60 * 1000),
     });
-    await dialog.getByRole("button", { name: "Create" }).click();
-    await page.goto(`/maintenance/system/${systemId}/history`, {
+    await editor
+      .getByRole("button", { name: "Schedule maintenance", exact: true })
+      .click();
+    // The new window opens on its own page; navigating before that can abort
+    // the create request.
+    await expect(page).toHaveURL(/\/maintenance\/(?!new)[^/?#]+(\?|$)/, {
+      timeout: NAV_TIMEOUT,
+    });
+    await page.goto(`/systems/${systemId}/incidents?kind=maintenance`, {
       waitUntil: "commit",
     });
     await page.getByRole("row", { name: new RegExp(WINDOW_TITLE) }).click();
@@ -253,15 +248,17 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await expect(page.getByText(UPDATE_TWO_LINK)).toBeVisible();
     await expect(page.getByText(UPDATE_ONE)).toHaveCount(0);
 
-    // #3: the status-change label is on its own line AND coloured by a status
-    // tone (a `text-status-*` class), never the muted `text-muted-foreground`.
+    // #3: the status-change label is on its own line (a block above the
+    // message). Its colour follows the lifecycle tone: "Monitoring" maps to the
+    // `info` tone, which Porcelain renders neutral (decision D7: `info` ->
+    // neutral), so only the line placement is asserted here. A coloured
+    // lifecycle status (`Identified` -> warn) is asserted on the detail page.
     const statusLabel = page
-      .locator("span.uppercase")
+      .locator("span.block.font-semibold")
       .filter({ hasText: "Monitoring" })
       .first();
     await expect(statusLabel).toBeVisible();
-    await expect(statusLabel).toHaveClass(/text-status-/);
-    await expect(statusLabel).not.toHaveClass(/text-muted-foreground/);
+    await expect(statusLabel).toHaveClass(/(?:^|\s)block(?:\s|$)/);
 
     // #4 (block): the update message markdown renders a real link.
     const dashLink = page.getByRole("link", { name: UPDATE_TWO_LINK });
@@ -294,9 +291,14 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     );
     await expect(page.getByText(`[${INCIDENT_DESC_LINK}]`)).toHaveCount(0);
 
-    // #3: the lifecycle status pill next to the title is coloured (not neutral).
+    // #3: a coloured lifecycle status (`Identified` -> warn) carries its status
+    // colour in the update timeline (the title pill shows the CURRENT status,
+    // `Monitoring`, which Porcelain renders neutral).
     await expect(
-      page.locator("span.uppercase").filter({ hasText: "Identified" }).first(),
+      page
+        .locator("span.block.font-semibold")
+        .filter({ hasText: "Identified" })
+        .first(),
     ).toHaveClass(/text-status-/);
   });
 
@@ -332,43 +334,48 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
   test("create a maintenance on a system this page does NOT publish", async ({
     page,
   }) => {
-    await page.goto("/catalog/config", { waitUntil: "commit" });
+    await page.goto("/systems?configure=1", { waitUntil: "commit" });
     await expect(
-      page.getByRole("heading", { name: "Catalog Management" }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await page.getByRole("button", { name: "Add System" }).click();
-    const systemDialog = page.getByRole("dialog");
-    await systemDialog.getByLabel("Name").fill(OFFPAGE_SYSTEM);
-    await systemDialog
-      .getByRole("button", { name: "Create System" })
-      .click();
-    await expect(systemDialog).toBeHidden({ timeout: NAV_TIMEOUT });
+    await createSystemViaEditor({ page, name: OFFPAGE_SYSTEM });
 
-    await page.goto("/maintenance/config", { waitUntil: "commit" });
-    await page.getByRole("button", { name: "Create Maintenance" }).click();
-    const dialog = page.getByRole("dialog");
+    await page.goto("/maintenance", { waitUntil: "commit" });
+    await page.getByRole("button", { name: "Schedule maintenance" }).click();
+    await expect(page).toHaveURL(/\/maintenance\/new(\?|$)/, { timeout: NAV_TIMEOUT });
+    const editor = page.locator("#main-content");
     await expect(
-      dialog.getByRole("heading", { name: "Create Maintenance" }),
-    ).toBeVisible();
-    await dialog.getByLabel("Title").fill(OFFPAGE_WINDOW);
-    await dialog.getByText(OFFPAGE_SYSTEM, { exact: true }).click();
-    await expect(dialog.getByText("1 system(s) selected")).toBeVisible();
+      editor.getByRole("heading", { name: "Schedule maintenance", level: 1 }),
+    ).toBeVisible({ timeout: NAV_TIMEOUT });
+    await editor.getByLabel("Title").fill(OFFPAGE_WINDOW);
+    await pickResource({
+      page,
+      scope: editor,
+      label: "Systems",
+      name: OFFPAGE_SYSTEM,
+    });
     await fillDateTime({
       page,
-      label: "Start Date & Time",
+      label: "Start",
       date: new Date(Date.now() + 60 * 60 * 1000),
     });
     await fillDateTime({
       page,
-      label: "End Date & Time",
+      label: "End",
       date: new Date(Date.now() + 2 * 60 * 60 * 1000),
     });
-    await dialog.getByRole("button", { name: "Create" }).click();
-    await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
+    await editor
+      .getByRole("button", { name: "Schedule maintenance", exact: true })
+      .click();
+    // The new window opens on its own page; navigating before that can abort
+    // the create request.
+    await expect(page).toHaveURL(/\/maintenance\/(?!new)[^/?#]+(\?|$)/, {
+      timeout: NAV_TIMEOUT,
+    });
   });
 
   test("post incident updates mentioning each window", async ({ page }) => {
-    await page.goto(`/incident/system/${systemId}/incidents`, {
+    await page.goto(`/systems/${systemId}/incidents`, {
       waitUntil: "commit",
     });
     await page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) }).click();
@@ -402,8 +409,12 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     // satisfied by the chip alone, which renders whether or not the inline
     // mention resolves. That is precisely how a broken inline mention hid
     // behind a passing test before.
+    //
+    // Scoped to the page content: the sidebar's "Recent" list also links every
+    // window this session has opened, which is not what this asserts.
+    const content = page.locator("#main-content");
     for (const title of [WINDOW_TITLE, OFFPAGE_WINDOW]) {
-      const links = page.getByRole("link", { name: title });
+      const links = content.getByRole("link", { name: title });
       await expect(links).toHaveCount(2, { timeout: NAV_TIMEOUT });
       for (const link of await links.all()) {
         await expect(link).toHaveAttribute("href", /\/maintenance\/[\w-]+/);
@@ -474,8 +485,8 @@ async function postUpdateMentioning({
   prefix: string;
   target: string;
 }): Promise<void> {
-  await page.getByRole("button", { name: "Add Update" }).click();
-  const message = page.getByLabel("Update Message");
+  await page.getByRole("button", { name: "Add update" }).click();
+  const message = page.getByLabel("Update message");
   await message.fill(`${prefix}: `);
 
   // Query on the run's namespace: a mention query cannot span whitespace
@@ -495,9 +506,9 @@ async function postUpdateMentioning({
   // the message) rather than discovering it later as a missing public link.
   await expect(message).toHaveValue(/\(checkstack:maintenance\/[\w-]+\)/);
 
-  await page.getByRole("button", { name: "Post Update" }).click();
+  await page.getByRole("button", { name: "Post update" }).click();
   // See postUpdate: the message field, not the relabelling submit button.
-  await expect(page.getByLabel("Update Message")).toBeHidden({
+  await expect(page.getByLabel("Update message")).toBeHidden({
     timeout: NAV_TIMEOUT,
   });
 }

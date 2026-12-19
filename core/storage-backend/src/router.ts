@@ -1,0 +1,171 @@
+import { ORPCError } from "@orpc/server";
+import { implementContract } from "@checkstack/backend-api";
+import { extractErrorMessage, resolveText } from "@checkstack/common";
+import { storageContract } from "@checkstack/storage-common";
+import { AdapterConfigError, type AdapterConfigStore } from "./adapter-config";
+import type { AdapterRegistry } from "./adapter-registry";
+import { storedAfterCleanup } from "./class-release";
+import { runGc, type GcDeps } from "./gc";
+import { startMove, type MoveDeps } from "./move";
+import type { MoveStore } from "./move-store";
+import type { NamespaceRegistry } from "./namespace-registry";
+import type { ObjectIndex } from "./object-index";
+import { buildOverview, describeAdapter } from "./overview";
+import { probeAdapter } from "./probe";
+import type { GcStateStore } from "./gc";
+import type { PodReportStore } from "./visibility";
+
+export interface StorageRouterDeps {
+  registry: AdapterRegistry;
+  configs: AdapterConfigStore;
+  namespaces: NamespaceRegistry;
+  index: ObjectIndex;
+  moves: MoveStore;
+  gcState: GcStateStore;
+  reports: PodReportStore;
+  podId: string;
+  moveDeps: MoveDeps;
+  gcDeps: GcDeps;
+}
+
+const badRequest = ({ message }: { message: string }) =>
+  new ORPCError("BAD_REQUEST", { message });
+
+/** Map a settings validation failure to a 400 the editor can show. */
+async function validated<T>({ run }: { run: () => Promise<T> }): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof AdapterConfigError) {
+      throw badRequest({ message: error.message });
+    }
+    throw error;
+  }
+}
+
+export function createStorageRouter(deps: StorageRouterDeps) {
+  const os = implementContract(storageContract);
+  const { registry, configs, namespaces, index, moves } = deps;
+
+  const requireAdapter = ({ adapterId }: { adapterId: string }) => {
+    const adapter = registry.get(adapterId);
+    if (!adapter) {
+      throw new ORPCError("NOT_FOUND", {
+        message: `Storage adapter "${adapterId}" is not installed.`,
+      });
+    }
+    return adapter;
+  };
+
+  return os.router({
+    getOverview: os.getOverview.handler(async () =>
+      buildOverview({
+        registry,
+        configs,
+        namespaces,
+        index,
+        moves,
+        gcState: deps.gcState,
+        reports: deps.reports,
+        podId: deps.podId,
+      }),
+    ),
+
+    saveAdapterConfig: os.saveAdapterConfig.handler(async ({ input }) => {
+      const adapter = requireAdapter({ adapterId: input.adapterId });
+      await validated({
+        run: () =>
+          configs.save({ adapterId: input.adapterId, input: input.config }),
+      });
+      return describeAdapter({ adapter, configs });
+    }),
+
+    testAdapter: os.testAdapter.handler(async ({ input }) => {
+      const adapter = requireAdapter({ adapterId: input.adapterId });
+      const config = await validated({
+        run: () =>
+          configs.candidate({
+            adapterId: input.adapterId,
+            ...(input.config ? { input: input.config } : {}),
+          }),
+      });
+      if (config === undefined) {
+        return {
+          ok: false,
+          message: "Fill in the settings first.",
+          steps: [],
+        };
+      }
+      return probeAdapter({ adapter, config, podId: deps.podId });
+    }),
+
+    selectAdapter: os.selectAdapter.handler(async ({ input }) => {
+      const { sizeClass, adapterId } = input;
+      const running = await moves.get({ sizeClass });
+      if (running.status === "running") {
+        throw new ORPCError("CONFLICT", {
+          message:
+            "A move of this size class is running; wait until it finishes.",
+        });
+      }
+      if (adapterId === null) {
+        if (sizeClass === "small") {
+          throw badRequest({
+            message:
+              "Small files always need an adapter; choose another one instead.",
+          });
+        }
+        const stored = await storedAfterCleanup({
+          namespaces,
+          index,
+          gcDeps: deps.gcDeps,
+          sizeClass,
+        });
+        if (stored > 0) {
+          throw badRequest({
+            message:
+              "Large files are stored. Move them to another adapter before turning large-file storage off.",
+          });
+        }
+      } else {
+        const adapter = requireAdapter({ adapterId });
+        if (!adapter.sizeClasses.includes(sizeClass)) {
+          throw badRequest({
+            message: `${resolveText(adapter.label)} cannot hold ${sizeClass} files.`,
+          });
+        }
+        if (!(await configs.isConfigured({ adapterId }))) {
+          throw badRequest({
+            message: `Save ${resolveText(adapter.label)}'s settings before choosing it.`,
+          });
+        }
+      }
+      await configs.select({ sizeClass, adapterId });
+      return configs.classSelection({ sizeClass });
+    }),
+
+    startMove: os.startMove.handler(async ({ input }) =>
+      startMove({ deps: deps.moveDeps, sizeClass: input.sizeClass }),
+    ),
+
+    runGc: os.runGc.handler(async ({ input }) => {
+      if (input.namespace && !namespaces.get(input.namespace)) {
+        throw new ORPCError("NOT_FOUND", {
+          message: `Namespace "${input.namespace}" is not registered.`,
+        });
+      }
+      try {
+        return {
+          results: await runGc({
+            deps: deps.gcDeps,
+            ...(input.namespace ? { namespace: input.namespace } : {}),
+          }),
+        };
+      } catch (error) {
+        throw new ORPCError("INTERNAL_SERVER_ERROR", {
+          message: `Clean-up failed: ${extractErrorMessage(error)}`,
+        });
+      }
+    }),
+  });
+}

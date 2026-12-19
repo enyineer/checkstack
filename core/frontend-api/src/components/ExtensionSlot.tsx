@@ -1,14 +1,26 @@
-import { memo, type ComponentType } from "react";
+import { memo, useRef, type ComponentType, type ReactNode } from "react";
 import type { Extension, SlotContext } from "../plugin";
 import type { SlotDefinition } from "../slots";
 import { useSlotExtensions } from "../use-slot-extensions";
-import { getLazyContribution } from "./LazyContribution";
+import {
+  ContributionFallbackContext,
+  PluginErrorBoundary,
+  getLazyContribution,
+} from "./LazyContribution";
+import { getExtensionOwner } from "../plugin-registry";
+import {
+  slotContextUnchanged,
+  warnOnUnstableSlotContext,
+} from "../slot-context";
+
+export { slotContextEquals } from "../slot-context";
 
 /**
  * Render a single extension's UI, handling both contribution kinds: an eager
- * `component` renders directly; a lazy `load` renders through
- * {@link getLazyContribution} (code-split + Suspense + per-plugin error
- * boundary). Use this when you drive rendering yourself from
+ * `component` renders inside the plugin error boundary; a lazy `load` renders
+ * through {@link getLazyContribution} (code-split + Suspense + the same
+ * boundary), so a filler of either kind that throws never takes the slot, its
+ * siblings or the host down. Use this when you drive rendering yourself from
  * {@link useSlotExtensions} (e.g. a tab bar that renders only the active tab);
  * for rendering ALL of a slot's extensions, use {@link ExtensionSlot}.
  */
@@ -17,9 +29,16 @@ export function ExtensionComponent<
 >({
   extension,
   context,
+  fallback,
 }: {
   extension: Extension<TSlot>;
   context?: SlotContext<TSlot>;
+  /**
+   * Shown in place of a lazy (`load`) extension while its chunk loads, so a
+   * host that must keep its layout stable can reserve the frame. Nothing by
+   * default. Ignored by eager extensions.
+   */
+  fallback?: ReactNode;
 }) {
   // The slot's context was type-checked against this extension at registration
   // time (createSlotExtension); it's erased to a props bag for rendering.
@@ -29,7 +48,14 @@ export function ExtensionComponent<
     const Component = extension.component as ComponentType<
       Record<string, unknown>
     >;
-    return <Component {...props} />;
+    const owner = getExtensionOwner({ extension: extension as Extension });
+    return (
+      <PluginErrorBoundary
+        label={owner === undefined ? extension.id : `${owner}: ${extension.id}`}
+      >
+        <Component {...props} />
+      </PluginErrorBoundary>
+    );
   }
   if (extension.load) {
     const Lazy = getLazyContribution({
@@ -38,29 +64,15 @@ export function ExtensionComponent<
         default: ComponentType<Record<string, unknown>>;
       }>,
     });
-    return <Lazy {...props} />;
+    return fallback === undefined ? (
+      <Lazy {...props} />
+    ) : (
+      <ContributionFallbackContext.Provider value={fallback}>
+        <Lazy {...props} />
+      </ContributionFallbackContext.Provider>
+    );
   }
   return null;
-}
-
-/**
- * Shallow equality over a slot context's OWN enumerable values: same key set,
- * `Object.is`-equal values. Slot call sites build the context object inline
- * (`context={{ systemId, ... }}`), so object identity changes every parent
- * render even when nothing meaningful did - comparing the VALUES lets the
- * memoized extension renderer bail out. Exported for the regression test.
- */
-export function slotContextEquals(
-  a: Record<string, unknown> | undefined,
-  b: Record<string, unknown> | undefined,
-): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  const aKeys = Object.keys(a);
-  if (aKeys.length !== Object.keys(b).length) return false;
-  return aKeys.every(
-    (key) => Object.hasOwn(b, key) && Object.is(a[key], b[key]),
-  );
 }
 
 /**
@@ -74,18 +86,23 @@ export function slotContextEquals(
  *
  * For the bail-out to work, slot call sites must keep context VALUES
  * referentially stable: primitives are free; memoize arrays/objects/functions
- * (e.g. `visibleSystemIds` via `useMemo`).
+ * (e.g. `visibleSystemIds` via `useMemo`). A per-row slot can instead declare
+ * a `contextKey` (see `createSlot`), which replaces the value comparison with a
+ * comparison of exactly the entries the key names. In development
+ * {@link ExtensionSlot} warns once per slot when a value is rebuilt on every
+ * render.
  */
 const MemoizedExtensionComponent = memo(
   ExtensionComponent,
   (prev, next) =>
     prev.extension === next.extension &&
-    slotContextEquals(
+    slotContextUnchanged({
+      slot: next.extension.slot,
       // The generic context is erased to a props bag at render time (see
       // ExtensionComponent); the comparator reads it the same way.
-      prev.context as Record<string, unknown> | undefined,
-      next.context as Record<string, unknown> | undefined,
-    ),
+      prev: prev.context as Record<string, unknown> | undefined,
+      next: next.context as Record<string, unknown> | undefined,
+    }),
   // React.memo erases ExtensionComponent's generic signature; restore it so
   // call sites keep full slot-context type checking.
 ) as typeof ExtensionComponent;
@@ -108,14 +125,15 @@ type ExtensionSlotProps<TSlot extends SlotDefinition<unknown, unknown>> =
  * appear without a manual refresh. Eager (`component`) extensions render
  * directly; lazy (`load`) extensions render through {@link getLazyContribution}
  * (code-split + Suspense + per-plugin error boundary).
+ * Both kinds are contained by that boundary.
  *
  * @example
  * ```tsx
  * // Slot with context - context is required and type-checked
- * <ExtensionSlot slot={SystemDetailsSlot} context={{ system }} />
+ * <ExtensionSlot slot={SystemStateBadgesSlot} context={{ system }} />
  *
  * // Slot without context
- * <ExtensionSlot slot={NavbarRightSlot} />
+ * <ExtensionSlot slot={ShellHeadlessSlot} />
  * ```
  */
 export function ExtensionSlot<TSlot extends SlotDefinition<unknown, unknown>>({
@@ -124,22 +142,26 @@ export function ExtensionSlot<TSlot extends SlotDefinition<unknown, unknown>>({
 }: ExtensionSlotProps<TSlot>) {
   const extensions = useSlotExtensions(slot);
 
+  // Development only: remember the previous context so a value rebuilt on every
+  // render (the usual way the memo bail-out silently stops working) is reported.
+  const previousContext = useRef<Record<string, unknown> | undefined>(undefined);
+  const currentContext = context as Record<string, unknown> | undefined;
+  warnOnUnstableSlotContext({
+    slot,
+    prev: previousContext.current,
+    next: currentContext,
+  });
+  previousContext.current = currentContext;
+
   if (extensions.length === 0) {
     return <></>;
   }
 
-  // Sort by priority (ascending, lower first) when the extension declares one.
-  // Extensions without a priority default to 0. Uses a stable sort so
-  // equal-priority extensions keep their registration order.
-  const sorted = extensions.toSorted(
-    (a, b) =>
-      ((a.metadata as { priority?: number } | undefined)?.priority ?? 0) -
-      ((b.metadata as { priority?: number } | undefined)?.priority ?? 0),
-  );
-
+  // The registry already returns the slot's fillers in their deterministic
+  // order (`order`, then plugin id, then extension id), so render as given.
   return (
     <>
-      {sorted.map((ext) => (
+      {extensions.map((ext) => (
         <MemoizedExtensionComponent
           key={ext.id}
           extension={ext}

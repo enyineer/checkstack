@@ -42,7 +42,6 @@ export const NavbarThemeToggle = () => {
         size="icon"
         onClick={() => setTheme(nextThemeMode({ theme }))}
         aria-label={`Theme: ${current.label}. Switch to ${next.label}.`}
-        className="rounded-full"
       >
         <Icon className="h-5 w-5" />
       </Button>

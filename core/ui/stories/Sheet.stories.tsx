@@ -12,6 +12,7 @@ import {
 
 const meta: Meta = {
   title: "Components/Overlays/Sheet",
+  tags: ["autodocs"],
 };
 
 export default meta;
@@ -21,7 +22,7 @@ export const Default: Story = {
   render: () => (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline">Open sheet</Button>
+        <Button variant="secondary">Open sheet</Button>
       </SheetTrigger>
       <SheetContent>
         <SheetHeader>
@@ -52,6 +53,27 @@ export const LargeSize: Story = {
           <p className="text-sm text-muted-foreground">
             Use <code>size=&quot;lg&quot;</code> for richer side panels.
           </p>
+        </SheetBody>
+      </SheetContent>
+    </Sheet>
+  ),
+};
+
+export const FromTheBottom: Story = {
+  render: () => (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button variant="secondary">Open bottom sheet</Button>
+      </SheetTrigger>
+      <SheetContent side="bottom" size="full">
+        <SheetHeader>
+          <SheetTitle>Edit node</SheetTitle>
+          <SheetDescription>
+            A phone-friendly sheet that rises from the bottom edge.
+          </SheetDescription>
+        </SheetHeader>
+        <SheetBody>
+          <p className="text-sm text-muted-foreground">Form contents…</p>
         </SheetBody>
       </SheetContent>
     </Sheet>

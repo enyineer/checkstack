@@ -35,11 +35,10 @@ export const useResetAllTips = (): UseResetAllTipsResult => {
   const { mutate: resetMutate, isPending: resetPending } =
     tipsClient.reset.useMutation();
 
-  const dismissedQuery = tipsClient.listDismissed.useQuery(undefined, {
+  const { refetch } = tipsClient.listDismissed.useGatedQuery(undefined, {
     enabled: isLoggedIn && !sessionPending,
     staleTime: Number.POSITIVE_INFINITY,
   });
-  const refetch = dismissedQuery.refetch;
 
   const resetAll = useCallback(() => {
     // Clear the local store for instant feedback and anonymous use.

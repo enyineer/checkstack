@@ -64,7 +64,9 @@ const WARN_RANK = SEVERITY_BAND_RANK.warn;
 const YIELD_EVERY_LINES = 500;
 
 /** A plain, finite decimal/float literal (no hex, `Infinity`, `NaN`, units). */
-const PLAIN_NUMBER_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+// `\d+(?:\.\d*)?` rather than `\d+\.?\d*`: without a dot the two digit runs
+// overlap and backtrack quadratically on a long digit string.
+const PLAIN_NUMBER_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 const SPIKE_DEDUPE_MS = 10 * 60_000;
 const SPIKE_TRAILING_MS = 30 * 60_000;
@@ -469,7 +471,7 @@ function accumulateVariables(
 }
 
 /** Parse a string as a float iff it is a plain finite decimal literal, else null. */
-function parsePlainFiniteNumber(value: string): number | null {
+export function parsePlainFiniteNumber(value: string): number | null {
   const trimmed = value.trim();
   if (!PLAIN_NUMBER_RE.test(trimmed)) return null;
   const parsed = Number.parseFloat(trimmed);

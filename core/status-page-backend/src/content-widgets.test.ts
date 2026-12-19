@@ -1,16 +1,19 @@
 import { describe, test, expect } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
 import { registerContentWidgets } from "./content-widgets";
+import type { WidgetResolveContext } from "@checkstack/status-page-backend-api";
 import {
   createWidgetTypeRegistry,
   type RegisteredWidgetType,
-  type WidgetResolveContext,
 } from "./widget-registry";
+import { createMockRpcClient } from "@checkstack/test-utils-backend";
 
 /** Minimal resolve ctx; the content widgets ignore it (config IS the DTO). */
 const ctx: WidgetResolveContext = {
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
-  cache: async (_key, loader) => loader(),
+  rpcClient: createMockRpcClient(),
+  cache: ({ loader }) => loader(),
+  locale: "en",
+  now: new Date(),
 };
 
 function registered(): RegisteredWidgetType[] {
@@ -24,6 +27,15 @@ function byId(id: string): RegisteredWidgetType {
   if (!w) throw new Error(`widget ${id} not registered`);
   return w;
 }
+
+describe("content widget examples (served to agents as exampleConfig)", () => {
+  test("every content widget declares a complete example that its own schema accepts", () => {
+    for (const widget of registered()) {
+      expect(widget.example).toBeDefined();
+      expect(widget.config.safeValidate(widget.example).success).toBe(true);
+    }
+  });
+});
 
 describe("registerContentWidgets", () => {
   test("registers exactly the five built-in content widgets under the statuspage plugin", () => {
@@ -41,7 +53,10 @@ describe("registerContentWidgets", () => {
     for (const w of registered()) {
       expect(w.category).toBe("Content");
       expect(w.binding).toBe("none");
-      expect(w.boundResources({})).toEqual([]);
+      // A valid config for every content widget (the image needs its url).
+      expect(w.boundResources({ url: "https://example.com/logo.png" })).toEqual(
+        [],
+      );
       // content widgets never gate on bindings.
       expect(w.assertBindingsReadable).toBeUndefined();
     }

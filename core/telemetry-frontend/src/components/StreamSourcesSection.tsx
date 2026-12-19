@@ -1,5 +1,12 @@
-import { useMemo, useState } from "react";
-import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
+import { useMemo } from "react";
+import { useLocation, useNavigate } from "react-router";
+import {
+  accessApiRef,
+  emptyStateTitle,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import {
   Card,
   CardHeader,
@@ -9,6 +16,7 @@ import {
   CardContent,
   Button,
   EmptyState,
+  QueryErrorState,
 } from "@checkstack/ui";
 import { Antenna, Plus } from "lucide-react";
 import {
@@ -22,7 +30,7 @@ import {
   shouldHideSourcesSection,
 } from "../lib/sources-section.logic";
 import { SourceInstanceList } from "./SourceInstanceList";
-import { AddSourceDialog } from "./AddSourceDialog";
+import { sourceCreateHref } from "../lib/source-editor.logic";
 
 export interface StreamSourcesSectionProps {
   /** The telemetry signal this stream owns (logs / metrics / traces). */
@@ -46,12 +54,26 @@ export function StreamSourcesSection({
 }: StreamSourcesSectionProps) {
   const client = usePluginClient(TelemetryApi);
   const accessApi = useApi(accessApiRef);
-  const [addOpen, setAddOpen] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+  // The editor presets this stream's binding (and narrows the catalog to its
+  // signal), then returns here.
+  const openCreate = () =>
+    void navigate(
+      sourceCreateHref({
+        signal,
+        streamId,
+        returnTo: `${location.pathname}${location.search}`,
+      }),
+    );
 
-  const { data: typesData, isLoading: typesLoading } =
-    client.listSourceTypes.useQuery({ signal });
-  const { data: sourcesData, isLoading: sourcesLoading } =
-    client.listSources.useQuery({ streamId, signal });
+  const typesRead = client.listSourceTypes.useGatedQuery({ signal });
+  const sourcesRead = client.listSources.useGatedQuery({ streamId, signal });
+
+  // Only ready data is used below: the denied / loading / error states return
+  // before the list or its empty state renders.
+  const typesData = readyData(typesRead);
+  const sourcesData = readyData(sourcesRead);
 
   const sourceTypes = useMemo(
     () => typesData?.sourceTypes ?? [],
@@ -73,9 +95,39 @@ export function StreamSourcesSection({
     resourceIds,
   });
 
+  // Testing a source's connection is the operate level (a team grant gives it
+  // at manage level), so a responder can test sources they cannot edit.
+  const { canAccess: canOperate } = accessApi.useResourceAccess({
+    accessRule: telemetryAccess.operate,
+    objectType: telemetryResourceTypes.source,
+    resourceIds,
+  });
+
   // Don't flash an empty shell while the first load resolves; decide once data
   // is in. Both queries filter by signal, so this is a pure emptiness check.
-  if (typesLoading || sourcesLoading) return null;
+  // A caller who may not read sources gets no section at all.
+  if (typesRead.state === "denied" || sourcesRead.state === "denied") return null;
+  // A failed read must never look like "no sources": show the error instead.
+  if (typesRead.state === "error" || sourcesRead.state === "error") {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Sources</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <QueryErrorState
+            error={typesRead.state === "error" ? typesRead.error : sourcesRead.state === "error" ? sourcesRead.error : undefined}
+            resource="sources"
+            onRetry={() => {
+              if (typesRead.state === "error") void typesRead.refetch();
+              if (sourcesRead.state === "error") void sourcesRead.refetch();
+            }}
+          />
+        </CardContent>
+      </Card>
+    );
+  }
+  if (typesRead.state !== "ready" || sourcesRead.state !== "ready") return null;
   if (shouldHideSourcesSection({ sourceTypes, sources })) return null;
 
   return (
@@ -91,7 +143,7 @@ export function StreamSourcesSection({
             </CardDescription>
           </div>
           {canCreate && sourceTypes.length > 0 && (
-            <Button onClick={() => setAddOpen(true)}>
+            <Button onClick={openCreate}>
               <Plus className="size-4" />
               Add source
             </Button>
@@ -102,11 +154,11 @@ export function StreamSourcesSection({
         {sources.length === 0 ? (
           <EmptyState
             icon={<Antenna className="h-6 w-6" />}
-            title="No sources yet"
+            title={emptyStateTitle({ resource: "sources", scope: sourcesRead.scope })}
             description="Add a source to push, pull, or receive telemetry into this stream."
             actions={
               canCreate && sourceTypes.length > 0 ? (
-                <Button onClick={() => setAddOpen(true)}>
+                <Button onClick={openCreate}>
                   <Plus className="size-4" />
                   Add source
                 </Button>
@@ -118,17 +170,10 @@ export function StreamSourcesSection({
             sources={sources}
             typeIndex={typeIndex}
             canManage={canAccess}
+            canOperate={canOperate}
           />
         )}
       </CardContent>
-
-      <AddSourceDialog
-        signal={signal}
-        streamId={streamId}
-        sourceTypes={sourceTypes}
-        open={addOpen}
-        onOpenChange={setAddOpen}
-      />
     </Card>
   );
 }

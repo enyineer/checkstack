@@ -1,9 +1,10 @@
+import { Versioned } from "@checkstack/backend-api";
 import {
-  HealthCheckStrategy,
-  Versioned,
+  HealthCheckStrategyBase,
   type ConnectedClient,
   type HealthCheckRunForAggregation,
-} from "@checkstack/backend-api";
+  type StrategyTemplate,
+} from "@checkstack/healthcheck-backend-api";
 import { StrategyCategory } from "@checkstack/healthcheck-common";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -22,30 +23,43 @@ import {
   type SnmpSessionFactory,
 } from "./snmp-session";
 import { normalizeVarbind } from "./snmp-varbind";
-import type {
-  SnmpTransportClient,
-  SnmpRequest,
-  SnmpResult as SnmpTransportResult,
+import {
+  snmpTransportPlugin,
+  type SnmpTransportClient,
+  type SnmpRequest,
+  type SnmpResult as SnmpTransportResult,
 } from "./transport-client";
 
 // ============================================================================
 // STRATEGY
 // ============================================================================
 
-export class SnmpHealthCheckStrategy implements HealthCheckStrategy<
+export class SnmpHealthCheckStrategy extends HealthCheckStrategyBase<
   SnmpConfig,
   SnmpTransportClient,
   SnmpResult,
   typeof snmpAggregatedFields
 > {
   id = "snmp";
-  displayName = "SNMP Health Check";
-  description = "Query an SNMP agent OID and assert on the returned value";
+  transport = snmpTransportPlugin;
+  label = "SNMP";
+  description = "Read a value from an SNMP agent and check it";
   category = StrategyCategory.NETWORKING;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "snmp",
+      label: "SNMP value",
+      description: "Read an SNMP OID and check the value.",
+      icon: "Router",
+      collectors: [{ collectorId: "healthcheck-snmp.snmp" }],
+    },
+  ];
 
   private sessionFactory: SnmpSessionFactory;
 
   constructor(sessionFactory: SnmpSessionFactory = defaultSnmpSessionFactory) {
+    super();
     this.sessionFactory = sessionFactory;
   }
 
@@ -61,18 +75,21 @@ export class SnmpHealthCheckStrategy implements HealthCheckStrategy<
 
   aggregatedResult = createSnmpAggregatedResult();
 
-  mergeResult(
-    existing: SnmpAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<SnmpResult>,
-  ): SnmpAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: {
+    existing: SnmpAggregatedResult | undefined;
+    run: HealthCheckRunForAggregation<SnmpResult>;
+  }): SnmpAggregatedResult {
     return mergeSnmpAggregated(existing, run);
   }
 
-  async createClient(
-    config: unknown,
-  ): Promise<ConnectedClient<SnmpTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
+  protected async connect({
+    config: validatedConfig,
+  }: {
+    config: SnmpConfig;
+  }): Promise<ConnectedClient<SnmpTransportClient>> {
     // Post-render guard: `host` is a templatable string, so `.min(1)` cannot run
     // at store time. The executor has already rendered `{{ environment.* }}`
     // into `config.host`; reject a render that collapsed to empty here so the
@@ -122,7 +139,7 @@ export class SnmpHealthCheckStrategy implements HealthCheckStrategy<
 
     return {
       client,
-      close: () => session.close(),
+      close: async () => session.close(),
     };
   }
 }

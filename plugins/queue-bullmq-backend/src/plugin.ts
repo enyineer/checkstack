@@ -1,24 +1,46 @@
-import { QueuePlugin, Queue } from "@checkstack/queue-api";
+import type {
+  CreateQueueArgs,
+  Queue,
+  QueueCapabilities,
+  QueuePlugin,
+} from "@checkstack/queue-api";
 import {
   configString,
   configNumber,
-  type Logger,
+  secret,
+  Versioned,
 } from "@checkstack/backend-api";
 import { z } from "zod";
 import { BullMQQueue } from "./bullmq-queue";
 import { composeEffectiveKeyPrefix } from "./key-prefix";
 
 const configSchema = z.object({
-  host: z.string().default("localhost").describe("Redis host"),
-  port: z.number().min(1).max(65_535).default(6379).describe("Redis port"),
-  password: configString({ "x-secret": true })
+  host: z
+    .string()
+    .min(1)
+    .max(253)
+    .default("localhost")
+    .describe("Redis host"),
+  port: z
+    .number()
+    .int()
+    .min(1).max(65_535).default(6379).describe("Redis port"),
+  password: secret()
+    .max(4096)
     .describe("Redis password (optional)")
     .optional(),
-  db: configNumber({}).min(0).default(0).describe("Redis database number"),
+  db: configNumber({})
+    .int()
+    .min(0)
+    .max(255)
+    .default(0)
+    .describe("Redis database number"),
   keyPrefix: configString({})
+    .max(128)
     .default("checkstack:")
     .describe("Key prefix for queue names"),
   concurrency: configNumber({})
+    .int()
     .min(1)
     .max(100)
     .default(10)
@@ -28,12 +50,20 @@ const configSchema = z.object({
 export type BullMQConfig = z.infer<typeof configSchema>;
 
 export class BullMQPlugin implements QueuePlugin<BullMQConfig> {
+  // The persisted active-backend id: never rename.
   id = "bullmq";
-  displayName = "BullMQ (Redis)";
+  label = "BullMQ (Redis)";
   description =
     "Production-grade distributed queue with Redis backend supporting multi-instance deployments";
-  configVersion = 1;
-  configSchema = configSchema;
+  icon = "Database" as const;
+  capabilities: QueueCapabilities = {
+    distributed: true,
+    persistent: true,
+    recurring: true,
+    delay: true,
+    priority: true,
+  };
+  config = new Versioned({ version: 1, schema: configSchema });
 
   /**
    * The instance namespace this backend runs as (empty for the default
@@ -42,11 +72,7 @@ export class BullMQPlugin implements QueuePlugin<BullMQConfig> {
    */
   constructor(private readonly options: { namespace: string } = { namespace: "" }) {}
 
-  createQueue<T>(
-    name: string,
-    config: BullMQConfig,
-    _logger: Logger,
-  ): Queue<T> {
+  createQueue<T>({ name, config }: CreateQueueArgs<BullMQConfig>): Queue<T> {
     // Note: BullMQ has its own logging via Redis events
     const keyPrefix = composeEffectiveKeyPrefix({
       keyPrefix: config.keyPrefix,

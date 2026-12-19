@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/incident-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

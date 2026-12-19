@@ -14,15 +14,15 @@ import type { Versioned } from "@checkstack/backend-api";
  * Returns `undefined` when the strategy declares no `userConfig` schema or the
  * user has not stored one yet, matching the previous pass-through behaviour.
  */
-export async function resolveStrategyUserConfig({
+export async function resolveStrategyUserConfig<TUserConfig>({
   userConfigSchema,
   storedUserConfig,
 }: {
   /** The strategy's own per-user config schema, if it declares one. */
-  userConfigSchema: Versioned<unknown> | undefined;
+  userConfigSchema: Versioned<TUserConfig> | undefined;
   /** The raw `userConfig` blob read from the user-preference record. */
   storedUserConfig: unknown;
-}): Promise<unknown> {
+}): Promise<TUserConfig | undefined> {
   if (!userConfigSchema || storedUserConfig === undefined) {
     return undefined;
   }

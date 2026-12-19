@@ -1,3 +1,5 @@
+import { defineOptionsResolver } from "@checkstack/common";
+
 /**
  * Shared identifiers for the trace-stream health-check integration. Kept here
  * (a leaf common package) so the BACKEND that registers the strategy /
@@ -13,15 +15,14 @@
  */
 export const TRACESTREAM_STRATEGY_ID = "tracestream";
 
-/** Stream picker for the `tracestream` strategy's `streamId` config field. */
-export const TRACESTREAM_STREAM_OPTIONS_RESOLVER = "tracestreamStreamId";
-
 /**
  * Service picker for the `operation-latency` collector's `serviceName` field.
  * The options are the service catalog of the stream chosen in the strategy
  * form.
  */
-export const TRACESTREAM_SERVICE_OPTIONS_RESOLVER = "tracestreamServiceName";
+export const TRACESTREAM_SERVICE_OPTIONS_RESOLVER = defineOptionsResolver({
+  id: "tracestream.service-names",
+});
 
 /**
  * Operation (span name) picker for the `operation-latency` collector's
@@ -29,4 +30,6 @@ export const TRACESTREAM_SERVICE_OPTIONS_RESOLVER = "tracestreamServiceName";
  * the SAME collector form (the resolver reads `serviceName` from the
  * collector's own `formValues`).
  */
-export const TRACESTREAM_OPERATION_OPTIONS_RESOLVER = "tracestreamSpanName";
+export const TRACESTREAM_OPERATION_OPTIONS_RESOLVER = defineOptionsResolver({
+  id: "tracestream.span-names",
+});

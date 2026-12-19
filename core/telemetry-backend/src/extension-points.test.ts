@@ -1,21 +1,24 @@
+import {
+  Versioned,
+  unregisterAllRegistriesByOwner,
+} from "@checkstack/backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import type { PluginMetadata } from "@checkstack/common";
-import { configString, withConfigMeta } from "@checkstack/backend-api";
-import {
-  createTelemetrySinkRegistry,
-  createTelemetrySourceRegistry,
-  defineTelemetrySourceType,
-  toSourceTypeDescriptor,
-  type TelemetrySinkContribution,
-} from "./extension-points";
+import { secret } from "@checkstack/backend-api";
+import { createTelemetrySinkRegistry, createTelemetrySourceRegistry, toSourceTypeDescriptor } from "./extension-points";
+import { defineTelemetrySourceType, type TelemetrySinkContribution } from "@checkstack/telemetry-backend-api";
 
 const ownerMeta: PluginMetadata = { pluginId: "logstream" };
 const otherMeta: PluginMetadata = { pluginId: "someplugin" };
 
-function fakeSink(signal: "logs" | "metrics"): TelemetrySinkContribution {
+function fakeSink(
+  signal: "logs" | "metrics",
+  owner: PluginMetadata,
+): TelemetrySinkContribution {
   return {
     signal,
+    streamResourceType: `${owner.pluginId}.stream`,
     assertBindable: () => Promise.resolve(),
     describeStream: () => Promise.resolve(null),
     write: () => Promise.resolve({ accepted: 0, rejected: 0 }),
@@ -25,8 +28,8 @@ function fakeSink(signal: "logs" | "metrics"): TelemetrySinkContribution {
 describe("createTelemetrySinkRegistry", () => {
   it("registers one sink per signal and lists them", () => {
     const registry = createTelemetrySinkRegistry();
-    registry.register(fakeSink("logs"), ownerMeta);
-    registry.register(fakeSink("metrics"), otherMeta);
+    registry.register(fakeSink("logs", ownerMeta), ownerMeta);
+    registry.register(fakeSink("metrics", otherMeta), otherMeta);
     expect(registry.get("logs")?.ownerPluginId).toBe("logstream");
     expect(registry.get("traces")).toBeUndefined();
     expect(registry.list()).toHaveLength(2);
@@ -34,19 +37,28 @@ describe("createTelemetrySinkRegistry", () => {
 
   it("rejects a duplicate sink for the same signal", () => {
     const registry = createTelemetrySinkRegistry();
-    registry.register(fakeSink("logs"), ownerMeta);
-    expect(() => registry.register(fakeSink("logs"), otherMeta)).toThrow(
-      /duplicate sink for signal "logs"/,
+    registry.register(fakeSink("logs", ownerMeta), ownerMeta);
+    expect(() => registry.register(fakeSink("logs", otherMeta), otherMeta)).toThrow(
+      /Duplicate telemetry\.sink "logs".*logstream.*someplugin/,
     );
+  });
+
+  it("drops an uninstalled plugin's sink, leaving others", () => {
+    const registry = createTelemetrySinkRegistry();
+    registry.register(fakeSink("logs", { pluginId: "sink-uninstalled" }), { pluginId: "sink-uninstalled" });
+    registry.register(fakeSink("metrics", otherMeta), otherMeta);
+    unregisterAllRegistriesByOwner({ pluginId: "sink-uninstalled" });
+    expect(registry.get("logs")).toBeUndefined();
+    expect(registry.get("metrics")).toBeDefined();
   });
 });
 
 const validPull = defineTelemetrySourceType({
   id: "poller",
-  displayName: "Poller",
+  label: "Poller",
   description: "Polls something",
   signals: ["metrics"],
-  configSchema: z.object({ url: z.string() }),
+  config: new Versioned({ version: 1, schema: z.object({ url: z.string().max(500).describe("URL") }) }),
   pull: {
     defaultIntervalSeconds: 60,
     minIntervalSeconds: 10,
@@ -71,8 +83,20 @@ describe("createTelemetrySourceRegistry", () => {
     const registry = createTelemetrySourceRegistry();
     registry.register(validPull, otherMeta);
     expect(() => registry.register(validPull, otherMeta)).toThrow(
-      /duplicate source type/,
+      /Duplicate telemetry\.sourceType "someplugin\.poller"/,
     );
+  });
+
+  it("drops an uninstalled plugin's source types and reports each removal", () => {
+    const registry = createTelemetrySourceRegistry();
+    const removed: string[] = [];
+    registry.onRemoved(({ sourceTypeId }) => removed.push(sourceTypeId));
+    registry.register(validPull, { pluginId: "type-uninstalled" });
+    registry.register(validPull, otherMeta);
+    unregisterAllRegistriesByOwner({ pluginId: "type-uninstalled" });
+    expect(registry.get("type-uninstalled.poller")).toBeUndefined();
+    expect(registry.get("someplugin.poller")).toBeDefined();
+    expect(removed).toEqual(["type-uninstalled.poller"]);
   });
 
   it("rejects a type with no signals", () => {
@@ -98,10 +122,10 @@ describe("createTelemetrySourceRegistry", () => {
       {
         ...validPull,
         id: "sec-ok",
-        configSchema: z.object({
-          url: z.string(),
-          apiToken: configString({ "x-secret": true }).optional(),
-        }),
+        config: new Versioned({ version: 1, schema: z.object({
+          url: z.string().max(500).describe("URL"),
+          apiToken: secret().max(500).optional().describe("Token"),
+        }) }),
       },
       otherMeta,
     );
@@ -115,9 +139,9 @@ describe("createTelemetrySourceRegistry", () => {
         {
           ...validPull,
           id: "sec-nested",
-          configSchema: z.object({
-            auth: z.object({ token: configString({ "x-secret": true }) }),
-          }),
+          config: new Versioned({ version: 1, schema: z.object({
+            auth: z.object({ token: secret() }),
+          }) }),
         },
         otherMeta,
       ),
@@ -131,10 +155,10 @@ describe("createTelemetrySourceRegistry", () => {
         {
           ...validPull,
           id: "sec-refined",
-          configSchema: z.object({
+          config: new Versioned({ version: 1, schema: z.object({
             // A max-length refinement rejects the (long) marker string.
-            apiToken: withConfigMeta(z.string().max(5), { "x-secret": true }),
-          }),
+            apiToken: secret().max(5),
+          }) }),
         },
         otherMeta,
       ),
@@ -276,5 +300,55 @@ describe("toSourceTypeDescriptor", () => {
       unknown
     >;
     expect(properties.url).toBeDefined();
+  });
+});
+
+describe("sink streamResourceType ownership", () => {
+  it("rejects a sink claiming another plugin's stream resource type", () => {
+    const registry = createTelemetrySinkRegistry();
+    expect(() =>
+      registry.register(
+        { ...fakeSink("logs", ownerMeta), streamResourceType: "auth.team" },
+        ownerMeta,
+      ),
+    ).toThrow(/namespace of plugin 'auth'/);
+  });
+
+  it("rejects an unqualified stream resource type", () => {
+    const registry = createTelemetrySinkRegistry();
+    expect(() =>
+      registry.register(
+        { ...fakeSink("logs", ownerMeta), streamResourceType: "stream" },
+        ownerMeta,
+      ),
+    ).toThrow(/must be qualified/);
+  });
+});
+
+describe("webhook seam registration", () => {
+  it("rejects declaring both signature and verify", () => {
+    const registry = createTelemetrySourceRegistry();
+    expect(() =>
+      registry.register(
+        defineTelemetrySourceType({
+          id: "both",
+          label: "Both",
+          description: "x",
+          signals: ["logs"],
+          config: new Versioned({ version: 1, schema: z.object({}) }),
+          webhook: {
+            handle: async () => new Response("ok"),
+            signature: {
+              algorithm: "hmac-sha256",
+              header: "x-sig",
+              encoding: "hex",
+              basestring: "body",
+            },
+            verify: async () => true,
+          },
+        }),
+        otherMeta,
+      ),
+    ).toThrow(/both webhook.signature and webhook.verify/);
   });
 });

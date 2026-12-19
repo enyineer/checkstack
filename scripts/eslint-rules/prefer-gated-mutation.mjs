@@ -23,6 +23,7 @@
  * positives.
  */
 
+/** @type {import("eslint").Rule.RuleModule} */
 export const preferGatedMutation = {
   meta: {
     type: "suggestion",

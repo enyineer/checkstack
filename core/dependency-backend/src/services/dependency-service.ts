@@ -29,7 +29,118 @@ function generateId(): string {
 }
 
 export class DependencyService {
-  constructor(private db: Db) {}
+  /**
+   * @param onLinksChanged called after every COMMITTED change to an edge's
+   *   systems (create, delete, a system's edges removed) so the team-access
+   *   inheritance edge drops what it derived from them. A failure is swallowed:
+   *   the cached derivative still expires on its TTL.
+   */
+  constructor(
+    private db: Db,
+    private readonly options: { onLinksChanged?: () => Promise<void> } = {},
+  ) {}
+
+  /**
+   * Run `run` in ONE database transaction with a twin of this service bound to
+   * it, so a caller can perform the write AND record an outbox hook
+   * (`emitResourceLifecycle({ tx })`) atomically: the event commits or rolls
+   * back with the write. The twin's "links changed" announcement is held back
+   * and sent only AFTER the transaction commits (a rollback sends none).
+   */
+  async inTransaction<T>({
+    run,
+  }: {
+    run: (args: {
+      tx: Parameters<Parameters<Db["transaction"]>[0]>[0];
+      store: DependencyService;
+    }) => Promise<T>;
+  }): Promise<T> {
+    let linksChanged = false;
+    const result = await this.db.transaction(async (tx) =>
+      run({
+        tx,
+        store: new DependencyService(tx as unknown as Db, {
+          onLinksChanged: async () => {
+            linksChanged = true;
+          },
+        }),
+      }),
+    );
+    if (linksChanged) await this.announceLinksChanged();
+    return result;
+  }
+
+  private async announceLinksChanged(): Promise<void> {
+    try {
+      await this.options.onLinksChanged?.();
+    } catch {
+      // Never fail a committed write over a cache-invalidation hiccup.
+    }
+  }
+
+  /**
+   * The two systems each edge connects (`[source, target]`), in ONE set-based
+   * query: the `parentsOf` half of the team-access inheritance edge. An edge
+   * inherits through BOTH, so changing it needs a role on both.
+   */
+  async listSystemIdsByDependency(
+    dependencyIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const byDependency = new Map<string, string[]>();
+    if (dependencyIds.length === 0) return byDependency;
+    const rows = await this.db
+      .select({
+        id: dependencies.id,
+        sourceSystemId: dependencies.sourceSystemId,
+        targetSystemId: dependencies.targetSystemId,
+      })
+      .from(dependencies)
+      .where(inArray(dependencies.id, [...new Set(dependencyIds)]));
+    for (const row of rows) {
+      byDependency.set(row.id, [row.sourceSystemId, row.targetSystemId]);
+    }
+    return byDependency;
+  }
+
+  /**
+   * The edges touching each system, as source OR target (one set-based query):
+   * the `childrenOf` half of the inheritance edge. Systems with no edge are
+   * absent from the map.
+   */
+  async listDependencyIdsBySystems(
+    systemIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const bySystem = new Map<string, string[]>();
+    if (systemIds.length === 0) return bySystem;
+    const wanted = [...new Set(systemIds)];
+    const rows = await this.db
+      .select({
+        id: dependencies.id,
+        sourceSystemId: dependencies.sourceSystemId,
+        targetSystemId: dependencies.targetSystemId,
+      })
+      .from(dependencies)
+      .where(
+        or(
+          inArray(dependencies.sourceSystemId, wanted),
+          inArray(dependencies.targetSystemId, wanted),
+        ),
+      );
+    const wantedSet = new Set(wanted);
+    const push = (systemId: string, id: string) => {
+      if (!wantedSet.has(systemId)) return;
+      const list = bySystem.get(systemId);
+      if (list) list.push(id);
+      else bySystem.set(systemId, [id]);
+    };
+    for (const row of rows) {
+      push(row.sourceSystemId, row.id);
+      if (row.targetSystemId !== row.sourceSystemId) {
+        push(row.targetSystemId, row.id);
+      }
+    }
+    return bySystem;
+  }
 
   /**
    * Get all dependencies for a system in the specified direction.
@@ -82,68 +193,73 @@ export class DependencyService {
     // Batched: the duplicate check, cycle-detection traversal, edge insert,
     // rule inserts, and the reload all run under one SET LOCAL search_path.
     // The per-rule insert loop collapses into a single multi-row insert.
-    return withScopedTransaction(this.db, async (tx) => {
-      // Check for duplicate edge
-      const [existing] = await tx
-        .select()
-        .from(dependencies)
-        .where(
-          and(
-            eq(dependencies.sourceSystemId, input.sourceSystemId),
-            eq(dependencies.targetSystemId, input.targetSystemId),
-          ),
+    const created = await withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        // Check for duplicate edge
+        const [existing] = await tx
+          .select()
+          .from(dependencies)
+          .where(
+            and(
+              eq(dependencies.sourceSystemId, input.sourceSystemId),
+              eq(dependencies.targetSystemId, input.targetSystemId),
+            ),
+          );
+
+        if (existing) {
+          throw new Error(
+            `Dependency already exists between ${input.sourceSystemId} and ${input.targetSystemId}`,
+          );
+        }
+
+        // Cycle detection: check if adding this edge would create a cycle
+        const cyclePath = await this.detectCycle(
+          {
+            sourceSystemId: input.sourceSystemId,
+            targetSystemId: input.targetSystemId,
+          },
+          tx,
         );
 
-      if (existing) {
-        throw new Error(
-          `Dependency already exists between ${input.sourceSystemId} and ${input.targetSystemId}`,
-        );
-      }
+        if (cyclePath) {
+          throw new Error(
+            `Cannot create dependency: would form a circular chain: ${cyclePath.join(" → ")}`,
+          );
+        }
 
-      // Cycle detection: check if adding this edge would create a cycle
-      const cyclePath = await this.detectCycle(
-        {
+        await tx.insert(dependencies).values({
+          id,
           sourceSystemId: input.sourceSystemId,
           targetSystemId: input.targetSystemId,
-        },
-        tx,
-      );
+          impactType: input.impactType,
+          transitive: input.transitive ?? false,
 
-      if (cyclePath) {
-        throw new Error(
-          `Cannot create dependency: would form a circular chain: ${cyclePath.join(" → ")}`,
-        );
-      }
+          label: input.label ?? null,
+        });
 
-      await tx.insert(dependencies).values({
-        id,
-        sourceSystemId: input.sourceSystemId,
-        targetSystemId: input.targetSystemId,
-        impactType: input.impactType,
-        transitive: input.transitive ?? false,
+        // Create scope cells if provided — one multi-row insert, not N.
+        if (input.healthCheckRules && input.healthCheckRules.length > 0) {
+          await tx.insert(dependencyHealthCheckRules).values(
+            input.healthCheckRules.map((rule) => ({
+              id: generateId(),
+              dependencyId: id,
+              healthCheckId: rule.healthCheckId ?? null,
+              environmentId: rule.environmentId ?? null,
+              overrideImpactType: rule.overrideImpactType,
+            })),
+          );
+        }
 
-        label: input.label ?? null,
-      });
-
-      // Create scope cells if provided — one multi-row insert, not N.
-      if (input.healthCheckRules && input.healthCheckRules.length > 0) {
-        await tx.insert(dependencyHealthCheckRules).values(
-          input.healthCheckRules.map((rule) => ({
-            id: generateId(),
-            dependencyId: id,
-            healthCheckId: rule.healthCheckId ?? null,
-            environmentId: rule.environmentId ?? null,
-            overrideImpactType: rule.overrideImpactType,
-          })),
-        );
-      }
-
-      const result = await this.getDependencyById(id, tx);
-      if (!result) {
-        throw new Error("Failed to create dependency");
-      }
-      return result;
+        const result = await this.getDependencyById(id, tx);
+        if (!result) {
+          throw new Error("Failed to create dependency");
+        }
+        return result;
+      },
     });
+    await this.announceLinksChanged();
+    return created;
   }
 
   /**
@@ -154,49 +270,52 @@ export class DependencyService {
   ): Promise<Dependency | undefined> {
     // Batched: existence check, update, rule replace (delete + one multi-row
     // insert), and reload all run under one SET LOCAL search_path.
-    return withScopedTransaction(this.db, async (tx) => {
-      const [existing] = await tx
-        .select()
-        .from(dependencies)
-        .where(eq(dependencies.id, input.id));
+    return withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const [existing] = await tx
+          .select()
+          .from(dependencies)
+          .where(eq(dependencies.id, input.id));
 
-      if (!existing) return;
+        if (!existing) return;
 
-      const updateData: Partial<typeof dependencies.$inferInsert> = {
-        updatedAt: new Date(),
-      };
-      if (input.impactType !== undefined)
-        updateData.impactType = input.impactType;
-      if (input.transitive !== undefined)
-        updateData.transitive = input.transitive;
-      if (input.label !== undefined) updateData.label = input.label;
+        const updateData: Partial<typeof dependencies.$inferInsert> = {
+          updatedAt: new Date(),
+        };
+        if (input.impactType !== undefined)
+          updateData.impactType = input.impactType;
+        if (input.transitive !== undefined)
+          updateData.transitive = input.transitive;
+        if (input.label !== undefined) updateData.label = input.label;
 
-      await tx
-        .update(dependencies)
-        .set(updateData)
-        .where(eq(dependencies.id, input.id));
-
-      // Replace health check rules if provided
-      if (input.healthCheckRules !== undefined) {
         await tx
-          .delete(dependencyHealthCheckRules)
-          .where(eq(dependencyHealthCheckRules.dependencyId, input.id));
+          .update(dependencies)
+          .set(updateData)
+          .where(eq(dependencies.id, input.id));
 
-        // One multi-row insert, not N.
-        if (input.healthCheckRules.length > 0) {
-          await tx.insert(dependencyHealthCheckRules).values(
-            input.healthCheckRules.map((rule) => ({
-              id: generateId(),
-              dependencyId: input.id,
-              healthCheckId: rule.healthCheckId ?? null,
-              environmentId: rule.environmentId ?? null,
-              overrideImpactType: rule.overrideImpactType,
-            })),
-          );
+        // Replace health check rules if provided
+        if (input.healthCheckRules !== undefined) {
+          await tx
+            .delete(dependencyHealthCheckRules)
+            .where(eq(dependencyHealthCheckRules.dependencyId, input.id));
+
+          // One multi-row insert, not N.
+          if (input.healthCheckRules.length > 0) {
+            await tx.insert(dependencyHealthCheckRules).values(
+              input.healthCheckRules.map((rule) => ({
+                id: generateId(),
+                dependencyId: input.id,
+                healthCheckId: rule.healthCheckId ?? null,
+                environmentId: rule.environmentId ?? null,
+                overrideImpactType: rule.overrideImpactType,
+              })),
+            );
+          }
         }
-      }
 
-      return this.getDependencyById(input.id, tx);
+        return this.getDependencyById(input.id, tx);
+      },
     });
   }
 
@@ -206,33 +325,42 @@ export class DependencyService {
   async deleteDependency(id: string): Promise<boolean> {
     // Batched: the existence check and the delete run under one SET LOCAL
     // search_path (a single transaction) instead of two standalone queries.
-    return withScopedTransaction(this.db, async (tx) => {
-      const [existing] = await tx
-        .select()
-        .from(dependencies)
-        .where(eq(dependencies.id, id));
+    const deleted = await withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        const [existing] = await tx
+          .select()
+          .from(dependencies)
+          .where(eq(dependencies.id, id));
 
-      if (!existing) return false;
+        if (!existing) return false;
 
-      // Cascade delete handles health check rules
-      await tx.delete(dependencies).where(eq(dependencies.id, id));
-      return true;
+        // Cascade delete handles health check rules
+        await tx.delete(dependencies).where(eq(dependencies.id, id));
+        return true;
+      },
     });
+    if (deleted) await this.announceLinksChanged();
+    return deleted;
   }
 
   /**
    * Remove all dependencies referencing a system (both as source and target).
-   * Called when a system is deleted from the catalog.
+   * Called when a system is deleted from the catalog. Returns the ids of the
+   * edges that were removed.
    */
-  async removeSystemDependencies(systemId: string): Promise<void> {
-    await this.db
+  async removeSystemDependencies(systemId: string): Promise<string[]> {
+    const removed = await this.db
       .delete(dependencies)
       .where(
         or(
           eq(dependencies.sourceSystemId, systemId),
           eq(dependencies.targetSystemId, systemId),
         ),
-      );
+      )
+      .returning({ id: dependencies.id });
+    if (removed.length > 0) await this.announceLinksChanged();
+    return removed.map((row) => row.id);
   }
 
   /**
@@ -247,9 +375,10 @@ export class DependencyService {
     // the two reads in one transaction so they share a single SET LOCAL
     // search_path instead of opening one per query.
     if (runner) return this.loadDependencyById(runner, id);
-    return withScopedTransaction(this.db, (tx) =>
-      this.loadDependencyById(tx, id),
-    );
+    return withScopedTransaction({
+      db: this.db,
+      run: (tx) => this.loadDependencyById(tx, id),
+    });
   }
 
   /** The two reads behind {@link getDependencyById}, on a supplied runner. */
@@ -365,22 +494,25 @@ export class DependencyService {
     // Replace-all: the delete and the insert of the new set run under one
     // SET LOCAL search_path, and the former per-position insert loop collapses
     // into a single multi-row insert (set-based).
-    await withScopedTransaction(this.db, async (tx) => {
-      // Delete existing positions for this user
-      await tx.delete(nodePositions).where(eq(nodePositions.userId, userId));
+    await withScopedTransaction({
+      db: this.db,
+      run: async (tx) => {
+        // Delete existing positions for this user
+        await tx.delete(nodePositions).where(eq(nodePositions.userId, userId));
 
-      // Insert new positions — one multi-row insert, not N.
-      if (positions.length > 0) {
-        await tx.insert(nodePositions).values(
-          positions.map((pos) => ({
-            id: generateId(),
-            userId,
-            systemId: pos.systemId,
-            x: pos.x,
-            y: pos.y,
-          })),
-        );
-      }
+        // Insert new positions — one multi-row insert, not N.
+        if (positions.length > 0) {
+          await tx.insert(nodePositions).values(
+            positions.map((pos) => ({
+              id: generateId(),
+              userId,
+              systemId: pos.systemId,
+              x: pos.x,
+              y: pos.y,
+            })),
+          );
+        }
+      },
     });
   }
 

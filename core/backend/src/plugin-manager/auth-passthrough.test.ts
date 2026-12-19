@@ -1,21 +1,21 @@
+import { hostServices, type HostEventBus } from "@checkstack/backend-api/host";
 import { afterAll, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import { z } from "zod";
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
 import { proc } from "@checkstack/common";
 import {
   coreServices,
-  createMockRpcContext,
-  autoAuthMiddleware,
-  correlationMiddleware,
+  implementContract,
   type AuthService,
   type AuthUser,
   type EventBus,
   type RpcContext,
 } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { ServiceRegistry } from "../services/service-registry";
 import { createApiRouteHandler, registerApiRoute } from "./api-router";
 
@@ -46,6 +46,8 @@ const targetContract = {
   whoami: proc({
     operationType: "query",
     userType: "authenticated",
+    docs: { summary: "Test procedure" },
+    ai: { exclude: "Test fixture." },
     access: [],
   }).output(z.object({ id: z.string(), kind: z.string() })),
 };
@@ -53,11 +55,23 @@ const targetContract = {
 const callerContract = {
   // PUBLIC so it is reachable without outer auth - that lets us prove the
   // LOOPBACK itself enforces auth (an unauthenticated run still fails downstream).
-  run: proc({ operationType: "query", userType: "public", access: [] }).output(
+  run: proc({
+    operationType: "query",
+    userType: "public",
+    access: [],
+    docs: { summary: "Test procedure" },
+    ai: { exclude: "Test fixture." },
+  }).output(
     z.object({ id: z.string(), kind: z.string() }),
   ),
   // Directly surfaces whether the dispatcher populated `context.requestHeaders`.
-  echo: proc({ operationType: "query", userType: "public", access: [] }).output(
+  echo: proc({
+    operationType: "query",
+    userType: "public",
+    access: [],
+    docs: { summary: "Test procedure" },
+    ai: { exclude: "Test fixture." },
+  }).output(
     z.object({ seenAuthHeader: z.string().nullable() }),
   ),
 };
@@ -71,10 +85,7 @@ const server = { baseUrl: "" };
 // ─── Routers ──────────────────────────────────────────────────────────────
 
 function buildTargetRouter() {
-  const os = implement(targetContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(targetContract);
   return os.router({
     whoami: os.whoami.handler(async ({ context }) => {
       // autoAuthMiddleware already rejected an unauthenticated caller; this guard
@@ -91,10 +102,7 @@ function buildTargetRouter() {
 }
 
 function buildCallerRouter() {
-  const os = implement(callerContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(callerContract);
   return os.router({
     run: os.run.handler(async ({ context }) => {
       // EXACTLY the proposeTool/applyTool pattern: forward the caller's own auth
@@ -122,7 +130,7 @@ function buildCallerRouter() {
 // A typed no-op event bus: these handlers never emit, so the bus only needs to
 // exist (the dispatcher requires it non-null). No fakes are needed for the path
 // under test.
-const noopEventBus: EventBus = {
+const noopEventBus: HostEventBus = {
   subscribe: async () => async () => {},
   emit: async () => {},
   emitLocal: async () => {},
@@ -152,6 +160,9 @@ const realAuth: AuthService = {
   async listAccessibleObjectIds({ objectIds }) {
     return objectIds;
   },
+  async resolveReadScope() {
+    return { kind: "all" as const, except: [] };
+  },
   async filterPublicObjectIds({ objectIds }) {
     return objectIds;
   },
@@ -164,6 +175,7 @@ const realAuth: AuthService = {
   async authorizeCreate() {
     return { ownerTeamId: null, isPrivate: false };
   },
+  async deleteObjectRelations() {},
   async setOwner() {},
 };
 
@@ -177,13 +189,9 @@ function buildRegistry(): ServiceRegistry {
   registry.register(coreServices.logger, stub.logger);
   registry.register(coreServices.database, stub.db);
   registry.register(coreServices.fetch, stub.fetch);
-  registry.register(coreServices.healthCheckRegistry, stub.healthCheckRegistry);
-  registry.register(coreServices.collectorRegistry, stub.collectorRegistry);
-  registry.register(coreServices.queuePluginRegistry, stub.queuePluginRegistry);
   registry.register(coreServices.queueManager, stub.queueManager);
-  registry.register(coreServices.cachePluginRegistry, stub.cachePluginRegistry);
   registry.register(coreServices.cacheManager, stub.cacheManager);
-  registry.register(coreServices.eventBus, noopEventBus);
+  registry.register(hostServices.eventBus, noopEventBus);
   registry.register(coreServices.auth, realAuth);
   return registry;
 }

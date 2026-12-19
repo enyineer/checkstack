@@ -17,14 +17,9 @@
  * store/db are bound once at init.
  */
 import { z } from "zod";
+import { createOwnedList, createOwnedRegistry } from "@checkstack/backend-api";
 
-import type {
-  DeclareNonReactiveStateInput,
-  DefineEntity,
-  DefineEntityInput,
-  EntityHandle,
-  EntityRead,
-} from "./define-entity";
+import type { DeclareNonReactiveStateInput, DefineEntity, DefineEntityInput, EntityHandle, EntityRead } from "@checkstack/automation-backend-api";
 import type { EntityStore } from "./entity-store";
 import { createEntityHandle } from "./create-handle";
 import type { ChangeEmitter } from "./change-emitter";
@@ -43,6 +38,16 @@ export interface EntityRegistry {
   readonly defineEntity: DefineEntity;
   /** The `declareNonReactiveState` impl exposed on the extension point. */
   declareNonReactiveState(input: DeclareNonReactiveStateInput): void;
+  /**
+   * The same two entry points bound to the contributing plugin: its kinds and
+   * declarations leave the registry when the plugin is uninstalled. The plain
+   * `defineEntity` / `declareNonReactiveState` above are owned by
+   * automation-backend itself.
+   */
+  forPlugin(args: { owner: { pluginId: string } }): {
+    defineEntity: DefineEntity;
+    declareNonReactiveState(input: DeclareNonReactiveStateInput): void;
+  };
 
   /**
    * Bind the DB-backed transition store once init has resolved the database.
@@ -68,18 +73,12 @@ export interface EntityRegistry {
 /** Hard-fail validation for a malformed registration (§6.3). */
 function validateInput<TState extends Record<string, unknown>>(args: {
   input: DefineEntityInput<TState>;
-  registeredKinds: ReadonlySet<string>;
 }): void {
-  const { input, registeredKinds } = args;
+  const { input } = args;
   const { kind, state, read } = input;
 
   if (typeof kind !== "string" || kind.trim().length === 0) {
     throw new Error("defineEntity: `kind` must be a non-empty string");
-  }
-  if (registeredKinds.has(kind)) {
-    throw new Error(
-      `defineEntity: duplicate kind "${kind}" — entity kinds must be globally unique`,
-    );
   }
   // Model B: every kind owns its state and exposes it through a plugin `read`
   // accessor.
@@ -106,17 +105,61 @@ function validateInput<TState extends Record<string, unknown>>(args: {
   }
 }
 
+/**
+ * Whether `pluginId` may own the entity kind `kind`: the kind is qualified by
+ * the plugin (`incident.severity-change`), or it is the plugin id itself, or
+ * starts with it plus a hyphen (`catalog-system`), or is a leading part of the
+ * plugin id (`health` for `healthcheck`, the historical short name).
+ */
+export function isEntityKindOwnedBy({
+  kind,
+  pluginId,
+}: {
+  kind: string;
+  pluginId: string;
+}): boolean {
+  return (
+    kind === pluginId ||
+    kind.startsWith(`${pluginId}.`) ||
+    kind.startsWith(`${pluginId}-`) ||
+    pluginId.startsWith(kind)
+  );
+}
+
+const PLATFORM_OWNER_ID = "automation";
+
 export function createEntityRegistry(args: {
   secretRegistry: RunSecretRegistry;
   emitter: ChangeEmitter;
 }): EntityRegistry {
   const { secretRegistry, emitter } = args;
 
-  const registeredKinds = new Set<string>();
-  const kindsInOrder: string[] = [];
-  const nonReactive: NonReactiveDeclaration[] = [];
-  // Per-kind plugin `read` accessor. Backs `entityResolverFor`.
-  const reads = new Map<string, EntityKindResolver>();
+  // An entity kind is also the user-facing scope key (`state.incident.<id>`,
+  // `state.health.<id>`) and is persisted in transition history, wake refs and
+  // stored conditions, so the first-party kinds keep their short names and the
+  // registry stays "global". What it adds is ownership: a kind must name its
+  // owner (see `isEntityKindOwnedBy`), so a plugin cannot squat another
+  // plugin's kind. A duplicate kind throws naming both plugins; an
+  // uninstalled plugin's kinds (and their per-kind `read` accessor, which
+  // backs `entityResolverFor`) leave with it.
+  const kinds = createOwnedRegistry<{ id: string; read: EntityKindResolver }>({
+    name: "automation.entityKind",
+    idMode: "global",
+    validate: ({ id, owner }) => {
+      // The platform's own unbound `defineEntity` (host code and tests) owns
+      // any kind; a plugin goes through its bound extension-point handle.
+      if (owner.pluginId === PLATFORM_OWNER_ID) return;
+      if (!isEntityKindOwnedBy({ kind: id, pluginId: owner.pluginId })) {
+        throw new Error(
+          `defineEntity: plugin '${owner.pluginId}' cannot register entity kind "${id}". A kind must be qualified (\`${owner.pluginId}.<noun>\`) or start with the owning plugin's id (\`${owner.pluginId}\`, \`${owner.pluginId}-<noun>\`).`,
+        );
+      }
+    },
+  });
+  const nonReactive = createOwnedList<NonReactiveDeclaration>({
+    name: "automation.nonReactiveState",
+  });
+  const PLATFORM_OWNER = { pluginId: PLATFORM_OWNER_ID } as const;
 
   // The transition store is bound lazily at init. Handles created during
   // `register` capture this mutable indirection so a mutation issued before
@@ -140,30 +183,34 @@ export function createEntityRegistry(args: {
     transitionCount: (a) => requireStore().transitionCount(a),
   };
 
-  const defineEntity: DefineEntity = <
-    TState extends Record<string, unknown>,
-  >(
-    input: DefineEntityInput<TState>,
-  ): EntityHandle<TState> => {
-    validateInput({ input, registeredKinds });
-
-    registeredKinds.add(input.kind);
-    kindsInOrder.push(input.kind);
+  const defineEntityFor =
+    ({ owner }: { owner: { pluginId: string } }): DefineEntity =>
+    <TState extends Record<string, unknown>>(
+      input: DefineEntityInput<TState>,
+    ): EntityHandle<TState> => {
+    validateInput({ input });
 
     // Every kind exposes its current state through a plugin `read` accessor
     // (its own table, an in-memory map, or a computed value). `defineEntity`
     // owns no current-state storage.
     const read: EntityRead<TState> = input.read;
 
-    // Register the read accessor so `entityResolverFor` can route scope
-    // enrichment + wake re-eval to it (cast: the resolver is untyped record).
-    reads.set(input.kind, (ids) =>
-      read(ids) as Promise<Record<string, Record<string, unknown>>>,
-    );
+    // Register the kind (throws on a duplicate) with its read accessor so
+    // `entityResolverFor` can route scope enrichment + wake re-eval to it
+    // (cast: the resolver is untyped record).
+    kinds.register({
+      owner,
+      definition: {
+        id: input.kind,
+        read: (ids) =>
+          read(ids) as Promise<Record<string, Record<string, unknown>>>,
+      },
+    });
 
     return createEntityHandle<TState>({
       kind: input.kind,
       schema: input.state,
+      stateVersion: input.stateVersion ?? 1,
       store: storeProxy,
       emitter,
       secretRegistry,
@@ -171,11 +218,22 @@ export function createEntityRegistry(args: {
     });
   };
 
+  const defineEntity = defineEntityFor({ owner: PLATFORM_OWNER });
+
   return {
     defineEntity,
 
     declareNonReactiveState(input) {
-      nonReactive.push({ ...input });
+      nonReactive.add({ owner: PLATFORM_OWNER, item: { ...input } });
+    },
+
+    forPlugin({ owner }) {
+      return {
+        defineEntity: defineEntityFor({ owner }),
+        declareNonReactiveState(input) {
+          nonReactive.add({ owner, item: { ...input } });
+        },
+      };
     },
 
     setStore({ store: nextStore }) {
@@ -186,15 +244,15 @@ export function createEntityRegistry(args: {
     },
 
     getNonReactiveDeclarations() {
-      return nonReactive;
+      return nonReactive.list();
     },
     getKinds() {
-      return kindsInOrder;
+      return kinds.ids();
     },
 
     entityResolverFor(kind) {
       // Plugin-backed kinds resolve through their own `read` immediately.
-      return reads.get(kind);
+      return kinds.get(kind)?.read;
     },
   };
 }

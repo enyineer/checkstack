@@ -1,4 +1,5 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useRef } from "react";
+import { mapRead, staticRead, type GatedRead } from "@checkstack/frontend-api";
 import {
   applyLegend,
   type DataFrame,
@@ -7,11 +8,48 @@ import {
 } from "@checkstack/dashboards-common";
 import type { RegisteredDataSource } from "../hooks/registries";
 
+/**
+ * One query's result: its gate-fused read. A panel renders `denied` as "no
+ * access", `error` as the error badge and only a READY read as data (or "no
+ * data"), so a failed or refused query never shows as an empty chart.
+ */
 export interface QueryResultEntry {
   refId: string;
-  frames: DataFrame[];
-  isLoading: boolean;
-  error: string | null;
+  read: GatedRead<DataFrame[]>;
+}
+
+/** A query that cannot run at all (no system picked, source not installed). */
+function failedEntry({
+  refId,
+  message,
+}: {
+  refId: string;
+  message: string;
+}): QueryResultEntry {
+  return {
+    refId,
+    read: staticRead({ state: "error", error: new Error(message) }),
+  };
+}
+
+/**
+ * Keeps the last READY read while a refresh (a new time range, an auto-refresh
+ * tick: a new query key) loads, so a panel does not flash a skeleton on every
+ * refresh. Every other state (denied, error, idle) passes through at once.
+ */
+function useKeepLastReady(
+  read: GatedRead<DataFrame[]>,
+): GatedRead<DataFrame[]> {
+  const last = useRef<GatedRead<DataFrame[]> | null>(null);
+  if (read.state === "ready") {
+    last.current = read;
+    return read;
+  }
+  if (read.state === "loading" && last.current?.state === "ready") {
+    return { ...last.current, isFetching: true, refetch: read.refetch };
+  }
+  if (read.state !== "loading") last.current = null;
+  return read;
 }
 
 interface ChainProps {
@@ -38,16 +76,18 @@ const QueryLink: React.FC<ChainProps & { dataSource: RegisteredDataSource }> = (
         : props.context,
     [query.systemId, props.context],
   );
-  const result = dataSource.metadata.useQueryData({
-    query: query.query,
-    context,
-    enabled: props.enabled,
-  });
+  const result = useKeepLastReady(
+    dataSource.metadata.useQueryData({
+      query: query.query,
+      context,
+      enabled: props.enabled,
+    }),
+  );
   const entry: QueryResultEntry = {
     refId: query.refId,
-    frames: applyLegend({ frames: result.frames, legend: query.legend }),
-    isLoading: result.isLoading,
-    error: result.error ?? null,
+    read: mapRead(result, (frames) =>
+      applyLegend({ frames, legend: query.legend }),
+    ),
   };
   return (
     <QueryChain
@@ -82,12 +122,10 @@ export const QueryChain: React.FC<ChainProps> = (props) => {
         index={index + 1}
         results={[
           ...results,
-          {
+          failedEntry({
             refId: query.refId,
-            frames: [],
-            isLoading: false,
-            error: "Pick a system for this query",
-          },
+            message: "Pick a system for this query",
+          }),
         ]}
       />
     );
@@ -99,12 +137,10 @@ export const QueryChain: React.FC<ChainProps> = (props) => {
         index={index + 1}
         results={[
           ...results,
-          {
+          failedEntry({
             refId: query.refId,
-            frames: [],
-            isLoading: false,
-            error: `Data source "${query.dataSourceId}" is not installed`,
-          },
+            message: `Data source "${query.dataSourceId}" is not installed`,
+          }),
         ]}
       />
     );

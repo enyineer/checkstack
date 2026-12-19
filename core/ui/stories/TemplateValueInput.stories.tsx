@@ -1,6 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
-import { TemplateValueInput } from "../src/components/TemplateValueInput";
+import {
+  CaptionWithDelimiters,
+  EXPRESSION_HINT,
+  TemplateValueInput,
+} from "../src/components/TemplateValueInput";
 import type { TemplateProperty } from "../src/components/CodeEditor";
 
 const meta: Meta<typeof TemplateValueInput> = {
@@ -91,4 +95,17 @@ export const NoProperties: Story = {
  */
 export const ExpressionMode: Story = {
   render: () => <ExpressionModeDemo />,
+};
+
+/**
+ * The caption helper keeps the `{{ }}` pair as one unbreakable chunk, so a
+ * narrow column never wraps between the two braces.
+ */
+export const CaptionKeepsDelimitersTogether: Story = {
+  render: () => (
+    <p className="w-40 text-xs text-muted-foreground">
+      <CaptionWithDelimiters text={EXPRESSION_HINT} />{" "}
+      <CaptionWithDelimiters text="Wrap a field in {{ }} to insert its value." />
+    </p>
+  ),
 };

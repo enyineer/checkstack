@@ -1,4 +1,4 @@
-import "@checkstack/test-utils-frontend/setup";
+import "@checkstack/test-dom-setup";
 import { describe, expect, it } from "bun:test";
 import { render, within } from "@testing-library/react";
 import { StatusUpdateTimeline } from "./StatusUpdateTimeline";

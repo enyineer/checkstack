@@ -184,15 +184,18 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       expect(leaked).toBeUndefined();
 
       // User B's list never includes it either.
-      const listB = await podB.store.listConversations({ userId: "user-B" });
+      const listB = await podB.store.listConversations({
+        userId: "user-B",
+        limit: 100,
+      });
       expect(listB.find((c) => c.id === created.id)).toBeUndefined();
 
-      // And user B cannot delete it (owner-scoped) — the row survives.
-      const deleted = await podB.store.deleteConversation({
+      // And user B cannot archive it (owner-scoped) — the row survives.
+      const archived = await podB.store.archiveConversation({
         id: created.id,
         userId: "user-B",
       });
-      expect(deleted).toBe(false);
+      expect(archived).toBe(false);
       const stillThere = await podA.store.getConversation({
         id: created.id,
         userId: "user-A",

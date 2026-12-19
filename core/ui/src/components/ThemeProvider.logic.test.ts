@@ -1,5 +1,27 @@
 import { describe, expect, test } from "bun:test";
-import { parseStoredTheme, resolveTheme } from "./ThemeProvider.logic";
+import {
+  createRootThemeArbiter,
+  parseStoredTheme,
+  resolveTheme,
+} from "./ThemeProvider.logic";
+
+describe("createRootThemeArbiter (forcedTheme)", () => {
+  test("a forced theme wins and restores the user's theme on exit", () => {
+    const arbiter = createRootThemeArbiter({ initial: "light" });
+    expect(arbiter.setBase("light")).toBe("light");
+    expect(arbiter.pushForced("dark")).toBe("dark");
+    // The stored preference arriving while forced is remembered, not painted.
+    expect(arbiter.setBase("light")).toBeUndefined();
+    expect(arbiter.popForced()).toBe("light");
+  });
+
+  test("a base change while forced is what comes back", () => {
+    const arbiter = createRootThemeArbiter({ initial: "dark" });
+    arbiter.pushForced("dark");
+    arbiter.setBase("light");
+    expect(arbiter.popForced()).toBe("light");
+  });
+});
 
 describe("resolveTheme", () => {
   test("an explicit choice ignores the OS preference entirely", () => {

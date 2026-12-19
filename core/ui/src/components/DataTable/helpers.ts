@@ -65,23 +65,3 @@ export function rowMatchesSearch<TData>({
     accessor(row).toLowerCase().includes(q),
   );
 }
-
-/**
- * Filter `rows` down to those matching the global search `query`. Returns the
- * same array reference when there is nothing to filter (empty query or no
- * searchable columns) so referential equality is preserved for memoisation.
- */
-export function filterRows<TData>({
-  rows,
-  searchAccessors,
-  query,
-}: {
-  rows: TData[];
-  searchAccessors: ReadonlyArray<(row: TData) => string>;
-  query: string;
-}): TData[] {
-  if (!query.trim() || searchAccessors.length === 0) return rows;
-  return rows.filter((row) =>
-    rowMatchesSearch({ row, searchAccessors, query }),
-  );
-}

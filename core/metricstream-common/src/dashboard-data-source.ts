@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
+import { metricstreamCapabilities } from "./capabilities";
 import { pluginMetadata } from "./plugin-metadata";
 import { MAX_LABEL_CHARS, MAX_LABEL_FILTERS } from "./schemas";
 
@@ -63,6 +64,7 @@ export const metricDataSourceSpec = defineDashboardDataSourceSpec<MetricQuery>({
   produces: ["timeseries"],
   querySchema: MetricQuerySchema,
   requiredFields: ["streamId", "metricName"],
+  requiredCapabilities: [metricstreamCapabilities.view.id],
   ai: {
     useFor:
       "Application and infrastructure metrics (request rate, CPU, queue depth, ...) a system exports over OTLP or Prometheus scrape.",

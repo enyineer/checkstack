@@ -3,8 +3,7 @@ import { z } from "zod";
 /**
  * Valid characters for a secret name: must start with a letter, then
  * letters, digits, underscores, and hyphens. This is the canonical
- * definition for the whole platform — the legacy copy in
- * `@checkstack/gitops-common` mirrors this regex (kept in sync).
+ * definition for the whole platform.
  *
  * Must stay in sync with the capture group in {@link SECRET_TEMPLATE_REGEX}.
  */

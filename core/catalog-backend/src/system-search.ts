@@ -1,9 +1,9 @@
 import type {
-  BackendSearchProvider,
   FilterAccessibleIds,
-} from "@checkstack/command-backend";
+  ProviderSearchResult,
+} from "@checkstack/command-backend-api";
 
-type SearchResult = Awaited<ReturnType<BackendSearchProvider["search"]>>[number];
+type SearchResult = ProviderSearchResult;
 import {
   catalogAccess,
   catalogRoutes,

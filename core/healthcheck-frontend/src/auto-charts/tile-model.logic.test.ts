@@ -216,6 +216,38 @@ describe("buildTileModels: distribution tiles", () => {
   });
 });
 
+describe("buildTileModels: share wording", () => {
+  test("a tiny non-zero share is never shown as 0%", () => {
+    const [tile] = buildTileModels({
+      fields: [field({ name: "statusCodeCounts", chartType: "bar" })],
+      buckets: [
+        bucket({
+          hour: 0,
+          fields: { statusCodeCounts: { "200": 262_000, "500": 132 } },
+        }),
+      ],
+      baselines: [],
+      instanceKey: INSTANCE,
+    });
+    expect(tile.latestText).toBe("200 · >99.9%");
+  });
+
+  test("a boolean tile reads in terms of the current answer", () => {
+    const [yes] = buildTileModels({
+      fields: [field({ name: "valid", chartType: "boolean" })],
+      buckets: [
+        bucket({ hour: 0, fields: { valid: true } }),
+        bucket({ hour: 1, fields: { valid: false } }),
+        bucket({ hour: 2, fields: { valid: false } }),
+        bucket({ hour: 3, fields: { valid: false } }),
+      ],
+      baselines: [],
+      instanceKey: INSTANCE,
+    });
+    expect(yes.latestText).toBe("No · 75% of the time");
+  });
+});
+
 describe("buildTileModels: boolean tiles", () => {
   test("maps buckets to ok/down cells and summarizes mixed windows", () => {
     const [tile] = buildTileModels({
@@ -229,7 +261,7 @@ describe("buildTileModels: boolean tiles", () => {
       instanceKey: INSTANCE,
     });
     expect(tile.boolCells?.map((c) => c.status)).toEqual(["ok", "down", "ok"]);
-    expect(tile.latestText).toBe("Yes · 67% yes");
+    expect(tile.latestText).toBe("Yes · 67% of the time");
     expect(tile.tone).toBe("ok");
   });
 
@@ -325,10 +357,17 @@ describe("orderTiles", () => {
 });
 
 describe("formatMetricValue", () => {
-  test("whole numbers plain, fractions one decimal", () => {
+  test("whole numbers plain, fractions proportionate to magnitude", () => {
     expect(formatMetricValue({ value: 150, unit: "ms" })).toBe("150ms");
-    expect(formatMetricValue({ value: 0.9666, unit: "%" })).toBe("1.0%");
+    expect(formatMetricValue({ value: 0.9666, unit: "%" })).toBe("0.97%");
     expect(formatMetricValue({ value: 12.34 })).toBe("12.3");
+  });
+
+  test("scales time and byte units into a readable magnitude", () => {
+    expect(formatMetricValue({ value: 125_000, unit: "ms" })).toBe("2.1min");
+    expect(formatMetricValue({ value: 1500, unit: "ms" })).toBe("1.5s");
+    expect(formatMetricValue({ value: 3_221_225_472, unit: "bytes" })).toBe("3 GB");
+    expect(formatMetricValue({ value: 5, unit: "days" })).toBe("5 days");
   });
 });
 
@@ -377,7 +416,7 @@ describe("buildAssertionTileModels", () => {
       configuredKeys: [KEY],
       labelForKey,
     });
-    expect(tile.label).toBe("statusCode equals 200");
+    expect(tile.label).toBe("statusCode is 200");
     // 118 of 120 => 98.3%.
     expect(tile.latestText).toBe("98.3% pass");
     expect(tile.sparkValues).toEqual([96.7, 100]);

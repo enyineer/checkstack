@@ -1,12 +1,35 @@
 import { describe, it, expect } from "bun:test";
 import {
-  foldStreamSpans,
+  buildSpanInserts,
   capStreamSpans,
   foldAggregates,
   keepPersistedSpans,
 } from "./fold";
 import type { PreparedSpan } from "./prepare";
 import type { InsertedSpanKey } from "../storage";
+
+/**
+ * The flush steps composed for one stream, assuming every kept span is
+ * persisted (the pipeline folds only over the actually-inserted subset).
+ */
+function foldStreamSpans({
+  streamId,
+  spans,
+  maxSpansPerTrace,
+}: {
+  streamId: string;
+  spans: PreparedSpan[];
+  maxSpansPerTrace: number;
+}) {
+  const { kept, spanCapDropped } = capStreamSpans({ spans, maxSpansPerTrace });
+  const inserts = buildSpanInserts({ streamId, spans: kept });
+  return {
+    inserts,
+    ...foldAggregates({ streamId, spans: kept }),
+    spanCapDropped,
+    persistedSpanCount: inserts.length,
+  };
+}
 
 const T0 = new Date("2026-07-14T12:00:00.000Z");
 

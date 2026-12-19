@@ -5,7 +5,7 @@
   ],
   "references": [
     {
-      "path": "../../core/automation-backend"
+      "path": "../../core/automation-backend-api"
     },
     {
       "path": "../../core/backend-api"
@@ -14,7 +14,31 @@
       "path": "../../core/common"
     },
     {
+      "path": "../../core/drizzle-helper"
+    },
+    {
+      "path": "../../core/integration-common"
+    },
+    {
+      "path": "../../core/notification-backend-api"
+    },
+    {
+      "path": "../../core/notification-common"
+    },
+    {
+      "path": "../../core/problems-backend"
+    },
+    {
+      "path": "../../core/problems-backend-api"
+    },
+    {
+      "path": "../../core/problems-common"
+    },
+    {
       "path": "../../core/test-utils-backend"
+    },
+    {
+      "path": "../integration-webhook-common"
     }
   ]
 }

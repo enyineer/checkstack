@@ -6,6 +6,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  IdText,
 } from "@checkstack/ui";
 
 export interface PickerItem {
@@ -75,7 +76,7 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           disabled={disabled}
           className={`w-full justify-between font-normal ${className ?? ""}`.trim()}
         >
@@ -107,7 +108,7 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({
             grouped.map(([category, list]) => (
               <div key={category || "default"}>
                 {category && (
-                  <p className="px-2 pt-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <p className="px-2 pt-1 text-xs text-muted-foreground">
                     {category}
                   </p>
                 )}
@@ -126,12 +127,10 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({
                   >
                     <span className="flex items-center gap-2">
                       <span className="font-medium">{item.label}</span>
-                      <code className="font-mono text-[10px] text-muted-foreground">
-                        {item.id}
-                      </code>
+                      <IdText value={item.id} kind="key" className="text-muted-foreground" />
                     </span>
                     {item.description && (
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         {item.description}
                       </span>
                     )}

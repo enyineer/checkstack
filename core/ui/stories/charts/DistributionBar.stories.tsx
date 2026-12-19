@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import React from "react";
 import { DistributionBar } from "../../src/components/charts";
+import { LowPowerScope } from "./LowPowerScope";
 
 const meta: Meta<typeof DistributionBar> = {
   title: "Charts/DistributionBar",
@@ -71,5 +71,89 @@ export const LightAndDark: Story = {
         </div>
       ))}
     </div>
+  ),
+};
+
+export const SingleSlice: Story = {
+  render: () => (
+    <div className="max-w-xl">
+      <DistributionBar
+        slices={[{ id: "200", label: "200", value: 982 }]}
+        ariaLabel="Everything is a 200"
+      />
+    </div>
+  ),
+};
+
+/** All-zero slices carry no share: reads as no data rather than NaN widths. */
+export const AllZero: Story = {
+  render: () => (
+    <div className="max-w-xl">
+      <DistributionBar
+        slices={[
+          { id: "a", label: "200", value: 0 },
+          { id: "b", label: "500", value: 0 },
+        ]}
+        ariaLabel="No requests"
+      />
+    </div>
+  ),
+};
+
+/** A near-zero share stays listed in the legend. */
+export const VeryLargeAndVerySmallShares: Story = {
+  render: () => (
+    <div className="max-w-xl">
+      <DistributionBar
+        slices={[
+          { id: "200", label: "200", value: 48_000_000 },
+          { id: "404", label: "404", value: 5200 },
+          { id: "500", label: "500", value: 3 },
+        ]}
+        ariaLabel="Huge volume with a tiny error share"
+      />
+    </div>
+  ),
+};
+
+/** 14 categories roll the tail up into "Other" instead of a rainbow. */
+export const ManyCategories: Story = {
+  render: () => (
+    <div className="max-w-xl">
+      <DistributionBar
+        slices={Array.from({ length: 14 }, (_, i) => ({
+          id: `region-${i}`,
+          label: `eu-central-${i + 1}`,
+          value: 900 - i * 55,
+        }))}
+        ariaLabel="Requests per region"
+      />
+    </div>
+  ),
+};
+
+/** Long labels wrap in the legend and never overflow the card. */
+export const LongLabels: Story = {
+  render: () => (
+    <div className="max-w-sm">
+      <DistributionBar
+        slices={[
+          { id: "a", label: "checkout-service.internal.example.com:8443/healthz", value: 600 },
+          { id: "b", label: "payments-gateway.internal.example.com:8443/healthz", value: 300 },
+          { id: "c", label: "inventory.internal.example.com:8443/healthz", value: 100 },
+        ]}
+        ariaLabel="Probe targets"
+      />
+    </div>
+  ),
+};
+
+export const LowPower: Story = {
+  render: () => (
+    <LowPowerScope>
+      <div className="max-w-xl">
+        <DistributionBar slices={statusCodes} ariaLabel="Status codes (reduced motion)" />
+      </div>
+    </LowPowerScope>
   ),
 };

@@ -1,32 +1,41 @@
-import { usePluginClient } from "@checkstack/frontend-api";
-import { {{pluginNamePascal}}Api } from "{{scoped pluginBaseName}}-common";
+import { emptyStateTitle, usePluginClient } from "@checkstack/frontend-api";
+import { {{pluginNamePascal}}Api } from "{{commonImport up=1}}";
 import type { {{pluginNamePascal}}Item } from "../api";
-import { Button, Card, PageLayout } from "@checkstack/ui";
-import { useNavigate } from "react-router-dom";
-import { Boxes } from "lucide-react";
+import { Button, Card, PageLayout, useConfirm } from "@checkstack/ui";
 
 export const {{pluginNamePascal}}ListPage = () => {
   const client = usePluginClient({{pluginNamePascal}}Api);
-  const navigate = useNavigate();
 
-  // Query for items - automatic loading and error states
-  const { data: items = [], isLoading, error, refetch } = client.getItems.useQuery({});
+  // A gated read: it never fires for a caller the contract refuses, and its
+  // `state` tells "denied", "loading", "error" and "ready" apart, so a failed
+  // read is never shown as an empty list.
+  const itemsRead = client.listItems.useGatedQuery({});
+  const items = itemsRead.state === "ready" ? itemsRead.data : [];
 
-  // Delete mutation with refetch on success
+  const confirm = useConfirm();
+
+  // Mutations invalidate this plugin's queries on success, so the list
+  // refreshes without a manual refetch; `toast` reports the outcome.
   const deleteMutation = client.deleteItem.useMutation({
-    onSuccess: () => {
-      void refetch();
-    },
+    toast: { ok: "Item deleted", fail: "Failed to delete item" },
   });
 
-  const handleDelete = (id: string) => {
-    deleteMutation.mutate({ id });
+  const handleDelete = async (item: {{pluginNamePascal}}Item) => {
+    const confirmed = await confirm({
+      title: "Delete item",
+      description: `Delete "${item.name}"? This cannot be undone.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: item.id });
   };
 
-  if (error) {
+  if (itemsRead.state === "error") {
     return (
-      <PageLayout title="{{pluginNamePascal}}" icon={Boxes}>
-        <div className="text-destructive">Error: {error.message}</div>
+      <PageLayout title="{{pluginNamePascal}}">
+        <div className="text-destructive">
+          Could not load items: {itemsRead.error.message}
+        </div>
       </PageLayout>
     );
   }
@@ -34,13 +43,8 @@ export const {{pluginNamePascal}}ListPage = () => {
   return (
     <PageLayout
       title="{{pluginNamePascal}}"
-      icon={Boxes}
-      loading={isLoading}
-      actions={
-        <Button onClick={() => navigate("/{{pluginBaseName}}/new")}>
-          Create Item
-        </Button>
-      }
+      loading={itemsRead.state === "loading"}
+      allowed={itemsRead.state !== "denied"}
     >
       <div className="grid gap-4">
         {items.map((item: {{pluginNamePascal}}Item) => (
@@ -54,16 +58,9 @@ export const {{pluginNamePascal}}ListPage = () => {
               </div>
               <div className="flex gap-2">
                 <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => navigate(`/{{pluginBaseName}}/${item.id}`)}
-                >
-                  View
-                </Button>
-                <Button
                   variant="destructive"
                   size="sm"
-                  onClick={() => handleDelete(item.id)}
+                  onClick={() => void handleDelete(item)}
                   disabled={deleteMutation.isPending}
                 >
                   {deleteMutation.isPending ? "Deleting..." : "Delete"}
@@ -73,9 +70,10 @@ export const {{pluginNamePascal}}ListPage = () => {
           </Card>
         ))}
 
-        {items.length === 0 && (
+        {itemsRead.state === "ready" && items.length === 0 && (
           <Card className="p-8 text-center text-muted-foreground">
-            No items yet. Create your first item to get started.
+            {emptyStateTitle({ resource: "items", scope: itemsRead.scope })}.
+            Call createItem to add the first one.
           </Card>
         )}
       </div>

@@ -1,18 +1,8 @@
+import { notificationStrategyExtensionPoint, postJson, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
+import { defineForm, field } from "@checkstack/common";
 import { z } from "zod";
-import {
-  createBackendPlugin,
-  configString,
-  Versioned,
-  type NotificationStrategy,
-  type NotificationSendContext,
-  type NotificationDeliveryResult,
-  markdownToPlainText,
-} from "@checkstack/backend-api";
-import {
-  notificationStrategyExtensionPoint,
-  postJson,
-  renderSubjectsAsHtml,
-} from "@checkstack/notification-backend";
+import { createBackendPlugin, Versioned, secret } from "@checkstack/backend-api";
+import { buildPushoverParams, PUSHOVER_LIMITS, pushoverMessageFormat } from "./request";
 import { pluginMetadata } from "./plugin-metadata";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -23,20 +13,55 @@ import { pluginMetadata } from "./plugin-metadata";
  * Admin configuration for Pushover strategy.
  * Admins register an app at pushover.net and provide the API token.
  */
-const pushoverConfigSchemaV1 = z.object({
-  apiToken: configString({ "x-secret": true }).describe(
-    "Pushover Application API Token",
-  ),
-});
+const pushoverConfigSchemaV1 = defineForm(
+  z.object({
+    apiToken: field.ui(secret().max(512), {
+      label: "API token",
+      description: "Pushover application API token",
+      help: {
+        summary:
+          "On pushover.net choose Create an Application/API Token, then copy the API Token/Key of the new application.",
+      },
+      section: "application",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "application",
+        title: "Pushover application",
+        description: "One Pushover application shared by all users. Each user adds their own user key.",
+      },
+    ],
+  },
+).schema;
 
 type PushoverConfig = z.infer<typeof pushoverConfigSchemaV1>;
 
 /**
  * User configuration for Pushover - users provide their user key.
  */
-const pushoverUserConfigSchema = z.object({
-  userKey: configString({ "x-secret": true }).describe("Pushover User Key"),
-});
+const pushoverUserConfigSchema = defineForm(
+  z.object({
+    userKey: field.ui(secret().max(512), {
+      label: "User key",
+      description: "Pushover user key",
+      help: {
+        summary: "Shown at the top right of your pushover.net dashboard as Your User Key.",
+      },
+      section: "account",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "account",
+        title: "Your Pushover account",
+        description: "The Pushover account that receives your notifications.",
+      },
+    ],
+  },
+).schema;
 
 type PushoverUserConfig = z.infer<typeof pushoverUserConfigSchema>;
 
@@ -70,25 +95,6 @@ const userInstructions = `
 `.trim();
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Priority Mapping
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-/**
- * Maps notification importance to Pushover priority.
- * Pushover priorities: -2=lowest, -1=low, 0=normal, 1=high, 2=emergency
- */
-function mapImportanceToPriority(
-  importance: "info" | "warning" | "critical",
-): number {
-  const priorityMap: Record<string, number> = {
-    info: 0, // Normal
-    warning: 1, // High (bypasses quiet hours)
-    critical: 2, // Emergency (requires acknowledgment)
-  };
-  return priorityMap[importance];
-}
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Pushover API Constants
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -110,7 +116,7 @@ const pushoverStrategy: NotificationStrategy<
   PushoverUserConfig
 > = {
   id: "pushover",
-  displayName: "Pushover",
+  label: "Pushover",
   description: "Send notifications via Pushover mobile app",
   icon: "Smartphone",
 
@@ -118,6 +124,12 @@ const pushoverStrategy: NotificationStrategy<
     version: 1,
     schema: pushoverConfigSchemaV1,
   }),
+
+  // Pushover renders a small HTML subset (`html: 1`).
+  messageFormat: pushoverMessageFormat,
+
+  // A push message: a bounded body, and emergency priority for pages.
+  capabilities: { maxBodyLength: PUSHOVER_LIMITS.message },
 
   // User-config resolution - users enter their user key
   contactResolution: { type: "user-config", field: "userKey" },
@@ -149,36 +161,15 @@ const pushoverStrategy: NotificationStrategy<
       };
     }
 
-    const priority = mapImportanceToPriority(notification.importance);
-
-    // Build message body. Pushover supports a constrained HTML subset, so
-    // subjects render as an HTML list with anchor tags when URLs exist. The
-    // shared helper single-sources the markup (and HTML-escapes names/urls).
-    let message = notification.body
-      ? markdownToPlainText(notification.body)
-      : notification.title;
-    const subjectsHtml = renderSubjectsAsHtml({
-      subjects: notification.subjects ?? [],
-    });
-    if (subjectsHtml) {
-      message += `\n\n${subjectsHtml}`;
-    }
+    const params = buildPushoverParams({ notification });
+    const priority = params.priority;
 
     // Build request body
     const body: Record<string, string | number> = {
       token: strategyConfig.apiToken,
       user: userConfig.userKey,
-      title: notification.title,
-      message,
-      priority,
-      html: 1, // Enable HTML formatting
+      ...params,
     };
-
-    // Add action URL if present
-    if (notification.action?.url) {
-      body.url = notification.action.url;
-      body.url_title = notification.action.label;
-    }
 
     // Emergency priority requires retry and expire parameters
     if (priority === 2) {
@@ -194,7 +185,11 @@ const pushoverStrategy: NotificationStrategy<
       logger,
     });
     if (!apiResult.ok) {
-      return { success: false, error: apiResult.error };
+      return {
+        success: false,
+        error: apiResult.error,
+        retryAfterMs: apiResult.retryAfterMs,
+      };
     }
 
     const result = (await apiResult.response.json()) as {
@@ -225,13 +220,18 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Get the notification strategy extension point
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint,
-    );
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // Get the notification strategy extension point
+        const extensionPoint = env.getExtensionPoint(
+          notificationStrategyExtensionPoint,
+        );
 
-    // Register the Pushover strategy with our plugin metadata
-    extensionPoint.addStrategy(pushoverStrategy, pluginMetadata);
+        // Register the Pushover strategy with our plugin metadata
+        extensionPoint.register(pushoverStrategy);
+      },
+    });
   },
 });
 
@@ -244,10 +244,12 @@ export default createBackendPlugin({
 export {
   pushoverConfigSchemaV1,
   pushoverUserConfigSchema,
-  mapImportanceToPriority,
+  pushoverStrategy,
   PUSHOVER_API_URL,
   EMERGENCY_RETRY_SECONDS,
   EMERGENCY_EXPIRE_SECONDS,
 };
 /** @internal */
 export type { PushoverConfig, PushoverUserConfig };
+
+export {mapImportanceToPriority} from "./request";

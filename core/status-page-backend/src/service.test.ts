@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { describe, test, expect } from "bun:test";
 import { z } from "zod";
 import type { Logger, RpcClient, SafeDatabase } from "@checkstack/backend-api";
@@ -9,6 +10,7 @@ import type {
 import type { StatusPageRow } from "./schema";
 import * as schema from "./schema";
 import { BUILTIN_WIDGET_IDS } from "@checkstack/status-page-common";
+import { field, foreignResourceType } from "@checkstack/common";
 
 /** Minimal chainable fake of the drizzle query used by resolvePublished. */
 function fakeDb(row: StatusPageRow | undefined): SafeDatabase<typeof schema> {
@@ -40,17 +42,19 @@ function widget(
     id: over.id,
     qualifiedId: over.qualifiedId ?? `test.${over.id}`,
     ownerPluginId: "test",
-    displayName: over.id,
+    label: over.id,
     description: "",
     category: "Test",
     binding: "none",
-    configSchema: z.unknown(),
+    dtoVersion: 1,
+    config: new Versioned({ version: 1, schema: z.unknown() }),
     dtoSchema: over.dtoSchema ?? z.object({ value: z.string() }),
     boundResources: over.boundResources ?? (() => []),
     resolvePublic:
       over.resolvePublic ?? (async () => ({ value: "ok" })),
     resolveDetail: over.resolveDetail,
     mentionType: over.mentionType,
+    detailKind: over.detailKind,
     assertBindingsReadable: over.assertBindingsReadable,
     rendererRemote: over.rendererRemote,
   };
@@ -60,6 +64,7 @@ function registryOf(widgets: RegisteredWidgetType[]): WidgetTypeRegistry {
   const map = new Map(widgets.map((w) => [w.qualifiedId, w]));
   return {
     register: () => {},
+    listSubscriptionCategories: () => [],
     get: (id) => map.get(id),
     list: () => [...map.values()],
   };
@@ -672,7 +677,9 @@ describe("resolvePublicMentions — the public page gates its own references", (
     widget({
       id: args.id,
       qualifiedId: `statuspage.${args.id}`,
-      ...(args.mentionType ? { mentionType: args.mentionType } : {}),
+      ...(args.mentionType
+        ? { mentionType: args.mentionType, detailKind: args.mentionType }
+        : {}),
       resolveDetail: async ({ id }) =>
         args.surfaces.includes(id) ? { value: id } : null,
     });
@@ -695,7 +702,7 @@ describe("resolvePublicMentions — the public page gates its own references", (
         refs: [{ type: "maintenance", id: "m1" }],
         isAuthenticated: false,
       }),
-    ).toEqual([{ type: "maintenance", id: "m1" }]);
+    ).toEqual([{ type: "maintenance", id: "m1", detailKind: "maintenance" }]);
   });
 
   test("does NOT resolve a reference the page does not surface", async () => {
@@ -747,7 +754,28 @@ describe("resolvePublicMentions — the public page gates its own references", (
         ],
         isAuthenticated: false,
       }),
-    ).toEqual([{ type: "incident", id: "shared-id" }]);
+    ).toEqual([{ type: "incident", id: "shared-id", detailKind: "incident" }]);
+  });
+
+  test("a widget that declares a mention type but no detail kind never links", async () => {
+    const svc = pageWith(
+      [
+        widget({
+          id: "incidents",
+          qualifiedId: "statuspage.incidents",
+          mentionType: "incident",
+          resolveDetail: async ({ id }) => ({ value: id }),
+        }),
+      ],
+      ["statuspage.incidents"],
+    );
+    expect(
+      await svc.resolvePublicMentions({
+        slug: "acme",
+        refs: [{ type: "incident", id: "i1" }],
+        isAuthenticated: false,
+      }),
+    ).toEqual([]);
   });
 
   test("ignores a widget that declares NO mention type", async () => {
@@ -833,7 +861,7 @@ describe("resolvePublicMentions — the public page gates its own references", (
         refs: [{ type: "incident", id: "i1" }],
         isAuthenticated: true,
       }),
-    ).toEqual([{ type: "incident", id: "i1" }]);
+    ).toEqual([{ type: "incident", id: "i1", detailKind: "incident" }]);
   });
 
   test("a resolveDetail throw makes that ref unlinkable, never linkable", async () => {
@@ -868,6 +896,7 @@ describe("resolvePublicMentions — the public page gates its own references", (
           id: "incidents",
           qualifiedId: "statuspage.incidents",
           mentionType: "incident",
+          detailKind: "incident",
           resolveDetail: async ({ id }) => {
             calls++;
             return { value: id };
@@ -887,7 +916,7 @@ describe("resolvePublicMentions — the public page gates its own references", (
       isAuthenticated: false,
     });
 
-    expect(out).toEqual([{ type: "incident", id: "i1" }]);
+    expect(out).toEqual([{ type: "incident", id: "i1", detailKind: "incident" }]);
     expect(calls).toBe(1);
   });
 
@@ -901,5 +930,101 @@ describe("resolvePublicMentions — the public page gates its own references", (
         isAuthenticated: false,
       }),
     ).toEqual([]);
+  });
+});
+
+describe("listWidgetTypes", () => {
+  test("serves each widget's config schema, its defaults and whether it previews from config", () => {
+    const configSchema = z.object({
+      systemId: z.string().optional(),
+      days: z.number().int().default(90),
+    });
+    const svc = service({
+      widgets: [
+        {
+          ...widget({ id: "uptime" }),
+          config: new Versioned({ version: 1, schema: configSchema }),
+        },
+        { ...widget({ id: "text" }), previewFromConfig: true },
+      ],
+    });
+    const [uptime, text] = svc.listWidgetTypes();
+    expect(uptime?.defaultConfig).toEqual({ days: 90 });
+    expect(uptime?.previewFromConfig).toBe(false);
+    expect(Object.keys(uptime?.configSchema.properties as object)).toEqual([
+      "systemId",
+      "days",
+    ]);
+    expect(text?.previewFromConfig).toBe(true);
+  });
+
+  test("serves a complete example and the resource-id fields agents must fill", () => {
+    const configSchema = z.object({
+      systemId: field.resource({
+        type: foreignResourceType({ qualified: "catalog.system" }),
+        action: "manage",
+        label: "System",
+      }),
+      days: z.number().int().default(90),
+    });
+    const svc = service({
+      widgets: [
+        {
+          ...widget({ id: "uptime" }),
+          config: new Versioned({ version: 1, schema: configSchema }),
+        },
+        { ...widget({ id: "text" }), example: { markdown: "Hello" } },
+      ],
+    });
+    const [uptime, text] = svc.listWidgetTypes();
+    expect(uptime?.exampleConfig).toEqual({ systemId: "<catalog.system id>", days: 90 });
+    expect(uptime?.resourceFields).toEqual([
+      { path: "systemId", resourceType: "catalog.system", multiple: false },
+    ]);
+    expect(text?.exampleConfig).toEqual({ markdown: "Hello" });
+    expect(text?.resourceFields).toEqual([]);
+  });
+});
+
+describe("resolveDraftPreview (UX critic M8: preview with real data)", () => {
+  test("resolves the DRAFT layout, unpublished or not", async () => {
+    const svc = service({
+      row: row({
+        publishedLayout: null,
+        draftLayout: [{ id: "d1", type: "test.ok", config: {} }],
+      }),
+      widgets: [widget({ id: "ok" })],
+    });
+    const preview = await svc.resolveDraftPreview({ id: "p1" });
+    expect(preview?.blocks).toEqual([
+      { id: "d1", type: "test.ok", dtoVersion: 1, data: { value: "ok" } },
+    ]);
+  });
+
+  test("a failing widget degrades to data null, an unknown one is skipped", async () => {
+    const svc = service({
+      row: row({
+        draftLayout: [
+          { id: "bad", type: "test.bad", config: {} },
+          { id: "gone", type: "test.gone", config: {} },
+        ],
+      }),
+      widgets: [
+        widget({
+          id: "bad",
+          resolvePublic: async () => {
+            throw new Error("boom");
+          },
+        }),
+      ],
+    });
+    const preview = await svc.resolveDraftPreview({ id: "p1" });
+    expect(preview?.blocks).toEqual([
+      { id: "bad", type: "test.bad", dtoVersion: 1, data: null },
+    ]);
+  });
+
+  test("returns null for a missing page", async () => {
+    expect(await service({}).resolveDraftPreview({ id: "nope" })).toBeNull();
   });
 });

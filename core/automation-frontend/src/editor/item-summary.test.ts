@@ -195,3 +195,62 @@ describe("summarizeTrigger id", () => {
     );
   });
 });
+
+describe("summarizeCondition outcome", () => {
+  it("falls back to the outcome id without a label", () => {
+    expect(
+      summarizeCondition({
+        outcome: {
+          id: "maintenance.system_in_maintenance",
+          target: { systems: ["s1"] },
+        },
+      }),
+    ).toBe("Any of 1 system: maintenance.system_in_maintenance");
+  });
+
+  it("reads as a sentence with the condition label, match and for", () => {
+    expect(
+      summarizeCondition(
+        {
+          outcome: {
+            id: "maintenance.system_in_maintenance",
+            target: { groups: ["g1"], exclude: { systems: ["s9"] } },
+            match: "all",
+            for: { minutes: 10 },
+          },
+        },
+        { outcomeLabel: () => "System is in maintenance" },
+      ),
+    ).toBe("All of 1 group, except 1 system: System is in maintenance · for 10m");
+  });
+});
+
+describe("summarizeTrigger outcome", () => {
+  it("reads an outcome trigger as a sentence", () => {
+    expect(
+      summarizeTrigger(
+        {
+          event: "healthcheck.system_unhealthy",
+          id: "unhealthy",
+          target: { groups: ["g1"], environments: ["prod"] },
+          behavior: "first",
+        },
+        { outcomeLabel: "System becomes unhealthy" },
+      ),
+    ).toBe(
+      "When 1 group in 1 environment → System becomes unhealthy · trigger when: first",
+    );
+  });
+
+  it("defaults the behaviour to each and keeps plain triggers unchanged", () => {
+    expect(
+      summarizeTrigger(
+        { event: "healthcheck.system_unhealthy", target: { systems: ["a", "b"] } },
+        { outcomeLabel: "System becomes unhealthy" },
+      ),
+    ).toBe("When 2 systems → System becomes unhealthy · trigger when: each");
+    expect(summarizeTrigger({ event: "incident.created", id: "opened" })).toBe(
+      "id: opened · incident.created",
+    );
+  });
+});

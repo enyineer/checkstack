@@ -14,10 +14,19 @@
       "path": "../dashboards-common"
     },
     {
-      "path": "../frontend-api"
+      "path": "../healthcheck-common"
+    },
+    {
+      "path": "../notification-common"
+    },
+    {
+      "path": "../problems-common"
     },
     {
       "path": "../signal-common"
+    },
+    {
+      "path": "../tips-common"
     }
   ]
 }

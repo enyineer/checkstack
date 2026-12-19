@@ -1,6 +1,5 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import { secretsAccess } from "./access";
-import { pluginMetadata } from "./plugin-metadata";
 import { collectSecretNames, SECRET_NAME_REGEX } from "./secret-field";
 import { normalizeSecretEnvValue } from "./env-mapping";
 
@@ -19,11 +18,8 @@ import { normalizeSecretEnvValue } from "./env-mapping";
  * checked, so existing configurations keep saving and running untouched.
  */
 
-/** Fully-qualified id of the `use` rule: `secrets.secret.use.manage`. */
-export const SECRET_USE_ACCESS_RULE_ID = qualifyAccessRuleId(
-  pluginMetadata,
-  secretsAccess.use,
-);
+/** Fully-qualified id of the reference rule: `secrets.secret-reference.operate`. */
+export const SECRET_USE_ACCESS_RULE_ID = secretsAccess.reference.qualifiedId;
 
 /** Key under which consumers declare a least-privilege secret->env mapping. */
 const SECRET_ENV_KEY = "secretEnv";
@@ -92,12 +88,16 @@ export interface SecretReferencePrincipal {
   accessRules?: readonly string[];
 }
 
-/** Whether a principal holds the `secrets.secret.use.manage` rule (or `*`). */
+/**
+ * Whether a principal holds the `secrets.secret-reference.operate` rule (or `*`).
+ */
 export function holdsSecretUseRule(
   principal: SecretReferencePrincipal | undefined,
 ): boolean {
-  const rules = principal?.accessRules ?? [];
-  return rules.includes("*") || rules.includes(SECRET_USE_ACCESS_RULE_ID);
+  return isRuleGranted({
+    granted: principal?.accessRules ?? [],
+    rule: SECRET_USE_ACCESS_RULE_ID,
+  });
 }
 
 export type SecretReferenceAuthorization =
@@ -112,7 +112,7 @@ export type SecretReferenceAuthorization =
  *   contributors are trusted to the same degree as the platform itself.
  * - The caller holds the GLOBAL manage rule of the resource being saved
  *   (`holdsGlobalManage`, decided by the owning plugin) -> allowed.
- * - The caller holds `secrets.secret.use.manage` (or `*`) -> allowed.
+ * - The caller holds `secrets.secret-reference.operate` (or `*`) -> allowed.
  * - Otherwise denied, naming every newly referenced secret.
  */
 export function authorizeSecretReferences({

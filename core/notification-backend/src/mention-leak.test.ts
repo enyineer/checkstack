@@ -1,11 +1,10 @@
+import { htmlMessageFormat, plainTextMessageFormat } from "@checkstack/notification-backend-api";
+
+const markdownToHtml = (markdown: string): string => htmlMessageFormat.fromMarkdown({ markdown });
+const markdownToPlainText = (markdown: string): string => plainTextMessageFormat.fromMarkdown({ markdown });
 import { describe, expect, it } from "bun:test";
 import { buildMentionMarkdown } from "@checkstack/common";
 import { buildUpdateMessageSuffix } from "@checkstack/notification-common";
-import {
-  markdownToHtml,
-  markdownToPlainText,
-  markdownToSlackMrkdwn,
-} from "@checkstack/backend-api";
 
 /**
  * Cross-channel guard: an authored `#` mention must never reach a recipient as
@@ -21,7 +20,7 @@ import {
  * |---------|------------------------------------------------------|
  * | Email   | `<a>Database upgrade</a>` - href stripped, dead link  |
  * | Text    | `Database upgrade` - fine by luck                     |
- * | Slack   | `<checkstack:maintenance/9f1c-abc\|Database upgrade>` |
+ * | Slack   | `<checkstack:maintenance/9f1c-abc\|Database upgrade>` (covered by the Slack plugin's own test) |
  *
  * Slack leaked the internal URI outright, and the markdown-native channels
  * (Discord, Telegram, Teams) pass the body through unchanged, so they would
@@ -35,7 +34,6 @@ describe("notification bodies never leak the internal mention scheme", () => {
   const channels = {
     "email (HTML)": markdownToHtml,
     "plain text (SMS/push)": markdownToPlainText,
-    "slack (mrkdwn)": markdownToSlackMrkdwn,
   };
 
   const rendered = (body: string) =>
@@ -101,7 +99,6 @@ describe("notification bodies never leak the internal mention scheme", () => {
     const body = bodyWith("See [the runbook](https://example.com/rb).");
 
     expect(markdownToHtml(body)).toContain('href="https://example.com/rb"');
-    expect(markdownToSlackMrkdwn(body)).toContain("https://example.com/rb");
     expect(markdownToPlainText(body)).toContain("the runbook");
   });
 });

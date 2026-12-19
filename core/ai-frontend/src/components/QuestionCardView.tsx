@@ -30,7 +30,7 @@ export function QuestionCardView({
   };
 
   return (
-    <div className="space-y-2.5 rounded-lg border border-border/60 bg-surface-2 p-3">
+    <div className="space-y-2.5 rounded-lg border border-border/60 bg-surface p-3">
       <p className="text-sm font-medium">{card.question}</p>
       <div className="flex flex-wrap gap-2">
         {card.options.map((option) => (
@@ -38,7 +38,7 @@ export function QuestionCardView({
             key={option.value}
             type="button"
             size="sm"
-            variant="outline"
+            variant="secondary"
             disabled={disabled}
             onClick={() => onAnswer(option.value)}
           >

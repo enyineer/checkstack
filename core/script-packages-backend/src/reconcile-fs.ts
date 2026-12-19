@@ -1,10 +1,12 @@
+import { trackSubprocess } from "@checkstack/backend-api/sandbox";
 import { spawn } from "bun";
+
 import { mkdir, writeFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import type { ManifestEntry } from "@checkstack/script-packages-common";
 import type { ReconcileDeps } from "./reconciler";
 import { unpackInto } from "./cache-archive";
-import { verifyBlobSha256 } from "./blob-hash";
+import { BlobIntegrityError, verifyBlobSha256 } from "./blob-hash";
 import { atomicSymlinkSwap, readCurrentTarget } from "./atomic-symlink";
 import { storePaths } from "./data-dir";
 import { sweepTreeGc } from "./tree-gc";
@@ -79,11 +81,11 @@ export function createReconcileFsDeps(input: {
       // before `blobSha256` skip verification — backward-safe.)
       const verdict = verifyBlobSha256({ entry, bytes });
       if (!verdict.ok) {
-        throw new Error(
-          `Blob integrity check failed for ${entry.name}@${entry.version} ` +
-            `(${entry.integrity}): expected sha256 ${verdict.expected}, got ` +
-            `${verdict.actual}. Refusing to seed.`,
-        );
+        throw new BlobIntegrityError({
+          entry,
+          expected: verdict.expected,
+          actual: verdict.actual,
+        });
       }
       await mkdir(paths.cache, { recursive: true });
       await unpackInto({ targetDir: paths.cache, bytes });
@@ -115,7 +117,7 @@ export function createReconcileFsDeps(input: {
           path.join(treeDir, "bunfig.toml"),
           bunfigDisableAutoInstall(),
         );
-        const proc = spawn({
+        const proc = trackSubprocess(spawn({
           cmd: [
             process.execPath,
             "install",
@@ -127,7 +129,7 @@ export function createReconcileFsDeps(input: {
           env: { ...process.env, BUN_INSTALL_CACHE_DIR: paths.cache },
           stdout: "pipe",
           stderr: "pipe",
-        });
+        }));
         const [stderr, exitCode] = await Promise.all([
           new Response(proc.stderr).text(),
           proc.exited,

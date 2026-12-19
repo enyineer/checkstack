@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { PluginMetadata } from "@checkstack/common";
 import type { AutomationTemplateInput } from "@checkstack/automation-common";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import { createAutomationTemplateRegistry } from "./template-registry";
 
 const plugin: PluginMetadata = { pluginId: "demo" } as PluginMetadata;
@@ -45,7 +46,19 @@ describe("createAutomationTemplateRegistry", () => {
   it("throws on a duplicate qualified id", () => {
     const registry = createAutomationTemplateRegistry();
     registry.register(template(), plugin);
-    expect(() => registry.register(template(), plugin)).toThrow(/already registered/);
+    expect(() => registry.register(template(), plugin)).toThrow(
+      /Duplicate automation\.template "demo\.example"/,
+    );
+  });
+
+  it("drops an uninstalled plugin's templates (raw and validated), leaving others", () => {
+    const registry = createAutomationTemplateRegistry();
+    registry.register(template(), { pluginId: "template-uninstalled" } as PluginMetadata);
+    registry.register(template(), plugin);
+    registry.setValidated(registry.list());
+    unregisterAllRegistriesByOwner({ pluginId: "template-uninstalled" });
+    expect(registry.list().map((t) => t.id)).toEqual(["demo.example"]);
+    expect(registry.listValidated().map((t) => t.id)).toEqual(["demo.example"]);
   });
 
   it("listValidated returns only what setValidated was given", () => {

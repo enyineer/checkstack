@@ -1,21 +1,20 @@
+import { hostServices, type HostEventBus } from "@checkstack/backend-api/host";
 import { afterAll, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import { z } from "zod";
-import { implement } from "@orpc/server";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
-import { access, proc } from "@checkstack/common";
+import { defineAccessRule, proc } from "@checkstack/common";
 import {
   coreServices,
-  createMockRpcContext,
-  autoAuthMiddleware,
-  correlationMiddleware,
+  implementContract,
   type AuthService,
   type AuthUser,
   type EventBus,
   type RpcContext,
 } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { ServiceRegistry } from "../services/service-registry";
 import { createApiRouteHandler, registerApiRoute } from "./api-router";
 
@@ -35,9 +34,7 @@ import { createApiRouteHandler, registerApiRoute } from "./api-router";
  * bypassed.
  */
 
-const manageRule = access("thing", "manage", "Manage things", {
-  pluginId: "target",
-});
+const manageRule = defineAccessRule({ pluginId: "target" }, { resource: "thing", level: "manage", description: "Manage things" });
 
 const targetContract = {
   // Gated by `thing.manage`. autoAuthMiddleware qualifies it to
@@ -45,6 +42,8 @@ const targetContract = {
   manageThing: proc({
     operationType: "mutation",
     userType: "authenticated",
+    docs: { summary: "Test procedure" },
+    ai: { exclude: "Test fixture." },
     access: [manageRule],
   }).output(z.object({ ok: z.boolean(), kind: z.string() })),
 };
@@ -52,10 +51,7 @@ const targetContract = {
 type RootClient = ContractRouterClient<{ target: typeof targetContract }>;
 
 function buildTargetRouter() {
-  const os = implement(targetContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(targetContract);
   return os.router({
     manageThing: os.manageThing.handler(async ({ context }) => ({
       ok: true,
@@ -64,7 +60,7 @@ function buildTargetRouter() {
   });
 }
 
-const noopEventBus: EventBus = {
+const noopEventBus: HostEventBus = {
   subscribe: async () => async () => {},
   emit: async () => {},
   emitLocal: async () => {},
@@ -113,6 +109,9 @@ const realAuth: AuthService = {
   async listAccessibleObjectIds({ objectIds }) {
     return objectIds;
   },
+  async resolveReadScope() {
+    return { kind: "all" as const, except: [] };
+  },
   async filterPublicObjectIds({ objectIds }) {
     return objectIds;
   },
@@ -125,6 +124,7 @@ const realAuth: AuthService = {
   async authorizeCreate() {
     return { ownerTeamId: null, isPrivate: false };
   },
+  async deleteObjectRelations() {},
   async setOwner() {},
 };
 
@@ -134,13 +134,9 @@ function buildRegistry(): ServiceRegistry {
   registry.register(coreServices.logger, stub.logger);
   registry.register(coreServices.database, stub.db);
   registry.register(coreServices.fetch, stub.fetch);
-  registry.register(coreServices.healthCheckRegistry, stub.healthCheckRegistry);
-  registry.register(coreServices.collectorRegistry, stub.collectorRegistry);
-  registry.register(coreServices.queuePluginRegistry, stub.queuePluginRegistry);
   registry.register(coreServices.queueManager, stub.queueManager);
-  registry.register(coreServices.cachePluginRegistry, stub.cachePluginRegistry);
   registry.register(coreServices.cacheManager, stub.cacheManager);
-  registry.register(coreServices.eventBus, noopEventBus);
+  registry.register(hostServices.eventBus, noopEventBus);
   registry.register(coreServices.auth, realAuth);
   return registry;
 }

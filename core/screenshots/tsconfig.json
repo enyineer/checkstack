@@ -14,16 +14,31 @@
       "path": "../common"
     },
     {
+      "path": "../dashboards-common"
+    },
+    {
       "path": "../healthcheck-backend"
     },
     {
       "path": "../notification-backend"
     },
     {
+      "path": "../oncall-backend"
+    },
+    {
+      "path": "../oncall-common"
+    },
+    {
       "path": "../sdk"
     },
     {
       "path": "../slo-backend"
+    },
+    {
+      "path": "../triage-common"
+    },
+    {
+      "path": "../voice-common"
     }
   ]
 }

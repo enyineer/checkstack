@@ -154,6 +154,7 @@ function buildBwrapPrelude({
   dropGid,
   pathExists,
   terminate = true,
+  joinLauncherNetNs = false,
 }: {
   fsConfinement: boolean;
   scratchDir: string | undefined;
@@ -170,9 +171,19 @@ function buildBwrapPrelude({
    * egress path, where the launcher appends `--info-fd N --` itself.
    */
   terminate?: boolean;
+  /**
+   * Join the CALLER's network namespace instead of creating one. Set on the
+   * rootless egress path: the launcher creates the user+net namespace itself
+   * (so it can load the nft filter as that namespace's root) and execs bwrap
+   * inside it, so bwrap must keep that namespace (`--share-net`). The sandboxed
+   * process holds no capability in the namespace's owning user namespace, so
+   * it cannot touch the filter. See rootless-egress.ts.
+   */
+  joinLauncherNetNs?: boolean;
 }): string[] {
   // Net flag composes with the FS unshare: keep host net, or take a fresh one.
-  const netFlag = net.kind === "namespaced" ? "--unshare-net" : "--share-net";
+  const netFlag =
+    net.kind === "namespaced" && !joinLauncherNetNs ? "--unshare-net" : "--share-net";
   const args: string[] = ["bwrap", "--unshare-all", netFlag, "--die-with-parent"];
 
   // Privilege drop INSIDE the user namespace. `--unshare-all` includes
@@ -449,9 +460,9 @@ export function buildFilesystemLayer({
   // The ROOTLESS egress path is bwrap-only and cannot be a plain argv prelude:
   // slirp4netns is orchestrated from the parent netns via a launcher. Build the
   // bwrap argv WITHOUT the trailing `--` and hand it to the caller, which folds
-  // it into the launcher script (see rootless-egress.ts). `--unshare-net` is
-  // already in the bwrap argv (the `namespaced` decision selects it below), so
-  // bwrap takes the fresh net namespace slirp4netns then plumbs into.
+  // it into the launcher script (see rootless-egress.ts). The launcher creates
+  // the user+net namespace (and loads the filter in it) BEFORE it execs bwrap,
+  // so bwrap joins that namespace (`--share-net`) instead of making its own.
   if (net.kind === "namespaced" && net.egressPath === "rootless") {
     // The rootless path is only reachable when caps.wrapper === "bwrap" (see
     // capabilities.ts: netEgressRootless gates on bwrap). Guard defensively.
@@ -472,6 +483,7 @@ export function buildFilesystemLayer({
       dropGid: inputs.dropGid,
       pathExists,
       terminate: false,
+      joinLauncherNetNs: true,
     });
     return { kind: "enforced-rootless-egress", bwrapArgv };
   }

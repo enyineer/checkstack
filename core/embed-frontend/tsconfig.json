@@ -1,0 +1,17 @@
+{
+  "extends": "@checkstack/tsconfig/frontend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../embed-common"
+    },
+    {
+      "path": "../frontend-api"
+    },
+    {
+      "path": "../ui"
+    }
+  ]
+}

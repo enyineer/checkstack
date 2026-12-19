@@ -1,9 +1,7 @@
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import { describe, expect, test } from "bun:test";
-import {
-  createGuidanceRegistry,
-  renderGuidanceSections,
-  type AiGuidanceSection,
-} from "./guidance";
+import { type AiGuidanceSection } from "@checkstack/ai-backend-api";
+import { createGuidanceRegistry, renderGuidanceSections } from "./guidance";
 
 const known = new Map([
   ["healthcheck.propose", "healthcheck_propose"],
@@ -28,8 +26,8 @@ const onboarding: AiGuidanceSection = {
 describe("guidance registry", () => {
   test("includes a section only when the principal has one of its tools", () => {
     const guidance = registry();
-    guidance.contribute(onboarding);
-    guidance.contribute({
+    guidance.register(onboarding);
+    guidance.register({
       id: "automation.building",
       title: "Automations",
       body: "Use {{tool:automation.propose}}.",
@@ -48,7 +46,7 @@ describe("guidance registry", () => {
 
   test("resolves placeholders to provider-safe tool names", () => {
     const guidance = registry();
-    guidance.contribute(onboarding);
+    guidance.register(onboarding);
     const [section] = guidance.buildGuidanceSections({
       principalTools: [{ name: "healthcheck_propose" }],
     });
@@ -59,8 +57,8 @@ describe("guidance registry", () => {
 
   test("sections are returned sorted by id", () => {
     const guidance = registry();
-    guidance.contribute({ ...onboarding, id: "z.last" });
-    guidance.contribute({ ...onboarding, id: "a.first" });
+    guidance.register({ ...onboarding, id: "z.last" });
+    guidance.register({ ...onboarding, id: "a.first" });
     expect(guidance.getSections().map((s) => s.id)).toEqual([
       "a.first",
       "z.last",
@@ -69,13 +67,29 @@ describe("guidance registry", () => {
 
   test("a duplicate id is an authoring error", () => {
     const guidance = registry();
-    guidance.contribute(onboarding);
-    expect(() => guidance.contribute(onboarding)).toThrow(/already contributed/);
+    guidance.register(onboarding);
+    expect(() => guidance.register(onboarding)).toThrow(/Duplicate ai.guidance/);
+  });
+
+  test("a second plugin claiming a section id throws naming both plugins", () => {
+    const guidance = registry();
+    guidance.register(onboarding, { pluginId: "a" });
+    expect(() => guidance.register(onboarding, { pluginId: "b" })).toThrow(
+      /'a'.*'b'/,
+    );
+  });
+
+  test("an uninstalled plugin's sections leave", () => {
+    const guidance = registry();
+    guidance.register(onboarding, { pluginId: "gone-guidance" });
+    guidance.register({ ...onboarding, id: "keep.me" }, { pluginId: "keep" });
+    unregisterAllRegistriesByOwner({ pluginId: "gone-guidance" });
+    expect(guidance.getSections().map((s) => s.id)).toEqual(["keep.me"]);
   });
 
   test("assertValid throws on an unresolvable placeholder", () => {
     const guidance = registry();
-    guidance.contribute({
+    guidance.register({
       ...onboarding,
       body: "Call {{tool:ghost.tool}}.",
     });
@@ -91,14 +105,14 @@ describe("guidance registry", () => {
 
   test("assertValid throws on an unknown tool in `tools`", () => {
     const guidance = registry();
-    guidance.contribute({ ...onboarding, tools: ["nope.nothing"] });
+    guidance.register({ ...onboarding, tools: ["nope.nothing"] });
     expect(guidance.validate()[0]?.kind).toBe("unknown-tool");
     expect(() => guidance.assertValid()).toThrow(/nope\.nothing/);
   });
 
   test("a valid registry passes assertValid", () => {
     const guidance = registry();
-    guidance.contribute(onboarding);
+    guidance.register(onboarding);
     expect(guidance.validate()).toEqual([]);
     expect(() => guidance.assertValid()).not.toThrow();
   });

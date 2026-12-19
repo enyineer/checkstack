@@ -57,6 +57,13 @@
       "when": 1796436888129,
       "tag": "0007_youthful_rocket_racer",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796784323499,
+      "tag": "0008_complete_black_tarantula",
+      "breakpoints": true
     }
   ]
 }

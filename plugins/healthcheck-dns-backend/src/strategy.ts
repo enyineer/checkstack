@@ -1,20 +1,25 @@
+import { z } from "zod";
 import * as dns from "node:dns/promises";
 import {
-  HealthCheckStrategy,
-  HealthCheckRunForAggregation,
   Versioned,
+  configString,
+  MAX_HOSTNAME_CHARS,
+  migrationChain,
+} from "@checkstack/backend-api";
+import {
+  HealthCheckStrategyBase,
+  HealthCheckRunForAggregation,
   VersionedAggregated,
   aggregatedCounter,
   aggregatedAverage,
   mergeAverage,
   mergeCounter,
-  z,
-  configString,
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-} from "@checkstack/backend-api";
+  type StrategyTemplate,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -22,10 +27,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  DnsTransportClient,
-  DnsLookupRequest,
-  DnsLookupResult,
+import {
+  dnsTransportPlugin,
+  type DnsTransportClient,
+  type DnsLookupRequest,
+  type DnsLookupResult,
 } from "./transport-client";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -43,10 +49,12 @@ export const dnsConfigSchema = baseStrategyConfigSchema.extend({
   // environment) falls back to the system default resolver, so no post-render
   // presence guard is needed.
   nameserver: configString({ "x-templatable": true })
+    .max(MAX_HOSTNAME_CHARS)
     .optional()
     .describe(
-      "Custom nameserver (optional). Supports templating, e.g. {{ environment.nameserver }}",
-    ),
+      "Name server to ask instead of the system default (optional). Supports templating, e.g. {{ environment.nameserver }}",
+    )
+    .meta({ title: "Name server" }),
 });
 
 export type DnsConfig = z.infer<typeof dnsConfigSchema>;
@@ -57,6 +65,17 @@ export type DnsConfig = z.infer<typeof dnsConfigSchema>;
 /** Type guard: the migrate input is a plain object whose keys can be probed. */
 function isRecord(data: unknown): data is Record<string, unknown> {
   return typeof data === "object" && data !== null;
+}
+
+/** A genuine v1 config blob: still carries `hostname` / `recordType`. */
+type DnsConfigV1 = Record<string, unknown> &
+  ({ hostname: unknown } | { recordType: unknown });
+
+/** The stored v1 config: a genuine v1 blob or one already in the v2 shape. */
+type DnsConfigStoredV1 = DnsConfigV1 | z.input<typeof dnsConfigSchema>;
+
+function isDnsConfigV1(data: DnsConfigStoredV1): data is DnsConfigV1 {
+  return isRecord(data) && ("hostname" in data || "recordType" in data);
 }
 
 /** Read a numeric `timeout` field from a legacy/current config blob. */
@@ -79,13 +98,13 @@ function readNameserver(data: unknown): string | undefined {
 const dnsResultSchema = healthResultSchema({
   resolvedValues: healthResultArray({
     "x-chart-type": "text",
-    "x-chart-label": "Resolved Values",
+    "x-chart-label": "Resolved values",
     "x-chart-priority": 50,
     "x-anomaly-enabled": false,
   }),
   recordCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Record Count",
+    "x-chart-label": "Record count",
     "x-chart-priority": 90,
     // Off by default: the number of records a name returns legitimately
     // varies run to run (round-robin A sets, CDN rotation, MX/NS changes),
@@ -96,7 +115,7 @@ const dnsResultSchema = healthResultSchema({
   }),
   resolutionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Resolution Time",
+    "x-chart-label": "Resolution time",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     // Latency is a stable, baseline-able signal. Err wider and debounce so a
@@ -122,7 +141,7 @@ type DnsResult = z.infer<typeof dnsResultSchema>;
 const dnsAggregatedFields = {
   avgResolutionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Resolution Time",
+    "x-chart-label": "Avg resolution time",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     // Bucket-averaged latency. Wider band plus debounce keeps a single slow
@@ -186,57 +205,79 @@ const defaultResolverFactory: ResolverFactory = () => new dns.Resolver();
 // STRATEGY
 // ============================================================================
 
-export class DnsHealthCheckStrategy implements HealthCheckStrategy<
+/**
+ * c-ares reports both NXDOMAIN and NODATA (name exists, no record of this
+ * type) as `ENOTFOUND`/`ENODATA`. Those are completed lookups; everything else
+ * (`ETIMEOUT`, `ECONNREFUSED`, `ESERVFAIL`, ...) means no usable answer.
+ */
+export function isNoRecordsAnswer(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("code" in error)) {
+    return false;
+  }
+  return error.code === "ENOTFOUND" || error.code === "ENODATA";
+}
+
+export class DnsHealthCheckStrategy extends HealthCheckStrategyBase<
   DnsConfig,
   DnsTransportClient,
   DnsResult,
   typeof dnsAggregatedFields
 > {
   id = "dns";
-  displayName = "DNS Health Check";
-  description = "DNS record resolution with response validation";
+  transport = dnsTransportPlugin;
+  label = "DNS";
+  description = "Look up DNS records and check the answers";
   category = StrategyCategory.NETWORKING;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "dns",
+      label: "DNS lookup",
+      description: "Resolve a DNS record and check the answer.",
+      icon: "Search",
+      collectors: [{ collectorId: "healthcheck-dns.lookup" }],
+    },
+  ];
 
   private resolverFactory: ResolverFactory;
 
   constructor(resolverFactory: ResolverFactory = defaultResolverFactory) {
+    super();
     this.resolverFactory = resolverFactory;
   }
 
   config: Versioned<DnsConfig> = new Versioned({
     version: 2,
     schema: dnsConfigSchema,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description: "Remove hostname/recordType (moved to LookupCollector)",
-        // IDEMPOTENT: only a genuine v1 blob still carries hostname/recordType.
-        // An already-v2 blob (`{ nameserver?, timeout }`) passes through.
-        migrate: (data: unknown): unknown => {
-          if (isRecord(data) && ("hostname" in data || "recordType" in data)) {
-            return {
-              nameserver: readNameserver(data),
-              timeout: readTimeout(data),
-            };
-          }
-          return data;
-        },
+    migrations: migrationChain<DnsConfigStoredV1>({
+      examples: [{ hostname: "example.com", recordType: "A", timeout: 5000 }],
+    }).step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Remove hostname/recordType (moved to LookupCollector)",
+      // IDEMPOTENT: only a genuine v1 blob still carries hostname/recordType.
+      // An already-v2 blob (`{ nameserver?, timeout }`) passes through.
+      migrate: (data) => {
+        if (isDnsConfigV1(data)) {
+          return {
+            nameserver: readNameserver(data),
+            timeout: readTimeout(data),
+          };
+        }
+        return data;
       },
-    ],
+    }),
   });
 
   result: Versioned<DnsResult> = new Versioned({
     version: 2,
     schema: dnsResultSchema,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+    migrations: migrationChain<z.input<typeof dnsResultSchema>>().step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Migrate to createClient pattern (no result changes)",
+      migrate: (data) => data,
+    }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -244,33 +285,43 @@ export class DnsHealthCheckStrategy implements HealthCheckStrategy<
     fields: dnsAggregatedFields,
   });
 
-  mergeResult(
-    existing: DnsAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<DnsResult>,
-  ): DnsAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: {
+    existing: DnsAggregatedResult | undefined;
+    run: HealthCheckRunForAggregation<DnsResult>;
+  }): DnsAggregatedResult {
     const metadata = run.metadata;
 
     // Merge resolution time average
-    const avgResolutionTime = mergeAverage(
-      existing?.avgResolutionTime,
-      metadata?.resolutionTimeMs,
-    );
+    const avgResolutionTime = mergeAverage({
+      existing: existing?.avgResolutionTime,
+      value: metadata?.resolutionTimeMs,
+    });
 
     // Merge failure count
     const isFailure = metadata?.recordCount === 0;
-    const failureCount = mergeCounter(existing?.failureCount, isFailure);
+    const failureCount = mergeCounter({
+      existing: existing?.failureCount,
+      increment: isFailure,
+    });
 
     // Merge error count
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({
+      existing: existing?.errorCount,
+      increment: hasError,
+    });
 
     return { avgResolutionTime, failureCount, errorCount };
   }
 
-  async createClient(
-    config: DnsConfig,
-  ): Promise<ConnectedClient<DnsTransportClient>> {
-    const validatedConfig = this.config.validate(config);
+  protected async connect({
+    config: validatedConfig,
+  }: {
+    config: DnsConfig;
+  }): Promise<ConnectedClient<DnsTransportClient>> {
     const resolver = this.resolverFactory();
 
     if (validatedConfig.nameserver) {
@@ -307,6 +358,12 @@ export class DnsHealthCheckStrategy implements HealthCheckStrategy<
           // A failed lookup still took time; record it so a slow-then-failing
           // resolver still surfaces a DNS phase.
           timings.dnsMs = Math.max(0, Math.round(performance.now() - start));
+          // NXDOMAIN / NODATA is an ANSWER from the name server ("no such
+          // record"), so the probe completed: expose it as an empty result the
+          // user asserts on (recordCount equals 0), never as a transport error.
+          if (isNoRecordsAnswer(error)) {
+            return { values: [] };
+          }
           return {
             values: [],
             error: extractErrorMessage(error),
@@ -318,7 +375,7 @@ export class DnsHealthCheckStrategy implements HealthCheckStrategy<
     return {
       client,
       timings,
-      close: () => {
+      close: async () => {
         // DNS resolver is stateless, nothing to close
       },
     };

@@ -32,10 +32,13 @@ export function createImportantEventRecorder({
     async record(input) {
       const event = await store.insert(input);
       try {
-        await signalService.broadcast(TRACESTREAM_IMPORTANT_EVENT, {
-          streamId: input.streamId,
-          type: input.type,
-          title: input.title,
+        await signalService.broadcast({
+          signal: TRACESTREAM_IMPORTANT_EVENT,
+          payload: {
+            streamId: input.streamId,
+            type: input.type,
+            title: input.title,
+          },
         });
       } catch (error) {
         // A broadcast failure must never fail the write path.

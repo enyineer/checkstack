@@ -1,8 +1,8 @@
+import { type SandboxPolicy } from "@checkstack/common";
 import {
   FAIL_CLOSED_SANDBOX_PROFILE,
-  type SandboxPolicy,
   type SandboxPolicyProvider,
-} from "@checkstack/backend-api";
+} from "@checkstack/backend-api/sandbox";
 
 /**
  * Pod-local cache of the GLOBAL sandbox policy relayed to this satellite by the

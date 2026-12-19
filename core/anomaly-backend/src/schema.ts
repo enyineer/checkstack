@@ -97,6 +97,13 @@ export const anomalies = pgTable("anomalies", {
   ),
   // Serves the dashboard active-signal scan (non-suppressed rows, newest
   // first) so it uses the partial index instead of a full table scan.
+  // Serves the Anomalies page keyset paging (`started_at DESC, id DESC`)
+  // across every suppression filter, including suppressed and recovered rows
+  // the partial index above does not cover.
+  startedIdIdx: index("anomalies_started_id_idx").on(
+    t.startedAt.desc(),
+    t.id.desc(),
+  ),
   activeStartedIdx: index("anomalies_active_started_idx")
     .on(t.startedAt.desc())
     .where(sql`${t.suppressedAt} IS NULL`),

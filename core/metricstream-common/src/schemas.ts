@@ -3,6 +3,8 @@ import {
   MAX_EXEMPLARS_PER_POINT,
   MetricExemplarSchema,
 } from "@checkstack/telemetry-common";
+import { field, MAX_RESOURCE_ID_CHARS, ResourceIdSchema } from "@checkstack/common";
+import { MetricStreamIdSchema } from "./ids";
 
 // =============================================================================
 // LIMITS
@@ -64,33 +66,76 @@ export const MetricStreamConfigSchema = z.object({
    * the hot ingest path lock-free. The overshoot is bounded and self-correcting
    * (subsequent flushes see the higher count and admit fewer), and retention
    * later reclaims series that stop reporting. */
-  seriesCap: z.number().int().min(100).max(1_000_000).default(5000),
+  seriesCap: field
+    .number({
+      label: "Series cap",
+      description:
+        "Maximum distinct series kept. New series past the cap are dropped and counted; existing series keep updating.",
+      unit: "series",
+      integer: true,
+      min: 100,
+      max: 1_000_000,
+      section: "caps",
+    })
+    .default(5000),
   /** Hours to keep minute-grain buckets before rolling them up to hourly. */
-  minuteRetentionHours: z.number().int().min(1).max(24 * 30).default(48),
-  /** Days to keep hourly buckets and important events. */
-  hourlyRetentionDays: z.number().int().min(1).max(730).default(90),
-  /** Soft ingest rate limit per stream per minute (429 + Retry-After above it). */
-  softDatapointsPerMinute: z
-    .number()
+  minuteRetentionHours: field
+    .duration({
+      label: "Minute buckets",
+      description: "How long minute buckets are kept before they roll up to hourly buckets.",
+      storedAs: "h",
+      presets: ["24h", "48h", "7d"],
+      min: "1h",
+      max: "30d",
+      section: "retention",
+    })
     .int()
-    .min(0)
-    .max(100_000_000)
+    .default(48),
+  /** Days to keep hourly buckets and important events. */
+  hourlyRetentionDays: field
+    .duration({
+      label: "Hourly buckets and events",
+      description: "How long hourly buckets and important events are kept.",
+      storedAs: "d",
+      presets: ["30d", "90d", "365d"],
+      min: "1d",
+      max: "730d",
+      section: "retention",
+    })
+    .int()
+    .default(90),
+  /** Soft ingest rate limit per stream per minute (429 + Retry-After above it). */
+  softDatapointsPerMinute: field
+    .number({
+      label: "Soft rate limit",
+      description:
+        "Datapoints accepted per minute before senders are asked to back off. 0 turns the limit off.",
+      unit: "datapoints/min",
+      integer: true,
+      min: 0,
+      max: 100_000_000,
+      section: "caps",
+      advanced: true,
+    })
     .default(60_000),
   /** Hard cap on datapoints accepted in a single ingest request (400/partial). */
-  maxDatapointsPerRequest: z
-    .number()
-    .int()
-    .min(1)
-    .max(1_000_000)
+  maxDatapointsPerRequest: field
+    .number({
+      label: "Max datapoints per request",
+      description: "Hard cap on datapoints accepted in one ingest request.",
+      unit: "datapoints",
+      integer: true,
+      min: 1,
+      max: 1_000_000,
+      section: "caps",
+      advanced: true,
+    })
     .default(10_000),
 });
 export type MetricStreamConfig = z.infer<typeof MetricStreamConfigSchema>;
 
 /** Partial config for updates: any subset of {@link MetricStreamConfigSchema}. */
 export const MetricStreamConfigInputSchema = MetricStreamConfigSchema.partial();
-export type MetricStreamConfigInput = z.infer<
-  typeof MetricStreamConfigInputSchema
->;
 
 /** Compile-time defaults, for callers that need the policy without parsing. */
 export const DEFAULT_METRIC_STREAM_CONFIG: MetricStreamConfig =
@@ -104,6 +149,8 @@ export const MetricStreamSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string().nullable(),
+  /** Catalog environment the stream belongs to; `null` = every environment. */
+  environmentId: ResourceIdSchema.nullable(),
   config: MetricStreamConfigSchema,
   createdAt: z.date(),
   updatedAt: z.date(),
@@ -113,6 +160,11 @@ export type MetricStream = z.infer<typeof MetricStreamSchema>;
 export const CreateMetricStreamSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string().max(2000).optional(),
+  environmentId: ResourceIdSchema
+    .optional()
+    .describe(
+      "Id of the catalog environment of the stream. It MUST be an environment that exists in the catalog (find ids with the catalog's list environments tool); an unknown id is rejected. Omit for a stream shown in all environments.",
+    ),
   config: MetricStreamConfigInputSchema.optional(),
 });
 export type CreateMetricStream = z.infer<typeof CreateMetricStreamSchema>;
@@ -120,6 +172,12 @@ export type CreateMetricStream = z.infer<typeof CreateMetricStreamSchema>;
 export const UpdateMetricStreamSchema = z.object({
   name: z.string().min(1).max(255).optional(),
   description: z.string().max(2000).nullable().optional(),
+  environmentId: ResourceIdSchema
+    .nullable()
+    .optional()
+    .describe(
+      "Id of the catalog environment of the stream. It MUST be an environment that exists in the catalog (find ids with the catalog's list environments tool); an unknown id is rejected. null clears it (the stream is then shown in all environments). Omit to keep the current value.",
+    ),
   config: MetricStreamConfigInputSchema.optional(),
 });
 export type UpdateMetricStream = z.infer<typeof UpdateMetricStreamSchema>;
@@ -142,9 +200,8 @@ export type UpdateMetricStream = z.infer<typeof UpdateMetricStreamSchema>;
 // target is now a telemetry_sources instance owned by the telemetry platform)
 // =============================================================================
 
-/** Lower/upper bounds on a scrape target's poll interval. */
+/** Lower bound on a scrape target's poll interval. */
 export const MIN_SCRAPE_INTERVAL_SECONDS = 5;
-export const MAX_SCRAPE_INTERVAL_SECONDS = 86_400;
 /** Default per-scrape HTTP timeout. */
 export const DEFAULT_SCRAPE_TIMEOUT_MS = 10_000;
 
@@ -254,7 +311,7 @@ export type LabelFilter = z.infer<typeof LabelFilterSchema>;
 // =============================================================================
 
 export const ListMetricNamesSchema = z.object({
-  streamId: z.string(),
+  streamId: MetricStreamIdSchema,
   /** Case-insensitive substring filter on the metric name. */
   query: z.string().max(MAX_METRIC_NAME_CHARS).optional(),
   limit: z.number().int().min(1).max(500).default(200),
@@ -264,10 +321,9 @@ export type ListMetricNames = z.infer<typeof ListMetricNamesSchema>;
 export const ListMetricNamesResultSchema = z.object({
   names: z.array(MetricNameInfoSchema),
 });
-export type ListMetricNamesResult = z.infer<typeof ListMetricNamesResultSchema>;
 
 export const ListLabelKeysSchema = z.object({
-  streamId: z.string(),
+  streamId: MetricStreamIdSchema,
   metricName: z.string().min(1).max(MAX_METRIC_NAME_CHARS),
   limit: z.number().int().min(1).max(500).default(200),
 });
@@ -276,10 +332,9 @@ export type ListLabelKeys = z.infer<typeof ListLabelKeysSchema>;
 export const ListLabelKeysResultSchema = z.object({
   keys: z.array(z.string()),
 });
-export type ListLabelKeysResult = z.infer<typeof ListLabelKeysResultSchema>;
 
 export const ListLabelValuesSchema = z.object({
-  streamId: z.string(),
+  streamId: MetricStreamIdSchema,
   metricName: z.string().min(1).max(MAX_METRIC_NAME_CHARS),
   key: z.string().min(1).max(MAX_LABEL_CHARS),
   /** Case-insensitive substring filter on the label value. */
@@ -291,11 +346,10 @@ export type ListLabelValues = z.infer<typeof ListLabelValuesSchema>;
 export const ListLabelValuesResultSchema = z.object({
   values: z.array(z.string()),
 });
-export type ListLabelValuesResult = z.infer<typeof ListLabelValuesResultSchema>;
 
 /** Compact metric-series summary for the metrics browser (bounded list). */
 export const ListMetricSeriesSchema = z.object({
-  streamId: z.string(),
+  streamId: MetricStreamIdSchema,
   metricName: z.string().min(1).max(MAX_METRIC_NAME_CHARS),
   limit: z.number().int().min(1).max(200).default(50),
 });
@@ -304,9 +358,6 @@ export type ListMetricSeries = z.infer<typeof ListMetricSeriesSchema>;
 export const ListMetricSeriesResultSchema = z.object({
   series: z.array(MetricSeriesInfoSchema),
 });
-export type ListMetricSeriesResult = z.infer<
-  typeof ListMetricSeriesResultSchema
->;
 
 // =============================================================================
 // BUCKETS (windowed aggregates for charts + the collector read path)
@@ -343,7 +394,7 @@ export const MetricBucketPointSchema = z.object({
 export type MetricBucketPoint = z.infer<typeof MetricBucketPointSchema>;
 
 export const GetMetricBucketsSchema = z.object({
-  streamId: z.string(),
+  streamId: MetricStreamIdSchema,
   metricName: z.string().min(1).max(MAX_METRIC_NAME_CHARS),
   labelFilters: z.array(LabelFilterSchema).max(MAX_LABEL_FILTERS).optional(),
   from: z.coerce.date(),
@@ -363,6 +414,12 @@ export const MAX_CHART_EXEMPLARS = 12;
 
 export const GetMetricBucketsResultSchema = z.object({
   grain: BucketGrainSchema,
+  /**
+   * The metric's unit as registered by its source (UCUM or free text, e.g.
+   * "ms", "By", "%"), so a chart can format values. Absent when the metric
+   * carries no unit.
+   */
+  unit: z.string().nullable().optional(),
   points: z.array(MetricBucketPointSchema),
   /**
    * Trace-context exemplars over the window, unioned across the matching series
@@ -420,12 +477,12 @@ export type RecordImportantEventInput = z.infer<
  */
 export const ImportantEventCursorSchema = z.object({
   ts: z.coerce.date(),
-  id: z.string(),
+  id: z.string().min(1).max(MAX_RESOURCE_ID_CHARS),
 });
 export type ImportantEventCursor = z.infer<typeof ImportantEventCursorSchema>;
 
 export const ListImportantEventsSchema = z.object({
-  streamId: z.string(),
+  streamId: MetricStreamIdSchema,
   cursor: ImportantEventCursorSchema.optional(),
   limit: z.number().int().min(1).max(200).default(50),
 });
@@ -491,12 +548,12 @@ export type StreamForPicker = z.infer<typeof StreamForPickerSchema>;
  * One row of the streams-list summary.
  *
  * IMPORTANT: the identifier field MUST be `id` (the stream id). The RLAC
- * `listKey` post-filter keys every list item on `item.id` (see
+ * `listFilter` post-filter keys every list item on `item.id` (see
  * `.claude/rules/rlac.md`); a `streamId`-named field would leave `id` undefined
  * and the filter would drop every row for a team-scoped caller.
  */
 export const MetricStreamSummarySchema = z.object({
-  /** The stream id (drives the `listKey` RLAC filter). */
+  /** The stream id (drives the `listFilter` RLAC filter). */
   id: z.string(),
   lastReceivedAt: z.date().nullable(),
   approxDatapointsPerMinute: z.number(),
@@ -517,7 +574,7 @@ export type ListStreamSummariesResult = z.infer<
 >;
 
 // =============================================================================
-// HEALTH-CHECK CONFIG SCHEMAS (FROZEN shapes for C2/C3)
+// HEALTH-CHECK CONFIG SCHEMAS
 // =============================================================================
 
 /**
@@ -553,6 +610,16 @@ export const RATIO_OPERAND_FIELDS = [
 ] as const;
 export const RatioOperandFieldSchema = z.enum(RATIO_OPERAND_FIELDS);
 export type RatioOperandField = z.infer<typeof RatioOperandFieldSchema>;
+
+/** How each ratio operand reads in a form. */
+export const RATIO_OPERAND_FIELD_LABELS: Record<RatioOperandField, { label: string; description: string }> = {
+  increase: { label: "Increase", description: "Counter increase over the window (reset-aware)." },
+  ratePerSecond: { label: "Rate per second", description: "Counter increase per second." },
+  lastValue: { label: "Last value", description: "Latest gauge value." },
+  avgValue: { label: "Average", description: "Average gauge value over the window." },
+  maxValue: { label: "Maximum", description: "Highest gauge value over the window." },
+  minValue: { label: "Minimum", description: "Lowest gauge value over the window." },
+};
 
 /**
  * Operands that only mean something for a COUNTER: on a gauge they are always
@@ -709,8 +776,8 @@ export function collectRatioTypeIssues({
 }
 
 /**
- * The PARSED shape of the single `metric-window` COLLECTOR config - FROZEN for
- * the C-phase agents. The backend builds the ANNOTATED equivalent:
+ * The PARSED shape of the single `metric-window` COLLECTOR config. The backend
+ * builds the ANNOTATED equivalent:
  *
  * - `metricName`: a searchable dropdown (`x-options-resolver:
  *   metricstreamMetricName`, `x-searchable: true`).

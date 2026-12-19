@@ -1,9 +1,14 @@
 import type { PluginMetadata } from "@checkstack/common";
-import { toJsonSchema } from "@checkstack/backend-api";
+import {
+  createOwnedRegistry,
+  enforceConfigBounds,
+  toJsonSchema,
+  validateSecretIds,
+} from "@checkstack/backend-api";
 import type {
-  ActionDefinition,
+  DefinedAction,
   RegisteredAction,
-} from "./action-types";
+} from "@checkstack/automation-backend-api";
 
 /**
  * Registry for automation actions. Plugins register actions through
@@ -11,10 +16,8 @@ import type {
  * by their fully qualified id when running provider-action steps.
  */
 export interface ActionRegistry {
-  register<TConfig, TArtifact = unknown>(
-    definition: ActionDefinition<TConfig, TArtifact>,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  /** Register an action built with `defineAction` (the erased, checked form). */
+  register(definition: DefinedAction, pluginMetadata: PluginMetadata): void;
 
   getActions(): RegisteredAction[];
   getAction(qualifiedId: string): RegisteredAction | undefined;
@@ -23,24 +26,34 @@ export interface ActionRegistry {
 }
 
 export function createActionRegistry(): ActionRegistry {
-  const actions = new Map<string, RegisteredAction>();
+  // Ids are `<pluginId>.<localId>` ("prefix"): the contributor passes its local
+  // id. A duplicate throws naming both plugins; uninstall removes the entries.
+  const actions = createOwnedRegistry<RegisteredAction>({
+    name: "automation.action",
+    idMode: "prefix",
+  });
 
   return {
-    register<TConfig, TArtifact = unknown>(
-      definition: ActionDefinition<TConfig, TArtifact>,
-      pluginMetadata: PluginMetadata,
-    ): void {
+    register(definition: DefinedAction, pluginMetadata: PluginMetadata): void {
       const qualifiedId = `${pluginMetadata.pluginId}.${definition.id}`;
-      if (actions.has(qualifiedId)) {
-        throw new Error(
-          `Action ${qualifiedId} already registered — likely a duplicate registration in ${pluginMetadata.pluginId}.`,
-        );
-      }
-
+      enforceConfigBounds({
+        label: `automation-action:${qualifiedId}`,
+        schema: definition.config.schema,
+      });
+      // Action-config secrets ride the extraction channel (see
+      // `action-config-secrets.ts`): every `secret()` leaf needs a stable,
+      // unique id, so a misplaced secret field fails boot, not a run.
+      validateSecretIds({
+        label: `automation-action:${qualifiedId}`,
+        schema: definition.config.schema,
+      });
       const configJsonSchema = toJsonSchema(definition.config.schema);
 
-      const registered: RegisteredAction<TConfig, TArtifact> = {
+      const registered: RegisteredAction = {
         ...definition,
+        requiredAccessRules: definition.requiredAccessRules?.map(
+          (rule) => rule.qualifiedId,
+        ),
         qualifiedId,
         ownerPluginId: pluginMetadata.pluginId,
         configJsonSchema,
@@ -50,15 +63,19 @@ export function createActionRegistry(): ActionRegistry {
         // local `consumes` ids stay as declared and are qualified against
         // this same plugin when resolved at run time.
         produces: definition.produces
-          ? `${pluginMetadata.pluginId}.${definition.produces}`
+          ? `${pluginMetadata.pluginId}.${definition.produces.id}`
           : undefined,
+        alsoProduces: definition.alsoProduces?.map(
+          (type) => `${pluginMetadata.pluginId}.${type.id}`,
+        ),
+        consumes: definition.consumes?.map((type) => type.id),
       };
 
-      actions.set(qualifiedId, registered as RegisteredAction);
+      actions.register({ owner: pluginMetadata, definition: registered });
     },
 
     getActions(): RegisteredAction[] {
-      return [...actions.values()];
+      return actions.list();
     },
 
     getAction(qualifiedId: string): RegisteredAction | undefined {
@@ -67,7 +84,7 @@ export function createActionRegistry(): ActionRegistry {
 
     getActionsByCategory(): Map<string, RegisteredAction[]> {
       const byCategory = new Map<string, RegisteredAction[]>();
-      for (const action of actions.values()) {
+      for (const action of actions.list()) {
         const category = action.category ?? "Uncategorized";
         const existing = byCategory.get(category) ?? [];
         existing.push(action);

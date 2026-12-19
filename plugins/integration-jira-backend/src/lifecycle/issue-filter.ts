@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { configString } from "@checkstack/backend-api";
+import { field } from "@checkstack/common";
 import { JIRA_RESOLVERS } from "../provider";
 import type { IssueSnapshot } from "./issue-snapshot";
 
@@ -16,6 +17,7 @@ export const issueFilterFields = {
   connectionId: configString({
     "x-options-resolver": JIRA_RESOLVERS.CONNECTION_OPTIONS,
   })
+    .max(200)
     .describe("The Jira connection to watch through")
     .meta({ title: "Jira connection" }),
   projectKey: configString({
@@ -23,6 +25,7 @@ export const issueFilterFields = {
     "x-depends-on": ["connectionId"],
     "x-searchable": true,
   })
+    .max(200)
     .describe("The project whose issues are watched")
     .meta({ title: "Project" }),
   components: z
@@ -33,10 +36,12 @@ export const issueFilterFields = {
           "x-depends-on": ["connectionId", "projectKey"],
           "x-searchable": true,
         })
+          .max(200)
           .describe("A component of the project")
           .meta({ title: "Component" }),
       }),
     )
+    .max(100)
     .optional()
     .describe(
       "Only issues with at least one of these components. Leave empty to match any component.",
@@ -48,17 +53,24 @@ export const issueFilterFields = {
         label: z
           .string()
           .min(1)
+          .max(255)
           .describe("A Jira label, e.g. checkstack")
           .meta({ title: "Label" }),
       }),
     )
+    .max(100)
     .optional()
     .describe(
       "Only issues carrying these labels (German Jira UI: Stichwörter). Leave empty to match any labels.",
     )
     .meta({ title: "Labels" }),
-  labelMatch: z
-    .enum(["any", "all"])
+  labelMatch: field
+    .enum(["any", "all"], {
+      labels: {
+        any: { label: "Any label", description: "The issue carries at least one of the labels." },
+        all: { label: "All labels", description: "The issue carries every label." },
+      },
+    })
     .default("any")
     .describe("With several labels: match issues carrying ANY of them, or ALL of them")
     .meta({ title: "Label match" }),
@@ -71,15 +83,13 @@ const excludeDoneField = z
   .describe(
     "Treat issues in a Done status as NOT matching. Closing an issue then counts as it stopping to match.",
   )
-  .meta({ title: "Exclude Done issues" });
+  .meta({ title: "Exclude done issues" });
 
 /** Filter config of the created / updated / matched / unmatched triggers. */
 export const issueFilterConfigSchema = z.object({
   ...issueFilterFields,
   excludeDone: excludeDoneField,
 });
-
-export type IssueFilterConfig = z.infer<typeof issueFilterConfigSchema>;
 
 /**
  * The subset of a filter `matchesIssueFilter` needs. Every trigger config

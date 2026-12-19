@@ -1,11 +1,13 @@
+import { registerSandboxPolicyProvider } from "@checkstack/backend-api/sandbox";
 import type { SatelliteAssignment } from "@checkstack/satellite-common";
-import { registerSandboxPolicyProvider } from "@checkstack/backend-api";
+
 import { resolveScriptPackagesDir } from "@checkstack/script-packages-backend";
 import { SatelliteClient } from "./satellite-client";
 import { SatelliteSandboxPolicyCache } from "./sandbox-policy-cache";
 import { Scheduler } from "./scheduler";
 import { loadStrategies } from "./strategy-loader";
 import { executeAssignment } from "./execute-assignment";
+import { handleTestRun } from "./test-run";
 import { SatelliteScriptPackages } from "./satellite-script-packages";
 import { TelemetryClient } from "./telemetry-client";
 import { AgentCapabilityRegistry } from "./capability-config-registry";
@@ -149,6 +151,13 @@ const client = new SatelliteClient({
   },
   onCapabilityConfig: (input) => {
     capabilityRegistry?.handleCapabilityConfig(input);
+  },
+  onTestRun: (message) => {
+    // "Test now": run once, answer, persist nothing.
+    void handleTestRun({
+      message,
+      runtime: { healthCheckRegistry, collectorRegistry, logger },
+    }).then((answer) => client.sendTestResult(answer));
   },
   onDisconnect: () => {
     scheduler.stop();

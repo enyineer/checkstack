@@ -6,15 +6,41 @@ import {
 import type { Logger } from "@checkstack/backend-api";
 import type { InferClient } from "@checkstack/common";
 import { resolveRoute } from "@checkstack/common";
-import type { NotificationApi } from "@checkstack/notification-common";
+import type {
+  FollowSubject,
+  NotificationApi,
+} from "@checkstack/notification-common";
 import { buildUpdateMessageSuffix } from "@checkstack/notification-common";
 import {
   maintenanceRoutes,
   maintenanceCollapseKey,
-  maintenanceSystemSubscription,
+  maintenanceAlertType,
+  maintenanceFollowSubject,
+  maintenanceTarget,
 } from "@checkstack/maintenance-common";
 import { buildMaintenanceNotificationBody } from "./notification-body";
 
+/**
+ * The `about` subjects of a maintenance notification: the maintenance itself,
+ * with its affected systems as inline parents. The parents make followers of
+ * those systems (and, via stored edges, of their groups) receive it, and drive
+ * the read-access check (a maintenance is readable when one of its systems is).
+ */
+export function buildMaintenanceAbout({
+  maintenanceId,
+  systemIds,
+}: {
+  maintenanceId: string;
+  systemIds: readonly string[];
+}): FollowSubject[] {
+  return [maintenanceFollowSubject({ maintenanceId, systemIds })];
+}
+
+/**
+ * Send a single notification to everyone who follows the maintenance, one of
+ * its affected systems, one of their groups, or everything. Coverage, mutes
+ * and dedup are handled inside notification-backend.
+ */
 export async function notifyAffectedSystems(props: {
   catalogClient: InferClient<typeof CatalogApi>;
   notificationClient: InferClient<typeof NotificationApi>;
@@ -26,7 +52,7 @@ export async function notifyAffectedSystems(props: {
   action: "created" | "updated" | "started" | "completed";
   /**
    * The maintenance's own description - what is planned. Included so a
-   * subscriber learns the substance from the notification instead of having to
+   * follower learns the substance from the notification instead of having to
    * open the app. User-supplied markdown, sanitized before it reaches the body.
    */
   description?: string | null;
@@ -37,7 +63,7 @@ export async function notifyAffectedSystems(props: {
   /**
    * The latest maintenance update's free-text message. When present it is
    * escaped, single-lined, truncated, and appended to the notification body as
-   * a blockquote so subscribers see WHAT changed, not just that something did.
+   * a blockquote so followers see WHAT changed, not just that something did.
    * User-supplied, so it is always sanitized before it reaches a markdown body.
    */
   updateMessage?: string;
@@ -81,9 +107,12 @@ export async function notifyAffectedSystems(props: {
   const messageSuffix = buildUpdateMessageSuffix({ message: updateMessage });
 
   try {
-    await notificationClient.notifyForSubscription({
-      specId: maintenanceSystemSubscription.specId,
-      resourceKeys: uniqueSystemIds,
+    await notificationClient.notifyFollowers({
+      alertTypeId: maintenanceAlertType.alertTypeId,
+      about: buildMaintenanceAbout({
+        maintenanceId,
+        systemIds: uniqueSystemIds,
+      }),
       title: `Maintenance ${actionText}: ${maintenanceTitle}`,
       body: buildMaintenanceNotificationBody({
         maintenanceTitle,
@@ -94,13 +123,83 @@ export async function notifyAffectedSystems(props: {
         updateMessageSuffix: messageSuffix,
       }),
       importance: "info",
-      action: { label: "View Maintenance", url: maintenanceDetailPath },
+      action: { label: "View maintenance", url: maintenanceDetailPath },
       collapseKey: maintenanceCollapseKey(maintenanceId),
+      // Chat channels keep one thread per maintenance: scheduling starts it,
+      // updates reply in it, and completion closes it.
+      thread: { event: maintenanceThreadEvent(action) },
       subjects,
     });
   } catch (error) {
     logger.warn(
-      `Failed to notify subscribers for maintenance ${maintenanceId}:`,
+      `Failed to notify followers for maintenance ${maintenanceId}:`,
+      error,
+    );
+  }
+}
+
+/** Where a maintenance notification sits in its external-channel thread. */
+export function maintenanceThreadEvent(
+  action: "created" | "updated" | "started" | "completed",
+): "start" | "update" | "resolve" {
+  if (action === "created") return "start";
+  if (action === "completed") return "resolve";
+  return "update";
+}
+
+/**
+ * Remove the follow resource of a deleted maintenance, so everyone's follows
+ * and mutes of it go away. Best effort: the maintenance is already deleted, so
+ * a failure is logged and never surfaces to the caller.
+ */
+export async function removeMaintenanceFollowResource({
+  notificationClient,
+  logger,
+  maintenanceId,
+}: {
+  notificationClient: InferClient<typeof NotificationApi>;
+  logger: Logger;
+  maintenanceId: string;
+}): Promise<void> {
+  try {
+    await notificationClient.removeNotificationResource({
+      targetTypeId: maintenanceTarget.targetTypeId,
+      resourceKey: maintenanceId,
+    });
+  } catch (error) {
+    logger.warn(
+      `Failed to remove follows of deleted maintenance ${maintenanceId}:`,
+      error,
+    );
+  }
+}
+
+/**
+ * Register or refresh the follow resource of a maintenance, so follow lists
+ * show its current title. Best effort, like removal.
+ */
+export async function upsertMaintenanceFollowResource({
+  notificationClient,
+  logger,
+  maintenanceId,
+  title,
+}: {
+  notificationClient: InferClient<typeof NotificationApi>;
+  logger: Logger;
+  maintenanceId: string;
+  title: string;
+}): Promise<void> {
+  try {
+    await notificationClient.upsertNotificationResource({
+      targetTypeId: maintenanceTarget.targetTypeId,
+      resource: {
+        resourceKey: maintenanceTarget.keyOf({ maintenanceId, title }),
+        displayLabel: maintenanceTarget.labelOf({ maintenanceId, title }),
+      },
+    });
+  } catch (error) {
+    logger.warn(
+      `Failed to register follow resource for maintenance ${maintenanceId}:`,
       error,
     );
   }

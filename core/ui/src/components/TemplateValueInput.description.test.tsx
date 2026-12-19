@@ -1,4 +1,4 @@
-import "@checkstack/test-utils-frontend/setup";
+import "@checkstack/test-dom-setup";
 import { describe, expect, it } from "bun:test";
 import { fireEvent, render, within } from "@testing-library/react";
 import { TemplateValueInput, type TemplateCompletionProvider } from "./TemplateValueInput";
@@ -17,7 +17,7 @@ describe("TemplateValueInput completion description", () => {
       {
         label: "artifacts.open_incident.incident.incidentId",
         detail: "string",
-        description: 'From step "Create Incident" (earlier run for the same issue).',
+        description: 'From step "Create incident" (earlier run for the same issue).',
         insertText: "artifacts.open_incident.incident.incidentId",
       },
       { label: "trigger.payload.issueKey", detail: "string", insertText: "trigger.payload.issueKey" },
@@ -43,7 +43,7 @@ describe("TemplateValueInput completion description", () => {
     const { container } = setup();
     expect(
       within(container).getByTestId("template-completion-description").textContent,
-    ).toBe('From step "Create Incident" (earlier run for the same issue).');
+    ).toBe('From step "Create incident" (earlier run for the same issue).');
   });
 
   it("hides the footer for an item without a description", () => {

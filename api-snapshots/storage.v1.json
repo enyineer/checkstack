@@ -1,0 +1,1009 @@
+{
+  "pluginId": "storage",
+  "procedures": {
+    "getOverview": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "adapters": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "capabilities": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "defaultFor": {
+                      "items": {
+                        "enum": [
+                          "small",
+                          "large"
+                        ],
+                        "type": "string"
+                      },
+                      "maxItems": 2,
+                      "type": "array"
+                    },
+                    "maxObjectBytes": {
+                      "anyOf": [
+                        {
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sharedAcrossPods": {
+                      "enum": [
+                        "yes",
+                        "verify",
+                        "no"
+                      ],
+                      "type": "string"
+                    },
+                    "supportsMultipart": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "maxObjectBytes",
+                    "supportsMultipart",
+                    "sharedAcrossPods",
+                    "defaultFor"
+                  ],
+                  "type": "object"
+                },
+                "config": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "configSchema": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "configured": {
+                  "type": "boolean"
+                },
+                "cons": {
+                  "items": {
+                    "maxLength": 300,
+                    "type": "string"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                },
+                "displayName": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "id": {
+                  "maxLength": 200,
+                  "minLength": 3,
+                  "pattern": "^[^.\\s]+\\.\\S+$",
+                  "type": "string"
+                },
+                "pros": {
+                  "items": {
+                    "maxLength": 300,
+                    "type": "string"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                },
+                "requirements": {
+                  "items": {
+                    "maxLength": 300,
+                    "type": "string"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                },
+                "sizeClasses": {
+                  "items": {
+                    "enum": [
+                      "small",
+                      "large"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 2,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "displayName",
+                "description",
+                "sizeClasses",
+                "capabilities",
+                "requirements",
+                "pros",
+                "cons",
+                "configSchema",
+                "configured"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "classes": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "adapterId": {
+                  "anyOf": [
+                    {
+                      "maxLength": 200,
+                      "minLength": 3,
+                      "pattern": "^[^.\\s]+\\.\\S+$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "isDefault": {
+                  "type": "boolean"
+                },
+                "message": {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "sizeClass": {
+                  "enum": [
+                    "small",
+                    "large"
+                  ],
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "ready",
+                    "unconfigured",
+                    "missing-adapter"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sizeClass",
+                "adapterId",
+                "isDefault",
+                "state"
+              ],
+              "type": "object"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "moves": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "bytesMoved": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "error": {
+                  "anyOf": [
+                    {
+                      "maxLength": 2000,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "finishedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "moved": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "sizeClass": {
+                  "enum": [
+                    "small",
+                    "large"
+                  ],
+                  "type": "string"
+                },
+                "startedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "idle",
+                    "running",
+                    "completed",
+                    "error"
+                  ],
+                  "type": "string"
+                },
+                "target": {
+                  "anyOf": [
+                    {
+                      "maxLength": 200,
+                      "minLength": 3,
+                      "pattern": "^[^.\\s]+\\.\\S+$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "total": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "sizeClass",
+                "status",
+                "target",
+                "total",
+                "moved",
+                "bytesMoved",
+                "error",
+                "startedAt",
+                "finishedAt"
+              ],
+              "type": "object"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "namespaces": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "activeAdapterId": {
+                  "anyOf": [
+                    {
+                      "maxLength": 200,
+                      "minLength": 3,
+                      "pattern": "^[^.\\s]+\\.\\S+$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "byAdapter": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "adapterId": {
+                        "maxLength": 200,
+                        "minLength": 3,
+                        "pattern": "^[^.\\s]+\\.\\S+$",
+                        "type": "string"
+                      },
+                      "bytes": {
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      "objects": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "adapterId",
+                      "objects",
+                      "bytes"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                "bytes": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "gc": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "lastBytesReclaimed": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "lastDeleted": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "lastRunAt": {
+                      "anyOf": [
+                        {},
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "totalBytesReclaimed": {
+                      "minimum": 0,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "lastRunAt",
+                    "lastDeleted",
+                    "lastBytesReclaimed",
+                    "totalBytesReclaimed"
+                  ],
+                  "type": "object"
+                },
+                "gcAvailable": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "maxLength": 63,
+                  "pattern": "^[a-z][a-z0-9-]{0,62}$",
+                  "type": "string"
+                },
+                "objects": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "sizeClass": {
+                  "enum": [
+                    "small",
+                    "large"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "sizeClass",
+                "description",
+                "activeAdapterId",
+                "objects",
+                "bytes",
+                "byAdapter",
+                "gc",
+                "gcAvailable"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "visibility": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "adapterId": {
+                  "maxLength": 200,
+                  "minLength": 3,
+                  "pattern": "^[^.\\s]+\\.\\S+$",
+                  "type": "string"
+                },
+                "allVisible": {
+                  "type": "boolean"
+                },
+                "pods": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "lastSeenAt": {},
+                      "missingPodIds": {
+                        "items": {
+                          "maxLength": 200,
+                          "type": "string"
+                        },
+                        "maxItems": 500,
+                        "type": "array"
+                      },
+                      "podId": {
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "seesPodIds": {
+                        "items": {
+                          "maxLength": 200,
+                          "type": "string"
+                        },
+                        "maxItems": 500,
+                        "type": "array"
+                      },
+                      "thisPod": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "podId",
+                      "thisPod",
+                      "lastSeenAt",
+                      "seesPodIds",
+                      "missingPodIds"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 500,
+                  "type": "array"
+                },
+                "sizeClasses": {
+                  "items": {
+                    "enum": [
+                      "small",
+                      "large"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 2,
+                  "type": "array"
+                },
+                "warning": {
+                  "maxLength": 1000,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "adapterId",
+                "sizeClasses",
+                "pods",
+                "allVisible"
+              ],
+              "type": "object"
+            },
+            "maxItems": 10,
+            "type": "array"
+          }
+        },
+        "required": [
+          "classes",
+          "adapters",
+          "namespaces",
+          "moves",
+          "visibility"
+        ],
+        "type": "object"
+      }
+    },
+    "runGc": {
+      "input": {
+        "properties": {
+          "namespace": {
+            "maxLength": 63,
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "bytesReclaimed": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "candidates": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "deleted": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "keptWithinGrace": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "namespace": {
+                  "maxLength": 63,
+                  "pattern": "^[a-z][a-z0-9-]{0,62}$",
+                  "type": "string"
+                },
+                "ran": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "maxLength": 1000,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ran",
+                "candidates",
+                "deleted",
+                "keptWithinGrace",
+                "bytesReclaimed"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      }
+    },
+    "saveAdapterConfig": {
+      "input": {
+        "properties": {
+          "adapterId": {
+            "maxLength": 200,
+            "minLength": 3,
+            "pattern": "^[^.\\s]+\\.\\S+$",
+            "type": "string"
+          },
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "adapterId",
+          "config"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "additionalProperties": false,
+            "properties": {
+              "defaultFor": {
+                "items": {
+                  "enum": [
+                    "small",
+                    "large"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 2,
+                "type": "array"
+              },
+              "maxObjectBytes": {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sharedAcrossPods": {
+                "enum": [
+                  "yes",
+                  "verify",
+                  "no"
+                ],
+                "type": "string"
+              },
+              "supportsMultipart": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "maxObjectBytes",
+              "supportsMultipart",
+              "sharedAcrossPods",
+              "defaultFor"
+            ],
+            "type": "object"
+          },
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "configSchema": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "cons": {
+            "items": {
+              "maxLength": 300,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "displayName": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 200,
+            "minLength": 3,
+            "pattern": "^[^.\\s]+\\.\\S+$",
+            "type": "string"
+          },
+          "pros": {
+            "items": {
+              "maxLength": 300,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "requirements": {
+            "items": {
+              "maxLength": 300,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "sizeClasses": {
+            "items": {
+              "enum": [
+                "small",
+                "large"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "description",
+          "sizeClasses",
+          "capabilities",
+          "requirements",
+          "pros",
+          "cons",
+          "configSchema",
+          "configured"
+        ],
+        "type": "object"
+      }
+    },
+    "selectAdapter": {
+      "input": {
+        "properties": {
+          "adapterId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 3,
+                "pattern": "^[^.\\s]+\\.\\S+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sizeClass": {
+            "enum": [
+              "small",
+              "large"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "sizeClass",
+          "adapterId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "adapterId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 3,
+                "pattern": "^[^.\\s]+\\.\\S+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "message": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "sizeClass": {
+            "enum": [
+              "small",
+              "large"
+            ],
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "unconfigured",
+              "missing-adapter"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "sizeClass",
+          "adapterId",
+          "isDefault",
+          "state"
+        ],
+        "type": "object"
+      }
+    },
+    "startMove": {
+      "input": {
+        "properties": {
+          "sizeClass": {
+            "enum": [
+              "small",
+              "large"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "sizeClass"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "started": {
+            "type": "boolean"
+          },
+          "state": {
+            "additionalProperties": false,
+            "properties": {
+              "bytesMoved": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "maxLength": 2000,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "finishedAt": {
+                "anyOf": [
+                  {},
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "moved": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "sizeClass": {
+                "enum": [
+                  "small",
+                  "large"
+                ],
+                "type": "string"
+              },
+              "startedAt": {
+                "anyOf": [
+                  {},
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "enum": [
+                  "idle",
+                  "running",
+                  "completed",
+                  "error"
+                ],
+                "type": "string"
+              },
+              "target": {
+                "anyOf": [
+                  {
+                    "maxLength": 200,
+                    "minLength": 3,
+                    "pattern": "^[^.\\s]+\\.\\S+$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "total": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "sizeClass",
+              "status",
+              "target",
+              "total",
+              "moved",
+              "bytesMoved",
+              "error",
+              "startedAt",
+              "finishedAt"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "started",
+          "state"
+        ],
+        "type": "object"
+      }
+    },
+    "testAdapter": {
+      "input": {
+        "properties": {
+          "adapterId": {
+            "maxLength": 200,
+            "minLength": 3,
+            "pattern": "^[^.\\s]+\\.\\S+$",
+            "type": "string"
+          },
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "adapterId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "details": {
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "durationMs": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "message": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "steps": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "durationMs": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "message": {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "name": {
+                  "enum": [
+                    "connect",
+                    "write",
+                    "read",
+                    "verify",
+                    "delete",
+                    "visibility"
+                  ],
+                  "type": "string"
+                },
+                "ok": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "ok",
+                "durationMs"
+              ],
+              "type": "object"
+            },
+            "maxItems": 10,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "message",
+          "steps"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

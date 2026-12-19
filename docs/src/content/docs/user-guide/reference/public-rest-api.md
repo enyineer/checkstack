@@ -13,10 +13,12 @@ The same contracts are exposed through two HTTP shapes:
 
 | Mount | Shape | Body / params |
 |-------|-------|----------------|
-| `/api/{pluginId}/` | oRPC native wire protocol - POST a `{procedure: input}` envelope. Supports batching multiple procedures per request. | `{"getSystems": {}}` |
-| `/rest/{pluginId}/{procedure}` | REST / OpenAPI - one procedure per request. Method depends on the procedure (see table below). | varies |
+| `/api/{pluginId}/v{N}/` | oRPC native wire protocol - POST a `{procedure: input}` envelope. Supports batching multiple procedures per request. | `{"listSystems": {}}` |
+| `/rest/{pluginId}/v{N}/{procedure}` | REST / OpenAPI - one procedure per request. Method depends on the procedure (see table below). | varies |
 
-The machine-readable schema for the REST surface is published at `/api/openapi.json` (paths listed there are under `/rest/...`). The method for each endpoint comes directly from the contract definition - always trust the spec over this page.
+Every plugin's API carries its own version, `v1` today. The unversioned paths `/api/{pluginId}/...` and `/rest/{pluginId}/...` are a permanent alias of `v1`, so existing integrations keep working unchanged. Prefer the versioned path in new code: when a plugin ships `v2`, `v1` stays available through a deprecation window. See [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/) for the policy.
+
+The machine-readable schema for the REST surface is published at `/api/openapi.json` (paths listed there are under `/rest/{pluginId}/v{N}/...`, and deprecated procedures carry `deprecated: true`). The method for each endpoint comes directly from the contract definition - always trust the spec over this page. The same information, with a schema viewer, copyable curl, fetch and SDK examples, and a safe "Try it" panel, is in Settings, Personal, Developer tools (see [API reference](/checkstack/developer-guide/tooling/api-reference/)).
 
 ## Authentication
 
@@ -28,7 +30,7 @@ Authorization: Bearer ck_{applicationId}_{secret}
 
 ## Calling REST endpoints (recommended for ad-hoc clients)
 
-The HTTP method follows REST conventions, derived from the procedure name and `operationType` in the contract:
+The HTTP method follows REST conventions, derived from the procedure name and its kind (a read is a query, a mutate or destructive call is a mutation):
 
 | Procedure shape | HTTP method | Input goes to |
 |-----------------|-------------|---------------|
@@ -68,9 +70,12 @@ Query-string values are always strings on the wire, but the REST surface coerces
 curl "https://your-checkstack-instance.com/rest/incident/listIncidents?includeResolved=true" \
   -H "Authorization: Bearer ck_YOUR_APP_ID_YOUR_SECRET"
 
-# query matches the title (case-insensitive substring) and limit caps the
-# result, newest first. `maintenance/listMaintenances` accepts the same two.
-curl "https://your-checkstack-instance.com/rest/incident/listIncidents?query=database&limit=10" \
+# query matches the title (case-insensitive substring). The list is paginated
+# newest first: limit is 1-100 (default 20), offset skips rows, and the
+# response is { items, total, limit, offset } where total counts every
+# incident you may read that matches. `maintenance/listMaintenances` takes the
+# same limit / offset / query and returns the same envelope.
+curl "https://your-checkstack-instance.com/rest/incident/listIncidents?query=database&limit=10&offset=10" \
   -H "Authorization: Bearer ck_YOUR_APP_ID_YOUR_SECRET"
 ```
 
@@ -126,11 +131,11 @@ All oRPC endpoints are available at `/api/{pluginId}/` and accept JSON POST requ
 curl -X POST https://your-checkstack-instance.com/api/catalog/ \
   -H "Authorization: Bearer ck_YOUR_APP_ID_YOUR_SECRET" \
   -H "Content-Type: application/json" \
-  -d '{"getSystems": {}}'
+  -d '{"listSystems": {}}'
 ```
 
 > [!TIP]
-> `catalog` list reads `getSystems`, `getGroups` and `listEnvironments` accept optional `query` (case-insensitive name substring) and `limit` (1-500) inputs, for example `{"getSystems": {"query": "payments", "limit": 5}}`. Omit both to list everything.
+> `catalog` list reads `listSystems`, `listGroups` and `listEnvironments` accept optional `query` (case-insensitive name substring) and `limit` (1-500) inputs, for example `{"listSystems": {"query": "payments", "limit": 5}}`. Omit both to list everything.
 
 ### JavaScript/TypeScript (fetch)
 
@@ -163,8 +168,8 @@ async function callRpc<T>(
 }
 
 // Usage examples
-const systems = await callRpc("catalog", "getSystems");
-const health = await callRpc("healthcheck", "getHealthChecks");
+const systems = await callRpc("catalog", "listSystems");
+const health = await callRpc("healthcheck", "getConfigurations");
 ```
 
 ### Batching multiple calls
@@ -179,12 +184,12 @@ const response = await fetch(`${API_BASE}/api/catalog/`, {
     "Content-Type": "application/json",
   },
   body: JSON.stringify({
-    getSystems: {},
-    getGroups: {},
+    listSystems: {},
+    listGroups: {},
   }),
 });
 
-const { getSystems, getGroups } = await response.json();
+const { listSystems, listGroups } = await response.json();
 ```
 
 ### Python example
@@ -208,7 +213,7 @@ def call_rpc(plugin_id: str, procedure: str, input_data=None):
     return response.json()[procedure]
 
 # Usage
-systems = call_rpc("catalog", "getSystems")
+systems = call_rpc("catalog", "listSystems")
 ```
 
 ## Available endpoints
@@ -217,10 +222,10 @@ Each plugin exposes its procedures at both `/api/{pluginId}/` (oRPC wire format)
 
 | Plugin | oRPC mount | REST mount | Example procedures |
 |--------|------------|------------|-------------------|
-| `catalog` | `/api/catalog/` | `/rest/catalog/...` | `getSystems`, `getGroups` |
-| `healthcheck` | `/api/healthcheck/` | `/rest/healthcheck/...` | `getHealthChecks`, `getHistory` |
-| `maintenance` | `/api/maintenance/` | `/rest/maintenance/...` | `getWindows`, `scheduleWindow` |
-| `incident` | `/api/incident/` | `/rest/incident/...` | `getIncidents`, `createIncident` |
+| `catalog` | `/api/catalog/` | `/rest/catalog/...` | `listSystems`, `listGroups` |
+| `healthcheck` | `/api/healthcheck/` | `/rest/healthcheck/...` | `getConfigurations`, `getHistory` |
+| `maintenance` | `/api/maintenance/` | `/rest/maintenance/...` | `listMaintenances`, `createMaintenance` |
+| `incident` | `/api/incident/` | `/rest/incident/...` | `listIncidents`, `createIncident` |
 
 > [!NOTE]
 > Available procedures depend on your application's assigned access. Check each plugin's contract definition for the full procedure list and required access.
@@ -251,7 +256,7 @@ Applications use the same RBAC system as users. To call an endpoint, the applica
 {pluginId}.{accessRuleId}
 ```
 
-Example: To call `catalog.getSystems`, the application needs a role with `catalog.catalog.read` access rule.
+Example: To call `catalog.listSystems`, the application needs a role with `catalog.catalog.read` access rule.
 
 ## See also
 

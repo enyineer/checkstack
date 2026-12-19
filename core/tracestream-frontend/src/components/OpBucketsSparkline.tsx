@@ -29,13 +29,14 @@ export function OpBucketsSparkline({
   to,
 }: OpBucketsSparklineProps) {
   const client = usePluginClient(TracestreamApi);
-  const { data, isLoading } = client.getOpBuckets.useQuery({
+  const read = client.getOpBuckets.useGatedQuery({
     streamId,
     serviceName,
     spanName,
     from,
     to,
   });
+  const data = read.state === "ready" ? read.data : undefined;
 
   const stats = useMemo(() => {
     const buckets = data?.buckets ?? [];
@@ -55,7 +56,18 @@ export function OpBucketsSparkline({
     };
   }, [data]);
 
-  if (isLoading) return <Skeleton variant="text" className="h-8 w-full" />;
+  if (read.state === "loading") {
+    return <Skeleton variant="text" className="h-8 w-full" />;
+  }
+  // Never show zero calls / 0% errors for a read that failed or was denied.
+  if (read.state === "error") {
+    return (
+      <p className="text-xs text-destructive">
+        Activity could not be loaded.
+      </p>
+    );
+  }
+  if (read.state !== "ready") return null;
 
   const hasError = stats.errorRate > 0;
 

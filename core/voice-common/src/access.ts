@@ -1,0 +1,43 @@
+import { defineAccessRule, defineResource } from "@checkstack/common";
+
+import { pluginMetadata } from "./plugin-metadata";
+
+/**
+ * Call flows: a team-scopable resource. Read shows flows and previews; operate
+ * places a test call to your own number; manage creates, edits and deletes
+ * flows (global flows, or the flows of a team you may create for).
+ */
+export const voiceCallFlowResource = defineResource(
+  pluginMetadata,
+  "call-flow",
+  {
+    label: "Call flow",
+    levels: {
+      read: { description: "View call flows" },
+      operate: { description: "Place a test call to your own number" },
+      manage: { description: "Create, edit and delete call flows" },
+    },
+  },
+);
+
+/**
+ * Voice providers and the platform voice settings (which provider places
+ * calls, its credentials). Global-only: provider credentials are an
+ * instance-wide decision, not a team's.
+ */
+export const voiceProviderManageRule = defineAccessRule(pluginMetadata, {
+  resource: "provider",
+  level: "manage",
+  description: "Choose the voice provider and manage its credentials",
+});
+
+/** Rules by name, for `proc({ access: [...] })`. */
+export const voiceAccess = {
+  callFlow: voiceCallFlowResource.rules,
+  provider: voiceProviderManageRule,
+};
+
+/** Resource types by name, for capability call sites. */
+export const voiceResourceTypes = {
+  callFlow: voiceCallFlowResource.type,
+};

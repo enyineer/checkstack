@@ -8,13 +8,12 @@ import type {
 import type { CacheManager } from "@checkstack/cache-api";
 import type { CachedScope } from "@checkstack/cache-utils";
 import type { SignalService } from "@checkstack/signal-common";
-import { pluginMetadata } from "@checkstack/logstream-common";
 import {
   createPushTokenLookup,
   telemetryPushTokenInvalidatedHook,
   type PushTokenVerifier,
   type TelemetryPushTokenInvalidatedPayload,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import { createIngestTokenCache, ingestTokenCacheKey } from "../api/token-cache";
 import type * as schema from "../schema";
 import type { Storage } from "../storage";
@@ -46,7 +45,7 @@ import { createOtlpLogsHandler } from "./endpoints/otlp";
 import { createNativeIngestHandler } from "./endpoints/native";
 import { createLogstreamSatelliteCapabilityHandler } from "./satellite-handler";
 import type { LogDeriveTap } from "./derive-tap";
-import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend";
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 
 /**
  * Converge this pod's ingest-auth caches to a platform push-token lifecycle
@@ -76,13 +75,13 @@ export async function applyPushTokenInvalidation({
   cache: CachedScope;
 }): Promise<void> {
   if (payload.reason === "revoked") {
-    await cache.invalidate(ingestTokenCacheKey(payload.tokenHash));
-    await cache.invalidate(ingestTokenMissKey(payload.tokenHash));
+    await cache.invalidate({ key: ingestTokenCacheKey(payload.tokenHash) });
+    await cache.invalidate({ key: ingestTokenMissKey(payload.tokenHash) });
     return;
   }
   // minted
   await auth.clearNegative?.(payload.tokenHash);
-  await cache.invalidate(ingestTokenMissKey(payload.tokenHash));
+  await cache.invalidate({ key: ingestTokenMissKey(payload.tokenHash) });
 }
 
 /**
@@ -319,13 +318,15 @@ export function registerIngestEndpoints({
   });
   pipeline.start();
 
-  rpc.registerHttpHandler(
-    createOtlpLogsHandler({ auth, configResolver, pipeline, logger }),
-    "/v1/logs",
+  rpc.registerHttpHandler({
+    handler: createOtlpLogsHandler({ auth, configResolver, pipeline, logger }),
+    path: "/v1/logs",
+  }
   );
-  rpc.registerHttpHandler(
-    createNativeIngestHandler({ auth, configResolver, pipeline, logger }),
-    "/ingest",
+  rpc.registerHttpHandler({
+    handler: createNativeIngestHandler({ auth, configResolver, pipeline, logger }),
+    path: "/ingest",
+  }
   );
 
   // Broadcast-mode subscriptions: EVERY pod converges its push-token caches and
@@ -336,17 +337,16 @@ export function registerIngestEndpoints({
   let unsubscribePatternsChanged: HookUnsubscribe | null = null;
   if (eventBus) {
     void eventBus
-      .subscribe(
-        pluginMetadata.pluginId,
-        telemetryPushTokenInvalidatedHook,
-        async (payload: TelemetryPushTokenInvalidatedPayload) => {
+      .subscribe({
+        hook: telemetryPushTokenInvalidatedHook,
+        listener: async (payload: TelemetryPushTokenInvalidatedPayload) => {
           // Filter to OUR push source type: a foreign push type's token event
           // never touches this plugin's ingest caches.
           if (payload.sourceTypeId !== LOGSTREAM_PUSH_SOURCE_TYPE_ID) return;
           await applyPushTokenInvalidation({ payload, auth, cache });
         },
-        { mode: "broadcast" },
-      )
+        options: { mode: "broadcast" },
+      })
       .then((unsubscribe: HookUnsubscribe) => {
         unsubscribeTokenInvalidation = unsubscribe;
       })
@@ -357,14 +357,13 @@ export function registerIngestEndpoints({
       });
 
     void eventBus
-      .subscribe(
-        pluginMetadata.pluginId,
-        logstreamPatternsChangedHook,
-        async (payload: LogstreamPatternsChangedPayload) => {
+      .subscribe({
+        hook: logstreamPatternsChangedHook,
+        listener: async (payload: LogstreamPatternsChangedPayload) => {
           applyPatternsChanged({ payload, executor });
         },
-        { mode: "broadcast" },
-      )
+        options: { mode: "broadcast" },
+      })
       .then((unsubscribe: HookUnsubscribe) => {
         unsubscribePatternsChanged = unsubscribe;
       })

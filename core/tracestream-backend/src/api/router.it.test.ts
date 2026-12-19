@@ -1,14 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import path from "node:path";
 import { call } from "@orpc/server";
-import { createMockRpcContext } from "@checkstack/backend-api";
-import {
-  withTestDb,
-  isIntegrationEnabled,
-  createMockLogger,
-  createMockSignalService,
-  type TestDb,
-} from "@checkstack/test-utils-backend";
+import { createMockRpcContext, withTestDb, isIntegrationEnabled, createMockLogger, createMockSignalService, type TestDb } from "@checkstack/test-utils-backend";
 import { DEFAULT_TRACE_STREAM_CONFIG } from "@checkstack/tracestream-common";
 import type { NormalizedSpan } from "@checkstack/telemetry-common";
 import * as schema from "../schema";
@@ -102,7 +95,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream router reads (integration)
       storage,
       logger: createMockLogger(),
     });
-    const stream = await service.createStream({ name: "Router IT" });
+    const stream = await service.createStream({ name: "Router IT" }, { emitHook: async () => {} });
     const now = new Date();
     await ingestOneSpan({ streamId: stream.id, now });
 
@@ -126,7 +119,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream router reads (integration)
       storage,
       logger: createMockLogger(),
     });
-    const stream = await service.createStream({ name: "Router IT ops" });
+    const stream = await service.createStream({ name: "Router IT ops" }, { emitHook: async () => {} });
     const now = new Date();
     await ingestOneSpan({ streamId: stream.id, now });
 

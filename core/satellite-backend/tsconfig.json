@@ -5,7 +5,10 @@
   ],
   "references": [
     {
-      "path": "../automation-backend"
+      "path": "../auth-common"
+    },
+    {
+      "path": "../automation-backend-api"
     },
     {
       "path": "../automation-common"
@@ -17,7 +20,7 @@
       "path": "../cache-api"
     },
     {
-      "path": "../command-backend"
+      "path": "../command-backend-api"
     },
     {
       "path": "../common"
@@ -26,28 +29,34 @@
       "path": "../drizzle-helper"
     },
     {
-      "path": "../gitops-backend"
+      "path": "../gitops-backend-api"
     },
     {
       "path": "../gitops-common"
     },
     {
-      "path": "../healthcheck-common"
+      "path": "../notification-backend-api"
     },
     {
       "path": "../notification-common"
     },
     {
-      "path": "../queue-api"
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-backend-api"
+    },
+    {
+      "path": "../problems-common"
     },
     {
       "path": "../satellite"
     },
     {
-      "path": "../satellite-common"
+      "path": "../satellite-backend-api"
     },
     {
-      "path": "../script-packages-backend"
+      "path": "../satellite-common"
     },
     {
       "path": "../script-packages-common"

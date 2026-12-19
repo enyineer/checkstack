@@ -44,7 +44,7 @@ describe("healthcheck-common AI exposure", () => {
 interface Exposure {
   effect?: string;
   description?: string;
-  coveredBy?: string;
+  handTool?: { name: string };
   exclude?: string;
   core?: boolean;
 }
@@ -60,7 +60,6 @@ const allExposure = (key: string) => allProcedures[key]["~orpc"].meta.ai;
 const HAND_AUTHORED_TOOLS = new Set([
   "healthcheck.propose",
   "healthcheck.update",
-  "healthcheck.delete",
   "healthcheck.testScript",
   "healthcheck.listCapabilities",
   "healthcheck.getCapabilitySchema",
@@ -96,9 +95,9 @@ describe("healthcheck-common AI exposure coverage", () => {
     expect(allExposure("disassociateSystem")?.effect).toBe("destructive");
   });
 
-  it("every coveredBy target is a listed hand-authored tool", () => {
+  it("every handTool target is a listed hand-authored tool", () => {
     const covered = Object.keys(allProcedures).flatMap((key) => {
-      const target = allExposure(key)?.coveredBy;
+      const target = allExposure(key)?.handTool?.name;
       return target ? [{ key, target }] : [];
     });
     expect(covered.length).toBeGreaterThan(0);

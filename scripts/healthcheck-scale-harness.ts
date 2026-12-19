@@ -47,7 +47,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Logger } from "../core/common/src/logger.ts";
 import { createAdvisoryLockService } from "../core/backend-api/src/advisory-lock.ts";
-import { healthcheckExecutionHistogram } from "../core/backend-api/src/instrumentation.ts";
+import { healthcheckExecutionHistogram } from "../core/healthcheck-backend/src/metrics.ts";
 import { InMemoryQueue } from "../plugins/queue-memory-backend/src/memory-queue.ts";
 import { HttpHealthCheckStrategy } from "../plugins/healthcheck-http-backend/src/strategy.ts";
 import { adminPool, lockPool } from "../core/backend/src/db.ts";
@@ -273,7 +273,7 @@ async function runLoad(): Promise<void> {
   let timeouts = 0;
 
   await queue.consume(
-    async (job) => {
+    { consumer: async (job) => {
       const sys = job.data.systemId;
       let effectiveTimeout = TIMEOUT;
       let laneKey: string | undefined;
@@ -305,7 +305,7 @@ async function runLoad(): Promise<void> {
       }
       const t0 = performance.now();
       let status: "healthy" | "unhealthy" = "healthy";
-      const client = await strategy.createClient({ timeout: effectiveTimeout });
+      const client = await strategy.createClient({ config: { timeout: effectiveTimeout } });
       try {
         await client.client.exec({
           url: job.data.slow ? slowUrl : fastUrl,
@@ -330,8 +330,7 @@ async function runLoad(): Promise<void> {
         if (laneKey) lane.release(laneKey);
       }
       healthcheckExecutionHistogram().record(dt, { status });
-    },
-    { consumerGroup: "harness", maxRetries: 0 },
+    }, options: { consumerGroup: "harness", maxRetries: 0 } },
   );
 
   // Schedule N recurring checks with the real jitter.
@@ -360,8 +359,7 @@ async function runLoad(): Promise<void> {
       intervalSeconds: INTERVAL,
     });
     await queue.scheduleRecurring(
-      { systemId, slow },
-      { jobId: `hc:${systemId}`, intervalSeconds: INTERVAL, startDelay },
+      { data: { systemId, slow }, options: { jobId: `hc:${systemId}`, intervalSeconds: INTERVAL, startDelay } },
     );
   }
 

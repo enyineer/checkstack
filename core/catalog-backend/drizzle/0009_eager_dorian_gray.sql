@@ -1,0 +1,2 @@
+ALTER TABLE "environments" ADD COLUMN "is_default" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "environments_single_default" ON "environments" USING btree ("is_default") WHERE "environments"."is_default" = true;

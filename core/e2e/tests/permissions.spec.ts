@@ -35,8 +35,8 @@ test.describe("UI permissions (non-admin member)", () => {
   }) => {
     // Auth Settings requires the admin-only `auth.strategies` (manage) rule,
     // which a plain member does not have.
-    await page.goto("/auth/settings", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("Access Denied")).toBeVisible({
+    await page.goto("/settings/access", { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Access denied")).toBeVisible({
       timeout: 30_000,
     });
     // The gate must NOT be the catch-all 404 — it's a deliberate authz block.
@@ -52,7 +52,7 @@ test.describe("UI permissions (non-admin member)", () => {
     // Nav is filtered by the user's access rules, so admin-only entries are
     // absent for a non-admin member.
     await expect(
-      page.getByRole("link", { name: "Auth Settings" }),
+      page.getByRole("link", { name: "Users and access" }),
     ).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Teams" })).toHaveCount(0);
   });

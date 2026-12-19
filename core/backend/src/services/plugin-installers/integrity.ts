@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { countLabel } from "@checkstack/common";
 import { z } from "zod";
 import { PluginInstallError } from "./plugin-install-error";
 
@@ -88,7 +89,7 @@ export function parseSriSha512ToHex(sri: string): string | undefined {
     if (buf.byteLength !== 64) {
       throw new PluginInstallError(
         "VALIDATION_FAILED",
-        `Malformed sha512 SRI integrity value (decoded ${buf.byteLength} bytes, expected 64).`,
+        `Malformed sha512 SRI integrity value (decoded ${countLabel({ count: buf.byteLength, singular: "byte" })}, expected 64).`,
       );
     }
     return buf.toString("hex");

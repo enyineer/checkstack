@@ -15,8 +15,8 @@ import type { LogEvent } from "./schemas";
  * @example
  * // In another plugin's frontend
  * extensions: [
- *   createSlotExtension(LogEventDetailSlot, {
- *     id: "my-plugin.log-event-detail",
+ *   ext.slot(LogEventDetailSlot, {
+ *     id: "log-event-detail",
  *     component: ({ event }) =>
  *       event.traceId ? <MyAction traceId={event.traceId} /> : null,
  *   }),
@@ -25,4 +25,4 @@ import type { LogEvent } from "./schemas";
 export const LogEventDetailSlot = createSlot<{
   /** The expanded log event (already loaded by the host row). */
   event: LogEvent;
-}>("plugin.logstream.event-detail");
+}>("logstream.event-detail");

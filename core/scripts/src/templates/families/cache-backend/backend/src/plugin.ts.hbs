@@ -1,0 +1,48 @@
+import { z } from "zod";
+import { Versioned } from "@checkstack/common";
+import type {
+  CacheCapabilities,
+  CachePlugin,
+  CacheProvider,
+  CreateProviderArgs,
+} from "@checkstack/cache-api";
+import { createMemoryCache } from "./memory-cache";
+
+export const {{localNameCamel}}ConfigSchema = z.object({
+  maxEntries: z
+    .number()
+    .int()
+    .min(1)
+    .max(10_000_000)
+    .default(10_000)
+    .describe("Maximum number of cache entries before the oldest is evicted"),
+});
+
+export type {{localNamePascal}}Config = z.infer<typeof {{localNameCamel}}ConfigSchema>;
+
+/**
+ * The cache backend. The platform decides from `capabilities` (never from the
+ * id) whether to warn that each pod has its own copy, or to offer the runtime
+ * statistics panel: state them truthfully.
+ */
+export class {{localNamePascal}}CachePlugin implements CachePlugin<{{localNamePascal}}Config> {
+  // The persisted active-backend id: never rename. Stored as `{{pluginBaseName}}.{{localName}}`.
+  id = "{{localName}}";
+  label = "{{localTitle}}";
+  description = "Keeps cache entries in the memory of this process";
+  icon = "MemoryStick" as const;
+  capabilities: CacheCapabilities = {
+    // Every pod has its own copy: a delete on one pod is not seen by the others.
+    distributed: false,
+    persistent: false,
+    stats: false,
+    listEntries: false,
+  };
+  config = new Versioned({ version: 1, schema: {{localNameCamel}}ConfigSchema });
+
+  createProvider({
+    config,
+  }: CreateProviderArgs<{{localNamePascal}}Config>): CacheProvider {
+    return createMemoryCache({ maxEntries: config.maxEntries });
+  }
+}

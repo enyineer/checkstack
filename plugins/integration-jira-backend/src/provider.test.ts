@@ -1,6 +1,6 @@
 import { describe, expect, it, afterEach } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
-import { createJiraProvider, JIRA_RESOLVERS } from "./provider";
+import { toJsonSchema, type Logger } from "@checkstack/backend-api";
+import { createJiraProvider, JIRA_RESOLVERS, JiraConnectionConfigSchema } from "./provider";
 
 /** A logger that records what was emitted per level, for assertions. */
 function recordingLogger() {
@@ -118,5 +118,27 @@ describe("jiraProvider.getConnectionOptions — loud failures", () => {
         logger,
       }),
     ).rejects.toThrow(/unknown jira options resolver/i);
+  });
+});
+
+describe("Jira connection auth mode", () => {
+  it("serves a label for each auth mode in the config JSON Schema", () => {
+    const json = toJsonSchema(JiraConnectionConfigSchema) as {
+      properties: { authMode: { "x-enum-labels"?: Record<string, { label: string }> } };
+    };
+    expect(json.properties.authMode["x-enum-labels"]).toEqual({
+      cloud: expect.objectContaining({ label: "Cloud" }),
+      datacenter: expect.objectContaining({ label: "Self-hosted" }),
+    });
+  });
+
+  it("rejects an unknown auth mode at its path", () => {
+    const parsed = JiraConnectionConfigSchema.safeParse({
+      authMode: "saml",
+      baseUrl: "https://example.atlassian.net",
+      apiToken: "x",
+    });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues.map((issue) => issue.path.join("."))).toContain("authMode");
   });
 });

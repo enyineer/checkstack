@@ -10,6 +10,7 @@ import { pluginMetadata } from "./plugin-metadata";
 export const SATELLITE_STATUS_CHANGED = createSignal({
   pluginMetadata,
   event: "status.changed",
+  scope: "plugin",
   payloadSchema: z.object({
     satelliteId: z.string(),
     status: SatelliteStatusSchema,
@@ -25,6 +26,7 @@ export const SATELLITE_STATUS_CHANGED = createSignal({
 export const SATELLITE_CONFIG_CHANGED = createSignal({
   pluginMetadata,
   event: "config.changed",
+  scope: "plugin",
   payloadSchema: z.object({
     satelliteId: z.string(),
   }),

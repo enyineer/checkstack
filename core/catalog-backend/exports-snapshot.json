@@ -1,0 +1,13 @@
+{
+  "package": "@checkstack/catalog-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "CatalogGroupState": "type",
+      "CatalogSystemState": "type",
+      "db": "variable",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

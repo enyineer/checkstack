@@ -1,5 +1,9 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import {
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
+} from "@checkstack/healthcheck-backend-api";
+import {
   resolveResolutionRootFromStore,
   resolveScriptPackagesDir,
 } from "@checkstack/script-packages-backend";
@@ -16,11 +20,15 @@ export default createBackendPlugin({
   register(env) {
     env.registerInit({
       deps: {
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
         logger: coreServices.logger,
       },
-      init: async ({ healthCheckRegistry, collectorRegistry, logger }) => {
+      init: async ({ logger }) => {
+        const strategies = env.getExtensionPoint(
+          healthCheckStrategyExtensionPoint,
+        );
+        const collectors = env.getExtensionPoint(
+          healthCheckCollectorExtensionPoint,
+        );
         logger.debug("🔌 Registering Script Health Check Strategy...");
         // The GLOBAL sandbox policy is owned by `script-packages` (the single
         // source of truth). On the CORE pod it registers the one process-wide
@@ -38,18 +46,17 @@ export default createBackendPlugin({
         // mounted its router. The runner's enforcement path is unchanged: it
         // resolves the active policy through `script-packages`' provider.
         const strategy = new ScriptHealthCheckStrategy();
-        healthCheckRegistry.register(strategy);
-        collectorRegistry.register(new ExecuteCollector());
+        strategies.register(strategy);
+        collectors.register(new ExecuteCollector());
         // The inline TS collector resolves the managed npm-package tree from
         // the local store - identical on core and satellites (same
         // `<dataDir>/script-packages/current` convention). No RPC needed, so
         // it works in the satellite runtime too. Execution safety is
         // guaranteed by the runner (auto-install disabled); this just points
         // it at the synced tree when present.
-        collectorRegistry.register(
-          new InlineScriptCollector(
-            defaultInlineScriptExecutor,
-            () => resolveResolutionRootFromStore(resolveScriptPackagesDir()),
+        collectors.register(
+          new InlineScriptCollector(defaultInlineScriptExecutor, () =>
+            resolveResolutionRootFromStore(resolveScriptPackagesDir()),
           ),
         );
       },

@@ -1,0 +1,77 @@
+import { toJsonSchema } from "@checkstack/common";
+import type { RpcClient } from "@checkstack/backend-api";
+import { AuthApi } from "@checkstack/auth-common";
+import {
+  buildPreviewDetails,
+  collectResourceIds,
+  type AiPreviewDetail,
+  type AiProposalPreview,
+  type JsonSchemaNode,
+} from "@checkstack/ai-common";
+import type { z } from "zod";
+
+/**
+ * Resolve every resource id the payload names (from the input schema's
+ * `x-resource` hints) to a display name, AS THE CALLER: the same
+ * `auth.resolveResourceNames` the Teams page uses, so a caller never learns
+ * the name of a resource they cannot see (it stays an id). A failing resolver
+ * leaves the ids as they are: a readable card is a nicety, never a blocker.
+ */
+async function resolveNames({
+  ids,
+  rpcClient,
+}: {
+  ids: Map<string, Set<string>>;
+  rpcClient: RpcClient;
+}): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  const auth = rpcClient.forPlugin(AuthApi);
+  await Promise.all(
+    [...ids].map(async ([resourceType, set]) => {
+      try {
+        const result = await auth.resolveResourceNames({
+          resourceType,
+          resourceIds: [...set].slice(0, 500),
+        });
+        for (const [id, name] of Object.entries(result.names)) {
+          names.set(id, name);
+        }
+      } catch {
+        // Unresolvable: the id is shown as is.
+      }
+    }),
+  );
+  return names;
+}
+
+function inputJsonSchema(
+  input: z.ZodType<unknown>,
+): JsonSchemaNode | undefined {
+  try {
+    return toJsonSchema(input as z.ZodTypeAny, { io: "input" }) as JsonSchemaNode;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The readable rows of a proposal for its confirm / applied card. A tool that
+ * supplies its own `details` (with names and collector descriptions it already
+ * resolved) wins; every other mutate tool gets rows derived from its payload
+ * and input schema, so NO card falls back to raw JSON.
+ */
+export async function previewDetailsFor({
+  preview,
+  input,
+  rpcClient,
+}: {
+  preview: AiProposalPreview;
+  input: z.ZodType<unknown>;
+  rpcClient: RpcClient;
+}): Promise<AiPreviewDetail[]> {
+  if (preview.details && preview.details.length > 0) return preview.details;
+  const schema = inputJsonSchema(input);
+  const ids = collectResourceIds({ value: preview.payload, schema });
+  const names = ids.size > 0 ? await resolveNames({ ids, rpcClient }) : undefined;
+  return buildPreviewDetails({ value: preview.payload, schema, names });
+}

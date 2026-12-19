@@ -1,6 +1,8 @@
 import React from "react";
 import { ChevronDown, MoveRight, TrendingDown, TrendingUp } from "lucide-react";
-import { cn } from "../../utils";
+import type { StatusKind } from "@checkstack/common";
+import { cn, focusRing } from "../../utils";
+import { KpiValue } from "../status/KpiValue";
 import { usePerformance } from "../PerformanceProvider";
 import { Sparkline, type SparklineTone } from "./Sparkline";
 import type { DeltaDirection } from "./chart-math";
@@ -8,12 +10,13 @@ import type { DeltaDirection } from "./chart-math";
 /** Tone of the tile's value (tints the value text, never the whole card). */
 export type StatTileTone = "ok" | "warn" | "down" | "unknown" | "default";
 
-const valueToneClass: Record<StatTileTone, string> = {
-  ok: "text-[hsl(var(--status-ok))]",
-  warn: "text-[hsl(var(--status-warn))]",
-  down: "text-[hsl(var(--status-down))]",
-  unknown: "text-[hsl(var(--status-unknown))]",
-  default: "text-foreground",
+/** Tile tone -> status kind. The value is painted by `KpiValue`, which pairs the colour with a glyph. */
+const toneStatus: Record<StatTileTone, StatusKind | undefined> = {
+  ok: "up",
+  warn: "degraded",
+  down: "down",
+  unknown: "nodata",
+  default: undefined,
 };
 
 const sentimentClass: Record<"good" | "bad" | "neutral", string> = {
@@ -66,7 +69,7 @@ export interface StatTileProps {
 }
 
 /**
- * Compact metric tile: muted label over a bold `tabular-nums` value, an
+ * Compact metric tile: muted label over a `KpiValue` (mono, tabular), an
  * optional sentiment-colored trend chip (icon + text, never hue alone), and a
  * word-sized sparkline. With `onToggleExpand` the tile becomes a disclosure
  * button whose expanded body renders a full chart below the summary row.
@@ -109,14 +112,7 @@ export const StatTile: React.FC<StatTileProps> = ({
         )}
       </div>
       <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span
-          className={cn(
-            "text-xl font-bold leading-none tracking-tight tabular-nums",
-            valueToneClass[tone],
-          )}
-        >
-          {value}
-        </span>
+        <KpiValue size="card" value={value} status={toneStatus[tone]} />
         {delta && DeltaIcon && (
           <span
             className={cn(
@@ -150,7 +146,7 @@ export const StatTile: React.FC<StatTileProps> = ({
   return (
     <div
       className={cn(
-        "rounded-[var(--d-card-r)] border border-border/70 bg-card",
+        "rounded-lg border border-border bg-card",
         className,
       )}
     >
@@ -160,8 +156,9 @@ export const StatTile: React.FC<StatTileProps> = ({
           onClick={onToggleExpand}
           aria-expanded={expanded}
           className={cn(
-            "block w-full rounded-[var(--d-card-r)] p-3 text-left",
-            "hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "block w-full rounded-lg p-3 text-left",
+            "hover:bg-surface-inset",
+            focusRing,
             !isLowPower && "transition-colors",
           )}
         >

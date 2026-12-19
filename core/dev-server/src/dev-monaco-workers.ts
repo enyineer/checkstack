@@ -159,7 +159,8 @@ function buildServePlugin(cacheDir: string): Plugin {
       server.middlewares.use((req, res, next) => {
         const url = req.url ?? "";
         if (!url.startsWith(SERVE_PREFIX)) return next();
-        const name = url.slice(SERVE_PREFIX.length).replace(/\?.*$/, "");
+        // Drop the query string (split, not `/\?.*$/`, which rescans per `?`).
+        const name = url.slice(SERVE_PREFIX.length).split("?", 1)[0] ?? "";
         const match = WORKERS.find((w) => `${w.name}.worker.js` === name);
         const file = match ? workerFile(cacheDir, match.name) : undefined;
         if (!file || !fs.existsSync(file)) {

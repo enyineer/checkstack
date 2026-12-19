@@ -1,0 +1,91 @@
+import { z } from "zod";
+import { Versioned } from "@checkstack/backend-api";
+import { defineFlowNodeType } from "@checkstack/voice-backend-api";
+
+/** The port the call leaves through for each answer. Ports are PERSISTED in saved flows: never rename. */
+const PORT_CONFIRMED = "confirmed";
+const PORT_DECLINED = "declined";
+const PORT_NO_ANSWER = "no-answer";
+
+/**
+ * The stored configuration of the node (everything but its id, type and
+ * position). `prompt` is a localized text (`{ locale: text }`); the validator
+ * checks it for unknown variables because `textFields` names it.
+ */
+export const {{localNameCamel}}ConfigSchema = z.object({
+  prompt: z
+    .record(z.string().max(16), z.string().max(500))
+    .describe("What the caller is asked, per language (en, de, ...)"),
+  retries: z
+    .number()
+    .int()
+    .min(0)
+    .max(3)
+    .default(1)
+    .describe("How often the question is asked again after another key"),
+});
+
+export type {{localNamePascal}}Config = z.infer<typeof {{localNameCamel}}ConfigSchema>;
+
+/** The fields the node hands to `enter` and `onEvent` once compiled for one call. */
+const compiledSchema = z.object({
+  prompt: z.string(),
+  retries: z.number(),
+});
+
+/**
+ * A node type call flows can use: "Press 1 to confirm, 2 to decline". The
+ * registry stores it as `{{pluginBaseName}}.{{localName}}`. Ports are data (the editor
+ * and the validator read them), `compile` renders the texts for the call's
+ * language, `enter` says what happens when the call reaches the node and
+ * `onEvent` what happens with the caller's answer.
+ */
+export const {{localNameCamel}}NodeType = defineFlowNodeType({
+  id: "{{localName}}",
+  label: "{{localTitle}}: confirm",
+  description: "Ask the caller to press 1 to confirm or 2 to decline.",
+  icon: "PhoneCall",
+  category: "ask",
+  config: new Versioned({ version: 1, schema: {{localNameCamel}}ConfigSchema }),
+  defaultConfig: { prompt: { en: "" }, retries: 1 },
+  ports: [
+    { source: "fixed", port: PORT_CONFIRMED, label: "Confirmed" },
+    { source: "fixed", port: PORT_DECLINED, label: "Declined" },
+    { source: "fixed", port: PORT_NO_ANSWER, label: "No answer" },
+  ],
+  // The node waits for the caller: loops through it end as a timeout.
+  asksCaller: true,
+  textFields: [{ field: "prompt", label: "Prompt" }],
+  compiled: compiledSchema,
+  validate: ({ config }) =>
+    Object.values(config.prompt).every((text) => text.trim() === "")
+      ? [{ path: ["prompt"], message: "Say what the caller is asked." }]
+      : [],
+  spokenTexts: ({ config }) => [config.prompt],
+  compile: ({ config, ctx }) => ({
+    prompt: ctx.render({ text: config.prompt }),
+    retries: config.retries,
+  }),
+  enter: ({ node }) => ({
+    kind: "wait",
+    // The first ask plus its retries.
+    maxVisits: node.retries + 1,
+    command: {
+      type: "gather",
+      stepId: node.id,
+      prompt: node.prompt,
+      timeoutSeconds: 8,
+      maxDigits: 1,
+    },
+  }),
+  onEvent: ({ event }) => {
+    if (event.type !== "digits") return { kind: "ignore" };
+    const key = event.digits.trim().charAt(0);
+    if (key === "1") return { kind: "leave", port: PORT_CONFIRMED };
+    if (key === "2") return { kind: "leave", port: PORT_DECLINED };
+    if (key === "") return { kind: "leave", port: PORT_NO_ANSWER };
+    // Any other key asks again; past `maxVisits` the call ends as a timeout.
+    return { kind: "ask-again" };
+  },
+  describe: ({ node }) => ({ kind: "Asks", text: node.prompt }),
+});

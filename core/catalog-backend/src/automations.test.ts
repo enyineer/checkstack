@@ -9,8 +9,10 @@
  * failure path.
  */
 import { describe, expect, it, mock } from "bun:test";
+import { coreHooks, toJsonSchema } from "@checkstack/backend-api";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
 import {
   catalogTriggers,
@@ -33,7 +35,7 @@ const ctxBase = {
   getService: async <T,>(): Promise<T> => {
     throw new Error("not used");
   },
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
 };
 
 // ─── Triggers ──────────────────────────────────────────────────────────
@@ -56,11 +58,10 @@ describe("catalog triggers", () => {
     const payload = { systemId: "sys-1", systemName: "API" };
     const parsed = systemCreatedTrigger.payloadSchema.safeParse(payload);
     expect(parsed.success).toBe(true);
-    expect(systemCreatedTrigger.contextKey?.(payload)).toBe("sys-1");
-    // Entity-driven now (§10.4): no hook, a no-op setup keeps it in the
-    // editor catalog; the `catalog-system` deriver fires `catalog.created`.
-    expect(systemCreatedTrigger.hook).toBeUndefined();
-    expect(typeof systemCreatedTrigger.setup).toBe("function");
+    expect(systemCreatedTrigger.contextKey?.({ payload: payload })).toBe("sys-1");
+    // Entity-driven: fired by the `catalog-system` entity's changes (its
+    // `when`), so a trigger spec carries no hook or setup of its own.
+    expect(systemCreatedTrigger.id).toBe("created");
   });
 
   it("requires changedFields on the systemUpdated payload", () => {
@@ -102,7 +103,7 @@ describe("catalog triggers", () => {
 
 describe("systemRecordArtifactType", () => {
   it("validates the canonical artifact shape", () => {
-    const ok = systemRecordArtifactType.schema.safeParse({
+    const ok = systemRecordArtifactType.schema.safeValidate({
       systemId: "sys-1",
       systemName: "API",
       metadata: { tier: "gold" },
@@ -111,7 +112,7 @@ describe("systemRecordArtifactType", () => {
   });
 
   it("rejects when metadata is missing", () => {
-    const bad = systemRecordArtifactType.schema.safeParse({
+    const bad = systemRecordArtifactType.schema.safeValidate({
       systemId: "sys-1",
       systemName: "API",
     });
@@ -138,6 +139,10 @@ interface ActionFixture {
   updateSystemMock: ReturnType<typeof mock>;
   getSystemMock: ReturnType<typeof mock>;
   invalidateTopologyMock: ReturnType<typeof mock>;
+  /** The transaction handle `inTransaction` hands to the action. */
+  tx: { name: string };
+  /** The tx each `updateSystem` ran in (undefined outside a transaction). */
+  updateTx: unknown[];
 }
 
 function makeFixture(args: {
@@ -151,8 +156,12 @@ function makeFixture(args: {
 }): ActionFixture {
   let row = args.initialRow ? { ...args.initialRow } : undefined;
   const getSystemMock = mock(async (_id: string) => row);
+  const tx = { name: "tx" };
+  let activeTx: { name: string } | undefined;
+  const updateTx: unknown[] = [];
   const updateSystemMock = mock(
     async (id: string, data: { metadata?: Record<string, unknown> }) => {
+      updateTx.push(activeTx);
       if (args.updateResult) return args.updateResult.value;
       if (row) {
         row = { ...row, metadata: data.metadata ?? row.metadata };
@@ -164,6 +173,18 @@ function makeFixture(args: {
   const service = {
     getSystem: getSystemMock,
     updateSystem: updateSystemMock,
+    inTransaction: async ({
+      run,
+    }: {
+      run: (a: { tx: unknown; store: unknown }) => Promise<unknown>;
+    }) => {
+      activeTx = tx;
+      try {
+        return await run({ tx, store: service });
+      } finally {
+        activeTx = undefined;
+      }
+    },
   } as unknown as EntityService;
 
   const invalidateTopologyMock = mock(async () => {});
@@ -201,6 +222,8 @@ function makeFixture(args: {
     updateSystemMock,
     getSystemMock,
     invalidateTopologyMock,
+    tx,
+    updateTx,
   };
 }
 
@@ -268,6 +291,52 @@ describe("catalog.system.update_metadata", () => {
         owner: "platform",
       },
     });
+  });
+
+  it("announces core.resource.updated (metadata) after the write, and nothing when it fails", async () => {
+    const emitHook = mock(() => Promise.resolve());
+    const fx = makeFixture({
+      initialRow: { id: "sys-1", name: "API", metadata: {} },
+    });
+    const [action] = createCatalogActions({
+      entityService: fx.service,
+      cache: fx.cache,
+      getSystemEntity: fx.getSystemEntity,
+      emitHook: emitHook as never,
+    });
+    await action!.execute({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { systemId: "sys-1", strategy: "merge", metadata: { a: 1 } } as never,
+    });
+    expect(emitHook).toHaveBeenCalledTimes(1);
+    // Recorded through the SAME transaction the write ran in.
+    expect(emitHook).toHaveBeenCalledWith({
+      hook: coreHooks.resourceUpdated,
+      payload: {
+        resourceType: catalogResourceTypes.system,
+        ids: ["sys-1"],
+        changedFields: ["metadata"],
+      },
+      tx: fx.tx,
+    });
+    expect(fx.updateTx).toEqual([fx.tx]);
+
+    const missing = makeFixture({ initialRow: undefined });
+    const emitMissing = mock(() => Promise.resolve());
+    const [failing] = createCatalogActions({
+      entityService: missing.service,
+      cache: missing.cache,
+      getSystemEntity: missing.getSystemEntity,
+      emitHook: emitMissing as never,
+    });
+    const failed = await failing!.execute({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { systemId: "nope", strategy: "merge", metadata: { a: 1 } } as never,
+    });
+    expect(failed.success).toBe(false);
+    expect(emitMissing).not.toHaveBeenCalled();
   });
 
   // Fix 3 (security): the action resolves config (including `metadata` values)
@@ -439,5 +508,110 @@ describe("catalog.system.update_metadata", () => {
       description: null,
       metadata: {},
     });
+  });
+});
+
+describe("catalog.system.update_metadata dry run", () => {
+  const build = (fx: ActionFixture) =>
+    createCatalogActions({
+      entityService: fx.service,
+      cache: fx.cache,
+      getSystemEntity: fx.getSystemEntity,
+    })[0]!;
+
+  it("reports the metadata diff and writes nothing", async () => {
+    const fx = makeFixture({
+      initialRow: { id: "sys-1", name: "API", metadata: { tier: "gold", a: 1 } },
+    });
+    const action = build(fx);
+    expect(typeof action.dryRun).toBe("function");
+
+    const result = await action.dryRun!({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: {
+        systemId: "sys-1",
+        strategy: "merge",
+        metadata: { tier: "platinum" },
+      } as never,
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.dryRun?.summary).toContain("API");
+    expect(result.dryRun?.payload).toEqual({
+      systemId: "sys-1",
+      systemName: "API",
+      strategy: "merge",
+      before: { tier: "gold", a: 1 },
+      after: { tier: "platinum", a: 1 },
+    });
+    expect(fx.updateSystemMock).not.toHaveBeenCalled();
+    expect(fx.mutateMock).not.toHaveBeenCalled();
+    expect(fx.invalidateTopologyMock).not.toHaveBeenCalled();
+  });
+
+  it("shows the replaced metadata for the replace strategy", async () => {
+    const fx = makeFixture({
+      initialRow: { id: "sys-1", name: "API", metadata: { tier: "gold" } },
+    });
+    const result = await build(fx).dryRun!({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: {
+        systemId: "sys-1",
+        strategy: "replace",
+        metadata: { owner: "x" },
+      } as never,
+    });
+    expect((result.dryRun?.payload as { after: unknown }).after).toEqual({
+      owner: "x",
+    });
+  });
+
+  it("reports a missing system as a problem", async () => {
+    const fx = makeFixture({ initialRow: undefined });
+    const result = await build(fx).dryRun!({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { systemId: "nope", strategy: "merge", metadata: {} } as never,
+    });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("System not found: nope");
+    expect(fx.updateSystemMock).not.toHaveBeenCalled();
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("catalog actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const [updateMetadata] = createCatalogActions({} as never);
+    const cases = [
+      { schema: updateMetadata!.config.schema, fields: ["systemId", "strategy", "metadata"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

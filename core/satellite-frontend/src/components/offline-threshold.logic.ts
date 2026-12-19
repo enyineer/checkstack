@@ -1,96 +1,63 @@
-import { OFFLINE_THRESHOLD_MS } from "@checkstack/satellite-common";
+import { formatDuration } from "@checkstack/common";
+import {
+  HEARTBEAT_INTERVAL_MS,
+  OfflineThresholdMsSchema,
+  SatelliteNameSchema,
+  SatelliteRegionSchema,
+} from "@checkstack/satellite-common";
 
 /**
- * Offline-tolerance choices offered in the satellite editor.
- *
- * A fixed list rather than a free-text millisecond field: the value is a
- * judgement about how flaky a link is, not a measurement, and every operator
- * reaching for it thinks in minutes or hours. `null` means "follow the platform
- * default", which is a real choice and therefore first in the list.
+ * Quick picks of the satellite editor's offline tolerance (a `DurationInput`
+ * stored in milliseconds). The value is a judgement about how flaky a link
+ * is, so the presets are in minutes and hours; any value in bounds is allowed.
  */
-export const OFFLINE_THRESHOLD_OPTIONS: {
-  value: number | null;
-  label: string;
-}[] = [
-  { value: null, label: `Default (${formatDuration(OFFLINE_THRESHOLD_MS)})` },
-  { value: 2 * 60_000, label: "2 minutes" },
-  { value: 5 * 60_000, label: "5 minutes" },
-  { value: 10 * 60_000, label: "10 minutes" },
-  { value: 15 * 60_000, label: "15 minutes" },
-  { value: 30 * 60_000, label: "30 minutes" },
-  { value: 60 * 60_000, label: "1 hour" },
-  { value: 2 * 60 * 60_000, label: "2 hours" },
-  { value: 6 * 60 * 60_000, label: "6 hours" },
-  { value: 12 * 60 * 60_000, label: "12 hours" },
-  { value: 24 * 60 * 60_000, label: "24 hours" },
-];
+export const OFFLINE_THRESHOLD_PRESETS = ["2m", "5m", "15m", "1h", "6h", "24h"] as const;
 
-/** Sentinel for the "use the default" option - Select cannot hold an empty value. */
-export const DEFAULT_THRESHOLD_VALUE = "__default__";
+/** The bounds of `OfflineThresholdMsSchema`, as duration literals for the input. */
+export const OFFLINE_THRESHOLD_MIN = `${HEARTBEAT_INTERVAL_MS / 1000}s`;
+export const OFFLINE_THRESHOLD_MAX = "24h";
 
-/** Human duration for a millisecond span, to one unit. */
-export function formatDuration(ms: number): string {
-  if (ms >= 3_600_000) {
-    const hours = ms / 3_600_000;
-    return `${trimNumber(hours)} hour${hours === 1 ? "" : "s"}`;
-  }
-  if (ms >= 60_000) {
-    const minutes = ms / 60_000;
-    return `${trimNumber(minutes)} minute${minutes === 1 ? "" : "s"}`;
-  }
-  const seconds = ms / 1000;
-  return `${trimNumber(seconds)} second${seconds === 1 ? "" : "s"}`;
-}
 
-function trimNumber(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+/** The fields of the satellite dialogs that can carry an inline error. */
+export interface SatelliteFormErrors {
+  name?: string;
+  region?: string;
+  offlineThreshold?: string;
 }
 
 /**
- * The Select value for a stored threshold.
- *
- * A stored value that is not one of the offered options (set via API or GitOps)
- * still has to round-trip, so it is surfaced as its own value rather than
- * silently snapping to the nearest option - which would change the satellite's
- * behaviour just because someone opened the dialog.
+ * Inline errors of the create / edit satellite dialogs, checked against the
+ * SAME schemas the contract (and so the AI dry run) validates with.
+ * `threshold` (edit only): the platform default, or an override whose value
+ * may still be empty.
  */
-export function toSelectValue({
-  offlineThresholdMs,
+export function deriveSatelliteFormErrors({
+  name,
+  region,
+  threshold,
 }: {
-  offlineThresholdMs?: number | null;
-}): string {
-  return offlineThresholdMs === undefined || offlineThresholdMs === null
-    ? DEFAULT_THRESHOLD_VALUE
-    : String(offlineThresholdMs);
-}
-
-/** Parse a Select value back to the wire form (`null` clears the override). */
-export function fromSelectValue({ value }: { value: string }): number | null {
-  return value === DEFAULT_THRESHOLD_VALUE ? null : Number(value);
-}
-
-/**
- * The options to render, including a stored custom value that is not one of
- * the presets, so it stays selected and visible.
- */
-export function optionsWithCurrent({
-  offlineThresholdMs,
-}: {
-  offlineThresholdMs?: number | null;
-}): { value: number | null; label: string }[] {
-  if (offlineThresholdMs === undefined || offlineThresholdMs === null) {
-    return OFFLINE_THRESHOLD_OPTIONS;
+  name: string;
+  region: string;
+  threshold?: { useDefault: true } | { useDefault: false; ms: number | undefined };
+}): SatelliteFormErrors {
+  const errors: SatelliteFormErrors = {};
+  const nameCheck = SatelliteNameSchema.safeParse(name.trim());
+  if (name.trim() === "") errors.name = "Enter a name.";
+  else if (!nameCheck.success) errors.name = "Use at most 200 characters.";
+  const regionCheck = SatelliteRegionSchema.safeParse(region.trim());
+  if (region.trim() === "") errors.region = "Enter a region, like eu-west-1.";
+  else if (!regionCheck.success) errors.region = "Use at most 200 characters.";
+  if (threshold && !threshold.useDefault && threshold.ms === undefined) {
+    errors.offlineThreshold = "Enter how long to wait, or use the default.";
+  } else if (threshold && !threshold.useDefault) {
+    const check = OfflineThresholdMsSchema.safeParse(threshold.ms);
+    if (!check.success) {
+      errors.offlineThreshold = `Choose between ${formatDuration({ ms: HEARTBEAT_INTERVAL_MS })} and 24 hours.`;
+    }
   }
-  const known = OFFLINE_THRESHOLD_OPTIONS.some(
-    (option) => option.value === offlineThresholdMs,
-  );
-  if (known) return OFFLINE_THRESHOLD_OPTIONS;
+  return errors;
+}
 
-  return [
-    ...OFFLINE_THRESHOLD_OPTIONS,
-    {
-      value: offlineThresholdMs,
-      label: `${formatDuration(offlineThresholdMs)} (custom)`,
-    },
-  ];
+export function hasSatelliteFormErrors(errors: SatelliteFormErrors): boolean {
+  return Object.keys(errors).length > 0;
 }

@@ -388,9 +388,6 @@ export function buildHeadlessBaseline({
   return sections.join("\n\n");
 }
 
-/** The baseline with every section included and default tool-name resolution. */
-export const HEADLESS_BASELINE_PROMPT = buildHeadlessBaseline();
-
 /**
  * Compose the headless system prompt: the baseline plus any author-supplied
  * role/task framing (appended, not substituted).

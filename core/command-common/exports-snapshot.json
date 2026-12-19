@@ -1,0 +1,20 @@
+{
+  "package": "@checkstack/command-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "COMMAND_CATEGORY": "const",
+      "CommandApi": "const",
+      "FoundSettingsPage": "type",
+      "FoundSettingsPageSchema": "const",
+      "FoundSettingsSectionSchema": "const",
+      "SearchResult": "type",
+      "SearchResultSchema": "const",
+      "commandContract": "const",
+      "commandMessages": "const",
+      "filterByAccessRules": "function",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

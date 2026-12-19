@@ -82,6 +82,47 @@ describe("resolveCorePluginDeps", () => {
     ]);
   });
 
+  it("co-loads a single-package plugin dependency from its ./backend entry point", () => {
+    const fs: Fs = {
+      [`${ROOT}/package.json`]: JSON.stringify({
+        name: "@my-org/consumer",
+        dependencies: { "@checkstack/widget": "^1.0.0" },
+        checkstack: { type: "plugin" },
+      }),
+      ...makeFs({
+        "@checkstack/widget": {
+          name: "@checkstack/widget",
+          exports: {
+            "./common": "./src/common/index.ts",
+            "./backend": { import: "./src/backend/index.ts" },
+            "./frontend": "./src/frontend/index.tsx",
+          },
+          checkstack: { type: "plugin", pluginId: "widget" },
+        },
+        "@checkstack/queue-memory-backend": {
+          name: "@checkstack/queue-memory-backend",
+          main: "src/index.ts",
+          checkstack: { type: "backend", pluginId: "queue-memory" },
+        },
+        "@checkstack/cache-memory-backend": {
+          name: "@checkstack/cache-memory-backend",
+          main: "src/index.ts",
+          checkstack: { type: "backend", pluginId: "cache-memory" },
+        },
+      }),
+    };
+
+    const resolved = resolveCorePluginDeps({
+      pluginDir: ROOT,
+      readFile: readFileFromFs(fs),
+      resolveFrom: makeResolver(fs),
+    });
+
+    expect(
+      resolved.find((r) => r.name === "@checkstack/widget")?.modulePath,
+    ).toBe(path.resolve(`${NM}/@checkstack/widget/src/backend/index.ts`));
+  });
+
   it("includes a single backend dep declared in dependencies", () => {
     const fs: Fs = {
       [`${ROOT}/package.json`]: JSON.stringify({

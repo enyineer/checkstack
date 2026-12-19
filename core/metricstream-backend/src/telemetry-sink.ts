@@ -18,21 +18,18 @@
  * would via a direct OTLP push.
  */
 
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { AuthService, Logger } from "@checkstack/backend-api";
 import {
   OTLP_RESOURCE_LABEL_ALLOWLIST,
   metricstreamAccess,
   metricstreamResourceTypes,
-  pluginMetadata,
-  type NormalizedDatapoint,
-} from "@checkstack/metricstream-common";
+  type NormalizedDatapoint } from "@checkstack/metricstream-common";
 import type { TelemetryResource } from "@checkstack/telemetry-common";
 import {
   createStreamBindAuthorizer,
   type TelemetrySinkContribution,
   type TelemetrySinkWriteResult,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import type { MetricIngestSink } from "./sources/ingest-sink";
 
 /** Resolve a stream's identity by id, or null when it does not exist. */
@@ -113,10 +110,7 @@ export function createMetricstreamTelemetrySink({
       resolveStreams,
       listStreams,
       auth,
-      manageRuleId: qualifyAccessRuleId(
-        pluginMetadata,
-        metricstreamAccess.manage,
-      ),
+      manageRuleId: metricstreamAccess.manage.qualifiedId,
       objectType: metricstreamResourceTypes.stream,
       noun: "metric stream",
     });

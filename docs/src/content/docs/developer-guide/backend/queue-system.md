@@ -73,34 +73,46 @@ The Queue system is built on a **factory pattern** that allows different backend
 The `QueuePlugin` interface defines how to create queue instances:
 
 ```typescript
-interface QueuePlugin<Config = unknown> {
-  id: string;                      // Unique plugin identifier (e.g., "memory", "redis")
-  displayName: string;             // Human-readable name
-  description?: string;            // Optional description
-  
-  configVersion: number;           // Current config schema version
-  configSchema: z.ZodType<Config>; // Zod schema for validation
-  migrations?: MigrationChain<Config>; // Optional version migrations
-  
-  createQueue<T>(name: string, config: Config): Queue<T>;
+interface QueuePlugin<Config = unknown> extends RegistryDefinition<Config, QueueCapabilities> {
+  id: string;                      // Persisted active-backend id (e.g., "memory", "bullmq"); never rename
+  label: Text;                     // Human-readable name (sentence case)
+  description?: Text;              // Optional description
+  icon?: IconName;                 // Optional icon
+
+  config: Versioned<Config>;       // Schema, version and migrations
+
+  /** Required: what the backend is. The platform decides from these, never from `id`. */
+  capabilities: QueueCapabilities;
+  /** `true` on the backend a fresh install starts on (at most one backend). */
+  isDefault?: boolean;
+
+  createQueue<T>(args: { name: string; config: Config; logger: Logger }): Queue<T>;
 }
+
+type QueueCapabilities = {
+  distributed: boolean; // jobs shared by every replica; false = one instance only
+  persistent: boolean;  // pending jobs survive a restart
+  recurring: boolean;   // scheduleRecurring is honoured
+  delay: boolean;       // startDelay is honoured
+  priority: boolean;    // priority orders jobs
+};
 ```
 
 All queue plugins must implement this interface to be compatible with the system.
 
-#### QueuePluginRegistry
+The platform never recognises a backend by its id. The settings page shows the "single-instance queue" warning for any backend whose `capabilities.distributed` is `false`, and a fresh install starts on the backend that declares `isDefault` (the in-memory one). A stored active backend id such as `"memory"` is persisted data and keeps resolving through the registry. At most one registered backend may declare `isDefault`, and its config schema must parse `{}` (every field has a default); a violation throws at registration, naming both plugins.
 
-A central registry where queue plugins are registered at startup:
+#### Queue backend extension point
+
+Queue plugins register on `queueBackendExtensionPoint` (id `queue.backend`) from `@checkstack/backend-api`:
 
 ```typescript
-interface QueuePluginRegistry {
+interface QueueBackendExtensionPoint {
   register(plugin: QueuePlugin<unknown>): void;
-  getPlugin(id: string): QueuePlugin<unknown> | undefined;
-  getPlugins(): QueuePlugin<unknown>[];
 }
 ```
 
-Plugins are typically registered in their backend plugin's `register` lifecycle hook.
+Register from `init`, and declare `contributes: [queueBackendExtensionPoint]` on `registerInit` so the queue manager initializes after every backend has registered. The host enforces this: calling `env.getExtensionPoint(queueBackendExtensionPoint)` from a plugin that did not declare `contributes` fails the plugin's boot with a message naming the missing declaration, and the repo guard `scripts/extension-point-ordering.test.ts` catches the same mistake statically.
 
 #### QueueManager
 
@@ -113,11 +125,12 @@ interface QueueManager {
   
   // Active backend management
   getActivePlugin(): string;
-  setActiveBackend(pluginId: string, config: unknown): Promise<void>;
+  getActiveState(): QueueActiveState; // "active", or "unavailable" with the reason
+  setActiveBackend(args: { pluginId: string; config: unknown }): Promise<SwitchResult>;
+  testBackend(args: { pluginId: string; config: unknown }): Promise<ConnectionTestResult>;
   
   // Multi-instance coordination  
   startPolling(intervalMs?: number): void;
-  stopPolling(): void;
   
   // Monitoring and status
   getInFlightJobCount(): Promise<number>;
@@ -129,6 +142,8 @@ interface QueueManager {
 ```
 
 Applications use `QueueManager.getQueue()` to obtain queue references without knowing which backend is active. The returned queue is actually a `QueueProxy` that provides stable references across backend switches.
+
+**Uninstalling the active backend's plugin.** The manager listens to the owned `queue.backend` registry. When the plugin that contributed the ACTIVE backend is uninstalled, the manager stops the queues it built, drops them and reports `getActiveState()` as `unavailable` with the reason; it logs an error and every `enqueue` on a proxy fails with that reason instead of reaching a dead backend. It does not silently fall back to another backend (jobs would be lost without a trace). Stored consumers are kept, and when the plugin is installed again the manager rebuilds the queues from the stored config and re-applies them. `queue.getConfiguration` returns `status: "unavailable"` with the reason, which the settings page shows as an error.
 
 #### QueueProxy
 
@@ -152,36 +167,39 @@ The `Queue` interface is the primary interaction point:
 
 ```typescript
 interface Queue<T = unknown> {
-  enqueue(
-    data: T,
+  enqueue(args: {
+    data: T;
     options?: {
       priority?: number;
-      startDelay?: number;  // Delay before job becomes available (renamed from delaySeconds)
+      startDelay?: number;  // Delay before job becomes available
       jobId?: string;       // For deduplication
-    }
-  ): Promise<string>;
+    };
+  }): Promise<string>;
 
-  consume(
-    consumer: QueueConsumer<T>,
-    options: ConsumeOptions
-  ): Promise<void>;
+  consume(args: {
+    consumer: QueueConsumer<T>;
+    options: ConsumeOptions;
+  }): Promise<void>;
 
-  // Recurring job management (native support)
-  scheduleRecurring(
-    jobId: string,
-    data: T,
-    intervalSeconds: number,
-    options?: { startDelay?: number }
-  ): Promise<void>;
-  cancelRecurring(jobId: string): Promise<void>;
+  // Recurring job management (native support): an interval OR a cron pattern
+  scheduleRecurring(args: {
+    data: T;
+    options: {
+      jobId: string;
+      startDelay?: number;
+      priority?: number;
+    } & ({ intervalSeconds: number } | { cronPattern: string });
+  }): Promise<string>;
+  cancelRecurring(args: { jobId: string }): Promise<void>;
   listRecurringJobs(): Promise<string[]>;
-  getRecurringJobDetails(jobId: string): Promise<RecurringJobDetails | undefined>;
+  getRecurringJobDetails(args: { jobId: string }): Promise<RecurringJobDetails | undefined>;
   
   // Monitoring
   getInFlightCount(): Promise<number>;
   stop(): Promise<void>;
   getStats(): Promise<QueueStats>;
-  testConnection(): Promise<void>;
+  // ok: false = the check completed and the backend is not usable
+  testConnection(): Promise<ConnectionTestOutcome>;
 }
 ```
 
@@ -234,7 +252,7 @@ Jobs are stored in priority order (higher priority first). When multiple jobs ar
 Jobs can be enqueued with a `startDelay` option (in seconds):
 
 ```typescript
-await queue.enqueue(data, { startDelay: 60 }); // Available in 60 seconds
+await queue.enqueue({ data, options: { startDelay: 60 } }); // Available in 60 seconds
 ```
 
 **Implementation:**
@@ -264,7 +282,7 @@ When a consumer throws an error:
 When enqueuing with a custom `jobId`:
 
 ```typescript
-await queue.enqueue(data, { jobId: 'healthcheck:system-123' });
+await queue.enqueue({ data, options: { jobId: 'healthcheck:system-123' } });
 ```
 
 **Behavior:**
@@ -373,18 +391,113 @@ Use these metrics for monitoring, alerting, and capacity planning.
 
 Queue plugins support versioned configurations with automatic migrations:
 
-- **configVersion**: The current schema version
-- **migrations**: Array of migration functions to upgrade old configs
+- **config.version**: The current schema version
+- **config.migrations**: The typed migration chain (`migrationChain<V1>().step(...)`) that upgrades old configs
 
 When loading a config, the system:
 
-1. Checks the stored `configVersion`
+1. Checks the stored version
 2. Applies necessary migrations in sequence
-3. Validates the final config against `configSchema`
+3. Validates the final config against `config.schema`
 
 This ensures backward compatibility when queue configuration evolves.
 
 ---
+
+## Scheduled jobs and workers
+
+Most plugins never touch `queueManager`. Declare a scheduled job or a queue worker on the plugin environment and the platform wires the queue, the consumer group, the recurring schedule and the error handling.
+
+```ts
+import { z } from "zod";
+import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
+
+// jobs.ts - a plain spec, so tests and the persisted-ids guard can read it
+export const sweepJob = { id: "sweep", cron: "17 * * * *" } satisfies JobSpec;
+export const exportWorker = { id: "export", retries: 3 } satisfies WorkerSpec;
+
+// The payload schema is the single source of the job's shape.
+export const ExportRequestSchema = z.object({ reportId: z.string() });
+export type ExportRequest = z.infer<typeof ExportRequestSchema>;
+
+// index.ts
+register(env) {
+  env.registerInit({
+    deps: { logger: coreServices.logger },
+    init: async ({ logger }) => {
+      env.registerJob({
+        ...sweepJob,
+        run: async ({ logger }) => {
+          await pruneOldRows();
+        },
+      });
+
+      const exports = env.registerWorker({
+        ...exportWorker,
+        payload: ExportRequestSchema,
+        handler: async (request) => {
+          await buildExport(request);
+        },
+      });
+      // Anywhere later (a router, a hook): enqueue typed work.
+      await exports.enqueue({ data: { reportId: "r1" }, startDelay: 5_000 });
+    },
+  });
+}
+```
+
+### Payload schemas
+
+A job is enqueued on one pod and handled on whichever pod claims it, possibly
+by a newer release after a deploy. So the data a handler receives is
+**untrusted input**, not a value the compiler has seen. Every worker declares
+a required `payload` zod schema; the handler's type and the typed `enqueue`
+are both inferred from it, and the platform parses every job with it before
+the handler runs:
+
+- A valid job reaches the handler as the PARSED value (unknown keys stripped,
+  defaults applied).
+- A job that does not match is logged with the worker id, the queue and the
+  job id, and moved straight to **failed without retries** (it can never
+  succeed, so retrying would only repeat the error). Both queue backends
+  honour this through `UnrecoverableJobError` from `@checkstack/queue-api`.
+
+Keep the schema accepting every shape an older release may have enqueued and
+that is still in the queue at deploy time. Add new fields as optional or with
+a `.default(...)`, never as a new required field:
+
+```ts
+export const HealthCheckJobPayloadSchema = z.object({
+  configId: z.string(),
+  systemId: z.string(),
+  // Added later: jobs queued before the field existed read as env-less.
+  environmentId: z.string().nullable().default(null),
+});
+```
+
+Event-bus hooks follow the same rule: a hook's `payload` schema parses every
+delivery before a listener runs, and a mismatch fails the delivery without
+retries.
+
+### Naming and persisted ids
+
+Queue names, consumer groups and recurring-job keys are persisted in the queue backend, so the defaults are derived from the plugin id and the job id and never change on their own:
+
+| Value | Default |
+|---|---|
+| Queue | `<pluginId>-<id>` |
+| Consumer group | `<queue>-worker` |
+| Recurring job id | the queue name |
+
+A job that predates this convention pins its historic strings with `names: { queue, group, jobId }` so an existing install keeps exactly one schedule per job. `scripts/persisted-ids.test.ts` holds a hand-written table of every job and fails when a derived string drifts.
+
+### Behavior
+
+- A job runs once per tick across all pods. Jobs of one plugin that share a queue and group share one consumer and are dispatched by their `id`.
+- A failing `run` is caught and logged. With `retries` above 0 it is rethrown so the queue retries; the default for a job is 0 because the next tick is the retry. A worker uses the queue default of 3 retries and rethrows after logging.
+- Schedules left behind by a job that no longer exists are removed when the plugin starts.
+- Jobs start after every plugin has initialised. A job registered in `afterPluginsReady` starts right after that hook.
+- `queueManager` stays available for dynamic per-record schedules (for example one schedule per health check assignment).
 
 ## Implementing Custom Queue Plugins
 
@@ -429,10 +542,13 @@ export class RedisQueue<T> implements Queue<T> {
     });
   }
 
-  async enqueue(
-    data: T,
-    options?: { priority?: number; delaySeconds?: number; jobId?: string }
-  ): Promise<string> {
+  async enqueue({
+    data,
+    options,
+  }: {
+    data: T;
+    options?: { priority?: number; delaySeconds?: number; jobId?: string };
+  }): Promise<string> {
     const jobId = options?.jobId ?? crypto.randomUUID();
     const job: QueueJob<T> = {
       id: jobId,
@@ -465,7 +581,13 @@ export class RedisQueue<T> implements Queue<T> {
     return jobId;
   }
 
-  async consume(consumer: QueueConsumer<T>, options: ConsumeOptions): Promise<void> {
+  async consume({
+    consumer,
+    options,
+  }: {
+    consumer: QueueConsumer<T>;
+    options: ConsumeOptions;
+  }): Promise<void> {
     // Register consumer and start polling loop
     // Implementation details omitted for brevity
   }
@@ -489,27 +611,64 @@ export class RedisQueue<T> implements Queue<T> {
 Create the plugin class:
 
 ```typescript
-import { QueuePlugin } from '@checkstack/queue-api';
+import type {
+  CreateQueueArgs,
+  Queue,
+  QueueCapabilities,
+  QueuePlugin,
+} from '@checkstack/queue-api';
 
 export class RedisQueuePlugin implements QueuePlugin<RedisQueueConfig> {
+  // Persisted as the active-backend id: never rename it.
   id = 'redis';
-  displayName = 'Redis Queue';
+  label = 'Redis queue';
   description = 'Production-ready queue backed by Redis';
-  configVersion = 1;
-  configSchema = redisConfigSchema;
+  config = new Versioned({ version: 1, schema: redisConfigSchema });
+  // Declared, never inferred from the id: the settings page warns for a
+  // backend that is not distributed.
+  capabilities: QueueCapabilities = {
+    distributed: true,
+    persistent: true,
+    recurring: true,
+    delay: true,
+    priority: true,
+  };
 
-  createQueue<T>(name: string, config: RedisQueueConfig): Queue<T> {
+  createQueue<T>({ name, config }: CreateQueueArgs<RedisQueueConfig>): Queue<T> {
     return new RedisQueue<T>(name, config);
+  }
+}
+```
+
+#### Report the connection test as an outcome
+
+`Queue.testConnection()` answers with a `ConnectionTestOutcome` from `@checkstack/common`. The queue settings page runs it through the `queue.testConnection` RPC against the draft config before it is saved, and `setActiveBackend` refuses to switch when it fails. Return `ok: false` when the check completed and the backend is not usable; a thrown error is reported as a failed outcome too.
+
+```typescript
+async testConnection(): Promise<ConnectionTestOutcome> {
+  try {
+    await this.redis.ping();
+    return { ok: true, message: `Connected to Redis at ${this.config.host}.` };
+  } catch (error) {
+    return {
+      ok: false,
+      message: `Cannot reach Redis at ${this.config.host}.`,
+      details: extractErrorMessage(error),
+    };
   }
 }
 ```
 
 ### Step 4: Register the Plugin
 
-In your backend plugin's `register` lifecycle:
+In your backend plugin:
 
 ```typescript
-import { createBackendPlugin, coreServices } from '@checkstack/backend-api';
+import {
+  createBackendPlugin,
+  coreServices,
+  queueBackendExtensionPoint,
+} from '@checkstack/backend-api';
 import { RedisQueuePlugin } from './redis-queue-plugin';
 import { pluginMetadata } from './plugin-metadata';
 
@@ -519,11 +678,14 @@ export default createBackendPlugin({
     env.registerInit({
       deps: {
         logger: coreServices.logger,
-        queueRegistry: coreServices.queuePluginRegistry,
       },
-      init: async ({ logger, queueRegistry }) => {
+      // The queue manager needs the backends registered: initialize first.
+      contributes: [queueBackendExtensionPoint],
+      init: async ({ logger }) => {
         logger.debug('🔌 Registering Redis Queue Plugin...');
-        queueRegistry.register(new RedisQueuePlugin());
+        env.getExtensionPoint(queueBackendExtensionPoint).register(
+          new RedisQueuePlugin(),
+        );
       },
     });
   },
@@ -568,13 +730,16 @@ describe('RedisQueue', () => {
     const queue = new RedisQueue('test', defaultConfig);
     const processed: number[] = [];
 
-    await queue.consume(async (job) => {
-      processed.push(job.data as number);
-    }, { consumerGroup: 'test-group' });
+    await queue.consume({
+      consumer: async (job) => {
+        processed.push(job.data as number);
+      },
+      options: { consumerGroup: 'test-group' },
+    });
 
-    await queue.enqueue(1, { priority: 5 });
-    await queue.enqueue(2, { priority: 10 });
-    await queue.enqueue(3, { priority: 1 });
+    await queue.enqueue({ data: 1, options: { priority: 5 } });
+    await queue.enqueue({ data: 2, options: { priority: 10 } });
+    await queue.enqueue({ data: 3, options: { priority: 1 } });
 
     await sleep(100);
     expect(processed).toEqual([2, 1, 3]); // Highest priority first
@@ -806,14 +971,14 @@ class RedisQueue<T> implements Queue<T> {
   // - queue:{queue}:processed:{group} → Set of job IDs processed by group
   // - queue:{queue}:consumers:{group} → List of consumer IDs
 
-  async enqueue(data, options) {
+  async enqueue({ data, options }) {
     // 1. Check for duplicate jobId
     // 2. Store job data as hash
     // 3. Add to pending or delayed sorted set
     // 4. Publish notification to consumers
   }
 
-  async consume(consumer, options) {
+  async consume({ consumer, options }) {
     // 1. Register consumer in group list
     // 2. Start polling loop with BLPOP or Pub/Sub
     // 3. Claim job atomically using Lua script
@@ -842,29 +1007,34 @@ async function scheduleHealthCheck(queueManager: QueueManager, configId: string,
   const jobId = `healthcheck:${configId}:${systemId}`;
   
   // Schedule as recurring job - the queue handles rescheduling automatically
-  await queue.scheduleRecurring(
-    jobId,
-    { configId, systemId },
-    intervalSeconds,
-    { startDelay: 0 } // Run immediately the first time
-  );
+  await queue.scheduleRecurring({
+    data: { configId, systemId },
+    options: {
+      jobId,
+      intervalSeconds,
+      startDelay: 0, // Run immediately the first time
+    },
+  });
 }
 
 // Consumer (work-queue mode - only one instance runs each check)
 const queue = queueManager.getQueue<HealthCheckData>('health-checks');
-await queue.consume(async (job) => {
-  const { configId, systemId } = job.data;
-  
-  // Execute health check
-  const result = await runHealthCheck(configId, systemId);
-  
-  // Store result
-  await saveHealthCheckResult(systemId, result);
-  
-  // No need to manually reschedule - scheduleRecurring handles this!
-}, {
-  consumerGroup: 'health-checks',  // Shared group = work queue
-  maxRetries: 0,                    // Don't retry (next interval will run anyway)
+await queue.consume({
+  consumer: async (job) => {
+    const { configId, systemId } = job.data;
+
+    // Execute health check
+    const result = await runHealthCheck(configId, systemId);
+
+    // Store result
+    await saveHealthCheckResult(systemId, result);
+
+    // No need to manually reschedule - scheduleRecurring handles this!
+  },
+  options: {
+    consumerGroup: 'health-checks',  // Shared group = work queue
+    maxRetries: 0,                    // Don't retry (next interval will run anyway)
+  },
 });
 ```
 
@@ -874,18 +1044,21 @@ await queue.consume(async (job) => {
 // Broadcast pattern - all instances must sync
 const queue = queueManager.getQueue<AccessRuleSyncData>('access-sync');
 
-await queue.consume(async (job) => {
-  const { userId, roles } = job.data;
-  
-  // Update local access cache
-  await accessCache.refresh(userId, roles);
-}, {
-  consumerGroup: `access-sync:${instanceId}`, // Unique per instance = broadcast
-  maxRetries: 3,
+await queue.consume({
+  consumer: async (job) => {
+    const { userId, roles } = job.data;
+
+    // Update local access cache
+    await accessCache.refresh(userId, roles);
+  },
+  options: {
+    consumerGroup: `access-sync:${instanceId}`, // Unique per instance = broadcast
+    maxRetries: 3,
+  },
 });
 
 // Trigger sync from one instance
-await queue.enqueue({ userId: '123', roles: ['admin', 'editor'] });
+await queue.enqueue({ data: { userId: '123', roles: ['admin', 'editor'] } });
 // All instances receive and process this
 ```
 
@@ -895,24 +1068,27 @@ await queue.enqueue({ userId: '123', roles: ['admin', 'editor'] });
 // High-priority work queue for user-triggered exports
 const queue = queueManager.getQueue<ExportJob>('exports');
 
-await queue.consume(async (job) => {
-  const { userId, systemIds, format } = job.data;
-  
-  // Generate export file
-  const filePath = await generateExport(systemIds, format);
-  
-  // Notify user
-  await sendExportReady(userId, filePath);
-}, {
-  consumerGroup: 'exports',  // Work queue - any instance can handle
-  maxRetries: 3,
+await queue.consume({
+  consumer: async (job) => {
+    const { userId, systemIds, format } = job.data;
+
+    // Generate export file
+    const filePath = await generateExport(systemIds, format);
+
+    // Notify user
+    await sendExportReady(userId, filePath);
+  },
+  options: {
+    consumerGroup: 'exports',  // Work queue - any instance can handle
+    maxRetries: 3,
+  },
 });
 
 // User triggers export (high priority)
-await queue.enqueue(
-  { userId, systemIds, format: 'csv' },
-  { priority: 100 } // Higher than routine tasks
-);
+await queue.enqueue({
+  data: { userId, systemIds, format: 'csv' },
+  options: { priority: 100 }, // Higher than routine tasks
+});
 ```
 
 ---
@@ -940,37 +1116,43 @@ env.registerInit({
   init: async ({ database, rpc }) => {
     // Phase 2: Register routers and services
     // Do NOT set up queue consumers here
-    rpc.registerRouter(router, contract);
+    rpc.registerRouter({ router, contract });
   },
   afterPluginsReady: async ({ queueManager, signalService, emitHook }) => {
     // Phase 3: Set up queue consumers and schedule recurring jobs
     const queue = queueManager.getQueue<MyJobPayload>('my-queue');
 
     // Consumer has access to emitHook for integration events
-    await queue.consume(
-      async (job) => {
+    await queue.consume({
+      consumer: async (job) => {
         // Process job...
         const result = await processJob(job.data);
 
         // Emit integration event (only available in afterPluginsReady!)
-        await emitHook(myHooks.jobCompleted, {
-          jobId: job.id,
-          result,
+        await emitHook({
+          hook: myHooks.jobCompleted,
+          payload: { jobId: job.id, result },
         });
 
         // Send real-time signal
-        await signalService.broadcast(MY_JOB_COMPLETED, { jobId: job.id });
+        await signalService.broadcast({
+          signal: MY_JOB_COMPLETED,
+          payload: { jobId: job.id },
+        });
       },
-      {
+      options: {
         consumerGroup: 'my-worker',
         maxRetries: 3,
-      }
-    );
+      },
+    });
 
     // Schedule recurring job
-    await queue.scheduleRecurring({}, {
-      jobId: 'my-recurring-job',
-      intervalSeconds: 60,
+    await queue.scheduleRecurring({
+      data: {},
+      options: {
+        jobId: 'my-recurring-job',
+        intervalSeconds: 60,
+      },
     });
   },
 });
@@ -994,6 +1176,6 @@ The Checkstack Queue system provides a powerful, flexible foundation for asynchr
 By implementing the `QueuePlugin` interface, you can integrate any backend (Redis, RabbitMQ, AWS SQS, etc.) while maintaining a consistent API for the rest of your application.
 
 For reference implementations, see:
-- [`InMemoryQueue`](/plugins/queue-memory-backend/src/memory-queue.ts) - Complete working example
-- [`Queue API`](/core/queue-api/src/queue.ts) - Core interfaces
-- [`QueuePlugin Interface`](/core/queue-api/src/queue-plugin.ts) - Plugin contract
+- [`InMemoryQueue`](https://github.com/enyineer/checkstack/blob/main/plugins/queue-memory-backend/src/memory-queue.ts) - Complete working example
+- [`Queue API`](https://github.com/enyineer/checkstack/blob/main/core/queue-api/src/queue.ts) - Core interfaces
+- [`QueuePlugin Interface`](https://github.com/enyineer/checkstack/blob/main/core/queue-api/src/queue-plugin.ts) - Plugin contract

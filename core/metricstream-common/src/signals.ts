@@ -20,7 +20,7 @@ export const METRICSTREAM_ACTIVITY = createSignal({
     /** Approximate datapoints committed since the last broadcast (per pod). */
     datapointsDelta: z.number(),
   }),
-  resourceKey: (payload) => payload.streamId,
+  scope: { resourceKey: (payload) => payload.streamId },
 });
 
 /**
@@ -37,5 +37,5 @@ export const METRICSTREAM_IMPORTANT_EVENT = createSignal({
     title: z.string(),
   }),
   // Same per-stream scoping as METRICSTREAM_ACTIVITY.
-  resourceKey: (payload) => payload.streamId,
+  scope: { resourceKey: (payload) => payload.streamId },
 });

@@ -448,7 +448,7 @@ describe("SatelliteService", () => {
     it("connect: sets lastHeartbeatAt=now + connected and returns an online view", async () => {
       const now = new Date(Date.now() - 1_000);
       let setArg:
-        | { lastConnectionEvent?: string; lastHeartbeatAt?: Date | null }
+        | { lastConnectionEvent?: string; lastHeartbeatAt?: Date | null; lastConnectionEventAt?: Date }
         | undefined;
       const db = {
         update: mock(() => ({
@@ -487,6 +487,7 @@ describe("SatelliteService", () => {
       expect(setArg).toEqual({
         lastConnectionEvent: "connected",
         lastHeartbeatAt: now,
+        lastConnectionEventAt: expect.any(Date),
       });
       expect(next).toEqual({
         status: "online",
@@ -499,7 +500,7 @@ describe("SatelliteService", () => {
 
     it("clean disconnect: clears lastHeartbeatAt (null) so the view is offline immediately", async () => {
       let setArg:
-        | { lastConnectionEvent?: string; lastHeartbeatAt?: Date | null }
+        | { lastConnectionEvent?: string; lastHeartbeatAt?: Date | null; lastConnectionEventAt?: Date }
         | undefined;
       const db = {
         update: mock(() => ({
@@ -538,6 +539,7 @@ describe("SatelliteService", () => {
       expect(setArg).toEqual({
         lastConnectionEvent: "disconnected",
         lastHeartbeatAt: null,
+        lastConnectionEventAt: expect.any(Date),
       });
       expect(next).toEqual({
         status: "offline",
@@ -551,7 +553,7 @@ describe("SatelliteService", () => {
     it("heartbeat_lost: flips ONLY lastConnectionEvent, leaving the aged heartbeat untouched", async () => {
       const aged = new Date(Date.now() - OFFLINE_THRESHOLD_MS - 10_000);
       let setArg:
-        | { lastConnectionEvent?: string; lastHeartbeatAt?: Date | null }
+        | { lastConnectionEvent?: string; lastHeartbeatAt?: Date | null; lastConnectionEventAt?: Date }
         | undefined;
       const db = {
         update: mock(() => ({
@@ -588,7 +590,10 @@ describe("SatelliteService", () => {
       });
 
       // Only the event column was written — no lastHeartbeatAt key.
-      expect(setArg).toEqual({ lastConnectionEvent: "heartbeat_lost" });
+      expect(setArg).toEqual({
+        lastConnectionEvent: "heartbeat_lost",
+        lastConnectionEventAt: expect.any(Date),
+      });
       expect(next.status).toBe("offline");
       expect(next.lastEvent).toBe("heartbeat_lost");
       expect(next.lastSeenAt).toBe(aged.toISOString());

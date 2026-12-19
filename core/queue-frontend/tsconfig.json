@@ -11,13 +11,16 @@
       "path": "../frontend-api"
     },
     {
-      "path": "../infrastructure-common"
+      "path": "../problems-common"
     },
     {
       "path": "../queue-common"
     },
     {
       "path": "../signal-frontend"
+    },
+    {
+      "path": "../test-utils-frontend"
     },
     {
       "path": "../ui"

@@ -1,0 +1,30 @@
+import { createBackendPlugin } from "@checkstack/backend-api";
+import {
+  speechToTextEngineExtensionPoint,
+  ttsEngineExtensionPoint,
+} from "@checkstack/voice-backend-api";
+import { createSttEngine, createTtsEngine } from "./engines";
+import { pluginMetadata } from "./plugin-metadata";
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // The plugin that contributes is bound by the host: never pass your
+        // metadata. Engine ids are stored as `{{pluginBaseName}}.<id>`.
+        env.getExtensionPoint(ttsEngineExtensionPoint).register(createTtsEngine());
+        // Pass `{ recognizer }` to switch speech recognition on.
+        env.getExtensionPoint(speechToTextEngineExtensionPoint).register(createSttEngine());
+      },
+    });
+  },
+});
+
+export { pluginMetadata } from "./plugin-metadata";
+export {
+  createSttEngine,
+  createTtsEngine,
+  type Recognizer,
+} from "./engines";

@@ -19,6 +19,9 @@ const config: StorybookConfig = {
   stories: [
     "../stories/**/*.mdx",
     "../stories/**/*.stories.@(ts|tsx)",
+    // Feature packages ship stories for charts that cannot live in @checkstack/ui
+    // (they depend on feature models, e.g. the health-check auto tiles).
+    "../../*-frontend/stories/**/*.stories.@(ts|tsx)",
   ],
   addons: [
     "@storybook/addon-docs",

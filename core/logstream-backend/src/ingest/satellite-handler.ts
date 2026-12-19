@@ -26,7 +26,7 @@
  */
 
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
-import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend";
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 import {
   SatelliteLogBatchSchema,
   applySeverityValueMap,
@@ -42,7 +42,7 @@ import type { StreamConfigResolver } from "./stream-config";
 import type { IngestPipeline } from "./pipeline";
 
 /** The capability kind this handler owns (matches the agent-side receiver tag). */
-export const LOGSTREAM_CAPABILITY_KIND = "logstream";
+export const LOGSTREAM_CAPABILITY_KIND = "logstream.forward";
 
 /** Rehydrate one wire line into a stored {@link IngestedLine} under the core's trust. */
 function toIngestedLine({
@@ -114,6 +114,30 @@ export function createLogstreamSatelliteCapabilityHandler({
 
   return {
     kind: LOGSTREAM_CAPABILITY_KIND,
+    advertises: [
+      {
+        id: "telemetry",
+        label: "Telemetry",
+        description:
+          "Forwards logs and metrics from inside this satellite's network zone to the core over the satellite channel.",
+        order: 0,
+      },
+      {
+        id: "log-receivers",
+        label: "Log receivers",
+        description:
+          "Runs local OTLP and native HTTP log receivers, so shippers in this zone send to the satellite instead of the core.",
+        order: 20,
+      },
+      {
+        id: "syslog",
+        label: "Syslog",
+        description:
+          "Listens for RFC 5424 syslog on this satellite and forwards the parsed lines to the core.",
+        order: 40,
+      },
+    ],
+    payloadVersion: 1,
     async handleTelemetryBatch({ satelliteId, payload, droppedByGroup }) {
       const parsed = SatelliteLogBatchSchema.safeParse(payload);
       if (!parsed.success) {

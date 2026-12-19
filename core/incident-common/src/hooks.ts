@@ -1,44 +1,84 @@
 import { z } from "zod";
+import { defineHook } from "@checkstack/common";
+import { IncidentSeverityEnum, IncidentStatusEnum } from "./schemas";
 
 /**
- * Hook id fired on EVERY incident lifecycle change (create, update — including a
- * health override added / changed / cleared —, resolve, delete, and the
- * auto-incident create/resolve paths). The actual `Hook` object is created in
- * `@checkstack/incident-backend` (via `createHook` from
- * `@checkstack/backend-api`); only the id + payload shape live here so backend
- * consumers can reference them WITHOUT depending on `incident-backend`.
+ * Public incident lifecycle hooks. A hook is data (id + payload schema), so the
+ * emitter (`incident-backend`) and every backend consumer (`slo-backend`,
+ * `oncall-backend`, ...) share ONE definition without depending on
+ * `incident-backend`.
  *
- * Unlike the reactive `incident` entity change (whose state is only
- * `{ status, severity, systemIds }`, so an override-only edit is a no-op that
- * emits nothing), this hook fires on override changes too. Consumers (e.g.
- * `@checkstack/slo-backend`) subscribe with `work-queue` delivery to reconcile
- * per-system state — including closing SLO downtime when an override is cleared.
+ * Every hook carries ids and key facts only, never the record body: listeners
+ * that need the title, timeline or links re-read the incident through the
+ * incident API with their own access.
+ *
+ * Each hook fires from EVERY path that causes it (RPC, bulk actions,
+ * automation actions, the auto-incident paths, problem timeline events, system
+ * deletion), after the write committed. An override-only edit (a health
+ * override added, changed or cleared) is an `updated`, which is how
+ * `@checkstack/slo-backend` reconciles incident-forced downtime. All four are
+ * `outbox` hooks: the event is recorded with the write and relayed at least once.
  */
-export const INCIDENT_LIFECYCLE_CHANGED_HOOK_ID = "incident.lifecycle.changed";
-
-/**
- * What happened to the incident. Mirrors the `INCIDENT_UPDATED` realtime signal
- * so both are emitted from the same lifecycle sites with the same payload.
- */
-export const IncidentLifecycleActionEnum = z.enum([
-  "created",
-  "updated",
-  "resolved",
-  "deleted",
-]);
-export type IncidentLifecycleAction = z.infer<
-  typeof IncidentLifecycleActionEnum
->;
-
-export const incidentLifecycleChangedPayloadSchema = z.object({
-  /** The incident that changed. */
+const incidentFactsShape = {
+  /** The incident the event is about. */
   incidentId: z.string(),
-  /** Systems affected by the incident (the reconcile targets). */
+  /** Systems affected by the incident, as of the event. */
   systemIds: z.array(z.string()),
-  /** The lifecycle transition that fired the hook. */
-  action: IncidentLifecycleActionEnum,
-});
+  /** The incident status, as of the event. */
+  status: IncidentStatusEnum,
+  /** The incident severity, as of the event. */
+  severity: IncidentSeverityEnum,
+};
 
-export type IncidentLifecycleChangedPayload = z.infer<
-  typeof incidentLifecycleChangedPayloadSchema
->;
+export const incidentCreatedPayloadSchema = z.object(incidentFactsShape);
+export type IncidentCreatedPayload = z.infer<typeof incidentCreatedPayloadSchema>;
+
+export const incidentUpdatedPayloadSchema = z.object({
+  ...incidentFactsShape,
+  /**
+   * Top-level incident fields that changed (`title`, `description`, `severity`,
+   * `status`, `systemIds`, `suppressNotifications`, `healthOverride`), plus
+   * `updates` / `links` when the timeline or the hotlinks changed.
+   */
+  changedFields: z.array(z.string()).optional(),
+});
+export type IncidentUpdatedPayload = z.infer<typeof incidentUpdatedPayloadSchema>;
+
+export const incidentResolvedPayloadSchema = z.object(incidentFactsShape);
+export type IncidentResolvedPayload = z.infer<typeof incidentResolvedPayloadSchema>;
+
+export const incidentDeletedPayloadSchema = z.object(incidentFactsShape);
+export type IncidentDeletedPayload = z.infer<typeof incidentDeletedPayloadSchema>;
+
+export const incidentHooks = {
+  created: defineHook({
+    id: "incident.incident.created",
+    version: 1,
+    description: "An incident was opened.",
+    payload: incidentCreatedPayloadSchema,
+    outbox: true,
+  }),
+  updated: defineHook({
+    id: "incident.incident.updated",
+    version: 1,
+    description:
+      "An incident changed without resolving: its fields, systems, health override, timeline or links (a reopen is an update).",
+    payload: incidentUpdatedPayloadSchema,
+    outbox: true,
+  }),
+  resolved: defineHook({
+    id: "incident.incident.resolved",
+    version: 1,
+    description: "An incident moved to the resolved status.",
+    payload: incidentResolvedPayloadSchema,
+    outbox: true,
+  }),
+  deleted: defineHook({
+    id: "incident.incident.deleted",
+    version: 1,
+    description:
+      "An incident was deleted. The payload is the incident as it was just before.",
+    payload: incidentDeletedPayloadSchema,
+    outbox: true,
+  }),
+} as const;

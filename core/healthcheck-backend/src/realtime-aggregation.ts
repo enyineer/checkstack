@@ -1,7 +1,5 @@
-import type {
-  ScopedQueryRunner,
-  CollectorRegistry,
-} from "@checkstack/backend-api";
+import type { ScopedQueryRunner } from "@checkstack/backend-api";
+import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
 import {
   pushValuesIntoState,
   percentileFromState,
@@ -303,8 +301,7 @@ function mergeCollectorResults(params: {
       };
 
       const merged = registered.collector.mergeResult(
-        existingAggregate as Record<string, unknown> | undefined,
-        newRun,
+        { existing: existingAggregate as Record<string, unknown> | undefined, run: newRun },
       );
 
       mergedCollectors[uuid] = {

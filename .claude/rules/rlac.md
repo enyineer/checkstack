@@ -11,10 +11,10 @@ reject. This rule exists so that class of drift cannot ship.
 Two CI guards enforce most of this; the rest is convention:
 
 - `bun run check:manage-capabilities` (frontend ↔ backend): every management
-  route/nav gated on a team-scopable `manage` rule must declare a matching
-  `manageCapability`. See `scripts/check-manage-capabilities.ts`.
+  route or settings gate on a team-scopable `manage` rule must cover that
+  type's team capability (use a `{ procedure }` gate). See `scripts/check-manage-capabilities.ts`.
 - `core/backend/src/plugin-manager/instance-access-contract-conformance.test.ts`
-  (backend): every contract is boot-valid and every `parentScope`/`create.parent`
+  (backend): every contract is boot-valid and every `parent`/`parentRecord`/`create.parent`
   resourceType is a type some contract actually team-scopes.
 - `validateContractInstanceAccess` (boot): each proc declares exactly one
   instanceAccess mode and its input paths exist.
@@ -23,126 +23,229 @@ Two CI guards enforce most of this; the rest is convention:
 
 A resource type's team grants are keyed on
 `qualifyResourceType(pluginId, rule.resource)` - derived from the **access rule's
-`resource`**, NOT from a separate name. So the frontend `ResourceType` constant a
-plugin exports MUST equal that value, or the capability gate checks a type the
-backend never writes.
+`resource`**, NOT from a separate name. `defineResource` makes that agreement
+structural: the rules and the branded `ResourceType` (`resource.type`) both come
+from the ONE noun you pass, so the frontend constant and the backend grant key
+cannot differ. `resourceResolverRegistry` only accepts that branded type.
 
 > [!CAUTION]
-> `accessPair("healthcheck", ...)` (resource `"healthcheck"`) keys grants on
+> `defineResource(meta, "healthcheck", ...)` keys grants on
 > `healthcheck.healthcheck`, NOT `healthcheck.configuration`. Health-check
-> team-scoping was invisible for exactly this reason. Name the access-rule
-> `resource` the same clean noun you use for the `ResourceType` constant
-> (`accessPair("system", ...)` ↔ `resourceType(pluginMetadata, "system")`), so
-> the two agree by construction.
+> team-scoping was invisible for exactly this reason when the rule noun and the
+> type constant were two separate strings. Name the noun the clean thing the
+> user manages and use `resource.type` everywhere.
 
 ```ts
 // *-common/access.ts
-export const fooResourceTypes = {
-  // MUST equal qualifyResourceType(pluginId, <the manage rule's resource>).
-  widget: resourceType(pluginMetadata, "widget"),
-};
-export const fooAccess = {
-  widget: accessPair("widget", { read: {...}, manage: {...} }, { pluginId }),
-};
+export const fooResource = defineResource(pluginMetadata, "widget", {
+  label: "Widget",
+  levels: {
+    read: { description: "View widgets" },
+    // operate: { description: "Run widgets" },   // optional middle level
+    manage: { description: "Edit widgets" },
+  },
+});
+export const fooAccess = { widget: fooResource.rules };        // for proc({ access })
+export const fooResourceTypes = { widget: fooResource.type };  // for capability gates
+// A rule that guards no team-scopable object (a settings page, an admin
+// surface) is a standalone rule:
+export const fooSettingsRule = defineAccessRule(pluginMetadata, {
+  resource: "settings",
+  level: "manage",
+  description: "Change foo settings",
+});
 ```
+
+```ts
+// *-backend/index.ts: rules, resolver and inheritance registered together.
+register(env) {
+  const registration = env.registerResource(fooResource, {
+    inherits: { parent: catalogSystemResource.type, kind: "operational" },
+  });
+  // Rules a procedure uses register with its router (`rpc.registerRouter`);
+  // `registerAccessRules` is only for rules no procedure carries.
+  env.registerInit({
+    deps: { /* ... */ },
+    init: async ({ database }) => {
+      registration.provide({
+        resolver: { resolveNames, search },        // read rule id is derived
+        links: { parentsOf, childrenOf },          // required when `inherits` is set
+      });
+      // after a link write: registration.linksChanged()
+    },
+  });
+}
+```
+
+Rule ids, resource type strings and capability ids are persisted (roles,
+`relation_tuple` grants). Never change a noun or plugin id without a forward-only
+data migration; `scripts/access-registry.test.ts` guards the set. Declare
+capabilities for a resource's rules yourself, or none: `registerResource`
+derives `<noun>View/Operate/Manage` capabilities only when none claims the
+resource, and fails boot on a partial claim.
 
 ## Backend: pick the instanceAccess mode deliberately
 
-Every write proc on a team-scopable type declares exactly ONE mode. Choosing none
-fails OPEN (global-rule only); the boot validator rejects that when the type is
-scoped elsewhere.
+`instanceAccess` is a discriminated union on `by`: ONE variant per mode, so a
+procedure cannot name two. It is required by TYPE for every procedure whose rule
+comes from `defineResource` (no mode = compile error); `{ by: "global" }` is the
+explicit "not team-scoped" marker. Resource types are the branded `ResourceType`
+(`fooResource.type`, `catalogResourceTypes.system`); a platform package that
+cannot import the owning `*-common` uses `foreignResourceType({ qualified })`.
 
-- `idParam: "id"` - authorize against the caller's grant on THIS resource id.
-- `create: { teamIdParam, idField }` - a create-capability grant (or a parent
-  gate) authorizes creation; the owning-team grant is written for the new id.
-  - `create.parent: { resourceType, idParam }` - also authorize by MANAGE on a
-    parent INSTANCE named in the payload (e.g. an incident "for" a system).
-  - `create.alsoAcceptCreatorOf: [type, ...]` - also authorize by a `creator`
+- `{ by: "id", param: "id" }` - authorize against the caller's grant on THIS
+  resource id.
+- `{ by: "listFilter" }` - a list/search over the rule's own type. The middleware
+  resolves the caller's `ReadScope`; the handler MUST read it with
+  `readScopeOf({ context })` and apply it in the query (`readScopeSql`), so the
+  filter runs BEFORE limit/offset and `total` counts only readable rows. Exactly
+  one access rule. A caller with neither the global rule nor any grant gets a
+  categorical 403. There is no post-filter mode: a post-filter cannot paginate.
+- `{ by: "record", key }` - a record keyed by the rule's OWN resource ids
+  (e.g. incident updates keyed by incident id). Output cannot be paginated.
+- `{ by: "create", teamIdParam?, idField?, parent?, alsoAcceptCreatorOf? }` - a
+  create-capability grant (or a parent gate) authorizes creation; the owning-team
+  grant is written for the new id.
+  - `parent: { type, idParam }` - also authorize by MANAGE on a parent INSTANCE
+    named in the payload (e.g. an incident "for" a system).
+  - `alsoAcceptCreatorOf: [type, ...]` - also authorize by a `creator`
     (create-capability) grant on a SIBLING TYPE, no instance needed. Type-scoped,
     strictly the `creator` grant (an instance editor/owner grant does NOT count -
     that is what `parent` is for). Use for sibling self-service, e.g. a
     `catalog.system` creator may also create `catalog.group` / `catalog.environment`.
     Each listed type must itself be team-scoped (the conformance test enforces
     this). The owning team is still resolved from `teamIdParam`/membership.
-- `parentScope: { resourceType, action, idParam }` - authorize by MANAGE on a
-  PARENT (e.g. an incident "for" a `catalog.system`). The parent type must itself
-  be team-scoped.
-- `{ global: true }` - the deliberate "this endpoint is NOT team-scoped" marker.
+- `{ by: "parent", type, action?, idParam }` - authorize by access on a PARENT
+  instance (e.g. an incident "for" a `catalog.system`). The parent type must
+  itself be team-scoped.
+- `{ by: "parentRecord", type, action?, key }` - the same for a record keyed by
+  PARENT ids.
+  > [!CAUTION]
+  > The keys must be of the type the grants are checked on. A bulk read keyed by
+  > SYSTEM ids (`getBulkSystemHealthStatus`, `getBulkRunStats`, ...) is
+  > `parentRecord` on `catalog.system`; `record` there would check system ids
+  > against the rule's own type (`healthcheck.healthcheck.status`), which nobody
+  > can hold a grant on, and hide every row from team-scoped callers.
+- `{ by: "global" }` - the deliberate "this endpoint is NOT team-scoped" marker.
   **Do NOT use it for a utility/catalog endpoint that a team-scoped manager
-  needs** (see `typeScoped`): `global: true` is enforced ONLY against the
-  caller's global rules, so a team-scoped manager with no global rule gets a 403
-  even though they can manage the actual resource. This is a real, easy-to-miss
-  bug (the healthcheck editor's `getStrategies`/`getCollectors` were gated this
-  way): the boot validator accepts `global: true` as a deliberate opt-out and
-  cannot tell it is actually a dependency of a team-scopable editor flow, and the
+  needs** (see `type`): `global` is enforced ONLY against the caller's global
+  rules, so a team-scoped manager with no global rule gets a 403 even though they
+  can manage the actual resource. This is a real, easy-to-miss bug (the
+  healthcheck editor's `getStrategies`/`getCollectors` were gated this way): the
   `check:manage-capabilities` guard only covers routes/nav, not the procedures a
   page calls. So NO gate flags it - pick the mode by hand.
-- `typeScoped: { action? }` - a no-instance utility/catalog endpoint (list the
+- `{ by: "type", action? }` - a no-instance utility/catalog endpoint (list the
   strategy/collector types, an editor helper, a sandboxed script test) that has
   nothing to scope on but IS reached by a team-scoped manager. Authorizes when
   the caller holds the global rule OR ANY team grant of the rule's resource type
   - a `viewer`/`editor`/`owner` grant on any instance, OR a `creator`
   (create-capability) grant so a team member who may CREATE the type can open its
   authoring UI before owning an instance. This is the correct fix whenever you
-  are tempted to reach for `global: true` on an endpoint a team manager needs.
+  are tempted to reach for `global` on an endpoint a team manager needs.
   `action` defaults to the access rule's own level.
-- `listKey`/`recordKey` - post-filter a list / single record by the caller's
-  grants.
-- `bulkManage: { idsParam }` - a bulk WRITE (mass delete / mass resolve) over an
+- `{ by: "object", typeParam, idParam, action? }` - the resource type is itself an
+  input (generic relation endpoints).
+- `{ by: "bulk", idsParam }` - a bulk WRITE (mass delete / mass resolve) over an
   id ARRAY. PRE-handler, the middleware partitions `input[idsParam]` into the
   caller's manageable subset and the denied remainder and exposes both on
   `context.bulkAccess[idsParam]` as `{ authorizedIds, deniedIds }`. The handler
   MUST mutate only `authorizedIds` and report `deniedIds` as forbidden, returning
-  a per-id result. This is the ONLY correct mode for a bulk write: `idParam`
-  throws on the first unauthorized id, `listKey`/`recordKey` post-filter AFTER the
-  mutation (fail-open), and `global: true` excludes team-scoped users.
+  a per-id result. This is the ONLY correct mode for a bulk write: `id` throws on
+  the first unauthorized id, `record` post-filters AFTER the mutation (fail-open),
+  and `global` excludes team-scoped users.
+
+`docs` and `ai` are required by TYPE on every `user` / `public` / `authenticated`
+procedure (service procedures may not carry `ai`). Rules used by a contract are
+registered when the router is (`rpc.registerRouter`); call
+`env.registerAccessRules` only for rules no procedure uses. Use
+`rule.qualifiedId` (`plugin.resource.level`) instead of `qualifyAccessRuleId`.
 
 A parent-gated create (`create.parent`) MUST resolve an owning team, or a
 team-scoped creator makes an object they cannot later edit. `authorizeCreate`
 handles this; the frontend `TeamOwnershipPicker` marks the team required when the
 caller lacks the global rule.
 
-## Frontend: gate every write surface on capability, not just the global rule
+## Frontend reads: gated by their procedure, never a false all-clear
 
-Use the `AccessApi` primitives (`@checkstack/frontend-api`), never a bare
-`useAccess(rule)` on a management surface:
+**Components must always differentiate between no items and failed to load;
+reads are gated by their procedure.**
 
-- Route/nav: declare `manageCapability: { objectType: fooResourceTypes.widget,
-  parentType?: catalogResourceTypes.system }`. The route guard and sidebar then
-  reveal it to team-scoped users. `objectType` MUST be the type the route's
-  `manage` rule resolves to (the CI guard checks this).
-- Create/update buttons and pages: derive the gate from the CONTRACT, not by
-  hand-passing `accessRule`/`objectType`. Prefer the gate-fused client hooks
-  `client.createFoo.useGatedMutation(...)` / `client.updateFoo.useGatedMutation({
-  gateInput: { id } })` - the mutation cannot hand back `mutate` without the
-  `{ allowed, accessLoading }` verdict, so the button gate can never drift from
-  the call it guards. When you need a standalone verdict (no mutation to fuse
-  onto yet), use `accessApi.useProcedureAccess(FooApi.contract.createFoo)`; it
-  resolves the access rule, object type, and any `create.parent` parent type
-  from the procedure's `instanceAccess` metadata.
+- Every read is `client.<proc>.useGatedQuery(...)` (or `useGatedCustomQuery` /
+  `useGatedQueries` / `useGatedInfiniteQuery` / `useAllPagesQuery`). It returns
+  a `GatedRead` (`denied | loading | idle | error | ready`); `data` exists only
+  on `ready`. Plain `useQuery` does not exist on a plugin client.
+- `denied` renders nothing, `error` renders an error state (`QueryBoundary` /
+  `QueryErrorState`), and only a READY empty result renders the empty state,
+  worded by the read's `scope` ("No X you can see" when filtered).
+- A slot contribution declares the procedures it reads (`reads` /
+  `optionalReads`, spreading a shared component's exported read list); hosts
+  drop a filler the caller cannot read.
+- Guards: `scripts/no-false-all-clear.test.ts`, `scripts/gated-query-usage.test.ts`,
+  `scripts/slot-reads.test.ts`, `scripts/procedure-access-parity.test.ts`. The
+  real access API and the test personas share ONE evaluator
+  (`planProcedureAccess` / `decideProcedureAccess`).
+
+Docs: `docs/src/content/docs/developer-guide/frontend/list-states.md`
+("Query error vs empty") and `access-gating.md`.
+
+## Frontend: one Gate per surface, derived from the contract
+
+A route, a sidebar entry, a settings section and a palette entry are all gated by
+ONE serializable `Gate` (`@checkstack/common`), evaluated by ONE evaluator
+(`evaluateGate`) against the caller's facts (`useGatePrincipal()`). There is no
+separate `accessRule`, `manageCapability`, `nav.*` or `isVisible`, so the route
+guard and the menu entry cannot disagree.
+
+```ts
+type Gate =
+  | { procedure: ProcedureWithMeta }   // rule + team capability from the contract
+  | { anyRule: AccessRule[] }          // a global rule only (no team scoping)
+  | { signedIn: true } | { inAnyTeam: true } | { managesAnyTeam: true }
+  | { public: true }
+  | { all: Gate[] } | { any: Gate[] };
+```
+
+- **Management route / page / section:** gate on the contract procedure that
+  WRITES, e.g. `{ procedure: fooContract.createFoo }`. It derives the manage rule,
+  the resource type and any `create.parent` / `alsoAcceptCreatorOf` types from the
+  procedure's `instanceAccess`, so a team-scoped user (a team grant, no global
+  rule) is let in and the gate can never drift from the call it guards. A
+  global-only procedure (`by: "global"`) gives no team access.
+- **Plain global rule:** `{ anyRule: [fooAccess.widget.read] }`. Use it only when
+  the resource is NOT team-scoped; `check:manage-capabilities` flags an
+  `anyRule` on a manage rule of a team-scopable type.
+- Gates have no negation, so a gate already satisfied by partially loaded facts
+  is final (`useGateAccess` relies on it); combine alternatives with `any`.
+- Button and page gating inside a surface stays on the contract-derived verdict:
+  `client.createFoo.useGatedMutation(...)` / `updateFoo.useGatedMutation({
+  gateInput: { id } })` (the mutation cannot hand back `mutate` without the
+  `{ allowed, accessLoading }` verdict), `accessApi.useProcedureAccess(proc)` for
+  a standalone verdict, `accessApi.useGateAccess(gate)` for an arbitrary gate,
+  `useSurfaceAccess` / `useCanAccessType` for the coarse "can reach this
+  surface" gate, and `PageLayout`'s `allowed` prop. Pages consume the verdict
+  compoundly (a `useEffect` dependency, a ternary between two empty states), so
+  there is deliberately no gate-component sugar.
 - Per-row actions and remove chips: `useResourceAccess(...).canAccess(id)`.
-- Resource pickers (Affected Systems, SLO target, dependency source, ...): filter
-  the options to `canAccess(id)` (or all when the user holds the global rule), so
-  the picker only offers what the backend will accept.
+- Resource pickers (Affected Systems, SLO target, dependency source, ...): use
+  `useManageableResources` from `@checkstack/auth-frontend`:
+  `useManageableResources({ items, getId, accessRule, objectType, keepIds?,
+  allowAllOverride? })` returns `{ manageable, ... }`, the exact list to offer.
+  `keepIds` keeps an existing selection visible; `allowAllOverride` is for a
+  HIGHER rule that authorizes any instance.
+- Settings: a section's `gate` follows the same rules; the page gate is the union
+  of its sections (`settingsPageGate`), so the page opens when any section does.
+- Cases a gate cannot express (a function predicate) do not exist: model them as
+  `any` / `all` of the leaves above.
 
-For pickers, use `useManageableResources` from `@checkstack/auth-frontend`
-instead of re-deriving the filter in every editor:
-`useManageableResources({ items, getId, accessRule, objectType, keepIds?,
-allowAllOverride? })` returns `{ manageable, ... }` - the exact list to offer.
-`keepIds` keeps an existing selection visible; `allowAllOverride` is for a HIGHER
-rule that authorizes any instance (a global incident manager may reference any
-system). Used by the incident/maintenance/SLO pickers.
-
-Capability GATING of buttons/pages stays on the contract-derived verdict
-(`useGatedMutation` / `useProcedureAccess` for a single procedure,
-`useSurfaceAccess` / `useCanAccessType` for the coarse "can reach this surface"
-gate) and `PageLayout`'s `allowed` prop: pages consume the verdict compoundly (a
-`useEffect` dependency, a ternary between two empty states, a per-row predicate),
-which a wrapper component cannot express - so there is deliberately no
-gate-component sugar. The removed `useCanCreate` hook is replaced by
-`useProcedureAccess(FooApi.contract.createFoo)` (or the fused
-`useGatedMutation`), which derives the same verdict from the create procedure's
-contract instead of hand-passed args that can drift.
+`bun run check:manage-capabilities` is a type-and-registry assertion over these
+gates: it resolves every route and settings gate, collects the `{ procedure }`
+and `{ anyRule }` leaves, and fails when a leaf gates a manage rule of a resource
+type the backend team-scopes without covering that type (`auditGateCapabilities`)
+or when a "change" level gate is not satisfiable by a team capability
+(`auditChangeLevelGate`). Behaviour is pinned by
+`scripts/gate-visibility-matrix.test.ts` (every route and section gate against
+recorded per-caller verdicts: guest, rule holder, member, manager, team grant,
+admin).
 
 ## Authz a mode can't express: behavioral tests are the drift guard
 
@@ -177,15 +280,16 @@ authorization - it needs neither a mode nor an `accessNote`.
 
 ## Adding a new team-scoped resource - checklist
 
-1. `*-common/access.ts`: `accessPair("<noun>", ...)` + `resourceType(
-   pluginMetadata, "<noun>")` with the SAME noun; export both.
+1. `*-common/access.ts`: `defineResource(pluginMetadata, "<noun>", { label,
+   levels })`; export its `.rules` (for contracts) and `.type` (for gates).
 2. `*-common/rpc-contract.ts`: give each write proc the right instanceAccess mode.
-3. `*-frontend`: `manageCapability` on the route/nav; capability hooks on
-   buttons/rows; filter every picker.
-4. Register a `resourceResolverRegistry` entry under the SAME qualified type so
-   Teams can render grant names.
+3. `*-frontend`: a `{ procedure }` gate on the route and settings sections;
+   capability hooks on buttons/rows; filter every picker.
+4. `env.registerResource(resource, { inherits? })` in the backend, then
+   `registration.provide({ resolver, links? })` in `init`, so Teams can render
+   grant names.
 5. Run `bun run check:manage-capabilities` and the backend conformance test.
 
 If a management surface is intentionally GLOBAL-only (no team grants), simply
-declare no instanceAccess (backend) and no `manageCapability` (frontend) - the
+declare no instanceAccess (backend) and gate with `{ anyRule }` (frontend) - the
 guards only fire for types the backend actually team-scopes.

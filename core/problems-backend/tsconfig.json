@@ -1,0 +1,41 @@
+{
+  "extends": "@checkstack/tsconfig/backend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../ai-backend-api"
+    },
+    {
+      "path": "../auth-common"
+    },
+    {
+      "path": "../backend-api"
+    },
+    {
+      "path": "../common"
+    },
+    {
+      "path": "../drizzle-helper"
+    },
+    {
+      "path": "../embed-backend-api"
+    },
+    {
+      "path": "../problems-backend-api"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
+      "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend-api"
+    },
+    {
+      "path": "../triage-backend-api"
+    }
+  ]
+}

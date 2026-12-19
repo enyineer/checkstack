@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
+import { logstreamCapabilities } from "./capabilities";
 import { pluginMetadata } from "./plugin-metadata";
 import { SeverityBandSchema } from "./schemas";
 import { SEVERITY_BANDS } from "./severity";
@@ -40,6 +41,7 @@ export const logsDataSourceSpec = defineDashboardDataSourceSpec<LogsQuery>({
   produces: ["logs", "timeseries"],
   querySchema: LogsQuerySchema,
   requiredFields: ["streamId"],
+  requiredCapabilities: [logstreamCapabilities.view.id],
   ai: {
     useFor:
       "Error and warning volume over time (mode volume, bars), the noisiest log patterns (mode patterns), or the latest matching log lines (mode events, Logs visualization).",

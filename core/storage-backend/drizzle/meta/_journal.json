@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797564051117,
+      "tag": "0000_lowly_mysterio",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797598394234,
+      "tag": "0001_qualify_adapter_ids",
+      "breakpoints": true
+    }
+  ]
+}

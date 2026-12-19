@@ -1,33 +1,34 @@
 import React from "react";
-import { Search } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
-import {
-  Input,
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-  comboboxAnchorProps,
-  isAnchorInteraction,
-} from "@checkstack/ui";
-import { useDebouncedValue } from "@checkstack/ui";
+import { ResourcePicker } from "@checkstack/ui";
+import { grantSearchPage } from "./ResourcePickerCombobox.logic";
 
 export interface ResourcePickerComboboxProps {
   /** Qualified resource type to search within (e.g. "catalog.system"). */
   resourceType: string;
-  /** Called when a resource is picked. The combobox clears itself afterwards. */
+  /** Called when a resource is picked. The picker clears itself afterwards. */
   onSelect: (resource: { id: string; name: string }) => void;
-  /** Ids already granted — filtered out of results. */
+  /** Ids already granted - filtered out of results. */
   excludeIds: string[];
   disabled?: boolean;
   placeholder?: string;
+  /**
+   * Only offer resources the caller may SHARE with other teams (an Owner of the
+   * resource, or an administrator). Without it the picker searches every
+   * resource, which only an administrator is allowed to do.
+   */
+  shareableOnly?: boolean;
 }
 
 /**
- * Searches an owning plugin's resources of a given type (via the auth backend's
- * `searchResources`, which delegates to the plugin's registered resolver) so an
- * admin can grant a team access to a specific resource from the Teams page.
- * Single debounced search-as-you-type control; mirrors UserPickerCombobox.
+ * The grant picker of the Teams page: the SHARED `ResourcePicker` UI over the
+ * grant-search endpoints (`searchResources` for an administrator,
+ * `searchShareableResources` for a resource Owner). Those endpoints answer
+ * "what may this team be granted", which is a different question than the
+ * caller-scoped `pickResources` behind every form field, so the search source
+ * differs while the control is the same one. Picking a resource calls
+ * `onSelect` and leaves the picker empty for the next grant.
  */
 export const ResourcePickerCombobox: React.FC<ResourcePickerComboboxProps> = ({
   resourceType,
@@ -35,96 +36,53 @@ export const ResourcePickerCombobox: React.FC<ResourcePickerComboboxProps> = ({
   excludeIds,
   disabled,
   placeholder = "Search resources by name",
+  shareableOnly = false,
 }) => {
   const authClient = usePluginClient(AuthApi);
-  const [query, setQuery] = React.useState("");
-  const [open, setOpen] = React.useState(false);
-  const inputRef = React.useRef<HTMLInputElement>(null);
+  const names = React.useRef(new Map<string, string>());
+  const excludeKey = excludeIds.toSorted().join(" ");
 
-  const debouncedQuery = useDebouncedValue(query, 300);
-  const canSearch = query.trim().length >= 2;
-
-  const searchQuery = authClient.searchResources.useQuery(
-    { resourceType, query: debouncedQuery },
-    { enabled: !!resourceType && debouncedQuery.trim().length >= 2 },
+  const search = React.useCallback(
+    async ({ query, offset }: { query: string; offset: number }) => {
+      const endpoint = shareableOnly
+        ? authClient.searchShareableResources
+        : authClient.searchResources;
+      const { results } = await endpoint.call({ resourceType, query, limit: 50 });
+      const page = grantSearchPage({
+        results,
+        excludeIds: new Set(excludeKey ? excludeKey.split(" ") : []),
+        offset,
+      });
+      for (const item of page.items) names.current.set(item.id, item.name);
+      return page;
+    },
+    [authClient, resourceType, shareableOnly, excludeKey],
   );
-
-  const excluded = new Set(excludeIds);
-  const results = (searchQuery.data?.results ?? []).filter(
-    (r) => !excluded.has(r.id),
+  const resolveSelected = React.useCallback(
+    async (ids: string[]) =>
+      ids.map((id) => ({
+        id,
+        name: names.current.get(id) ?? null,
+        accessible: true,
+      })),
+    [],
   );
-  const isSearching =
-    searchQuery.isFetching || (canSearch && debouncedQuery !== query.trim());
-
-  const handleChange = (next: string) => {
-    setQuery(next);
-    setOpen(next.trim().length >= 2);
-  };
-
-  const handlePick = (resource: { id: string; name: string }) => {
-    onSelect(resource);
-    setQuery("");
-    setOpen(false);
-    inputRef.current?.focus();
-  };
 
   return (
-    <Popover open={open && canSearch} onOpenChange={setOpen}>
-      <PopoverAnchor asChild>
-        <div className="flex flex-1 items-center gap-2 rounded-md border border-input bg-surface-inset px-2">
-          <Search className="pointer-events-none h-4 w-4 shrink-0 text-muted-foreground" />
-          <Input
-            ref={inputRef}
-            value={query}
-            onChange={(e) => handleChange(e.target.value)}
-            onFocus={() => {
-              if (canSearch) setOpen(true);
-            }}
-            placeholder={placeholder}
-            disabled={disabled || !resourceType}
-            autoComplete="off"
-            className="border-0 bg-transparent px-0 focus-visible:ring-0 focus-visible:ring-offset-0"
-            {...comboboxAnchorProps}
-          />
-        </div>
-      </PopoverAnchor>
-      <PopoverContent
-        align="start"
-        className="w-[--radix-popover-trigger-width] p-0"
-        onOpenAutoFocus={(e) => e.preventDefault()}
-        onCloseAutoFocus={(e) => e.preventDefault()}
-        onPointerDownOutside={(e) => {
-          if (isAnchorInteraction(e.target)) e.preventDefault();
+    <div className="min-w-0 flex-1">
+      <ResourcePicker
+        // Remount per type so a search of the previous type never lingers.
+        key={resourceType}
+        value={undefined}
+        onChange={(next) => {
+          if (typeof next !== "string") return;
+          onSelect({ id: next, name: names.current.get(next) ?? next });
         }}
-        onFocusOutside={(e) => {
-          if (isAnchorInteraction(e.target)) e.preventDefault();
-        }}
-      >
-        <div className="max-h-72 overflow-y-auto py-1">
-          {isSearching && results.length === 0 ? (
-            <p className="px-3 py-4 text-center text-xs italic text-muted-foreground">
-              Searching…
-            </p>
-          ) : results.length === 0 ? (
-            <p className="px-3 py-4 text-center text-xs italic text-muted-foreground">
-              No matching resources.
-            </p>
-          ) : (
-            results.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                disabled={disabled}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => handlePick(r)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
-              >
-                <span className="flex-1 truncate text-sm">{r.name}</span>
-              </button>
-            ))
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+        search={search}
+        resolveSelected={resolveSelected}
+        placeholder={placeholder}
+        disabled={disabled || !resourceType}
+      />
+    </div>
   );
 };

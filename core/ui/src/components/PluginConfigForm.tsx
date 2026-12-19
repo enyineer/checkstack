@@ -12,7 +12,7 @@ import { JsonSchema } from "./DynamicForm";
 
 export interface PluginOption {
   id: string;
-  displayName: string;
+  label: string;
   description?: string;
   configSchema: JsonSchema;
 }
@@ -56,7 +56,7 @@ export const PluginConfigForm: React.FC<PluginConfigFormProps> = ({
             {plugins.map((plugin) => (
               <SelectItem key={plugin.id} value={plugin.id}>
                 <div>
-                  <div className="font-medium">{plugin.displayName}</div>
+                  <div className="font-medium">{plugin.label}</div>
                   {plugin.description && (
                     <div className="text-xs text-muted-foreground">
                       {plugin.description}
@@ -74,7 +74,7 @@ export const PluginConfigForm: React.FC<PluginConfigFormProps> = ({
           <div className="pt-4 border-t border-border">
             <h3 className="text-lg font-semibold">Configuration</h3>
             <p className="text-sm text-muted-foreground">
-              Configure the settings for {selectedPlugin.displayName}
+              Configure the settings for {selectedPlugin.label}
             </p>
           </div>
 

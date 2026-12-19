@@ -1,0 +1,67 @@
+# {{pluginNamePascal}}
+
+{{pluginDescription}}
+
+A single-package [Checkstack](https://enyineer.github.io/checkstack/) plugin: one
+npm package with a `common`, a `backend` and a `frontend` part.
+
+## Structure
+
+- `src/common` - the oRPC contract, Zod schemas, access rules, routes and plugin
+  metadata (`./common` export). Imported by both sides, so it imports neither.
+- `src/backend` - the backend plugin: router, service and Drizzle schema
+  (`./backend` export). Migrations live in `drizzle/` (generated, append-only).
+- `src/frontend` - the frontend plugin and its pages (`./frontend` export). It is
+  built as a Module Federation remote into `dist/` when you pack.
+
+`checkstack-scripts doctor` fails when `common` imports a sibling part or when
+the frontend imports the backend.
+
+## Development
+
+```bash
+bun run dev
+```
+
+Boots the Checkstack dev server with this plugin, hot reload for the backend and
+the frontend, and a persona switcher (`--as admin|editor|viewer|guest`).
+
+After changing `src/backend/schema.ts`, generate the next migration:
+
+```bash
+bun run generate
+```
+
+## Testing
+
+```bash
+bun run test
+```
+
+The common and backend tests run first, then the frontend tests (they need a
+DOM, so they run in their own process).
+
+`src/frontend/gates.test.ts` pins which dev persona (`admin`, `editor`,
+`viewer`, `guest`) may open each page, without a browser. The expectation lives
+in `src/frontend/route-audiences.ts`; change it when you change a route's
+`gate`.
+
+### Persona end-to-end tests
+
+```bash
+bun run dev          # in one terminal: the dev server (add --as viewer to start as a persona)
+bun run test:e2e     # in another: Playwright, signed in as each persona
+```
+
+`e2e/personas.e2e.ts` signs the browser in as a persona through the real
+dev-auth path (`test.use({ persona: "viewer" })`, `asPersona(...)` to switch
+mid-test) and checks the same `route-audiences.ts` against the running app.
+
+## Pack
+
+```bash
+bun run pack
+```
+
+Runs `checkstack-scripts doctor`, typechecks, lints, builds the frontend remote
+and writes ONE tarball to `.checkstack/pack/`. Upload it in the Plugin Manager.

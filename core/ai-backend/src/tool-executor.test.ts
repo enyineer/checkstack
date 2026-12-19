@@ -1,24 +1,23 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
-import { access, proc } from "@checkstack/common";
+import { defineAccessRule, proc } from "@checkstack/common";
 import type { AnyContractProcedure } from "@orpc/contract";
-import { createAiToolRegistry, type RegisteredAiTool } from "./tool-registry";
+import { type RegisteredAiTool } from "@checkstack/ai-backend-api";
+import { createAiToolRegistry } from "./tool-registry";
 import { createAiToolResolver } from "./resolver";
 import { buildProjectedTool } from "./projection";
-import { ToolValidationError } from "./propose-apply/validation-error";
+import { ToolValidationError } from "@checkstack/ai-backend-api";
 import {
   createPrincipalRpcClients,
   executeTool,
   ToolExecutionError,
 } from "./tool-executor";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
-const incidentRead = access("incident", "read", "View incidents", {
-  pluginId: "incident",
-});
+const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "View incidents" });
 
 const listIncidents = proc({
-  operationType: "query",
   userType: "authenticated",
   access: [incidentRead],
   ai: { effect: "read", description: "List incidents." },
@@ -49,7 +48,7 @@ function taggedClient({
   calls: Call[];
   result: unknown;
 }): RpcClient {
-  return {
+  return stubRpcClient({
     forPlugin: (def: { pluginId: string }) =>
       new Proxy(
         {},
@@ -66,7 +65,7 @@ function taggedClient({
             },
         },
       ),
-  } as unknown as RpcClient;
+  });
 }
 
 function projected(
@@ -258,7 +257,6 @@ describe("executeTool", () => {
 
   test("z.coerce.date() inputs accept the model's ISO string and reach the router as a Date", async () => {
     const coerceProc = proc({
-      operationType: "query",
       userType: "authenticated",
       access: [incidentRead],
       ai: { effect: "read", description: "Daily trend." },

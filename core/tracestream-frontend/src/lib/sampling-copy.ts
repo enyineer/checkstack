@@ -1,4 +1,5 @@
 import type { TraceSamplingConfig } from "@checkstack/tracestream-common";
+import { countLabel } from "@checkstack/common";
 
 /**
  * Turn a tail-sampling policy into plain-language sentences for the Settings
@@ -32,7 +33,7 @@ export function describeSamplingPolicy(config: TraceSamplingConfig): string[] {
 
   if (config.maxRetainedTracesPerHour !== null) {
     lines.push(
-      `At most ${formatCount(config.maxRetainedTracesPerHour)} traces are retained per hour; the rest keep a summary only.`,
+      `At most ${countLabel({ count: config.maxRetainedTracesPerHour, singular: "trace" })} are retained per hour; the rest keep a summary only.`,
     );
   }
 
@@ -59,8 +60,4 @@ export function formatBaselinePercent(rate: number): string {
       ? `${Math.round(percent)}`
       : percent.toFixed(percent < 0.1 ? 2 : 1);
   return `${rendered}%`;
-}
-
-function formatCount(n: number): string {
-  return n.toLocaleString("en-US");
 }

@@ -52,7 +52,7 @@ export const EnvironmentFieldsDialog: React.FC<
             This environment has no custom fields.
           </p>
         ) : (
-          <div className="overflow-hidden rounded-md border border-border bg-card">
+          <div className="overflow-clip rounded-md border border-border bg-card">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -81,7 +81,7 @@ export const EnvironmentFieldsDialog: React.FC<
           </div>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
         </DialogFooter>

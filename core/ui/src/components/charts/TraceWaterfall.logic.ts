@@ -1,3 +1,4 @@
+import { formatDuration } from "@checkstack/common";
 /**
  * Pure geometry/tree helpers for the {@link TraceWaterfall} component.
  *
@@ -219,23 +220,15 @@ export function flattenVisibleRows({
 }
 
 /**
- * Format a span duration for the waterfall's duration column and axis. Unlike
- * the coarse `formatDuration`, this keeps sub-second precision (spans are often
- * microseconds-to-milliseconds): a real sub-millisecond span reads as "<1 ms"
- * rather than a bare "0", millisecond spans keep whole ms, and second-plus
- * spans get one decimal so "1.4 s" stays honest.
+ * Format a span duration for the waterfall's duration column and axis: the
+ * shared `formatDuration` with sub-second precision (spans are often
+ * microseconds-to-milliseconds): a real sub-millisecond span reads as "<1ms"
+ * rather than a bare "0", millisecond spans keep whole ms, and sub-minute
+ * spans get one decimal so "1.4s" stays honest.
  */
 export function formatSpanDuration(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) return "0 ms";
-  if (ms === 0) return "0 ms";
-  if (ms < 1) return "<1 ms";
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`;
-  // Round to whole seconds FIRST so 119.5s becomes "2m 0s", never "1m 60s".
-  const totalSeconds = Math.round(ms / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}m ${seconds}s`;
+  const length = Number.isFinite(ms) ? Math.max(0, ms) : 0;
+  return formatDuration({ ms: length, style: "compact", fractional: true });
 }
 
 /** Size of the deterministic service-color palette (matches `--chart-1..5`). */

@@ -14,8 +14,7 @@ import {
   DialogTitle,
 } from "../Dialog";
 import { Skeleton } from "../Skeleton";
-import { usePerformance } from "../PerformanceProvider";
-import { cn } from "../../utils";
+import { cn, focusRing } from "../../utils";
 
 // Load the Monaco-backed editor chunk on demand WITHOUT React.lazy/Suspense.
 //
@@ -96,7 +95,6 @@ export const CodeEditor = ({
   deferInit,
 }: CodeEditorProps) => {
   const [popoutOpen, setPopoutOpen] = useState(false);
-  const { isLowPower } = usePerformance();
   // Resolved Monaco editor component (null until its chunk loads). Loaded
   // imperatively rather than via React.lazy/Suspense - see loadEditorModule.
   const TypefoxEditor = useTypefoxEditor();
@@ -148,10 +146,9 @@ export const CodeEditor = ({
             // Sits above the editor in the top-right corner. A faint background
             // keeps the muted icon legible over code; hover emphasises it.
             "absolute right-2 top-2 z-10 inline-flex h-7 w-7 items-center justify-center",
-            "rounded-md bg-background/70 text-muted-foreground",
-            !isLowPower && "backdrop-blur-sm",
+            "rounded-md border border-border bg-card text-muted-foreground",
             "transition-colors hover:bg-accent hover:text-accent-foreground",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+            focusRing, "focus-visible:ring-offset-1",
           )}
         >
           <Maximize2 className="h-4 w-4" />

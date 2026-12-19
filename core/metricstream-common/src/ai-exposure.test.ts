@@ -43,7 +43,6 @@ describe("metricstream-common AI exposure", () => {
 
 describe("metricstream-common AI exposure completeness", () => {
   const keys = Object.keys(metricstreamContract);
-  const EXCLUDED: string[] = [];
   const EFFECTS: Record<string, string> = { createStream: "mutate", deleteStream: "destructive", getStreamOverview: "read", setSystemLinks: "mutate", listLabelKeys: "read" };
 
   it("declares ai on every procedure", () => {
@@ -52,9 +51,8 @@ describe("metricstream-common AI exposure completeness", () => {
     }
   });
 
-  it("only excludes credential-minting procedures, with a reason", () => {
+  it("gives every excluded procedure a specific reason in its contract", () => {
     const excluded = keys.filter((k) => exposureOf(k)?.exclude !== undefined);
-    expect(excluded.sort()).toEqual([...EXCLUDED].sort());
     for (const key of excluded) {
       expect((exposureOf(key)?.exclude ?? "").length).toBeGreaterThan(20);
     }

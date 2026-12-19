@@ -1,8 +1,22 @@
+import { z } from "zod";
 import mysql from "mysql2/promise";
 import {
-  HealthCheckStrategy,
-  HealthCheckRunForAggregation,
   Versioned,
+  configString,
+  secret,
+  configNumber,
+  configBoolean,
+  MAX_HOSTNAME_CHARS,
+  MAX_IDENTIFIER_CHARS,
+  MAX_CREDENTIAL_CHARS,
+  MAX_PEM_CHARS,
+  migrationChain,
+  resolveOutboundCaIf,
+  withTrustCheckstackCertificates,
+} from "@checkstack/backend-api";
+import {
+  HealthCheckStrategyBase,
+  HealthCheckRunForAggregation,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
@@ -12,17 +26,12 @@ import {
   mergeRate,
   mergeCounter,
   mergeMinMax,
-  z,
-  configString,
-  configSecret,
-  configNumber,
-  configBoolean,
   type ConnectedClient,
   type TransportTimings,
-  type HealthCheckClientOptions,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-} from "@checkstack/backend-api";
+  type StrategyTemplate,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
@@ -30,10 +39,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  MysqlTransportClient,
-  SqlQueryRequest,
-  SqlQueryResult,
+import {
+  mysqlTransportPlugin,
+  type MysqlTransportClient,
+  type SqlQueryRequest,
+  type SqlQueryResult,
 } from "./transport-client";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -49,37 +59,54 @@ export const mysqlConfigSchema = baseStrategyConfigSchema.extend({
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. `password` stays a secret (never templatable - see
   // assertNoSecretTemplatableConflict).
-  host: configString({ "x-templatable": true, "x-destination": true }).describe(
-    "MySQL server hostname. Supports templating, e.g. {{ environment.host }}",
-  ),
+  host: configString({ "x-templatable": true, "x-destination": true })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe(
+      "MySQL server hostname. Supports templating, e.g. {{ environment.host }}",
+    ),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
     .max(65_535)
     .default(3306)
     .describe("MySQL port"),
-  database: configString({ "x-templatable": true }).describe(
-    "Database name. Supports templating, e.g. {{ environment.database }}",
-  ),
-  user: configString({ "x-templatable": true }).describe(
-    "Database user. Supports templating, e.g. {{ environment.user }}",
-  ),
-  password: configSecret({ id: "password" }).describe("Database password"),
-  ssl: configBoolean({}).default(false).describe("Use SSL/TLS connection"),
+  database: configString({ "x-templatable": true })
+    .max(MAX_IDENTIFIER_CHARS)
+    .describe(
+      "Database name. Supports templating, e.g. {{ environment.database }}",
+    ),
+  user: configString({ "x-templatable": true })
+    .max(MAX_IDENTIFIER_CHARS)
+    .describe(
+      "Database user. Supports templating, e.g. {{ environment.user }}",
+    ),
+  password: secret({ id: "password" })
+    .max(MAX_CREDENTIAL_CHARS)
+    .describe("Database password"),
+  ssl: configBoolean({}).default(false).describe("Use SSL/TLS connection")
+    .meta({ title: "Use SSL/TLS" }),
   sslRejectUnauthorized: configBoolean({})
     .default(false)
     .describe(
       "Verify the server's TLS certificate (only applies when SSL is enabled). Off by default; turn it on to reject self-signed / untrusted certificates.",
-    ),
+    )
+    .meta({ title: "Verify the server certificate" }),
   sslCa: configString({ "x-editor-types": ["raw"] })
+    .max(MAX_PEM_CHARS)
     .optional()
     .describe(
       "Optional PEM-encoded CA certificate(s) used to verify the server certificate when SSL verification is enabled (e.g. a private CA).",
-    ),
+    )
+    .meta({ title: "CA certificate" }),
+  trustCheckstackCertificates: configBoolean({})
+    .default(true)
+    .describe(
+      "Also trust the certificates added under Settings > Outbound network > Trusted certificates (only applies when SSL is enabled). The system root certificates stay trusted.",
+    )
+    .meta({ title: "Trust Checkstack's certificates" }),
 });
 
 export type MysqlConfig = z.infer<typeof mysqlConfigSchema>;
-export type MysqlConfigInput = z.input<typeof mysqlConfigSchema>;
 
 /**
  * Post-render validator for required connection fields. The stored values are
@@ -105,7 +132,7 @@ const mysqlResultSchema = healthResultSchema({
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Connection Time",
+    "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -129,7 +156,7 @@ type MysqlResult = z.infer<typeof mysqlResultSchema>;
 const mysqlAggregatedFields = {
   avgConnectionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Connection Time",
+    "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -141,7 +168,7 @@ const mysqlAggregatedFields = {
   }),
   maxConnectionTime: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Connection Time",
+    "x-chart-label": "Max connection time",
     "x-chart-unit": "ms",
     // Max within a bucket is dominated by single transient spikes, so a learned
     // baseline over it is highly noisy. Avg connection time already covers the
@@ -151,7 +178,7 @@ const mysqlAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -182,12 +209,13 @@ type MysqlAggregatedResult = InferAggregatedResult<
 
 interface DbQueryResult {
   rowCount: number;
+  rows?: unknown[];
 }
 
 /** TLS options handed to the MySQL driver when SSL is enabled. */
 export interface MysqlSslOptions {
   rejectUnauthorized: boolean;
-  ca?: string;
+  ca?: string | string[];
 }
 
 /**
@@ -199,13 +227,27 @@ export function buildMysqlSslOptions({
   ssl,
   sslRejectUnauthorized,
   sslCa,
+  trustedCa,
 }: {
   ssl?: boolean;
   sslRejectUnauthorized?: boolean;
   sslCa?: string;
+  /**
+   * The platform's trusted CA list (system roots plus the Trusted
+   * certificates), already resolved for THIS connection; merged with `sslCa`.
+   */
+  trustedCa?: readonly string[];
 }): MysqlSslOptions | undefined {
   if (!ssl) return undefined;
-  const ca = sslCa?.trim();
+  const custom = sslCa?.trim();
+  // Trusted certificates already include the system roots; a custom CA is
+  // added on top. Without trusted extras the custom CA alone is used (as before).
+  const ca =
+    trustedCa === undefined
+      ? custom
+      : custom
+        ? [...trustedCa, custom]
+        : [...trustedCa];
   return {
     rejectUnauthorized: sslRejectUnauthorized ?? false,
     ...(ca ? { ca } : {}),
@@ -250,7 +292,9 @@ const defaultDbClient: DbClient = {
           config.queryTimeout === undefined
             ? await connection.execute(sql)
             : await connection.execute({ sql, timeout: config.queryTimeout });
-        return { rowCount: Array.isArray(rows) ? rows.length : 0 };
+        return Array.isArray(rows)
+          ? { rowCount: rows.length, rows }
+          : { rowCount: 0 };
       },
       async end() {
         await connection.end();
@@ -263,47 +307,65 @@ const defaultDbClient: DbClient = {
 // STRATEGY
 // ============================================================================
 
-export class MysqlHealthCheckStrategy implements HealthCheckStrategy<
+export class MysqlHealthCheckStrategy extends HealthCheckStrategyBase<
   MysqlConfig,
   MysqlTransportClient,
   MysqlResult,
   typeof mysqlAggregatedFields
 > {
   id = "mysql";
-  displayName = "MySQL Health Check";
-  description = "MySQL database connectivity and query health check";
+  transport = mysqlTransportPlugin;
+  label = "MySQL";
+  description = "Connect to a MySQL database and run a query";
   category = StrategyCategory.DATABASE;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "mysql",
+      label: "MySQL database",
+      description: "Connect to MySQL and run a query.",
+      icon: "Database",
+      collectors: [{ collectorId: "healthcheck-mysql.query" }],
+    },
+  ];
 
   private dbClient: DbClient;
 
   constructor(dbClient: DbClient = defaultDbClient) {
+    super();
     this.dbClient = dbClient;
   }
 
   config: Versioned<MysqlConfig> = new Versioned({
-    version: 2,
+    version: 3,
     schema: mysqlConfigSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof mysqlConfigSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no config changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      })
+      .step({
+        fromVersion: 2,
+        toVersion: 3,
+        description:
+          "Add trustCheckstackCertificates (enabled for existing checks)",
+        // IDEMPOTENT: an explicit choice is kept; only a missing field is set.
+        migrate: (data) => withTrustCheckstackCertificates(data),
+      }),
   });
 
   result: Versioned<MysqlResult> = new Versioned({
     version: 2,
     schema: mysqlResultSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof mysqlResultSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -312,36 +374,30 @@ export class MysqlHealthCheckStrategy implements HealthCheckStrategy<
   });
 
   mergeResult(
-    existing: MysqlAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<MysqlResult>,
+    { existing, run }: { existing: MysqlAggregatedResult | undefined; run: HealthCheckRunForAggregation<MysqlResult> },
   ): MysqlAggregatedResult {
     const metadata = run.metadata;
 
     const avgConnectionTime = mergeAverage(
-      existing?.avgConnectionTime,
-      metadata?.connectionTimeMs,
+      { existing: existing?.avgConnectionTime, value: metadata?.connectionTimeMs },
     );
 
     const maxConnectionTime = mergeMinMax(
-      existing?.maxConnectionTime,
-      metadata?.connectionTimeMs,
+      { existing: existing?.maxConnectionTime, value: metadata?.connectionTimeMs },
     );
 
     const isSuccess = metadata?.connected ?? false;
-    const successRate = mergeRate(existing?.successRate, isSuccess);
+    const successRate = mergeRate({ existing: existing?.successRate, success: isSuccess });
 
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({ existing: existing?.errorCount, increment: hasError });
 
     return { avgConnectionTime, maxConnectionTime, successRate, errorCount };
   }
 
-  async createClient(
-    config: MysqlConfigInput,
-    options?: HealthCheckClientOptions,
+  protected async connect(
+    { config: validatedConfig, signal }: { config: MysqlConfig; signal?: AbortSignal },
   ): Promise<ConnectedClient<MysqlTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: the connection fields are templatable strings, so their
     // presence cannot be checked at store time. The executor has already
     // rendered `{{ environment.* }}`; reject a render that collapsed to empty so
@@ -369,6 +425,13 @@ export class MysqlHealthCheckStrategy implements HealthCheckStrategy<
       ssl: validatedConfig.ssl,
       sslRejectUnauthorized: validatedConfig.sslRejectUnauthorized,
       sslCa: validatedConfig.sslCa,
+      // Read per connection (never cached) so a certificate added in the UI
+      // applies without a restart. Only needed when SSL is on.
+      trustedCa: validatedConfig.ssl
+        ? await resolveOutboundCaIf({
+            trust: validatedConfig.trustCheckstackCertificates,
+          })
+        : undefined,
     });
     const connectStart = performance.now();
     const connection = await this.dbClient.connect({
@@ -390,16 +453,16 @@ export class MysqlHealthCheckStrategy implements HealthCheckStrategy<
     const closeConnection = () => {
       if (closed) return;
       closed = true;
-      options?.signal?.removeEventListener("abort", closeConnection);
+      signal?.removeEventListener("abort", closeConnection);
       connection.end().catch(() => {
         // Ignore close errors
       });
     };
-    if (options?.signal?.aborted) {
+    if (signal?.aborted) {
       closeConnection();
       throw new Error("MySQL connection aborted (run timed out)");
     }
-    options?.signal?.addEventListener("abort", closeConnection, {
+    signal?.addEventListener("abort", closeConnection, {
       once: true,
     });
     const timings: TransportTimings = {
@@ -415,7 +478,10 @@ export class MysqlHealthCheckStrategy implements HealthCheckStrategy<
             0,
             Math.round(performance.now() - queryStart),
           );
-          return { rowCount: result.rowCount };
+          return {
+            rowCount: result.rowCount,
+            ...(result.rows ? { rows: result.rows } : {}),
+          };
         } catch (error) {
           return {
             rowCount: 0,
@@ -428,7 +494,7 @@ export class MysqlHealthCheckStrategy implements HealthCheckStrategy<
     return {
       client,
       timings,
-      close: closeConnection,
+      close: async () => closeConnection(),
     };
   }
 }

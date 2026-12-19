@@ -1,19 +1,19 @@
 import { describe, it, expect, mock } from "bun:test";
 import type { CacheManager, CacheProvider } from "@checkstack/cache-api";
 import type { SystemHealthStatusResponse } from "@checkstack/healthcheck-common";
-import { createHealthCheckCache, type HealthStatusReader } from "./cache";
+import { createHealthCheckCache, statusKey, type HealthStatusReader } from "./cache";
 
 function createMemoryProvider(): CacheProvider {
   const store = new Map<string, unknown>();
   return {
-    get: async <T>(key: string) => store.get(key) as T | undefined,
-    set: async (key, value) => {
+    get: async <T>({ key }: { key: string }) => store.get(key) as T | undefined,
+    set: async ({ key, value }) => {
       store.set(key, value);
     },
-    delete: async (key) => {
+    delete: async ({ key }) => {
       store.delete(key);
     },
-    deleteByPrefix: async (prefix) => {
+    deleteByPrefix: async ({ prefix }) => {
       let removed = 0;
       for (const key of [...store.keys()]) {
         if (key.startsWith(prefix)) {
@@ -23,7 +23,7 @@ function createMemoryProvider(): CacheProvider {
       }
       return removed;
     },
-    has: async (key) => store.has(key),
+    has: async ({ key }) => store.has(key),
   };
 }
 
@@ -290,5 +290,64 @@ describe("HealthCheckCache.readMatrix", () => {
     const matrix = await cache.readMatrix(["sys-1"]);
     expect(matrix["sys-1"]!.status).toBe("healthy");
     expect(matrix["sys-1"]!.environments["prod"]!.status).toBe("unhealthy");
+  });
+});
+
+describe("HealthCheckCache keys: rollup, env-less slice and environments never collide", () => {
+  it("serves the env-less slice and the rollup from different entries", async () => {
+    // A system with a fanned-out check (prod failing) and an opted-out,
+    // env-less check (passing): the env-less slice is healthy, the rollup is not.
+    const getSystemHealthStatus = mock(
+      async (_systemId: string, environmentId?: string | null) =>
+        response(environmentId === null ? "healthy" : "unhealthy"),
+    );
+    const { cache } = setup({ reader: { getSystemHealthStatus } });
+
+    expect((await cache.read("sys-1")).status).toBe("unhealthy");
+    expect((await cache.read("sys-1", null)).status).toBe("healthy");
+    expect((await cache.read("sys-1")).status).toBe("unhealthy");
+    expect(getSystemHealthStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it("an env-less slice change evicts the env-less entry and the rollup", async () => {
+    let envless = response("healthy", [{ configurationId: "c1", status: "healthy" }]);
+    const getSystemHealthStatus = mock(
+      async (_systemId: string, environmentId?: string | null) =>
+        environmentId === null ? envless : response("unhealthy"),
+    );
+    const { cache } = setup({ reader: { getSystemHealthStatus } });
+    await cache.read("sys-1");
+    await cache.read("sys-1", null);
+
+    const previous = envless;
+    envless = response("degraded", [{ configurationId: "c1", status: "degraded" }]);
+    await cache.reconcile({ systemId: "sys-1", environmentId: null, previous, next: envless });
+
+    expect((await cache.read("sys-1", null)).status).toBe("degraded");
+    await cache.read("sys-1");
+    expect(getSystemHealthStatus).toHaveBeenCalledTimes(4);
+  });
+
+  it("keys are distinct for every view and no system id prefixes another", () => {
+    const keys = [
+      statusKey("a"),
+      statusKey("a", null),
+      statusKey("a", "none"),
+      statusKey("a", "all"),
+      statusKey("ab"),
+      statusKey("a:b"),
+      statusKey("a", "b:all"),
+    ];
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("invalidating one system leaves a system whose id it prefixes warm", async () => {
+    const getSystemHealthStatus = mock(async () => response("healthy"));
+    const { cache } = setup({ reader: { getSystemHealthStatus } });
+    await cache.read("a");
+    await cache.read("ab");
+    await cache.invalidateSystem("a");
+    await cache.read("ab");
+    expect(getSystemHealthStatus).toHaveBeenCalledTimes(2);
   });
 });

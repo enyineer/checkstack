@@ -1,15 +1,12 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { AuthUser } from "@checkstack/backend-api";
 import {
   aiAccess,
-  pluginMetadata as aiPluginMetadata,
   FindToolsInputSchema,
   FindToolsOutputSchema,
   type AiTransport,
   type FindToolsInput,
-  type FindToolsOutput,
-} from "@checkstack/ai-common";
-import type { RegisteredAiTool } from "../tool-registry";
+  type FindToolsOutput } from "@checkstack/ai-common";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { rankTools } from "./rank-tools";
 
 /** Registry (provider-safe) name of the discovery tool. */
@@ -33,7 +30,7 @@ export function createFindToolsTool({
   getCandidates: (args: {
     principal: AuthUser;
     transport?: AiTransport;
-  }) => RegisteredAiTool[];
+  }) => RegisteredAiTool[] | Promise<RegisteredAiTool[]>;
 }): RegisteredAiTool<FindToolsInput, FindToolsOutput> {
   return {
     name: "findTools",
@@ -47,13 +44,16 @@ export function createFindToolsTool({
       "conversation.",
     effect: "read",
     core: true,
+    // Discovery returns names and runs nothing, so a call may use it.
+    callAssistant: true,
     input: FindToolsInputSchema,
     output: FindToolsOutputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(aiPluginMetadata, aiAccess.chatUse),
+      aiAccess.chatUse.qualifiedId,
     ],
     async execute({ input, principal, transport }) {
-      const candidates = getCandidates({ principal, transport }).filter(
+      const allowed = await getCandidates({ principal, transport });
+      const candidates = allowed.filter(
         (tool) => tool.name !== FIND_TOOLS_TOOL_NAME,
       );
       const hits = rankTools({

@@ -1,0 +1,54 @@
+import { describe, expect, it } from "bun:test";
+import { auditConfigBounds } from "@checkstack/backend-api";
+import { automationActionExtensionPoint } from "@checkstack/automation-backend-api";
+import {
+  createMockLogger,
+  createMockRpcClient,
+  createTestPlugin,
+} from "@checkstack/test-utils-backend";
+import plugin from "./index";
+import { {{localNameCamel}}Action } from "./action";
+
+function executionContext({ message }: { message: string }) {
+  return {
+    config: { message },
+    consumedArtifacts: {},
+    runId: "run-1",
+    automationId: "automation-1",
+    contextKey: null,
+    logger: createMockLogger(),
+    getService: async () => {
+      throw new Error("This action uses no service.");
+    },
+    rpcClient: createMockRpcClient(),
+  };
+}
+
+describe("{{pluginBaseName}} automation action", () => {
+  it("registers the action through the extension point", async () => {
+    const t = createTestPlugin({ plugin });
+    await t.init();
+    const [contribution] = t.contributionsTo(automationActionExtensionPoint);
+    expect(contribution?.args[0]).toBe({{localNameCamel}}Action);
+  });
+
+  it("keeps every config field described and bounded", () => {
+    expect(
+      auditConfigBounds({ schema: {{localNameCamel}}Action.config.schema }),
+    ).toEqual([]);
+  });
+
+  it("writes the message to the run log", async () => {
+    const context = executionContext({ message: "hello" });
+    const result = await {{localNameCamel}}Action.execute(context);
+    expect(result.success).toBe(true);
+    expect(context.logger.info).toHaveBeenCalled();
+  });
+
+  it("dry-runs without side effects and reports an empty message as a problem", async () => {
+    const plan = await {{localNameCamel}}Action.dryRun?.(executionContext({ message: "hi" }));
+    expect(plan?.success).toBe(true);
+    const problem = await {{localNameCamel}}Action.dryRun?.(executionContext({ message: " " }));
+    expect(problem?.success).toBe(false);
+  });
+});

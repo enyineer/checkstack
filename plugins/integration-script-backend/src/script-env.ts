@@ -12,7 +12,7 @@
  * array-element suggestions. Everything is a plain string var — there's no
  * JSON blob, since the container has no `jq` to parse it.
  */
-import type { ActionRunScope } from "@checkstack/automation-backend";
+import type { ActionRunScope } from "@checkstack/automation-backend-api";
 import { toShellEnvKey } from "@checkstack/automation-common";
 
 function isScalar(value: unknown): value is string | number | boolean {

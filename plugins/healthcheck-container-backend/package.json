@@ -8,7 +8,8 @@
     "pluginId": "healthcheck-container",
     "bundle": [
       "@checkstack/healthcheck-container-common"
-    ]
+    ],
+    "satellite": true
   },
   "scripts": {
     "typecheck": "tsgo -b",
@@ -19,14 +20,16 @@
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/healthcheck-backend-api": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
-    "@checkstack/healthcheck-container-common": "workspace:*"
+    "@checkstack/healthcheck-container-common": "workspace:*",
+    "zod": "^4.2.1"
   },
   "devDependencies": {
-    "@types/bun": "^1.0.0",
-    "typescript": "^5.0.0",
+    "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*"
+    "@types/bun": "^1.0.0",
+    "typescript": "^5.0.0"
   },
   "description": "Checkstack healthcheck-container-backend plugin",
   "author": {

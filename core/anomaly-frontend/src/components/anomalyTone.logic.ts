@@ -2,11 +2,11 @@
  * Maps anomaly states to the colorblind-safe status triad used across the
  * design system. Confirmed anomalies read as `warn`; suspicious (not yet
  * confirmed) ones read as `unknown`. The classes come from the shared
- * `pillToneStyles` table rather than a private copy, so this surface cannot
- * drift from the rest of the design system.
+ * Porcelain status tokens (`statusKindStyles`) rather than a private copy, so
+ * this surface cannot drift from the rest of the design system.
  */
 
-import { pillToneStyles } from "@checkstack/ui";
+import { statusKindStyles } from "@checkstack/ui";
 
 export type AnomalyTone = "warn" | "unknown";
 
@@ -17,9 +17,17 @@ export interface AnomalyToneStyles {
   text: string;
 }
 
+const toneClasses = (kind: "degraded" | "nodata"): AnomalyToneStyles => ({
+  pill: statusKindStyles[kind].text,
+  dot: statusKindStyles[kind].fill,
+  // Porcelain has no coloured stripes: the card's left rule is a neutral hairline.
+  accent: "bg-border",
+  text: statusKindStyles[kind].text,
+});
+
 const TONE_STYLES: Record<AnomalyTone, AnomalyToneStyles> = {
-  warn: pillToneStyles.warn,
-  unknown: pillToneStyles.unknown,
+  warn: toneClasses("degraded"),
+  unknown: toneClasses("nodata"),
 };
 
 /** The tone for a single anomaly state string. */

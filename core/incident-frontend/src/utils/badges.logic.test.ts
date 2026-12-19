@@ -1,13 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import type { StatusOrNeutral } from "@checkstack/common";
 import type {
   IncidentSeverity,
   IncidentStatus,
 } from "@checkstack/incident-common";
 import {
-  getIncidentSeverityAccentClass,
   presentIncidentSeverity,
   presentIncidentStatus,
-  type StatusTone,
 } from "./badges.logic";
 
 describe("presentIncidentStatus", () => {
@@ -23,36 +22,28 @@ describe("presentIncidentStatus", () => {
     expect(presentIncidentStatus(status)).toEqual({ label });
   });
 
-  test("carries NO tone: severity owns the row's hue", () => {
+  test("carries NO status kind: severity owns the row's hue", () => {
     // An incident shows severity AND status; colouring both puts two competing
     // scales on one line (a red "Investigating" beside an amber "Major" reads
-    // as a contradiction). A tone returned here would be unused weight that
+    // as a contradiction). A status returned here would be unused weight that
     // invites re-colouring the status later.
     for (const [status] of cases) {
-      expect(presentIncidentStatus(status)).not.toHaveProperty("tone");
+      expect(presentIncidentStatus(status)).not.toHaveProperty("status");
     }
   });
 });
 
 describe("presentIncidentSeverity", () => {
-  const cases: Array<[IncidentSeverity, StatusTone, string]> = [
+  const cases: Array<[IncidentSeverity, StatusOrNeutral, string]> = [
     ["critical", "down", "Critical"],
-    ["major", "warn", "Major"],
-    ["minor", "info", "Minor"],
+    ["major", "degraded", "Major"],
+    ["minor", "neutral", "Informational"],
   ];
 
   test.each(cases)(
-    "maps %s to tone %s + label %s",
-    (severity, tone, label) => {
-      expect(presentIncidentSeverity(severity)).toEqual({ tone, label });
+    "maps %s to status %s + label %s",
+    (severity, status, label) => {
+      expect(presentIncidentSeverity(severity)).toEqual({ status, label });
     },
   );
-});
-
-describe("getIncidentSeverityAccentClass", () => {
-  test("derives the accent class from the same triad tone as the badge", () => {
-    expect(getIncidentSeverityAccentClass("critical")).toBe("bg-status-down");
-    expect(getIncidentSeverityAccentClass("major")).toBe("bg-status-warn");
-    expect(getIncidentSeverityAccentClass("minor")).toBe("bg-status-info");
-  });
 });

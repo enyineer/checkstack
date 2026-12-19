@@ -1,6 +1,6 @@
 ---
 title: Reference
-description: Configuration, retention defaults, public API, GitOps schemas, and the UI navigation glossary for Checkstack operators.
+description: Configuration, retention defaults, public API, GitOps schemas, and the UI tour and glossary for Checkstack operators.
 ---
 
 import { CardGrid, LinkCard } from "@astrojs/starlight/components";
@@ -19,6 +19,26 @@ The reference section is the operator's lookup material. Pages here are authorit
     title="UI tour"
     description="Annotated walkthrough of every page in the UI - what each surface is for and the actions you can take from it."
     href="/checkstack/user-guide/reference/ui-tour/"
+  />
+  <LinkCard
+    title="Glossary"
+    description="One name per object - System, Health check, SLO, Incident, Signal, Stream and more - with where each one lives."
+    href="/checkstack/user-guide/reference/glossary/"
+  />
+  <LinkCard
+    title="Problem kinds"
+    description="Every kind of problem: what opens and closes it, its recovery time, who can see it and who hears about it."
+    href="/checkstack/user-guide/reference/problem-kinds/"
+  />
+  <LinkCard
+    title="Navigation changes"
+    description="Where every page moved in the redesigned navigation: old sidebar groups and old URLs mapped to the new ones."
+    href="/checkstack/user-guide/reference/navigation-changes/"
+  />
+  <LinkCard
+    title="Settings pages"
+    description="Every page under Settings in the Personal, Organization and Platform groups, with its address and what it controls."
+    href="/checkstack/user-guide/reference/settings/"
   />
   <LinkCard
     title="Retention and limits"
@@ -47,7 +67,7 @@ The reference section is the operator's lookup material. Pages here are authorit
   />
   <LinkCard
     title="API keys"
-    description="Generate, rotate, and revoke personal API keys for the public REST API."
+    description="Create, rotate, and revoke application API keys for the public REST API. Personal access tokens are covered separately."
     href="/checkstack/user-guide/reference/api-keys/"
   />
 </CardGrid>

@@ -4,7 +4,7 @@
  *
  * Unlike a static name-pattern prune, this keeps the transitive runtime-
  * dependency closure of the satellite AND of every plugin it loads dynamically
- * (`healthcheck-*-backend` / `collector-*-backend`), so neither a static
+ * (every package that declares `checkstack.satellite: true`), so neither a static
  * satellite dependency (e.g. a telemetry contract) nor a shared plugin contract
  * a backend depends on can be deleted by accident - both of which surface only
  * as an `ENOENT` crash loop at runtime, never at build time.
@@ -35,6 +35,7 @@ async function main() {
   const packages: PrunePackage[] = discovered.map((p) => ({
     name: p.name,
     relDir: p.relDir,
+    ...(p.checkstack === undefined ? {} : { checkstack: p.checkstack }),
     deps: checkstackWorkspaceDeps(p, { includeDev: false }),
   }));
   if (!packages.some((p) => p.name === SATELLITE_NAME)) {

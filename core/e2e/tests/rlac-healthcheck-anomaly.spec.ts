@@ -1,5 +1,6 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
+import { addMemberToOpenTeam, createTeamAndOpen } from "./support/teams";
 
 /**
  * RLAC / team-scoped access for the HEALTH-CHECK editor and its embedded ANOMALY
@@ -11,7 +12,7 @@ import type { Page } from "@playwright/test";
  * require the GLOBAL rule, so a team-scoped manager who owns a check - but holds
  * no global health-check / anomaly rule - either could not open the editor or
  * saw an anomaly "Save Defaults" button whose Save always 403'd. The anomaly
- * writes now `parentScope` on the owning health-check configuration
+ * writes now `parent` on the owning health-check configuration
  * (`healthcheck.healthcheck`), so managing the check authorizes reading and
  * editing its anomaly settings.
  *
@@ -23,15 +24,15 @@ import type { Page } from "@playwright/test";
  *    team grant, not just the global rule);
  *  - can view the check's Collector details (the editor's `getCollectors` read
  *    succeeds under the team grant - the exact endpoint that used to 403);
- *  - and can open the "Anomaly Defaults" panel and SAVE it (the anomaly
- *    read+write succeed under the team grant, via the new parentScope).
+ *  - and can open the "Anomaly defaults" panel and SAVE it (the anomaly
+ *    read+write succeed under the team grant, via the new parent).
  *
  * Runs in the `chromium` (admin) project: the test seeds as the admin, then
  * registers its OWN namespaced member in a fresh context so it never depends on
  * (or perturbs) the shared MEMBER session. Team grants resolve live per request,
  * so the member only needs to reload to pick up the new access.
  *
- * NOTE: the sibling anomaly surface "Anomaly Exceptions" (in the per-system
+ * NOTE: the sibling anomaly surface "Anomaly exceptions" (in the per-system
  * ASSIGNMENT editor) is gated by MANAGE on the parent `catalog.system` - the
  * exact system-grant path already exercised end to end by
  * `rlac-team-scoped.spec.ts` (grant "System", then act on only that system). Its
@@ -56,33 +57,33 @@ const NAV = 60_000;
 
 /** Create an HTTP health check as the admin, via the real create flow. */
 async function createHealthCheck(page: Page, name: string): Promise<void> {
-  await page.goto("/healthcheck/config/create", { timeout: NAV });
+  await page.goto("/health-checks/new", { timeout: NAV });
   await page
-    .getByRole("heading", { name: "HTTP/HTTPS Health Check" })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "New Health Check", level: 2 }),
-  ).toBeVisible({ timeout: NAV });
+    .getByRole("radio", { name: /Website or API/ })
+    .click({ timeout: NAV });
+  // Drop the template's request item (it needs a URL); a name is enough.
+  await page.getByRole("button", { name: /^Remove / }).click();
   await page.getByLabel("Name").fill(name);
-  const save = page.getByRole("button", { name: "Save" });
-  await expect(save).toBeEnabled();
-  await save.click();
-  // Create navigates back to the config list where the new row shows up.
-  await expect(
-    page.getByRole("row", { name: new RegExp(name) }),
-  ).toBeVisible({ timeout: NAV });
+  await page.getByRole("button", { name: "Save without running" }).click();
+  // Create hands over to the new check's editor.
+  await expect(page).toHaveURL(/\/health-checks\/[0-9a-f-]{36}$/, {
+    timeout: NAV,
+  });
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible({
+    timeout: NAV,
+  });
 }
 
 /** Self-register a fresh, non-admin member and land logged in. */
 async function registerMember(page: Page): Promise<void> {
   await page.goto("/auth/register", { timeout: NAV });
   await expect(
-    page.getByRole("heading", { name: "Create your account" }),
+    page.getByRole("heading", { name: "Sign up" }),
   ).toBeVisible({ timeout: NAV });
   await page.locator("#name").fill(MEMBER.name);
   await page.locator("#email").fill(MEMBER.email);
   await page.locator("#password").fill(MEMBER.password);
-  await page.getByRole("button", { name: "Create Account" }).click();
+  await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL((url) => url.pathname === "/", { timeout: NAV });
   await expect(
     page.getByRole("button", { name: MEMBER.name }),
@@ -108,67 +109,29 @@ test("a team member managing a check can open its editor and manage its anomaly 
 
     // Baseline NEGATIVE: with no grant and no global health-check rule, the
     // member cannot reach the health-check config surface at all.
-    await memberPage.goto("/healthcheck/config", { timeout: NAV });
-    await expect(memberPage.getByText("Access Denied")).toBeVisible({
+    await memberPage.goto("/health-checks", { timeout: NAV });
+    await expect(memberPage.getByText("Access denied")).toBeVisible({
       timeout: NAV,
     });
 
     // --- ADMIN: create a team, add the member, grant MANAGE on the check ----
-    await page.goto("/auth/teams", { timeout: NAV });
+    await page.goto("/settings/access/teams", { timeout: NAV });
     await expect(page.getByRole("heading", { name: "Teams" })).toBeVisible({
       timeout: NAV,
     });
-    await page.getByRole("button", { name: "Create Team" }).click();
-    const createDialog = page.getByRole("dialog");
-    await expect(
-      createDialog.getByRole("heading", { name: "Create Team" }),
-    ).toBeVisible();
-    await createDialog.getByLabel("Name").fill(TEAM_NAME);
-    await createDialog
-      .getByRole("button", { name: "Create", exact: true })
-      .click();
+    await createTeamAndOpen({ page, teamName: TEAM_NAME });
+    await addMemberToOpenTeam({ page, member: MEMBER });
 
-    // The teams list can lag the create: the success toast that used to be
-    // asserted here fires BEFORE the list refetches, so waiting on it never
-    // helped, and under full-suite load the lag has exceeded the test timeout.
-    // Reload if the row has not appeared rather than waiting indefinitely on a
-    // refetch that may already have settled elsewhere. Same pattern as
-    // rlac-automation-team.spec.ts, which is why that spec stays green under
-    // load while this one did not.
-    const manage = page.getByRole("dialog");
-    await expect(async () => {
-      const row = page.getByRole("row", { name: new RegExp(TEAM_NAME) });
-      if (!(await row.isVisible().catch(() => false))) {
-        await page.reload();
-      }
-      await row.getByRole("button", { name: /Manage/i }).click();
-      // SHORT: inside a `toPass` loop, so it must fail fast enough to retry.
-      await expect(
-        manage.getByRole("heading", { name: new RegExp(`Manage ${TEAM_NAME}`) }),
-      ).toBeVisible({ timeout: 5000 });
-    }).toPass({ timeout: NAV });
-
-    // Add the member by email (combobox results are buttons in a portal).
-    await manage
-      .getByPlaceholder("Add a user by name or email")
-      .fill(MEMBER.email);
-    await page.getByRole("button", { name: new RegExp(MEMBER.name) }).click();
-    // Durable outcome, not the auto-dismissing toast: the member is now listed
-    // in the team's manage dialog.
-    await expect(
-      manage.getByText(MEMBER.email, { exact: false }),
-    ).toBeVisible({ timeout: NAV });
-
-    // Grant MANAGE on the check: pick the "Healthcheck" resource type (the
+    // Grant MANAGE on the check: pick the "Health check" resource type (the
     // health-check config type is humanized from its access-rule resource
     // "healthcheck"), then search + pick the check. A new grant defaults to
     // Manage (relation "editor").
-    await manage.getByRole("combobox", { name: "Resource type" }).click();
-    await page.getByRole("option", { name: "Healthcheck", exact: true }).click();
-    const resourceSearch = manage.getByPlaceholder("Search resources by name");
+    await page.getByRole("combobox", { name: "Resource type" }).click();
+    await page.getByRole("option", { name: "Health check", exact: true }).click();
+    const resourceSearch = page.getByPlaceholder("Search resources by name");
     await resourceSearch.click();
     await resourceSearch.pressSequentially(CHECK, { delay: 30 });
-    const grantResult = page.getByRole("button", { name: CHECK, exact: true });
+    const grantResult = page.getByRole("option", { name: CHECK, exact: true });
     await expect(grantResult).toBeVisible({ timeout: 15_000 });
     await grantResult.click();
     await expect(page.getByText("Access granted")).toBeVisible({
@@ -177,7 +140,7 @@ test("a team member managing a check can open its editor and manage its anomaly 
 
     // --- MEMBER: the grant unlocks the check editor + its config -----------
     // The config surface is now reachable (was Access Denied above).
-    await memberPage.goto("/healthcheck/config", { timeout: NAV });
+    await memberPage.goto("/health-checks", { timeout: NAV });
     const row = memberPage.getByRole("row", { name: new RegExp(CHECK) });
     await expect(row).toBeVisible({ timeout: NAV });
 
@@ -186,49 +149,40 @@ test("a team member managing a check can open its editor and manage its anomaly 
     // reads succeed under the team grant) and seeds the saved Name.
     await row.getByRole("button", { name: "Edit configuration" }).click();
     await expect(
-      memberPage.getByRole("heading", { name: `Edit: ${CHECK}`, level: 2 }),
+      memberPage.getByRole("heading", { name: CHECK, level: 1 }),
     ).toBeVisible({ timeout: NAV });
     await expect(memberPage.getByLabel("Name")).toHaveValue(CHECK);
 
     // POSITIVE "view the Collector details": open the check-item picker. The
     // editor's `getCollectors` read - the exact endpoint that used to 403 for a
     // team-scoped manager - resolves under the team grant, so the picker lists
-    // the strategy's collector by its DISPLAY NAME + description ("HTTP
-    // Request"). If getCollectors had denied, availableCollectors would be
-    // empty, the "Add check item" affordance would be absent, and this would
-    // fail - so this asserts the member can view the collector details.
-    await memberPage.getByRole("button", { name: /Add check item/ }).click();
+    // the strategy's collector by its DISPLAY NAME ("HTTP Request"). If
+    // getCollectors had denied, the "Also check" picker would be empty.
+    await memberPage.getByRole("button", { name: "Also check" }).click();
+    const picker = memberPage.getByRole("dialog");
     await expect(
-      memberPage.getByRole("heading", { name: "Add Check Item" }),
+      picker.getByRole("heading", { name: /HTTP request/i }),
     ).toBeVisible({ timeout: NAV });
-    await expect(
-      memberPage.getByRole("button", { name: /HTTP Request/ }),
-    ).toBeVisible({ timeout: NAV });
+    await memberPage.keyboard.press("Escape");
 
-    // POSITIVE "reach and manage these settings": open the "Anomaly Defaults"
-    // panel (its `getAnomalyConfig` read now parentScopes on the check) and
-    // save it (its `updateAnomalyConfig` write parentScopes on the check).
-    await memberPage
-      .getByRole("button", { name: "Anomaly Defaults" })
-      .click();
-    const saveDefaults = memberPage.getByRole("button", {
-      name: "Save Defaults",
-    });
-    await expect(saveDefaults).toBeEnabled({ timeout: NAV });
+    // POSITIVE "reach and manage these settings": the "Anomaly defaults"
+    // section under "More" (its `getAnomalyConfig` read parentScopes on the
+    // check), saved with the page's one Save (its `updateAnomalyConfig` write
+    // parentScopes on the check). Turning detection off makes it dirty.
+    const more = memberPage.locator("#hc-section-more");
+    const expandMore = more.getByRole("button", { name: "Edit" });
+    if (await expandMore.isVisible()) await expandMore.click();
+    const anomaly = memberPage.getByRole("region", { name: "Anomaly defaults" });
+    await expect(anomaly).toBeVisible({ timeout: NAV });
+    await anomaly.getByRole("switch").first().click();
 
-    // Assert the WRITE's response rather than the "settings saved" toast. The
-    // toast auto-dismisses, so asserting it races its own display duration -
-    // the flake this suite kept hitting. The response is durable and says
-    // exactly what this test is about: a team-scoped member's write is
-    // AUTHORIZED (a 403 from the parentScope gate fails here loudly, where a
-    // missing toast could be mistaken for a slow render).
     const saved = memberPage.waitForResponse(
       (response) =>
-        response.url().includes("/api/anomaly/updateAnomalyConfig") &&
+        /\/api\/anomaly\/(v\d+\/)?updateAnomalyConfig/.test(response.url()) &&
         response.request().method() === "POST",
       { timeout: NAV },
     );
-    await saveDefaults.click();
+    await memberPage.getByRole("button", { name: "Save", exact: true }).click();
     const savedResponse = await saved;
     expect(savedResponse.status()).toBe(200);
   } finally {

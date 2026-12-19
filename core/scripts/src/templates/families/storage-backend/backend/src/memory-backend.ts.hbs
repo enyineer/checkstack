@@ -1,0 +1,96 @@
+import {
+  StorageIntegrityError,
+  StorageObjectTooLargeError,
+  bytesToStream,
+  sha256Hex,
+  streamToBytes,
+  type StorageBackend,
+} from "@checkstack/storage-backend-api";
+
+interface StoredObject {
+  bytes: Uint8Array;
+  contentType: string;
+}
+
+/**
+ * Objects kept in memory, keyed by namespace and SHA-256. A teaching
+ * implementation of the {@link StorageBackend} contract: replace the `Map` with
+ * calls to your store (a bucket, a folder, a database). Keep the guarantees:
+ * a write is verified against its declared size and SHA-256 before it is kept,
+ * and a reader never sees a partial or wrong object.
+ */
+export function createMemoryBackend({
+  maxObjectBytes,
+}: {
+  maxObjectBytes: number;
+}): StorageBackend {
+  const namespaces = new Map<string, Map<string, StoredObject>>();
+  const namespaceOf = ({ namespace }: { namespace: string }) => {
+    let objects = namespaces.get(namespace);
+    if (!objects) {
+      objects = new Map();
+      namespaces.set(namespace, objects);
+    }
+    return objects;
+  };
+
+  return {
+    async put({ namespace, sha256, size, contentType, body }) {
+      if (size > maxObjectBytes) {
+        throw new StorageObjectTooLargeError({
+          size,
+          maxObjectBytes,
+          adapterName: "in-memory",
+        });
+      }
+      const bytes = await streamToBytes({ stream: body, maxBytes: maxObjectBytes });
+      if (bytes.byteLength !== size || sha256Hex({ bytes }) !== sha256) {
+        throw new StorageIntegrityError({
+          message: "The bytes written do not match the declared size and SHA-256.",
+        });
+      }
+      namespaceOf({ namespace }).set(sha256, { bytes, contentType });
+    },
+
+    async get({ namespace, sha256, range }) {
+      const object = namespaceOf({ namespace }).get(sha256);
+      if (!object) return undefined;
+      const end = range?.endInclusive ?? object.bytes.byteLength - 1;
+      const slice = range
+        ? object.bytes.subarray(range.start, end + 1)
+        : object.bytes;
+      return {
+        size: slice.byteLength,
+        contentType: object.contentType,
+        stream: bytesToStream({ bytes: slice }),
+      };
+    },
+
+    async head({ namespace, sha256 }) {
+      const object = namespaceOf({ namespace }).get(sha256);
+      return object
+        ? { size: object.bytes.byteLength, contentType: object.contentType }
+        : undefined;
+    },
+
+    async delete({ namespace, sha256 }) {
+      namespaceOf({ namespace }).delete(sha256);
+    },
+
+    /** Name order, `cursor` is the last sha256 of the previous page. */
+    async list({ namespace, cursor, limit = 1000 }) {
+      const ordered = [...namespaceOf({ namespace })]
+        .toSorted(([a], [b]) => a.localeCompare(b))
+        .filter(([sha256]) => cursor === undefined || sha256 > cursor);
+      const page = ordered.slice(0, limit);
+      return {
+        items: page.map(([sha256, object]) => ({
+          sha256,
+          size: object.bytes.byteLength,
+        })),
+        nextCursor:
+          ordered.length > page.length ? page.at(-1)?.[0] : undefined,
+      };
+    },
+  };
+}

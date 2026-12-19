@@ -1,0 +1,9 @@
+{
+  "package": "@checkstack/eslint-plugin",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {},
+    "./rules/porcelain-visual-rules": {}
+  },
+  "patterns": []
+}

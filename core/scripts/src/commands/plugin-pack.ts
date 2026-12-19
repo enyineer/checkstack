@@ -5,11 +5,15 @@ import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { create as tarCreate } from "tar";
 import {
-  installPackageMetadataSchema,
+  hasFrontendPart,
   pluginBundleManifestSchema,
   type InstallPackageMetadata,
   type PluginBundleManifest,
 } from "@checkstack/common";
+import { runDoctor } from "../doctor/doctor";
+import { readPluginIdFromCode } from "../doctor/plugin-id-from-code";
+import { describePackages, formatReport } from "../doctor/report";
+import { buildWorkspaceMap, readJson } from "../utils/workspace";
 import {
   rewriteWorkspaceVersions,
   type RewritablePackageJson,
@@ -22,12 +26,22 @@ import { createWorkspaceMapResolver } from "../scaffold/resolve-versions";
  * Two modes:
  *   - default (per-package): packs the cwd into a single `.tgz` matching what
  *     `bun pm pack` would produce, with extra metadata validation. This is
- *     what gets uploaded to npm.
+ *     what gets uploaded to npm. A single-package plugin
+ *     (`checkstack.type: "plugin"`) is always packed this way: one tarball
+ *     carries its common, backend and frontend parts (the frontend remote is
+ *     built into `dist/` first), and the installer splits it again.
  *   - `--bundle`: packs the cwd's primary package + every sibling listed in
  *     `package.json#checkstack.bundle`, then wraps them into an outer tarball
  *     containing `bundle.json` + `packages/<name>-<version>.tgz`. This is the
  *     artifact attached to a GitHub release / uploaded directly via the
  *     plugin manager UI.
+ *
+ * Both modes first run `doctor` (the platform's auditors: manifest, entry
+ * points, plugin id, AI exposure, IA placement, API docs, gates, bounds) and
+ * refuse to pack while it has findings. Then every package is typechecked and
+ * linted (`--skip-checks` when CI already did). The plugin id lives in code:
+ * the packed `package.json` carries the id `pluginMetadata` declares, and a
+ * source `checkstack.pluginId` that disagrees fails doctor.
  *
  * Workspace-resolution: `workspace:*` deps in any sibling's `package.json` are
  * rewritten to the matching package's actual version before packing. Resolution
@@ -37,40 +51,86 @@ import { createWorkspaceMapResolver } from "../scaffold/resolve-versions";
 
 interface Args {
   bundle: boolean;
-  outDir: string;
+  /** Where tarballs go. Unset: `./dist`, or `.checkstack/pack` for a single-package plugin. */
+  outDir: string | undefined;
   cwd: string;
   validateOnly: boolean;
+  /** Skip the typecheck and lint of each package (CI already ran them). */
+  skipChecks: boolean;
 }
 
 export async function runPluginPack(rawArgs: string[]): Promise<number> {
   const args = parseArgs(rawArgs);
 
+  // Doctor ABOVE pack: the install-time manifest validation plus every auditor
+  // the platform's own CI runs, so the user sees all findings immediately.
+  let report;
+  try {
+    report = await runDoctor({ dir: args.cwd });
+  } catch (error) {
+    console.error(`doctor could not run: ${(error as Error).message}`);
+    return 1;
+  }
+  if (report.findings.length > 0) {
+    console.error(formatReport({ report }));
+    console.error("\nplugin-pack refuses to pack a plugin with findings.");
+    return 1;
+  }
+  console.log(
+    `doctor: ${describePackages({ packages: report.packages }).length} package(s) clean.`,
+  );
+
   const pkg = readJson<InstallPackageMetadata>(
     path.join(args.cwd, "package.json"),
   );
-
-  // Validate metadata ABOVE pack so the user sees errors immediately.
-  const validation = installPackageMetadataSchema.safeParse(pkg);
-  if (!validation.success) {
-    console.error("❌ package.json failed validation:");
-    for (const issue of validation.error.issues) {
-      console.error(`   - ${issue.path.join(".")}: ${issue.message}`);
-    }
+  const isSinglePackage = pkg.checkstack.type === "plugin";
+  if (isSinglePackage && args.bundle) {
+    console.error(
+      "❌ --bundle is for the three-package form. A single-package plugin is already one tarball: run plugin-pack without --bundle.",
+    );
+    return 1;
+  }
+  const outDir =
+    args.outDir ??
+    (isSinglePackage
+      ? path.join(args.cwd, SINGLE_PACKAGE_PACK_DIR)
+      : path.resolve("dist"));
+  if (isSinglePackage && outDirIsShipped({ cwd: args.cwd, outDir })) {
+    console.error(
+      `❌ --out-dir ${outDir} is inside a directory the packed plugin ships (src, dist, drizzle). Pick another directory (default: .checkstack/pack).`,
+    );
     return 1;
   }
 
   if (args.validateOnly) {
-    console.log("✅ Metadata valid.");
+    console.log("✅ Plugin valid.");
     return 0;
   }
 
-  // Pre-pack hooks
-  if (!args.bundle) {
-    runScriptIfPresent({ cwd: args.cwd, script: "typecheck" });
-    runScriptIfPresent({ cwd: args.cwd, script: "lint" });
+  // Pre-pack hooks: typecheck and lint every package that will be packed
+  // (the whole bundle in bundle mode, not just the primary).
+  if (!args.skipChecks) {
+    const toCheck = args.bundle
+      ? [
+          args.cwd,
+          ...(pkg.checkstack.bundle ?? [])
+            .filter((name) => name !== pkg.name)
+            .map((name) => buildWorkspaceMap({ cwd: args.cwd }).get(name))
+            .filter((dir): dir is string => dir !== undefined),
+        ]
+      : [args.cwd];
+    for (const dir of toCheck) {
+      try {
+        runScriptIfPresent({ cwd: dir, script: "typecheck" });
+        runScriptIfPresent({ cwd: dir, script: "lint" });
+      } catch (error) {
+        console.error(`❌ ${(error as Error).message} (in ${dir})`);
+        return 1;
+      }
+    }
   }
 
-  fs.mkdirSync(args.outDir, { recursive: true });
+  fs.mkdirSync(outDir, { recursive: true });
 
   if (args.bundle) {
     const bundleNames = pkg.checkstack.bundle ?? [];
@@ -81,11 +141,11 @@ export async function runPluginPack(rawArgs: string[]): Promise<number> {
       return 1;
     }
 
-    const workspaceMap = buildWorkspaceMap(args.cwd);
+    const workspaceMap = buildWorkspaceMap({ cwd: args.cwd });
 
     const primaryTarball = await packPackage({
       pkgDir: args.cwd,
-      outDir: args.outDir,
+      outDir: outDir,
       workspaceMap,
     });
 
@@ -109,7 +169,7 @@ export async function runPluginPack(rawArgs: string[]): Promise<number> {
       }
       const sibTarball = await packPackage({
         pkgDir: sibDir,
-        outDir: args.outDir,
+        outDir: outDir,
         workspaceMap,
       });
       const sibPkg = readJson<InstallPackageMetadata>(
@@ -129,7 +189,7 @@ export async function runPluginPack(rawArgs: string[]): Promise<number> {
     });
 
     const outerTarball = path.join(
-      args.outDir,
+      outDir,
       `${safeFileName(pkg.name)}-${pkg.version}-bundle.tgz`,
     );
 
@@ -139,7 +199,7 @@ export async function runPluginPack(rawArgs: string[]): Promise<number> {
       fs.mkdirSync(path.join(stage, "packages"), { recursive: true });
       for (const sib of siblings) {
         fs.copyFileSync(
-          path.join(args.outDir, path.basename(sib.tarball)),
+          path.join(outDir, path.basename(sib.tarball)),
           path.join(stage, sib.tarball),
         );
       }
@@ -164,22 +224,46 @@ export async function runPluginPack(rawArgs: string[]): Promise<number> {
   }
 
   // Default mode — single per-package tarball
-  const workspaceMap = buildWorkspaceMap(args.cwd);
+  const workspaceMap = buildWorkspaceMap({ cwd: args.cwd });
   const tarball = await packPackage({
     pkgDir: args.cwd,
-    outDir: args.outDir,
+    outDir: outDir,
     workspaceMap,
   });
   console.log(`✅ Tarball: ${tarball}`);
   return 0;
 }
 
+/** Where a single-package plugin's tarball goes by default (not shipped in the tarball). */
+export const SINGLE_PACKAGE_PACK_DIR = ".checkstack/pack";
+
+/**
+ * Whether `outDir` is inside a directory the packed single-package plugin
+ * ships: the tarball would then contain itself.
+ */
+export function outDirIsShipped({
+  cwd,
+  outDir,
+}: {
+  cwd: string;
+  outDir: string;
+}): boolean {
+  return ["src", "dist", "drizzle"].some((shipped) => {
+    const relative = path.relative(path.join(cwd, shipped), outDir);
+    return (
+      relative === "" ||
+      (!relative.startsWith("..") && !path.isAbsolute(relative))
+    );
+  });
+}
+
 function parseArgs(raw: string[]): Args {
   const args: Args = {
     bundle: false,
-    outDir: path.resolve("dist"),
+    outDir: undefined,
     cwd: process.cwd(),
     validateOnly: false,
+    skipChecks: false,
   };
   for (let i = 0; i < raw.length; i++) {
     const a = raw[i];
@@ -190,6 +274,10 @@ function parseArgs(raw: string[]): Args {
     }
     case "--validate-only": {
     args.validateOnly = true;
+    break;
+    }
+    case "--skip-checks": {
+    args.skipChecks = true;
     break;
     }
     case "--out-dir": {
@@ -216,15 +304,22 @@ function parseArgs(raw: string[]): Args {
 function printHelp(): void {
   console.log(`Usage: checkstack-scripts plugin-pack [options]
 
-Packs a Checkstack plugin into a .tgz, validating package.json metadata
-along the way. Run from the directory containing the plugin's package.json.
+Packs a Checkstack plugin into a .tgz. Runs doctor first (manifest, plugin
+id, AI exposure, IA placement, API docs, gates, bounds) and refuses to pack
+while it reports findings, then typechecks and lints every packed package.
+Run from the directory containing the plugin's package.json. A single-package
+plugin (checkstack.type "plugin") builds its frontend remote and packs into
+ONE tarball; --bundle is only for the three-package form.
 
 Options:
   --bundle           Pack the primary plus every sibling declared in
                      package.json#checkstack.bundle into a single outer
                      tarball with a bundle.json manifest.
-  --out-dir <dir>    Output directory (default: ./dist)
-  --validate-only    Only validate metadata; do not pack.
+  --out-dir <dir>    Output directory (default: ./dist; a single-package
+                     plugin defaults to ./.checkstack/pack)
+  --validate-only    Only run doctor; do not typecheck, lint or pack.
+  --skip-checks      Skip the typecheck and lint (use when CI already ran
+                     them). Doctor always runs.
   --cwd <dir>        Run as if invoked from <dir> (default: process.cwd())
   --help, -h         Show this message.
 `);
@@ -253,56 +348,6 @@ function runScriptIfPresent({
   if (r.status !== 0) {
     throw new Error(`bun run ${script} exited with status ${r.status}`);
   }
-}
-
-/**
- * Walk up from `cwd` to find the workspace root (`package.json` with a
- * `workspaces` field), then scan every workspace package and build a
- * `name -> dir` map. Returns an empty map when no workspace ancestor
- * exists (standalone plugin repo).
- */
-function buildWorkspaceMap(cwd: string): Map<string, string> {
-  const result = new Map<string, string>();
-  const root = findWorkspaceRoot(cwd);
-  if (!root) return result;
-
-  const rootPkg = readJson<{ workspaces?: string[] | { packages?: string[] } }>(
-    path.join(root, "package.json"),
-  );
-  const patterns = Array.isArray(rootPkg.workspaces)
-    ? rootPkg.workspaces
-    : (rootPkg.workspaces?.packages ?? []);
-
-  for (const pattern of patterns) {
-    // Bun/npm globs are typically `core/*` or `plugins/*`. We resolve the
-    // direct child layer; deeper nesting is uncommon and not supported here.
-    const baseDir = pattern.replace(/\/\*$/, "");
-    const absBase = path.join(root, baseDir);
-    if (!fs.existsSync(absBase)) continue;
-    for (const entry of fs.readdirSync(absBase, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const dir = path.join(absBase, entry.name);
-      const pkgJsonPath = path.join(dir, "package.json");
-      if (!fs.existsSync(pkgJsonPath)) continue;
-      const pkg = readJson<{ name?: string }>(pkgJsonPath);
-      if (pkg.name) result.set(pkg.name, dir);
-    }
-  }
-
-  return result;
-}
-
-function findWorkspaceRoot(start: string): string | undefined {
-  let dir = start;
-  while (dir !== path.dirname(dir)) {
-    const pkgJsonPath = path.join(dir, "package.json");
-    if (fs.existsSync(pkgJsonPath)) {
-      const pkg = readJson<{ workspaces?: unknown }>(pkgJsonPath);
-      if (pkg.workspaces) return dir;
-    }
-    dir = path.dirname(dir);
-  }
-  return undefined;
 }
 
 /**
@@ -335,7 +380,7 @@ async function packPackage({
   // the host can load them at runtime. Built with the ORIGINAL package.json
   // (deps resolve from the installed node_modules); `bun pm pack` then includes
   // the produced dist/. Other package types have no build step.
-  if (pkg.checkstack?.type === "frontend") {
+  if (pkg.checkstack && hasFrontendPart({ type: pkg.checkstack.type })) {
     // Force NODE_ENV=production: the Module Federation Vite plugin skips
     // emitting the remote (no mf-manifest.json) when NODE_ENV is "test" — e.g.
     // when pack runs inside a test runner that sets it. A pack is always a
@@ -347,10 +392,26 @@ async function packPackage({
     });
   }
 
-  const { rewritten, unresolved } = await rewriteWorkspaceVersions({
-    pkg,
-    resolveVersion: createWorkspaceMapResolver({ workspaceMap }),
-  });
+  // The plugin id lives in code: write it into the packed manifest so an
+  // installed tarball always carries the id `pluginMetadata` declares.
+  let idDerived = false;
+  if (pkg.checkstack && !pkg.checkstack.pluginId) {
+    const pluginId = await readPluginIdFromCode({
+      pkgDir,
+      type: pkg.checkstack.type,
+    });
+    if (pluginId) {
+      pkg.checkstack.pluginId = pluginId;
+      idDerived = true;
+    }
+  }
+
+  const { rewritten: versionsRewritten, unresolved } =
+    await rewriteWorkspaceVersions({
+      pkg,
+      resolveVersion: createWorkspaceMapResolver({ workspaceMap }),
+    });
+  const rewritten = versionsRewritten || idDerived;
   if (unresolved.length > 0) {
     const name = unresolved[0];
     throw new Error(
@@ -398,10 +459,6 @@ async function packPackage({
 
 function safeFileName(name: string): string {
   return name.replace(/^@/, "").replaceAll('/', "-");
-}
-
-function readJson<T>(p: string): T {
-  return JSON.parse(fs.readFileSync(p, "utf8")) as T;
 }
 
 if (import.meta.main) {

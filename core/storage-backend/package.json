@@ -1,0 +1,53 @@
+{
+  "name": "@checkstack/storage-backend",
+  "version": "0.0.1",
+  "description": "Platform blob storage: streamed, content-addressed, namespaced objects on pluggable adapters",
+  "author": "Checkstack contributors",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": {
+    ".": {
+      "import": "./src/index.ts"
+    },
+    "./testing": {
+      "import": "./src/testing.ts"
+    }
+  },
+  "checkstack": {
+    "type": "backend",
+    "bundle": [
+      "@checkstack/storage-common",
+      "@checkstack/storage-backend-api",
+      "@checkstack/storage-frontend"
+    ]
+  },
+  "scripts": {
+    "dev": "checkstack-dev",
+    "pack": "checkstack-scripts plugin-pack",
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "generate": "checkstack-migrate-generate",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/command-backend-api": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/storage-backend-api": "workspace:*",
+    "@checkstack/storage-common": "workspace:*",
+    "@orpc/server": "1.15.0",
+    "drizzle-orm": "^0.45.1",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/dev-server": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.4.4",
+    "@checkstack/drizzle-helper": "workspace:*",
+    "drizzle-kit": "^0.31.10",
+    "typescript": "^5.7.2"
+  }
+}

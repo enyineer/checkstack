@@ -2,7 +2,7 @@
  * Generalized config-secret channel for telemetry source instances.
  *
  * A source type's config schema may mark fields `x-secret` (via
- * `configString({ "x-secret": true })` / `configSecret`). Those fields NEVER
+ * `secret()`). Those fields NEVER
  * hold plaintext in the persisted `config` jsonb: they hold the marker
  * `__tlsecret__:<sourceId>:<field>`, and the plaintext lives encrypted at rest
  * in the platform's `InternalSecretsService` (the same AES-GCM store the
@@ -11,7 +11,7 @@
  *
  * V1 CONSTRAINT: secret fields must be TOP-LEVEL string fields of the config
  * object. The marker is a plain string, so a `z.string()` (or `configString` /
- * `configSecret`) field parses it back; an x-secret field MUST NOT carry a
+ * `secret()`) field parses it back; an x-secret field MUST NOT carry a
  * refinement that rejects the marker string (see the extension-point docs).
  * Nested / array / record secret fields are out of scope for this version.
  *
@@ -20,7 +20,7 @@
  */
 
 import { z } from "zod";
-import { getConfigMeta } from "@checkstack/backend-api";
+import { getConfigMeta, secret } from "@checkstack/backend-api";
 import { isSecretClearSentinel } from "@checkstack/common";
 import {
   configSecretMarker,

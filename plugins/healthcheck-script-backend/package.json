@@ -5,7 +5,8 @@
   "main": "src/index.ts",
   "checkstack": {
     "type": "backend",
-    "pluginId": "healthcheck-script"
+    "pluginId": "healthcheck-script",
+    "satellite": true
   },
   "scripts": {
     "typecheck": "tsgo -b",
@@ -16,15 +17,18 @@
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/healthcheck-backend-api": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/script-packages-backend": "workspace:*",
-    "@checkstack/secrets-common": "workspace:*"
+    "@checkstack/secrets-common": "workspace:*",
+    "zod": "^4.2.1"
   },
   "devDependencies": {
-    "@types/bun": "^1.0.0",
-    "typescript": "^5.0.0",
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*"
+    "@types/bun": "^1.0.0",
+    "typescript": "^5.0.0"
   },
   "description": "Checkstack healthcheck-script-backend plugin",
   "author": {

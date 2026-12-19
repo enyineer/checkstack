@@ -1,11 +1,11 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import {
-  keepPreviousData,
-  useQueries,
-  useQuery,
-  type UseQueryResult,
-} from "@tanstack/react-query";
-import { usePluginClient } from "@checkstack/frontend-api";
+  mergeReads,
+  useGatedCustomQuery,
+  useGatedQueries,
+  usePluginClient,
+  type GatedRead,
+} from "@checkstack/frontend-api";
 import type {
   DataFrame,
   DataSourceQueryResult,
@@ -20,7 +20,7 @@ import {
   snapshotRangeStart,
   type SloObjectivesQuery,
   type SnapshotPoint,
-} from "./sloObjectives.logic";
+} from "@checkstack/slo-common";
 
 interface SnapshotsResult {
   snapshots: SnapshotPoint[];
@@ -29,7 +29,9 @@ interface SnapshotsResult {
 /**
  * Runs a `slo.objectives` query. "status" maps the current objective statuses
  * to a table; "availability"/"budget" fan out one `getDailySnapshots` call per
- * objective (via `useQueries`) and merge them into one timeseries frame.
+ * objective (via `useGatedQueries`) and merge them into one timeseries frame.
+ * Every read is gate-fused: a failed or denied read reaches the panel as
+ * such, never as an empty frame list.
  */
 export function useSloObjectivesData({
   query,
@@ -44,7 +46,9 @@ export function useSloObjectivesData({
 
   // The objective list (with live status). The refresh tick is part of the
   // key so the status table refetches on dashboard auto-refresh.
-  const objectivesQuery = useQuery({
+  const objectivesRead = useGatedCustomQuery({
+    reads: client.getObjectivesForSystem.procedure,
+    gateInput: { systemId },
     queryKey: [
       ["slo"],
       "dashboards",
@@ -53,75 +57,74 @@ export function useSloObjectivesData({
     ],
     queryFn: () => client.getObjectivesForSystem.call({ systemId }),
     enabled: active,
-    placeholderData: keepPreviousData,
   });
 
+  const objectives =
+    objectivesRead.state === "ready" ? objectivesRead.data : undefined;
   const items = useMemo(
-    () =>
-      filterObjectives({ items: objectivesQuery.data ?? [], objectiveId }),
-    [objectivesQuery.data, objectiveId],
+    () => filterObjectives({ items: objectives ?? [], objectiveId }),
+    [objectives, objectiveId],
   );
 
   const startMs = snapshotRangeStart({ from: timeRange.from }).getTime();
   const endMs = refreshMs;
   const seriesMode = mode === "status" ? null : mode;
+  const seriesItems = seriesMode ? items : [];
 
-  const combine = useCallback(
-    (results: Array<UseQueryResult<SnapshotsResult>>) => {
-      const frame = seriesMode
-        ? buildSloSeriesFrame({
-            mode: seriesMode,
-            objectives: items.map((item, i) => ({
-              objectiveId: item.objective.id,
-              name: objectiveLabel(item.objective),
-              snapshots: results[i]?.data?.snapshots ?? [],
-            })),
-          })
-        : null;
-      return {
-        frame,
-        isLoading: results.some((r) => r.isLoading),
-        error: results.find((r) => r.error)?.error?.message ?? null,
-      };
-    },
-    [items, seriesMode],
-  );
-
-  const snapshots = useQueries({
-    queries: (seriesMode ? items : []).map((item) => {
-      const input = {
-        objectiveId: item.objective.id,
-        startDate: new Date(startMs),
-        endDate: new Date(endMs),
-      };
-      return {
-        // Under the plugin's `[["slo"]]` prefix, so its mutation
-        // invalidation also refreshes dashboard panels.
-        queryKey: [
-          ["slo"],
-          "dashboards",
-          "dailySnapshots",
-          { objectiveId: item.objective.id, startMs, endMs },
-        ],
-        queryFn: () => client.getDailySnapshots.call(input),
-        enabled: active,
-        placeholderData: keepPreviousData,
-      };
-    }),
-    combine,
+  const snapshotReads: GatedRead<SnapshotsResult>[] = useGatedQueries({
+    reads: client.getDailySnapshots.procedure,
+    // The objectives come from a read the caller may already make; the gate
+    // is checked on the first one (each objective inherits its system).
+    gateInput: { objectiveId: seriesItems[0]?.objective.id },
+    queries: seriesItems.map((item) => ({
+      // Under the plugin's `[["slo"]]` prefix, so its mutation
+      // invalidation also refreshes dashboard panels.
+      queryKey: [
+        ["slo"],
+        "dashboards",
+        "dailySnapshots",
+        { objectiveId: item.objective.id, startMs, endMs },
+      ],
+      queryFn: () =>
+        client.getDailySnapshots.call({
+          objectiveId: item.objective.id,
+          startDate: new Date(startMs),
+          endDate: new Date(endMs),
+        }),
+    })),
+    enabled: active && seriesItems.length > 0,
   });
 
-  const frames = useMemo<DataFrame[]>(() => {
-    if (snapshots.frame) return [snapshots.frame];
-    if (mode === "status" && objectivesQuery.data) {
-      return [buildSloStatusFrame({ items })];
-    }
-    return [];
-  }, [snapshots.frame, mode, objectivesQuery.data, items]);
-
-  return {
-    frames,
-    isLoading: objectivesQuery.isLoading || snapshots.isLoading,
-    error: objectivesQuery.error?.message ?? snapshots.error,
-  };
+  if (objectivesRead.state !== "ready") {
+    return mergeReads<unknown, DataFrame[]>({
+      reads: [objectivesRead],
+      combine: () => [],
+    });
+  }
+  if (!seriesMode) {
+    return mergeReads<unknown, DataFrame[]>({
+      reads: [objectivesRead],
+      combine: () => [buildSloStatusFrame({ items })],
+    });
+  }
+  if (items.length === 0) {
+    // A ready list with no (matching) objectives: an empty series frame.
+    return mergeReads<unknown, DataFrame[]>({
+      reads: [objectivesRead],
+      combine: () => [buildSloSeriesFrame({ mode: seriesMode, objectives: [] })],
+    });
+  }
+  return mergeReads({
+    reads: snapshotReads,
+    combine: (results): DataFrame[] => [
+      buildSloSeriesFrame({
+        mode: seriesMode,
+        objectives: items.map((item, i) => ({
+          objectiveId: item.objective.id,
+          name: objectiveLabel(item.objective),
+          snapshots: results[i]?.snapshots ?? [],
+        })),
+      }),
+    ],
+  });
 }

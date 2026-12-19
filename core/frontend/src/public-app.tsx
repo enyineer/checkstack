@@ -6,6 +6,8 @@ import {
   ApiRegistryBuilder,
   loggerApiRef,
   accessApiRef,
+  placeholderApi,
+  PlaceholderApiBoundary,
   fetchApiRef,
   rpcApiRef,
   RuntimeConfigProvider,
@@ -16,6 +18,10 @@ import {
 } from "@checkstack/frontend-api";
 import { publicSlugFromPath } from "./public-path";
 import {
+  publicEventDetailFromPath,
+  type BuildDetailHref,
+} from "@checkstack/status-page-common";
+import {
   LoadingSpinner,
   PerformanceProvider,
   ThemeProvider,
@@ -24,10 +30,8 @@ import {
 } from "@checkstack/ui";
 import {
   PublicStatusPageView,
-  PublicIncidentDetailView,
-  PublicMaintenanceDetailView,
+  PublicEventDetailHost,
   RendererRemotesProvider,
-  type BuildDetailHref,
 } from "@checkstack/status-page-frontend";
 import { ConsoleLoggerApi } from "./apis/logger-api";
 import { CoreFetchApi } from "./apis/fetch-api";
@@ -54,58 +58,31 @@ const queryClient = new QueryClient({
 
 function FullScreen({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
+    <div className="flex min-h-dvh items-center justify-center bg-background text-foreground">
       {children}
     </div>
   );
 }
 
 /**
- * The trailing `/incident/:id` or `/maintenance/:id` of the current path,
- * regardless of any leading public prefix (`/statuspage/view/:slug` on the admin
- * origin, or bare `/` on a custom domain). Drives the MemoryRouter's initial
- * entry so a deep-linked / full-navigation detail URL renders the right page.
+ * Route element for a public detail page (`/:kind/:id`). Which kinds exist is
+ * not known here: every kind is a page the owning plugin contributed through
+ * `PublicEventDetailSlot` from its lean public remote.
  */
-function eventDetailFromPath(
-  pathname: string,
-): { kind: "incident" | "maintenance"; id: string } | null {
-  const match = pathname.match(/\/(incident|maintenance)\/([^/]+)\/?$/);
-  if (!match) return null;
-  const kind = match[1] === "maintenance" ? "maintenance" : "incident";
-  return { kind, id: decodeURIComponent(match[2] ?? "") };
-}
-
-/** Route element for the incident detail page (reads `:id` from the router). */
-const IncidentRoute: React.FC<{
+const EventDetailRoute: React.FC<{
   slug: string;
   backHref: string;
   buildDetailHref: BuildDetailHref;
 }> = ({ slug, backHref, buildDetailHref }) => {
-  const { id = "" } = useParams();
+  const { kind = "", id = "" } = useParams();
   return (
-    <PublicIncidentDetailView
+    <PublicEventDetailHost
       slug={slug}
+      kind={kind}
       id={id}
       backHref={backHref}
       // On a custom domain the detail pages live at the host ROOT, so `#`
       // mentions must use this host's real paths, not the admin origin's.
-      buildDetailHref={buildDetailHref}
-    />
-  );
-};
-
-/** Route element for the maintenance detail page. */
-const MaintenanceRoute: React.FC<{
-  slug: string;
-  backHref: string;
-  buildDetailHref: BuildDetailHref;
-}> = ({ slug, backHref, buildDetailHref }) => {
-  const { id = "" } = useParams();
-  return (
-    <PublicMaintenanceDetailView
-      slug={slug}
-      id={id}
-      backHref={backHref}
       buildDetailHref={buildDetailHref}
     />
   );
@@ -122,11 +99,22 @@ function PublicRoot() {
     () =>
       new ApiRegistryBuilder()
         .register(loggerApiRef, new ConsoleLoggerApi())
-        .register(accessApiRef, {
+        .register(accessApiRef, placeholderApi({
           useAccess: () => ({ loading: false, allowed: true }),
           useCanAccessType: () => ({ loading: false, allowed: true }),
           useSurfaceAccess: () => ({ loading: false, allowed: true }),
-          useRouteAccess: () => ({ loading: false, allowed: true }),
+          useUsableAccess: () => ({ loading: false, allowed: true }),
+          useGateAccess: () => ({ loading: false, allowed: true }),
+          useGatePrincipal: () => ({
+            loading: false,
+            principal: {
+              isAuthenticated: false,
+              accessRules: [],
+              isInAnyTeam: false,
+              managesAnyTeam: false,
+              manageableTypes: new Set<string>(),
+            },
+          }),
           useResourceAccess: () => ({
             loading: false,
             hasGlobal: true,
@@ -137,7 +125,7 @@ function PublicRoot() {
             isAuthenticated: false,
           }),
           useProcedureAccess: () => ({ loading: false, allowed: true }),
-        })
+        }))
         .registerFactory(fetchApiRef, () => new CoreFetchApi(baseUrl))
         .registerFactory(rpcApiRef, () => new CoreRpcApi(baseUrl))
         .build(),
@@ -186,39 +174,36 @@ function PublicRoot() {
     `${realBase}/${kind}/${id}`;
   const backHref = realBase || "/";
 
-  const detail = eventDetailFromPath(globalThis.location?.pathname ?? "");
+  const detail = publicEventDetailFromPath({
+    pathname: globalThis.location?.pathname ?? "",
+  });
   const initialEntry = detail ? `/${detail.kind}/${detail.id}` : "/";
 
   return (
     <QueryClientProvider client={queryClient}>
       <ApiProvider registry={registry}>
         <OrpcQueryProvider>
-          {/* PerformanceProvider depends on useToast, so ToastProvider must
-              wrap it (mirrors the admin app's provider order). */}
+          {/* ToastProvider is outermost so any public view that calls
+              useToast has it; PerformanceProvider does not itself depend on
+              it. Mirrors the admin app's provider order. */}
           <ToastProvider>
             <PerformanceProvider>
               {/* Lets the page load third-party widget renderer remotes on
                   demand (built-in widgets need none). */}
               <RendererRemotesProvider value={loadRendererRemotes}>
-                {/* Minimal in-memory router: the status view + the two detail
+                {/* Minimal in-memory router: the status view + the generic detail
                     pages. Seeded from the current path so a deep link renders
                     correctly; navigation between them is full-page. */}
+                {/* No plugin replaces the placeholder AccessApi here; the
+                    boundary keeps the public app on the same footing as the
+                    admin shell if one ever does. */}
+                <PlaceholderApiBoundary>
                 <MemoryRouter initialEntries={[initialEntry]}>
                   <Routes>
                     <Route
-                      path="/incident/:id"
+                      path="/:kind/:id"
                       element={
-                        <IncidentRoute
-                          slug={slug}
-                          backHref={backHref}
-                          buildDetailHref={buildDetailHref}
-                        />
-                      }
-                    />
-                    <Route
-                      path="/maintenance/:id"
-                      element={
-                        <MaintenanceRoute
+                        <EventDetailRoute
                           slug={slug}
                           backHref={backHref}
                           buildDetailHref={buildDetailHref}
@@ -236,6 +221,7 @@ function PublicRoot() {
                     />
                   </Routes>
                 </MemoryRouter>
+                </PlaceholderApiBoundary>
               </RendererRemotesProvider>
             </PerformanceProvider>
           </ToastProvider>

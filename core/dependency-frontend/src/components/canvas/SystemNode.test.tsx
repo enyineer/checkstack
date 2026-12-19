@@ -78,14 +78,14 @@ describe("SystemNodeComponent handles", () => {
     );
   });
 
-  it("renders a connectable violet source handle when the user manages the system", () => {
+  it("renders a connectable cobalt source handle when the user manages the system", () => {
     const html = renderNode({ canManage: true });
 
     const handle = sourceHandleTag(html);
     expect(handle).toBeDefined();
     expect(handle).toContain("react-flow__handle-right");
     expect(handle).toContain("connectablestart");
-    expect(handle).toContain("!bg-violet-400/60");
+    expect(handle).toContain("!bg-link");
     expect(handle).not.toContain(
       "You can only add dependencies from systems you manage",
     );

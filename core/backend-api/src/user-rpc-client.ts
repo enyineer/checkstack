@@ -19,7 +19,47 @@
 
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
+import {
+  buildVersionedApiPath,
+  clientDefinitionVersion,
+} from "@checkstack/common";
 import type { RpcClient } from "./types";
+
+/**
+ * Build an `RpcClient` whose `forPlugin(def)` addresses the VERSIONED path of
+ * the contract the definition was built against
+ * (`${baseUrl}/api/<pluginId>/v<N>`). One oRPC link per `(plugin, version)`,
+ * cached. Every backend RPC client (trusted service, app-principal, user
+ * scoped) is built through this so version routing lives in one place.
+ */
+export function createVersionedRpcClient({
+  baseUrl,
+  fetch,
+  headers,
+}: {
+  baseUrl: string;
+  fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  headers?: Record<string, string>;
+}): RpcClient {
+  const cache = new Map<string, unknown>();
+  return {
+    forPlugin(def) {
+      const version = clientDefinitionVersion({ def });
+      const key = `${def.pluginId}@${version}`;
+      if (!cache.has(key)) {
+        const link = new RPCLink({
+          url: `${baseUrl}${buildVersionedApiPath({ prefix: "/api", pluginId: def.pluginId, version })}`,
+          ...(fetch ? { fetch } : {}),
+          ...(headers ? { headers } : {}),
+        });
+        cache.set(key, createORPCClient(link));
+      }
+      // Typing is provided by the RpcClient interface (InferClient<T>); the
+      // cast is the untyped-transport boundary every RpcClient crosses.
+      return cache.get(key) as never;
+    },
+  };
+}
 
 /**
  * Extract ONLY the forwardable auth headers (session cookie + bearer
@@ -49,17 +89,8 @@ export function createUserScopedRpcClient({
   internalUrl: string;
   forwardHeaders: Record<string, string>;
 }): RpcClient {
-  const link = new RPCLink({
-    url: `${internalUrl}/api`,
+  return createVersionedRpcClient({
+    baseUrl: internalUrl,
     headers: forwardHeaders,
   });
-  const client = createORPCClient(link);
-  return {
-    forPlugin(def) {
-      // Same accessor shape as the trusted client in core-services; typing is
-      // provided by the RpcClient interface (InferClient<T>). The cast is the
-      // untyped-transport boundary every RpcClient implementation crosses.
-      return (client as Record<string, unknown>)[def.pluginId] as never;
-    },
-  };
 }

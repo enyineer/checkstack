@@ -31,6 +31,12 @@ function makeFakeClient() {
 /** A relocation step that does nothing (keeps tests off the filesystem/db). */
 const noopRelocate = async () => {};
 
+/** No online index builds / no advisory lock: keeps these tests on the SQL they pin. */
+const noOnline = {
+  buildIndexesOnline: async () => [],
+  migrationLock: { acquire: async () => {}, release: async () => {} },
+};
+
 describe("runPluginMigrations", () => {
   it("runs the migrator on a single pinned connection with a strict search_path set first", async () => {
     const { client, queries, isReleased } = makeFakeClient();
@@ -53,6 +59,8 @@ describe("runPluginMigrations", () => {
       migrationsFolder: "/plugins/healthcheck/drizzle",
       migrationsSchema: "plugin_healthcheck",
       relocateLegacyObjects: noopRelocate,
+      ...noOnline,
+      ...noOnline,
       createMigrationDb: (c) => {
         clientPassedToFactory = c;
         return fakeDb;
@@ -106,6 +114,7 @@ describe("runPluginMigrations", () => {
         folderPassedToRelocate = migrationsFolder;
         events.push(`relocate@${queries.length}`);
       },
+      ...noOnline,
       createMigrationDb: () => ({}) as unknown as MigrationDb,
       migrate: async () => {
         events.push(`migrate@${queries.length}`);
@@ -138,6 +147,7 @@ describe("runPluginMigrations", () => {
       migrationsFolder: "/x",
       migrationsSchema: "plugin_healthcheck",
       relocateLegacyObjects: noopRelocate,
+      ...noOnline,
       createMigrationDb: () => ({}) as unknown as MigrationDb,
       migrate: async () => {},
     });
@@ -160,6 +170,8 @@ describe("runPluginMigrations", () => {
         migrationsFolder: "/x",
         migrationsSchema: "plugin_x",
         relocateLegacyObjects: noopRelocate,
+        ...noOnline,
+      ...noOnline,
         createMigrationDb: () => ({}) as unknown as MigrationDb,
         migrate: async () => {
           throw boom;
@@ -180,6 +192,7 @@ describe("runPluginMigrations", () => {
       migrationsFolder: "/x",
       migrationsSchema: "plugin_x",
       relocateLegacyObjects: noopRelocate,
+      ...noOnline,
       createMigrationDb: () => ({}) as unknown as MigrationDb,
       migrate: async () => {},
     });
@@ -189,5 +202,105 @@ describe("runPluginMigrations", () => {
     // happens on the checked-out client. If this contract ever widens, the
     // regression that motivated the pinned connection could creep back in.
     expect(Object.keys(pool)).toEqual(["connect"]);
+  });
+});
+
+describe("runPluginMigrations: lock and online index builds", () => {
+  it("holds the migration lock around relocation, online builds and the migrator, then releases it", async () => {
+    const { client, isReleased } = makeFakeClient();
+    const pool = { connect: async () => client };
+    const events: string[] = [];
+
+    await runPluginMigrations({
+      pool,
+      migrationsFolder: "/runtime-copy",
+      migrationsSchema: "plugin_healthcheck",
+      migrationLock: {
+        acquire: async ({ schema }) => {
+          events.push(`lock:${schema}`);
+        },
+        release: async ({ schema }) => {
+          events.push(`unlock:${schema}`);
+        },
+      },
+      relocateLegacyObjects: async () => {
+        events.push("relocate");
+      },
+      buildIndexesOnline: async ({ schema, migrationsFolder }) => {
+        events.push(`online:${schema}:${migrationsFolder}`);
+        return [];
+      },
+      createMigrationDb: () => ({}) as unknown as MigrationDb,
+      migrate: async () => {
+        events.push("migrate");
+      },
+    });
+
+    expect(events).toEqual([
+      "lock:plugin_healthcheck",
+      "relocate",
+      "online:plugin_healthcheck:/runtime-copy",
+      "migrate",
+      "unlock:plugin_healthcheck",
+    ]);
+    expect(isReleased()).toBe(true);
+  });
+
+  it("releases the lock when the migrator throws", async () => {
+    const { client } = makeFakeClient();
+    const pool = { connect: async () => client };
+    const events: string[] = [];
+
+    await expect(
+      runPluginMigrations({
+        pool,
+        migrationsFolder: "/x",
+        migrationsSchema: "plugin_x",
+        migrationLock: {
+          acquire: async () => {
+            events.push("lock");
+          },
+          release: async () => {
+            events.push("unlock");
+          },
+        },
+        relocateLegacyObjects: noopRelocate,
+        buildIndexesOnline: async () => [],
+        createMigrationDb: () => ({}) as unknown as MigrationDb,
+        migrate: async () => {
+          throw new Error("boom");
+        },
+      }),
+    ).rejects.toThrow("boom");
+
+    expect(events).toEqual(["lock", "unlock"]);
+  });
+
+  it("destroys the connection when the lock cannot be released", async () => {
+    const { client } = makeFakeClient();
+    let releaseArg: unknown = "unset";
+    (client as unknown as { release: (arg?: unknown) => void }).release = (
+      arg?: unknown,
+    ) => {
+      releaseArg = arg;
+    };
+
+    await runPluginMigrations({
+      pool: { connect: async () => client },
+      migrationsFolder: "/x",
+      migrationsSchema: "plugin_x",
+      migrationLock: {
+        acquire: async () => {},
+        release: async () => {
+          throw new Error("unlock failed");
+        },
+      },
+      relocateLegacyObjects: noopRelocate,
+      buildIndexesOnline: async () => [],
+      createMigrationDb: () => ({}) as unknown as MigrationDb,
+      migrate: async () => {},
+    });
+
+    expect(releaseArg).toBe(true);
   });
 });

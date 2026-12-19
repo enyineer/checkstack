@@ -1,10 +1,8 @@
 import { describe, it, expect, mock } from "bun:test";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import { SatelliteWsHandler } from "./satellite-ws-handler";
-import {
-  SatelliteCapabilityRegistryImpl,
-  type SatelliteCapabilityHandler,
-} from "./capability-registry";
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
+import { SatelliteCapabilityRegistryImpl } from "./capability-registry";
 import type { SatelliteService } from "./service";
 import type { ConfigRelay } from "./config-relay";
 import type { SatelliteResultHandler } from "./satellite-ws-handler";
@@ -61,9 +59,10 @@ function makeLoopback(
   };
 
   const coreRegistry = new SatelliteCapabilityRegistryImpl();
-  coreRegistry.registerCapability(handlerDef, {
-    pluginId: "test",
-  } as unknown as Parameters<typeof coreRegistry.registerCapability>[1]);
+  coreRegistry.register({
+    handler: { payloadVersion: 1, ...handlerDef },
+    plugin: { pluginId: handlerDef.kind.split(".")[0] } as never,
+  });
 
   const coreHandler = new SatelliteWsHandler(
     service,
@@ -169,7 +168,7 @@ function makeLoopback(
 describe("satellite telemetry loopback (agent client <-> core WS handler)", () => {
   it("advertises capabilities and pushes capability_config to the agent consumer", async () => {
     const lb = makeLoopback({
-      kind: "metric-scrape",
+      kind: "telemetry.pull",
       buildCapabilityConfig: mock(async () => ({ targets: ["t1"] })),
     });
     await lb.authenticate(["telemetry", "scrape"]);
@@ -183,7 +182,7 @@ describe("satellite telemetry loopback (agent client <-> core WS handler)", () =
   it("delivers a batch end to end and acks it", async () => {
     const received: unknown[][] = [];
     const lb = makeLoopback({
-      kind: "logstream",
+      kind: "logstream.forward",
       handleTelemetryBatch: mock(async ({ payload }) => {
         received.push(payload as unknown[]);
         return { accepted: (payload as unknown[]).length, rejected: 0 };
@@ -191,7 +190,7 @@ describe("satellite telemetry loopback (agent client <-> core WS handler)", () =
     });
     await lb.authenticate();
     lb.telemetryClient.enqueue({
-      kind: "logstream",
+      kind: "logstream.forward",
       items: [{ line: "a" }, { line: "b" }],
       estimateBytes,
       groupKeyOf: () => "g",
@@ -205,7 +204,7 @@ describe("satellite telemetry loopback (agent client <-> core WS handler)", () =
   it("caps in-flight batches at the credit window before acks return", async () => {
     const lb = makeLoopback(
       {
-        kind: "logstream",
+        kind: "logstream.forward",
         handleTelemetryBatch: mock(async () => ({ accepted: 3, rejected: 0 })),
       },
       { bufferItemCap: 100 },
@@ -213,7 +212,7 @@ describe("satellite telemetry loopback (agent client <-> core WS handler)", () =
     await lb.authenticate();
     // 9 items, batchMaxItems=3, maxInflight=2 -> only 2 batches sent until acked.
     lb.telemetryClient.enqueue({
-      kind: "logstream",
+      kind: "logstream.forward",
       items: Array.from({ length: 9 }, (_, i) => ({ i })),
       estimateBytes,
       groupKeyOf: () => "g",
@@ -229,10 +228,10 @@ describe("satellite telemetry loopback (agent client <-> core WS handler)", () =
       accepted: (payload as unknown[]).length,
       rejected: 0,
     }));
-    const lb = makeLoopback({ kind: "logstream", handleTelemetryBatch: handle });
+    const lb = makeLoopback({ kind: "logstream.forward", handleTelemetryBatch: handle });
     await lb.authenticate();
     lb.telemetryClient.enqueue({
-      kind: "logstream",
+      kind: "logstream.forward",
       items: [{ line: "a" }],
       estimateBytes,
       groupKeyOf: () => "g",
@@ -260,13 +259,13 @@ describe("satellite telemetry loopback (agent client <-> core WS handler)", () =
         : { accepted: 1, rejected: 0, retryable: false };
     });
     const lb = makeLoopback(
-      { kind: "logstream", handleTelemetryBatch: handle },
+      { kind: "logstream.forward", handleTelemetryBatch: handle },
       // Small backoff so the paced resend lands quickly in the test.
       { retryBackoffBaseMs: 5, retryBackoffMaxMs: 50 },
     );
     await lb.authenticate();
     lb.telemetryClient.enqueue({
-      kind: "logstream",
+      kind: "logstream.forward",
       items: [{ line: "a" }],
       estimateBytes,
       groupKeyOf: () => "g",
@@ -292,7 +291,7 @@ describe("satellite telemetry loopback (agent client <-> core WS handler)", () =
 
   it("does NOT re-count a core non-retryable rejection as a satellite drop", async () => {
     const lb = makeLoopback({
-      kind: "logstream",
+      kind: "logstream.forward",
       handleTelemetryBatch: mock(async ({ payload }) => ({
         accepted: 0,
         rejected: (payload as unknown[]).length,
@@ -301,7 +300,7 @@ describe("satellite telemetry loopback (agent client <-> core WS handler)", () =
     });
     await lb.authenticate();
     lb.telemetryClient.enqueue({
-      kind: "logstream",
+      kind: "logstream.forward",
       items: [{ a: 1 }, { a: 2 }],
       estimateBytes,
       groupKeyOf: () => "g",
@@ -312,7 +311,7 @@ describe("satellite telemetry loopback (agent client <-> core WS handler)", () =
     expect(lb.telemetryClient.droppedSince("logstream")).toBe(0);
     // The next batch carries no drop counts.
     lb.telemetryClient.enqueue({
-      kind: "logstream",
+      kind: "logstream.forward",
       items: [{ a: 3 }],
       estimateBytes,
       groupKeyOf: () => "g",
@@ -322,7 +321,7 @@ describe("satellite telemetry loopback (agent client <-> core WS handler)", () =
 
   it("drops oldest under buffer load and reports droppedByGroup to core", async () => {
     const lb = makeLoopback({
-      kind: "logstream",
+      kind: "logstream.forward",
       handleTelemetryBatch: mock(async ({ payload }) => ({
         accepted: (payload as unknown[]).length,
         rejected: 0,
@@ -332,7 +331,7 @@ describe("satellite telemetry loopback (agent client <-> core WS handler)", () =
     // Burst of 20 into a buffer capped at 5 -> 15 evicted at push time, before
     // any drain; the first outgoing batch carries droppedByGroup={g:15}.
     lb.telemetryClient.enqueue({
-      kind: "logstream",
+      kind: "logstream.forward",
       items: Array.from({ length: 20 }, (_, i) => ({ i })),
       estimateBytes,
       groupKeyOf: () => "g",

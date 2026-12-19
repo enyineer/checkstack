@@ -43,6 +43,12 @@ export interface AiMemoryStore {
     ownerId: string;
     manageableSystemIds: string[];
   }): Promise<boolean>;
+  /**
+   * Delete every `system`-scoped memory of a deleted system (a memory has at
+   * most one system, so none can survive with a narrower scope). Returns the
+   * number of rows removed. No authorization: the system no longer exists.
+   */
+  deleteForSystem(args: { systemId: string }): Promise<number>;
   /** Distinct system ids that have a `system`-scoped memory (to gate recall). */
   systemIdsWithMemories(): Promise<string[]>;
   /** Fetch one row by id with no scope check (caller enforces authority). */
@@ -240,37 +246,40 @@ export function createAiMemoryStore({ db }: { db: AiDatabase }): AiMemoryStore {
       // Dedup select + the update/insert share ONE scoped transaction: a single
       // SET LOCAL search_path, and the read the write depends on runs on the
       // same handle.
-      return withScopedTransaction(db, async (tx) => {
-        const existing = await findDuplicateOn(tx, input);
-        if (existing) {
+      return withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const existing = await findDuplicateOn(tx, input);
+          if (existing) {
+            const [row] = await tx
+              .update(schema.aiMemory)
+              .set({
+                recallHint,
+                content,
+                tags: input.tags,
+                alwaysInject: input.alwaysInject ?? false,
+                sourceConversationId: input.sourceConversationId,
+                updatedAt: new Date(),
+              })
+              .where(eq(schema.aiMemory.id, existing.id))
+              .returning();
+            return { row, updated: true };
+          }
           const [row] = await tx
-            .update(schema.aiMemory)
-            .set({
+            .insert(schema.aiMemory)
+            .values({
+              ownerId: input.ownerId,
+              scope: input.scope,
+              systemId: input.scope === "system" ? input.systemId : null,
               recallHint,
               content,
               tags: input.tags,
               alwaysInject: input.alwaysInject ?? false,
               sourceConversationId: input.sourceConversationId,
-              updatedAt: new Date(),
             })
-            .where(eq(schema.aiMemory.id, existing.id))
             .returning();
-          return { row, updated: true };
-        }
-        const [row] = await tx
-          .insert(schema.aiMemory)
-          .values({
-            ownerId: input.ownerId,
-            scope: input.scope,
-            systemId: input.scope === "system" ? input.systemId : null,
-            recallHint,
-            content,
-            tags: input.tags,
-            alwaysInject: input.alwaysInject ?? false,
-            sourceConversationId: input.sourceConversationId,
-          })
-          .returning();
-        return { row, updated: false };
+          return { row, updated: false };
+        },
       });
     },
 
@@ -336,6 +345,19 @@ export function createAiMemoryStore({ db }: { db: AiDatabase }): AiMemoryStore {
         )
         .returning({ id: schema.aiMemory.id });
       return updated.length > 0;
+    },
+
+    async deleteForSystem({ systemId }) {
+      const deleted = await db
+        .delete(schema.aiMemory)
+        .where(
+          and(
+            eq(schema.aiMemory.scope, "system"),
+            eq(schema.aiMemory.systemId, systemId),
+          ),
+        )
+        .returning({ id: schema.aiMemory.id });
+      return deleted.length;
     },
 
     async systemIdsWithMemories() {

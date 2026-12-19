@@ -11,10 +11,13 @@ import {
   unique,
   index,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type {
   StateThresholds,
   CollectorConfigEntry,
   NotificationPolicy,
+  AssignmentDefaults,
+  InheritableAssignmentField,
 } from "@checkstack/healthcheck-common";
 import type { VersionedRecord } from "@checkstack/backend-api";
 
@@ -49,9 +52,31 @@ export const healthCheckConfigurations = pgTable(
     isTemplate: boolean("is_template").default(false),
     /** Whether this configuration is paused (execution skipped for all systems) */
     paused: boolean("paused").default(false).notNull(),
+    /**
+     * Check-level assignment defaults: the thresholds, recovery time,
+     * locations, environments, notification policy and retention every
+     * assigned system uses unless it overrides them. NULL = platform defaults.
+     * Read leniently through `AssignmentDefaultsSchema`.
+     */
+    assignmentDefaults:
+      jsonb("assignment_defaults").$type<AssignmentDefaults>(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    /**
+     * True when the strategy config or a collector config mentions a secret
+     * reference (`${{ secrets.NAME }}` or a `secretEnv` mapping). Generated, so
+     * it can never drift from the config. The secret-usage contributor reads
+     * only these rows (a partial index) instead of scanning every check.
+     */
+    referencesSecrets: boolean("references_secrets").generatedAlwaysAs(
+      sql`(("config")::text LIKE '%secrets.%' OR ("config")::text LIKE '%secretEnv%' OR coalesce(("collectors")::text, '') LIKE '%secrets.%' OR coalesce(("collectors")::text, '') LIKE '%secretEnv%')`,
+    ),
   },
+  (t) => [
+    index("health_check_configurations_references_secrets_idx")
+      .on(t.id)
+      .where(sql`${t.referencesSecrets}`),
+  ],
 );
 
 /**
@@ -87,6 +112,13 @@ export const systemHealthChecks = pgTable(
      */
     stateThresholds:
       jsonb("state_thresholds").$type<VersionedStateThresholds>(),
+    /**
+     * Recovery time of this assignment's problems, in seconds: how long the
+     * check must stay healthy before its problem closes. NULL = Automatic
+     * (about two runs, between 2 and 30 minutes). Replaces the former
+     * `stateThresholds.healthy.minSuccessCount`, which never took effect.
+     */
+    recoverySeconds: integer("recovery_seconds"),
     /**
      * Retention configuration for this health check assignment.
      * Null means use default retention settings.
@@ -143,6 +175,16 @@ export const systemHealthChecks = pgTable(
      */
     notificationPolicy:
       jsonb("notification_policy").$type<NotificationPolicy>(),
+    /**
+     * The settings of this assignment that follow the check's
+     * `assignmentDefaults` (the rest are explicit per-system overrides). The
+     * row's own columns always hold the EFFECTIVE value; when the defaults
+     * change, every inheriting row is rewritten in the same transaction.
+     */
+    inheritedFields: jsonb("inherited_fields")
+      .$type<InheritableAssignmentField[]>()
+      .notNull()
+      .default([]),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -271,6 +313,53 @@ export const healthCheckRuns = pgTable(
       t.environmentId,
       t.timestamp,
     ),
+    // Bulk heartbeat (getBulkSystemHeartbeat): WHERE system_id IN (...) AND
+    // timestamp in a window, across every check. The two indexes above lead
+    // with (system_id, configuration_id), so a cross-check window read would
+    // scan each system's whole history without this one.
+    systemTimeIdx: index("health_check_runs_system_time_idx").on(
+      t.systemId,
+      t.timestamp,
+    ),
+  }),
+);
+
+/**
+ * The raw response of a run (HTTP body capped at 64 KiB with its real byte
+ * count, masked headers, output streams), captured BEFORE ephemeral result
+ * fields are stripped so the runs viewer can show what the server returned.
+ *
+ * Retention: one row per run, kept ONLY for failing (degraded / unhealthy)
+ * runs and for the LAST healthy run per check x system x environment x
+ * location (`source_id`). A newer healthy capture replaces the older one; a
+ * failing run's capture lives exactly as long as its run (ON DELETE CASCADE,
+ * so run retention governs it).
+ */
+export const healthCheckRunCaptures = pgTable(
+  "health_check_run_captures",
+  {
+    runId: uuid("run_id")
+      .primaryKey()
+      .references(() => healthCheckRuns.id, { onDelete: "cascade" }),
+    configurationId: uuid("configuration_id").notNull(),
+    systemId: text("system_id").notNull(),
+    environmentId: text("environment_id"),
+    /** null = local core execution, otherwise the satellite id. */
+    sourceId: text("source_id"),
+    healthy: boolean("healthy").notNull(),
+    /** Per collector storage key: `{ sections: CaptureSection[] }`. */
+    captures: jsonb("captures").$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    // "Last healthy capture" replacement and lookup per location slice.
+    sliceIdx: index("health_check_run_captures_slice_idx").on(
+      t.configurationId,
+      t.systemId,
+      t.environmentId,
+      t.sourceId,
+      t.healthy,
+    ),
   }),
 );
 
@@ -278,8 +367,6 @@ export const healthCheckRuns = pgTable(
  * Bucket size enum for aggregated data.
  */
 export const bucketSizeEnum = pgEnum("bucket_size", ["hourly", "daily"]);
-
-export type BucketSize = (typeof bucketSizeEnum.enumValues)[number];
 
 /**
  * Aggregated health check data for long-term storage.
@@ -350,5 +437,59 @@ export const healthCheckAggregates = pgTable(
       t.bucketSize,
       t.bucketStart,
     ),
+  }),
+);
+
+/** What a configuration change-log row records (see config-change-log.ts). */
+export type ConfigChangeAction =
+  | "created"
+  | "updated"
+  | "deleted"
+  | "paused"
+  | "resumed"
+  | "assigned"
+  | "unassigned";
+
+/** Where a change came from: the API (UI, AI, automations) or GitOps. */
+export type ConfigChangeSource = "api" | "gitops";
+
+/** One field-level change. Values are rendered, truncated and secret-masked. */
+export interface ConfigChangeEntry {
+  path: string;
+  before: string | null;
+  after: string | null;
+}
+
+/**
+ * Append-only change log of health-check configurations and assignments, the
+ * health-check half of the system hub's "recent changes". No FK to the
+ * configuration: a deletion stays in the history. Pruned by retention.
+ */
+export const healthCheckConfigChanges = pgTable(
+  "health_check_config_changes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    configurationId: uuid("configuration_id").notNull(),
+    /** Name at the time of the change (survives rename and deletion). */
+    configurationName: text("configuration_name").notNull(),
+    /** Set for assignment changes (assigned / unassigned). */
+    systemId: text("system_id"),
+    action: text("action").$type<ConfigChangeAction>().notNull(),
+    source: text("source").$type<ConfigChangeSource>().notNull(),
+    /** Display name of who made the change; null when unknown. */
+    actor: text("actor"),
+    changes: jsonb("changes").$type<ConfigChangeEntry[]>().notNull().default([]),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    configCreatedIdx: index("health_check_config_changes_config_created_idx").on(
+      t.configurationId,
+      t.createdAt,
+    ),
+    systemCreatedIdx: index("health_check_config_changes_system_created_idx").on(
+      t.systemId,
+      t.createdAt,
+    ),
+    createdIdx: index("health_check_config_changes_created_idx").on(t.createdAt),
   }),
 );

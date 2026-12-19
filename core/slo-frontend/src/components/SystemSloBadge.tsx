@@ -1,12 +1,30 @@
 import React from "react";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
-import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
+import {
+  readyData,
+  usePluginClient,
+  type SlotContext,
+} from "@checkstack/frontend-api";
+import {
+  SystemStateBadgesSlot,
+  systemBadgeOrderClass,
+} from "@checkstack/catalog-common";
 import { SloApi } from "../api";
-import { StatusBadge } from "@checkstack/ui";
-import { Target } from "lucide-react";
+import { StatusBadge, type StatusBadgeProps } from "@checkstack/ui";
 import { useSloBadgeDataOptional } from "./SloBadgeDataProvider";
 
 type Props = SlotContext<typeof SystemStateBadgesSlot>;
+
+const SloBadge: React.FC<Pick<StatusBadgeProps, "status" | "label">> = ({
+  status,
+  label,
+}) => (
+  <StatusBadge
+    status={status}
+    size="sm"
+    label={label}
+    className={systemBadgeOrderClass({ status })}
+  />
+);
 
 /**
  * Badge displaying if a system's SLO is breaching, degraded, or at risk.
@@ -25,9 +43,13 @@ export const SystemSloBadge: React.FC<Props> = ({ system }) => {
   const sloClient = usePluginClient(SloApi);
   const badgeCtx = useSloBadgeDataOptional();
 
-  const { data: ownData } = sloClient.getObjectivesForSystem.useQuery(
-    { systemId: system?.id ?? "" },
-    { enabled: !!system?.id && !badgeCtx },
+  // A badge only flags a problem; a failed or denied read shows no badge
+  // (it never claims a healthy state), so the ready data is enough here.
+  const ownData = readyData(
+    sloClient.getObjectivesForSystem.useGatedQuery(
+      { systemId: system?.id ?? "" },
+      { enabled: !!system?.id && !badgeCtx },
+    ),
   );
 
   const data = badgeCtx ? badgeCtx.getObjectives(system?.id ?? "") : ownData;
@@ -41,17 +63,9 @@ export const SystemSloBadge: React.FC<Props> = ({ system }) => {
     (item) => item.status.errorBudgetRemainingPercent <= 20,
   );
 
-  if (hasBreaching) {
-    return <StatusBadge tone="error" icon={Target} label="SLO breaching" />;
-  }
-
-  if (hasDegraded) {
-    return <StatusBadge tone="warn" icon={Target} label="SLO degraded" />;
-  }
-
-  if (hasAtRisk) {
-    return <StatusBadge tone="warn" icon={Target} label="SLO at risk" />;
-  }
+  if (hasBreaching) return <SloBadge status="down" label="SLO breaching" />;
+  if (hasDegraded) return <SloBadge status="degraded" label="SLO degraded" />;
+  if (hasAtRisk) return <SloBadge status="degraded" label="SLO at risk" />;
 
   return;
 };

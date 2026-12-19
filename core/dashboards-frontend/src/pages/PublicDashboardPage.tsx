@@ -3,7 +3,7 @@ import { useParams } from "react-router";
 import { LayoutDashboard } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { DashboardsApi } from "@checkstack/dashboards-common";
-import { EmptyState, Skeleton } from "@checkstack/ui";
+import { EmptyState, ErrorState, Skeleton } from "@checkstack/ui";
 import { DashboardView } from "../components/DashboardView";
 
 const noSave = async () => {};
@@ -16,17 +16,24 @@ const noSave = async () => {};
 export const PublicDashboardPage: React.FC = () => {
   const { dashboardId = "" } = useParams();
   const client = usePluginClient(DashboardsApi);
-  const { data: dashboard, isLoading } = client.getPublishedDashboard.useQuery(
+  const read = client.getPublishedDashboard.useGatedQuery(
     { id: dashboardId },
     { enabled: dashboardId !== "" },
   );
+  const dashboard = read.state === "ready" ? read.data : undefined;
   return (
     <div className="min-h-dvh bg-background p-4 sm:p-6">
-      {isLoading ? (
+      {read.state === "loading" ? (
         <div className="space-y-4">
           <Skeleton className="h-8 w-64" />
           <Skeleton className="h-96 w-full" />
         </div>
+      ) : read.state === "error" ? (
+        <ErrorState
+          title="Could not load this dashboard"
+          description="Something went wrong while loading it. Retry in a moment."
+          onRetry={() => void read.refetch()}
+        />
       ) : dashboard ? (
         <DashboardView dashboard={dashboard} variant="public" canEdit={false} saving={false} onSave={noSave} />
       ) : (

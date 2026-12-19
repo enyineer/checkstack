@@ -1,0 +1,91 @@
+---
+title: "Direct SIP voice provider"
+description: "How the voice-sip-backend plugin dials over a SIP trunk, plays TTS over RTP, decodes RFC 4733 DTMF, and reports CallEvents to the voice platform."
+---
+
+`plugins/voice-sip-backend` is a voice provider that implements SIP and RTP itself: Checkstack dials a trunk, plays what the voice platform's TTS engine produces, and recognises keypad presses. It depends only on `@checkstack/backend-api`, `@checkstack/common` and `@checkstack/voice-backend-api`, and registers itself through `voiceProviderExtensionPoint`. For the operator view see [Configure a SIP trunk](/checkstack/user-guide/guides/configure-a-sip-trunk/).
+
+## Why an own implementation
+
+The maintained JavaScript SIP libraries (SIP.js, JsSIP) speak SIP over WebSocket only, and the UDP/RTP stacks that exist are unmaintained or need native bindings. The provider needs a small UAC (outbound INVITE, digest, CANCEL, BYE, re-INVITE) plus G.711 and RFC 4733, which is a few hundred lines of pure TypeScript with zero native dependencies, runs on Bun's `node:dgram` and `node:net`, and can be tested against a real Asterisk.
+
+## Layout
+
+| Path | Responsibility |
+|------|----------------|
+| `src/sip/message.ts` | Parse and serialize SIP: header folding, compact names, multiple and comma-joined `Via`/`Route`/`Record-Route`, TCP framing. |
+| `src/sip/digest.ts` | Digest authentication, MD5 and SHA-256, `qop=auth`. |
+| `src/sip/sdp.ts` | Offer builder and answer parser (PCMU, PCMA, `telephone-event/8000`). |
+| `src/sip/transport.ts`, `endpoint.ts` | UDP and TCP transports, dispatch, non-INVITE transactions with T1/T2 retransmission. |
+| `src/sip/call.ts` | The outbound dialog: ring, 2xx and ACK, auth retry, CANCEL, BYE both ways, re-INVITE, OPTIONS and INFO. |
+| `src/sip/register.ts`, `endpoint-pool.ts` | Optional REGISTER and the per-trunk shared endpoint. |
+| `src/rtp/` | G.711 codecs, RTP packets, RFC 4733 decoder, the paced sender and symmetric-RTP receiver. |
+| `src/outbound-call.ts` | `dial()` and `ActiveSipCall`: `say`, `gather` with barge-in, `pause`, `hangup`. |
+| `src/flow-runner.ts` | Performs the platform interpreter's commands over an active call. |
+| `src/provider.ts` | The `VoiceProvider` adapter. |
+
+## Contract
+
+```ts
+const provider = createSipVoiceProvider({ pool, logger, answerPauseMs });
+// provider.id === "sip" (stored as "voice-sip.sip"); provider.config is a Versioned over sipConfigSchema
+
+await provider.placeCall({
+  config,          // validated with sipConfigSchema; errors become a `failed` event
+  request,         // PlaceCallRequest: callId, to, locale, compiled flow
+  onEvent,         // CallEvent sink
+  tts,             // TtsSynthesizer from the voice platform
+  signal,          // abort: CANCEL while ringing, BYE once answered
+});
+```
+
+The provider runs the flow in-process with `interpretCall` from `@checkstack/voice-backend-api` (given the `flowNodes` that `placeCall` receives) and `initialInterpreterState` from `@checkstack/voice-common`, so what to say and what each key does is decided by the platform's pure interpreter, which runs every node with its registered node type, and never re-implemented here. It emits these events:
+
+| Event | When |
+|-------|------|
+| `ringing` | The trunk sent 180 or 183 (some PBXs answer without it). |
+| `answered` | 200 OK received and ACKed, media negotiated. |
+| `digits` | A key press, with the `stepId` of the keypress node that is waiting. |
+| `timeout` | The keypress or listen node ended with no key press (and no speech), with its `stepId`. |
+| `speech` | A listen node recorded and transcribed a spoken answer: `stepId`, `text`, `confidence`, and the assistant's `reply` in assistant mode. |
+| `busy` | 486 or 600. |
+| `no_answer` | Ring timeout (CANCEL sent), 480 or 408. |
+| `failed` | Any other final status, authentication failure, no usable codec, invalid config, transport error. `detail` carries the reason. |
+| `completed` | The call ended after being answered (flow finished or callee hung up). |
+
+### Spoken answers
+
+A `listen` node prompts, then records the caller. Keys always win: a digit during the prompt cuts it, and a digit while waiting or recording ends the listen with that key. The recording starts after the prompt and ends by simple **energy-based end-of-speech detection** (`src/rtp/vad.ts`, pure and clock-free):
+
+- it learns the line's noise floor from quiet frames and calls a frame loud above 3 times that floor (never below an RMS of 300);
+- speech starts after 3 loud frames in a row (a click is ignored), and a 300 ms pre-roll keeps a soft first syllable;
+- it ends after 900 ms of quiet, at the node's **listen up to** seconds, or, when the far end stops sending audio (silence suppression), by the same wall-clock limits;
+- nobody speaking within the node's wait ends it as a `timeout`.
+
+Received RTP is decoded from G.711 to 16-bit PCM at 8 kHz (a short run of lost packets is bridged with silence) and handed to the platform's speech to text through `placeCall`'s `stt`, with the node's phrases as hints. `understandSpeech` (phrase matcher first, the assistant only in assistant mode) decides the `reply`. When speech recognition is not ready (`stt.available()` is false), the node is answered by key press like a keypress node and nothing is recorded.
+
+## Media
+
+- 20 ms G.711 frames (160 samples), one RTP packet per frame, continuous: prompt audio when something plays, comfort silence otherwise. Sequence, timestamp and SSRC follow RFC 3550.
+- TTS audio arrives as 8 kHz 16-bit PCM or G.711 mu-law and is encoded to the negotiated law (PCMU or PCMA).
+- Symmetric RTP: the session latches onto the source address of the first valid packet, so a wrong or private address in the SDP does not break audio.
+- DTMF is decoded from RFC 4733 packets (events are identified by RTP timestamp, so triple-sent end packets and lost end packets are handled) and from SIP INFO (`application/dtmf-relay` and `application/dtmf`). In-band tones are ignored.
+- Barge-in: a key press during a keypress prompt stops the prompt immediately.
+
+## State and scale
+
+> [!NOTE]
+> The RTP socket, the SIP dialog and the shared endpoint are pod-local bookkeeping for the lifetime of one call. They are not reactive state and live in no table, so there is nothing to register with `declareNonReactiveState` (which is table-based). Everything durable (the call record and its outcome) is derived by the voice platform from the CallEvents. A pod that dies loses the sockets of its calls; the trunk hangs those up on its own timers.
+
+Placing the same `callId` twice on one pod is a no-op. Cross-pod idempotency belongs to the platform's queue job. Every pod that may place calls needs the firewall and port range described in the admin guide.
+
+## Testing
+
+- Unit tests cover codecs, RTP, RFC 4733, parsing, digest (RFC 2617 and RFC 7616 vectors), SDP, config, and the full call state machine against an in-process scripted trunk (`src/test-support/fake-trunk.ts`).
+- `src/rtp/vad.test.ts` drives the end-of-speech detector with synthetic audio (voiced bursts, line noise, clicks, pauses, a long monologue, silence suppression) and a fake clock.
+- `src/asterisk.it.test.ts` runs against a real Asterisk 24 from `docker-compose-it.yml` (see [Real-protocol integration tests](/checkstack/developer-guide/testing/real-protocol-tests/)): digest auth, RFC 4733 and SIP INFO DTMF, audio recorded by the far end and downloaded over ARI, BYE both ways, CANCEL, 486, TCP, REGISTER, and the provider adapter end to end. For spoken answers Asterisk plays a recorded WAV phrase ("Yes, I will take it.", `test-fixtures/it/asterisk/sounds`) into the call; the suite records it from the real RTP stream, checks the end-of-speech detection, and asserts the `speech` event and the acknowledge outcome. The speech engine in that suite is a fake that still receives the real recording (this plugin cannot import the whisper engine); the real whisper engine is covered by `voice-backend`'s `whisper-engine.real.test.ts`, and `IT_SAVE_CAPTURE=<file>` keeps Asterisk's recording so it can be transcribed with real whisper.
+
+```bash
+bun run it:up
+bun run test:it:protocols plugins/voice-sip-backend
+```

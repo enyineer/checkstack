@@ -12,7 +12,7 @@ const ABSOLUTE_URL_PATTERN = /^https?:\/\//i;
 /**
  * Fully-qualify a single notification link against the instance's configured
  * base URL so it resolves in external channels (email, Slack, Teams, ...),
- * where a bare `/catalog/systems/...` path is meaningless.
+ * where a bare `/systems/...` path is meaningless.
  *
  * Semantics:
  * - An already-absolute `http(s)://` URL is returned unchanged.

@@ -1,21 +1,10 @@
+import { SUBJECT_STATUS_EMOJI, markdownMessageFormat, type NotificationThreadEvent, notificationStrategyExtensionPoint, omittedSubjectCount, stripUnsafeMarkdownLinks, toRichNotification, truncateText, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy, type RichNotification, type StrategyOAuthConfig } from "@checkstack/notification-backend-api";
 import { z } from "zod";
-import {
-  createBackendPlugin,
-  configString,
-  Versioned,
-  type NotificationStrategy,
-  type NotificationSendContext,
-  type NotificationDeliveryResult,
-  type NotificationSubject,
-  type StrategyOAuthConfig,
-} from "@checkstack/backend-api";
-import {
-  notificationStrategyExtensionPoint,
-  IMPORTANCE_EMOJI,
-  renderSubjectLabel,
-} from "@checkstack/notification-backend";
+import { createBackendPlugin, configString, Versioned, parseRetryAfter, secret } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
-import { extractErrorMessage } from "@checkstack/common";
+import { escapeTeamsMarkdown } from "./markdown";
+import { buildDigestCard } from "./digest";
+import { extractErrorMessage, defineForm, field } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Configuration Schemas
@@ -25,13 +14,52 @@ import { extractErrorMessage } from "@checkstack/common";
  * Admin configuration for Microsoft Teams strategy.
  * Uses Azure AD App for OAuth authentication.
  */
-const teamsConfigSchemaV1 = z.object({
-  tenantId: configString({}).describe("Azure AD Tenant ID"),
-  clientId: configString({}).describe("Azure AD Application (Client) ID"),
-  clientSecret: configString({ "x-secret": true }).describe(
-    "Azure AD Client Secret",
-  ),
-});
+const teamsConfigSchemaV1 = defineForm(
+  z.object({
+    tenantId: field.ui(
+      configString({})
+        .min(1)
+        .max(255)
+        .regex(/^[A-Za-z0-9._-]+$/, "Must be a tenant GUID or domain name"),
+      {
+        label: "Tenant ID",
+        description: "Azure AD tenant ID (GUID or domain)",
+        help: {
+          summary: "Azure Portal > Microsoft Entra ID > Overview > Tenant ID, or your tenant's domain name.",
+        },
+        placeholder: "00000000-0000-0000-0000-000000000000",
+        section: "app",
+      },
+    ),
+    clientId: field.ui(configString({}).min(1).max(255), {
+      label: "Client ID",
+      description: "Azure AD application (client) ID",
+      help: {
+        summary: "Azure Portal > App registrations > your app > Overview > Application (client) ID.",
+      },
+      placeholder: "00000000-0000-0000-0000-000000000000",
+      section: "app",
+    }),
+    clientSecret: field.ui(secret().max(4096), {
+      label: "Client secret",
+      description: "Azure AD client secret",
+      help: {
+        summary:
+          "Azure Portal > App registrations > your app > Certificates & secrets > New client secret. Copy the value, not the secret ID.",
+      },
+      section: "app",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "app",
+        title: "Azure AD application",
+        description: "The app registration Checkstack uses to message people in Microsoft Teams.",
+      },
+    ],
+  },
+).schema;
 
 type TeamsConfig = z.infer<typeof teamsConfigSchemaV1>;
 
@@ -72,6 +100,12 @@ Copy the following values from your app registration:
 - **Tenant ID**: Found in **Overview** → **Directory (tenant) ID**
 - **Client ID**: Found in **Overview** → **Application (client) ID**
 - **Client Secret**: The value you just created
+
+## Limits of Teams delivery
+
+- **No threads.** Teams one-to-one chat messages sent through Microsoft Graph cannot be replies, so an incident or maintenance update arrives as a new card whose title starts with \`Update:\` or \`Resolved:\`.
+- **No Acknowledge button.** An interactive button (\`Action.Submit\`) needs a Microsoft Bot Framework bot to receive the click, which this integration is not. Cards carry a link button that opens the item in Checkstack instead, where you can acknowledge it.
+- **Digests** are delivered as one Adaptive Card listing the held notifications.
 `.trim();
 
 const userInstructions = `
@@ -97,79 +131,196 @@ const GRAPH_API_BASE = "https://graph.microsoft.com/v1.0";
 // Adaptive Card Builder
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-interface AdaptiveCardOptions {
-  title: string;
-  body?: string;
-  importance: "info" | "warning" | "critical";
-  action?: { label: string; url: string };
-  subjects?: NotificationSubject[];
+/** Adaptive Card text limits we enforce (the whole card must stay under ~28 KB). */
+const TEAMS_LIMITS = {
+  title: 300,
+  body: 6000,
+  factTitle: 100,
+  factValue: 500,
+  subjectsText: 3000,
+  actionTitle: 100,
+  maxFacts: 10,
+} as const;
+
+const CONTAINER_STYLE = {
+  info: "accent",
+  warning: "warning",
+  critical: "attention",
+} as const;
+
+const TITLE_COLOR = {
+  info: "accent",
+  warning: "warning",
+  critical: "attention",
+} as const;
+
+function subjectsMarkdown({
+  subjects,
+  omitted,
+}: {
+  subjects: RichNotification["subjects"];
+  omitted: number;
+}): string {
+  const lines: string[] = [];
+  let used = 0;
+  let shown = 0;
+  for (const subject of subjects) {
+    const emoji = subject.status ? SUBJECT_STATUS_EMOJI[subject.status] : "•";
+    const name = escapeTeamsMarkdown({ text: subject.name });
+    const line = subject.url ? `- ${emoji} [${name}](${subject.url})` : `- ${emoji} ${name}`;
+    if (used + line.length + 1 > TEAMS_LIMITS.subjectsText - 40) break;
+    lines.push(line);
+    used += line.length + 1;
+    shown += 1;
+  }
+  const hidden = subjects.length - shown + omitted;
+  if (hidden > 0) lines.push(`- _+${hidden} more_`);
+  return lines.join("\n");
 }
 
-function buildAdaptiveCard(options: AdaptiveCardOptions): object {
-  const { title, body, importance, action, subjects } = options;
+/** Title prefix that marks a follow-up message (no native threads in Teams chats). */
+function threadTitlePrefix({
+  event,
+}: {
+  event: NotificationThreadEvent | undefined;
+}): string {
+  if (event === "update") return "Update: ";
+  if (event === "resolve") return "Resolved: ";
+  return "";
+}
 
-  const importanceColors: Record<string, string> = {
-    info: "accent",
-    warning: "warning",
-    critical: "attention",
-  };
-
+/**
+ * Build the Adaptive Card (schema 1.4) for a notification: a severity-coloured
+ * header container with the title and a severity / source / local-time line,
+ * the markdown body, a FactSet of fields, the affected list, an optional image
+ * and a link button. Titles, field values and names are markdown-escaped, only
+ * http(s) links survive, and text is bounded so the card stays deliverable.
+ */
+function buildAdaptiveCard({
+  notification,
+  now,
+}: {
+  notification: NotificationPayload;
+  now?: Date;
+}): object {
+  const rich = toRichNotification({ notification, now });
+  // Teams chat messages cannot be threaded, so a follow-up reads as one by its
+  // title instead.
+  const prefix = threadTitlePrefix({ event: notification.thread?.event });
+  const iso = rich.timestamp.toISOString();
 
   const bodyElements: object[] = [
     {
-      type: "TextBlock",
-      text: `${IMPORTANCE_EMOJI[importance]} ${title}`,
-      weight: "bolder",
-      size: "large",
-      wrap: true,
-      color: importanceColors[importance],
+      type: "Container",
+      style: CONTAINER_STYLE[rich.severity],
+      bleed: true,
+      items: [
+        {
+          type: "TextBlock",
+          text: truncateText({
+            text: `${rich.emoji} ${prefix}${escapeTeamsMarkdown({ text: rich.title })}`,
+            max: TEAMS_LIMITS.title,
+          }),
+          weight: "bolder",
+          size: "large",
+          wrap: true,
+          color: TITLE_COLOR[rich.severity],
+        },
+        {
+          type: "TextBlock",
+          text: [
+            rich.severityLabel,
+            ...(rich.source ? [escapeTeamsMarkdown({ text: rich.source })] : []),
+            `{{DATE(${iso},SHORT)}} {{TIME(${iso})}}`,
+          ].join(" · "),
+          isSubtle: true,
+          spacing: "none",
+          size: "small",
+          wrap: true,
+        },
+      ],
     },
   ];
 
-  if (body) {
+  if (rich.body) {
     bodyElements.push({
       type: "TextBlock",
-      text: body,
+      text: truncateText({
+        text: stripUnsafeMarkdownLinks({ markdown: rich.body }),
+        max: TEAMS_LIMITS.body,
+      }),
       wrap: true,
     });
   }
 
-  if (subjects && subjects.length > 0) {
-    // Affected entities rendered as a FactSet — names link to URLs when
-    // present; status maps to a colored circle.
+  if (rich.fields.length > 0) {
+    bodyElements.push({
+      type: "FactSet",
+      facts: rich.fields.slice(0, TEAMS_LIMITS.maxFacts).map((f) => ({
+        title: truncateText({
+          text: escapeTeamsMarkdown({ text: f.name }),
+          max: TEAMS_LIMITS.factTitle,
+        }),
+        value: truncateText({
+          text: escapeTeamsMarkdown({ text: f.value }),
+          max: TEAMS_LIMITS.factValue,
+        }),
+      })),
+    });
+  }
+
+  if (rich.subjects.length > 0) {
     bodyElements.push(
       {
         type: "TextBlock",
-        text: "**Affected**",
+        text: "Affected",
         weight: "bolder",
         spacing: "medium",
         wrap: true,
       },
       {
-        type: "FactSet",
-        facts: subjects.map((subject) => ({
-          // Subject label (status emoji or bullet + name) is single-sourced via
-          // the shared helper; the URL stays in the FactSet value column.
-          title: renderSubjectLabel({ subject }),
-          value: subject.url ? `[Open](${subject.url})` : "—",
-        })),
+        type: "TextBlock",
+        text: subjectsMarkdown({
+          subjects: rich.subjects,
+          omitted: omittedSubjectCount({ notification }),
+        }),
+        wrap: true,
+        spacing: "small",
       },
     );
+  }
+
+  if (rich.imageUrl) {
+    bodyElements.push({
+      type: "Image",
+      url: rich.imageUrl,
+      altText: truncateText({ text: rich.title, max: 200 }),
+      size: "stretch",
+    });
   }
 
   const card: Record<string, unknown> = {
     type: "AdaptiveCard",
     $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
     version: "1.4",
+    fallbackText: truncateText({
+      text: `${rich.emoji} ${rich.title}`,
+      max: TEAMS_LIMITS.title,
+    }),
+    msteams: { width: "Full" },
     body: bodyElements,
   };
 
-  if (action?.url) {
+  if (rich.link) {
     card.actions = [
       {
         type: "Action.OpenUrl",
-        title: action.label,
-        url: action.url,
+        title: truncateText({
+          text: rich.link.label,
+          max: TEAMS_LIMITS.actionTitle,
+        }),
+        url: rich.link.url,
+        ...(rich.severity === "critical" ? { style: "destructive" } : {}),
       },
     ];
   }
@@ -181,13 +332,32 @@ function buildAdaptiveCard(options: AdaptiveCardOptions): object {
 // Teams Strategy Implementation
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+/** The `oid` and `name` claims of an unverified ID token (it came from the back-channel token exchange). */
+function idTokenClaims({ idToken }: { idToken: unknown }): { oid?: string; name?: string } {
+  if (typeof idToken !== "string") return {};
+  const parts = idToken.split(".");
+  if (parts.length !== 3) return {};
+  try {
+    const payload = JSON.parse(Buffer.from(parts[1] ?? "", "base64url").toString()) as {
+      oid?: unknown;
+      name?: unknown;
+    };
+    return {
+      ...(typeof payload.oid === "string" ? { oid: payload.oid } : {}),
+      ...(typeof payload.name === "string" ? { name: payload.name } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
 /**
  * Microsoft Teams notification strategy.
  * Sends notifications as personal chat messages via Microsoft Graph API.
  */
 const teamsStrategy: NotificationStrategy<TeamsConfig> = {
   id: "teams",
-  displayName: "Microsoft Teams",
+  label: "Microsoft Teams",
   description: "Send notifications via Microsoft Teams personal chat",
   icon: "MessageSquareMore",
 
@@ -196,64 +366,87 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
     schema: teamsConfigSchemaV1,
   }),
 
+  // Adaptive Card TextBlocks render a markdown subset: the body passes through.
+  messageFormat: markdownMessageFormat,
+
+  // Adaptive Card digests, an inline image, and the Microsoft account link.
+  capabilities: {
+    digest: true,
+    images: true,
+    oauth: true,
+    maxBodyLength: TEAMS_LIMITS.body,
+  },
+
   // OAuth-based resolution - users authenticate via Microsoft
   contactResolution: { type: "oauth-link" },
 
   adminInstructions,
   userInstructions,
 
-  // OAuth configuration for Microsoft identity platform
-  // All functions receive the strategy config - no module-scoped variables needed
+  // OAuth configuration for the Microsoft identity platform. Every function
+  // takes the strategy config as a typed object, so credentials and tenant
+  // URLs derive from it with no module-scoped state.
   oauth: {
-    clientId: (config) => config.clientId ?? "",
-    clientSecret: (config) => config.clientSecret ?? "",
+    client: ({ config }) => ({
+      clientId: config.clientId ?? "",
+      clientSecret: config.clientSecret ?? "",
+    }),
     scopes: ["Chat.ReadWrite", "User.Read", "offline_access"],
-    authorizationUrl: (config) => {
+    endpoints: ({ config }) => {
       // "common" works for multi-tenant Azure AD apps
       const tenantId = config.tenantId ?? "common";
-      return `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/authorize`;
+      return {
+        authorizationUrl: `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/authorize`,
+        tokenUrl: `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`,
+      };
     },
-    tokenUrl: (config) => {
-      const tenantId = config.tenantId ?? "common";
-      return `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
+    parseTokenResponse: ({ response }) => {
+      // The ID token carries the user's object ID (`oid`) and display name.
+      const claims = idTokenClaims({ idToken: response.id_token });
+      const externalId =
+        claims.oid ?? (typeof response.sub === "string" ? response.sub : "");
+      return {
+        externalId,
+        ...(claims.name ? { displayName: claims.name } : {}),
+      };
     },
-    extractExternalId: (response: Record<string, unknown>) => {
-      // Microsoft returns user info we need to extract from Graph API
-      // The ID token contains the user's object ID
-      const idTokenClaims = response.id_token as string | undefined;
-      if (idTokenClaims) {
-        try {
-          // Decode JWT payload (base64url)
-          const parts = idTokenClaims.split(".");
-          if (parts.length === 3) {
-            const payload = JSON.parse(
-              Buffer.from(parts[1], "base64url").toString(),
-            ) as { oid?: string };
-            if (payload.oid) {
-              return payload.oid;
-            }
-          }
-        } catch {
-          // Fall through to use sub claim
-        }
-      }
-      // Fallback to access token parsing or sub claim
-      const sub = response.sub as string | undefined;
-      return sub ?? "";
-    },
-    extractAccessToken: (response: Record<string, unknown>) =>
-      response.access_token as string,
-    extractRefreshToken: (response: Record<string, unknown>) =>
-      response.refresh_token as string | undefined,
-    extractExpiresIn: (response: Record<string, unknown>) =>
-      response.expires_in as number | undefined,
   } satisfies StrategyOAuthConfig<TeamsConfig>,
 
   async send(
     context: NotificationSendContext<TeamsConfig>,
   ): Promise<NotificationDeliveryResult> {
-    const { notification, strategyConfig, logger } = context;
+    return postCard({
+      context,
+      card: buildAdaptiveCard({ notification: context.notification }),
+    });
+  },
 
+  async sendDigest(
+    context: NotificationDigestSendContext<TeamsConfig>,
+  ): Promise<NotificationDeliveryResult> {
+    return postCard({
+      context,
+      card: buildDigestCard({ digest: context.digest }),
+    });
+  },
+};
+
+/**
+ * Post one Adaptive Card to the user's 1:1 chat through Microsoft Graph.
+ * Shared by `send` and `sendDigest`.
+ */
+async function postCard({
+  context,
+  card,
+}: {
+  context: {
+    strategyConfig: TeamsConfig;
+    logger: NotificationSendContext<TeamsConfig>["logger"];
+  };
+  card: object;
+}): Promise<NotificationDeliveryResult> {
+  const { strategyConfig, logger } = context;
+  {
     if (!strategyConfig.clientId || !strategyConfig.clientSecret) {
       return {
         success: false,
@@ -311,20 +504,20 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
         return {
           success: false,
           error: `Failed to create Teams chat: ${chatResponse.status}`,
+          ...(chatResponse.status === 429
+            ? {
+                retryAfterMs: parseRetryAfter({
+                  headers: chatResponse.headers,
+                  body: errorText,
+                  nowMs: Date.now(),
+                }),
+              }
+            : {}),
         };
       }
 
       const chatData = (await chatResponse.json()) as { id: string };
       const chatId = chatData.id;
-
-      // Step 2: Build adaptive card for the message
-      const card = buildAdaptiveCard({
-        title: notification.title,
-        body: notification.body,
-        importance: notification.importance,
-        action: notification.action,
-        subjects: notification.subjects,
-      });
 
       // Step 3: Send message to the chat
       const messageResponse = await fetch(
@@ -361,6 +554,15 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
         return {
           success: false,
           error: `Failed to send Teams message: ${messageResponse.status}`,
+          ...(messageResponse.status === 429
+            ? {
+                retryAfterMs: parseRetryAfter({
+                  headers: messageResponse.headers,
+                  body: errorText,
+                  nowMs: Date.now(),
+                }),
+              }
+            : {}),
         };
       }
 
@@ -378,8 +580,8 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
         error: `Failed to send Teams notification: ${message}`,
       };
     }
-  },
-};
+  }
+}
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Plugin Definition
@@ -389,13 +591,18 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Get the notification strategy extension point
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint,
-    );
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // Get the notification strategy extension point
+        const extensionPoint = env.getExtensionPoint(
+          notificationStrategyExtensionPoint,
+        );
 
-    // Register the Teams strategy with our plugin metadata
-    extensionPoint.addStrategy(teamsStrategy, pluginMetadata);
+        // Register the Teams strategy with our plugin metadata
+        extensionPoint.register(teamsStrategy);
+      },
+    });
   },
 });
 
@@ -404,6 +611,8 @@ export default createBackendPlugin({
  * public API surface.
  * @internal
  */
-export { teamsConfigSchemaV1, buildAdaptiveCard };
+export { teamsConfigSchemaV1, buildAdaptiveCard, TEAMS_LIMITS, teamsStrategy };
 /** @internal */
-export type { TeamsConfig, AdaptiveCardOptions };
+export type { TeamsConfig };
+
+export {buildDigestCard} from "./digest";

@@ -1,9 +1,10 @@
+import { type WebSocketRouteHandler } from "@checkstack/backend-api/host";
 import { describe, it, expect } from "bun:test";
 import {
   WebSocketRouteStoreImpl,
   createScopedWsRegistry,
 } from "./ws-route-registry";
-import type { WebSocketRouteHandler } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 
 function createMockHandler(): WebSocketRouteHandler {
   return {
@@ -19,7 +20,11 @@ describe("WebSocketRouteStoreImpl", () => {
     const store = new WebSocketRouteStoreImpl();
     const handler = createMockHandler();
 
-    store.registerHandler("satellite", handler);
+    store.registerHandler({
+      fullPath: "satellite",
+      handler,
+      owner: { pluginId: "satellite" },
+    });
 
     expect(store.getHandler("satellite")).toBe(handler);
   });
@@ -34,11 +39,19 @@ describe("WebSocketRouteStoreImpl", () => {
     const store = new WebSocketRouteStoreImpl();
     const handler = createMockHandler();
 
-    store.registerHandler("satellite", handler);
+    store.registerHandler({
+      fullPath: "satellite",
+      handler,
+      owner: { pluginId: "satellite" },
+    });
 
-    expect(() => store.registerHandler("satellite", handler)).toThrow(
-      "WebSocket route already registered: /api/ws/satellite",
-    );
+    expect(() =>
+      store.registerHandler({
+        fullPath: "satellite",
+        handler,
+        owner: { pluginId: "evil" },
+      }),
+    ).toThrow(/satellite.*evil|evil.*satellite/);
   });
 });
 
@@ -86,8 +99,21 @@ describe("createScopedWsRegistry", () => {
     scopedA.register("/", handler);
 
     // Same pluginId + same path = collision
-    expect(() => scopedB.register("/", handler)).toThrow(
-      "WebSocket route already registered",
+    expect(() => scopedB.register("/", handler)).toThrow("registered it twice");
+  });
+
+  it("drops an uninstalled plugin's routes only", () => {
+    const store = new WebSocketRouteStoreImpl();
+    createScopedWsRegistry(store, "plugin-a").register(
+      "/connect",
+      createMockHandler(),
     );
+    createScopedWsRegistry(store, "plugin-b").register(
+      "/",
+      createMockHandler(),
+    );
+    unregisterAllRegistriesByOwner({ pluginId: "plugin-a" });
+    expect(store.getHandler("plugin-a/connect")).toBeUndefined();
+    expect(store.getHandler("plugin-b")).toBeDefined();
   });
 });

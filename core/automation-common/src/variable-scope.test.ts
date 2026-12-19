@@ -30,15 +30,29 @@ function variables(record: Record<string, unknown>): ActionInput {
 import {
   appendArrayIndex,
   appendTemplateSegment,
-  flattenScope,
   isTemplateIdentifier,
   resolveVariableScope,
   type ActionPath,
+  type VariableEntry,
+  type VariableScope,
 } from "./variable-scope";
+
+/** Every entry of a scope tree, parents before their children. */
+function flattenScope(scope: VariableScope): VariableEntry[] {
+  const out: VariableEntry[] = [];
+  const visit = (entries: VariableEntry[]): void => {
+    for (const e of entries) {
+      out.push(e);
+      if (e.children) visit(e.children);
+    }
+  };
+  visit(scope.entries);
+  return out;
+}
 
 const triggerInfo: TriggerInfo = {
   qualifiedId: "incident.created",
-  displayName: "Incident Created",
+  displayName: "Incident created",
   category: "Incidents",
   ownerPluginId: "incident",
   payloadSchema: {
@@ -54,7 +68,7 @@ const triggerInfo: TriggerInfo = {
 
 const otherTrigger: TriggerInfo = {
   qualifiedId: "incident.resolved",
-  displayName: "Incident Resolved",
+  displayName: "Incident resolved",
   category: "Incidents",
   ownerPluginId: "incident",
   payloadSchema: {
@@ -69,7 +83,7 @@ const otherTrigger: TriggerInfo = {
 
 const jiraIssueArtifact: ArtifactTypeInfo = {
   qualifiedId: "jira.issue",
-  displayName: "Jira Issue",
+  displayName: "Jira issue",
   ownerPluginId: "integration-jira",
   schema: {
     type: "object",
@@ -83,7 +97,7 @@ const jiraIssueArtifact: ArtifactTypeInfo = {
 
 const createJiraAction: ActionInfo = {
   qualifiedId: "integration-jira.create_issue",
-  displayName: "Create Jira Issue",
+  displayName: "Create Jira issue",
   category: "Jira",
   ownerPluginId: "integration-jira",
   configSchema: { type: "object" },
@@ -93,7 +107,7 @@ const createJiraAction: ActionInfo = {
 
 const notifyAction: ActionInfo = {
   qualifiedId: "automation.notify_user",
-  displayName: "Notify User",
+  displayName: "Notify user",
   category: "Notification",
   ownerPluginId: "automation",
   configSchema: { type: "object" },
@@ -536,7 +550,7 @@ describe("resolveVariableScope", () => {
     // Every row - down to the leaf field - says which step it comes from.
     const leaf = flat.find((e) => e.path === "artifact.make_issue.jira.issue.key");
     expect(leaf?.description).toStartWith(
-      'From step "Create Jira Issue" in an earlier run for the same incident',
+      'From step "Create Jira issue" in an earlier run for the same incident',
     );
   });
 
@@ -559,7 +573,7 @@ describe("resolveVariableScope", () => {
     const matches = flat.filter((e) => e.path === "artifact.make_issue");
     expect(matches).toHaveLength(1);
     expect(matches[0]?.description ?? "").not.toContain("earlier run");
-    expect(matches[0]?.description ?? "").toStartWith('From step "Create Jira Issue" in this run.');
+    expect(matches[0]?.description ?? "").toStartWith('From step "Create Jira issue" in this run.');
   });
 
   it("exposes repeat.index inside a count-mode repeat", () => {
@@ -1170,5 +1184,50 @@ describe("flattenScope ordering", () => {
     const titleIdx = flat.indexOf("trigger.payload.title");
     expect(triggerIdx).toBeLessThan(payloadIdx);
     expect(payloadIdx).toBeLessThan(titleIdx);
+  });
+});
+
+describe("resolveVariableScope — find_artifact", () => {
+  it("binds the found artifact as artifacts.<id>.<localName> for later steps", () => {
+    const definition = basicDefinition({
+      actions: [
+        {
+          id: "open_issue",
+          find_artifact: { type: "integration-jira.issue", key: "subject" },
+        },
+        provider("automation.notify_user"),
+      ],
+    });
+    const scope = resolveVariableScope({
+      definition,
+      triggers: [triggerInfo],
+      actions: [notifyAction],
+      artifactTypes: [dottedArtifact],
+      path: [{ slot: "root", index: 1 }],
+    });
+    const byPath = new Map(flattenScope(scope).map((e) => [e.path, e]));
+    expect(byPath.get("artifact.open_issue.issue.issueKey")?.templateRef).toBe(
+      "artifacts.open_issue.issue.issueKey",
+    );
+    expect(byPath.get("artifact.open_issue")?.description).toContain("Found by step");
+  });
+
+  it("is not in scope before the finder runs, nor without an id", () => {
+    const definition = basicDefinition({
+      actions: [
+        provider("automation.notify_user"),
+        { find_artifact: { type: "integration-jira.issue" } },
+        { id: "later", find_artifact: { type: "integration-jira.issue" } },
+      ],
+    });
+    const scope = resolveVariableScope({
+      definition,
+      triggers: [triggerInfo],
+      actions: [notifyAction],
+      artifactTypes: [dottedArtifact],
+      path: [{ slot: "root", index: 2 }],
+    });
+    const paths = flattenScope(scope).map((e) => e.path);
+    expect(paths.some((p) => p.startsWith("artifact."))).toBe(false);
   });
 });

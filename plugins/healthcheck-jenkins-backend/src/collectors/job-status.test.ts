@@ -121,7 +121,7 @@ describe("JobStatusCollector", () => {
   });
 
   it("should aggregate success rate correctly", () => {
-    const runs: Parameters<typeof collector.mergeResult>[1][] = [
+    const runs: Parameters<typeof collector.mergeResult>[0]["run"][] = [
       {
         status: "healthy" as const,
         latencyMs: 100,
@@ -160,9 +160,12 @@ describe("JobStatusCollector", () => {
       },
     ];
 
-    let aggregated = collector.mergeResult(undefined, runs[0]);
-    aggregated = collector.mergeResult(aggregated, runs[1]);
-    aggregated = collector.mergeResult(aggregated, runs[2]);
+    let aggregated = collector.mergeResult({
+      existing: undefined,
+      run: runs[0],
+    });
+    aggregated = collector.mergeResult({ existing: aggregated, run: runs[1] });
+    aggregated = collector.mergeResult({ existing: aggregated, run: runs[2] });
 
     expect(aggregated.successRate.rate).toBe(67); // 2/3
     expect(aggregated.avgBuildDurationMs.avg).toBe(60000); // (60000+80000+40000)/3

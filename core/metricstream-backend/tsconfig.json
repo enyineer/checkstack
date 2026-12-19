@@ -5,13 +5,13 @@
   ],
   "references": [
     {
-      "path": "../ai-backend"
+      "path": "../ai-backend-api"
     },
     {
       "path": "../auth-common"
     },
     {
-      "path": "../backend"
+      "path": "../automation-backend-api"
     },
     {
       "path": "../backend-api"
@@ -23,19 +23,28 @@
       "path": "../cache-utils"
     },
     {
+      "path": "../catalog-backend-api"
+    },
+    {
       "path": "../catalog-common"
+    },
+    {
+      "path": "../command-backend-api"
     },
     {
       "path": "../common"
     },
     {
-      "path": "../dashboards-backend"
+      "path": "../dashboards-backend-api"
     },
     {
       "path": "../dev-server"
     },
     {
       "path": "../drizzle-helper"
+    },
+    {
+      "path": "../healthcheck-backend-api"
     },
     {
       "path": "../healthcheck-common"
@@ -47,10 +56,25 @@
       "path": "../metricstream-common"
     },
     {
-      "path": "../queue-api"
+      "path": "../notification-backend-api"
     },
     {
-      "path": "../satellite-backend"
+      "path": "../notification-common"
+    },
+    {
+      "path": "../otlp-wire"
+    },
+    {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-backend-api"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
+      "path": "../satellite-backend-api"
     },
     {
       "path": "../secrets-backend"
@@ -62,13 +86,22 @@
       "path": "../signal-common"
     },
     {
-      "path": "../telemetry-backend"
+      "path": "../telemetry-backend-api"
     },
     {
       "path": "../telemetry-common"
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend-api"
+    },
+    {
+      "path": "../triage-backend-api"
+    },
+    {
+      "path": "../triage-common"
     }
   ]
 }

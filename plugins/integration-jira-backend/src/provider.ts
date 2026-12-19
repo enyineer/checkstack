@@ -2,8 +2,8 @@ import { z } from "zod";
 import {
   Versioned,
   configString,
-  configSecret,
-  type Migration,
+  secret,
+  migrationChain,
 } from "@checkstack/backend-api";
 import type {
   IntegrationProvider,
@@ -11,7 +11,7 @@ import type {
   ConnectionOption,
   GetConnectionOptionsParams,
 } from "@checkstack/integration-backend";
-import { extractErrorMessage } from "@checkstack/common";
+import { defineForm, extractErrorMessage, field } from "@checkstack/common";
 import { pluginMetadata } from "@checkstack/integration-jira-common";
 import type { JiraField } from "@checkstack/integration-jira-common";
 import { createJiraClientFromConfig } from "./jira-client";
@@ -27,7 +27,9 @@ function describeFieldType(field: JiraField): string {
   const parts: string[] = [];
   const type = field.schema?.type;
   if (type === "array") {
-    parts.push(field.schema?.items ? `array of ${field.schema.items}` : "array");
+    parts.push(
+      field.schema?.items ? `array of ${field.schema.items}` : "array",
+    );
   } else if (type) {
     parts.push(type);
   }
@@ -55,32 +57,74 @@ export type JiraAuthMode = (typeof JIRA_AUTH_MODES)[number];
  * Supports both Jira Cloud and Jira Data Center (on-premise) deployments.
  * Uses configString with x-secret for API token encryption and automatic redaction.
  */
-export const JiraConnectionConfigSchema = z
-  .object({
-    authMode: z
-      .enum(JIRA_AUTH_MODES)
-      .default("cloud")
-      .describe("Authentication mode"),
-    baseUrl: configString({}).url().describe("Jira base URL"),
-    email: configString({
-      "x-hidden-when": { authMode: ["datacenter"] },
+export const JiraConnectionConfigSchema = defineForm(
+  z
+    .object({
+      authMode: field.ui(
+        field
+          .enum(JIRA_AUTH_MODES, {
+            labels: {
+              cloud: { label: "Cloud", description: "Jira Cloud: your e-mail and an API token" },
+              datacenter: {
+                label: "Self-hosted",
+                description: "Jira Data Center or Server: a personal access token",
+              },
+            },
+          })
+          .default("cloud"),
+        {
+          label: "Sign in with",
+          description: "Authentication mode",
+          section: "auth",
+        },
+      ),
+      baseUrl: field.ui(configString({}).url().max(2048), {
+        label: "Jira URL",
+        description: "Jira base URL",
+        placeholder: "https://your-team.atlassian.net",
+        section: "connection",
+      }),
+      email: field.ui(
+        configString({
+          "x-hidden-when": { authMode: ["datacenter"] },
+        })
+          .email()
+          .max(320)
+          .optional(),
+        {
+          label: "Email",
+          description: "Jira user email",
+          help: { summary: "The email of the Atlassian account the API token belongs to. Only used for Jira Cloud." },
+          placeholder: "bot@example.com",
+          section: "auth",
+        },
+      ),
+      apiToken: field.ui(secret({ id: "apiToken" }).max(4096), {
+        label: "API token",
+        description: "API token or Personal Access Token",
+        help: {
+          summary:
+            "Jira Cloud: id.atlassian.com > Security > API tokens. Self-hosted: your Jira profile > Personal Access Tokens.",
+        },
+        section: "auth",
+      }),
     })
-      .email()
-      .optional()
-      .describe("Jira user email"),
-    apiToken: configSecret({ id: "apiToken" }).describe(
-      "API token or Personal Access Token",
-    ),
-  })
-  .superRefine((data, ctx) => {
-    if (data.authMode === "cloud" && !data.email) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Email is required for Jira Cloud connections",
-        path: ["email"],
-      });
-    }
-  });
+    .superRefine((data, ctx) => {
+      if (data.authMode === "cloud" && !data.email) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Email is required for Jira Cloud connections",
+          path: ["email"],
+        });
+      }
+    }),
+  {
+    sections: [
+      { id: "connection", title: "Connection", description: "Which Jira site Checkstack talks to." },
+      { id: "auth", title: "Authentication", description: "The account Checkstack uses to read and write issues." },
+    ],
+  },
+).schema;
 
 export type JiraConnectionConfig = z.infer<typeof JiraConnectionConfigSchema>;
 
@@ -95,18 +139,23 @@ interface JiraConnectionConfigV1 {
  * Migration from v1 to v2: adds authMode field.
  * All existing connections were Jira Cloud, so we default to "cloud".
  */
-const connectionConfigV1ToV2: Migration<
-  JiraConnectionConfigV1,
-  JiraConnectionConfig
-> = {
+const connectionConfigMigrations = migrationChain<JiraConnectionConfigV1>({
+  examples: [
+    {
+      baseUrl: "https://example.atlassian.net",
+      email: "a@example.com",
+      apiToken: "token",
+    },
+  ],
+}).step({
   fromVersion: 1,
   toVersion: 2,
   description: "Add authMode field (default: cloud) for Data Center support",
-  migrate: (data) => ({
+  migrate: (data): JiraConnectionConfig => ({
     ...data,
     authMode: "cloud" as const,
   }),
-};
+});
 
 /** Local provider id (namespaced on registration to `{pluginId}.{id}`). */
 export const JIRA_PROVIDER_LOCAL_ID = "jira";
@@ -118,7 +167,8 @@ export const JIRA_PROVIDER_LOCAL_ID = "jira";
  * so the editor knows which integration provider backs their dropdowns, and
  * it matches the `qualifiedId` the integration provider registry assigns.
  */
-export const JIRA_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${JIRA_PROVIDER_LOCAL_ID}`;
+export const JIRA_PROVIDER_QUALIFIED_ID =
+  `${pluginMetadata.pluginId}.${JIRA_PROVIDER_LOCAL_ID}` as const;
 
 /**
  * Resolver names for dynamic dropdowns.
@@ -149,7 +199,6 @@ export const JIRA_RESOLVERS = {
   TRANSITION_OPTIONS: "transitionOptions",
 } as const;
 
-
 /**
  * Create the Jira integration provider.
  * Uses the generic connection management system for site-wide Jira connections.
@@ -158,15 +207,15 @@ export const JIRA_RESOLVERS = {
 export function createJiraProvider(): IntegrationProvider<JiraConnectionConfig> {
   return {
     id: JIRA_PROVIDER_LOCAL_ID,
-    displayName: "Jira",
+    label: "Jira",
     description: "Create Jira issues from integration events",
     icon: "Ticket",
 
     // Connection configuration schema for generic connection management
-    connectionSchema: new Versioned({
+    config: new Versioned({
       version: 2,
       schema: JiraConnectionConfigSchema,
-      migrations: [connectionConfigV1ToV2],
+      migrations: connectionConfigMigrations,
     }),
 
     documentation: {
@@ -218,7 +267,7 @@ If a property is missing, the placeholder will be preserved in the output for de
      * Provides cascading dropdowns: connection -> projects -> issueTypes -> priorities
      */
     async getConnectionOptions(
-      params: GetConnectionOptionsParams,
+      params: GetConnectionOptionsParams<JiraConnectionConfig>,
     ): Promise<ConnectionOption[]> {
       const {
         connectionId,
@@ -237,8 +286,8 @@ If a property is missing, the placeholder will be preserved in the output for de
         return [];
       }
 
-      // Type-safe config access
-      const config = connection.config as JiraConnectionConfig;
+      // Typed from and parsed through the connection schema by the platform.
+      const { config } = connection;
 
       const client = createJiraClientFromConfig(config, logger);
 
@@ -370,9 +419,11 @@ If a property is missing, the placeholder will be preserved in the output for de
     /**
      * Test the connection configuration.
      */
-    async testConnection(
-      config: JiraConnectionConfig,
-    ): Promise<TestConnectionResult> {
+    async testConnection({
+      config,
+    }: {
+      config: JiraConnectionConfig;
+    }): Promise<TestConnectionResult> {
       const minimalLogger = {
         debug: () => {},
         info: () => {},
@@ -386,4 +437,10 @@ If a property is missing, the placeholder will be preserved in the output for de
   };
 }
 
-export type JiraProvider = ReturnType<typeof createJiraProvider>;
+/**
+ * The ONE Jira provider definition this plugin registers. Connection reads
+ * (`connectionStore.getConnectionForProvider({ provider: jiraProvider })`)
+ * pass this same object: the store finds the registered provider by identity
+ * and parses the stored config through its schema.
+ */
+export const jiraProvider = createJiraProvider();

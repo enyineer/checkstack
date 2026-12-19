@@ -1,0 +1,597 @@
+import React from "react";
+import { AlertTriangle, Check, ChevronDown, ChevronUp, RotateCcw, X } from "lucide-react";
+import { cn } from "../../utils";
+import { Badge } from "../Badge";
+import { Button } from "../Button";
+import {
+  getShellScrollMetrics,
+  getShellStickyTopInset,
+  isShellAtBottom,
+  subscribeShellScroll,
+} from "../../shell-scroll";
+import {
+  activeSectionAt,
+  anchorScrollBlock,
+  editorSaveState,
+  editorSectionAnchor,
+  isSaveShortcut,
+  shouldRevealIssues,
+  issueCountsBySection,
+  shouldShowSectionIndex,
+  sectionOfAnchor,
+  shortenAtWord,
+  type EditorIssue,
+  type EditorSaveResult,
+  type EditorSectionDef,
+} from "./editor-page.logic";
+
+/*
+ * The full-page editor kit: an editor is ONE scrolling page with ONE Save, not
+ * a dialog. Sections hold the fields (collapsible, with a one-line summary
+ * when collapsed), a sticky index on wide screens jumps between them, and a
+ * sticky save bar says what blocks the save (with jump links), offers Discard
+ * and the one Save. Ctrl/Cmd+S saves. The health-check editor is the reference.
+ *
+ * @example
+ * const sections = [{ id: "basics", title: "Basics" }, { id: "schedule", title: "Schedule" }];
+ * const editor = useEditorSections({ prefix: "mt", sections, issues });
+ * useSaveShortcut({ onSave: save });
+ * <PageLayout title="Schedule maintenance" maxWidth="full">
+ *   <EditorBody index={editor.indexProps}>
+ *     <EditorSection {...editor.sectionProps("basics")} summary="...">...</EditorSection>
+ *     <EditorSaveBar mode="create" issues={issues} onJump={editor.jumpTo} ... />
+ *   </EditorBody>
+ * </PageLayout>
+ */
+
+export interface EditorSectionProps {
+  /** DOM id of the section (see `editorSectionAnchor`). */
+  anchor: string;
+  title: string;
+  /** One line under the title (shown expanded). */
+  description?: React.ReactNode;
+  /** Expanded: the full content. Collapsed: the one-line summary and "Edit". */
+  expanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
+  /** One line describing the section's current values (collapsed view). */
+  summary?: React.ReactNode;
+  /** Save blockers in this section. */
+  issueCount?: number;
+  /** Section header actions (shown when expanded). */
+  actions?: React.ReactNode;
+  /** Offer Collapse / Edit. Off: always expanded, no toggle. */
+  collapsible?: boolean;
+  children: React.ReactNode;
+}
+
+/**
+ * One section of an editor page: an opaque card with a heading. Progressive
+ * disclosure: a collapsed section shows a one-line summary with "Edit".
+ * Collapsed content stays MOUNTED (hidden) so unsaved values survive.
+ */
+export function EditorSection({
+  anchor,
+  title,
+  description,
+  expanded = true,
+  onExpandedChange,
+  summary,
+  issueCount = 0,
+  actions,
+  collapsible = false,
+  children,
+}: EditorSectionProps): React.ReactElement {
+  const contentId = `${anchor}-content`;
+  const open = collapsible ? expanded : true;
+  return (
+    <section
+      id={anchor}
+      aria-labelledby={`${anchor}-title`}
+      className="scroll-mt-20 rounded-lg border border-border bg-card"
+    >
+      <header className="flex flex-wrap items-center gap-3 px-5 py-4">
+        <div className="min-w-0">
+          {/* Focusable (not tabbable): a jump moves focus here. */}
+          <h2 id={`${anchor}-title`} tabIndex={-1} className="text-base font-semibold outline-none">
+            {title}
+          </h2>
+          {open && description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
+        </div>
+        {issueCount > 0 && <Badge variant="destructive">{issueCount} to fix</Badge>}
+        {!open && summary && (
+          <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{summary}</p>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          {open && actions}
+          {collapsible && onExpandedChange && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={open}
+              aria-controls={contentId}
+              onClick={() => onExpandedChange(!open)}
+            >
+              {open ? (
+                <>
+                  <ChevronUp className="mr-1 h-4 w-4" aria-hidden />
+                  Collapse
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="mr-1 h-4 w-4" aria-hidden />
+                  Edit
+                </>
+              )}
+            </Button>
+          )}
+        </div>
+      </header>
+      <div id={contentId} hidden={!open} className="space-y-6 border-t border-border px-5 py-5">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+export interface EditorSectionIndexProps {
+  sections: ReadonlyArray<EditorSectionDef & { anchor: string }>;
+  issues: Readonly<Record<string, number>>;
+  /** The section being read (`useActiveSection`). */
+  active?: string;
+  onJump: (anchor: string) => void;
+}
+
+/**
+ * The sticky index of the page's sections, with each section's blocker count
+ * and the section being read marked. Shown from 1440px: narrower, the editor
+ * column needs the room.
+ */
+export function EditorSectionIndex({
+  sections,
+  issues,
+  active,
+  onJump,
+}: EditorSectionIndexProps): React.ReactElement {
+  return (
+    <nav
+      aria-label="Editor sections"
+      data-nav-column="editor-section-index"
+      // shell-sticky-ok: shown from 1440px only, where <main> scrolls (offset 0)
+      className="sticky top-4 hidden w-44 shrink-0 self-start min-[1440px]:block"
+    >
+      <ol className="space-y-1">
+        {sections.map((section) => (
+          <li key={section.id}>
+            <button
+              type="button"
+              onClick={() => onJump(section.anchor)}
+              aria-current={active === section.id ? "location" : undefined}
+              className={cn(
+                "flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm",
+                "text-muted-foreground hover:bg-hover hover:text-foreground",
+                active === section.id && "bg-hover font-medium text-foreground",
+              )}
+            >
+              {section.title}
+              {(issues[section.id] ?? 0) > 0 && (
+                <span className="rounded-md border border-border bg-card px-1.5 text-xs text-status-down-text">
+                  {issues[section.id]}
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+/**
+ * The page body: the section index beside the editor column. The index is
+ * hidden for an editor with fewer than three sections (`shouldShowSectionIndex`).
+ */
+export function EditorBody({
+  index,
+  children,
+  className,
+}: {
+  /**
+   * The page's sections (`useEditorSections(...).indexProps`). Required: every
+   * full-page editor shows the same section sidebar, so no editor can drift
+   * to a bare column of cards.
+   */
+  index: EditorSectionIndexProps;
+  children: React.ReactNode;
+  className?: string;
+}): React.ReactElement {
+  return (
+    <div className={cn("flex gap-6", className)}>
+      {shouldShowSectionIndex({ sectionCount: index.sections.length }) && (
+        <EditorSectionIndex {...index} />
+      )}
+      <div className="min-w-0 max-w-4xl flex-1 space-y-4">{children}</div>
+    </div>
+  );
+}
+
+/** How far below the top of the scrolling area a section counts as the one being read. */
+const ACTIVE_OFFSET_PX = 120;
+
+/**
+ * The section being read (scrollspy): the last visible section whose top has
+ * scrolled above {@link ACTIVE_OFFSET_PX} (plus the pinned top bar on a phone).
+ * What scrolls the page (the document below `md`, the shell's `<main>` from
+ * `md` up) is resolved by the shared shell-scroll helper.
+ */
+export function useActiveSection(
+  sections: ReadonlyArray<{ id: string; anchor: string }>,
+): string | undefined {
+  const [active, setActive] = React.useState<string>();
+  const key = sections.map((section) => `${section.id}=${section.anchor}`).join(",");
+  React.useEffect(() => {
+    const entries = key
+      .split(",")
+      .filter((entry) => entry.length > 0)
+      .map((entry) => {
+        const [id = "", anchor = ""] = entry.split("=");
+        return { id, anchor };
+      });
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const elements = entries.flatMap(({ id, anchor }) => {
+        const element = document.querySelector(`#${CSS.escape(anchor)}`);
+        return element ? [{ id, element }] : [];
+      });
+      const tops = elements.map(({ id, element }) => ({ id, top: element.getBoundingClientRect().top }));
+      const metrics = getShellScrollMetrics();
+      const base = metrics.viewportTop + getShellStickyTopInset();
+      setActive(
+        activeSectionAt({
+          tops,
+          offset: base + ACTIVE_OFFSET_PX,
+          atBottom: isShellAtBottom({ metrics }),
+        }),
+      );
+    };
+    const onScroll = () => {
+      if (frame === 0) frame = requestAnimationFrame(measure);
+    };
+    measure();
+    const unsubscribe = subscribeShellScroll({ onScroll });
+    globalThis.addEventListener("resize", onScroll);
+    return () => {
+      if (frame !== 0) cancelAnimationFrame(frame);
+      unsubscribe();
+      globalThis.removeEventListener("resize", onScroll);
+    };
+  }, [key]);
+  return active;
+}
+
+/** Scroll an anchor into view and focus it (a section focuses its heading). */
+export function scrollToEditorAnchor({
+  anchor,
+  isSection,
+}: {
+  anchor: string;
+  isSection: boolean;
+}): void {
+  const element = document.querySelector<HTMLElement>(`#${CSS.escape(anchor)}`);
+  if (!element) return;
+  element.scrollIntoView({
+    block: isSection
+      ? "start"
+      : anchorScrollBlock({
+          elementHeight: element.getBoundingClientRect().height,
+          viewportHeight: window.innerHeight,
+        }),
+    behavior: "smooth",
+  });
+  const focusable = isSection
+    ? element.querySelector<HTMLElement>(`#${CSS.escape(`${anchor}-title`)}`)
+    : element.matches("input, textarea, button, [tabindex]")
+      ? element
+      : element.querySelector<HTMLElement>("input, textarea, button, [tabindex]");
+  focusable?.focus({ preventScroll: true });
+}
+
+/**
+ * The state of an editor page's sections: which are expanded, which is being
+ * read, the blocker counts, and `jumpTo(anchor)` (expands the section that
+ * holds the anchor, then scrolls to it once it is on screen).
+ */
+export function useEditorSections<Id extends string>({
+  prefix,
+  sections,
+  issues = [],
+  initialExpanded,
+}: {
+  /** Anchor prefix, unique per editor (e.g. "mt" for maintenance). */
+  prefix: string;
+  sections: ReadonlyArray<EditorSectionDef<Id>>;
+  issues?: ReadonlyArray<EditorIssue<Id>>;
+  /** Sections that start expanded; default: all. */
+  initialExpanded?: ReadonlyArray<Id>;
+}) {
+  const [expanded, setExpandedList] = React.useState<Id[]>(() => [
+    ...(initialExpanded ?? sections.map((section) => section.id)),
+  ]);
+  const [pendingJump, setPendingJump] = React.useState<{ anchor: string; seq: number }>();
+  const anchored = React.useMemo(
+    () =>
+      sections.map((section) => ({
+        ...section,
+        anchor: editorSectionAnchor({ prefix, section: section.id }),
+      })),
+    [prefix, sections],
+  );
+  React.useLayoutEffect(() => {
+    if (!pendingJump) return;
+    const frame = requestAnimationFrame(() =>
+      scrollToEditorAnchor({
+        anchor: pendingJump.anchor,
+        isSection: anchored.some((section) => section.anchor === pendingJump.anchor),
+      }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [pendingJump, anchored]);
+
+  const active = useActiveSection(anchored);
+  const issueCounts = issueCountsBySection({ sections, issues });
+  const anchorOf = React.useCallback(
+    (id: Id) => editorSectionAnchor({ prefix, section: id }),
+    [prefix],
+  );
+  const isExpanded = React.useCallback((id: Id) => expanded.includes(id), [expanded]);
+  const setExpanded = React.useCallback(
+    (id: Id, open: boolean) =>
+      setExpandedList((current) =>
+        open ? (current.includes(id) ? current : [...current, id]) : current.filter((entry) => entry !== id),
+      ),
+    [],
+  );
+  const jumpTo = React.useCallback(
+    (anchor: string) => {
+      const section = sectionOfAnchor({ anchor, prefix, sections, issues });
+      if (section) setExpanded(section, true);
+      setPendingJump((previous) => ({ anchor, seq: (previous?.seq ?? 0) + 1 }));
+    },
+    [prefix, sections, issues, setExpanded],
+  );
+  const titleOf = (id: Id) => sections.find((section) => section.id === id)?.title ?? "this section";
+
+  return {
+    active,
+    issueCounts,
+    anchorOf,
+    isExpanded,
+    setExpanded,
+    jumpTo,
+    /** Spread onto an `EditorSection` (collapsible). */
+    sectionProps: (id: Id) => ({
+      anchor: anchorOf(id),
+      title: titleOf(id),
+      collapsible: true,
+      expanded: isExpanded(id),
+      onExpandedChange: (open: boolean) => setExpanded(id, open),
+      issueCount: issueCounts[id],
+    }),
+    /** Spread onto the `EditorSectionIndex`. */
+    indexProps: {
+      sections: anchored,
+      issues: issueCounts,
+      ...(active ? { active } : {}),
+      onJump: jumpTo,
+    },
+  };
+}
+
+/** Ctrl/Cmd+S runs `onSave` (capture phase, so a focused control does not also act). */
+export function useSaveShortcut({
+  onSave,
+  enabled = true,
+}: {
+  onSave: () => void;
+  enabled?: boolean;
+}): void {
+  const saveRef = React.useRef(onSave);
+  saveRef.current = onSave;
+  React.useEffect(() => {
+    if (!enabled) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!isSaveShortcut(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      saveRef.current();
+    };
+    globalThis.addEventListener("keydown", onKey, { capture: true });
+    return () => globalThis.removeEventListener("keydown", onKey, { capture: true });
+  }, [enabled]);
+}
+
+export interface EditorSaveBarProps {
+  mode: "create" | "edit";
+  /** What the save will do, one line each; the first shows, the rest behind "Show summary". */
+  summary?: ReadonlyArray<string>;
+  /** A secondary line under the summary (e.g. "Last test passed."). */
+  detail?: string;
+  /** A warning that replaces the summary line (e.g. "This check will not run..."). */
+  warning?: string;
+  issues: ReadonlyArray<EditorIssue>;
+  dirty: boolean;
+  saving: boolean;
+  /** Results of the last save (one per step), shown until the next save. */
+  results?: ReadonlyArray<EditorSaveResult>;
+  /** Why the caller cannot save at all (read-only), or undefined. */
+  readOnlyReason?: string;
+  /** The create-mode button label, e.g. "Schedule maintenance". */
+  createLabel?: string;
+  /** The edit-mode button label (default "Save"). */
+  saveLabel?: string;
+  onSave: () => void;
+  /** Reset the draft to the saved values (shown while dirty). */
+  onDiscard?: () => void;
+  /** Leave the editor (e.g. back to the list). */
+  onCancel?: () => void;
+  onJump: (anchor: string) => void;
+  /** Extra controls before the buttons (e.g. a test drawer toggle). */
+  extra?: React.ReactNode;
+  /** Stick this far above the bottom (e.g. an open drawer's height). */
+  bottomOffset?: string;
+  /** One row only: the summary moves behind its toggle. */
+  compact?: boolean;
+}
+
+/**
+ * The editor's sticky save bar: what the save will do, what blocks it (with
+ * jump links), Discard / Cancel and the one Save. Save is never disabled for a
+ * blocker: pressing it explains what to fix.
+ */
+export function EditorSaveBar({
+  mode,
+  summary = [],
+  detail,
+  warning,
+  issues,
+  dirty,
+  saving,
+  results = [],
+  readOnlyReason,
+  createLabel,
+  saveLabel,
+  onSave,
+  onDiscard,
+  onCancel,
+  onJump,
+  extra,
+  bottomOffset,
+  compact = false,
+}: EditorSaveBarProps): React.ReactElement {
+  const [expanded, setExpanded] = React.useState(false);
+  // Blockers stay hidden on an untouched form until the first save attempt
+  // (the button or Ctrl/Cmd+S, which pages handle themselves, so it is observed
+  // here without being consumed).
+  const [attempted, setAttempted] = React.useState(false);
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (isSaveShortcut(event)) setAttempted(true);
+    };
+    globalThis.addEventListener("keydown", onKey, { capture: true });
+    return () => globalThis.removeEventListener("keydown", onKey, { capture: true });
+  }, []);
+  const showIssues = shouldRevealIssues({ dirty, attempted });
+  const summaryId = React.useId();
+  const failed = results.filter((result) => !result.ok);
+  const button = editorSaveState({
+    mode,
+    dirty,
+    failedCount: failed.length,
+    ...(createLabel ? { createLabel } : {}),
+    ...(saveLabel ? { saveLabel } : {}),
+  });
+  return (
+    <div
+      className={cn(
+        "sticky bottom-0 z-10 -mx-1 mt-6 rounded-t-lg border border-border bg-card px-4",
+        // The bottom padding extends by the safe-area inset (0 on desktop) so
+        // the actions clear the system gesture bar.
+        compact
+          ? "pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
+          : "pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]",
+      )}
+      style={bottomOffset ? { bottom: bottomOffset } : undefined}
+    >
+      {results.length > 0 && (
+        <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Save results">
+          {results.map((result) => (
+            <li
+              key={result.key}
+              className={cn(
+                "flex items-center gap-1",
+                result.ok ? "text-muted-foreground" : "text-status-down-text",
+              )}
+            >
+              {result.ok ? <Check className="h-3.5 w-3.5" aria-hidden /> : <X className="h-3.5 w-3.5" aria-hidden />}
+              {result.label}: {result.ok ? "saved" : (result.message ?? "not saved")}
+            </li>
+          ))}
+        </ul>
+      )}
+      {showIssues && issues.length > 0 && (
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" role="status">
+          <span className="flex items-center gap-1 font-medium text-status-down-text">
+            <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+            Fix before saving:
+          </span>
+          {issues.map((issue) => (
+            <button
+              key={`${issue.anchor}:${issue.message}`}
+              type="button"
+              className="text-status-down-text underline underline-offset-2 hover:no-underline"
+              onClick={() => onJump(issue.anchor)}
+            >
+              {issue.message}
+            </button>
+          ))}
+        </div>
+      )}
+      {expanded && (
+        <ul id={summaryId} className="mb-2 list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
+          {summary.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1 text-sm">
+          {warning ? (
+            <p className={cn("text-warning", compact && "truncate")}>{warning}</p>
+          ) : (
+            !expanded &&
+            summary[0] && (
+              <p className={cn("text-muted-foreground", compact && "truncate")} title={summary[0]}>
+                {shortenAtWord({ text: summary[0], max: 110 })}
+              </p>
+            )
+          )}
+          {detail && !compact && <p className="text-xs text-muted-foreground">{detail}</p>}
+          {summary.length > 1 && !compact && (
+            <button
+              type="button"
+              className="text-xs text-muted-foreground underline underline-offset-2"
+              aria-expanded={expanded}
+              aria-controls={summaryId}
+              onClick={() => setExpanded((value) => !value)}
+            >
+              {expanded ? "Hide summary" : "Show summary"}
+            </button>
+          )}
+        </div>
+        {extra}
+        {readOnlyReason && <span className="text-xs text-muted-foreground">{readOnlyReason}</span>}
+        {onCancel && (
+          <Button variant="ghost" onClick={onCancel} disabled={saving}>
+            Cancel
+          </Button>
+        )}
+        {dirty && onDiscard && (
+          <Button variant="ghost" onClick={onDiscard} disabled={saving}>
+            <RotateCcw className="mr-2 h-4 w-4" aria-hidden />
+            Discard
+          </Button>
+        )}
+        <Button
+          onClick={() => {
+            setAttempted(true);
+            onSave();
+          }}
+          disabled={saving || readOnlyReason !== undefined || !button.enabled}
+          title={button.enabled ? "Ctrl or Cmd + S" : "Nothing changed since the last save"}
+        >
+          {saving ? "Saving..." : button.label}
+        </Button>
+      </div>
+    </div>
+  );
+}

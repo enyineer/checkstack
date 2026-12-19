@@ -1,6 +1,7 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createAutomationProposeTool } from "./automation-propose";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const principal: AuthUser = {
   type: "user",
@@ -35,7 +36,7 @@ function fakeRpcClient({
 }): RpcClient {
   // The propose dryRun fans out to several plugins; a single shim object
   // carrying every method is enough for these unit tests.
-  return {
+  return stubRpcClient({
     forPlugin: () => ({
       validateDefinition,
       createAutomation,
@@ -43,7 +44,7 @@ function fakeRpcClient({
       listActions,
       listConnectionSummaries,
     }),
-  } as unknown as RpcClient;
+  });
 }
 
 describe("automation.propose composite tool", () => {

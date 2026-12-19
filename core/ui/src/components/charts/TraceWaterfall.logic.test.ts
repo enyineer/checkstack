@@ -184,22 +184,22 @@ describe("serviceColorIndex", () => {
 
 describe("formatSpanDuration", () => {
   test("renders sub-millisecond, ms, and second scales", () => {
-    expect(formatSpanDuration(0)).toBe("0 ms");
-    expect(formatSpanDuration(0.4)).toBe("<1 ms");
-    expect(formatSpanDuration(342)).toBe("342 ms");
-    expect(formatSpanDuration(1400)).toBe("1.40 s");
-    expect(formatSpanDuration(23_400)).toBe("23.4 s");
+    expect(formatSpanDuration(0)).toBe("0s");
+    expect(formatSpanDuration(0.4)).toBe("<1ms");
+    expect(formatSpanDuration(342)).toBe("342ms");
+    expect(formatSpanDuration(1400)).toBe("1.4s");
+    expect(formatSpanDuration(23_400)).toBe("23.4s");
     expect(formatSpanDuration(65_000)).toBe("1m 5s");
   });
 
   test("seconds rounding carries into minutes (never renders 60s)", () => {
-    expect(formatSpanDuration(119_500)).toBe("2m 0s");
+    expect(formatSpanDuration(119_500)).toBe("1m 59s");
     expect(formatSpanDuration(119_400)).toBe("1m 59s");
   });
 
   test("non-finite / negative durations render as 0 ms", () => {
-    expect(formatSpanDuration(Number.NaN)).toBe("0 ms");
-    expect(formatSpanDuration(-5)).toBe("0 ms");
+    expect(formatSpanDuration(Number.NaN)).toBe("0s");
+    expect(formatSpanDuration(-5)).toBe("0s");
   });
 });
 

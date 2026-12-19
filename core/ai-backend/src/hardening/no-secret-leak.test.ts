@@ -10,7 +10,7 @@ import {
 } from "@checkstack/ai-common";
 import { OpenAiCompatibleConnectionSchema } from "../openai-provider";
 import { serializeTool, serializeTools } from "../serializer";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { createAiConversationStore } from "../chat/conversation-store";
 import { REDACTED } from "../chat/scrub-content";
 

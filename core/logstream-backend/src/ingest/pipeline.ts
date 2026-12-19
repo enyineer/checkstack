@@ -21,6 +21,7 @@ import {
   type RecordImportantEventInput,
   type SeverityBand,
 } from "@checkstack/logstream-common";
+import { countLabel } from "@checkstack/common";
 import {
   withScopedTransaction,
   type SafeDatabase,
@@ -257,7 +258,7 @@ export function createIngestPipeline({
       });
     } catch (error) {
       logger.error(
-        `logstream: prepareFlush failed for ${streamId}, dropping ${lines.length} lines: ${String(error)}`,
+        `logstream: prepareFlush failed for ${streamId}, dropping ${countLabel({ count: lines.length, singular: "line" })}: ${String(error)}`,
       );
       counters.addDropped(streamId, lines.length);
       return;
@@ -375,9 +376,10 @@ export function createIngestPipeline({
   }
 
   function runWrite(plan: FlushPlan, flushAt: Date): Promise<void> {
-    return withScopedTransaction(db, (tx) =>
-      writeFlush({ tx, plan, storage, now: flushAt }),
-    );
+    return withScopedTransaction({
+      db,
+      run: (tx) => writeFlush({ tx, plan, storage, now: flushAt }),
+    });
   }
 
   async function detectSpikePostCommit(
@@ -388,9 +390,10 @@ export function createIngestPipeline({
       return [];
     }
     try {
-      const spike = await withScopedTransaction(db, (tx) =>
-        detectSpike({ runner: tx, plan, storage, now: flushAt }),
-      );
+      const spike = await withScopedTransaction({
+        db,
+        run: (tx) => detectSpike({ runner: tx, plan, storage, now: flushAt }),
+      });
       return spike ? [spike] : [];
     } catch (error) {
       logger.warn(
@@ -425,7 +428,7 @@ export function createIngestPipeline({
     state.linesDelta = 0;
     state.worst = "trace";
     void signalService
-      .broadcast(LOGSTREAM_ACTIVITY, payload)
+      .broadcast({ signal: LOGSTREAM_ACTIVITY, payload })
       .catch((error: unknown) =>
         logger.warn(`logstream: activity broadcast failed: ${String(error)}`),
       );

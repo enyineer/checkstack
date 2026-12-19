@@ -1,97 +1,132 @@
 import React from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
+  cn,
 } from "@checkstack/ui";
 import { AutomationApi } from "@checkstack/automation-common";
-import { extractErrorMessage } from "@checkstack/common";
+import { useAutomationRegistry } from "./registry-context";
+import {
+  buildRunOptions,
+  choiceFromKey,
+  choiceKey,
+  describeExampleSource,
+} from "./example-data.logic";
 
-export interface RunReplayPickerProps {
-  /** Automation whose runs populate the picker. */
-  automationId: string;
-  /**
-   * Called with the reconstructed sample-context JSON once a run is
-   * selected and its scope is fetched. The parent applies it to the
-   * `ContextSampleEditor`.
-   */
-  onLoad: (sampleContextJson: string) => void;
-  /** Surfaces a warning when the picked run's durable scope was cleared. */
-  onScopeSnapshotMissing?: () => void;
-}
+const RECENT_RUNS = 25;
 
 /**
- * "Load from run" dropdown for the script-test panel. Lists this
- * automation's recent runs; selecting one fetches its reconstructed
- * scope via `getRunScopeForReplay` and hands the JSON to `onLoad`.
+ * The editor-level "Example data" picker: latest run, one of the recent runs,
+ * or the schema example. Bound to the shared choice in the registry context,
+ * so the editor bar and the script test panel's "Load from run" slot show and
+ * change the SAME choice; every test tool re-seeds from it.
  *
  * Lives in automation-frontend (owns the RPC); `@checkstack/ui` stays
  * plugin-agnostic and only renders it through the `runPicker` slot.
  */
-export const RunReplayPicker: React.FC<RunReplayPickerProps> = ({
-  automationId,
-  onLoad,
-  onScopeSnapshotMissing,
-}) => {
+export const ExampleDataPicker: React.FC<{
+  /** Small trigger for the script panel's toolbar. */
+  compact?: boolean;
+  id?: string;
+}> = ({ compact, id }) => {
   const client = usePluginClient(AutomationApi);
-  const [selectedRunId, setSelectedRunId] = React.useState<string | null>(null);
+  const { automationId, exampleChoice, setExampleChoice, exampleScope } =
+    useAutomationRegistry();
 
-  const runsQuery = client.listRuns.useQuery(
-    { automationId, limit: 25 },
+  // Picker options: without readable runs only "Latest" and "Schema" remain.
+  const runsQuery = client.listRuns.useGatedQuery(
+    { automationId: automationId ?? "", limit: RECENT_RUNS },
     { enabled: Boolean(automationId) },
   );
-
-  const replayQuery = client.getRunScopeForReplay.useQuery(
-    { runId: selectedRunId ?? "", automationId },
-    { enabled: Boolean(selectedRunId), gcTime: 0 },
+  const runsData = readyData(runsQuery);
+  const runs = React.useMemo(() => runsData?.items ?? [], [runsData]);
+  const runOptions = React.useMemo(
+    () =>
+      buildRunOptions({ runs, choice: exampleChoice, result: exampleScope }),
+    [runs, exampleChoice, exampleScope],
   );
 
-  // Apply the fetched scope once it resolves for the selected run.
-  React.useEffect(() => {
-    if (!selectedRunId || !replayQuery.data) return;
-    onLoad(JSON.stringify(replayQuery.data.context, null, 2));
-    if (!replayQuery.data.scopeSnapshotAvailable) {
-      onScopeSnapshotMissing?.();
-    }
-    // Reset so the same run can be re-picked later.
-    setSelectedRunId(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- apply once per fetch; callbacks are stable enough and re-running on their identity would double-apply
-  }, [selectedRunId, replayQuery.data]);
-
-  const runs = runsQuery.data?.items ?? [];
+  if (!automationId) return null;
 
   return (
     <Select
-      value=""
-      onValueChange={(runId) => setSelectedRunId(runId)}
-      disabled={runs.length === 0 || replayQuery.isFetching}
+      value={choiceKey({ choice: exampleChoice })}
+      onValueChange={(key) => setExampleChoice(choiceFromKey({ key }))}
     >
-      <SelectTrigger className="h-7 w-[180px] text-xs">
-        <SelectValue
-          placeholder={
-            replayQuery.isFetching
-              ? "Loading…"
-              : runs.length === 0
-                ? "No runs yet"
-                : "Load from run"
-          }
-        />
+      <SelectTrigger
+        id={id}
+        aria-label="Example data"
+        className={cn(compact ? "h-7 w-[200px] text-xs" : "h-8 w-[260px] text-xs")}
+      >
+        <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {runs.map((run) => (
-          <SelectItem key={run.id} value={run.id}>
-            {new Date(run.startedAt).toLocaleString()} - {run.status}
-          </SelectItem>
-        ))}
+        <SelectItem value="latest">Latest run</SelectItem>
+        <SelectItem value="schema">Schema example</SelectItem>
+        {runOptions.length > 0 && (
+          <>
+            <SelectSeparator />
+            <SelectGroup>
+              <SelectLabel className="text-xs">Past runs</SelectLabel>
+              {runOptions.map((option) => (
+                <SelectItem key={option.key} value={option.key}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </>
+        )}
       </SelectContent>
     </Select>
   );
 };
 
-/** Format a replay-load error for surfacing in the panel. */
-export function formatReplayError(error: unknown): string {
-  return `Failed to load run scope: ${extractErrorMessage(error)}`;
-}
+/**
+ * The editor bar above the triggers: the shared picker plus a plain sentence
+ * saying where the values come from (and a warning when a picked run is gone).
+ * Hidden for an unsaved automation, which has no runs.
+ */
+export const ExampleDataBar: React.FC = () => {
+  const { automationId, exampleChoice, exampleScope, exampleLoading } =
+    useAutomationRegistry();
+  if (!automationId) return null;
+  const source = describeExampleSource({
+    choice: exampleChoice,
+    result: exampleScope,
+    loading: exampleLoading,
+  });
+  return (
+    <div
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border bg-card px-3 py-2"
+      data-testid="example-data-bar"
+    >
+      <label htmlFor="example-data-picker" className="text-xs font-medium">
+        Example data
+      </label>
+      <ExampleDataPicker id="example-data-picker" />
+      <p
+        role="status"
+        className={cn(
+          "min-w-0 flex-1 text-xs",
+          source.tone === "warning" ? "text-status-warn" : "text-muted-foreground",
+        )}
+      >
+        {source.text}
+      </p>
+    </div>
+  );
+};
+
+/**
+ * "Load from run" for the script test panel. No state of its own: it is the
+ * shared {@link ExampleDataPicker}; the panel re-seeds its sample context
+ * whenever the shared choice changes.
+ */
+export const RunReplayPicker: React.FC = () => <ExampleDataPicker compact />;

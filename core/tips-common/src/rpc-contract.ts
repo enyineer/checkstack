@@ -5,6 +5,7 @@ import {
 } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
+import { tourContract } from "./tour-contract";
 
 /**
  * Fully-qualified tip identifier — the wire format used in RPC payloads and
@@ -51,8 +52,6 @@ export const LocalTipIdSchema = z
       "Local tip IDs may contain letters, numbers, dots, dashes and underscores, and must not start or end with a dot",
   });
 
-export type LocalTipId = z.infer<typeof LocalTipIdSchema>;
-
 /**
  * Qualify a local tip ID with the calling plugin's namespace.
  *
@@ -80,13 +79,13 @@ export const DismissedTipSchema = z.object({
   tipId: TipIdSchema,
   dismissedAt: z.date(),
 });
-export type DismissedTip = z.infer<typeof DismissedTipSchema>;
 
 /**
  * Tips RPC Contract.
  *
  * All endpoints are scoped to the requesting user — there is no cross-user
- * read or admin surface.
+ * read or admin surface. Personal state: `access: []` is deliberate (no
+ * capability, nothing to grant).
  */
 export const tipsContract = {
   /** List tip IDs the current user has dismissed. */
@@ -96,7 +95,6 @@ export const tipsContract = {
       description:
         "List the onboarding tips the current user has dismissed.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   }).output(
@@ -112,13 +110,14 @@ export const tipsContract = {
       description:
         "Dismiss an onboarding tip for the current user. Tip ids look like pluginId.localTipId; see {{tool:tips.listDismissed}} for dismissed ones.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
     .input(
       z.object({
-        tipId: TipIdSchema,
+        tipId: TipIdSchema.describe(
+          "Id of the tip to dismiss, as pluginId.localTipId.",
+        ),
       }),
     )
     .output(z.void()),
@@ -133,21 +132,27 @@ export const tipsContract = {
     ai: {
       effect: "mutate",
       description:
-        "Bring back dismissed tips for the current user: the given tip ids, or all of them when none are given (replays onboarding).",
+        "Bring back dismissed tips for the current user: the given tip ids, or all of them when none are given (replays onboarding, including the welcome tour).",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
     .input(
       z.object({
-        tipIds: z.array(TipIdSchema).optional(),
+        tipIds: z
+          .array(TipIdSchema)
+          .max(500)
+          .optional()
+          .describe(
+            "Tip ids to bring back. Omit to bring back every dismissed tip.",
+          ),
       }),
     )
     .output(z.void()),
-};
 
-export type TipsContract = typeof tipsContract;
+  // Welcome tour (see tour-contract.ts): same storage and dismissal model.
+  ...tourContract,
+};
 
 /**
  * Client definition for type-safe `rpcApi.forPlugin(TipsApi)` usage.

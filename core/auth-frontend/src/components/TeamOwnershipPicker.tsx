@@ -9,10 +9,20 @@ import {
   SelectValue,
 } from "@checkstack/ui";
 import { Users2, AlertCircle } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 
-/** Sentinel select value for "no owning team" (global resource). */
+/** The no-team option, named by what it means rather than "global". */
+const NO_TEAM_LABEL = "No team (access by role)";
+
+/**
+ * Who can see and edit an object that belongs to no team: exactly the people
+ * whose role grants the type's read / manage rule (no team grant applies).
+ */
+const NO_TEAM_ACCESS =
+  "Everyone whose role lets them view this kind of item can see it, and only people whose role lets them manage it can edit it.";
+
+/** Sentinel select value for "no owning team" (access by role only). */
 const GLOBAL_VALUE = "__global__";
 
 export interface TeamOwnershipPickerProps {
@@ -43,12 +53,18 @@ export interface TeamOwnershipPickerProps {
 }
 
 /**
- * Create-form picker for the team that will OWN (manage) a newly-created
- * resource. The owning team is auto-granted manage; the resource stays globally
- * readable. Lists the caller's own teams (via `auth.getMyTeams`), optionally
+ * Create-form picker for the team that will OWN a newly-created resource. The
+ * owning team gets the Owner role (change it and share it with other teams); the
+ * resource stays globally readable. Lists the caller's own teams (via `auth.getMyTeams`), optionally
  * restricted to those that manage the selected parent(s), plus a
  * "No team (global)" option when the caller may create globally.
  */
+/** The procedures {@link TeamOwnershipPicker} reads, for a slot filler's `reads` / `optionalReads`. */
+export const teamOwnershipPickerReads = [
+  AuthApi.contract.getMyTeams,
+  AuthApi.contract.getMyManagingTeams,
+] as const;
+
 export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
   value,
   onChange,
@@ -60,14 +76,16 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
   disabled = false,
 }) => {
   const authClient = usePluginClient(AuthApi);
-  const { data, isLoading } = authClient.getMyTeams.useQuery({});
-  const allTeams = data?.teams ?? [];
+  const teamsRead = authClient.getMyTeams.useGatedQuery({});
+  // Ready rows only; a failed read is reported below, never as "you are not
+  // a member of any team".
+  const allTeams = readyData(teamsRead)?.teams ?? [];
 
   // Parent-gated restriction: resolve the caller's teams that manage all the
   // selected parents (e.g. systems for an incident).
   const restricting =
     !!parentResourceType && (parentResourceIds?.length ?? 0) > 0;
-  const { data: managing } = authClient.getMyManagingTeams.useQuery(
+  const managingRead = authClient.getMyManagingTeams.useGatedQuery(
     {
       resourceType: parentResourceType ?? "",
       resourceIds: parentResourceIds ?? [],
@@ -80,6 +98,7 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
       placeholderData: (prev) => prev,
     },
   );
+  const managing = readyData(managingRead);
   const eligibleIds = restricting ? managing?.teamIds : undefined;
   const teams = eligibleIds
     ? allTeams.filter((t) => eligibleIds.includes(t.id))
@@ -106,11 +125,33 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
   // Only block on the INITIAL teams load. Re-resolving eligible teams after the
   // selected systems change keeps the previous list (see `placeholderData`), so
   // the picker stays mounted instead of flashing this loading row.
-  if (isLoading) {
+  if (teamsRead.state === "loading") {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <LoadingSpinner /> Loading teams...
       </div>
+    );
+  }
+
+  const failedRead =
+    teamsRead.state === "error"
+      ? teamsRead
+      : restricting && managingRead.state === "error"
+        ? managingRead
+        : undefined;
+  if (failedRead) {
+    return (
+      <p className="flex items-center gap-1.5 text-sm text-destructive">
+        <AlertCircle className="h-3.5 w-3.5" />
+        Your teams could not be loaded.
+        <button
+          type="button"
+          className="text-link hover:underline"
+          onClick={() => void failedRead.refetch()}
+        >
+          Retry
+        </button>
+      </p>
     );
   }
 
@@ -140,8 +181,8 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
         </Label>
         <p className="text-sm text-muted-foreground">
           {restrictedEmpty
-            ? "None of your teams manage the selected system(s), so there is no team to assign. This will be created as a global resource."
-            : "You are not a member of any team, so there is no team to assign. This will be created as a global resource."}
+            ? `None of your teams manage the selected system(s), so it will not belong to a team. ${NO_TEAM_ACCESS}`
+            : `You are not a member of any team, so it will not belong to a team. ${NO_TEAM_ACCESS}`}
         </p>
       </div>
     );
@@ -167,12 +208,12 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
       >
         <SelectTrigger aria-label={label}>
           <SelectValue
-            placeholder={allowGlobal ? "No team (global)" : "Select a team"}
+            placeholder={allowGlobal ? NO_TEAM_LABEL : "Select a team"}
           />
         </SelectTrigger>
         <SelectContent>
           {allowGlobal && (
-            <SelectItem value={GLOBAL_VALUE}>No team (global)</SelectItem>
+            <SelectItem value={GLOBAL_VALUE}>{NO_TEAM_LABEL}</SelectItem>
           )}
           {teams.map((team) => (
             <SelectItem key={team.id} value={team.id}>
@@ -182,7 +223,9 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
         </SelectContent>
       </Select>
       <p className="text-xs text-muted-foreground">
-        The owning team can change this; everyone who can read it still can.
+        {selectValue === GLOBAL_VALUE
+          ? NO_TEAM_ACCESS
+          : "The owning team becomes its Owner: it can change it and share it with other teams. Everyone who can read it still can."}
       </p>
       {error && (
         <p className="flex items-center gap-1.5 text-xs text-destructive">

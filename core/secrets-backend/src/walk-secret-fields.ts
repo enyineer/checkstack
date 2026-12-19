@@ -7,7 +7,7 @@ export interface SecretFieldVisit {
   path: string;
   /**
    * The field's stable extraction id (`x-secret-id`), or `undefined` for a
-   * plain `configString({ "x-secret": true })`. Extraction-channel callers key
+   * plain `secret()`. Extraction-channel callers key
    * the internal secret by this - never by `path`.
    */
   secretId: string | undefined;

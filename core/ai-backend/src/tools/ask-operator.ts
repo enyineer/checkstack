@@ -1,10 +1,7 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import {
-  aiAccess,
-  pluginMetadata as aiPluginMetadata,
-} from "@checkstack/ai-common";
-import type { RegisteredAiTool } from "../tool-registry";
+  aiAccess } from "@checkstack/ai-common";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 /** One selectable answer to an {@link createAskOperatorTool} question. */
 export const AskOperatorOptionSchema = z.object({
@@ -72,7 +69,7 @@ export function createAskOperatorTool(): RegisteredAiTool<
     transports: ["chat"],
     input: AskOperatorInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(aiPluginMetadata, aiAccess.chatUse),
+      aiAccess.chatUse.qualifiedId,
     ],
     async execute({ input }) {
       return {

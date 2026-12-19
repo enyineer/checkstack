@@ -15,7 +15,8 @@
  *
  * Targets USER-created automations only — the seeded `auto-incident:*` rows
  * were already deleted (migration 0008). Idempotent: an automation whose
- * triggers no longer reference the legacy event is left untouched.
+ * triggers no longer reference the legacy event is left untouched. Applied on
+ * boot and on GitOps import through `definition-upgrades.ts`.
  *
  * Safe-option note on a PRE-EXISTING filter: a legacy flapping trigger could
  * (rarely) already carry an operator `filter`. The unhealthy-transition filter
@@ -24,13 +25,6 @@
  * (which could change behaviour in surprising ways). This is logged per row so
  * an operator can re-add a bespoke clause if they had one.
  */
-import { eq } from "drizzle-orm";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
-
-import * as schema from "../schema";
-
-type Db = SafeDatabase<typeof schema>;
-
 /** Legacy + new event ids (string-compared against stored `trigger.event`). */
 export const LEGACY_FLAPPING_EVENT = "healthcheck.flapping_detected";
 export const HEALTH_CHANGED_EVENT = "healthcheck.system_health_changed";
@@ -114,92 +108,4 @@ export function rewriteFlappingTriggers(
     rewritten,
     replacedFilter,
   };
-}
-
-export interface FlappingMigrationResult {
-  /** Automations scanned. */
-  scanned: number;
-  /** Automations whose definition was rewritten + persisted. */
-  migrated: number;
-  /** Total flapping triggers rewritten across all rows. */
-  triggersRewritten: number;
-}
-
-/**
- * Scan every automation and rewrite legacy flapping triggers. Idempotent:
- * rows with no flapping trigger are skipped; rows already migrated have no
- * `flapping_detected` event and are skipped too. Safe to run on every boot.
- *
- * After the rewrite, logs a WARNING if any enabled automation still references
- * the legacy event (should never happen post-rewrite — a leftover indicates a
- * definition the migration couldn't parse).
- */
-export async function runFlappingAutomationMigration(args: {
-  db: Db;
-  logger: Logger;
-}): Promise<FlappingMigrationResult> {
-  const { db, logger } = args;
-
-  const rows = await db
-    .select({
-      id: schema.automations.id,
-      name: schema.automations.name,
-      status: schema.automations.status,
-      definition: schema.automations.definition,
-    })
-    .from(schema.automations);
-
-  let migrated = 0;
-  let triggersRewritten = 0;
-  // Enabled rows that STILL reference the dead event after the rewrite pass —
-  // i.e. the rewrite couldn't convert them (unparseable definition). These
-  // would never fire again, so they get a per-boot warning.
-  const leftover: string[] = [];
-
-  for (const row of rows) {
-    const outcome = rewriteFlappingTriggers(row.definition);
-    if (outcome.rewritten === 0) {
-      // Untouched: flag it only if it (still) points at the dead event while
-      // enabled — the rewrite found nothing to convert there.
-      const triggers = row.definition["triggers"];
-      if (
-        row.status === "enabled" &&
-        Array.isArray(triggers) &&
-        triggers.some((t) => asRecord(t)?.["event"] === LEGACY_FLAPPING_EVENT)
-      ) {
-        leftover.push(row.id);
-      }
-      continue;
-    }
-
-    await db
-      .update(schema.automations)
-      .set({ definition: outcome.definition, updatedAt: new Date() })
-      .where(eq(schema.automations.id, row.id));
-
-    migrated += 1;
-    triggersRewritten += outcome.rewritten;
-    logger.info(
-      `flapping migration: rewrote ${outcome.rewritten} flapping trigger(s) on automation ${row.id} (${row.name}) → windowed system_health_changed${
-        outcome.replacedFilter
-          ? "; a pre-existing trigger filter was replaced with the canonical unhealthy-transition filter"
-          : ""
-      }`,
-    );
-  }
-
-  if (leftover.length > 0) {
-    logger.warn(
-      `flapping migration: ${leftover.length} enabled automation(s) still reference the removed "${LEGACY_FLAPPING_EVENT}" event after migration and will not fire: ${leftover.join(
-        ", ",
-      )}`,
-    );
-  }
-
-  if (migrated > 0) {
-    logger.debug(
-      `flapping migration: migrated ${migrated} automation(s) (${triggersRewritten} trigger(s))`,
-    );
-  }
-  return { scanned: rows.length, migrated, triggersRewritten };
 }

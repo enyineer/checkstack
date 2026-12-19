@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   WILDCARD,
   canSavePattern,
+  patternPreviewEnvelope,
   chipsToTemplate,
   literalTokenCount,
   templateToChips,
@@ -93,5 +94,33 @@ describe("canSavePattern", () => {
 
   it("is true with at least one literal token", () => {
     expect(canSavePattern(templateToChips("user <*> logged in"))).toBe(true);
+  });
+});
+
+describe("patternPreviewEnvelope", () => {
+  it("passes with the samples as a log stream", () => {
+    const envelope = patternPreviewEnvelope({ matchCount: 2, sampleLimit: 100, samples: [{ body: "a" }, { body: "b" }] });
+    expect(envelope.verdict).toBe("passed");
+    expect(envelope.summary).toBe("Matches 2 of the last 100 lines");
+    expect(envelope.sections).toEqual([
+      { kind: "stream", id: "samples", label: "Matching lines", stream: "log", text: "a\nb" },
+    ]);
+  });
+
+  // Regression: "Matches 6 of the last 100 lines" sat above "Matching lines -
+  // 3 lines" because testPattern returns at most three samples.
+  it("labels the samples as examples when there are more matches", () => {
+    const envelope = patternPreviewEnvelope({
+      matchCount: 6,
+      sampleLimit: 100,
+      samples: [{ body: "a" }, { body: "b" }, { body: "c" }],
+    });
+    expect(envelope.sections[0]?.label).toBe("Example matches (3 of 6)");
+  });
+
+  it("is degraded, not failed, when nothing recent matches", () => {
+    const envelope = patternPreviewEnvelope({ matchCount: 0, sampleLimit: 100, samples: [] });
+    expect(envelope.verdict).toBe("degraded");
+    expect(envelope.sections).toEqual([]);
   });
 });

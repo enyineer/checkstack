@@ -1,18 +1,25 @@
-import type { Queue, QueueManager } from "@checkstack/queue-api";
+import {
+  UnrecoverableJobError,
+  type Queue,
+  type QueueManager,
+} from "@checkstack/queue-api";
 import type {
   Hook,
   HookEventMeta,
+  HookListener,
   HookSubscribeOptions,
   HookUnsubscribe,
   Logger,
+  OutboxExecutor,
 } from "@checkstack/backend-api";
-import type { EventBus as IEventBus } from "@checkstack/backend-api";
-import { SYSTEM_ACTOR } from "@checkstack/common";
-
-export type HookListener<T> = (
-  payload: T,
-  meta?: HookEventMeta,
-) => Promise<void>;
+import type { HostEventBus } from "@checkstack/backend-api/host";
+import {
+  createHookOutboxRelay,
+  type HookOutboxRelay,
+  type HookOutboxRow,
+  type HookOutboxStore,
+} from "./hook-outbox";
+import { SYSTEM_ACTOR, countLabel, extractErrorMessage } from "@checkstack/common";
 
 /**
  * Internal queue envelope. Hooks are enqueued wrapped so event metadata (the
@@ -51,12 +58,55 @@ function unwrapHookData(data: unknown): {
   return { payload: data, meta: { actor: SYSTEM_ACTOR } };
 }
 
+/**
+ * A listener with its payload type erased for the per-hook registry. `deliver`
+ * closes over the typed hook and listener: it parses the delivered data with
+ * the hook's `payload` schema and only then calls the listener, so erasing `T`
+ * here loses no check.
+ */
+type DeliverHook = (data: unknown, meta: HookEventMeta) => Promise<void>;
+
+/** Thrown by {@link bindHookListener} when a payload does not match its hook. */
+class HookPayloadMismatchError extends UnrecoverableJobError {}
+
+/**
+ * Bind a typed listener to its hook: the ONE place a hook listener's `T` is
+ * erased. A payload the hook's schema rejects (a queued event from an older
+ * release whose shape no longer parses, a producer that bypassed the types) is
+ * reported as a {@link HookPayloadMismatchError}, which the queue backends move
+ * to `failed` without retrying.
+ */
+export function bindHookListener<T>({
+  hook,
+  listener,
+}: {
+  hook: Hook<T>;
+  listener: HookListener<T>;
+}): DeliverHook {
+  return async (data, meta) => {
+    const parsed = hook.payload.safeParse(data);
+    if (!parsed.success) {
+      const issues = parsed.error.issues
+        .map(
+          (issue) =>
+            `${issue.path.length > 0 ? issue.path.join(".") : "(root)"}: ${issue.message}`,
+        )
+        .join("; ");
+      throw new HookPayloadMismatchError({
+        message: `Hook '${hook.id}' delivered a payload that does not match its schema; dropped without retry. Issues: ${issues}`,
+        cause: parsed.error,
+      });
+    }
+    await listener(parsed.data, meta);
+  };
+}
+
 interface ListenerRegistration {
   id: string;
   pluginId: string;
   hookId: string;
   consumerGroup: string;
-  listener: HookListener<unknown>;
+  deliver: DeliverHook;
   mode: "broadcast" | "work-queue";
 }
 
@@ -64,7 +114,7 @@ interface LocalListenerRegistration {
   id: string;
   pluginId: string;
   hookId: string;
-  listener: HookListener<unknown>;
+  deliver: DeliverHook;
 }
 
 /**
@@ -73,24 +123,85 @@ interface LocalListenerRegistration {
  * Leverages the Queue system to provide pub/sub patterns that work
  * across multiple backend instances.
  */
-export class EventBus implements IEventBus {
+export class EventBus implements HostEventBus {
   private queueChannels = new Map<string, Queue<unknown>>();
+  // hook id -> the retired ids whose queues are still drained for it.
+  private legacyQueueIds = new Map<string, readonly string[]>();
   private listeners = new Map<string, ListenerRegistration[]>();
   private localListeners = new Map<string, LocalListenerRegistration[]>();
   private workerGroups = new Map<string, Set<string>>(); // pluginId -> Set<workerGroup>
   private instanceId = crypto.randomUUID();
 
+  private outbox:
+    | { store: HookOutboxStore; executor: OutboxExecutor; relay: HookOutboxRelay }
+    | undefined;
+
   constructor(private queueManager: QueueManager, private logger: Logger) {}
+
+  /**
+   * Turn on the transactional outbox for `Hook.outbox` hooks: `emit` records
+   * them through `store` and a relay (started with {@link startOutboxRelay})
+   * hands them to the queue. Without it such a hook is enqueued directly.
+   * `executor` is the platform database a non-transactional emit writes through.
+   */
+  configureOutbox({
+    store,
+    executor,
+    relayOptions,
+  }: {
+    store: HookOutboxStore;
+    executor: OutboxExecutor;
+    relayOptions?: Partial<Parameters<typeof createHookOutboxRelay>[0]>;
+  }): HookOutboxRelay {
+    const relay = createHookOutboxRelay({
+      store,
+      logger: this.logger,
+      deliver: (row) => this.deliverOutboxRow({ row }),
+      ...relayOptions,
+    });
+    this.outbox = { store, executor, relay };
+    return relay;
+  }
+
+  /** Start draining the outbox. Call once every plugin's listeners exist. */
+  startOutboxRelay(): void {
+    this.outbox?.relay.start();
+  }
+
+  /** Hand one outbox row to the queue (the relay's `deliver`). */
+  private async deliverOutboxRow({ row }: { row: HookOutboxRow }): Promise<void> {
+    // Same rule as a direct emit: nothing listens in this process, nothing to queue.
+    if ((this.listeners.get(row.hookId)?.length ?? 0) === 0) {
+      this.logger.debug(`Dropped outbox hook ${row.hookId}: no listeners registered`);
+      return;
+    }
+    let channel = this.queueChannels.get(row.hookId);
+    if (!channel) {
+      channel = this.queueManager.getQueue<unknown>(row.queueId);
+      this.queueChannels.set(row.hookId, channel);
+    }
+    const envelope: HookEnvelope<unknown> = {
+      [HOOK_ENVELOPE_MARKER]: 1,
+      payload: row.payload,
+      meta: row.meta,
+    };
+    await channel.enqueue({ data: envelope });
+  }
 
   /**
    * Subscribe to a hook
    */
-  async subscribe<T>(
-    pluginId: string,
-    hook: Hook<T>,
-    listener: HookListener<T>,
-    options: HookSubscribeOptions = {}
-  ): Promise<HookUnsubscribe> {
+  async subscribe<T>({
+    pluginId,
+    hook,
+    listener,
+    options = {},
+  }: {
+    pluginId: string;
+    hook: Hook<T>;
+    listener: HookListener<T>;
+    options?: HookSubscribeOptions;
+  }): Promise<HookUnsubscribe> {
     // Type narrowing for discriminated union
     const mode = options.mode ?? "broadcast";
     const workerGroup =
@@ -99,7 +210,7 @@ export class EventBus implements IEventBus {
 
     // Handle instance-local mode separately (no queue involvement)
     if (mode === "instance-local") {
-      return this.subscribeLocal(pluginId, hook, listener);
+      return this.subscribeLocal({ pluginId, hook, listener });
     }
 
     // Validation: workerGroup required for work-queue mode
@@ -127,7 +238,7 @@ export class EventBus implements IEventBus {
     // Determine consumer group with plugin namespacing
     const consumerGroup =
       mode === "broadcast"
-        ? `${pluginId}.${hook.id}.broadcast.${this.instanceId}` // Unique per instance
+        ? `${pluginId}.${hook.queueId}.broadcast.${this.instanceId}` // Unique per instance
         : `${pluginId}.${workerGroup}`; // Shared across instances (namespaced)
 
     const listenerId = crypto.randomUUID();
@@ -137,7 +248,7 @@ export class EventBus implements IEventBus {
       pluginId,
       hookId: hook.id,
       consumerGroup,
-      listener: listener as HookListener<unknown>,
+      deliver: bindHookListener({ hook, listener }),
       mode,
     };
 
@@ -147,7 +258,7 @@ export class EventBus implements IEventBus {
 
     // Create queue channel if needed
     if (!this.queueChannels.has(hook.id)) {
-      const channel = this.queueManager.getQueue<T>(hook.id);
+      const channel = this.queueManager.getQueue<T>(hook.queueId);
       this.queueChannels.set(hook.id, channel);
 
       this.logger.debug(`Created event channel for hook: ${hook.id}`);
@@ -156,23 +267,36 @@ export class EventBus implements IEventBus {
     const channel = this.queueChannels.get(hook.id)!;
 
     // Register consumer with appropriate group
-    await channel.consume(
-      async (job) => {
-        // Find listener by ID and invoke
-        const currentListeners = this.listeners.get(hook.id) || [];
-        const targetListener = currentListeners.find(
-          (l) => l.id === listenerId
-        );
+    const handleJob = async (job: { data: unknown }) => {
+      // Find listener by ID and invoke
+      const currentListeners = this.listeners.get(hook.id) || [];
+      const targetListener = currentListeners.find((l) => l.id === listenerId);
 
-        if (targetListener) {
-          await this.invokeListener(targetListener, job.data);
-        }
-      },
-      {
-        consumerGroup,
-        maxRetries: mode === "work-queue" ? maxRetries : 0,
+      if (targetListener) {
+        await this.invokeListener(targetListener, job.data as T);
       }
-    );
+    };
+    const consumeOptions = {
+      consumerGroup,
+      maxRetries: mode === "work-queue" ? maxRetries : 0,
+    };
+    await channel.consume({ consumer: handleJob, options: consumeOptions });
+
+    // A renamed hook keeps draining its retired queue(s): deliveries enqueued
+    // under the old id before an upgrade still reach the same consumer group.
+    // The pinned queue (`queueId`) is already consumed above; drain the others.
+    const legacyIds = (hook.legacyIds ?? []).filter((id) => id !== hook.queueId);
+    if (legacyIds.length > 0) {
+      this.legacyQueueIds.set(hook.id, legacyIds);
+      for (const legacyId of legacyIds) {
+        let legacyChannel = this.queueChannels.get(legacyId);
+        if (!legacyChannel) {
+          legacyChannel = this.queueManager.getQueue<T>(legacyId);
+          this.queueChannels.set(legacyId, legacyChannel);
+        }
+        await legacyChannel.consume({ consumer: handleJob, options: consumeOptions });
+      }
+    }
 
     this.logger.debug(
       `Subscribed to hook ${hook.id} (plugin: ${pluginId}, mode: ${mode}, group: ${consumerGroup})`
@@ -206,6 +330,14 @@ export class EventBus implements IEventBus {
         await channel.stop();
         this.queueChannels.delete(hookId);
       }
+      for (const legacyId of this.legacyQueueIds.get(hookId) ?? []) {
+        const legacyChannel = this.queueChannels.get(legacyId);
+        if (legacyChannel) {
+          await legacyChannel.stop();
+          this.queueChannels.delete(legacyId);
+        }
+      }
+      this.legacyQueueIds.delete(hookId);
     } else {
       this.listeners.set(hookId, updatedListeners);
     }
@@ -243,11 +375,17 @@ export class EventBus implements IEventBus {
    * need cross-process delivery must therefore ensure at least one
    * listener registers on every replica that should receive the hook.
    */
-  async emit<T>(
-    hook: Hook<T>,
-    payload: T,
-    meta?: HookEventMeta,
-  ): Promise<void> {
+  async emit<T>({
+    hook,
+    payload,
+    meta,
+    tx,
+  }: {
+    hook: Hook<T>;
+    payload: T;
+    meta?: HookEventMeta;
+    tx?: OutboxExecutor;
+  }): Promise<void> {
     const hasDistributedListeners =
       (this.listeners.get(hook.id)?.length ?? 0) > 0;
     const hasLocalListeners =
@@ -260,22 +398,51 @@ export class EventBus implements IEventBus {
       return;
     }
 
-    let channel = this.queueChannels.get(hook.id);
-
-    // Create channel lazily if not exists
-    if (!channel) {
-      channel = this.queueManager.getQueue<unknown>(hook.id);
-      this.queueChannels.set(hook.id, channel);
+    // An outbox hook is RECORDED (in the caller's transaction when given), not
+    // enqueued: the relay hands it to the queue with at-least-once retry, so a
+    // bus outage neither fails the emitter nor loses the event.
+    if (hook.outbox && this.outbox) {
+      await this.outbox.store.insert({
+        executor: tx ?? this.outbox.executor,
+        hookId: hook.id,
+        queueId: hook.queueId,
+        payload,
+        meta: meta ?? { actor: SYSTEM_ACTOR },
+      });
+      this.outbox.relay.kick();
+      this.logger.debug(`Recorded outbox hook: ${hook.id}`);
+      return;
     }
 
-    // Enqueue the payload wrapped in an envelope so the acting actor (defaulting
-    // to the system actor for background/unauthenticated emits) travels with it.
-    const envelope: HookEnvelope<T> = {
-      [HOOK_ENVELOPE_MARKER]: 1,
-      payload,
-      meta: meta ?? { actor: SYSTEM_ACTOR },
-    };
-    await channel.enqueue(envelope);
+    try {
+      let channel = this.queueChannels.get(hook.id);
+
+      // Create channel lazily if not exists
+      if (!channel) {
+        channel = this.queueManager.getQueue<unknown>(hook.queueId);
+        this.queueChannels.set(hook.id, channel);
+      }
+
+      // Enqueue the payload wrapped in an envelope so the acting actor
+      // (defaulting to the system actor for background/unauthenticated emits)
+      // travels with it.
+      const envelope: HookEnvelope<T> = {
+        [HOOK_ENVELOPE_MARKER]: 1,
+        payload,
+        meta: meta ?? { actor: SYSTEM_ACTOR },
+      };
+      await channel.enqueue({ data: envelope });
+    } catch (error) {
+      // A best-effort hook (`defineHook({ bestEffort: true })`) is a liveness
+      // signal: its emitter already committed its own work and consumers
+      // reconcile on the next event, so a delivery failure is logged, never
+      // thrown at the emitter. Every other hook surfaces the failure.
+      if (!hook.bestEffort) throw error;
+      this.logger.warn(
+        `Best-effort hook ${hook.id} could not be delivered: ${extractErrorMessage(error)}`,
+      );
+      return;
+    }
     this.logger.debug(`Emitted hook: ${hook.id}`);
   }
 
@@ -284,11 +451,15 @@ export class EventBus implements IEventBus {
    * Use this for instance-local hooks like pluginDeregistering.
    * Uses Promise.allSettled to ensure one listener error doesn't block others.
    */
-  async emitLocal<T>(
-    hook: Hook<T>,
-    payload: T,
-    meta?: HookEventMeta,
-  ): Promise<void> {
+  async emitLocal<T>({
+    hook,
+    payload,
+    meta,
+  }: {
+    hook: Hook<T>;
+    payload: T;
+    meta?: HookEventMeta;
+  }): Promise<void> {
     const registrations = this.localListeners.get(hook.id) || [];
 
     if (registrations.length === 0) {
@@ -302,7 +473,7 @@ export class EventBus implements IEventBus {
     const results = await Promise.allSettled(
       registrations.map(async (reg) => {
         try {
-          await reg.listener(payload, resolvedMeta);
+          await reg.deliver(payload, resolvedMeta);
           this.logger.debug(
             `Local listener ${reg.id} (${reg.pluginId}) processed successfully`
           );
@@ -324,25 +495,29 @@ export class EventBus implements IEventBus {
     }
 
     this.logger.debug(
-      `Emitted local hook: ${hook.id} (${registrations.length} listeners)`
+      `Emitted local hook: ${hook.id} (${countLabel({ count: registrations.length, singular: "listener" })})`
     );
   }
 
   /**
    * Subscribe to a hook in instance-local mode (not distributed)
    */
-  private async subscribeLocal<T>(
-    pluginId: string,
-    hook: Hook<T>,
-    listener: HookListener<T>
-  ): Promise<HookUnsubscribe> {
+  private async subscribeLocal<T>({
+    pluginId,
+    hook,
+    listener,
+  }: {
+    pluginId: string;
+    hook: Hook<T>;
+    listener: HookListener<T>;
+  }): Promise<HookUnsubscribe> {
     const listenerId = crypto.randomUUID();
 
     const registration: LocalListenerRegistration = {
       id: listenerId,
       pluginId,
       hookId: hook.id,
-      listener: listener as HookListener<unknown>,
+      deliver: bindHookListener({ hook, listener }),
     };
 
     const registrations = this.localListeners.get(hook.id) || [];
@@ -379,7 +554,7 @@ export class EventBus implements IEventBus {
   ): Promise<void> {
     const { payload, meta } = unwrapHookData(data);
     try {
-      await registration.listener(payload, meta);
+      await registration.deliver(payload, meta);
       this.logger.debug(
         `Listener ${registration.id} (${registration.consumerGroup}) processed successfully`
       );
@@ -396,6 +571,7 @@ export class EventBus implements IEventBus {
    * Shutdown the event bus
    */
   async shutdown(): Promise<void> {
+    await this.outbox?.relay.stop();
     await Promise.all(
       [...this.queueChannels.values()].map((channel) => channel.stop())
     );

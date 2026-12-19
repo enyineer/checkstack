@@ -1,6 +1,11 @@
+import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { describe, it, expect, beforeEach } from "bun:test";
 import { z } from "zod";
-import { createHook, Versioned } from "@checkstack/backend-api";
+import {
+  defineHook,
+  Versioned,
+  unregisterAllRegistriesByOwner,
+} from "@checkstack/backend-api";
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   createTriggerRegistry,
@@ -14,12 +19,9 @@ import {
   createArtifactTypeRegistry,
   type ArtifactTypeRegistry,
 } from "./artifact-type-registry";
-import type {
-  ActionDefinition,
-  ActionExecutionContext,
-  ArtifactTypeDefinition,
-  TriggerDefinition,
-} from "./action-types";
+import type { ActionDefinition, ActionExecutionContext, ArtifactTypeDefinition, TriggerDefinition } from "@checkstack/automation-backend-api";
+import { createMockRpcClient } from "@checkstack/test-utils-backend";
+import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
 
 const testPlugin = { pluginId: "test-plugin" } as const;
 const otherPlugin = { pluginId: "other-plugin" } as const;
@@ -30,13 +32,11 @@ const incidentPayload = z.object({
   incidentId: z.string(),
   severity: z.enum(["info", "degraded", "critical"]),
 });
-const incidentHook = createHook<z.infer<typeof incidentPayload>>(
-  "incident.created",
-);
+const incidentHook = defineHook({ id: "incident.created", payload: z.custom<z.infer<typeof incidentPayload>>() });
 
 const jiraConfig = z.object({
-  projectKey: z.string(),
-  summary: z.string(),
+  projectKey: z.string().max(100).describe("Project"),
+  summary: z.string().max(500).describe("Summary"),
 });
 
 const jiraIssueData = z.object({
@@ -53,14 +53,14 @@ describe("TriggerRegistry", () => {
   });
 
   it("registers a hook-backed trigger with fully qualified id", () => {
-    const def: TriggerDefinition<z.infer<typeof incidentPayload>> = {
+    const def = defineTrigger({
       id: "incident.created",
-      displayName: "Incident Created",
+      label: "Incident created",
       category: "Incidents",
       payloadSchema: incidentPayload,
       hook: incidentHook,
-      contextKey: (p) => p.incidentId,
-    };
+      contextKey: ({ payload: p }) => p.incidentId,
+    });
     registry.register(def, testPlugin);
 
     expect(registry.hasTrigger("test-plugin.incident.created")).toBe(true);
@@ -73,25 +73,49 @@ describe("TriggerRegistry", () => {
 
   it("defaults category to Uncategorized", () => {
     registry.register(
-      {
+      defineTrigger({
         id: "x",
-        displayName: "X",
+        label: "X",
         payloadSchema: incidentPayload,
         hook: incidentHook,
-      },
+      }),
       testPlugin,
     );
     expect(registry.getTrigger("test-plugin.x")?.category).toBe("Uncategorized");
   });
 
-  it("generates JSON Schema from zod payload schema", () => {
+  it("keeps the picker group a trigger declares, absent by default", () => {
     registry.register(
-      {
-        id: "x",
-        displayName: "X",
+      defineTrigger({
+        id: "featured",
+        label: "Featured",
+        pickerGroup: "outcomes",
         payloadSchema: incidentPayload,
         hook: incidentHook,
-      },
+      }),
+      testPlugin,
+    );
+    registry.register(
+      defineTrigger({
+        id: "plain",
+        label: "Plain",
+        payloadSchema: incidentPayload,
+        hook: incidentHook,
+      }),
+      testPlugin,
+    );
+    expect(registry.getTrigger("test-plugin.featured")?.pickerGroup).toBe("outcomes");
+    expect(registry.getTrigger("test-plugin.plain")?.pickerGroup).toBeUndefined();
+  });
+
+  it("generates JSON Schema from zod payload schema", () => {
+    registry.register(
+      defineTrigger({
+        id: "x",
+        label: "X",
+        payloadSchema: incidentPayload,
+        hook: incidentHook,
+      }),
       testPlugin,
     );
     const jsonSchema = registry.getTrigger("test-plugin.x")?.payloadJsonSchema;
@@ -101,52 +125,68 @@ describe("TriggerRegistry", () => {
 
   it("preserves the contextKey extractor", () => {
     registry.register(
-      {
+      defineTrigger({
         id: "x",
-        displayName: "X",
+        label: "X",
         payloadSchema: incidentPayload,
         hook: incidentHook,
-        contextKey: (p) => p.incidentId,
-      },
+        contextKey: ({ payload: p }) => p.incidentId,
+      }),
       testPlugin,
     );
     const t = registry.getTrigger("test-plugin.x");
     expect(
-      t?.contextKey?.({ incidentId: "inc-42", severity: "critical" }),
+      t?.contextKey?.({ payload: { incidentId: "inc-42", severity: "critical" } }),
     ).toBe("inc-42");
   });
 
   it("rejects a trigger without hook or setup (unreachable)", () => {
     expect(() =>
       registry.register(
-        {
+        defineTrigger({
           id: "broken",
-          displayName: "Broken",
+          label: "Broken",
           payloadSchema: incidentPayload,
-        },
+        }),
         testPlugin,
       ),
     ).toThrow(/neither a hook nor a setup callback/);
   });
 
   it("rejects duplicate registrations", () => {
-    const def: TriggerDefinition<z.infer<typeof incidentPayload>> = {
+    const def = defineTrigger({
       id: "dup",
-      displayName: "D",
+      label: "D",
       payloadSchema: incidentPayload,
       hook: incidentHook,
-    };
+    });
     registry.register(def, testPlugin);
-    expect(() => registry.register(def, testPlugin)).toThrow(/already registered/);
+    expect(() => registry.register(def, testPlugin)).toThrow(
+      /Duplicate automation\.trigger "test-plugin\.dup"/,
+    );
+  });
+
+  it("drops an uninstalled plugin's triggers, leaving others", () => {
+    const def = defineTrigger({
+      id: "gone",
+      label: "G",
+      payloadSchema: incidentPayload,
+      hook: incidentHook,
+    });
+    registry.register(def, { pluginId: "trigger-uninstalled" });
+    registry.register(def, otherPlugin);
+    unregisterAllRegistriesByOwner({ pluginId: "trigger-uninstalled" });
+    expect(registry.hasTrigger("trigger-uninstalled.gone")).toBe(false);
+    expect(registry.hasTrigger("other-plugin.gone")).toBe(true);
   });
 
   it("namespaces by plugin id (no collision across plugins)", () => {
-    const def: TriggerDefinition<z.infer<typeof incidentPayload>> = {
+    const def = defineTrigger({
       id: "x",
-      displayName: "X",
+      label: "X",
       payloadSchema: incidentPayload,
       hook: incidentHook,
-    };
+    });
     registry.register(def, testPlugin);
     registry.register(def, otherPlugin);
     expect(registry.getTriggers().map((t) => t.qualifiedId).sort()).toEqual([
@@ -157,23 +197,23 @@ describe("TriggerRegistry", () => {
 
   it("groups triggers by category", () => {
     registry.register(
-      {
+      defineTrigger({
         id: "a",
-        displayName: "A",
+        label: "A",
         category: "Incidents",
         payloadSchema: incidentPayload,
         hook: incidentHook,
-      },
+      }),
       testPlugin,
     );
     registry.register(
-      {
+      defineTrigger({
         id: "b",
-        displayName: "B",
+        label: "B",
         category: "Time",
         payloadSchema: incidentPayload,
         hook: incidentHook,
-      },
+      }),
       testPlugin,
     );
     const byCat = registry.getTriggersByCategory();
@@ -185,18 +225,18 @@ describe("TriggerRegistry", () => {
   it("supports setup-backed (non-hook) triggers", () => {
     let cleanupCalled = false;
     registry.register(
-      {
+      defineTrigger({
         id: "time.cron",
-        displayName: "Cron",
+        label: "Cron",
         payloadSchema: z.object({ scheduledAt: z.string() }),
         config: new Versioned({
           version: 1,
-          schema: z.object({ pattern: z.string() }),
+          schema: z.object({ pattern: z.string().max(200).describe("Pattern") }),
         }),
         setup: async () => async () => {
           cleanupCalled = true;
         },
-      },
+      }),
       testPlugin,
     );
 
@@ -215,15 +255,19 @@ describe("ActionRegistry", () => {
     registry = createActionRegistry();
   });
 
-  const jiraCreate: ActionDefinition<z.infer<typeof jiraConfig>, { issueKey: string; url: string }> = {
+  const jiraCreate = defineAction({
     id: "jira.create_issue",
-    displayName: "Create Jira issue",
+    label: "Create Jira issue",
     category: "Jira",
     config: new Versioned({ version: 1, schema: jiraConfig }),
-    // Local artifact id — the registry qualifies it with the plugin id.
-    produces: "issue",
+    // The registry qualifies the artifact id with the plugin id.
+    produces: defineArtifactType({
+      id: "issue",
+      label: "Issue",
+      schema: z.unknown(),
+    }),
     execute: async () => ({ success: true }),
-  };
+  });
 
   it("registers an action with namespaced id and qualifies its produces", () => {
     registry.register(jiraCreate, testPlugin);
@@ -246,20 +290,28 @@ describe("ActionRegistry", () => {
   it("rejects duplicate registrations", () => {
     registry.register(jiraCreate, testPlugin);
     expect(() => registry.register(jiraCreate, testPlugin)).toThrow(
-      /already registered/,
+      /Duplicate automation\.action "test-plugin\.jira\.create_issue"/,
     );
+  });
+
+  it("drops an uninstalled plugin's actions, leaving others", () => {
+    registry.register(jiraCreate, { pluginId: "action-uninstalled" });
+    registry.register(jiraCreate, otherPlugin);
+    unregisterAllRegistriesByOwner({ pluginId: "action-uninstalled" });
+    expect(registry.hasAction("action-uninstalled.jira.create_issue")).toBe(false);
+    expect(registry.hasAction("other-plugin.jira.create_issue")).toBe(true);
   });
 
   it("groups actions by category", () => {
     registry.register(jiraCreate, testPlugin);
     registry.register(
-      {
+      defineAction({
         id: "incident.create",
-        displayName: "Create Incident",
+        label: "Create incident",
         category: "Incident",
         config: new Versioned({ version: 1, schema: z.object({}) }),
         execute: async () => ({ success: true }),
-      },
+      }),
       testPlugin,
     );
 
@@ -272,15 +324,15 @@ describe("ActionRegistry", () => {
   it("calls execute with the typed context shape", async () => {
     let captured: ActionExecutionContext<z.infer<typeof jiraConfig>> | undefined;
     registry.register(
-      {
+      defineAction({
         id: "captured",
-        displayName: "Captured",
+        label: "Captured",
         config: new Versioned({ version: 1, schema: jiraConfig }),
         execute: async (ctx) => {
           captured = ctx;
           return { success: true };
         },
-      },
+      }),
       testPlugin,
     );
 
@@ -300,7 +352,7 @@ describe("ActionRegistry", () => {
       getService: async () => {
         throw new Error("no service in test");
       },
-      rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+      rpcClient: createMockRpcClient(),
     });
 
     expect(result?.success).toBe(true);
@@ -316,11 +368,11 @@ describe("ArtifactTypeRegistry", () => {
     registry = createArtifactTypeRegistry();
   });
 
-  const jiraIssue: ArtifactTypeDefinition<z.infer<typeof jiraIssueData>> = {
+  const jiraIssue = defineArtifactType({
     id: "issue",
-    displayName: "Jira Issue",
+    label: "Jira issue",
     schema: jiraIssueData,
-  };
+  });
 
   it("registers an artifact type with namespaced id", () => {
     registry.register(jiraIssue, { pluginId: "jira" });
@@ -341,17 +393,25 @@ describe("ArtifactTypeRegistry", () => {
     registry.register(jiraIssue, { pluginId: "jira" });
     expect(() =>
       registry.register(jiraIssue, { pluginId: "jira" }),
-    ).toThrow(/already registered/);
+    ).toThrow(/Duplicate automation\.artifactType "jira\.issue"/);
+  });
+
+  it("drops an uninstalled plugin's artifact types, leaving others", () => {
+    registry.register(jiraIssue, { pluginId: "artifact-uninstalled" });
+    registry.register(jiraIssue, { pluginId: "jira" });
+    unregisterAllRegistriesByOwner({ pluginId: "artifact-uninstalled" });
+    expect(registry.hasArtifactType("artifact-uninstalled.issue")).toBe(false);
+    expect(registry.hasArtifactType("jira.issue")).toBe(true);
   });
 
   it("returns all registered types", () => {
     registry.register(jiraIssue, { pluginId: "jira" });
     registry.register(
-      {
+      defineArtifactType({
         id: "message",
-        displayName: "Teams Message",
+        label: "Teams message",
         schema: z.object({ messageId: z.string() }),
-      },
+      }),
       { pluginId: "teams" },
     );
     expect(registry.getArtifactTypes().map((t) => t.qualifiedId).sort()).toEqual([

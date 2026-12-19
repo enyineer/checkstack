@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { SECRET_CLEAR_SENTINEL, isSecretClearSentinel } from "./secret-field";
+import {
+  AUTOMATION_SECRET_MARKER_PREFIX,
+  SECRET_CLEAR_SENTINEL,
+  isSecretClearSentinel,
+  isStoredSecretMarker,
+} from "./secret-field";
 
 describe("isSecretClearSentinel", () => {
   it("recognizes the exact sentinel", () => {
@@ -19,5 +24,14 @@ describe("isSecretClearSentinel", () => {
     // is never mistaken for a blank keep-existing field.
     expect(SECRET_CLEAR_SENTINEL.trim()).toBe(SECRET_CLEAR_SENTINEL);
     expect(SECRET_CLEAR_SENTINEL.length).toBeGreaterThan(0);
+  });
+});
+
+describe("isStoredSecretMarker", () => {
+  it("recognizes an automation stored-secret marker only", () => {
+    expect(isStoredSecretMarker(`${AUTOMATION_SECRET_MARKER_PREFIX}tok:token`)).toBe(true);
+    expect(isStoredSecretMarker("typed value")).toBe(false);
+    expect(isStoredSecretMarker("${{ secrets.X }}")).toBe(false);
+    expect(isStoredSecretMarker(undefined)).toBe(false);
   });
 });

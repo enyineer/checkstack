@@ -1,0 +1,83 @@
+import { describe, expect, test } from "bun:test";
+import { defineCapabilities, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
+import { catalogCapabilities } from "@checkstack/catalog-common";
+import { dashboardsAccess } from "./access";
+import { dashboardsCapabilities } from "./capabilities";
+import { dashboardsContract } from "./rpc-contract";
+
+// Stand-in for catalog's "View systems" until the catalog capabilities are
+// wired in; it only has to exist so `requires` resolves.
+const catalogStub = defineCapabilities(
+  { pluginId: "catalog" },
+  {
+    viewSystems: {
+      title: "View systems",
+      description: "See systems.",
+      level: "view",
+      rules: [],
+      publicSafe: true,
+    },
+  },
+);
+const all = [
+  ...Object.values(catalogCapabilities),
+  ...Object.values(dashboardsCapabilities),
+];
+
+type Meta = {
+  access?: Array<{ resource: string; level: string }>;
+  instanceAccess?: { by: string };
+};
+const metaOf = (name: keyof typeof dashboardsContract): Meta =>
+  (dashboardsContract[name] as unknown as { "~orpc": { meta: Meta } })["~orpc"]
+    .meta;
+
+describe("dashboards capabilities", () => {
+  test("the registry validates with no issues", () => {
+    expect(validateCapabilityRegistry({ capabilities: all })).toEqual([]);
+  });
+
+  test("every access rule is claimed by exactly one capability", () => {
+    const claimed = Object.values(dashboardsCapabilities).flatMap(
+      (c) => c.ruleIds,
+    );
+    const declared = flattenAccessRules(dashboardsAccess).map((rule) =>
+      rule.qualifiedId,
+    );
+    expect([...claimed].toSorted()).toEqual([...declared].toSorted());
+  });
+
+  test("only viewing a published dashboard is public-safe", () => {
+    expect(
+      Object.values(dashboardsCapabilities)
+        .filter((c) => c.publicSafe)
+        .map((c) => c.id),
+    ).toEqual(["dashboards.viewPublished"]);
+  });
+
+  test("pinning dashboards for everyone is an admin capability", () => {
+    expect(dashboardsCapabilities.setHome.level).toBe("admin");
+    expect(dashboardsCapabilities.build.level).toBe("edit");
+  });
+});
+
+describe("dashboards contract honours team grants", () => {
+  test("list and get reads are type-scoped, not global-only", () => {
+    for (const name of ["listDashboards", "getDashboard"] as const) {
+      const ia = metaOf(name).instanceAccess;
+      expect(ia?.by).toBe("type");
+    }
+  });
+
+  test("personal home pins need no rule (any signed-in user)", () => {
+    expect(metaOf("getHomePins").access).toEqual([]);
+    expect(metaOf("setMyHomePins").access).toEqual([]);
+    expect(metaOf("resetMyHomePins").access).toEqual([]);
+  });
+
+  test("the organization's default pins are global-only under their own rule", () => {
+    const meta = metaOf("setGlobalHomePins");
+    expect(meta.access?.[0]?.resource).toBe("home");
+    expect(meta.instanceAccess).toEqual({ by: "global" });
+  });
+});

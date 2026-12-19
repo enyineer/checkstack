@@ -21,11 +21,18 @@ import type { Versioned } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
+  FIND_ARTIFACT_FROM_ANY,
+  FIND_ARTIFACT_FROM_THIS,
   type ActionInput,
   type AutomationDefinition,
 } from "@checkstack/automation-common";
 import type { ActionRegistry } from "./action-registry";
+import type { ArtifactTypeRegistry } from "./artifact-type-registry";
 import type { TriggerRegistry } from "./trigger-registry";
+import { collectOutcomeConditionIssues } from "./outcomes/outcome-condition-validation";
+import type { OutcomeConditionDeps } from "./outcomes/outcome-conditions";
+import { collectOutcomeTriggerIssues } from "./outcomes/outcome-trigger-validation";
+import { collectTriggerEventIdAliasIssues } from "./migration/trigger-event-id-alias";
 
 export interface DefinitionIssue {
   path: Array<string | number>;
@@ -55,6 +62,17 @@ export interface ValidateDefinitionDeps {
    * the structural-only editor dry-run), the connectionId check is skipped.
    */
   connectionLookup?: IntegrationConnectionLookup;
+  /**
+   * Outcome + target-provider registries for validating outcome conditions.
+   * Absent: every outcome condition is reported as not checkable here.
+   */
+  outcomes?: OutcomeConditionDeps;
+  /**
+   * Artifact-type registry, for `find_artifact.type`. Absent: the type is not
+   * checked (and a finder's local artifact name falls back to the segment
+   * after the plugin id).
+   */
+  artifactTypes?: Pick<ArtifactTypeRegistry, "getArtifactType">;
 }
 
 /**
@@ -77,8 +95,25 @@ export async function collectDefinitionIssues(
     }));
   }
 
-  const issues: DefinitionIssue[] = [];
+  // The removed `trigger.eventId` scope alias (GitOps rewrites it on import;
+  // an interactive / API / AI author is told to write `trigger.event`).
+  const issues: DefinitionIssue[] = collectTriggerEventIdAliasIssues(parsed.data);
   await validateTriggers(parsed.data, deps, issues);
+  // Outcome conditions: outcome id, target dimensions, `for`, params
+  // (outcome-condition-validation.ts).
+  const outcomeConditionIssues = await collectOutcomeConditionIssues({
+    definition: parsed.data,
+    outcomes: deps.outcomes,
+  });
+  // Outcome triggers: target required / forbidden, behavior vs shape,
+  // dimension support (outcome-trigger-validation.ts).
+  issues.push(
+    ...collectOutcomeTriggerIssues({
+      definition: parsed.data,
+      triggerRegistry: deps.triggerRegistry,
+    }),
+    ...outcomeConditionIssues,
+  );
   await validateActionList(parsed.data.actions, ["actions"], deps, issues);
   validateActionIds(parsed.data.actions, ["actions"], deps, issues);
   validateArtifactWiring(parsed.data, deps, issues);
@@ -147,6 +182,17 @@ function walkActionId(
     } else {
       seen.add(action.id);
     }
+  }
+
+  if ("find_artifact" in action) {
+    if (!action.id) {
+      issues.push({
+        path: [...path, "id"],
+        message:
+          "A find_artifact step must have an id: the artifact it finds is read as artifacts.<id>.<name>",
+      });
+    }
+    return;
   }
 
   if ("action" in action) {
@@ -259,6 +305,15 @@ function collectProducers(
   const producers = new Map<string, string>();
   const visit = (list: ActionInput[]): void => {
     for (const action of list) {
+      if ("find_artifact" in action) {
+        if (typeof action.id === "string") {
+          producers.set(
+            action.id,
+            finderLocalName({ type: action.find_artifact.type, deps }),
+          );
+        }
+        continue;
+      }
       if ("action" in action) {
         const registered = deps.actionRegistry.getAction(action.action);
         if (registered?.produces && typeof action.id === "string") {
@@ -291,6 +346,24 @@ function collectProducers(
   };
   visit(actions);
   return producers;
+}
+
+/**
+ * The local artifact name a `find_artifact` step binds
+ * (`artifacts.<id>.<localName>`): the registered type's own id, or the part
+ * after the plugin id for a type this instance does not know.
+ */
+function finderLocalName({
+  type,
+  deps,
+}: {
+  type: string;
+  deps: ValidateDefinitionDeps;
+}): string {
+  const registered = deps.artifactTypes?.getArtifactType(type);
+  if (registered) return registered.id;
+  const dot = type.indexOf(".");
+  return dot === -1 ? type : type.slice(dot + 1);
 }
 
 function walkArtifactRefs(
@@ -337,6 +410,39 @@ function walkArtifactRefs(
       scanConditionForArtifactRefs(
         action.condition,
         [...path, "condition"],
+        producers,
+        issues,
+      );
+      continue;
+    }
+
+    if ("set_subject" in action) {
+      // `from: {{ artifacts.<id>.<name> }}` must name an earlier producer.
+      scanValueForArtifactRefs(
+        action.set_subject,
+        [...path, "set_subject"],
+        producers,
+        issues,
+      );
+      continue;
+    }
+
+    if ("find_artifact" in action) {
+      // A key template may read an earlier artifact.
+      scanValueForArtifactRefs(
+        action.find_artifact.key,
+        [...path, "find_artifact", "key"],
+        producers,
+        issues,
+      );
+      continue;
+    }
+
+    if ("close_artifact" in action) {
+      // `artifact: {{ artifacts.<id>.<name> }}` must name a producer or finder.
+      scanValueForArtifactRefs(
+        action.close_artifact.artifact,
+        [...path, "close_artifact", "artifact"],
         producers,
         issues,
       );
@@ -527,13 +633,22 @@ function checkArtifactRefsInText(
   }
 }
 
-/** Extract the bodies of every `{{ ... }}` span in a template string. */
-function extractTemplateSpans(text: string): string[] {
+/**
+ * Extract the bodies of every `{{ ... }}` span in a template string: the
+ * matches of `/\{\{([\s\S]*?)\}\}/g`, found with `indexOf` in linear time (the
+ * regex rescans to the end from every `{{` when a span is never closed).
+ */
+export function extractTemplateSpans(text: string): string[] {
   const spans: string[] = [];
-  const re = /\{\{([\s\S]*?)\}\}/g;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(text)) !== null) {
-    if (match[1] !== undefined) spans.push(match[1]);
+  let from = 0;
+  for (;;) {
+    const open = text.indexOf("{{", from);
+    if (open === -1) break;
+    const close = text.indexOf("}}", open + 2);
+    // No `}}` after this `{{` means no later span can close either.
+    if (close === -1) break;
+    spans.push(text.slice(open + 2, close));
+    from = close + 2;
   }
   return spans;
 }
@@ -753,6 +868,54 @@ async function validateTriggers(
   }
 }
 
+const CLOSE_ARTIFACT_TEMPLATE =
+  /^\s*\{\{\s*artifacts\.[A-Za-z_]\w*(?:\.[A-Za-z_][\w-]*)?\s*\}\}\s*$/;
+
+/** An automation id as `find_artifact.from` accepts it (no templates). */
+const AUTOMATION_ID = /^[\w-]{1,200}$/;
+
+/**
+ * Semantic checks of a `find_artifact` config the schema cannot express: a
+ * known artifact type, a valid `from`, and a `key` that says what to match.
+ * Pure; exported for tests.
+ */
+export function findArtifactIssues({
+  config,
+  path,
+  deps,
+}: {
+  config: { type: string; from?: string; key?: string };
+  path: Array<string | number>;
+  deps: Pick<ValidateDefinitionDeps, "artifactTypes">;
+}): DefinitionIssue[] {
+  const issues: DefinitionIssue[] = [];
+  if (deps.artifactTypes && !deps.artifactTypes.getArtifactType(config.type)) {
+    issues.push({
+      path: [...path, "type"],
+      message: `Unknown artifact type "${config.type}". Use a qualified type from listCapabilities, e.g. integration-jira.issue.`,
+    });
+  }
+  const from = config.from ?? FIND_ARTIFACT_FROM_THIS;
+  if (
+    from !== FIND_ARTIFACT_FROM_THIS &&
+    from !== FIND_ARTIFACT_FROM_ANY &&
+    !AUTOMATION_ID.test(from)
+  ) {
+    issues.push({
+      path: [...path, "from"],
+      message: `from must be ${FIND_ARTIFACT_FROM_THIS}, ${FIND_ARTIFACT_FROM_ANY} or the id of an automation; got "${from}".`,
+    });
+  }
+  if (config.key !== undefined && config.key.trim().length === 0) {
+    issues.push({
+      path: [...path, "key"],
+      message:
+        "key is empty: use subject (this run's system) or a template such as {{ trigger.payload.issueKey }}, or remove key to match artifacts of any key.",
+    });
+  }
+  return issues;
+}
+
 async function validateActionList(
   actions: ActionInput[],
   basePath: Array<string | number>,
@@ -770,6 +933,26 @@ async function validateAction(
   deps: ValidateDefinitionDeps,
   issues: DefinitionIssue[],
 ): Promise<void> {
+  if ("find_artifact" in action) {
+    issues.push(
+      ...findArtifactIssues({
+        config: action.find_artifact,
+        path: [...path, "find_artifact"],
+        deps,
+      }),
+    );
+    return;
+  }
+  if ("close_artifact" in action) {
+    if (!CLOSE_ARTIFACT_TEMPLATE.test(action.close_artifact.artifact)) {
+      issues.push({
+        path: [...path, "close_artifact", "artifact"],
+        message:
+          "close_artifact.artifact must name one artifact, like {{ artifacts.<step id>.<name> }} (a step that produces or finds it).",
+      });
+    }
+    return;
+  }
   if ("action" in action) {
     const registered = deps.actionRegistry.getAction(action.action);
     if (!registered) {
@@ -838,9 +1021,56 @@ async function validateAction(
     return;
   }
 
-  // delay / variables / condition / stop / wait_for_trigger carry no
-  // provider config to deep-validate — their structure is already fully
-  // covered by AutomationDefinitionSchema.
+  if ("wait_for_trigger" in action) {
+    issues.push(
+      ...waitForTriggerIssues({
+        event: action.wait_for_trigger.event,
+        path: [...path, "wait_for_trigger", "event"],
+        triggerRegistry: deps.triggerRegistry,
+      }),
+    );
+    return;
+  }
+
+  // delay / variables / condition / stop carry no provider config to
+  // deep-validate — their structure is already fully covered by
+  // AutomationDefinitionSchema.
+}
+
+/**
+ * A `wait_for_trigger` can only ever resume on an event some trigger fires:
+ * an unknown event id waits until its timeout, and an OUTCOME id is not an
+ * event at all (its edge is decided per automation by the outcome gate), so
+ * neither may be saved. Wait for an outcome with `wait_until` on an outcome
+ * condition instead.
+ */
+export function waitForTriggerIssues({
+  event,
+  path,
+  triggerRegistry,
+}: {
+  event: string;
+  path: Array<string | number>;
+  triggerRegistry: Pick<TriggerRegistry, "getTrigger">;
+}): DefinitionIssue[] {
+  const registered = triggerRegistry.getTrigger(event);
+  if (!registered) {
+    return [
+      {
+        path,
+        message: `Unknown trigger "${event}": this step would only ever end by its timeout. Pick a trigger from the list.`,
+      },
+    ];
+  }
+  if (registered.outcome) {
+    return [
+      {
+        path,
+        message: `"${event}" is an outcome, which a "Wait for trigger" step cannot wait for. Use a "Wait until" step with an outcome condition instead.`,
+      },
+    ];
+  }
+  return [];
 }
 
 /**
@@ -896,4 +1126,86 @@ function toPathSegment(segment: PropertyKey): string | number {
   return typeof segment === "number" || typeof segment === "string"
     ? segment
     : String(segment);
+}
+
+// ─── Save-time action config check ──────────────────────────────────────
+
+/**
+ * Every provider step's `config` checked against its registered action's
+ * schema (migrate-then-strict, the same pass the editor runs). Used by
+ * create / update so an API, SDK or MCP caller cannot persist a config the
+ * editor then refuses to save and the run fails on (e.g. `secretEnv: []`
+ * where a record is required). Steps whose action is not registered on this
+ * instance are skipped here: a disabled plugin must not block unrelated edits.
+ */
+export async function collectActionConfigIssues({
+  actions,
+  actionRegistry,
+}: {
+  actions: ActionInput[];
+  actionRegistry: Pick<ActionRegistry, "getAction">;
+}): Promise<DefinitionIssue[]> {
+  const issues: DefinitionIssue[] = [];
+  await walkActionConfigs({ actions, path: ["actions"], actionRegistry, issues });
+  return issues;
+}
+
+async function walkActionConfigs({
+  actions,
+  path,
+  actionRegistry,
+  issues,
+}: {
+  actions: ActionInput[];
+  path: Array<string | number>;
+  actionRegistry: Pick<ActionRegistry, "getAction">;
+  issues: DefinitionIssue[];
+}): Promise<void> {
+  for (const [index, action] of actions.entries()) {
+    const at = [...path, index];
+    if ("action" in action) {
+      const registered = actionRegistry.getAction(action.action);
+      if (registered) {
+        await collectVersionedIssues({
+          config: registered.config,
+          value: action.config,
+          basePath: [...at, "config"],
+          issues,
+        });
+      }
+    } else {
+      for (const child of childActionLists(action)) {
+        await walkActionConfigs({
+          actions: child.actions,
+          path: [...at, ...child.suffix],
+          actionRegistry,
+          issues,
+        });
+      }
+    }
+  }
+}
+
+/** The nested step lists of a control-flow step, with their path suffix. */
+function childActionLists(
+  action: ActionInput,
+): Array<{ actions: ActionInput[]; suffix: Array<string | number> }> {
+  if ("choose" in action) {
+    const branches = action.choose.map((branch, branchIndex) => ({
+      actions: branch.sequence,
+      suffix: ["choose", branchIndex, "sequence"],
+    }));
+    return action.else ? [...branches, { actions: action.else, suffix: ["else"] }] : branches;
+  }
+  if ("parallel" in action) return [{ actions: action.parallel, suffix: ["parallel"] }];
+  if ("repeat" in action) {
+    return [{ actions: action.repeat.sequence, suffix: ["repeat", "sequence"] }];
+  }
+  if ("sequence" in action) return [{ actions: action.sequence, suffix: ["sequence"] }];
+  return [];
+}
+
+/** One BAD_REQUEST message listing every config issue with its path. */
+export function formatDefinitionIssues(issues: DefinitionIssue[]): string {
+  return issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ");
 }

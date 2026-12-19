@@ -46,6 +46,8 @@ export interface CompletionField {
   description?: string;
   /** Known discrete values (enum / boolean) — drives the value stage. */
   enumValues?: Array<string | number | boolean>;
+  /** Example value text with its source, appended to the type label. */
+  example?: string;
 }
 
 export interface CompletionFilter {
@@ -542,7 +544,7 @@ function fieldResult(args: {
         // the natural next step inside an interpolation.
         return {
           label: f.templateRef,
-          detail: f.type,
+          detail: f.example ? `${f.type} · ${f.example}` : f.type,
           description: f.description,
           insertText: `${f.templateRef} }}`,
           caretOffset: -2,
@@ -558,7 +560,7 @@ function fieldResult(args: {
       // field → operator flow.
       return {
         label: f.templateRef,
-        detail: f.type,
+        detail: f.example ? `${f.type} · ${f.example}` : f.type,
         description: f.description,
         insertText: mode === "expression" ? f.templateRef : `${f.templateRef} `,
         caretOffset: 0,
@@ -701,7 +703,7 @@ export function createFieldCompletionProvider(args: {
       replaceEnd: value.length,
       items: matches.map((f) => ({
         label: f.templateRef,
-        detail: f.type,
+        detail: f.example ? `${f.type} · ${f.example}` : f.type,
         description: f.description,
         insertText: f.templateRef,
       })),

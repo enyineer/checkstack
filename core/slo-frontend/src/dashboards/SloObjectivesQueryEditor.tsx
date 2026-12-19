@@ -1,4 +1,4 @@
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import type { TypedQueryEditorProps } from "@checkstack/dashboards-common";
 import {
   Label,
@@ -14,7 +14,7 @@ import {
   SloQueryModeSchema,
   objectiveLabel,
   type SloObjectivesQuery,
-} from "./sloObjectives.logic";
+} from "@checkstack/slo-common";
 
 // Radix Select disallows "" as an item value.
 const ALL_OBJECTIVES = "__all__";
@@ -26,10 +26,14 @@ export function SloObjectivesQueryEditor({
   onChange,
 }: TypedQueryEditorProps<SloObjectivesQuery>) {
   const client = usePluginClient(SloApi);
-  const { data: items = [] } = client.getObjectivesForSystem.useQuery(
-    { systemId },
-    { enabled: systemId !== "" },
-  );
+  // Picker options: without ready data the picker offers "All objectives".
+  const items =
+    readyData(
+      client.getObjectivesForSystem.useGatedQuery(
+        { systemId },
+        { enabled: systemId !== "" },
+      ),
+    ) ?? [];
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">

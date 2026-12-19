@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { defineCollectorResult } from "@checkstack/common";
 /**
  * `trace-window` collector: the primary way to assert on a trace stream. It
  * reads pre-aggregated span (op-bucket minute tier) + trace (summary index)
@@ -10,29 +12,30 @@
  * health, never the collector.
  */
 
+import { field } from "@checkstack/common";
+import { Versioned } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
   mergeAverage,
   mergeMinMax,
-  configNumber,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
   type CollectorRunContext,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultSchema,
   computeWindowBounds,
   MIN_WINDOW_SECONDS,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "@checkstack/tracestream-common";
-import type { TraceStreamHealthClient } from "./strategy";
+import {
+  tracestreamTransportPlugin,
+  type TraceStreamHealthClient,
+} from "./strategy";
 import { buildTraceWindowMetrics, type TraceWindowResult } from "./window";
 
 export const TRACE_WINDOW_COLLECTOR_ID = "trace-window";
@@ -42,13 +45,20 @@ export const TRACE_WINDOW_COLLECTOR_ID = "trace-window";
 // ============================================================================
 
 const traceWindowConfigSchema = z.object({
-  windowSeconds: configNumber({})
+  // Stored in seconds (unchanged); edited as a duration. The 1m minimum is
+  // MIN_WINDOW_SECONDS and the 24h maximum the window cap.
+  windowSeconds: field
+    .duration({
+      label: "Window",
+      description:
+        "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
+      storedAs: "s",
+      presets: ["5m", "15m", "1h", "24h"],
+      min: "1m",
+      max: "24h",
+    })
     .int()
-    .min(MIN_WINDOW_SECONDS)
-    .optional()
-    .describe(
-      "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
-    ),
+    .optional(),
 });
 
 export type TraceWindowConfig = z.infer<typeof traceWindowConfigSchema>;
@@ -200,24 +210,38 @@ function resolveWindowSeconds({
 // COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const traceWindowResultContract = defineCollectorResult({
+  schema: traceWindowResultSchema,
+  assertable: {
+    spanCount: { label: "Spans", kind: "number" },
+    traceCount: { label: "Traces", kind: "number" },
+    errorSpanCount: { label: "Error spans", kind: "number" },
+    errorTraceCount: { label: "Error traces", kind: "number" },
+    errorRatePerMinute: { label: "Error rate", kind: "number", unit: "/min" },
+    secondsSinceLastSpan: { label: "Time since last span", kind: "duration", unit: "s" },
+  },
+});
+
 export class TraceWindowCollector
   implements
     CollectorStrategy<
       TraceStreamHealthClient,
       TraceWindowConfig,
       TraceWindowResultShape,
-      TraceWindowAggregatedResult
+      typeof traceWindowAggregatedFields
     >
 {
   id = TRACE_WINDOW_COLLECTOR_ID;
-  displayName = "Window Metrics";
+  label = "Window metrics";
   description =
-    "Windowed trace span + error metrics for a stream (assertable)";
+    "Windowed trace span + error metrics for a stream";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [tracestreamTransportPlugin];
 
   config = new Versioned({ version: 1, schema: traceWindowConfigSchema });
   result = new Versioned({ version: 1, schema: traceWindowResultSchema });
+  resultContract = traceWindowResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: traceWindowAggregatedFields,
@@ -271,28 +295,23 @@ export class TraceWindowCollector
   }
 
   mergeResult(
-    existing: TraceWindowAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<TraceWindowResultShape>,
+    { existing, run: newRun }: { existing: TraceWindowAggregatedResult | undefined; run: HealthCheckRunForAggregation<TraceWindowResultShape> },
   ): TraceWindowAggregatedResult {
     const m = newRun.metadata;
     return {
-      avgSpanCount: mergeAverage(existing?.avgSpanCount, m?.spanCount),
-      avgTraceCount: mergeAverage(existing?.avgTraceCount, m?.traceCount),
+      avgSpanCount: mergeAverage({ existing: existing?.avgSpanCount, value: m?.spanCount }),
+      avgTraceCount: mergeAverage({ existing: existing?.avgTraceCount, value: m?.traceCount }),
       avgErrorSpanCount: mergeAverage(
-        existing?.avgErrorSpanCount,
-        m?.errorSpanCount,
+        { existing: existing?.avgErrorSpanCount, value: m?.errorSpanCount },
       ),
       avgErrorTraceCount: mergeAverage(
-        existing?.avgErrorTraceCount,
-        m?.errorTraceCount,
+        { existing: existing?.avgErrorTraceCount, value: m?.errorTraceCount },
       ),
       avgErrorRatePerMinute: mergeAverage(
-        existing?.avgErrorRatePerMinute,
-        m?.errorRatePerMinute,
+        { existing: existing?.avgErrorRatePerMinute, value: m?.errorRatePerMinute },
       ),
       secondsSinceLastSpan: mergeMinMax(
-        existing?.secondsSinceLastSpan,
-        m?.secondsSinceLastSpan,
+        { existing: existing?.secondsSinceLastSpan, value: m?.secondsSinceLastSpan },
       ),
     };
   }

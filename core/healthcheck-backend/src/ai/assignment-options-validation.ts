@@ -1,9 +1,13 @@
 import {
+  MAX_RECOVERY_SECONDS,
+  MIN_RECOVERY_SECONDS,
   NotificationPolicySchema,
+  RecoverySecondsSchema,
   StateThresholdsSchema,
   type NotificationPolicy,
   type StateThresholds,
 } from "@checkstack/healthcheck-common";
+import { countLabel } from "@checkstack/common";
 
 /** One model-actionable validation issue: where it is and how to fix it. */
 export interface AssignmentOptionIssue {
@@ -13,7 +17,8 @@ export interface AssignmentOptionIssue {
 
 /**
  * Validate the per-assignment options a `healthcheck.propose` draft may carry
- * next to `assignToSystemId` (`stateThresholds`, `notificationPolicy`).
+ * next to `assignToSystemId` (`stateThresholds`, `notificationPolicy`,
+ * `recoverySeconds`).
  *
  * Returns EVERY issue at once (never throws), each with a path and a fix, so
  * the caller can merge them with the configuration's own issues:
@@ -31,10 +36,12 @@ export function validateAssignmentOptions({
   assignToSystemId,
   stateThresholds,
   notificationPolicy,
+  recoverySeconds,
 }: {
   assignToSystemId?: string;
   stateThresholds?: unknown;
   notificationPolicy?: unknown;
+  recoverySeconds?: unknown;
 }): AssignmentOptionIssue[] {
   const issues: AssignmentOptionIssue[] = [];
   const hasSystem = Boolean(assignToSystemId);
@@ -69,6 +76,23 @@ export function validateAssignmentOptions({
     }
   }
 
+  if (recoverySeconds !== undefined) {
+    if (!hasSystem) {
+      issues.push({
+        path: ["recoverySeconds"],
+        message:
+          "recoverySeconds configures the assignment to a system, but assignToSystemId is not set. Fix: pass assignToSystemId (resolve it with catalog.listSystems), or drop recoverySeconds and set it later with healthcheck.associateSystem.",
+      });
+    }
+    const parsed = RecoverySecondsSchema.safeParse(recoverySeconds);
+    if (!parsed.success) {
+      issues.push({
+        path: ["recoverySeconds"],
+        message: `${parsed.error.issues[0]?.message ?? "Invalid value"}. Fix: recoverySeconds is a whole number of seconds from ${MIN_RECOVERY_SECONDS} (1 minute) to ${MAX_RECOVERY_SECONDS} (24 hours), or null for Automatic.`,
+      });
+    }
+  }
+
   return issues;
 }
 
@@ -79,7 +103,7 @@ function toPath(path: ReadonlyArray<PropertyKey>): Array<string | number> {
 }
 
 const THRESHOLDS_SHAPE_HINT =
-  'Fix: use { mode: "consecutive", healthy: { minSuccessCount }, degraded: { minFailureCount }, unhealthy: { minFailureCount } } or { mode: "window", windowSize (3-100), degraded: { minFailureCount }, unhealthy: { minFailureCount } }, with every count an integer >= 1.';
+  'Fix: use { mode: "consecutive", degraded: { minFailureCount }, unhealthy: { minFailureCount } } or { mode: "window", windowSize (3-100), degraded: { minFailureCount }, unhealthy: { minFailureCount } }, with every count an integer >= 1.';
 
 function validateStateThresholds({
   stateThresholds,
@@ -128,9 +152,23 @@ export function describeStateThresholds({
   stateThresholds: StateThresholds;
 }): string {
   if (stateThresholds.mode === "window") {
-    return `window of the last ${stateThresholds.windowSize} runs: degraded at ${stateThresholds.degraded.minFailureCount} failure(s), unhealthy at ${stateThresholds.unhealthy.minFailureCount}`;
+    return `window of the last ${countLabel({ count: stateThresholds.windowSize, singular: "run" })}: degraded at ${stateThresholds.degraded.minFailureCount} failure(s), unhealthy at ${stateThresholds.unhealthy.minFailureCount}`;
   }
-  return `consecutive: healthy after ${stateThresholds.healthy.minSuccessCount} success(es), degraded after ${stateThresholds.degraded.minFailureCount} failure(s), unhealthy after ${stateThresholds.unhealthy.minFailureCount}`;
+  return `consecutive: degraded after ${stateThresholds.degraded.minFailureCount} failure(s), unhealthy after ${stateThresholds.unhealthy.minFailureCount}`;
+}
+
+/** One-line description of a recovery time for the confirm card. */
+export function describeRecoverySeconds({
+  recoverySeconds,
+}: {
+  recoverySeconds: number | null;
+}): string {
+  if (recoverySeconds === null) {
+    return "Automatic (about two runs, between 2 and 30 minutes)";
+  }
+  if (recoverySeconds % 3600 === 0) return `${recoverySeconds / 3600} hour(s)`;
+  if (recoverySeconds % 60 === 0) return `${recoverySeconds / 60} minute(s)`;
+  return `${recoverySeconds} seconds`;
 }
 
 /** One-line description of a notification policy for the confirm card. */

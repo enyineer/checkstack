@@ -1,0 +1,118 @@
+name: Trivy scan and summarize
+description: >-
+  Run a Trivy vulnerability scan and normalize the findings into one shape
+  shared by the PR gates and the daily security-maintenance workflow. A
+  finding is FIXABLE when Trivy reports a fixed version (an upgrade path
+  exists) and UNFIXED otherwise. Unfixed findings are surfaced as warning
+  annotations; with `fail-on-fixable`, any fixable finding fails the step.
+  The scan itself never executes dependency code: Trivy parses bun.lock or
+  the image directly.
+
+inputs:
+  scan-type:
+    description: "`fs` (the repository's dependency graph) or `image`."
+    required: true
+  target:
+    description: Directory for `fs`, image reference for `image`.
+    default: "."
+  include-dev-deps:
+    description: >-
+      Include devDependencies in an `fs` scan. They never ship in the image but
+      DO execute in CI (vite, eslint, playwright, ...).
+    default: "false"
+  pkg-types:
+    description: Trivy package types, e.g. `os` to scan only the container layer.
+    default: "os,library"
+  title:
+    description: Heading of the text report.
+    required: true
+  output:
+    description: >-
+      Path prefix for the results: `<output>.json` (raw Trivy),
+      `<output>-vulns.json` (normalized) and `<output>.txt` (text report).
+    required: true
+  fail-on-fixable:
+    description: Fail the step when a fixable finding exists.
+    default: "false"
+
+outputs:
+  vulns:
+    description: Path of the normalized findings (`[{id, pkg, installed, fixed, sev}]`).
+    value: ${{ inputs.output }}-vulns.json
+  report:
+    description: Path of the text report.
+    value: ${{ inputs.output }}.txt
+  fixable-count:
+    description: Number of findings with an upgrade path.
+    value: ${{ steps.summarize.outputs.fixable-count }}
+  unfixed-count:
+    description: Number of findings without an upstream fix yet.
+    value: ${{ steps.summarize.outputs.unfixed-count }}
+
+runs:
+  using: composite
+  steps:
+    - name: Trivy ${{ inputs.scan-type }} scan
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      env:
+        # No dedicated trivy-action input exists; Trivy reads the flag from
+        # this env var (toggles ~900 -> ~2000 packages on this lockfile).
+        TRIVY_INCLUDE_DEV_DEPS: ${{ inputs.include-dev-deps }}
+      with:
+        scan-type: ${{ inputs.scan-type }}
+        scan-ref: ${{ inputs.scan-type == 'fs' && inputs.target || '.' }}
+        image-ref: ${{ inputs.scan-type == 'image' && inputs.target || '' }}
+        vuln-type: ${{ inputs.pkg-types }}
+        format: json
+        # Never fail inside Trivy: the gating decision is made below.
+        exit-code: "0"
+        severity: CRITICAL,HIGH,MEDIUM
+        output: ${{ inputs.output }}.json
+
+    - name: Summarize findings
+      id: summarize
+      shell: bash
+      env:
+        OUT: ${{ inputs.output }}
+        TITLE: ${{ inputs.title }}
+        FAIL_ON_FIXABLE: ${{ inputs.fail-on-fixable }}
+      run: |
+        set -euo pipefail
+        [ -s "$OUT.json" ] || echo '{"Results":[]}' > "$OUT.json"
+
+        jq '
+          [ .Results[]?.Vulnerabilities[]?
+            | { id:.VulnerabilityID, pkg:.PkgName, installed:.InstalledVersion,
+                fixed:(.FixedVersion // ""), sev:.Severity } ]
+          | unique_by(.id + "|" + .pkg + "|" + .installed)
+        ' "$OUT.json" > "$OUT-vulns.json"
+
+        fixable_count=$(jq '[.[] | select(.fixed != "")] | length' "$OUT-vulns.json")
+        unfixed_count=$(jq '[.[] | select(.fixed == "")] | length' "$OUT-vulns.json")
+        fixable=$(jq -r '[.[] | select(.fixed != "")] | sort_by(.sev) | reverse[]
+          | "  [\(.sev)] \(.pkg) \(.installed) -> fixed in \(.fixed)  (\(.id))"' "$OUT-vulns.json")
+        unfixed=$(jq -r '[.[] | select(.fixed == "")] | sort_by(.sev) | reverse[]
+          | "  [\(.sev)] \(.pkg) \(.installed)  (\(.id)) - no upstream fix yet"' "$OUT-vulns.json")
+
+        {
+          echo "$TITLE"
+          echo ""
+          echo "Fixable vulnerabilities ($fixable_count) - an upgrade path exists:"
+          if [ "$fixable_count" -gt 0 ]; then echo "$fixable"; else echo "  (none)"; fi
+          echo ""
+          echo "Known unfixed vulnerabilities ($unfixed_count) - surfaced, not gated:"
+          if [ "$unfixed_count" -gt 0 ]; then echo "$unfixed"; else echo "  (none)"; fi
+        } > "$OUT.txt"
+        cat "$OUT.txt"
+
+        while IFS= read -r line; do
+          [ -n "$line" ] && echo "::warning title=Unfixed vulnerability::${line# }"
+        done <<< "$unfixed"
+
+        echo "fixable-count=$fixable_count" >> "$GITHUB_OUTPUT"
+        echo "unfixed-count=$unfixed_count" >> "$GITHUB_OUTPUT"
+
+        if [ "$FAIL_ON_FIXABLE" = "true" ] && [ "$fixable_count" -gt 0 ]; then
+          echo "::error title=Fixable vulnerabilities::$fixable_count finding(s) have an upgrade path."
+          exit 1
+        fi

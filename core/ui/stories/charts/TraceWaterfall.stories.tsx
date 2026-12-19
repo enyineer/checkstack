@@ -237,3 +237,80 @@ export const LightAndDark: Story = {
     </div>
   ),
 };
+
+/** One span only: the axis spans exactly that span and nothing collapses. */
+export const SingleSpan: Story = {
+  args: {
+    heightClassName: "h-32",
+    spans: [
+      {
+        spanId: "only",
+        parentSpanId: null,
+        name: "GET /healthz",
+        serviceName: "api-gateway",
+        kind: "server",
+        startTs: T0,
+        durationMs: 12,
+        statusCode: "ok",
+      },
+    ],
+  },
+};
+
+/** Zero-duration spans (instant events) keep a visible hairline and no NaN widths. */
+export const ZeroDurationSpans: Story = {
+  args: {
+    heightClassName: "h-40",
+    spans: [
+      {
+        spanId: "root",
+        parentSpanId: null,
+        name: "queue.publish",
+        serviceName: "producer",
+        kind: "producer",
+        startTs: T0,
+        durationMs: 0,
+        statusCode: "ok",
+      },
+      {
+        spanId: "child",
+        parentSpanId: "root",
+        name: "cache.invalidate",
+        serviceName: "producer",
+        kind: "internal",
+        startTs: T0,
+        durationMs: 0,
+        statusCode: "ok",
+      },
+    ],
+  },
+};
+
+/** More services than palette colours: colours repeat deterministically, names stay in the rows. */
+export const ManyServices: Story = {
+  args: {
+    heightClassName: "h-[20rem]",
+    spans: [
+      {
+        spanId: "root",
+        parentSpanId: null,
+        name: "GET /fan-out",
+        serviceName: "edge-proxy-with-a-rather-long-service-name",
+        kind: "server",
+        startTs: T0,
+        durationMs: 500,
+        statusCode: "ok",
+      },
+      ...Array.from({ length: 16 }, (_, i): WaterfallSpan => ({
+        spanId: `s-${i}`,
+        parentSpanId: "root",
+        name: `call service-${i}`,
+        serviceName: `service-${i}`,
+        kind: "client",
+        startTs: T0 + i * 20,
+        durationMs: 40 + (i % 5) * 30,
+        statusCode: i === 9 ? "error" : "ok",
+      })),
+    ],
+  },
+};

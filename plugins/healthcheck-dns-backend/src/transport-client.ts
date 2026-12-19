@@ -1,4 +1,8 @@
-import type { TransportClient } from "@checkstack/common";
+import {
+  defineTransportPlugin,
+  type TransportClient,
+} from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * DNS lookup request.
@@ -23,3 +27,11 @@ export type DnsTransportClient = TransportClient<
   DnsLookupRequest,
   DnsLookupResult
 >;
+
+/**
+ * The DNS strategy plugin, typed by its transport client. Collectors list
+ * it in `supportedPlugins`; the strategy declares it as its `transport`.
+ */
+export const dnsTransportPlugin = defineTransportPlugin<DnsTransportClient>({
+  pluginMetadata,
+});

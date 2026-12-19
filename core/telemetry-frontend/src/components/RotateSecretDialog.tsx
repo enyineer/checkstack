@@ -8,8 +8,6 @@ import {
   DialogDescription,
   DialogFooter,
   Button,
-  useToast,
-  toastError,
 } from "@checkstack/ui";
 import {
   TelemetryApi,
@@ -45,7 +43,6 @@ export function RotateSecretDialog({
   onOpenChange,
 }: RotateSecretDialogProps) {
   const client = usePluginClient(TelemetryApi);
-  const toast = useToast();
   const [reveal, dispatchReveal] = useReducer(
     secretRevealReducer,
     initialSecretRevealState,
@@ -55,21 +52,19 @@ export function RotateSecretDialog({
   const noun = push ? "token" : "secret";
 
   const rotateWebhook = client.rotateWebhookSecret.useGatedMutation({
+    toast: { ok: "Webhook secret rotated", fail: "Failed to rotate secret" },
     gateInput: { id: source.id },
     onSuccess: (info) => {
       dispatchReveal({ type: "reveal", reveal: { kind: "webhook", info } });
-      toast.success("Webhook secret rotated");
     },
-    onError: (error) => toastError(toast, "Failed to rotate secret", error),
   });
 
   const rotatePush = client.rotatePushToken.useGatedMutation({
+    toast: { ok: "Source token rotated", fail: "Failed to rotate token" },
     gateInput: { id: source.id },
     onSuccess: (info) => {
       dispatchReveal({ type: "reveal", reveal: { kind: "push", info } });
-      toast.success("Source token rotated");
     },
-    onError: (error) => toastError(toast, "Failed to rotate token", error),
   });
 
   const rotating = push ? rotatePush.isPending : rotateWebhook.isPending;
@@ -123,7 +118,7 @@ export function RotateSecretDialog({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => onOpenChange(false)}
               disabled={rotating}
             >

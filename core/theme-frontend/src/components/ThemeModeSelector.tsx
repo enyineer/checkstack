@@ -58,7 +58,7 @@ export const ThemeModeSelector: React.FC<ThemeModeSelectorProps> = ({
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             "disabled:pointer-events-none disabled:opacity-50",
             selected
-              ? "bg-card text-foreground shadow-sm"
+              ? "bg-card text-foreground"
               : "text-muted-foreground hover:text-foreground",
           )}
         >

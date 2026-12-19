@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/queue-bullmq-common",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

@@ -1,0 +1,41 @@
+import { extensionScope } from "@checkstack/frontend-api";
+import { pluginMetadata } from "@checkstack/anomaly-common";
+import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
+import { metricAnomalyProblem } from "@checkstack/anomaly-common";
+import { FactList, formatDateTime } from "@checkstack/ui";
+
+const scope = extensionScope(pluginMetadata);
+
+/** "Metric anomaly" evidence: the field, what was seen against its baseline, since when. */
+export const metricAnomalyEvidence = defineProblemEvidenceRenderer({
+  scope,
+  kind: metricAnomalyProblem,
+  component: ({ evidence }) => (
+    <FactList
+      facts={[
+        { label: "System", value: evidence.systemName },
+        {
+          label: "Metric",
+          value: <code className="text-xs">{evidence.fieldPath}</code>,
+        },
+        {
+          label: "Type",
+          value: evidence.anomalyKind === "drift" ? "Trend drift" : "Spike",
+        },
+        {
+          label: evidence.anomalyKind === "drift" ? "Current mean" : "Observed",
+          value: evidence.observedValue,
+        },
+        { label: "Baseline", value: evidence.baselineMean.toFixed(2) },
+        evidence.projectedChange !== null && {
+          label: "Projected change",
+          value: `${evidence.projectedChange >= 0 ? "+" : ""}${evidence.projectedChange.toFixed(2)}`,
+        },
+        {
+          label: "Started",
+          value: formatDateTime(new Date(evidence.startedAt)),
+        },
+      ]}
+    />
+  ),
+});

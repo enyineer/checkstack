@@ -1,7 +1,9 @@
+import { type SandboxPolicy } from "@checkstack/common";
 import {
   HEARTBEAT_INTERVAL_MS,
   RECONNECT_BASE_MS,
   RECONNECT_MAX_MS,
+  SATELLITE_PROTOCOL_VERSION,
 } from "@checkstack/satellite-common";
 import type {
   SatelliteAssignment,
@@ -11,9 +13,13 @@ import type {
   ScriptPackageSyncStateMessage,
   TelemetryBatchMessage,
   TelemetryAckMessage,
+  TestRunMessage,
+  TestResultMessage,
 } from "@checkstack/satellite-common";
-import type { SandboxPolicy } from "@checkstack/backend-api";
+
+import { countLabel } from "@checkstack/common";
 import { ResultBuffer } from "./result-buffer";
+import { capabilityPayloadVersion } from "./capability-payload-version";
 
 interface ManifestEntryWire {
   name: string;
@@ -56,7 +62,17 @@ interface SatelliteClientConfig {
   /** Called when the core acks a forwarded telemetry batch. */
   onTelemetryAck?: (ack: TelemetryAckMessage) => void;
   /** Called when the core pushes a capability's configuration. */
-  onCapabilityConfig?: (input: { kind: string; payload: unknown }) => void;
+  onCapabilityConfig?: (input: {
+    kind: string;
+    /** The payload version the core stamped (1 when it sent none). */
+    version: number;
+    payload: unknown;
+  }) => void;
+  /**
+   * Called when the core asks for an ad-hoc test run ("Test now"). Answer with
+   * {@link SatelliteClient.sendTestResult} and the same `correlationId`.
+   */
+  onTestRun?: (message: TestRunMessage) => void;
   logger?: {
     info: (msg: string) => void;
     warn: (msg: string) => void;
@@ -282,6 +298,7 @@ export class SatelliteClient {
         type: "capability_secret_request",
         requestId,
         kind: input.kind,
+        version: capabilityPayloadVersion({ kind: input.kind }),
         payload: input.payload,
       });
     });
@@ -310,6 +327,7 @@ export class SatelliteClient {
           type: "authenticate",
           clientId: this.config.clientId,
           token: this.config.token,
+          protocolVersion: SATELLITE_PROTOCOL_VERSION,
           ...(this.config.capabilities && this.config.capabilities.length > 0
             ? { capabilities: this.config.capabilities }
             : {}),
@@ -362,11 +380,20 @@ export class SatelliteClient {
     this.sendMessage(msg);
   }
 
+  /**
+   * Answer a `test_run`. Never buffered: a test result is only useful to the
+   * request still waiting for it, so a disconnected send is dropped.
+   */
+  sendTestResult(message: TestResultMessage): void {
+    this.sendMessage(message);
+  }
+
   /** Forward a fire-and-forget capability status update to the core. */
   sendCapabilityStatus(input: { kind: string; payload: unknown }): void {
     this.sendMessage({
       type: "capability_status",
       kind: input.kind,
+      version: capabilityPayloadVersion({ kind: input.kind }),
       payload: input.payload,
     });
   }
@@ -390,7 +417,7 @@ export class SatelliteClient {
     switch (msg.type) {
       case "authenticated": {
         this.config.logger?.info(
-          `Authenticated as ${msg.satelliteId}, received ${msg.assignments.length} assignments`,
+          `Authenticated as ${msg.satelliteId}, received ${countLabel({ count: msg.assignments.length, singular: "assignment" })}`,
         );
         this.connected = true;
         this.reconnectAttempt = 0;
@@ -423,7 +450,7 @@ export class SatelliteClient {
 
       case "config_updated": {
         this.config.logger?.info(
-          `Config updated: ${msg.assignments.length} assignments`,
+          `Config updated: ${countLabel({ count: msg.assignments.length, singular: "assignment" })}`,
         );
         this.config.onAssignments(msg.assignments);
         if (msg.scriptPackagesLockfileHash !== undefined) {
@@ -483,6 +510,11 @@ export class SatelliteClient {
         break;
       }
 
+      case "test_run": {
+        this.config.onTestRun?.(msg);
+        break;
+      }
+
       case "config_secrets": {
         const pending = this.pendingConfigSecrets.get(msg.requestId);
         this.pendingConfigSecrets.delete(msg.requestId);
@@ -515,6 +547,7 @@ export class SatelliteClient {
       case "capability_config": {
         this.config.onCapabilityConfig?.({
           kind: msg.kind,
+          version: msg.version ?? 1,
           payload: msg.payload,
         });
         break;

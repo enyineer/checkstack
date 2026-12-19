@@ -48,8 +48,7 @@ export function createReferencedMetricNameResolver({
   }
   return ({ streamId }) =>
     cache.wrap(
-      `referenced-metrics:${streamId}`,
-      async () => {
+      { key: `referenced-metrics:${streamId}`, loader: async () => {
         const client = rpcClient.forPlugin(HealthCheckApi);
         const { configurations } = await client.getConfigurations();
         const referenced = new Set<string>();
@@ -66,8 +65,7 @@ export function createReferencedMetricNameResolver({
           }
         }
         return referenced;
-      },
-      { ttlMs: cacheTtlMs },
+      }, ttlMs: cacheTtlMs },
     );
 }
 

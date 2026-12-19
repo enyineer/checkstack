@@ -1,0 +1,15 @@
+{
+  "package": "@checkstack/tracestream-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "TraceSpan": "type",
+      "TraceStream": "type",
+      "TraceStreamConfig": "type",
+      "TraceSummary": "type",
+      "TracestreamApi": "const",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

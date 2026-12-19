@@ -21,7 +21,7 @@ Checkstack is a self-hosted, source-available monitoring platform. It runs healt
 > [!WARNING]
 > Checkstack is in **beta**. Breaking changes can happen but are rare, and some plugins are still alpha. Please report issues in the [issue tracker](https://github.com/enyineer/checkstack/issues).
 
-![Dashboard](assets/screenshots/dashboard.png)
+![Home: what needs attention now](assets/screenshots/home-triage.png)
 
 ## Highlights
 
@@ -40,6 +40,7 @@ Checkstack is a self-hosted, source-available monitoring platform. It runs healt
 | [Incidents](https://enyineer.github.io/checkstack/user-guide/concepts/incidents/) and [maintenance](https://enyineer.github.io/checkstack/user-guide/concepts/maintenances/) | Timelines, affected systems, scheduled windows, and realtime updates |
 | [Status pages](https://enyineer.github.io/checkstack/user-guide/guides/serve-a-status-page-on-a-custom-domain/) | Public pages, isolated from the admin UI, on your own domain |
 | [Catalog](https://enyineer.github.io/checkstack/user-guide/concepts/systems-and-groups/) | Systems, groups, owners and an interactive dependency map |
+| [Backstage](https://enyineer.github.io/checkstack/developer-guide/integrations/backstage/) | [Plugins for Backstage](https://github.com/enyineer/checkstack-backstage) show health, problems, incidents, maintenance and SLOs on entity pages and the home page, as the signed-in person; Checkstack imports catalog entities, syncs owner groups to teams and links Backstage users to accounts |
 | [Notifications](https://enyineer.github.io/checkstack/user-guide/concepts/notifications/) | Email, Slack, Teams, Webex, Discord, Telegram, Gotify, Pushover, webhooks and in-app |
 | [GitOps](https://enyineer.github.io/checkstack/user-guide/concepts/gitops/) | Declare systems, checks, SLOs, automations and more as YAML in GitHub or GitLab |
 | [Teams and access](https://enyineer.github.io/checkstack/user-guide/concepts/teams-and-access/) | Roles (RBAC) plus per-resource team grants (ReBAC); SAML, LDAP, GitHub OAuth and API keys |

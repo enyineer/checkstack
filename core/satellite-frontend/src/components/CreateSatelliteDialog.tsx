@@ -9,11 +9,17 @@ import {
   DialogTitle,
   DialogFooter,
   Button,
+  FormError,
+  FormRow,
   Input,
   Label,
   useToast,
-  toastError,
 } from "@checkstack/ui";
+import { extractErrorMessage } from "@checkstack/common";
+import {
+  deriveSatelliteFormErrors,
+  hasSatelliteFormErrors,
+} from "./offline-threshold.logic";
 import { Copy, AlertTriangle } from "lucide-react";
 
 interface Props {
@@ -40,30 +46,31 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
   const [credentials, setCredentials] = useState<
     CreatedCredentials | undefined
   >();
+  // Inline errors after the first submit; a failed create is shown in the form.
+  const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const createMutation = satelliteClient.createSatellite.useMutation({
+    toast: { ok: "Satellite created successfully" },
     onSuccess: (data) => {
       setCredentials({
         clientId: data.satellite.id,
         token: data.token,
       });
-      toast.success("Satellite created successfully");
       onCreated();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to create satellite", error);
     },
   });
 
-  const handleSubmit = () => {
-    if (!name.trim()) {
-      toast.error("Name is required");
-      return;
-    }
-    if (!region.trim()) {
-      toast.error("Region is required");
-      return;
-    }
+  const errors = deriveSatelliteFormErrors({ name, region });
+  const nameError = submitAttempted ? errors.name : undefined;
+  const regionError = submitAttempted ? errors.region : undefined;
+  const saveError = createMutation.error
+    ? extractErrorMessage(createMutation.error, "Could not create the satellite.")
+    : undefined;
+
+  const handleSubmit = (event?: React.FormEvent) => {
+    event?.preventDefault();
+    setSubmitAttempted(true);
+    if (hasSatelliteFormErrors(errors)) return;
 
     createMutation.mutate({
       name: name.trim(),
@@ -76,6 +83,8 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
     setName("");
     setRegion("");
     setCredentials(undefined);
+    setSubmitAttempted(false);
+    createMutation.reset();
     onOpenChange(false);
   };
 
@@ -113,15 +122,16 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
     ].join("\n");
     return (
       <Dialog open={open} onOpenChange={handleClose}>
-        <DialogContent>
+        {/* Wide: the deploy command is long and must stay readable. */}
+        <DialogContent size="lg">
           <DialogHeader>
-            <DialogTitle>Satellite Created</DialogTitle>
+            <DialogTitle>Satellite created</DialogTitle>
             <DialogDescription>
               Save these credentials securely. The token will not be shown again.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 py-4">
+          <div className="grid gap-4">
             <div className="rounded-md border border-warning/50 bg-warning/10 p-3 flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 text-warning mt-0.5 shrink-0" />
               <p className="text-sm text-warning">
@@ -140,8 +150,9 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
                   className="font-mono text-sm"
                 />
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="icon"
+                  aria-label="Copy client ID"
                   onClick={() =>
                     void copyToClipboard(credentials.clientId, "Client ID")
                   }
@@ -161,8 +172,9 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
                   className="font-mono text-sm"
                 />
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="icon"
+                  aria-label="Copy token"
                   onClick={() =>
                     void copyToClipboard(credentials.token, "Token")
                   }
@@ -174,10 +186,11 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
 
             <div className="grid gap-2 mt-2">
               <div className="flex items-center justify-between">
-                <Label>Deploy command</Label>
+                <Label id="sat-deploy-command-label">Deploy command</Label>
                 <Button
                   variant="ghost"
                   size="sm"
+                  aria-label="Copy deploy command"
                   onClick={() =>
                     void copyToClipboard(deployCommand, "Deploy command")
                   }
@@ -186,7 +199,10 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
                   Copy
                 </Button>
               </div>
-              <pre className="rounded-md bg-surface-inset p-3 text-xs font-mono overflow-x-auto whitespace-pre">
+              <pre
+                aria-labelledby="sat-deploy-command-label"
+                className="rounded-md bg-surface-inset p-3 text-xs font-mono overflow-x-auto whitespace-pre"
+              >
                 {deployCommand}
               </pre>
               <div className="rounded-md border border-warning/50 bg-warning/10 p-3 flex items-start gap-2">
@@ -222,49 +238,61 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
   // Creation form
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent>
+      {/* Top-anchored: inline errors appear while the dialog is open. */}
+      <DialogContent size="default" anchor="top">
         <DialogHeader>
-          <DialogTitle>Create Satellite</DialogTitle>
+          <DialogTitle>Add satellite</DialogTitle>
           <DialogDescription>
-            Deploy a satellite node to run health checks from a remote location.
+            Register a satellite to run health checks from a remote location.
+            You get its credentials and a deploy command next.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 py-4">
-          <div className="grid gap-2">
-            <Label htmlFor="sat-name">Name</Label>
-            <Input
-              id="sat-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="EU West Production"
-            />
-          </div>
+        <form noValidate onSubmit={handleSubmit}>
+          <div className="grid gap-4">
+            <FormRow label="Name" htmlFor="sat-name" required error={nameError}>
+              <Input
+                id="sat-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="EU West Production"
+                aria-invalid={nameError ? true : undefined}
+                autoFocus
+              />
+            </FormRow>
 
-          <div className="grid gap-2">
-            <Label htmlFor="sat-region">Region</Label>
-            <Input
-              id="sat-region"
-              value={region}
-              onChange={(e) => setRegion(e.target.value)}
-              placeholder="eu-west-1"
-            />
-            <p className="text-xs text-muted-foreground">
-              A descriptive identifier for the geographic location, e.g.
-              &quot;eu-west-1&quot;, &quot;us-east-2&quot;, or
-              &quot;datacenter-fra&quot;.
-            </p>
-          </div>
-        </div>
+            <FormRow
+              label="Region"
+              htmlFor="sat-region"
+              required
+              hint="Where the satellite runs, e.g. eu-west-1, us-east-2 or datacenter-fra."
+              error={regionError}
+            >
+              <Input
+                id="sat-region"
+                value={region}
+                onChange={(e) => setRegion(e.target.value)}
+                placeholder="eu-west-1"
+                aria-invalid={regionError ? true : undefined}
+              />
+            </FormRow>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={handleClose}>
-            Cancel
-          </Button>
-          <Button onClick={handleSubmit} disabled={createMutation.isPending}>
-            {createMutation.isPending ? "Creating..." : "Create Satellite"}
-          </Button>
-        </DialogFooter>
+            <FormError>{saveError}</FormError>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={handleClose}
+              disabled={createMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={createMutation.isPending}>
+              {createMutation.isPending ? "Adding..." : "Add satellite"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

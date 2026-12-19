@@ -2,7 +2,7 @@ import type {
   SatelliteAssignment,
   SatelliteEnvironment,
 } from "@checkstack/satellite-common";
-import type { CollectorRunContext } from "@checkstack/backend-api";
+import type { CollectorRunContext } from "@checkstack/healthcheck-backend-api";
 
 /**
  * Build the curated, read-only run-context metadata exposed to collectors

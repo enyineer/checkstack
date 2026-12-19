@@ -1,4 +1,5 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { ADMIN_USER } from "./support/auth";
 
 /**
  * Auth: profile, password, and strategy management.
@@ -8,8 +9,9 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * rather than the login gate. The admin's identity is fixed by the onboarding
  * setup: name "E2E Admin", email "e2e-admin@checkstack.local".
  *
- * Runs serially against one shared, fresh DB. The logout test MUST run last
- * because it ends the session for the remainder of the file.
+ * Runs serially against one shared, fresh DB. The logout test signs in its own
+ * session (a fresh context) so it never ends the admin session the rest of the
+ * suite shares.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -19,7 +21,7 @@ const ADMIN_NAME = "E2E Admin";
 const ADMIN_EMAIL = "e2e-admin@checkstack.local";
 
 test.describe("auth profile, password & strategies", () => {
-  test("a guest hitting /auth/profile is redirected to login (no 401 spam)", async ({
+  test("a guest hitting /settings/profile is redirected to login (no 401 spam)", async ({
     browser,
   }) => {
     // Regression guard: the profile route carries no access rule, so an
@@ -33,7 +35,7 @@ test.describe("auth profile, password & strategies", () => {
     });
     const guestPage = await guestContext.newPage();
     try {
-      await guestPage.goto("/auth/profile");
+      await guestPage.goto("/settings/profile");
       await guestPage.waitForURL(/\/auth\/login/, { timeout: 30_000 });
       await expect(
         guestPage.getByText("Sign in to your account"),
@@ -44,56 +46,61 @@ test.describe("auth profile, password & strategies", () => {
   });
 
   test("profile page renders the admin's name and email", async ({ page }) => {
-    await page.goto("/auth/profile");
+    await page.goto("/settings/profile");
 
     await expect(
-      page.getByRole("heading", { name: "Profile" }),
+      page.getByRole("heading", { name: "Profile", level: 1 }),
     ).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText("Manage your account settings")).toBeVisible();
+    // The settings shell renders the page description from its descriptor.
+    await expect(
+      page.getByText(
+        "Your name and email, your password, the sign-in methods connected to your account",
+      ),
+    ).toBeVisible();
 
     // The form is seeded from the current user's profile query.
-    await expect(page.getByLabel("Name")).toHaveValue(ADMIN_NAME);
+    await expect(page.getByLabel("Display name")).toHaveValue(ADMIN_NAME);
     await expect(page.getByLabel("Email")).toHaveValue(ADMIN_EMAIL);
 
     // The credential admin can reach the change-password flow from here.
     await expect(
-      page.getByRole("link", { name: "Change Password" }),
+      page.getByRole("link", { name: "Change password" }),
     ).toBeVisible();
   });
 
   test("change-password form renders its fields", async ({ page }) => {
-    await page.goto("/auth/change-password");
+    await page.goto("/settings/profile/password");
 
     await expect(
-      page.getByRole("heading", { name: "Change Password" }),
+      page.getByRole("heading", { name: "Change password" }),
     ).toBeVisible({ timeout: 20_000 });
     await expect(
       page.getByText("Enter your current password and choose a new password."),
     ).toBeVisible();
 
-    await expect(page.getByLabel("Current Password")).toBeVisible();
+    await expect(page.getByLabel("Current password")).toBeVisible();
     await expect(
-      page.getByLabel("New Password", { exact: true }),
+      page.getByLabel("New password", { exact: true }),
     ).toBeVisible();
-    await expect(page.getByLabel("Confirm New Password")).toBeVisible();
+    await expect(page.getByLabel("Confirm new password")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Change Password" }),
+      page.getByRole("button", { name: "Change password" }),
     ).toBeVisible();
   });
 
   test("change-password surfaces a weak-password validation error", async ({
     page,
   }) => {
-    await page.goto("/auth/change-password");
+    await page.goto("/settings/profile/password");
     await expect(
-      page.getByRole("heading", { name: "Change Password" }),
+      page.getByRole("heading", { name: "Change password" }),
     ).toBeVisible({ timeout: 20_000 });
 
     // A too-short / weak password fails the live passwordSchema check, which
     // renders inline validation messages and disables submit. We never submit
     // a real password change - asserting the validation is enough and keeps the
     // admin credential intact for the logout test below.
-    await page.getByLabel("New Password", { exact: true }).fill("weak");
+    await page.getByLabel("New password", { exact: true }).fill("weak");
 
     // The live passwordSchema check renders zod issue messages. These exact
     // strings only appear in the dynamic validation list (the static helper
@@ -110,78 +117,117 @@ test.describe("auth profile, password & strategies", () => {
 
     // Submit is disabled while the new password is invalid.
     await expect(
-      page.getByRole("button", { name: "Change Password" }),
+      page.getByRole("button", { name: "Change password" }),
     ).toBeDisabled();
   });
 
   test("change-password surfaces a password-mismatch error", async ({
     page,
   }) => {
-    await page.goto("/auth/change-password");
+    await page.goto("/settings/profile/password");
     await expect(
-      page.getByRole("heading", { name: "Change Password" }),
+      page.getByRole("heading", { name: "Change password" }),
     ).toBeVisible({ timeout: 20_000 });
 
     // A strong-but-mismatched confirmation triggers the inline mismatch hint
     // and keeps submit disabled. Again, nothing is submitted.
     await page
-      .getByLabel("New Password", { exact: true })
+      .getByLabel("New password", { exact: true })
       .fill("StrongPass123");
-    await page.getByLabel("Confirm New Password").fill("StrongPass124");
+    await page.getByLabel("Confirm new password").fill("StrongPass124");
 
     await expect(page.getByText("Passwords do not match")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Change Password" }),
+      page.getByRole("button", { name: "Change password" }),
     ).toBeDisabled();
   });
 
-  test("auth settings lists the enabled credential strategy", async ({
+  test("sign-in settings list the enabled credential method and open its setup page", async ({
     page,
   }) => {
-    await page.goto("/auth/settings");
+    // Methods are the first section of Settings > Sign-in: compact rows, no
+    // inline forms.
+    await page.goto("/settings/sign-in");
 
     await expect(
-      page.getByRole("heading", { name: "Authentication Settings" }),
+      page.getByRole("heading", { name: "Sign-in", level: 1 }),
     ).toBeVisible({ timeout: 20_000 });
-
-    // Strategies live behind the "Auth Strategies" tab; the default tab is
-    // "Users & Roles", so switch to it first.
-    const strategiesTab = page.getByRole("tab", { name: "Auth Strategies" });
-    await expect(strategiesTab).toBeVisible();
-    await strategiesTab.click();
-
-    // The built-in credential strategy ("Email & Password") must be listed.
-    await expect(page.getByText("Email & Password")).toBeVisible();
-
-    // The reload-auth control confirms we landed on the strategies panel.
     await expect(
-      page.getByRole("button", { name: "Reload Authentication" }),
-    ).toBeVisible();
+      page.getByRole("tab", { name: "Sign-in strategies" }),
+    ).toHaveAttribute("aria-selected", "true");
+
+    // The built-in credential method ("Email & password") is listed as a row
+    // with its badge and a link to its own setup page.
+    const row = page.getByTestId("sign-in-method-credential");
+    await expect(row).toBeVisible();
+    await expect(row.getByText("Email & password")).toBeVisible();
+    await expect(row.getByText("Enabled")).toBeVisible();
+    await expect(row.getByRole("switch")).toHaveCount(0);
+
+    await row.getByRole("link", { name: "Edit Email & password" }).click();
+
+    // The setup page: the method's name as the title, the Status switch, no
+    // Test section (the credential method has nothing to test).
+    await expect(page).toHaveURL(/\/settings\/sign-in\/strategy\/credential$/);
+    await expect(
+      page.getByRole("heading", { name: "Email & password", level: 1 }),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(
+      page.getByRole("switch", { name: /Let people sign in with Email & password/ }),
+    ).toBeChecked();
+    await expect(page.getByRole("button", { name: "Run test" })).toHaveCount(0);
+
+    // Cancel with no changes goes straight back to the list.
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page).toHaveURL(/\/settings\/sign-in\/strategies$/);
+    await expect(page.getByTestId("sign-in-method-credential")).toBeVisible();
   });
 
-  // MUST be last: signing out ends the session for the rest of the file.
-  test("logging out via the user menu drops the session", async ({ page }) => {
-    await page.goto("/");
+  // Signing out deletes the session ROW. The suite shares ONE admin session (the
+  // storage state every spec loads), so signing out of that session logged the
+  // admin out for every spec still running: the failure showed up minutes later
+  // (once the signed session cookie cache expired) as a sign-in page in an
+  // unrelated, late-starting spec. This test therefore signs in its OWN session
+  // in a fresh context and signs out of that one.
+  test("logging out via the user menu drops the session", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+      baseURL,
+    });
+    try {
+      const signIn = await context.request.post("/api/auth/sign-in/email", {
+        data: { email: ADMIN_USER.email, password: ADMIN_USER.password },
+        headers: { origin: baseURL ?? "" },
+      });
+      expect(signIn.ok(), `sign-in of the logout session: HTTP ${signIn.status()}`).toBeTruthy();
+      const page = await context.newPage();
+      await page.goto("/");
 
-    // The user-menu trigger in the navbar is labelled with the admin's name.
-    const userMenu = page.getByRole("button", { name: ADMIN_NAME });
-    await expect(userMenu).toBeVisible({ timeout: 20_000 });
-    await userMenu.click();
+      // The user-menu trigger in the navbar is labelled with the admin's name.
+      const userMenu = page.getByRole("button", { name: ADMIN_NAME });
+      await expect(userMenu).toBeVisible({ timeout: 20_000 });
+      await userMenu.click();
 
-    // The auth plugin contributes a "Logout" item to the user menu.
-    const logout = page.getByRole("menuitem", { name: "Logout" });
-    await expect(logout).toBeVisible();
-    await logout.click();
+      // The auth plugin contributes a "Sign out" item to the user menu.
+      const logout = page.getByRole("menuitem", { name: "Sign out" });
+      await expect(logout).toBeVisible();
+      await logout.click();
 
-    // signOut clears the session in place: the navbar swaps the authenticated
-    // user menu for an anonymous "Login" link pointing at the login gate, and
-    // the admin's user-menu trigger disappears. We assert these durable signals
-    // rather than a hard redirect (the dashboard stays mounted).
-    const loginLink = page.getByRole("link", { name: "Login" });
-    await expect(loginLink).toBeVisible({ timeout: 20_000 });
-    await expect(loginLink).toHaveAttribute("href", "/auth/login");
-    await expect(
-      page.getByRole("button", { name: ADMIN_NAME }),
-    ).toHaveCount(0);
+      // signOut clears the session in place: the navbar swaps the authenticated
+      // user menu for an anonymous "Sign in" link pointing at the login gate, and
+      // the admin's user-menu trigger disappears. We assert these durable signals
+      // rather than a hard redirect (the dashboard stays mounted).
+      // The top bar's link (Home's guest card offers a second "Sign in").
+      const loginLink = page
+        .getByRole("banner")
+        .getByRole("link", { name: "Sign in" });
+      await expect(loginLink).toBeVisible({ timeout: 20_000 });
+      await expect(loginLink).toHaveAttribute("href", "/auth/login");
+      await expect(
+        page.getByRole("button", { name: ADMIN_NAME }),
+      ).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
   });
 });

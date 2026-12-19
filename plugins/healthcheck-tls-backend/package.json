@@ -5,7 +5,8 @@
   "main": "src/index.ts",
   "checkstack": {
     "type": "backend",
-    "pluginId": "healthcheck-tls"
+    "pluginId": "healthcheck-tls",
+    "satellite": true
   },
   "scripts": {
     "typecheck": "tsgo -b",
@@ -16,13 +17,16 @@
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/healthcheck-common": "workspace:*"
+    "@checkstack/healthcheck-backend-api": "workspace:*",
+    "@checkstack/healthcheck-common": "workspace:*",
+    "zod": "^4.2.1"
   },
   "devDependencies": {
-    "@types/bun": "^1.0.0",
-    "typescript": "^5.0.0",
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*"
+    "@types/bun": "^1.0.0",
+    "typescript": "^5.0.0"
   },
   "description": "Checkstack healthcheck-tls-backend plugin",
   "author": {

@@ -5,27 +5,41 @@
   "main": "src/index.ts",
   "checkstack": {
     "type": "backend",
-    "pluginId": "integration-webhook"
+    "pluginId": "integration-webhook",
+    "bundle": [
+      "@checkstack/integration-webhook-common"
+    ]
   },
   "scripts": {
     "typecheck": "tsgo -b",
+    "generate": "checkstack-migrate-generate",
     "lint": "bun run lint:code",
     "lint:code": "eslint . --max-warnings 0",
     "test": "bun test",
     "pack": "bunx @checkstack/scripts plugin-pack"
   },
   "dependencies": {
+    "@checkstack/automation-backend-api": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/automation-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/integration-common": "workspace:*",
+    "@checkstack/integration-webhook-common": "workspace:*",
+    "@checkstack/notification-backend-api": "workspace:*",
+    "@checkstack/notification-common": "workspace:*",
+    "@checkstack/problems-backend-api": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
+    "drizzle-orm": "^0.45.0",
     "zod": "^4.2.1"
   },
   "devDependencies": {
-    "@types/bun": "^1.0.0",
-    "typescript": "^5.0.0",
-    "@checkstack/tsconfig": "workspace:*",
+    "@checkstack/drizzle-helper": "workspace:*",
+    "@checkstack/problems-backend": "workspace:*",
     "@checkstack/scripts": "workspace:*",
-    "@checkstack/test-utils-backend": "workspace:*"
+    "@checkstack/test-utils-backend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.0.0",
+    "drizzle-kit": "^0.31.10",
+    "typescript": "^5.0.0"
   },
   "description": "Checkstack integration-webhook-backend plugin",
   "author": {

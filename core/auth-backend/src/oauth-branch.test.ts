@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { RealUser } from "@checkstack/backend-api";
+import { MCP_WRITE_TOOLS_MARKER } from "@checkstack/auth-common";
 import { hashOAuthToken, narrowedPrincipalFromSession } from "./oauth-branch";
 
 const CATALOG = [
@@ -75,6 +76,29 @@ describe("narrowedPrincipalFromSession (§6.3)", () => {
     });
     expect(principal?.accessRules?.sort()).toEqual([...CATALOG].sort());
     expect(principal?.accessRules).not.toContain("*");
+  });
+
+  test("carries the connection's chosen write level for the MCP server", () => {
+    const withScopes = (scopes: string) =>
+      narrowedPrincipalFromSession({
+        session: { userId: "u1", scopes },
+        principal: { base: liveUser(["*"]), catalog: CATALOG },
+      });
+    expect(
+      withScopes("checkstack:read checkstack:write")?.[MCP_WRITE_TOOLS_MARKER],
+    ).toBe("all");
+    expect(
+      withScopes("checkstack:read checkstack:write:safe")?.[
+        MCP_WRITE_TOOLS_MARKER
+      ],
+    ).toBe("non-destructive");
+    expect(
+      withScopes("checkstack:read checkstack:write:none")?.[
+        MCP_WRITE_TOOLS_MARKER
+      ],
+    ).toBe("none");
+    // A token issued before the choice existed reads as all (the ceiling).
+    expect(withScopes("checkstack:read")?.[MCP_WRITE_TOOLS_MARKER]).toBe("all");
   });
 });
 

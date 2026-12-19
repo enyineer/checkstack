@@ -1,0 +1,16 @@
+{
+  "package": "@checkstack/speech-flite-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "FLITE_ENTRY_ID": "const",
+      "FLITE_MISSING_REASON": "const",
+      "FliteRuntime": "interface",
+      "createFliteEngine": "function",
+      "default": "const",
+      "fliteEntry": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

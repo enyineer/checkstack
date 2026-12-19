@@ -1,3 +1,4 @@
+import { STATUS_WORD } from "@checkstack/common";
 import type { Group } from "@checkstack/catalog-common";
 import type { DataTableFacetControl } from "@checkstack/ui";
 import {
@@ -20,12 +21,16 @@ import {
  * applies them.
  */
 
-/** Labels shown in the Health facet. */
+/**
+ * Labels shown in the Health facet: the same status words the Systems table
+ * shows next to each glyph (`STATUS_WORD`), so the filter reads like the
+ * column it filters (UX critic M1).
+ */
 export const HEALTH_LABELS: Record<HealthFilter, string> = {
-  healthy: "Healthy",
-  degraded: "Degraded",
-  unhealthy: "Unhealthy",
-  unknown: "Unknown",
+  healthy: STATUS_WORD.up,
+  degraded: STATUS_WORD.degraded,
+  unhealthy: STATUS_WORD.down,
+  unknown: STATUS_WORD.nodata,
 };
 
 /** Shown on the disabled Health control, so the gap explains itself. */

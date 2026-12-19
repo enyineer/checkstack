@@ -1,3 +1,5 @@
+import { replaceMarkdownLinks } from "@checkstack/common";
+
 /**
  * Strip markdown formatting to plain text.
  *
@@ -19,7 +21,7 @@ export function stripMarkdown(markdown: string): string {
   result = result.replaceAll(/~~(.+?)~~/g, "$1");
 
   // Remove links: [text](url) -> text
-  result = result.replaceAll(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  result = replaceMarkdownLinks({ text: result, replace: ({ label }) => label });
 
   // Remove inline code: `code` -> code
   result = result.replaceAll(/`([^`]+)`/g, "$1");

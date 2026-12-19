@@ -1,0 +1,22 @@
+{
+  "package": "@checkstack/signal-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "PLUGIN_DEREGISTERED": "const",
+      "PLUGIN_INSTALLED": "const",
+      "PLUGIN_SIGNAL_SCOPE": "const",
+      "SIGNAL_SCOPE_META_KEY": "const",
+      "ServerToClientMessage": "type",
+      "Signal": "interface",
+      "SignalAccessRule": "type",
+      "SignalMessage": "interface",
+      "SignalScope": "type",
+      "SignalService": "interface",
+      "createSignal": "function",
+      "emitsSignal": "function",
+      "signalScopeMeta": "const"
+    }
+  },
+  "patterns": []
+}

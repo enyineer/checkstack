@@ -1,7 +1,6 @@
-import { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
-  QueuePluginDto,
+  type QueuePluginDto,
   QueueApi,
 } from "@checkstack/queue-common";
 import {
@@ -14,18 +13,19 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  ConnectionTestPanel,
   PluginConfigForm,
-  useToast,
-  toastError,
-  useInitOnceForKey,
+  useEditorForm,
 } from "@checkstack/ui";
 import { AlertTriangle, Save, Info, Gauge, Activity } from "lucide-react";
+import { queueBackendWarning } from "./queueBackendWarning.logic";
 import { QueueLagAlert } from "./QueueLagAlert";
+import { LagThresholdsCard } from "./LagThresholdsCard";
 
 /**
  * Queue configuration tab component.
  *
- * Renders inside the Infrastructure Config page as a registered tab.
+ * Renders as a registered tab of its settings page.
  * Extracted from the former QueueConfigPage.
  *
  * Receives `canUpdate` from the infrastructure shell instead of
@@ -33,47 +33,47 @@ import { QueueLagAlert } from "./QueueLagAlert";
  */
 export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   const queueClient = usePluginClient(QueueApi);
-  const toast = useToast();
 
   // Fetch plugins and configuration. `gcTime: 0` is load-bearing: the form
-  // is seeded from this query exactly once via `useInitOnceForKey` below,
+  // is seeded from this query exactly once via `useEditorForm` below,
   // so a stale-while-revalidate cache hit can never race the one-shot init.
-  const { data: pluginsList } = queueClient.getPlugins.useQuery();
-  const { data: configuration, refetch: refetchConfig } =
-    queueClient.getConfiguration.useQuery(undefined, { gcTime: 0 });
-  const updateConfigMutation = queueClient.updateConfiguration.useMutation();
-
-  const [selectedPluginId, setSelectedPluginId] = useState<string>("");
-  const [config, setConfig] = useState<Record<string, unknown>>({});
-
-  // Seed form state from the fetched configuration exactly once - a
-  // naive `[configuration]` effect would re-fire (and wipe in-progress
-  // edits) on any background refetch of this singleton config.
-  useInitOnceForKey(
-    configuration,
-    configuration ? "queue-config-loaded" : null,
-    (loadedConfig) => {
-      setSelectedPluginId(loadedConfig.pluginId);
-      setConfig(loadedConfig.config);
+  // `readyData`: the plugin picker's options only.
+  const pluginsList = readyData(queueClient.getPlugins.useGatedQuery());
+  const editor = useEditorForm({
+    useLoader: (options) =>
+      queueClient.getConfiguration.useGatedQuery(undefined, options),
+    toForm: (loaded) => ({
+      pluginId: loaded.pluginId,
+      config: loaded.config as Record<string, unknown>,
+    }),
+    initial: { pluginId: "", config: {} as Record<string, unknown> },
+  });
+  const updateConfigMutation = queueClient.updateConfiguration.useMutation({
+    toast: {
+      ok: "Configuration saved successfully!",
+      fail: "Failed to save queue configuration",
     },
-  );
+  });
+  const { pluginId: selectedPluginId, config } = editor.form;
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (!selectedPluginId) return;
-    try {
-      await updateConfigMutation.mutateAsync({
-        pluginId: selectedPluginId,
-        config,
-      });
-      toast.success("Configuration saved successfully!");
-      refetchConfig();
-    } catch (error) {
-      toastError(toast, "Failed to save queue configuration", error);
-    }
+    void editor.submit((form) => updateConfigMutation.mutateAsync(form));
   };
 
-  const isMemoryQueue = selectedPluginId === "memory";
   const plugins: QueuePluginDto[] = pluginsList ?? [];
+  const selectedPlugin = plugins.find((plugin) => plugin.id === selectedPluginId);
+  const warning = queueBackendWarning({
+    capabilities: selectedPlugin?.capabilities,
+  });
+  const testMutation = queueClient.testConnection.useMutation();
+  const onTest = () =>
+    testMutation.mutateAsync({ pluginId: selectedPluginId, config });
+  const unavailableReason =
+    editor.data?.status === "unavailable"
+      ? (editor.data.unavailableReason ??
+        "The active queue backend is not installed.")
+      : undefined;
   const isSaving = updateConfigMutation.isPending;
 
   return (
@@ -81,55 +81,72 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
       <QueueLagAlert requireAccess={false} />
       <Card>
         <CardHeader>
-          <CardTitle>Queue Configuration</CardTitle>
+          <CardTitle>Queue configuration</CardTitle>
           <p className="text-sm text-muted-foreground">
             Select and configure the queue plugin
           </p>
         </CardHeader>
         <CardContent className="space-y-6">
-          {isMemoryQueue && (
-            <Alert variant="warning">
+          {unavailableReason !== undefined && (
+            <Alert variant="error">
               <AlertTriangle className="h-5 w-5" />
               <div>
-                <AlertTitle>In-Memory Queue Warning</AlertTitle>
+                <AlertTitle>Queue backend unavailable</AlertTitle>
                 <AlertDescription>
-                  The in-memory queue is suitable for development and
-                  single-instance deployments only. It will not scale across
-                  multiple instances and jobs will be lost on restart. For
-                  production environments with multiple instances, consider
-                  using a persistent queue implementation.
+                  {unavailableReason} Jobs cannot be enqueued until you install
+                  the backend again or save another one below.
                 </AlertDescription>
               </div>
             </Alert>
           )}
 
+          {warning && (
+            <Alert variant="warning">
+              <AlertTriangle className="h-5 w-5" />
+              <div>
+                <AlertTitle>{warning.title}</AlertTitle>
+                <AlertDescription>{warning.description}</AlertDescription>
+              </div>
+            </Alert>
+          )}
+
           <PluginConfigForm
-            label="Queue Plugin"
+            label="Queue plugin"
             plugins={plugins}
             selectedPluginId={selectedPluginId}
-            onPluginChange={(value) => {
-              setSelectedPluginId(value);
-              setConfig({});
-            }}
+            onPluginChange={(value) =>
+              editor.setForm({ pluginId: value, config: {} })
+            }
             config={config}
-            onConfigChange={setConfig}
+            onConfigChange={(next) => editor.patch({ config: next })}
             disabled={!canUpdate}
           />
+
+          {selectedPluginId && (
+            <ConnectionTestPanel
+              onTest={onTest}
+              resetKey={JSON.stringify({ selectedPluginId, config })}
+              disabled={!canUpdate}
+              idleHint="Check that Checkstack can reach the queue backend with these settings before you save."
+            />
+          )}
         </CardContent>
         <CardFooter className="flex justify-end gap-2">
           <Button onClick={handleSave} disabled={!canUpdate || isSaving}>
             <Save className="mr-2 h-4 w-4" />
-            {isSaving ? "Saving..." : "Save Configuration"}
+            {isSaving ? "Saving..." : "Save configuration"}
           </Button>
         </CardFooter>
       </Card>
+
+      {canUpdate && <LagThresholdsCard />}
 
       {/* Performance Guidance */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Info className="h-5 w-5" />
-            Performance Tuning
+            Performance tuning
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -137,7 +154,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             <div className="space-y-2">
               <h4 className="flex items-center gap-2 font-medium">
                 <Gauge className="h-4 w-4" />
-                Concurrency Settings
+                Concurrency settings
               </h4>
               <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
                 <li>
@@ -161,7 +178,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             <div className="space-y-2">
               <h4 className="flex items-center gap-2 font-medium">
                 <Activity className="h-4 w-4" />
-                Bottleneck Indicators
+                Bottleneck indicators
               </h4>
               <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
                 <li>

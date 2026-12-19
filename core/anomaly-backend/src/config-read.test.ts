@@ -49,7 +49,7 @@ describe("getAnomalyConfig read path", () => {
 
     const result = await service.getAnomalyConfig("cfg-1");
 
-    expect(result.version).toBe(1);
+    expect(result.version).toBe(2);
     expect(result.data.enabled).toBe(false);
     expect(result.data.baselineWindow).toBe("30d");
     expect(result.data.notify).toBe(false);
@@ -76,7 +76,7 @@ describe("getAnomalyConfig read path", () => {
 
     const result = await service.getAnomalyConfig("cfg-missing");
 
-    expect(result.version).toBe(1);
+    expect(result.version).toBe(2);
     expect(result.data.enabled).toBe(true);
   });
 });
@@ -101,6 +101,28 @@ describe("getAnomalyAssignmentConfig read path", () => {
     expect(result).toBeDefined();
     expect(result?.data.enabled).toBe(true);
     expect(result && "bogus" in result.data).toBe(false);
+  });
+
+  test("reads a version 1 multiplier as its sensitivity level", async () => {
+    const service = new AnomalyService(
+      createSelectMockDb({
+        storedConfig: {
+          version: 1,
+          data: {
+            sensitivity: 0.7,
+            fieldOverrides: { latencyMs: { sensitivity: 2.5, confirmationWindow: 4 } },
+          },
+        },
+      }),
+    );
+
+    const result = await service.getAnomalyAssignmentConfig("sys-1", "cfg-1");
+
+    expect(result?.version).toBe(2);
+    expect(result?.data).toEqual({
+      sensitivity: "high",
+      fieldOverrides: { latencyMs: { sensitivity: "very-low", confirmationWindow: 4 } },
+    });
   });
 
   test("returns undefined when no override row exists", async () => {

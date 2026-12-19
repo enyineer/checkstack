@@ -1,10 +1,8 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
 import { z } from "zod";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
-import type {
-  EntityKindDefinition,
-  ReconcileContext,
-} from "@checkstack/gitops-common";
+import { catalogContract } from "@checkstack/catalog-common";
+import { type EntityKindDefinition, type ReconcileContext } from "@checkstack/gitops-backend-api";
 
 /**
  * Tests for the catalog-backend's GitOps entity kind registrations.
@@ -219,6 +217,7 @@ describe("Catalog GitOps Kind: System", () => {
         context.logger.info(`Created system (id: ${system.id})`);
         return { entityId: system.id };
       },
+      deleteProcedure: catalogContract.deleteSystem,
       delete: async ({ entityId }) => {
         if (entityId) await svc.deleteSystem(entityId);
       },
@@ -510,6 +509,7 @@ describe("Catalog GitOps Kind: Group", () => {
         context.logger.info(`Created group (id: ${group.id})`);
         return { entityId: group.id };
       },
+      deleteProcedure: catalogContract.deleteGroup,
       delete: async ({ entityId }) => {
         if (entityId) await svc.deleteGroup(entityId);
       },
@@ -631,6 +631,7 @@ describe("Catalog GitOps Kind: Environment", () => {
         context.logger.info(`Created environment (id: ${environment.id})`);
         return { entityId: environment.id };
       },
+      deleteProcedure: catalogContract.deleteEnvironment,
       delete: async ({ entityId }) => {
         if (entityId) await svc.deleteEnvironment(entityId);
       },

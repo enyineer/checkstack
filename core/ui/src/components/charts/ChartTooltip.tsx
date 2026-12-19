@@ -28,6 +28,8 @@ export interface ChartTooltipRow {
   value: string;
   /** Optional tone dot in front of the label. */
   tone?: ChartTooltipTone;
+  /** A CSS colour for the leading swatch (series colour); wins over `tone`. */
+  color?: string;
 }
 
 export interface ChartTooltipProps {
@@ -53,7 +55,7 @@ export const ChartTooltip: React.FC<ChartTooltipProps> = ({
   return (
     <div
       className={cn(
-        "min-w-32 rounded-md border border-border bg-popover p-2 text-xs text-popover-foreground shadow-md",
+        "min-w-32 rounded-md border border-border bg-popover p-2 text-xs text-popover-foreground shadow-float",
         className,
       )}
     >
@@ -61,16 +63,24 @@ export const ChartTooltip: React.FC<ChartTooltipProps> = ({
       <div className="space-y-0.5">
         {rows.map((row) => (
           <div key={row.id} className="flex items-center gap-1.5">
-            {row.tone && (
+            {row.color ? (
+              <span
+                className="h-1.5 w-1.5 shrink-0 rounded-sm"
+                style={{ background: row.color }}
+                aria-hidden
+              />
+            ) : (
+              row.tone && (
               <span
                 className={cn(
-                  "h-1.5 w-1.5 shrink-0 rounded-full",
+                  "h-1.5 w-1.5 shrink-0 rounded-sm",
                   toneDotClass[row.tone],
                 )}
                 aria-hidden
               />
+              )
             )}
-            <span>{row.label}</span>
+            <span className="min-w-0 max-w-56 truncate">{row.label}</span>
             <span className="ml-auto pl-3 font-medium tabular-nums">
               {row.value}
             </span>

@@ -53,7 +53,7 @@ describe("agent telemetry integration (receiver -> real TelemetryClient)", () =>
     expect(res.status).toBe(202);
 
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.kind).toBe("logstream");
+    expect(sent[0]!.kind).toBe("logstream.forward");
     const items = sent[0]!.payload as SatelliteLogBatchItem[];
     expect(items[0]!.streamToken).toBe("ckls_s1_secret");
     expect(items[0]!.lines[0]!.body).toBe("boom");
@@ -79,7 +79,7 @@ describe("agent telemetry integration (receiver -> real TelemetryClient)", () =>
     );
 
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.kind).toBe("metricstream");
+    expect(sent[0]!.kind).toBe("metricstream.forward");
     const items = sent[0]!.payload as MetricstreamForwardBatch;
     expect(items[0]!.streamToken).toBe("ckms_s1_secret");
     expect(items[0]!.datapoints[0]!.name).toBe("up");

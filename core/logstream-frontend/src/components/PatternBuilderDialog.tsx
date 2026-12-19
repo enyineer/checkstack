@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Dialog,
   DialogContent,
@@ -11,8 +11,8 @@ import {
   Textarea,
   Label,
   FormError,
+  ResultViewer,
   cn,
-  useToast,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import { LogstreamApi } from "@checkstack/logstream-common";
@@ -22,6 +22,7 @@ import {
   WILDCARD,
   canSavePattern,
   chipsToTemplate,
+  patternPreviewEnvelope,
   templateToChips,
   toggleChip,
   type PatternChip,
@@ -73,7 +74,6 @@ export function PatternBuilderDialog({
   onCreated,
 }: PatternBuilderDialogProps) {
   const client = usePluginClient(LogstreamApi);
-  const toast = useToast();
 
   // Chips are the canonical state: they carry each token's original literal even
   // while it is toggled to a wildcard, so toggling back restores it (a template
@@ -85,6 +85,8 @@ export function PatternBuilderDialog({
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [pasting, setPasting] = useState(false);
   const [conflictError, setConflictError] = useState<string | null>(null);
+  // Why Create did nothing (no pattern yet, or only wildcards), shown inline.
+  const [blockedReason, setBlockedReason] = useState<string | null>(null);
 
   // Seed (and re-seed) the builder whenever it opens or its seed template
   // changes. Chips carry the masked tokens; advanced mode is the fallback when
@@ -103,6 +105,7 @@ export function PatternBuilderDialog({
     setPasteError(null);
     setPasting(false);
     setConflictError(null);
+    setBlockedReason(null);
   }, [open, initialTemplate, canMask]);
 
   const template = advanced ? rawTemplate : chipsToTemplate(chips);
@@ -112,20 +115,21 @@ export function PatternBuilderDialog({
 
   const createMutation = client.createPattern.useGatedMutation({
     gateInput: { streamId },
+    toast: { ok: "Pattern created" },
     onSuccess: (pattern) => {
-      toast.success("Pattern created");
       onCreated?.(pattern.id);
       onOpenChange(false);
     },
     onError: (error) => {
-      // A duplicate template is a friendly 409 - surface the server's message
-      // inline rather than as a toast, right under the Save button.
-      setConflictError(extractErrorMessage(error));
+      // A failure (a duplicate template is a friendly 409) shows the server's
+      // message inline rather than as a toast, right above the buttons.
+      setConflictError(extractErrorMessage(error, "Could not create the pattern."));
     },
   });
 
   const handleToggleChip = (index: number) => {
     setConflictError(null);
+    setBlockedReason(null);
     setChips((current) => toggleChip(current, index));
   };
 
@@ -158,23 +162,46 @@ export function PatternBuilderDialog({
     setAdvanced(false);
   };
 
+  const showPasteBox = !advanced && chips.length === 0 && Boolean(maskLine);
+
   const handleSave = () => {
-    if (!canSave) return;
+    if (createMutation.isPending) return;
+    if (!canSave) {
+      // Create stays enabled; pressing it says what is missing.
+      setBlockedReason(
+        showPasteBox
+          ? "Paste a log line and turn it into a pattern first."
+          : template.trim() === ""
+            ? "Enter a template first."
+            : "Keep at least one fixed word: a pattern of only wildcards matches every line.",
+      );
+      return;
+    }
+    setBlockedReason(null);
     setConflictError(null);
     createMutation.mutate({ streamId, template: template.trim() });
   };
 
-  const showPasteBox = !advanced && chips.length === 0 && Boolean(maskLine);
+  /** Enter submits a single-line entry; Shift+Enter still adds a new line. */
+  const submitOnEnter =
+    (action: () => void) => (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        action();
+      }
+    };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg">
+      {/* Top-anchored: the chips, the live preview and inline errors change
+          the height while the dialog is open. */}
+      <DialogContent size="lg" anchor="top">
         <DialogHeader>
           <DialogTitle>New pattern</DialogTitle>
           <DialogDescription>
-            Click the parts of the line that vary between log lines - each one
-            becomes a wildcard that matches any value. Saving classifies new
-            lines from now on; existing lines are not reclassified.
+            Click the parts of the line that vary between log lines: each one
+            becomes a wildcard that matches any value. A new pattern classifies
+            new lines from now on; existing lines are not reclassified.
           </DialogDescription>
         </DialogHeader>
 
@@ -188,7 +215,9 @@ export function PatternBuilderDialog({
                 onChange={(e) => {
                   setRawTemplate(e.target.value);
                   setConflictError(null);
+                  setBlockedReason(null);
                 }}
+                onKeyDown={submitOnEnter(handleSave)}
                 rows={3}
                 placeholder="user <*> logged in from <*>"
                 className="font-mono text-xs"
@@ -209,7 +238,9 @@ export function PatternBuilderDialog({
                 onChange={(e) => {
                   setPasteInput(e.target.value);
                   if (pasteError) setPasteError(null);
+                  setBlockedReason(null);
                 }}
+                onKeyDown={submitOnEnter(() => void handlePaste())}
                 rows={2}
                 maxLength={MAX_PASTE_CHARS}
                 placeholder="user 42 logged in from 10.0.0.1"
@@ -222,7 +253,7 @@ export function PatternBuilderDialog({
                   type="button"
                   size="sm"
                   onClick={() => void handlePaste()}
-                  disabled={pasting || pasteInput.trim().length === 0}
+                  disabled={pasting}
                 >
                   <Wand2 className="size-4" />
                   {pasting ? "Reading line..." : "Turn into a pattern"}
@@ -245,7 +276,7 @@ export function PatternBuilderDialog({
             />
           )}
 
-          {conflictError && <FormError>{conflictError}</FormError>}
+          <FormError>{blockedReason ?? conflictError}</FormError>
         </div>
 
         <DialogFooter className="sm:justify-between">
@@ -260,7 +291,7 @@ export function PatternBuilderDialog({
           <div className="flex gap-2">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               onClick={() => onOpenChange(false)}
               disabled={createMutation.isPending}
             >
@@ -269,9 +300,9 @@ export function PatternBuilderDialog({
             <Button
               type="button"
               onClick={handleSave}
-              disabled={!canSave || createMutation.isPending}
+              disabled={createMutation.isPending}
             >
-              {createMutation.isPending ? "Saving..." : "Save pattern"}
+              {createMutation.isPending ? "Creating..." : "Create pattern"}
             </Button>
           </div>
         </DialogFooter>
@@ -306,7 +337,7 @@ function ChipEditor({
                     : "Detected as a value - always a wildcard"
                 }
                 className={cn(
-                  "inline-flex items-center gap-1 rounded border border-primary/40 bg-primary/15 px-2 py-1 font-mono text-xs text-primary transition-colors",
+                  "inline-flex items-center gap-1 rounded border border-border-strong bg-surface-inset px-2 py-1 font-mono text-xs text-primary transition-colors",
                   chip.toggleable
                     ? "cursor-pointer hover:bg-primary/25"
                     : "cursor-default",
@@ -352,10 +383,13 @@ function LivePreview({
   const debounced = useDebouncedValue(template.trim(), PREVIEW_DEBOUNCE_MS);
   const active = enabled && debounced.length > 0;
 
-  const { data, isFetching, isError } = client.testPattern.useQuery(
+  const preview = client.testPattern.useGatedQuery(
     { streamId, template: debounced, sampleLimit: PREVIEW_SAMPLE_LIMIT },
     { enabled: active, placeholderData: (prev) => prev },
   );
+  const data = readyData(preview);
+  // A failed or denied preview says so; it never reads as "0 matches".
+  const isError = preview.state === "error" || preview.state === "denied";
 
   if (!active) {
     return (
@@ -373,28 +407,18 @@ function LivePreview({
         </p>
       ) : (
         <>
-          <p className="text-xs font-medium text-foreground">
-            {isFetching && !data
-              ? "Checking recent lines..."
-              : `Matches ${data?.matchCount ?? 0} of the last ${PREVIEW_SAMPLE_LIMIT} lines`}
-          </p>
-          {data && data.matchCount === 0 && (
-            <p className="text-xs text-warning">
-              Nothing recent matches yet. That is fine for a brand-new pattern -
-              it starts classifying lines as they arrive.
-            </p>
+          {preview.state === "loading" && (
+            <p className="text-xs font-medium text-foreground">Checking recent lines...</p>
           )}
-          {data && data.samples.length > 0 && (
-            <div className="space-y-1">
-              {data.samples.map((sample) => (
-                <pre
-                  key={sample.id}
-                  className="overflow-x-auto whitespace-pre-wrap break-words rounded bg-card p-2 font-mono text-[11px] leading-relaxed text-muted-foreground"
-                >
-                  {sample.body}
-                </pre>
-              ))}
-            </div>
+          {data && (
+            <ResultViewer
+              density="compact"
+              result={patternPreviewEnvelope({
+                matchCount: data.matchCount,
+                sampleLimit: PREVIEW_SAMPLE_LIMIT,
+                samples: data.samples,
+              })}
+            />
           )}
         </>
       )}

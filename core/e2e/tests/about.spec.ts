@@ -4,14 +4,14 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * About area (platform info, license & versions).
  *
  * The About plugin (`core/about-frontend`) registers a single SPA route at
- * `/about/` (pluginId "about" + page path "/") that renders `AboutPage` inside
+ * `/settings/about` (pluginId "about" + page path "/") that renders `AboutPage` inside
  * `PageLayout`, and contributes an "About Checkstack" entry into the account
  * (user) menu's bottom slot. The page is structured into cards:
  *  - a hero card titled "Checkstack" with a GitHub repository link + contact
  *    mailto link;
  *  - a "License" card naming the Elastic License 2.0 (ELv2);
- *  - a "Version Information" card that fetches `/api/about` and renders the
- *    "Checkstack Core" version as a `v<version>` badge plus a loaded-plugins
+ *  - a "Version information" card that fetches `/api/about` and renders the
+ *    "Checkstack core" version as a `v<version>` badge plus a loaded-plugins
  *    table.
  *
  * `PageLayout`/`PageHeader` renders the page title as an `<h2>` and `CardTitle`
@@ -34,11 +34,11 @@ test.describe("about area", () => {
   test("the About page renders its heading, hero links and license", async ({
     page,
   }) => {
-    await page.goto("/about/");
+    await page.goto("/settings/about");
 
     // Page title (PageHeader renders the title as an <h2>).
     await expect(
-      page.getByRole("heading", { name: "About Checkstack", level: 2 }),
+      page.getByRole("heading", { name: "About Checkstack", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Never the SPA catch-all.
@@ -66,10 +66,10 @@ test.describe("about area", () => {
   test("the Version Information card shows the release and core versions in version-shaped badges", async ({
     page,
   }) => {
-    await page.goto("/about/");
+    await page.goto("/settings/about");
 
     await expect(
-      page.getByRole("heading", { name: "Version Information", level: 3 }),
+      page.getByRole("heading", { name: "Version information", level: 3 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Two DIFFERENT numbers are shown deliberately: the platform RELEASE
@@ -78,10 +78,10 @@ test.describe("about area", () => {
     // showing only one is what made the number unmatchable to a release.
     // `/api/about` is fetched on mount; wait for the labels, then the badges.
     await expect(
-      page.getByText("Checkstack Release", { exact: true }),
+      page.getByText("Checkstack release", { exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(
-      page.getByText("Checkstack Core", { exact: true }),
+      page.getByText("Checkstack core", { exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Badges render `v<version>` (e.g. "v1.2.3", "v1.2.3-beta.4"); assert the
@@ -110,9 +110,9 @@ test.describe("about area", () => {
 
     await aboutItem.click();
 
-    await expect(page).toHaveURL(/\/about\/?$/, { timeout: NAV_TIMEOUT });
+    await expect(page).toHaveURL(/\/settings\/about$/, { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("heading", { name: "About Checkstack", level: 2 }),
+      page.getByRole("heading", { name: "About Checkstack", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
   });
 });

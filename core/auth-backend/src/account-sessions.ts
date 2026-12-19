@@ -34,7 +34,10 @@ export const SESSION_COOKIE_CACHE_MAX_AGE_SECONDS = 5 * 60;
 
 const OFFLINE_ACCESS_SCOPE = "offline_access";
 
-type Runner = ScopedQueryRunner<typeof schema>;
+type Runner = Pick<
+  ScopedQueryRunner<typeof schema>,
+  "select" | "selectDistinct" | "insert" | "update" | "delete"
+>;
 
 // ---------------------------------------------------------------------------
 // Pure helpers
@@ -495,6 +498,74 @@ export async function revokeAllAccountSessions({
     }
     return { browserSessionIds: sessionIds, oauthClientIds };
   });
+}
+
+/**
+ * End EVERY credential of `userId` inside the caller's transaction: all
+ * browser sessions (and their session-bound OAuth tokens), every OAuth / MCP
+ * grant of every client, every personal access token, and every OAuth client
+ * the user registered (disabled, with the grants of all users). Used when an
+ * account changes hands (`takeOverBootstrapAccount`): nothing minted before
+ * may survive. Returns what was revoked; the browser session ids feed the
+ * cookie-cache revocation marker.
+ */
+export async function revokeEveryCredentialOfUser({
+  tx,
+  userId,
+  now,
+}: {
+  tx: Runner;
+  userId: string;
+  now: Date;
+}): Promise<{
+  browserSessionIds: string[];
+  oauthClientIds: string[];
+  ownedOAuthClientIds: string[];
+  personalAccessTokenIds: string[];
+}> {
+  const sessions = await tx
+    .select({ id: schema.session.id })
+    .from(schema.session)
+    .where(eq(schema.session.userId, userId));
+  const browserSessionIds = sessions.map((s) => s.id);
+  await revokeSessionBoundTokens({ tx, sessionIds: browserSessionIds });
+  if (browserSessionIds.length > 0) {
+    await tx.delete(schema.session).where(eq(schema.session.userId, userId));
+  }
+
+  const oauthClientIds = await grantedClientIds({ tx, userId });
+  await deleteClientGrants({ tx, clientIds: oauthClientIds, userId });
+
+  const owned = await tx
+    .select({ clientId: schema.oauthClient.clientId })
+    .from(schema.oauthClient)
+    .where(eq(schema.oauthClient.userId, userId));
+  const ownedOAuthClientIds = owned.map((c) => c.clientId);
+  if (ownedOAuthClientIds.length > 0) {
+    await deleteClientGrants({ tx, clientIds: ownedOAuthClientIds });
+    await tx
+      .update(schema.oauthClient)
+      .set({ disabled: true })
+      .where(inArray(schema.oauthClient.clientId, ownedOAuthClientIds));
+  }
+
+  const tokens = await tx
+    .update(schema.personalAccessToken)
+    .set({ revokedAt: now })
+    .where(
+      and(
+        eq(schema.personalAccessToken.userId, userId),
+        isNull(schema.personalAccessToken.revokedAt),
+      ),
+    )
+    .returning({ id: schema.personalAccessToken.id });
+
+  return {
+    browserSessionIds,
+    oauthClientIds,
+    ownedOAuthClientIds,
+    personalAccessTokenIds: tokens.map((t) => t.id),
+  };
 }
 
 /** Client ids the user has a consent or any (even expired) token for. */

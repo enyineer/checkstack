@@ -17,7 +17,7 @@ interface SearchResultRowProps {
  *
  * Leads with a framed icon tile for a consistent visual anchor, promotes the
  * title to the primary line and demotes the subtitle, and renders selection as
- * a contained pill (left accent stripe + ring) rather than a full-bleed wash.
+ * a contained row with the selection tint rather than a full-bleed wash.
  */
 export const SearchResultRow: React.FC<SearchResultRowProps> = ({
   result,
@@ -34,20 +34,15 @@ export const SearchResultRow: React.FC<SearchResultRowProps> = ({
         // mx-2 insets the pill; width is clamped so it never overflows the list
         "group relative flex items-center gap-3 mx-2 w-[calc(100%-1rem)] px-3 py-2.5 rounded-lg text-left transition-all",
         isSelected
-          ? "bg-surface-2 ring-1 ring-primary/30 text-foreground"
+          ? "bg-selection text-foreground"
           : "text-muted-foreground hover:bg-surface-inset",
       )}
     >
-      {/* Left accent stripe for the selected state */}
-      {isSelected && (
-        <span className="absolute inset-y-1 left-0 w-0.5 rounded-full bg-primary" />
-      )}
-
       {/* Framed icon tile */}
       <span
         className={cn(
           "grid place-items-center size-9 flex-shrink-0 rounded-lg border bg-surface-inset transition-colors",
-          isSelected ? "border-primary/40" : "border-border/60",
+          isSelected ? "border-border-strong" : "border-border",
         )}
       >
         <DynamicIcon
@@ -81,7 +76,7 @@ export const SearchResultRow: React.FC<SearchResultRowProps> = ({
         )}
 
       {isSelected && (
-        <CornerDownLeft className="size-4 flex-shrink-0 text-primary" />
+        <CornerDownLeft className="size-4 flex-shrink-0 text-foreground" />
       )}
     </button>
   );

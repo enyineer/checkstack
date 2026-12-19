@@ -1,5 +1,6 @@
 import { toInputJsonSchema } from "@checkstack/backend-api";
-import type { RegisteredAiTool } from "../tool-registry";
+import { resolveOptionalText } from "@checkstack/common";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 /** MCP tool annotations (spec 2025-06-18 `ToolAnnotations`). */
 export interface McpToolAnnotations {
@@ -51,7 +52,8 @@ export function describeMcpTool({
 }: {
   tool: RegisteredAiTool;
 }): McpToolDescriptor {
-  const title = humanizeToolName({ name: tool.name });
+  const title =
+    resolveOptionalText(tool.title) ?? humanizeToolName({ name: tool.name });
   const annotations: McpToolAnnotations =
     tool.effect === "read"
       ? {

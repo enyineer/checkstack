@@ -29,7 +29,7 @@ export const DropdownMenuItem: React.FC<{
     <button
       onClick={handleClick}
       className={cn(
-        "flex flex-col items-start w-full px-4 py-2 text-sm text-popover-foreground hover:bg-accent hover:text-accent-foreground transition-colors rounded-sm overflow-hidden",
+        "flex flex-col items-start w-full px-4 py-2 text-sm text-popover-foreground hover:bg-hover hover:text-foreground transition-colors rounded overflow-hidden",
         className,
       )}
       role="menuitem"
@@ -58,7 +58,10 @@ export const DropdownMenuItem: React.FC<{
 export const DropdownMenuSeparator: React.FC<{ className?: string }> = ({
   className,
 }) => (
-  <div className={cn("my-1 h-px bg-border col-span-full", className)} />
+  <div
+    role="separator"
+    className={cn("my-1 h-px bg-border col-span-full", className)}
+  />
 );
 
 export const DropdownMenuLabel: React.FC<{
@@ -67,7 +70,7 @@ export const DropdownMenuLabel: React.FC<{
 }> = ({ children, className }) => (
   <div
     className={cn(
-      "px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider col-span-full",
+      "px-4 py-2 text-xs font-medium text-muted-foreground col-span-full",
       className,
     )}
   >

@@ -1,6 +1,8 @@
 import React from "react";
 import { Card, CardContent } from "./Card";
 import { cn } from "../utils";
+import { CreateActionOwnerContext } from "./createActionOwner";
+import { useFindabilityPageEvent } from "@checkstack/frontend-api";
 import {
   DEFAULT_STATE_FOOTPRINT,
   stateFootprintClass,
@@ -23,6 +25,14 @@ interface EmptyStateProps extends React.HTMLAttributes<HTMLDivElement> {
    */
   actions?: React.ReactNode;
   /**
+   * This empty state carries the page's "Create X" call to action: the
+   * enclosing `PageLayout` hides its header `createAction` while this is
+   * mounted, so the action is offered once. Set it when `actions` contains
+   * the same create action the header has. {@link ListEmptyState} sets it
+   * for you whenever it has `actions`.
+   */
+  ownsCreateAction?: boolean;
+  /**
    * Vertical footprint for the simple (non-coaching) layout. Defaults to
    * `panel` so it matches {@link ErrorState} and the `panel`/`chart` Skeleton
    * variants - swapping loading/empty/error causes no layout shift. Ignored in
@@ -37,15 +47,27 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   icon,
   steps,
   actions,
+  ownsCreateAction = false,
   footprint = DEFAULT_STATE_FOOTPRINT,
   className,
   ...props
 }) => {
+  const owner = React.useContext(CreateActionOwnerContext);
+  const claims = ownsCreateAction && !!actions;
+  // Layout effect: the header action is gone before the first paint, so the
+  // two never show together, not even for a frame.
+  React.useLayoutEffect(
+    () => (claims ? owner?.claim() : undefined),
+    [claims, owner],
+  );
   const isCoaching = (steps && steps.length > 0) || !!actions;
+  // A dead end only if the user then leaves quickly (findability telemetry,
+  // admin opt-in; a no-op while it is off).
+  useFindabilityPageEvent("page.emptyState");
 
   return (
     <Card
-      className={cn("border-dashed border-2 bg-muted/30", className)}
+      className={cn("border-dashed bg-surface-inset", className)}
       {...props}
     >
       <CardContent
@@ -71,7 +93,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
                 className="flex items-start gap-3 text-sm text-foreground"
               >
                 <span
-                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-semibold"
+                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-surface-inset text-foreground text-xs font-semibold"
                   aria-hidden="true"
                 >
                   {index + 1}

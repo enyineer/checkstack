@@ -1,6 +1,7 @@
+import { z } from "zod";
 import { describe, it, expect, beforeEach } from "bun:test";
 import { EventBus } from "../services/event-bus";
-import { createHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/backend-api";
 import {
   createMockLogger,
   createMockQueueManager,
@@ -22,43 +23,49 @@ describe("EventBus Integration Tests", () => {
   describe("Access Rule Sync Scenario", () => {
     it("should sync access rules across plugins using work-queue mode", async () => {
       // Simulate the accessRulesRegistered hook
-      const accessRulesRegistered = createHook<{
+      const accessRulesRegistered = defineHook({ id: "core.accessRulesRegistered", payload: z.custom<{
         pluginId: string;
         accessRules: Array<{ id: string; description?: string }>;
-      }>("core.accessRulesRegistered");
+      }>() });
 
       const syncedAccessRules: Array<{ id: string; description?: string }> = [];
 
       // Auth-backend subscribes to sync access rules (work-queue mode)
-      await eventBus.subscribe(
-        "auth-backend",
-        accessRulesRegistered,
-        async ({ accessRules }) => {
+      await eventBus.subscribe({
+        pluginId: "auth-backend",
+        hook: accessRulesRegistered,
+        listener: async ({ accessRules }) => {
           // Simulate DB sync
           syncedAccessRules.push(...accessRules);
         },
-        {
+        options: {
           mode: "work-queue",
           workerGroup: "access-rule-db-sync",
           maxRetries: 3,
-        }
-      );
-
-      // Emit access rule registration events from different plugins
-      await eventBus.emit(accessRulesRegistered, {
-        pluginId: "catalog",
-        accessRules: [
-          { id: "catalog-backend.read", description: "Read catalog" },
-          { id: "catalog-backend.manage", description: "Manage catalog" },
-        ],
+        },
       });
 
-      await eventBus.emit(accessRulesRegistered, {
-        pluginId: "queue",
-        accessRules: [
-          { id: "queue-backend.read", description: "Read queue" },
-          { id: "queue-backend.manage", description: "Manage queue" },
-        ],
+      // Emit access rule registration events from different plugins
+      await eventBus.emit({
+        hook: accessRulesRegistered,
+        payload: {
+          pluginId: "catalog",
+          accessRules: [
+            { id: "catalog-backend.read", description: "Read catalog" },
+            { id: "catalog-backend.manage", description: "Manage catalog" },
+          ],
+        },
+      });
+
+      await eventBus.emit({
+        hook: accessRulesRegistered,
+        payload: {
+          pluginId: "queue",
+          accessRules: [
+            { id: "queue-backend.read", description: "Read queue" },
+            { id: "queue-backend.manage", description: "Manage queue" },
+          ],
+        },
       });
 
       // Wait for async processing
@@ -81,41 +88,41 @@ describe("EventBus Integration Tests", () => {
     });
 
     it("should distribute jobs across instances in work-queue mode", async () => {
-      const testHook = createHook<{ data: string }>("test.hook");
+      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ data: string }>() });
 
       let instance1Count = 0;
       let instance2Count = 0;
 
       // Simulate two different backend instances (different plugin IDs)
       // Both use same workerGroup name but get namespaced differently
-      await eventBus.subscribe(
-        "plugin-instance-1",
-        testHook,
-        async () => {
+      await eventBus.subscribe({
+        pluginId: "plugin-instance-1",
+        hook: testHook,
+        listener: async () => {
           instance1Count++;
         },
-        {
+        options: {
           mode: "work-queue",
           workerGroup: "sync",
-        }
-      );
+        },
+      });
 
-      await eventBus.subscribe(
-        "plugin-instance-2",
-        testHook,
-        async () => {
+      await eventBus.subscribe({
+        pluginId: "plugin-instance-2",
+        hook: testHook,
+        listener: async () => {
           instance2Count++;
         },
-        {
+        options: {
           mode: "work-queue",
           workerGroup: "sync",
-        }
-      );
+        },
+      });
 
       // Emit multiple events
-      await eventBus.emit(testHook, { data: "test1" });
-      await eventBus.emit(testHook, { data: "test2" });
-      await eventBus.emit(testHook, { data: "test3" });
+      await eventBus.emit({ hook: testHook, payload: { data: "test1" } });
+      await eventBus.emit({ hook: testHook, payload: { data: "test2" } });
+      await eventBus.emit({ hook: testHook, payload: { data: "test3" } });
 
       await new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -131,26 +138,35 @@ describe("EventBus Integration Tests", () => {
 
   describe("Broadcast Scenario", () => {
     it("should notify all plugin instances in broadcast mode", async () => {
-      const configUpdated = createHook<{ key: string; value: string }>(
-        "core.configUpdated"
-      );
+      const configUpdated = defineHook({ id: "core.configUpdated", payload: z.custom<{ key: string; value: string }>() });
 
       const plugin1Notifications: string[] = [];
       const plugin2Notifications: string[] = [];
 
       // Multiple plugins subscribe to config updates
-      await eventBus.subscribe("plugin-1", configUpdated, async ({ key }) => {
-        plugin1Notifications.push(key);
+      await eventBus.subscribe({
+        pluginId: "plugin-1",
+        hook: configUpdated,
+        listener: async ({ key }) => {
+          plugin1Notifications.push(key);
+        },
       });
 
-      await eventBus.subscribe("plugin-2", configUpdated, async ({ key }) => {
-        plugin2Notifications.push(key);
+      await eventBus.subscribe({
+        pluginId: "plugin-2",
+        hook: configUpdated,
+        listener: async ({ key }) => {
+          plugin2Notifications.push(key);
+        },
       });
 
       // Emit config update
-      await eventBus.emit(configUpdated, {
-        key: "database.url",
-        value: "postgresql://localhost",
+      await eventBus.emit({
+        hook: configUpdated,
+        payload: {
+          key: "database.url",
+          value: "postgresql://localhost",
+        },
       });
 
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -163,48 +179,48 @@ describe("EventBus Integration Tests", () => {
 
   describe("Mixed Mode Scenario", () => {
     it("should handle both broadcast and work-queue for same hook", async () => {
-      const dataProcessed = createHook<{ id: string }>("data.processed");
+      const dataProcessed = defineHook({ id: "data.processed", payload: z.custom<{ id: string }>() });
 
       const broadcastNotifications: string[] = [];
       const workQueueProcessed: string[] = [];
 
       // Broadcast subscriber (logging/monitoring)
-      await eventBus.subscribe(
-        "logger-plugin",
-        dataProcessed,
-        async ({ id }) => {
+      await eventBus.subscribe({
+        pluginId: "logger-plugin",
+        hook: dataProcessed,
+        listener: async ({ id }) => {
           broadcastNotifications.push(`logged-${id}`);
-        }
-      );
+        },
+      });
 
       // Work-queue subscribers (actual processing - only one should handle)
-      await eventBus.subscribe(
-        "processor-plugin",
-        dataProcessed,
-        async ({ id }) => {
+      await eventBus.subscribe({
+        pluginId: "processor-plugin",
+        hook: dataProcessed,
+        listener: async ({ id }) => {
           workQueueProcessed.push(`processed-${id}`);
         },
-        {
+        options: {
           mode: "work-queue",
           workerGroup: "processor",
-        }
-      );
+        },
+      });
 
       // Different work-queue subscriber with different group
-      await eventBus.subscribe(
-        "archiver-plugin",
-        dataProcessed,
-        async ({ id }) => {
+      await eventBus.subscribe({
+        pluginId: "archiver-plugin",
+        hook: dataProcessed,
+        listener: async ({ id }) => {
           workQueueProcessed.push(`archived-${id}`);
         },
-        {
+        options: {
           mode: "work-queue",
           workerGroup: "archiver",
-        }
-      );
+        },
+      });
 
       // Emit event
-      await eventBus.emit(dataProcessed, { id: "data-123" });
+      await eventBus.emit({ hook: dataProcessed, payload: { id: "data-123" } });
 
       await new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -220,26 +236,38 @@ describe("EventBus Integration Tests", () => {
 
   describe("Error Resilience", () => {
     it("should continue processing other listeners if one fails", async () => {
-      const testHook = createHook<{ value: number }>("test.hook");
+      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ value: number }>() });
 
       const successful: number[] = [];
 
       // First listener fails
-      await eventBus.subscribe("plugin-1", testHook, async () => {
-        throw new Error("Simulated failure");
+      await eventBus.subscribe({
+        pluginId: "plugin-1",
+        hook: testHook,
+        listener: async () => {
+          throw new Error("Simulated failure");
+        },
       });
 
       // Second listener succeeds
-      await eventBus.subscribe("plugin-2", testHook, async ({ value }) => {
-        successful.push(value);
+      await eventBus.subscribe({
+        pluginId: "plugin-2",
+        hook: testHook,
+        listener: async ({ value }) => {
+          successful.push(value);
+        },
       });
 
       // Third listener succeeds
-      await eventBus.subscribe("plugin-3", testHook, async ({ value }) => {
-        successful.push(value * 2);
+      await eventBus.subscribe({
+        pluginId: "plugin-3",
+        hook: testHook,
+        listener: async ({ value }) => {
+          successful.push(value * 2);
+        },
       });
 
-      await eventBus.emit(testHook, { value: 10 });
+      await eventBus.emit({ hook: testHook, payload: { value: 10 } });
 
       await new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -252,11 +280,19 @@ describe("EventBus Integration Tests", () => {
 
   describe("Lifecycle", () => {
     it("should properly clean up on shutdown", async () => {
-      const hook1 = createHook<{ test: string }>("hook1");
-      const hook2 = createHook<{ test: string }>("hook2");
+      const hook1 = defineHook({ id: "hook1", payload: z.custom<{ test: string }>() });
+      const hook2 = defineHook({ id: "hook2", payload: z.custom<{ test: string }>() });
 
-      await eventBus.subscribe("test-plugin", hook1, async () => {});
-      await eventBus.subscribe("test-plugin", hook2, async () => {});
+      await eventBus.subscribe({
+        pluginId: "test-plugin",
+        hook: hook1,
+        listener: async () => {},
+      });
+      await eventBus.subscribe({
+        pluginId: "test-plugin",
+        hook: hook2,
+        listener: async () => {},
+      });
 
       await eventBus.shutdown();
 
@@ -265,23 +301,23 @@ describe("EventBus Integration Tests", () => {
     });
 
     it("should allow unsubscribe and re-subscribe with same workerGroup", async () => {
-      const testHook = createHook<{ value: number }>("test.hook");
+      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ value: number }>() });
       const values: number[] = [];
 
       // Subscribe
-      const unsub = await eventBus.subscribe(
-        "test-plugin",
-        testHook,
-        async ({ value }) => {
+      const unsub = await eventBus.subscribe({
+        pluginId: "test-plugin",
+        hook: testHook,
+        listener: async ({ value }) => {
           values.push(value);
         },
-        {
+        options: {
           mode: "work-queue",
           workerGroup: "processor",
-        }
-      );
+        },
+      });
 
-      await eventBus.emit(testHook, { value: 1 });
+      await eventBus.emit({ hook: testHook, payload: { value: 1 } });
       await new Promise((resolve) => setTimeout(resolve, 50));
 
       expect(values).toContain(1);
@@ -290,19 +326,19 @@ describe("EventBus Integration Tests", () => {
       await unsub();
 
       // Re-subscribe with same workerGroup (should work)
-      await eventBus.subscribe(
-        "test-plugin",
-        testHook,
-        async ({ value }) => {
+      await eventBus.subscribe({
+        pluginId: "test-plugin",
+        hook: testHook,
+        listener: async ({ value }) => {
           values.push(value * 10);
         },
-        {
+        options: {
           mode: "work-queue",
           workerGroup: "processor", // Same name OK after unsubscribe
-        }
-      );
+        },
+      });
 
-      await eventBus.emit(testHook, { value: 2 });
+      await eventBus.emit({ hook: testHook, payload: { value: 2 } });
       await new Promise((resolve) => setTimeout(resolve, 50));
 
       // First value from first subscription, second value from second subscription

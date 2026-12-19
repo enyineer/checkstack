@@ -27,7 +27,7 @@ import {
   payloadTooLarge,
   protobufResponse,
   rateLimited,
-} from "./respond";
+} from "@checkstack/ingest-utils";
 
 export function createOtlpLogsHandler({
   auth,

@@ -16,6 +16,9 @@
       "path": "./core/ai-backend"
     },
     {
+      "path": "./core/ai-backend-api"
+    },
+    {
       "path": "./core/ai-common"
     },
     {
@@ -40,6 +43,9 @@
       "path": "./core/anomaly-frontend"
     },
     {
+      "path": "./core/api-docs-backend"
+    },
+    {
       "path": "./core/api-docs-common"
     },
     {
@@ -49,6 +55,9 @@
       "path": "./core/auth-backend"
     },
     {
+      "path": "./core/auth-backend-api"
+    },
+    {
       "path": "./core/auth-common"
     },
     {
@@ -56,6 +65,9 @@
     },
     {
       "path": "./core/automation-backend"
+    },
+    {
+      "path": "./core/automation-backend-api"
     },
     {
       "path": "./core/automation-common"
@@ -88,6 +100,9 @@
       "path": "./core/catalog-backend"
     },
     {
+      "path": "./core/catalog-backend-api"
+    },
+    {
       "path": "./core/catalog-common"
     },
     {
@@ -95,6 +110,9 @@
     },
     {
       "path": "./core/command-backend"
+    },
+    {
+      "path": "./core/command-backend-api"
     },
     {
       "path": "./core/command-common"
@@ -113,6 +131,9 @@
     },
     {
       "path": "./core/dashboards-backend"
+    },
+    {
+      "path": "./core/dashboards-backend-api"
     },
     {
       "path": "./core/dashboards-common"
@@ -139,6 +160,21 @@
       "path": "./core/e2e"
     },
     {
+      "path": "./core/embed-backend"
+    },
+    {
+      "path": "./core/embed-backend-api"
+    },
+    {
+      "path": "./core/embed-common"
+    },
+    {
+      "path": "./core/embed-frontend"
+    },
+    {
+      "path": "./core/eslint-plugin"
+    },
+    {
       "path": "./core/frontend"
     },
     {
@@ -148,6 +184,9 @@
       "path": "./core/gitops-backend"
     },
     {
+      "path": "./core/gitops-backend-api"
+    },
+    {
       "path": "./core/gitops-common"
     },
     {
@@ -155,6 +194,9 @@
     },
     {
       "path": "./core/healthcheck-backend"
+    },
+    {
+      "path": "./core/healthcheck-backend-api"
     },
     {
       "path": "./core/healthcheck-common"
@@ -173,12 +215,6 @@
     },
     {
       "path": "./core/incident-frontend"
-    },
-    {
-      "path": "./core/infrastructure-common"
-    },
-    {
-      "path": "./core/infrastructure-frontend"
     },
     {
       "path": "./core/ingest-utils"
@@ -223,7 +259,19 @@
       "path": "./core/metricstream-frontend"
     },
     {
+      "path": "./core/navigation-backend"
+    },
+    {
+      "path": "./core/navigation-common"
+    },
+    {
+      "path": "./core/navigation-frontend"
+    },
+    {
       "path": "./core/notification-backend"
+    },
+    {
+      "path": "./core/notification-backend-api"
     },
     {
       "path": "./core/notification-common"
@@ -232,13 +280,49 @@
       "path": "./core/notification-frontend"
     },
     {
+      "path": "./core/oncall-backend"
+    },
+    {
+      "path": "./core/oncall-backend-api"
+    },
+    {
+      "path": "./core/oncall-common"
+    },
+    {
+      "path": "./core/oncall-frontend"
+    },
+    {
       "path": "./core/otlp-wire"
+    },
+    {
+      "path": "./core/outbound-proxy-backend"
+    },
+    {
+      "path": "./core/outbound-proxy-backend-api"
+    },
+    {
+      "path": "./core/outbound-proxy-common"
+    },
+    {
+      "path": "./core/outbound-proxy-frontend"
     },
     {
       "path": "./core/pluginmanager-common"
     },
     {
       "path": "./core/pluginmanager-frontend"
+    },
+    {
+      "path": "./core/problems-backend"
+    },
+    {
+      "path": "./core/problems-backend-api"
+    },
+    {
+      "path": "./core/problems-common"
+    },
+    {
+      "path": "./core/problems-frontend"
     },
     {
       "path": "./core/queue-api"
@@ -259,6 +343,9 @@
       "path": "./core/satellite-backend"
     },
     {
+      "path": "./core/satellite-backend-api"
+    },
+    {
       "path": "./core/satellite-common"
     },
     {
@@ -277,28 +364,22 @@
       "path": "./core/script-packages-frontend"
     },
     {
-      "path": "./core/script-packages-store-postgres"
-    },
-    {
-      "path": "./core/script-packages-store-s3"
-    },
-    {
       "path": "./core/sdk"
     },
     {
       "path": "./core/secrets-backend"
     },
     {
-      "path": "./core/secrets-backend-local"
-    },
-    {
-      "path": "./core/secrets-backend-vault"
+      "path": "./core/secrets-backend-api"
     },
     {
       "path": "./core/secrets-common"
     },
     {
       "path": "./core/secrets-frontend"
+    },
+    {
+      "path": "./core/settings-frontend"
     },
     {
       "path": "./core/signal-backend"
@@ -322,13 +403,31 @@
       "path": "./core/status-page-backend"
     },
     {
+      "path": "./core/status-page-backend-api"
+    },
+    {
       "path": "./core/status-page-common"
     },
     {
       "path": "./core/status-page-frontend"
     },
     {
+      "path": "./core/storage-backend"
+    },
+    {
+      "path": "./core/storage-backend-api"
+    },
+    {
+      "path": "./core/storage-common"
+    },
+    {
+      "path": "./core/storage-frontend"
+    },
+    {
       "path": "./core/telemetry-backend"
+    },
+    {
+      "path": "./core/telemetry-backend-api"
     },
     {
       "path": "./core/telemetry-common"
@@ -338,6 +437,9 @@
     },
     {
       "path": "./core/template-engine"
+    },
+    {
+      "path": "./core/test-dom-setup"
     },
     {
       "path": "./core/test-utils-backend"
@@ -358,6 +460,9 @@
       "path": "./core/tips-backend"
     },
     {
+      "path": "./core/tips-backend-api"
+    },
+    {
       "path": "./core/tips-common"
     },
     {
@@ -373,7 +478,58 @@
       "path": "./core/tracestream-frontend"
     },
     {
+      "path": "./core/triage-backend"
+    },
+    {
+      "path": "./core/triage-backend-api"
+    },
+    {
+      "path": "./core/triage-common"
+    },
+    {
+      "path": "./core/triage-frontend"
+    },
+    {
       "path": "./core/ui"
+    },
+    {
+      "path": "./core/updates-backend"
+    },
+    {
+      "path": "./core/updates-common"
+    },
+    {
+      "path": "./core/updates-frontend"
+    },
+    {
+      "path": "./core/usage-ingest"
+    },
+    {
+      "path": "./core/usage-reporting-backend"
+    },
+    {
+      "path": "./core/usage-reporting-backend-api"
+    },
+    {
+      "path": "./core/usage-reporting-common"
+    },
+    {
+      "path": "./core/usage-reporting-frontend"
+    },
+    {
+      "path": "./core/voice-backend"
+    },
+    {
+      "path": "./core/voice-backend-api"
+    },
+    {
+      "path": "./core/voice-common"
+    },
+    {
+      "path": "./core/voice-frontend"
+    },
+    {
+      "path": "./core/voice-speech-prefetch"
     },
     {
       "path": "./plugins/auth-credential-backend"
@@ -386,6 +542,15 @@
     },
     {
       "path": "./plugins/auth-saml-backend"
+    },
+    {
+      "path": "./plugins/backstage-backend"
+    },
+    {
+      "path": "./plugins/backstage-common"
+    },
+    {
+      "path": "./plugins/backstage-frontend"
     },
     {
       "path": "./plugins/cache-memory-backend"
@@ -401,6 +566,12 @@
     },
     {
       "path": "./plugins/collector-hardware-backend"
+    },
+    {
+      "path": "./plugins/gitops-github-backend"
+    },
+    {
+      "path": "./plugins/gitops-gitlab-backend"
     },
     {
       "path": "./plugins/healthcheck-container-backend"
@@ -475,6 +646,12 @@
       "path": "./plugins/integration-webhook-backend"
     },
     {
+      "path": "./plugins/integration-webhook-common"
+    },
+    {
+      "path": "./plugins/integration-webhook-frontend"
+    },
+    {
       "path": "./plugins/k8s-events-backend"
     },
     {
@@ -508,6 +685,9 @@
       "path": "./plugins/notification-webhook-backend"
     },
     {
+      "path": "./plugins/oncall-goalert-backend"
+    },
+    {
       "path": "./plugins/queue-bullmq-backend"
     },
     {
@@ -518,6 +698,45 @@
     },
     {
       "path": "./plugins/queue-memory-common"
+    },
+    {
+      "path": "./plugins/secrets-backend-local"
+    },
+    {
+      "path": "./plugins/secrets-backend-vault"
+    },
+    {
+      "path": "./plugins/speech-espeak-backend"
+    },
+    {
+      "path": "./plugins/speech-flite-backend"
+    },
+    {
+      "path": "./plugins/speech-neural-backend"
+    },
+    {
+      "path": "./plugins/speech-openai-compatible-backend"
+    },
+    {
+      "path": "./plugins/speech-whisper-backend"
+    },
+    {
+      "path": "./plugins/storage-local-backend"
+    },
+    {
+      "path": "./plugins/storage-postgres-backend"
+    },
+    {
+      "path": "./plugins/storage-s3-backend"
+    },
+    {
+      "path": "./plugins/voice-sip-backend"
+    },
+    {
+      "path": "./plugins/voice-twilio-backend"
+    },
+    {
+      "path": "./scripts"
     }
   ]
 }

@@ -1,17 +1,18 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import { desc } from "drizzle-orm";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   coreServices,
-  type RpcContext,
   type SafeDatabase,
+  implementContract,
+  toJsonSchema,
 } from "@checkstack/backend-api";
+import { hostServices } from "@checkstack/backend-api/host";
 import {
   pluginManagerContract,
   type InstalledPlugin,
 } from "@checkstack/pluginmanager-common";
 import {
+  resolveText,
   pluginPackageTypeSchema,
   pluginSourceSchema,
 } from "@checkstack/common";
@@ -108,12 +109,30 @@ export function createPluginManagerRouter({
   // procedures need to resolve services on demand.
   void coreServices;
 
-  const impl = implement(pluginManagerContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const impl = implementContract(pluginManagerContract);
 
   return impl.router({
+    listExtensionPoints: impl.listExtensionPoints.handler(() => ({
+      extensionPoints: pluginManager.listExtensionPoints(),
+    })),
+
+    listInstallSources: impl.listInstallSources.handler(async () => {
+      const installers = await registry.get(hostServices.pluginInstallerRegistry, {
+        pluginId: "core",
+      });
+      return {
+        sources: installers.list().map((installer) => ({
+          id: installer.id,
+          label: resolveText(installer.label),
+          description: installer.description
+            ? resolveText(installer.description)
+            : undefined,
+          input: installer.input,
+          fields: installer.fields ? toJsonSchema(installer.fields) : undefined,
+        })),
+      };
+    }),
+
     list: impl.list.handler(async () => {
       const rows = await db
         .select()
@@ -210,7 +229,7 @@ export function createPluginManagerRouter({
       return { success: true, uninstalledPackages: result.uninstalledPackages };
     }),
 
-    events: impl.events.handler(async ({ input }) => {
+    listEvents: impl.listEvents.handler(async ({ input }) => {
       const events = await eventRecorder.list({
         pluginName: input.pluginName,
         limit: input.limit,

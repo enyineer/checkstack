@@ -1,0 +1,21 @@
+{
+  "package": "@checkstack/otlp-wire",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "FieldHeader": "interface",
+      "MAX_OTLP_VALUE_DEPTH": "const",
+      "ProtoReader": "class",
+      "ProtoWriter": "class",
+      "WireType": "const",
+      "WireTypeValue": "type",
+      "bytesToHex": "function",
+      "encodeExportServiceResponse": "function",
+      "readAnyValue": "function",
+      "readAttribute": "function",
+      "readKeyValue": "function",
+      "readResource": "function"
+    }
+  },
+  "patterns": []
+}

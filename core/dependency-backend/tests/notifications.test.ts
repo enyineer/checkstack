@@ -2,7 +2,6 @@ import { describe, test, expect } from "bun:test";
 import {
   buildNotificationTitle,
   buildNotificationBody,
-  formatSystemImpactLine,
 } from "../src/notifications";
 import type { SystemNotificationEntry } from "../src/notifications";
 import type { DerivedState } from "@checkstack/dependency-common";
@@ -263,79 +262,5 @@ describe("Dependency Notification Sidecar", () => {
         expect(body).toContain("Upstream DB");
       });
     }
-  });
-
-  describe("formatSystemImpactLine", () => {
-    const baseEntry: SystemNotificationEntry = {
-      systemId: "sys-1",
-      systemName: "API Gateway",
-      isRecovery: false,
-      importance: "info",
-      upstreamNames: ["Database"],
-    };
-
-    test("formats critically impacted system with red indicator", () => {
-      const line = formatSystemImpactLine({
-        ...baseEntry,
-        derivedState: "down",
-        importance: "critical",
-      });
-      expect(line).toContain("🔴");
-      expect(line).toContain("**API Gateway**");
-      expect(line).toContain("critically impacted");
-    });
-
-    test("formats degraded system with yellow indicator", () => {
-      const line = formatSystemImpactLine({
-        ...baseEntry,
-        derivedState: "degraded",
-        importance: "warning",
-      });
-      expect(line).toContain("🟡");
-      expect(line).toContain("**API Gateway**");
-      expect(line).toContain("degraded");
-    });
-
-    test("formats informational system with info indicator", () => {
-      const line = formatSystemImpactLine({
-        ...baseEntry,
-        derivedState: "info",
-        importance: "info",
-      });
-      expect(line).toContain("ℹ️");
-      expect(line).toContain("**API Gateway**");
-      expect(line).toContain("informational");
-    });
-
-    test("formats recovered system with checkmark indicator", () => {
-      const line = formatSystemImpactLine({
-        ...baseEntry,
-        isRecovery: true,
-        importance: "info",
-      });
-      expect(line).toContain("✅");
-      expect(line).toContain("**API Gateway**");
-      expect(line).toContain("recovered");
-    });
-
-    test("formats system with undefined state", () => {
-      const line = formatSystemImpactLine({
-        ...baseEntry,
-        derivedState: undefined,
-        importance: "info",
-      });
-      expect(line).toContain("**API Gateway**");
-      expect(line).toContain("impact changed");
-    });
-
-    test("all lines start with markdown list prefix", () => {
-      for (const state of ["info", "degraded", "down"] as DerivedState[]) {
-        const line = formatSystemImpactLine({
-          ...baseEntry,
-          derivedState: state,
-        });
-        expect(line).toStartWith("- ");
-      }
-    });
   });
 });

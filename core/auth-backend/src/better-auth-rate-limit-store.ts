@@ -31,13 +31,6 @@ export const RATE_LIMIT_ROW_TTL_MS = 24 * 60 * 60 * 1000;
  * `{ key, count, lastRequest }` where `lastRequest` is epoch milliseconds.
  */
 
-/** A single better-auth rate-limit record (mirror of its internal shape). */
-export interface BetterAuthRateLimitRecord {
-  key: string;
-  count: number;
-  lastRequest: number;
-}
-
 /** The atomic storage interface better-auth 1.7's limiter calls. */
 export interface BetterAuthRateLimitStorage {
   consume(

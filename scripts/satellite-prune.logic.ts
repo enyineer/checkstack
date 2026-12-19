@@ -23,7 +23,7 @@
 // strategy loader uses the same function). It is an app package, so it is not
 // resolvable by package name from a build script - imported by relative path
 // so the prune and the runtime share ONE definition and cannot drift.
-import { isSatelliteLoadedPluginDir } from "../core/satellite/src/plugin-discovery";
+import { isSatellitePluginPackage } from "../core/satellite/src/plugin-discovery";
 
 /** A workspace package, reduced to what the prune needs. */
 export interface PrunePackage {
@@ -31,21 +31,23 @@ export interface PrunePackage {
   name: string;
   /** Repo-relative dir, e.g. `core/backend-api` or `plugins/healthcheck-http-backend`. */
   relDir: string;
+  /** The raw `checkstack` metadata block of its `package.json`, when it has one. */
+  checkstack?: Record<string, unknown>;
   /** `@checkstack/*` RUNTIME dependency names (from `dependencies` only). */
   deps: string[];
 }
 
 /**
- * Whether a repo-relative dir is a plugin the satellite loads DYNAMICALLY at
- * runtime. The "top-level `plugins/` dir" framing is the prune's (it walks
- * repo-relative dirs); the NAME pattern is delegated to the satellite's own
- * `isSatelliteLoadedPluginDir`, the SAME predicate its runtime scanner uses, so
- * the prune and the runtime can never disagree about what to keep.
+ * Whether a workspace package is a plugin the satellite loads DYNAMICALLY at
+ * runtime: it declares `checkstack.satellite: true`. The decision is delegated to
+ * the satellite's own `isSatellitePluginPackage`, the SAME predicate its runtime
+ * scanner uses, so the prune and the runtime can never disagree about what to
+ * keep. Neither looks at a directory or package name.
  */
-export function isDynamicSatellitePlugin(relDir: string): boolean {
-  const parts = relDir.split("/");
-  if (parts.length !== 2 || parts[0] !== "plugins") return false;
-  return isSatelliteLoadedPluginDir(parts[1]);
+export function isDynamicSatellitePlugin(pkg: PrunePackage): boolean {
+  return isSatellitePluginPackage({
+    pkg: pkg.checkstack === undefined ? {} : { checkstack: pkg.checkstack },
+  });
 }
 
 /**
@@ -60,7 +62,7 @@ export function satelliteKeepRoots({
   satelliteName: string;
 }): string[] {
   const dynamic = packages
-    .filter((p) => isDynamicSatellitePlugin(p.relDir))
+    .filter((p) => isDynamicSatellitePlugin(p))
     .map((p) => p.name);
   return [satelliteName, ...dynamic];
 }

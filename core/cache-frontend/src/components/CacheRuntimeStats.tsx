@@ -1,7 +1,7 @@
-import { cn } from "@checkstack/ui";
+import { cn, KpiValue } from "@checkstack/ui";
 
-const PREMIUM_CARD =
-  "relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]";
+/** Porcelain tile: a flat, opaque card with a 1px border. */
+const TILE_CARD = "rounded-lg border border-border bg-card";
 
 interface HitRateHeroProps {
   /** Pre-formatted hit-rate text (e.g. `"94.2%"` or `"—"`); rendered as-is. */
@@ -17,16 +17,14 @@ interface HitRateHeroProps {
  */
 export const HitRateHero = ({ value, icon: Icon }: HitRateHeroProps) => (
   <div
-    className={cn(PREMIUM_CARD, "p-[var(--d-pad)] sm:col-span-2 lg:col-span-2")}
+    className={cn(TILE_CARD, "p-[var(--d-pad)] sm:col-span-2 lg:col-span-2")}
   >
     <div className="flex items-center gap-2 text-muted-foreground">
       <Icon className="h-4 w-4" />
       <span className="text-xs font-medium">Hit rate</span>
     </div>
     <div className="mt-3">
-      <p className="text-3xl font-bold leading-none tabular-nums text-foreground">
-        {value}
-      </p>
+      <KpiValue value={value} />
       <p className="mt-1 text-xs text-muted-foreground">hit rate</p>
     </div>
   </div>
@@ -39,8 +37,8 @@ interface SupportingTileProps {
 }
 
 /**
- * A demoted supporting KPI tile (Keys / Memory / Hits): value-led with a tinted
- * icon chip, sharing the hero's depth but at a smaller weight.
+ * A demoted supporting KPI tile (Keys / Memory / Hits): value-led with an
+ * inset icon chip, on the same flat card as the hero at a smaller weight.
  */
 export const SupportingTile = ({
   label,
@@ -49,7 +47,7 @@ export const SupportingTile = ({
 }: SupportingTileProps) => (
   <div
     className={cn(
-      PREMIUM_CARD,
+      TILE_CARD,
       "flex items-center gap-3 px-4 py-3",
     )}
   >

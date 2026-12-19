@@ -4,15 +4,17 @@ import { z } from "zod";
 // the backend can validate AI-drafted panels against the same schemas the
 // frontend renders with.
 
-/** Semantic colors a threshold step may use (mapped onto theme tokens). */
-export const ThresholdColorSchema = z.enum([
-  "ok",
-  "warn",
-  "down",
-  "info",
-  "primary",
-  "muted",
-]);
+/**
+ * Status colours a threshold step may use. Stored values are kept for old
+ * panels; they render on the Porcelain status scale: ok = up, warn =
+ * degraded, down = down, and info / muted (and the legacy ink value) render
+ * neutral, without a status.
+ */
+export const ThresholdColorSchema = z
+  .enum(["ok", "warn", "down", "info", "primary", "muted"])
+  .describe(
+    "Status colour of the band: ok = up (healthy), warn = degraded, down = down. Use muted for a neutral band with no status; info and the remaining values also render neutral.",
+  );
 export type ThresholdColor = z.infer<typeof ThresholdColorSchema>;
 
 export const ThresholdStepSchema = z.object({
@@ -102,7 +104,14 @@ export const BarGaugeOptionsSchema = z.object({
   min: z.number().default(0),
   /** Unset = the largest value across bars. */
   max: z.number().optional(),
-  displayMode: z.enum(["gradient", "basic"]).default("gradient"),
+  // "gradient" is the stored id of the SEGMENTED display (one flat segment
+  // per threshold band); the id is kept so existing panels stay valid.
+  displayMode: z
+    .enum(["gradient", "basic"])
+    .default("gradient")
+    .describe(
+      "Bar style. The default draws segmented bars: one flat segment per threshold band the value crosses. 'basic' draws one solid bar in the value's status colour.",
+    ),
   sort: z.enum(["none", "desc", "asc"]).default("desc"),
   thresholds: ThresholdsSchema.default({ mode: "none", base: "ok", steps: [] }),
 });

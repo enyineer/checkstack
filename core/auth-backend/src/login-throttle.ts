@@ -1,3 +1,4 @@
+import { prefixPattern } from "@checkstack/backend-api";
 import { and, eq, like, lt } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
@@ -100,7 +101,7 @@ export async function pruneExpiredLoginThrottleRows({
     .delete(schema.aiRateLimit)
     .where(
       and(
-        like(schema.aiRateLimit.key, `${KEY_PREFIX}%`),
+        like(schema.aiRateLimit.key, prefixPattern(KEY_PREFIX)),
         lt(schema.aiRateLimit.windowStart, cutoff),
       ),
     )

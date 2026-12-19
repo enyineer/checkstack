@@ -96,6 +96,27 @@ describe("extractPluginMetadata", () => {
     expect(result?.type).toBe("frontend");
   });
 
+  it("discovers a single-package plugin as one plugin of type `plugin`", () => {
+    mockReadFileSync.mockReturnValue(
+      JSON.stringify({
+        name: "@acme/widget",
+        version: "1.2.3",
+        checkstack: { type: "plugin" },
+      })
+    );
+
+    const result = extractPluginMetadata({ pluginDir: "/fake/path/widget" });
+
+    expect(result).toEqual({
+      packageName: "@acme/widget",
+      pluginPath: "/fake/path/widget",
+      type: "plugin",
+      enabled: true,
+      version: "1.2.3",
+      publicRemote: false,
+    });
+  });
+
   it("should extract metadata from valid common plugin", () => {
     mockReadFileSync.mockReturnValue(
       JSON.stringify({

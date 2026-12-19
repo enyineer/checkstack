@@ -1,4 +1,4 @@
-import { generateText, type LanguageModel } from "ai";
+import { generateText, type LanguageModel, type LanguageModelUsage } from "ai";
 import { deriveHeuristicTitle, sanitizeGeneratedTitle } from "./title.logic";
 import type { AiConversationStore } from "./conversation-store";
 
@@ -21,19 +21,21 @@ const TITLE_SYSTEM_PROMPT =
 export type TitleTextGenerator = (args: {
   model: LanguageModel;
   firstMessage: string;
-}) => Promise<string>;
+}) => Promise<{ text: string; usage?: LanguageModelUsage }>;
 
 /** Default generator: a cheap `generateText` call reusing the turn's model. */
 const defaultGenerateTitleText: TitleTextGenerator = async ({
   model,
   firstMessage,
 }) => {
-  const { text } = await generateText({
+  const { text, usage } = await generateText({
     model,
     system: TITLE_SYSTEM_PROMPT,
     prompt: firstMessage,
+    // A title is at most six words; never let a model ramble on the ledger.
+    maxOutputTokens: 60,
   });
-  return text;
+  return { text, usage };
 };
 
 /**
@@ -51,6 +53,7 @@ export async function generateConversationTitle({
   model,
   firstMessage,
   generate = defaultGenerateTitleText,
+  recordUsage,
 }: {
   /** The already-built language model used for the turn (provider-agnostic). */
   model: LanguageModel;
@@ -58,10 +61,13 @@ export async function generateConversationTitle({
   firstMessage: string;
   /** Override the model call (tests inject a fake; defaults to generateText). */
   generate?: TitleTextGenerator;
+  /** Writes the call's tokens to the spend ledger (the title call is metered like the turn). */
+  recordUsage?: (usage: LanguageModelUsage) => Promise<void>;
 }): Promise<string> {
   const heuristic = deriveHeuristicTitle(firstMessage);
   try {
-    const text = await generate({ model, firstMessage });
+    const { text, usage } = await generate({ model, firstMessage });
+    if (usage) await recordUsage?.(usage).catch(() => {});
     const sanitized = sanitizeGeneratedTitle(text);
     return sanitized || heuristic;
   } catch {
@@ -84,6 +90,7 @@ export async function applyAutoTitle({
   userId,
   firstMessage,
   generate,
+  recordUsage,
 }: {
   conversations: AiConversationStore;
   model: LanguageModel;
@@ -92,12 +99,14 @@ export async function applyAutoTitle({
   firstMessage: string;
   /** Override the model call (tests inject a fake; defaults to generateText). */
   generate?: TitleTextGenerator;
+  recordUsage?: (usage: LanguageModelUsage) => Promise<void>;
 }): Promise<void> {
   try {
     const title = await generateConversationTitle({
       model,
       firstMessage,
       generate,
+      recordUsage,
     });
     if (!title) return;
     await conversations.updateConversation({

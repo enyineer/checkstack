@@ -12,6 +12,8 @@
  *                                                the same context key in an
  *                                                EARLIER run - see
  *                                                `seedContextArtifacts`)
+ *   subject.systems, subject.system,             (the systems the run is
+ *   subject.environment                           about: "This run's system")
  *   repeat.item, repeat.index                    (only inside a repeat)
  *   now (helper, ISO string of dispatch start)
  *
@@ -22,7 +24,15 @@ import {
   extractErrorMessage,
   type Actor,
 } from "@checkstack/common";
+import {
+  EMPTY_RUN_SUBJECT,
+  SUBJECT_SCOPE_ROOT,
+  runSubjectScope,
+  type RunSubject,
+} from "@checkstack/automation-common";
+import type { ArtifactTypeRegistry } from "../artifact-type-registry";
 import type { DispatchContext, DispatchDeps } from "./types";
+import { bindArtifact } from "./find-artifact";
 
 /**
  * Build the initial scope at run start. Subsequent blocks (variables,
@@ -39,15 +49,18 @@ export function buildInitialScope(args: {
   payload: Record<string, unknown>;
   actor?: Actor;
   startedAt: Date;
+  /**
+   * The systems the run is about (see `resolveRunSubject`). Exposed as
+   * `subject.systems`, `subject.system` (the first) and
+   * `subject.environment`; absent = empty subject.
+   */
+  subject?: RunSubject;
 }): Record<string, unknown> {
   return {
+    [SUBJECT_SCOPE_ROOT]: runSubjectScope(args.subject ?? EMPTY_RUN_SUBJECT),
     trigger: {
       id: args.triggerId,
       event: args.triggerEventId,
-      // Back-compat alias for the former internal key. Templates and the
-      // editor use `trigger.event`; `eventId` stays so older saved scope
-      // snapshots / automations referencing it keep resolving.
-      eventId: args.triggerEventId,
       actor: args.actor ?? SYSTEM_ACTOR,
       payload: args.payload,
     },
@@ -62,7 +75,7 @@ export function buildInitialScope(args: {
  * type's own id (e.g. `incident.incident` -> `incident`), falling back to the
  * segment after the last `.` for a type no longer registered.
  */
-function localArtifactName(
+export function localArtifactName(
   deps: Pick<DispatchDeps, "registries">,
   qualifiedType: string,
 ): string {
@@ -106,42 +119,26 @@ export async function seedContextArtifacts({
       automationId,
       contextKey,
     });
-    if (latest.length === 0) return;
-    const seeded: Record<string, unknown> = {
-      ...(scope.artifacts as Record<string, unknown> | undefined),
-    };
     for (const artifact of latest) {
       if (!artifact.actionId) continue;
-      const existing = seeded[artifact.actionId];
-      const forAction =
-        existing !== null && typeof existing === "object" && !Array.isArray(existing)
-          ? (existing as Record<string, unknown>)
-          : {};
-      seeded[artifact.actionId] = {
-        ...forAction,
-        [localArtifactName(deps, artifact.artifactType)]: artifact.data,
-      };
+      // Bound exactly like an in-run producer, with the row remembered so a
+      // close_artifact step can close the artifact an earlier run opened.
+      bindArtifact({
+        scope,
+        actionId: artifact.actionId,
+        localName: localArtifactName(deps, artifact.artifactType),
+        data: await migrateStoredArtifactData({
+          artifactTypes: deps.registries.artifactTypes,
+          artifact,
+        }),
+        ref: { artifactId: artifact.id, automationId: artifact.automationId },
+      });
     }
-    scope.artifacts = seeded;
   } catch (error) {
     deps.logger.warn(
       `Failed to load earlier-run artifacts for context ${contextKey}; continuing without them: ${extractErrorMessage(error)}`,
     );
   }
-}
-
-/**
- * Clone a scope, optionally extending it with new fields. Used to push
- * down a child scope when entering nested blocks (variables, repeat
- * iteration body). The structural clone is shallow at the top level —
- * inner objects are shared, which is fine because primitives never
- * mutate them.
- */
-export function extendScope(
-  scope: Record<string, unknown>,
-  patch: Record<string, unknown>,
-): Record<string, unknown> {
-  return { ...scope, ...patch };
 }
 
 /**
@@ -168,14 +165,20 @@ export function withRepeatContext(
 
 /**
  * Resolve and attach upstream artifacts the calling action declared in
- * `consumes`. Looks up each type within the current run's scope and
- * exposes the data under `artifacts.<type>`.
+ * `consumes`, exposed to the action keyed by the local type id.
  *
- * Conflict policy: if multiple actions in the same automation produced
- * the same artifact type, the most-recent open artifact wins. Operators
- * who want explicit producer pinning should reference by action id in a
- * template (`artifacts.<id>.<name>`), which the engine auto-populates for
- * every producing action.
+ * Correlation:
+ * - a run WITH a context key reads the newest not-closed artifact of each type
+ *   for that context key, from this run or an earlier one (the lifecycle
+ *   case: resolve the incident the run for the same entity opened);
+ * - a run WITHOUT a context key reads only artifacts of THIS run. With no
+ *   entity to correlate on, "the newest artifact of that type from any run"
+ *   would hand the run an unrelated firing's incident.
+ *
+ * Conflict policy: if several actions produced the same type, the most recent
+ * wins. Operators who want explicit producer pinning reference by action id in
+ * a template (`artifacts.<id>.<name>`), which the engine populates for every
+ * producing action.
  */
 export async function resolveConsumedArtifacts(
   ctx: DispatchContext,
@@ -191,9 +194,10 @@ export async function resolveConsumedArtifacts(
   // resolve every type in ONE `inArray` query instead of one lookup per type.
   const byQualifiedType = await ctx.deps.artifactStore.findLatestByTypes({
     automationId: ctx.run.automation.id,
-    contextKey: ctx.run.contextKey,
     artifactTypes: consumes.map((localType) => `${ownerPluginId}.${localType}`),
-    onlyOpen: true,
+    ...(ctx.run.contextKey
+      ? { contextKey: ctx.run.contextKey }
+      : { runId: ctx.run.runId }),
   });
 
   for (const localType of consumes) {
@@ -201,9 +205,41 @@ export async function resolveConsumedArtifacts(
     // `consumedArtifacts[localId]`.
     const found = byQualifiedType.get(`${ownerPluginId}.${localType}`);
     if (found) {
-      result[localType] = found.data;
+      result[localType] = await migrateStoredArtifactData({
+        artifactTypes: ctx.deps.registries.artifactTypes,
+        artifact: found,
+      });
     }
   }
 
   return result;
+}
+
+/**
+ * A stored artifact's data at its type's CURRENT schema version. A row written
+ * at an older version runs the type's migration chain; a row of the current
+ * version (or of a type that is no longer registered) is returned as stored.
+ * A migration that throws leaves the stored data in place so one bad row
+ * never fails the step that merely reads it.
+ */
+export async function migrateStoredArtifactData({
+  artifactTypes,
+  artifact,
+}: {
+  artifactTypes: Pick<ArtifactTypeRegistry, "getArtifactType">;
+  artifact: { artifactType: string; schemaVersion: number; data: Record<string, unknown> };
+}): Promise<Record<string, unknown>> {
+  const type = artifactTypes.getArtifactType(artifact.artifactType);
+  if (!type || artifact.schemaVersion >= type.schema.version) {
+    return artifact.data;
+  }
+  try {
+    const migrated = await type.schema.migrateRecord({
+      version: artifact.schemaVersion,
+      data: artifact.data,
+    });
+    return migrated.data as Record<string, unknown>;
+  } catch {
+    return artifact.data;
+  }
 }

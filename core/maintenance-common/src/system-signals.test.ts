@@ -35,6 +35,7 @@ describe("deriveMaintenanceSignals", () => {
     expect(signal).toEqual({
       source: MAINTENANCE_SIGNAL_SOURCE,
       tone: "info",
+      status: "maintenance",
       label: "Under maintenance",
       detail: "Database upgrade",
       href: "/maintenance/m1",

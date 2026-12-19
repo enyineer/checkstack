@@ -138,6 +138,12 @@ describe("chunkToEvent", () => {
     });
   });
 
+  test("maps the server-shutdown data part to a server-restarting event (not an error)", () => {
+    expect(
+      chunkToEvent({ type: "data-server-shutdown", data: { resume: true } }),
+    ).toEqual({ type: "server-restarting" });
+  });
+
   test("maps a start-step chunk to a step-start event", () => {
     expect(chunkToEvent({ type: "start-step" })).toEqual({ type: "step-start" });
   });
@@ -298,5 +304,20 @@ describe("readChatStream (DOM-free)", () => {
     expect(text).toBe("Hello world");
     expect(events.some((e) => e.type === "confirm-card")).toBe(true);
     expect(events.at(-1)?.type).toBe("done");
+  });
+
+  test("a stream ended by a shutting-down server yields the partial text, server-restarting, then done", async () => {
+    const stream = streamOf([
+      'data: {"type":"text-delta","delta":"Par"}\n\n',
+      'data: {"type":"data-server-shutdown","data":{"resume":true}}\n\n',
+      "data: [DONE]\n\n",
+    ]);
+    const events: ChatStreamEvent[] = [];
+    for await (const e of readChatStream(stream)) events.push(e);
+    expect(events.map((e) => e.type)).toEqual([
+      "text-delta",
+      "server-restarting",
+      "done",
+    ]);
   });
 });

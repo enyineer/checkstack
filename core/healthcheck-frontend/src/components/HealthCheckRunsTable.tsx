@@ -11,12 +11,18 @@ import {
   cn,
 } from "@checkstack/ui";
 import { formatDistanceToNow, format } from "date-fns";
+import { Link } from "react-router";
 import { ExternalLink, Satellite, Server, Layers } from "lucide-react";
+import { resolveRoute } from "@checkstack/common";
+import { catalogRoutes } from "@checkstack/catalog-common";
+import { healthcheckRoutes } from "@checkstack/healthcheck-common";
 import { HealthStatusPill } from "./HealthStatusPill";
+import { decidingRuleText } from "./run-viewer.logic";
+import { runSubjectLabels } from "./run-subjects.logic";
 import {
-  statusToLabel,
-  statusToTone,
-  toneStyles,
+  runStatusWord,
+  statusToKind,
+  kindStyles,
 } from "./healthcheckDisplay.logic";
 
 /**
@@ -49,19 +55,27 @@ export const RunTimestamp: React.FC<{
 /** Neutral metadata chip on surface tokens; the table's signal hue is reserved
  * for the remote/satellite source so the data reads consistently. */
 const NEUTRAL_CHIP =
-  "inline-flex items-center gap-1 rounded-full border border-border/60 bg-surface-inset px-1.5 py-0.5 text-xs text-muted-foreground";
+  "inline-flex items-center gap-1 rounded-sm border border-border/60 bg-surface-inset px-1.5 py-0.5 text-xs text-muted-foreground";
 const SIGNAL_CHIP =
-  "inline-flex items-center gap-1 rounded-full bg-status-warn/10 px-1.5 py-0.5 text-xs text-status-warn";
+  "inline-flex items-center gap-1 rounded-sm bg-status-warn/10 px-1.5 py-0.5 text-xs text-status-warn";
 
 export const RunEnvironmentChip: React.FC<{
   environmentId?: string;
   label?: string;
-}> = ({ environmentId, label }) => {
+  /**
+   * What a run without an environment shows. Only where a heading already
+   * says "Environment" (the table column); a bare "None" among a row's chips
+   * reads as nothing in particular, so elsewhere the chip is left out.
+   */
+  emptyText?: string;
+}> = ({ environmentId, label, emptyText }) => {
   // `label` is resolved by the caller against the FULL environment list, so an
   // absent one means the environment was deleted - see
   // `resolveRunEnvironmentLabel` for why those two cases must stay distinct.
   if (!environmentId) {
-    return <span className="text-xs text-muted-foreground">None</span>;
+    return emptyText ? (
+      <span className="text-xs text-muted-foreground">{emptyText}</span>
+    ) : null;
   }
   return (
     <span className={NEUTRAL_CHIP}>
@@ -90,6 +104,8 @@ export const RunSourceChip: React.FC<{
 export interface HealthCheckRunDetailed {
   id: string;
   configurationId: string;
+  /** The check's name (`getDetailedHistory` names it); absent when deleted. */
+  configurationName?: string;
   systemId: string;
   status: "healthy" | "unhealthy" | "degraded";
   /**
@@ -132,8 +148,16 @@ export interface HealthCheckRunsTableProps {
    * environments exist".
    */
   environmentLabels: EnvironmentLabel[];
-  /** Show System ID and Configuration ID columns with link to detail page */
-  showFilterColumns?: boolean;
+  /**
+   * Show what each run belongs to: the System column (named from
+   * `systemNames`) and, unless `showCheck` is false, the Health check column.
+   * Names only, never ids (final UX critique H2).
+   */
+  subjects?: {
+    systemNames: ReadonlyMap<string, string>;
+    /** False on a page about ONE check, where every row has the same check. */
+    showCheck?: boolean;
+  };
   /** Number of columns for the expanded result row */
   colSpan?: number;
   /**
@@ -179,7 +203,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
   loading,
   emptyMessage = "No health check runs found.",
   environmentLabels,
-  showFilterColumns = false,
+  subjects,
   onRowSelect,
   selectedRunId,
   pagination,
@@ -204,29 +228,62 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
   // The runs are server-paginated (sortOrder: "desc"), so no column carries a
   // `sortValue` - a client-side sort would only reorder the visible page. The
   // table stays in the order the API returned.
-  const idColumns: DataTableColumn<HealthCheckRunDetailed>[] = showFilterColumns
+  const showCheck = subjects?.showCheck !== false;
+  const subjectColumns: DataTableColumn<HealthCheckRunDetailed>[] = subjects
     ? [
+        ...(showCheck
+          ? [
+              {
+                id: "check",
+                header: "Health check",
+                cellClassName: "max-w-[16rem] truncate text-sm",
+                cell: (run: HealthCheckRunDetailed) => {
+                  const { check } = runSubjectLabels({ run, systemNames: subjects.systemNames });
+                  return run.configurationName ? (
+                    <Link
+                      to={resolveRoute(healthcheckRoutes.routes.edit, { configId: run.configurationId })}
+                      className="font-medium hover:underline"
+                      onClick={(event) => event.stopPropagation()}
+                      title={check}
+                    >
+                      {check}
+                    </Link>
+                  ) : (
+                    <span className="text-muted-foreground">{check}</span>
+                  );
+                },
+              },
+            ]
+          : []),
         {
-          id: "systemId",
-          header: "System ID",
-          cellClassName: "font-mono text-xs",
-          cell: (run) => run.systemId,
-        },
-        {
-          id: "configurationId",
-          header: "Configuration ID",
-          cellClassName: "font-mono text-xs",
-          cell: (run) => `${run.configurationId.slice(0, 8)}...`,
+          id: "system",
+          header: "System",
+          cellClassName: "max-w-[14rem] truncate text-sm",
+          cell: (run: HealthCheckRunDetailed) => {
+            const { system } = runSubjectLabels({ run, systemNames: subjects.systemNames });
+            return subjects.systemNames.has(run.systemId) ? (
+              <Link
+                to={resolveRoute(catalogRoutes.routes.systemDetail, { systemId: run.systemId })}
+                className="hover:underline"
+                onClick={(event) => event.stopPropagation()}
+                title={system}
+              >
+                {system}
+              </Link>
+            ) : (
+              <span className="text-muted-foreground">{system}</span>
+            );
+          },
         },
       ]
     : [];
 
-  const linkColumn: DataTableColumn<HealthCheckRunDetailed>[] = showFilterColumns
+  const linkColumn: DataTableColumn<HealthCheckRunDetailed>[] = subjects
     ? [
         {
           id: "link",
           header: "",
-          headClassName: "w-16",
+          width: "4rem",
           cell: () => (
             <ExternalLink className="h-4 w-4 text-muted-foreground" />
           ),
@@ -243,10 +300,10 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
           {loading && <Spinner size="sm" className="h-3 w-3" />}
         </span>
       ),
-      headClassName: "w-24",
+      width: "6rem",
       cellClassName: "relative",
       cell: (run) => {
-        const tone = statusToTone({ status: run.status });
+        const kind = statusToKind({ status: run.status });
         const selected = run.id === selectedRunId;
         return (
           <>
@@ -254,20 +311,35 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
               <span
                 className={cn(
                   "absolute inset-y-0 left-0 w-1",
-                  toneStyles[tone].accent,
+                  kindStyles[kind].accent,
                 )}
                 aria-hidden
               />
             )}
             <HealthStatusPill
-              tone={tone}
-              label={statusToLabel({ status: run.status })}
+              status={kind}
+              label={runStatusWord({ status: run.status })}
             />
           </>
         );
       },
     },
-    ...idColumns,
+    ...subjectColumns,
+    // The rule (or transport error) that decided a non-passing run, when the
+    // list carries results (the manager Runs tab); blank for passing runs.
+    ...(runs.some((run) => run.result !== undefined)
+      ? [
+          {
+            id: "decidedBy",
+            header: "Decided by",
+            cellClassName: "max-w-[24rem] truncate text-xs text-muted-foreground",
+            cell: (run: HealthCheckRunDetailed) => {
+              const text = decidingRuleText(run);
+              return text ? <span title={text}>{text}</span> : undefined;
+            },
+          },
+        ]
+      : []),
     {
       id: "timestamp",
       header: "Timestamp",
@@ -279,6 +351,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
       header: "Environment",
       cell: (run) => (
         <RunEnvironmentChip
+          emptyText="None"
           environmentId={run.environmentId}
           label={
             run.environmentId ? envNameById.get(run.environmentId) : undefined
@@ -344,7 +417,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
           )
         }
         renderMobileCard={(run) => {
-          const tone = statusToTone({ status: run.status });
+          const kind = statusToKind({ status: run.status });
           const selected = run.id === selectedRunId;
           return (
             <div
@@ -352,7 +425,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
               tabIndex={interactive ? 0 : undefined}
               aria-current={selected ? "true" : undefined}
               className={cn(
-                "relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]",
+                "relative overflow-hidden rounded-lg border border-border/70 bg-card p-[var(--d-pad)]",
                 interactive &&
                   "cursor-pointer transition-colors hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 selected && "bg-surface-inset",
@@ -367,22 +440,32 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
               <span
                 className={cn(
                   "absolute inset-y-0 left-0 w-1",
-                  toneStyles[tone].accent,
+                  kindStyles[kind].accent,
                 )}
                 aria-hidden
               />
               <div className="flex items-start justify-between gap-2 pl-2">
                 <HealthStatusPill
-                  tone={tone}
-                  label={statusToLabel({ status: run.status })}
+                  status={kind}
+                  label={runStatusWord({ status: run.status })}
                 />
                 <span className="text-xs text-muted-foreground">
                   <RunTimestamp timestamp={run.timestamp} align="end" />
                 </span>
               </div>
-              {showFilterColumns && (
-                <div className="mt-2 break-all pl-2 font-mono text-xs text-muted-foreground">
-                  {run.systemId} / {run.configurationId.slice(0, 8)}...
+              {subjects && (
+                <div className="mt-2 truncate pl-2 text-sm">
+                  {(() => {
+                    const labels = runSubjectLabels({ run, systemNames: subjects.systemNames });
+                    return showCheck ? (
+                      <>
+                        <span className="font-medium">{labels.check}</span>
+                        <span className="text-muted-foreground"> on {labels.system}</span>
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">{labels.system}</span>
+                    );
+                  })()}
                 </div>
               )}
               <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-2">

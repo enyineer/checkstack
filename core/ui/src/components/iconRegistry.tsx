@@ -1,5 +1,5 @@
 import { icons } from "lucide-react";
-import type { LucideIconName } from "@checkstack/common";
+import { resolveIconName, type LucideIconName } from "@checkstack/common";
 
 // Lazy-loaded icon registry.
 //
@@ -22,6 +22,7 @@ export default function RegistryIcon({
   name: LucideIconName;
   className?: string;
 }) {
-  const Icon = icons[name] ?? icons.Settings;
+  const Icon =
+    icons[resolveIconName(name) as LucideIconName] ?? icons.Settings;
   return <Icon className={className} />;
 }

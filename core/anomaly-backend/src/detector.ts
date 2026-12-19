@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { CacheProvider } from "@checkstack/cache-api";
 import * as schema from "./schema";
@@ -15,22 +16,24 @@ import {
 } from "@checkstack/anomaly-common";
 import type { Logger } from "@checkstack/backend-api";
 import type { CatalogApi } from "@checkstack/catalog-common";
-import type { NotificationApi } from "@checkstack/notification-common";
 import type { InferClient } from "@checkstack/common";
 import { AnomalyService } from "./service";
 import type { AnomalySettings, AnomalyDirection } from "@checkstack/anomaly-common";
 import type { SignalService } from "@checkstack/signal-common";
 import { ANOMALY_STATE_CHANGED } from "@checkstack/anomaly-common";
-import { dispatchAnomalyNotification } from "./notification";
+import { reportAnomalyProblem, type AnomalyProblems } from "./problems";
 import type { AnomalyCacheInvalidator } from "./router-cache";
+import {
+  createDirectAnomalyEntityWriter,
+  type AnomalyEntityWriter,
+} from "./anomaly-entity";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Inline Fast Detector (Phase 1)
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { CollectorRegistry } from "@checkstack/backend-api";
+import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
 import { getHealthResultMeta } from "@checkstack/healthcheck-common";
-import type { z } from "@checkstack/backend-api";
 
 export async function processCheckCompleted({
   systemId,
@@ -45,15 +48,16 @@ export async function processCheckCompleted({
   routerCache,
   logger,
   catalogClient,
-  notificationClient,
+  problems,
   signalService,
   collectorRegistry,
+  entityWriter = createDirectAnomalyEntityWriter({ db }),
 }: {
   systemId: string;
   configurationId: string;
   status: string;
-  latencyMs: number | undefined;
-  result: Record<string, unknown> | undefined;
+  latencyMs?: number | undefined;
+  result?: Record<string, unknown> | undefined;
   timestamp: string;
   /**
    * Environment the run was executed for. null = the env-less slice (no
@@ -69,9 +73,16 @@ export async function processCheckCompleted({
   routerCache?: AnomalyCacheInvalidator;
   logger: Logger;
   catalogClient: InferClient<typeof CatalogApi>;
-  notificationClient: InferClient<typeof NotificationApi>;
+  /** The "Metric anomaly" problem handle confirmed and recovered anomalies are reported to. */
+  problems: AnomalyProblems;
   signalService?: SignalService;
   collectorRegistry: CollectorRegistry;
+  /**
+   * Routes the writes that change the reactive `anomaly` entity (create,
+   * confirm, unsuppress, recover, clear) through `handle.mutate` /
+   * `handle.remove`. Per-run bookkeeping writes stay plain table writes.
+   */
+  entityWriter?: AnomalyEntityWriter;
 }) {
   if (!result || status !== "healthy") {
     // Only analyze successful results for anomalies
@@ -172,7 +183,7 @@ export async function processCheckCompleted({
     // uses "<none>" (matches the analyzer's cache key).
     const envSegment = environmentId ?? "<none>";
     const cacheKey = `baseline:${configurationId}:${systemId}:${envSegment}:${path}`;
-    let baseline = await cache.get<FieldBaseline>(cacheKey);
+    let baseline = await cache.get<FieldBaseline>({ key: cacheKey });
 
     if (!baseline) {
       // Resolve the per-env baseline: match environmentId when present, or the
@@ -205,7 +216,7 @@ export async function processCheckCompleted({
           dominantValue: dbBaseline.dominantValue ?? undefined,
           dominantRatio: dbBaseline.dominantRatio ?? undefined,
         };
-        await cache.set(cacheKey, baseline, 1000 * 60 * 60); // 1 hour TTL
+        await cache.set({ key: cacheKey, value: baseline, ttlMs: 1000 * 60 * 60 }); // 1 hour TTL
       }
     }
 
@@ -304,29 +315,37 @@ export async function processCheckCompleted({
 
     if (anomalous) {
       if (!existingAnomaly) {
-        const [inserted] = await db
-          .insert(schema.anomalies)
-          .values({
-            systemId,
-            configurationId,
-            environmentId,
-            fieldPath: path,
-            kind: "spike",
-            state: "suspicious",
-            direction:
-              typeof value === "number"
-                ? value > baseline.mean
-                  ? "above"
-                  : "below"
-                : "above",
-            baselineValue: baseline.mean,
-            baselineStdDev: baseline.stdDev,
-            observedValue: String(value),
-            deviation,
-            suspiciousRunCount: 1,
-            confirmationThreshold: effectiveConfirmation,
-          })
-          .returning({ id: schema.anomalies.id });
+        const anomalyId = crypto.randomUUID();
+        let inserted: { id: string } | undefined;
+        await entityWriter.write({
+          id: anomalyId,
+          apply: async ({ tx }) => {
+            [inserted] = await tx
+              .insert(schema.anomalies)
+              .values({
+                id: anomalyId,
+                systemId,
+                configurationId,
+                environmentId,
+                fieldPath: path,
+                kind: "spike",
+                state: "suspicious",
+                direction:
+                  typeof value === "number"
+                    ? value > baseline.mean
+                      ? "above"
+                      : "below"
+                    : "above",
+                baselineValue: baseline.mean,
+                baselineStdDev: baseline.stdDev,
+                observedValue: String(value),
+                deviation,
+                suspiciousRunCount: 1,
+                confirmationThreshold: effectiveConfirmation,
+              })
+              .returning({ id: schema.anomalies.id });
+          },
+        });
 
         // Invalidate router-level cache before signal so dashboards that
         // refetch in response see the new "suspicious" entry.
@@ -336,48 +355,61 @@ export async function processCheckCompleted({
 
         // F8: Emit signal for state transition
         if (signalService && inserted) {
-          await signalService.broadcast(ANOMALY_STATE_CHANGED, {
-            systemId,
-            anomalyId: inserted.id,
-            newState: "suspicious",
+          await signalService.broadcast({
+            signal: ANOMALY_STATE_CHANGED,
+            payload: {
+              systemId,
+              anomalyId: inserted.id,
+              newState: "suspicious",
+            },
           });
         }
       } else if (existingAnomaly.state === "suspicious") {
         const newCount = existingAnomaly.suspiciousRunCount + 1;
         if (newCount >= existingAnomaly.confirmationThreshold) {
-          await db
-            .update(schema.anomalies)
-            .set({
-              state: "anomaly",
-              confirmedAt: new Date(),
-              observedValue: String(value),
-              deviation,
-            })
-            .where(eq(schema.anomalies.id, existingAnomaly.id));
+          await entityWriter.write({
+            id: existingAnomaly.id,
+            apply: async ({ tx }) => {
+              await tx
+                .update(schema.anomalies)
+                .set({
+                  state: "anomaly",
+                  confirmedAt: new Date(),
+                  observedValue: String(value),
+                  deviation,
+                })
+                .where(eq(schema.anomalies.id, existingAnomaly.id));
+            },
+          });
           logger.debug(`Anomaly confirmed for ${systemId} on ${path}`);
 
           await routerCache?.invalidateAnomalies();
 
           // F8: Emit signal for state transition
           if (signalService) {
-            await signalService.broadcast(ANOMALY_STATE_CHANGED, {
-              systemId,
-              anomalyId: existingAnomaly.id,
-              newState: "anomaly",
+            await signalService.broadcast({
+              signal: ANOMALY_STATE_CHANGED,
+              payload: {
+                systemId,
+                anomalyId: existingAnomaly.id,
+                newState: "anomaly",
+              },
             });
           }
 
-          // F1: Sidecar Notification Orchestration
-          await dispatchAnomalyNotification({
-            action: "confirmed",
+          // Report the transition to the problems platform (it drives notifications).
+          await reportAnomalyProblem({
+            edge: "confirmed",
+            anomalyKind: "spike",
+            configurationId,
+            startedAt: existingAnomaly.startedAt,
             systemId,
             environmentId,
             fieldPath: path,
             observedValue: value,
             baselineMean: baseline.mean,
             catalogClient,
-            notificationClient,
-            db,
+            problems,
             logger,
           });
         } else {
@@ -406,24 +438,48 @@ export async function processCheckCompleted({
             suppressedValue,
           })
         ) {
-          await db
-            .update(schema.anomalies)
-            .set({
-              suppressedAt: null,
-              suppressedValue: null,
-              suppressedBaseline: null,
-              observedValue: String(value),
-              deviation,
-            })
-            .where(eq(schema.anomalies.id, existingAnomaly.id));
+          await entityWriter.write({
+            id: existingAnomaly.id,
+            apply: async ({ tx }) => {
+              await tx
+                .update(schema.anomalies)
+                .set({
+                  suppressedAt: null,
+                  suppressedValue: null,
+                  suppressedBaseline: null,
+                  observedValue: String(value),
+                  deviation,
+                })
+                .where(eq(schema.anomalies.id, existingAnomaly.id));
+            },
+          });
           await routerCache?.invalidateAnomalies();
           if (signalService) {
-            await signalService.broadcast(ANOMALY_STATE_CHANGED, {
-              systemId,
-              anomalyId: existingAnomaly.id,
-              newState: "anomaly",
+            await signalService.broadcast({
+              signal: ANOMALY_STATE_CHANGED,
+              payload: {
+                systemId,
+                anomalyId: existingAnomaly.id,
+                newState: "anomaly",
+              },
             });
           }
+          // Suppression cleared the problem; the metric moving again opens it
+          // again (as flapping when it comes back within the lookback).
+          await reportAnomalyProblem({
+            edge: "unsuppressed",
+            anomalyKind: "spike",
+            configurationId,
+            startedAt: existingAnomaly.startedAt,
+            systemId,
+            environmentId,
+            fieldPath: path,
+            observedValue: value,
+            baselineMean: baseline.mean,
+            catalogClient,
+            problems,
+            logger,
+          });
           continue;
         }
 
@@ -442,16 +498,21 @@ export async function processCheckCompleted({
           );
 
           if (hasSettledAtNewLevel(recentSamples)) {
-            await db
-              .update(schema.anomalies)
-              .set({
-                state: "recovered",
-                recoveredAt: new Date(),
-                observedValue: String(value),
-                deviation,
-                metadata: { ...metadata, recentSamples: [] },
-              })
-              .where(eq(schema.anomalies.id, existingAnomaly.id));
+            await entityWriter.write({
+              id: existingAnomaly.id,
+              apply: async ({ tx }) => {
+                await tx
+                  .update(schema.anomalies)
+                  .set({
+                    state: "recovered",
+                    recoveredAt: new Date(),
+                    observedValue: String(value),
+                    deviation,
+                    metadata: { ...metadata, recentSamples: [] },
+                  })
+                  .where(eq(schema.anomalies.id, existingAnomaly.id));
+              },
+            });
             logger.debug(
               `Anomaly self-resolved (settled at new level) for ${systemId} on ${path}`,
             );
@@ -459,23 +520,28 @@ export async function processCheckCompleted({
             await routerCache?.invalidateAnomalies();
 
             if (signalService) {
-              await signalService.broadcast(ANOMALY_STATE_CHANGED, {
-                systemId,
-                anomalyId: existingAnomaly.id,
-                newState: "recovered",
+              await signalService.broadcast({
+                signal: ANOMALY_STATE_CHANGED,
+                payload: {
+                  systemId,
+                  anomalyId: existingAnomaly.id,
+                  newState: "recovered",
+                },
               });
             }
 
-            await dispatchAnomalyNotification({
-              action: "recovered",
+            await reportAnomalyProblem({
+              edge: "recovered",
+              anomalyKind: "spike",
+              configurationId,
+              startedAt: existingAnomaly.startedAt,
               systemId,
               environmentId,
               fieldPath: path,
               observedValue: value,
               baselineMean: baseline.mean,
               catalogClient,
-              notificationClient,
-              db,
+              problems,
               logger,
             });
             continue;
@@ -502,9 +568,14 @@ export async function processCheckCompleted({
     } else {
       if (existingAnomaly) {
         if (existingAnomaly.state === "suspicious") {
-          await db
-            .delete(schema.anomalies)
-            .where(eq(schema.anomalies.id, existingAnomaly.id));
+          await entityWriter.remove({
+            id: existingAnomaly.id,
+            apply: async ({ tx }) => {
+              await tx
+                .delete(schema.anomalies)
+                .where(eq(schema.anomalies.id, existingAnomaly.id));
+            },
+          });
 
           // A cleared suspicion is a dashboard-visible state going away, so it
           // needs the same cache-drop + signal every other transition does —
@@ -513,50 +584,64 @@ export async function processCheckCompleted({
           await routerCache?.invalidateAnomalies();
 
           if (signalService) {
-            await signalService.broadcast(ANOMALY_STATE_CHANGED, {
-              systemId,
-              anomalyId: existingAnomaly.id,
-              newState: "cleared",
+            await signalService.broadcast({
+              signal: ANOMALY_STATE_CHANGED,
+              payload: {
+                systemId,
+                anomalyId: existingAnomaly.id,
+                newState: "cleared",
+              },
             });
           }
         } else if (existingAnomaly.state === "anomaly") {
-          await db
-            .update(schema.anomalies)
-            .set({
-              state: "recovered",
-              recoveredAt: new Date(),
-              observedValue: String(value),
-              // Baseline-relative recovery clears any active suppression and the
-              // rolling self-resolution window — the row is no longer active.
-              suppressedAt: null,
-              suppressedValue: null,
-              suppressedBaseline: null,
-            })
-            .where(eq(schema.anomalies.id, existingAnomaly.id));
+          await entityWriter.write({
+            id: existingAnomaly.id,
+            apply: async ({ tx }) => {
+              await tx
+                .update(schema.anomalies)
+                .set({
+                  state: "recovered",
+                  recoveredAt: new Date(),
+                  observedValue: String(value),
+                  // Baseline-relative recovery clears any active suppression
+                  // and the rolling self-resolution window: the row is no
+                  // longer active.
+                  suppressedAt: null,
+                  suppressedValue: null,
+                  suppressedBaseline: null,
+                })
+                .where(eq(schema.anomalies.id, existingAnomaly.id));
+            },
+          });
           logger.debug(`Anomaly recovered for ${systemId} on ${path}`);
 
           await routerCache?.invalidateAnomalies();
 
           // F8: Emit signal for state transition
           if (signalService) {
-            await signalService.broadcast(ANOMALY_STATE_CHANGED, {
-              systemId,
-              anomalyId: existingAnomaly.id,
-              newState: "recovered",
+            await signalService.broadcast({
+              signal: ANOMALY_STATE_CHANGED,
+              payload: {
+                systemId,
+                anomalyId: existingAnomaly.id,
+                newState: "recovered",
+              },
             });
           }
 
-          // F1: Sidecar Notification Orchestration
-          await dispatchAnomalyNotification({
-            action: "recovered",
+          // Report the transition to the problems platform (it drives notifications).
+          await reportAnomalyProblem({
+            edge: "recovered",
+            anomalyKind: "spike",
+            configurationId,
+            startedAt: existingAnomaly.startedAt,
             systemId,
             environmentId,
             fieldPath: path,
             observedValue: value,
             baselineMean: baseline.mean,
             catalogClient,
-            notificationClient,
-            db,
+            problems,
             logger,
           });
         }

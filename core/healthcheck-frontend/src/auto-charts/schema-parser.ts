@@ -217,10 +217,12 @@ function extractSingleField(
 export function formatFieldName(name: string): string {
   // Extract just the field name if it's a path
   const baseName = name.includes(".") ? name.split(".").pop()! : name;
-  return baseName
+  const words = baseName
     .replaceAll(/([a-z])([A-Z])/g, "$1 $2") // camelCase
     .replaceAll("_", " ") // snake_case
-    .replaceAll(/\b\w/g, (c) => c.toUpperCase()); // Capitalize
+    .toLowerCase();
+  // Sentence case: only the first letter is capitalised.
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /**

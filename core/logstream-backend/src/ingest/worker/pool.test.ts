@@ -303,6 +303,42 @@ describe("createWorkerFlushExecutor", () => {
     expect(fallback.calls.stop).toBe(1);
   });
 
+  it("a worker exiting during stop() is not a crash: no error log, no respawn", async () => {
+    const logger = createMockLogger();
+    const fakes: FakeTransport[] = [];
+    const executor = createWorkerFlushExecutor({
+      poolSize: 2,
+      loadPatternRows: async () => [],
+      fallback: recordingFallback(),
+      logger,
+      spawn: () => {
+        const fake = fakeTransport();
+        fakes.push(fake);
+        return fake.transport;
+      },
+    });
+    const stopping = executor.stop();
+    // Each worker acks the stop and then exits, which fires `close`.
+    for (const fake of [...fakes]) {
+      const stopMsg = fake.posted.find((m) => m.type === "stop");
+      if (stopMsg?.type === "stop") {
+        fake.emit({ type: "stopped", requestId: stopMsg.requestId });
+      }
+      fake.crash(new Error("worker exited"));
+    }
+    await stopping;
+    expect(fakes).toHaveLength(2);
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it("a worker exiting before it acks stop() still lets stop() finish", async () => {
+    const { executor, fakes } = harness({ poolSize: 1 });
+    const stopping = executor.stop();
+    fakes[0]!.crash(new Error("worker exited"));
+    await stopping;
+    expect(fakes).toHaveLength(1);
+  });
+
   it("rejects a poolSize below 1", () => {
     expect(() =>
       createWorkerFlushExecutor({

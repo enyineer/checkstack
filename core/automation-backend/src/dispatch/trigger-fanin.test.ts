@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { createHook, type HookSubscribeOptions } from "@checkstack/backend-api";
-import type { TriggerDefinition } from "../action-types";
+import { defineHook, type HookSubscribeOptions } from "@checkstack/backend-api";
+import { defineTrigger, type DefinedTriggerOf } from "@checkstack/automation-backend-api";
 import { createTriggerRegistry } from "../trigger-registry";
 import type { AutomationStore } from "../automation-store";
 import {
@@ -24,14 +24,15 @@ import { makeDispatchDeps } from "./test-fixtures";
  * the work-queue options at the wiring boundary.
  */
 
-function triggerFor(id: string): TriggerDefinition<{ id: string }> {
-  return {
+function triggerFor(id: string): DefinedTriggerOf<{ id: string }, void> {
+  const payloadSchema = z.object({ id: z.string() });
+  return defineTrigger({
     id,
-    displayName: id,
-    payloadSchema: z.object({ id: z.string() }),
-    hook: createHook<{ id: string }>(`test.${id}`),
-    contextKey: (p) => p.id,
-  };
+    label: id,
+    payloadSchema,
+    hook: defineHook({ id: `test.${id}`, payload: payloadSchema }),
+    contextKey: ({ payload: p }) => p.id,
+  });
 }
 
 const emptyStore: AutomationStore = {
@@ -73,7 +74,7 @@ describe("trigger fan-in — single-consumer (work-queue) contract", () => {
       hookId: string;
       options: HookSubscribeOptions | undefined;
     }> = [];
-    const onHook: OnHookFn = (hook, _listener, options) => {
+    const onHook: OnHookFn = ({ hook, listener: _listener, options }) => {
       captured.push({ hookId: hook.id, options });
       return async () => {};
     };

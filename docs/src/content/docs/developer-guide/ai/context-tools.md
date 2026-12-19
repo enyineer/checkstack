@@ -122,17 +122,30 @@ The slug must be one returned by `searchDocs` or `listDocs`, not constructed fro
 
 ## The script-context taxonomy
 
-Documentation grounding tells the model the conceptual "how"; the script tools give it the exact API. A script's available symbols and its test runner differ by WHERE the script lives, so the taxonomy enum carries all four contexts and the wire contract never has to widen. Each plugin's tool narrows its `context` input to its own two contexts, so the healthcheck tools accept only the healthcheck contexts and the automation tools accept only the automation contexts.
+Documentation grounding tells the model the conceptual "how"; the script tools give it the exact API. A script's available symbols and its test runner differ by WHERE the script lives, so the context is an open id contributed by the plugin that owns the runner. `ScriptContextKindSchema` in `@checkstack/ai-common` is a non-empty string, not an enum: the platform ships no list of contexts.
 
 ```ts
-import { ScriptContextKindSchema } from "@checkstack/ai-common";
-// "healthcheck-script"       inline TS health-check collector
-// "healthcheck-shell"        shell health-check collector
-// "automation-action-script" run_script automation action (TS)
-// "automation-action-shell"  run_shell automation action
+import { aiScriptContextExtensionPoint } from "@checkstack/ai-backend-api";
+
+// healthcheck-backend contributes "healthcheck-script" and "healthcheck-shell",
+// automation-backend contributes "automation-action-script" and
+// "automation-action-shell", a third party contributes its own.
+env.getExtensionPoint(aiScriptContextExtensionPoint).register({
+  context: {
+    id: "acme-script",
+    label: "Acme script",
+    language: "typescript",
+    sdkModule: "@acme/sdk",
+    helper: "defineAcme",
+    allowsManagedPackages: false,
+    starterExample: "export default defineAcme(async (ctx) => ({ ok: true }));",
+  },
+});
 ```
 
-The plugin-agnostic machinery that powers these tools stays in `ai-backend`: `resolveScriptContext` (exported from `@checkstack/ai-backend`) slices the generated SDK editor bundle, builds the per-context descriptors, and assembles the shell-env tables. Each plugin's tool imports `resolveScriptContext` from there, so `ai-backend` keeps NO dependency on the healthcheck or automation commons for these tools, and the per-plugin tools never reimplement bundle extraction.
+A shell context carries `shellEnv` (the reserved `CHECKSTACK_*` variables the runner injects) instead of an SDK module. A duplicate context id throws, naming both plugins, and a plugin's contexts leave on uninstall. Each plugin's tools narrow their own `context` input to the contexts that plugin contributed, so the healthcheck tools accept only the healthcheck contexts and the automation tools accept only the automation contexts. Any plugin can read every contributed context through `aiScriptContextCatalogRef`.
+
+The plugin-agnostic machinery stays in the contract package: `resolveScriptContext({ definition, bundle })` (exported from `@checkstack/ai-backend-api`) slices the generated SDK editor bundle and renders the shell-env table for a definition. Each plugin's tool calls it with its own definition, so `ai-backend` has NO dependency on the healthcheck or automation commons and the per-plugin tools never reimplement bundle extraction.
 
 ## healthcheck.getScriptContext and automation.getScriptContext
 

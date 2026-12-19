@@ -37,7 +37,7 @@ export function SeverityBandPills({
             aria-pressed={active}
             onClick={() => onToggle(band)}
             className={cn(
-              "inline-flex items-center gap-1 rounded-full border px-2 py-1 text-xs font-medium transition-colors",
+              "inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors",
               active
                 ? tone === "error"
                   ? "border-destructive/40 bg-destructive/10 text-destructive"

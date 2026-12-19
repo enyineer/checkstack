@@ -33,7 +33,7 @@ const CARDS: InboxCard[] = [
     systemIndex: 0,
     status: "unhealthy",
     isRead: false,
-    action: { label: "View incident", url: "/incident/config" },
+    action: { label: "View incident", url: "/incidents" },
   },
   {
     title: "SLO burn rate high on payments",
@@ -42,7 +42,7 @@ const CARDS: InboxCard[] = [
     systemIndex: 1,
     status: "degraded",
     isRead: false,
-    action: { label: "Open SLO", url: "/slo/" },
+    action: { label: "Open SLO", url: "/slos" },
   },
   {
     title: "Anomaly detected: latency",
@@ -59,7 +59,7 @@ const CARDS: InboxCard[] = [
     systemIndex: 2,
     status: "healthy",
     isRead: true,
-    action: { label: "View maintenance", url: "/maintenance/config" },
+    action: { label: "View maintenance", url: "/maintenance" },
   },
   {
     title: "Search latency recovered",
@@ -106,7 +106,7 @@ export async function seedNotificationInbox({
           kind: "catalog.system",
           id: system.id,
           name: system.name,
-          url: `/catalog/system/${system.id}`,
+          url: `/systems/${system.id}`,
           status: card.status,
         },
       ],

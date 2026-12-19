@@ -1,25 +1,23 @@
 import React from "react";
 import {
   Package,
-  Trash2,
+  Trash,
   Download,
   RefreshCw,
-  Recycle,
-  ShieldCheck,
-  ShieldAlert,
 } from "lucide-react";
 import {
   usePluginClient,
   accessApiRef,
+  readyData,
   useApi,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
 import { useSignal } from "@checkstack/signal-frontend";
 import {
   ScriptPackagesApi,
-  scriptPackagesAccess,
   PackageVersionSchema,
   SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL,
+  auditSeverityToKind,
 } from "@checkstack/script-packages-common";
 import { PackageNameCombobox } from "../components/PackageNameCombobox";
 import { PackageVersionCombobox } from "../components/PackageVersionCombobox";
@@ -27,17 +25,16 @@ import {
   applyLatestDistTag,
   versionFromHit,
 } from "../components/version-autofill";
-import { StatusPill } from "../components/StatusPill";
 import { SummaryPanel } from "../components/SummaryPanel";
 import { SurfaceList, SurfaceListRow } from "../components/SurfaceList";
+import { PackageStorageSummary } from "../components/PackageStorageSummary";
 import {
-  PageLayout,
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
+  SettingsPageLayout,
+  SettingsSection,
+  StatusBadge,
   Button,
   Input,
+  NumberInput,
   Label,
   Badge,
   Toggle,
@@ -46,28 +43,23 @@ import {
   AlertDescription,
   AccessDenied,
   LoadingSpinner,
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
+  QueryBoundary,
   Accordion,
   AccordionItem,
   AccordionTrigger,
   AccordionContent,
-  ConfirmationModal,
   usePerformance,
-  useInitOnceForKey,
+  useEditorForm,
   cn,
   formatBytes,
+  formatDateTime,
+  IdText,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import {
-  auditPostureTone,
-  installStatusTone,
-  satelliteStatusTone,
-  severityTone,
-  toneStyles,
+  auditPostureKind,
+  installStatusKind,
+  satelliteSyncKind,
 } from "./status-display";
 
 /**
@@ -92,31 +84,25 @@ function mbToBytes(value: number): number {
 const SettingsContent: React.FC = () => {
   const client = usePluginClient(ScriptPackagesApi);
   const accessApi = useApi(accessApiRef);
-  const { allowed, loading: accessLoading } = accessApi.useAccess(
-    scriptPackagesAccess.manage,
+  // The page is readable with the read rule (derived from the list procedure);
+  // every control that changes something is gated by its own mutation below.
+  const { allowed, loading: accessLoading } = accessApi.useProcedureAccess(
+    ScriptPackagesApi.contract.listPackages,
   );
 
-  const packagesQuery = client.listPackages.useQuery();
-  const installStateQuery = client.getInstallState.useQuery();
+  const packagesQuery = client.listPackages.useGatedQuery();
+  const installStateQuery = client.getInstallState.useGatedQuery({});
   // gcTime: 0 on the loader queries that seed editable form state via
   // useInitOnceForKey — otherwise stale-while-revalidate can race the
   // one-shot init and reopened editors would show pre-mutation values.
-  const registryQuery = client.getRegistryConfig.useQuery(undefined, {
+  const registryQuery = client.getRegistryConfig.useGatedQuery(undefined, {
     gcTime: 0,
   });
-  const sizeCapQuery = client.getSizeCapConfig.useQuery(undefined, {
+  const sizeCapQuery = client.getSizeCapConfig.useGatedQuery(undefined, {
     gcTime: 0,
   });
-  const storageQuery = client.getStorageConfig.useQuery(undefined, {
-    gcTime: 0,
-    // Poll while a migration is running so progress + completion show live.
-    refetchInterval: (query) =>
-      query.state.data?.migrationStatus === "migrating" ? 1500 : false,
-  });
-  const backendsQuery = client.listStorageBackends.useQuery();
-  const satellitesQuery = client.listSatelliteSyncState.useQuery();
-  const blobGcQuery = client.getBlobGcState.useQuery();
-  const auditQuery = client.getAuditState.useQuery();
+  const satellitesQuery = client.listSatelliteSyncState.useGatedQuery();
+  const auditQuery = client.getAuditState.useGatedQuery();
 
   // Live-refresh the audit findings when a scheduled or on-demand pass
   // completes (the runner broadcasts on completion).
@@ -124,73 +110,82 @@ const SettingsContent: React.FC = () => {
     void auditQuery.refetch();
   });
 
-  const addMutation = client.addPackage.useMutation();
-  const removeMutation = client.removePackage.useMutation();
-  const setEnabledMutation = client.setPackageEnabled.useMutation();
-  const installMutation = client.installNow.useMutation();
-  const migrateMutation = client.migrateStorage.useMutation();
-  const gcMutation = client.gcBlobs.useMutation();
-  const setRegistryMutation = client.setRegistryConfig.useMutation();
-  const setSizeCapMutation = client.setSizeCapConfig.useMutation();
-  const setStorageBackendMutation = client.setStorageBackend.useMutation();
-  const auditMutation = client.auditNow.useMutation();
+  const addMutation = client.addPackage.useGatedMutation();
+  const removeMutation = client.removePackage.useGatedMutation();
+  const setEnabledMutation = client.setPackageEnabled.useGatedMutation();
+  const installMutation = client.installNow.useGatedMutation();
+  const setRegistryMutation = client.setRegistryConfig.useGatedMutation();
+  const setSizeCapMutation = client.setSizeCapConfig.useGatedMutation();
+  const auditMutation = client.auditNow.useGatedMutation();
 
   const { isLowPower } = usePerformance();
   const [name, setName] = React.useState("");
   const [version, setVersion] = React.useState("");
-  const [migrateTarget, setMigrateTarget] = React.useState<string>("");
-  const [confirmMigrate, setConfirmMigrate] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   // Editable Advanced-config state, seeded once from the loader queries.
-  const [registryUrl, setRegistryUrl] = React.useState("");
-  const [ignoreScripts, setIgnoreScripts] = React.useState(true);
-  // Write-only: blank = leave the stored token untouched. The schema returns
-  // only `hasAuthToken`, never the value, so the input always starts empty.
-  const [authTokenInput, setAuthTokenInput] = React.useState("");
-  const [warnMb, setWarnMb] = React.useState("");
-  const [blockMb, setBlockMb] = React.useState("");
-  const [storageBackend, setStorageBackend] = React.useState("");
 
   // Seed editable state once per persisted version. Using `updatedAt` as the
   // key re-seeds the form after a successful save (the mutation invalidates
   // the query → a fresh `updatedAt`) without clobbering in-progress edits on
   // unrelated background refetches.
-  useInitOnceForKey(
-    registryQuery.data,
-    registryQuery.data?.updatedAt?.toISOString() ?? "registry",
-    (cfg) => {
-      setRegistryUrl(cfg.registryUrl);
-      setIgnoreScripts(cfg.ignoreScripts);
-      setAuthTokenInput("");
-    },
-  );
-  useInitOnceForKey(sizeCapQuery.data, "size-cap", (cfg) => {
-    setWarnMb(String(cfg.warnBytes / (1024 * 1024)));
-    setBlockMb(String(cfg.blockBytes / (1024 * 1024)));
+  // One editor per section, each seeded from its own loader query.
+  // The forms prefill from the loaded config (a neutral fallback); a failed
+  // read is named in the alert at the top of the page.
+  const registryConfig = readyData(registryQuery);
+  const registryEditor = useEditorForm({
+    data: registryConfig,
+    key: (cfg) => cfg.updatedAt?.toISOString() ?? "registry",
+    // Write-only: blank = leave the stored token untouched. The schema returns
+    // only `hasAuthToken`, never the value, so the input always starts empty.
+    toForm: (cfg) => ({
+      registryUrl: cfg.registryUrl,
+      ignoreScripts: cfg.ignoreScripts,
+      authTokenInput: "",
+    }),
+    initial: { registryUrl: "", ignoreScripts: true, authTokenInput: "" },
   });
-  useInitOnceForKey(
-    storageQuery.data,
-    storageQuery.data?.activeBackend ?? "storage",
-    (cfg) => {
-      setStorageBackend(cfg.activeBackend);
-    },
-  );
+  const { registryUrl, ignoreScripts, authTokenInput } = registryEditor.form;
+  const setRegistryUrl = (value: string) =>
+    registryEditor.patch({ registryUrl: value });
+  const setIgnoreScripts = (value: boolean) =>
+    registryEditor.patch({ ignoreScripts: value });
+  const setAuthTokenInput = (value: string) =>
+    registryEditor.patch({ authTokenInput: value });
+
+  const sizeCapEditor = useEditorForm({
+    data: readyData(sizeCapQuery),
+    key: () => "size-cap",
+    toForm: (cfg): { warnMb: number | undefined; blockMb: number | undefined } => ({
+      warnMb: cfg.warnBytes / (1024 * 1024),
+      blockMb: cfg.blockBytes / (1024 * 1024),
+    }),
+    initial: { warnMb: undefined, blockMb: undefined },
+  });
+  const { warnMb, blockMb } = sizeCapEditor.form;
+  const setWarnMb = (value: number | undefined) => sizeCapEditor.patch({ warnMb: value });
+  const setBlockMb = (value: number | undefined) => sizeCapEditor.patch({ blockMb: value });
 
   if (accessLoading) return <LoadingSpinner />;
   if (!allowed) {
     return (
-      <PageLayout title="Script packages" icon={Package}>
+      <SettingsPageLayout title="Script packages">
         <AccessDenied />
-      </PageLayout>
+      </SettingsPageLayout>
     );
   }
 
-  const packages = packagesQuery.data?.items ?? [];
-  const installState = installStateQuery.data;
-  const sizeCap = sizeCapQuery.data;
-  const storage = storageQuery.data;
-  const satellites = satellitesQuery.data?.items ?? [];
+  const installState = readyData(installStateQuery);
+  const sizeCap = readyData(sizeCapQuery);
+  const satellites = readyData(satellitesQuery)?.items ?? [];
+  // Reads that only fill in values: a failed one is named in one alert (with
+  // a retry) instead of showing as "unknown", "never" or an empty list.
+  const failedReads = [
+    { label: "install state", read: installStateQuery },
+    { label: "registry", read: registryQuery },
+    { label: "size limits", read: sizeCapQuery },
+    { label: "satellite sync", read: satellitesQuery },
+  ].filter(({ read }) => read.state === "error");
 
   // Inline pinned-version validation: mirror the backend `addPackage`
   // (PackageVersionSchema) so an invalid free-typed version is surfaced
@@ -227,16 +222,6 @@ const SettingsContent: React.FC = () => {
     }
   };
 
-  const handleGc = async () => {
-    setError(null);
-    try {
-      const res = await gcMutation.mutateAsync({});
-      if (!res.ran && res.reason) setError(res.reason);
-    } catch (error_) {
-      setError(extractErrorMessage(error_));
-    }
-  };
-
   const handleAudit = async () => {
     setError(null);
     try {
@@ -253,7 +238,7 @@ const SettingsContent: React.FC = () => {
       await setRegistryMutation.mutateAsync({
         registryUrl: registryUrl.trim(),
         // Scoped registries are not editable in this UI yet; preserve them.
-        scopedRegistries: registryQuery.data?.scopedRegistries ?? [],
+        scopedRegistries: registryConfig?.scopedRegistries ?? [],
         ignoreScripts,
         // Write-only: only send when the admin typed something. A blank field
         // leaves the stored token untouched.
@@ -271,7 +256,7 @@ const SettingsContent: React.FC = () => {
       // Empty string clears the stored token (per the backend handler).
       await setRegistryMutation.mutateAsync({
         registryUrl: registryUrl.trim(),
-        scopedRegistries: registryQuery.data?.scopedRegistries ?? [],
+        scopedRegistries: registryConfig?.scopedRegistries ?? [],
         ignoreScripts,
         authToken: "",
       });
@@ -283,8 +268,8 @@ const SettingsContent: React.FC = () => {
 
   const handleSaveSizeCap = async () => {
     setError(null);
-    const warn = Number(warnMb);
-    const block = Number(blockMb);
+    const warn = warnMb ?? Number.NaN;
+    const block = blockMb ?? Number.NaN;
     if (!Number.isFinite(warn) || !Number.isFinite(block) || warn <= 0 || block <= 0) {
       setError("Size thresholds must be positive numbers (MB).");
       return;
@@ -299,49 +284,21 @@ const SettingsContent: React.FC = () => {
     }
   };
 
-  const handleSaveStorageBackend = async () => {
-    setError(null);
-    if (!storageBackend) return;
-    try {
-      await setStorageBackendMutation.mutateAsync({ backend: storageBackend });
-    } catch (error_) {
-      setError(extractErrorMessage(error_));
-    }
-  };
-
-  const handleMigrate = async () => {
-    setError(null);
-    setConfirmMigrate(false);
-    if (!migrateTarget) return;
-    try {
-      const res = await migrateMutation.mutateAsync({ target: migrateTarget });
-      if (!res.started && res.reason) setError(res.reason);
-    } catch (error_) {
-      setError(extractErrorMessage(error_));
-    }
-  };
-
   const overWarn =
     installState && sizeCap
       ? installState.totalSizeBytes > sizeCap.warnBytes
       : false;
 
-  const blobGc = blobGcQuery.data;
-  const audit = auditQuery.data;
+  const audit = readyData(auditQuery);
   const auditAdvisories = audit?.advisories ?? [];
   const auditState = audit?.state;
-  const auditTone = auditPostureTone({
+  const auditStatus = auditPostureKind({
     total: auditAdvisories.length,
     counts: auditState?.counts,
   });
-  const availableBackends = backendsQuery.data?.backends ?? [];
-  const migrating = storage?.migrationStatus === "migrating";
-  const migrationTargets = availableBackends.filter(
-    (b) => b !== storage?.activeBackend,
-  );
 
   return (
-    <PageLayout title="Script packages" icon={Package}>
+    <SettingsPageLayout title="Script packages">
       <div className="space-y-6">
       {error && (
         <Alert variant="error">
@@ -349,45 +306,68 @@ const SettingsContent: React.FC = () => {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
+      {failedReads.length > 0 && (
+        <Alert variant="error">
+          <AlertTitle>Some settings could not be loaded</AlertTitle>
+          <AlertDescription>
+            Not loaded: {failedReads.map(({ label }) => label).join(", ")}.
+            Values shown for them are not current.{" "}
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="h-auto px-0"
+              onClick={() => {
+                for (const { read } of failedReads) void read.refetch();
+              }}
+            >
+              Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Install state */}
       <SummaryPanel
-        tone={installStatusTone(installState?.status)}
+        id="install"
+        status={overWarn ? "degraded" : "neutral"}
         title="Install state"
         hero={
           installState?.totalSizeBytes === undefined
             ? "—"
             : formatBytes(installState.totalSizeBytes)
         }
-        heroToneClass={overWarn ? "text-status-warn" : undefined}
         caption="installed size"
         trailing={
           <>
-            <StatusPill
-              tone={installStatusTone(installState?.status)}
+            <StatusBadge
+              size="sm"
+              status={installStatusKind(installState?.status)}
               label={installState?.status ?? "unknown"}
             />
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleInstall}
-              disabled={
-                installMutation.isPending ||
-                installState?.status === "installing"
-              }
-            >
-              <Download className="h-4 w-4" />
-              {installState?.status === "installing"
-                ? "Installing…"
-                : "Install now"}
-            </Button>
+            {installMutation.allowed && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleInstall}
+                disabled={
+                  installMutation.isPending ||
+                  installState?.status === "installing"
+                }
+              >
+                <Download className="h-4 w-4" />
+                {installState?.status === "installing"
+                  ? "Installing…"
+                  : "Install now"}
+              </Button>
+            )}
           </>
         }
       >
         {(installState?.errorMessage || (overWarn && sizeCap)) && (
           <div className="space-y-1">
             {installState?.errorMessage && (
-              <p className="text-xs text-status-down">
+              <p className="text-xs text-status-down-text">
                 {installState.errorMessage}
               </p>
             )}
@@ -403,62 +383,66 @@ const SettingsContent: React.FC = () => {
 
       {/* Vulnerability audit */}
       <SummaryPanel
-        tone={auditTone}
-        icon={
-          auditAdvisories.length > 0 ? (
-            <ShieldAlert className="h-4 w-4 text-status-down" />
-          ) : (
-            <ShieldCheck className="h-4 w-4 text-status-ok" />
-          )
-        }
+        id="audit"
+        status={audit ? auditStatus : "neutral"}
         title="Vulnerability audit"
-        hero={String(auditAdvisories.length)}
-        heroToneClass={
-          auditAdvisories.length === 0 ? toneStyles.ok.text : undefined
+        hero={audit ? String(auditAdvisories.length) : "—"}
+        caption={
+          auditQuery.state === "error"
+            ? "not loaded"
+            : audit
+              ? auditAdvisories.length === 0
+                ? "clean"
+                : "open advisories"
+              : "loading"
         }
-        caption={auditAdvisories.length === 0 ? "clean" : "open advisories"}
         trailing={
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={handleAudit}
-            disabled={auditMutation.isPending || migrating}
-          >
-            <RefreshCw
-              className={cn(
-                "h-4 w-4",
-                auditMutation.isPending && !isLowPower && "animate-spin",
-              )}
-            />
-            {auditMutation.isPending ? "Auditing…" : "Audit now"}
-          </Button>
+          auditMutation.allowed ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={handleAudit}
+              disabled={auditMutation.isPending}
+            >
+              <RefreshCw
+                className={cn(
+                  "h-4 w-4",
+                  auditMutation.isPending && !isLowPower && "animate-spin",
+                )}
+              />
+              {auditMutation.isPending ? "Auditing…" : "Audit now"}
+            </Button>
+          ) : undefined
         }
         meta={
           <>
             <span className="text-xs text-muted-foreground">Last run:</span>
             <Badge variant="secondary">
               {auditState?.lastRunAt
-                ? new Date(auditState.lastRunAt).toLocaleString()
+                ? formatDateTime(auditState.lastRunAt)
                 : "never"}
             </Badge>
             {auditState && auditState.total > 0 && (
               <>
                 {auditState.counts.critical > 0 && (
-                  <StatusPill
-                    tone="down"
+                  <StatusBadge
+                    size="sm"
+                    status={auditSeverityToKind({ severity: "critical" })}
                     label={`${auditState.counts.critical} critical`}
                   />
                 )}
                 {auditState.counts.high > 0 && (
-                  <StatusPill
-                    tone="down"
+                  <StatusBadge
+                    size="sm"
+                    status={auditSeverityToKind({ severity: "high" })}
                     label={`${auditState.counts.high} high`}
                   />
                 )}
                 {auditState.counts.moderate > 0 && (
-                  <StatusPill
-                    tone="warn"
+                  <StatusBadge
+                    size="sm"
+                    status={auditSeverityToKind({ severity: "moderate" })}
                     label={`${auditState.counts.moderate} moderate`}
                   />
                 )}
@@ -477,17 +461,24 @@ const SettingsContent: React.FC = () => {
             below cover every severity.
           </p>
           {auditState?.errorMessage && (
-            <p className="text-xs text-status-down">
+            <p className="text-xs text-status-down-text">
               Last audit failed: {auditState.errorMessage}
             </p>
           )}
-          {auditAdvisories.length === 0 ? (
-            <p className="text-sm text-muted-foreground italic">
-              No known vulnerabilities in the installed tree.
-            </p>
-          ) : (
+          <QueryBoundary
+            query={auditQuery}
+            resource="audit findings"
+            loading={<LoadingSpinner />}
+            isEmpty={(data) => data.advisories.length === 0}
+            empty={
+              <p className="text-sm text-muted-foreground italic">
+                No known vulnerabilities in the installed tree.
+              </p>
+            }
+          >
+            {(data) => (
             <SurfaceList>
-              {auditAdvisories.map((a) => (
+              {data.advisories.map((a) => (
                 <SurfaceListRow key={`${a.packageName} ${a.advisoryId}`}>
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="truncate font-mono text-sm">
@@ -504,30 +495,34 @@ const SettingsContent: React.FC = () => {
                           rel="noreferrer"
                           className="hover:underline"
                         >
-                          {a.title || a.advisoryId}
+                          {a.title || <IdText value={a.advisoryId} />}
                         </a>
                       ) : (
-                        a.title || a.advisoryId
+                        a.title || <IdText value={a.advisoryId} />
                       )}
                     </span>
                   </span>
-                  <StatusPill
-                    tone={severityTone(a.severity)}
+                  <StatusBadge
+                    size="sm"
+                    status={auditSeverityToKind({ severity: a.severity })}
                     label={a.severity}
                   />
                 </SurfaceListRow>
               ))}
             </SurfaceList>
-          )}
+            )}
+          </QueryBoundary>
         </div>
       </SummaryPanel>
 
       {/* Allowlist */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Allowed packages</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <SettingsSection
+        id="packages"
+        title="Allowed packages"
+        description="Pinned, lightweight pure-JS packages scripts may import. Disable a package to keep its pin without installing it."
+      >
+        <div className="space-y-4">
+          {addMutation.allowed && (
           <div className="flex items-end gap-2">
             <div className="flex-1">
               <Label htmlFor="pkg-name">Package</Label>
@@ -582,55 +577,79 @@ const SettingsContent: React.FC = () => {
               Add
             </Button>
           </div>
-          {versionError && (
+          )}
+          {addMutation.allowed && versionError && (
             <p className="text-xs text-destructive">{versionError}</p>
           )}
 
-          {packages.length === 0 ? (
-            <p className="text-sm text-muted-foreground italic">
-              No packages yet. Add pinned, lightweight pure-JS packages.
-            </p>
-          ) : (
+          <QueryBoundary
+            query={packagesQuery}
+            resource="packages"
+            loading={<LoadingSpinner />}
+            isEmpty={(data) => data.items.length === 0}
+            empty={
+              <p className="text-sm text-muted-foreground italic">
+                No packages yet. Add pinned, lightweight pure-JS packages.
+              </p>
+            }
+          >
+            {(data) => (
             <SurfaceList>
-              {packages.map((pkg) => (
+              {data.items.map((pkg) => (
                 <SurfaceListRow key={pkg.name}>
                   <span className="flex min-w-0 items-center gap-2 truncate font-mono text-sm">
                     <Package className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     {pkg.name}@{pkg.version}
                   </span>
                   <div className="flex shrink-0 items-center gap-2">
-                    <Toggle
-                      checked={pkg.enabled}
-                      onCheckedChange={(enabled) =>
-                        setEnabledMutation.mutate({ name: pkg.name, enabled })
-                      }
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="text-destructive"
-                      onClick={() => removeMutation.mutate({ name: pkg.name })}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    {setEnabledMutation.allowed ? (
+                      <Toggle
+                        aria-label={`Enable ${pkg.name}`}
+                        checked={pkg.enabled}
+                        onCheckedChange={(enabled) =>
+                          setEnabledMutation.mutate({ name: pkg.name, enabled })
+                        }
+                      />
+                    ) : (
+                      <StatusBadge
+                        size="sm"
+                        status={pkg.enabled ? "up" : "paused"}
+                        label={pkg.enabled ? "Enabled" : "Disabled"}
+                      />
+                    )}
+                    {removeMutation.allowed && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive"
+                        aria-label={`Remove ${pkg.name}`}
+                        onClick={() =>
+                          removeMutation.mutate({ name: pkg.name })
+                        }
+                      >
+                        <Trash className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 </SurfaceListRow>
               ))}
             </SurfaceList>
-          )}
-        </CardContent>
-      </Card>
+            )}
+          </QueryBoundary>
+        </div>
+      </SettingsSection>
 
       {/* Advanced configuration — collapsed by default so the common case
-          (install state + allowlist above) stays the focus. Registry /
-          storage are read-only summaries; the storage section also holds
-          the rare, destructive migrate flow behind a confirmation modal. */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Advanced</CardTitle>
-        </CardHeader>
-        <CardContent>
+          (install state + allowlist above) stays the focus. Package archives
+          live in the Storage platform; the storage section only summarizes
+          it and links to Settings > Storage, where adapters are managed. */}
+      <SettingsSection
+        id="advanced"
+        title="Advanced"
+        description="Registry, where archives are stored, size caps and satellite sync."
+      >
+        <div>
           <Accordion type="multiple" className="w-full">
             <AccordionItem value="registry" className="border-b">
               <AccordionTrigger className="text-sm hover:no-underline">
@@ -643,6 +662,7 @@ const SettingsContent: React.FC = () => {
                     id="registry-url"
                     value={registryUrl}
                     onChange={(e) => setRegistryUrl(e.target.value)}
+                    disabled={!setRegistryMutation.allowed}
                     placeholder="https://registry.npmjs.org/"
                     className="font-mono"
                   />
@@ -651,12 +671,14 @@ const SettingsContent: React.FC = () => {
                   <Toggle
                     checked={ignoreScripts}
                     onCheckedChange={setIgnoreScripts}
+                    disabled={!setRegistryMutation.allowed}
                     aria-label="Ignore install scripts"
                   />
                   <span className="text-muted-foreground">
                     Ignore install scripts
                   </span>
                 </div>
+                {setRegistryMutation.allowed && (
                 <div>
                   <Label htmlFor="registry-token">Auth token</Label>
                   <Input
@@ -665,12 +687,14 @@ const SettingsContent: React.FC = () => {
                     value={authTokenInput}
                     onChange={(e) => setAuthTokenInput(e.target.value)}
                     placeholder={
-                      registryQuery.data?.hasAuthToken
+                      registryConfig?.hasAuthToken
                         ? "Configured. Type to replace, or leave blank to keep."
                         : "None. Enter a token to configure."
                     }
                   />
                 </div>
+                )}
+                {setRegistryMutation.allowed && (
                 <div className="flex items-center gap-2">
                   <Button
                     type="button"
@@ -682,11 +706,11 @@ const SettingsContent: React.FC = () => {
                   >
                     Save registry
                   </Button>
-                  {registryQuery.data?.hasAuthToken && (
+                  {registryConfig?.hasAuthToken && (
                     <Button
                       type="button"
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       onClick={handleClearAuthToken}
                       disabled={setRegistryMutation.isPending}
                     >
@@ -694,133 +718,16 @@ const SettingsContent: React.FC = () => {
                     </Button>
                   )}
                 </div>
+                )}
               </AccordionContent>
             </AccordionItem>
 
             <AccordionItem value="storage" className="border-b">
               <AccordionTrigger className="text-sm hover:no-underline">
-                <span className="flex items-center gap-2">
-                  Storage backend
-                  {migrating && (
-                    <Badge variant="secondary" className="font-normal">
-                      <RefreshCw
-                        className={cn(
-                          "mr-1 h-3 w-3",
-                          !isLowPower && "animate-spin",
-                        )}
-                      />
-                      migrating
-                    </Badge>
-                  )}
-                </span>
+                Where archives are stored
               </AccordionTrigger>
               <AccordionContent className="space-y-3 text-sm">
-                <div className="flex flex-wrap items-end gap-2">
-                  <div className="w-48">
-                    <Label htmlFor="active-backend">Active backend</Label>
-                    <Select
-                      value={storageBackend}
-                      onValueChange={setStorageBackend}
-                      disabled={migrating}
-                    >
-                      <SelectTrigger id="active-backend">
-                        <SelectValue placeholder="Select backend" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {availableBackends.map((b) => (
-                          <SelectItem key={b} value={b}>
-                            {b}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button
-                    type="button"
-                    onClick={handleSaveStorageBackend}
-                    disabled={
-                      !storageBackend ||
-                      storageBackend === storage?.activeBackend ||
-                      migrating ||
-                      setStorageBackendMutation.isPending
-                    }
-                  >
-                    Set active
-                  </Button>
-                  {migrating && (
-                    <Badge variant="secondary">
-                      <RefreshCw
-                        className={cn(
-                          "mr-1 h-3 w-3",
-                          !isLowPower && "animate-spin",
-                        )}
-                      />
-                      migrating to {storage?.migrationTarget} (
-                      {storage?.migratedCount} copied)
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Setting the active backend does not move existing blobs - use
-                  Migrate below to copy them. Use this only for an initial
-                  selection or when both backends already hold every blob.
-                </p>
-
-                {storage?.migrationStatus === "error" &&
-                  storage.migrationError && (
-                    <p className="text-xs text-status-down">
-                      Migration failed: {storage.migrationError}
-                    </p>
-                  )}
-                {storage?.migrationStatus === "completed" && (
-                  <p className="text-xs text-status-ok">
-                    Migration complete. Active backend is now{" "}
-                    {storage.activeBackend}.
-                  </p>
-                )}
-
-                {/* Migrate: copy all blobs to a target backend, then flip.
-                    Guarded by a confirmation modal so the destructive flow
-                    is never a single stray click. */}
-                {migrationTargets.length > 0 && (
-                  <div className="flex items-end gap-2">
-                    <div className="w-48">
-                      <Label htmlFor="migrate-target">Migrate blobs to</Label>
-                      <Select
-                        value={migrateTarget}
-                        onValueChange={setMigrateTarget}
-                        disabled={migrating}
-                      >
-                        <SelectTrigger id="migrate-target">
-                          <SelectValue placeholder="Select target backend" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {migrationTargets.map((b) => (
-                            <SelectItem key={b} value={b}>
-                              {b}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <Button
-                      type="button"
-                      onClick={() => setConfirmMigrate(true)}
-                      disabled={
-                        !migrateTarget || migrating || migrateMutation.isPending
-                      }
-                    >
-                      <RefreshCw className="h-4 w-4" />
-                      Migrate
-                    </Button>
-                  </div>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  Migration copies every blob to the target, verifies each by
-                  content hash, then atomically switches the active backend.
-                  Reads fall back across both backends while it runs, so
-                  scripts keep working. Installs are paused during a migration.
-                </p>
+                <PackageStorageSummary />
               </AccordionContent>
             </AccordionItem>
 
@@ -835,87 +742,45 @@ const SettingsContent: React.FC = () => {
                 </p>
                 <div className="flex flex-wrap items-end gap-2">
                   <div className="w-40">
-                    <Label htmlFor="warn-mb">Warn at (MB)</Label>
-                    <Input
+                    <Label htmlFor="warn-mb">Warn at</Label>
+                    <NumberInput
                       id="warn-mb"
-                      type="number"
-                      min={1}
                       value={warnMb}
-                      onChange={(e) => setWarnMb(e.target.value)}
+                      onChange={setWarnMb}
+                      optional
+                      min={1}
+                      unit="MB"
+                      disabled={!setSizeCapMutation.allowed}
                       placeholder="150"
                     />
                   </div>
                   <div className="w-40">
-                    <Label htmlFor="block-mb">Block at (MB)</Label>
-                    <Input
+                    <Label htmlFor="block-mb">Block at</Label>
+                    <NumberInput
                       id="block-mb"
-                      type="number"
-                      min={1}
                       value={blockMb}
-                      onChange={(e) => setBlockMb(e.target.value)}
+                      onChange={setBlockMb}
+                      optional
+                      min={1}
+                      unit="MB"
+                      disabled={!setSizeCapMutation.allowed}
                       placeholder="300"
                     />
                   </div>
+                  {setSizeCapMutation.allowed && (
                   <Button
                     type="button"
                     onClick={handleSaveSizeCap}
                     disabled={
-                      !warnMb.trim() ||
-                      !blockMb.trim() ||
+                      warnMb === undefined ||
+                      blockMb === undefined ||
                       setSizeCapMutation.isPending
                     }
                   >
                     Save thresholds
                   </Button>
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-
-            <AccordionItem value="gc" className="border-b">
-              <AccordionTrigger className="text-sm hover:no-underline">
-                <span className="flex items-center gap-2">
-                  <Recycle className="h-3.5 w-3.5 text-muted-foreground" />
-                  Storage cleanup
-                </span>
-              </AccordionTrigger>
-              <AccordionContent className="space-y-3 text-sm">
-                <p className="text-xs text-muted-foreground">
-                  Garbage collection prunes content-addressed blobs no longer
-                  referenced by the current or recently-superseded package set,
-                  reclaiming Postgres / S3 storage. It runs automatically once a
-                  day; unreferenced blobs are kept for a grace period before
-                  deletion so in-flight syncs are never disrupted.
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-muted-foreground">Last run:</span>
-                  <Badge variant="secondary">
-                    {blobGc?.lastRunAt
-                      ? new Date(blobGc.lastRunAt).toLocaleString()
-                      : "never"}
-                  </Badge>
-                  {blobGc && blobGc.lastRunAt && (
-                    <Badge variant="secondary">
-                      {blobGc.lastDeleted} blob(s),{" "}
-                      {formatBytes(blobGc.lastBytesReclaimed)} reclaimed
-                    </Badge>
                   )}
                 </div>
-                {blobGc && blobGc.totalBytesReclaimed > 0 && (
-                  <div className="text-xs text-muted-foreground">
-                    Total reclaimed to date:{" "}
-                    {formatBytes(blobGc.totalBytesReclaimed)}
-                  </div>
-                )}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleGc}
-                  disabled={gcMutation.isPending || migrating}
-                >
-                  <Recycle className="h-4 w-4" />
-                  {gcMutation.isPending ? "Cleaning up…" : "Run cleanup now"}
-                </Button>
               </AccordionContent>
             </AccordionItem>
 
@@ -928,11 +793,12 @@ const SettingsContent: React.FC = () => {
                   <SurfaceList>
                     {satellites.map((s) => (
                       <SurfaceListRow key={s.satelliteId}>
-                        <span className="truncate font-mono text-sm">
-                          {s.satelliteId}
+                        <span className="truncate text-sm">
+                          {s.satelliteName ?? "Unknown satellite"}
                         </span>
-                        <StatusPill
-                          tone={satelliteStatusTone(s.status)}
+                        <StatusBadge
+                          size="sm"
+                          status={satelliteSyncKind(s.status)}
                           label={s.status}
                         />
                       </SurfaceListRow>
@@ -942,27 +808,18 @@ const SettingsContent: React.FC = () => {
               </AccordionItem>
             )}
           </Accordion>
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
       </div>
-
-      <ConfirmationModal
-        isOpen={confirmMigrate}
-        onClose={() => setConfirmMigrate(false)}
-        onConfirm={handleMigrate}
-        title="Migrate storage backend"
-        message={`Copy every blob to "${migrateTarget}", verify by content hash, then atomically switch the active backend. Installs are paused until the migration completes. Continue?`}
-        confirmText="Migrate"
-        variant="warning"
-        isLoading={migrateMutation.isPending}
-      />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 };
 
 /**
  * Admin Settings -> Script Packages page. Curates the pinned allowlist,
  * shows install state + size, summarises registry / storage config, and
- * surfaces per-satellite sync status. Gated by `script-packages.manage`.
+ * surfaces per-satellite sync status. Readable with `script-packages.read`;
+ * every control that changes something is gated on its own procedure
+ * (`script-packages.manage`).
  */
 export const ScriptPackagesSettingsPage = wrapInSuspense(SettingsContent);

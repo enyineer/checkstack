@@ -10,11 +10,15 @@ export interface BuildPreviewProcessDefsInput {
   /** Instance namespace for shared-infra isolation (e.g. "preview"). */
   readonly namespace: string;
   /**
-   * Isolated CHECKSTACK_DATA_DIR for the preview's script-package store, seeded
-   * from the dev instance so its package trees are already built (no cold
-   * `bun install --offline` reconcile). See {@link previewDataDir}.
+   * The preview's own state folders, outside every checkout (see
+   * {@link previewStatePaths}): CHECKSTACK_DATA_DIR for the script-package
+   * store, seeded from the dev instance so its package trees are already built,
+   * and CHECKSTACK_RUNTIME_PLUGINS_DIR for runtime plugin installs.
    */
-  readonly dataDir: string;
+  readonly statePaths: {
+    readonly dataDir: string;
+    readonly runtimePluginsDir: string;
+  };
 }
 
 /**
@@ -41,14 +45,14 @@ export function buildPreviewProcessDefs({
   vitePort,
   previewDatabaseUrl,
   namespace,
-  dataDir,
+  statePaths,
 }: BuildPreviewProcessDefsInput): ProcessDef[] {
   return [
     {
       id: "backend",
       label: `preview backend :${backendPort}`,
       command: "bun",
-      args: ["--env-file=../../.env", "--watch", "src/index.ts"],
+      args: ["--env-file=../../.env", "--watch", "src/dev.ts"],
       cwd: "core/backend",
       oneShot: false,
       env: {
@@ -57,7 +61,8 @@ export function buildPreviewProcessDefs({
         INTERNAL_URL: `http://localhost:${backendPort}`,
         DATABASE_URL: previewDatabaseUrl,
         CHECKSTACK_INSTANCE_NAMESPACE: namespace,
-        CHECKSTACK_DATA_DIR: dataDir,
+        CHECKSTACK_DATA_DIR: statePaths.dataDir,
+        CHECKSTACK_RUNTIME_PLUGINS_DIR: statePaths.runtimePluginsDir,
       },
     },
     {

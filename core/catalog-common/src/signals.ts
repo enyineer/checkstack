@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createSignal } from "@checkstack/signal-common";
+import { catalogAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -11,7 +12,7 @@ import { pluginMetadata } from "./plugin-metadata";
  * from it, so an open catalog/system page never serves a stale list after an
  * out-of-band change.
  *
- * Catalog reads are coarse (one `getSystems` list backs the catalog page AND
+ * Catalog reads are coarse (one `listSystems` list backs the catalog page AND
  * the system detail page, which resolves a system by finding it in that list),
  * so a single coarse "changed" signal is the right granularity: the
  * auto-invalidator keys off `pluginId`, not the payload. The payload is
@@ -19,7 +20,10 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const CATALOG_CHANGED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: catalogAccess.system.read,
   event: "changed",
+  scope: "plugin",
   payloadSchema: z.object({
     /** Which kind of catalog entity changed. */
     entity: z.enum(["system", "group", "environment", "membership"]),
@@ -27,5 +31,28 @@ export const CATALOG_CHANGED = createSignal({
     action: z.enum(["created", "updated", "deleted"]),
     /** The affected entity id, when applicable. */
     id: z.string().optional(),
+  }),
+});
+
+/**
+ * Broadcast when something on ONE system's hub changed: its health status, an
+ * incident or maintenance linked to it, a dependency edge, ... Emitted by
+ * catalog-backend from the change hooks the hub contributors declare, and by
+ * a domain backend directly where it has no hook (health status changes).
+ *
+ * Keyed to the catalog plugin, so the frontend auto-invalidator refreshes
+ * `getSystemSituation` / `getSystemActivity` without catalog-frontend listing
+ * any foreign signal. `systemId` is the resource key for targeted consumers.
+ */
+export const SYSTEM_SITUATION_CHANGED = createSignal({
+  pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: catalogAccess.system.read,
+  event: "system.situation_changed",
+  scope: "plugin",
+  payloadSchema: z.object({
+    systemId: z.string(),
+    /** Source that changed, e.g. `"healthcheck"` or `"incident"`. */
+    sourceId: z.string().optional(),
   }),
 });

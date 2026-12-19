@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { configString, configSecret, Versioned } from "@checkstack/backend-api";
+import { configString, secret, Versioned } from "@checkstack/backend-api";
 import type {
   ConnectionOption,
   GetConnectionOptionsParams,
   IntegrationProvider,
   TestConnectionResult,
 } from "@checkstack/integration-backend";
-import { extractErrorMessage } from "@checkstack/common";
+import { defineForm, extractErrorMessage, field } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 // ─── Provider id ─────────────────────────────────────────────────────────
@@ -21,7 +21,7 @@ export const TEAMS_PROVIDER_LOCAL_ID = "teams";
  * the editor knows which integration provider backs their dropdowns, and it
  * matches the `qualifiedId` the integration provider registry assigns.
  */
-export const TEAMS_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${TEAMS_PROVIDER_LOCAL_ID}`;
+export const TEAMS_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${TEAMS_PROVIDER_LOCAL_ID}` as const;
 
 // ─── Resolver names ─────────────────────────────────────────────────────
 
@@ -38,13 +38,52 @@ export const TEAMS_RESOLVERS = {
 
 // ─── Connection schema ──────────────────────────────────────────────────
 
-export const TeamsConnectionSchema = z.object({
-  tenantId: configString({}).describe("Azure AD Tenant ID"),
-  clientId: configString({}).describe("Azure AD Application (Client) ID"),
-  clientSecret: configSecret({ id: "clientSecret" }).describe(
-    "Azure AD Client Secret",
-  ),
-});
+export const TeamsConnectionSchema = defineForm(
+  z.object({
+    tenantId: field.ui(
+      configString({})
+        .min(1)
+        .max(255)
+        .regex(/^[A-Za-z0-9._-]+$/, "Must be a tenant GUID or domain name"),
+      {
+        label: "Tenant ID",
+        description: "Azure AD tenant ID (GUID or domain)",
+        help: {
+          summary: "Azure Portal > Microsoft Entra ID > Overview > Tenant ID, or your tenant's domain name.",
+        },
+        placeholder: "00000000-0000-0000-0000-000000000000",
+        section: "app",
+      },
+    ),
+    clientId: field.ui(configString({}).min(1).max(255), {
+      label: "Client ID",
+      description: "Azure AD application (client) ID",
+      help: {
+        summary: "Azure Portal > App registrations > your app > Overview > Application (client) ID.",
+      },
+      placeholder: "00000000-0000-0000-0000-000000000000",
+      section: "app",
+    }),
+    clientSecret: field.ui(secret({ id: "clientSecret" }).max(4096), {
+      label: "Client secret",
+      description: "Azure AD client secret",
+      help: {
+        summary:
+          "Azure Portal > App registrations > your app > Certificates & secrets > New client secret. Copy the value, not the secret ID.",
+      },
+      section: "app",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "app",
+        title: "Azure AD application",
+        description: "The app registration Checkstack uses to post to Microsoft Teams channels.",
+      },
+    ],
+  },
+).schema;
 
 export type TeamsConnectionConfig = z.infer<typeof TeamsConnectionSchema>;
 
@@ -150,11 +189,11 @@ async function fetchChannels(
 
 export const teamsProvider: IntegrationProvider<TeamsConnectionConfig> = {
   id: TEAMS_PROVIDER_LOCAL_ID,
-  displayName: "Microsoft Teams",
+  label: "Microsoft Teams",
   description: "Send automation messages to Microsoft Teams channels",
   icon: "MessageSquareMore",
 
-  connectionSchema: new Versioned({
+  config: new Versioned({
     version: 1,
     schema: TeamsConnectionSchema,
   }),
@@ -181,14 +220,13 @@ export const teamsProvider: IntegrationProvider<TeamsConnectionConfig> = {
   },
 
   async getConnectionOptions(
-    params: GetConnectionOptionsParams,
+    params: GetConnectionOptionsParams<TeamsConnectionConfig>,
   ): Promise<ConnectionOption[]> {
     const { resolverName, connectionId, context, getConnectionWithCredentials } =
       params;
     const connection = await getConnectionWithCredentials(connectionId);
     if (!connection) return [];
-    const config = connection.config as TeamsConnectionConfig;
-    const tokenResult = await getAppToken(config);
+    const tokenResult = await getAppToken(connection.config);
     if (!tokenResult.success) return [];
 
     if (resolverName === TEAMS_RESOLVERS.TEAM_OPTIONS) {
@@ -213,30 +251,30 @@ export const teamsProvider: IntegrationProvider<TeamsConnectionConfig> = {
     return [];
   },
 
-  async testConnection(config): Promise<TestConnectionResult> {
+  async testConnection({ config }): Promise<TestConnectionResult> {
     try {
       const parsedConfig = TeamsConnectionSchema.parse(config);
       const tokenResult = await getAppToken(parsedConfig);
       if (!tokenResult.success) {
         return {
-          success: false,
+          ok: false,
           message: `Authentication failed: ${tokenResult.error}`,
         };
       }
       const teamsResult = await fetchTeams(tokenResult.token);
       if (!teamsResult.success) {
         return {
-          success: false,
+          ok: false,
           message: `API access failed: ${teamsResult.error}`,
         };
       }
       return {
-        success: true,
+        ok: true,
         message: `Connected successfully. Found ${teamsResult.teams.length} team(s).`,
       };
     } catch (error) {
       return {
-        success: false,
+        ok: false,
         message: `Validation failed: ${extractErrorMessage(error, "Invalid configuration")}`,
       };
     }

@@ -80,6 +80,14 @@
       "reason": "archiver-utils (^10) and vite-plugin-react-docgen-typescript (^13) pull vulnerable glob lines; the glob()/globSync API they use is unchanged in 14.x.",
       "addedAt": "2026-12-03",
       "removeWhen": "No dependency resolves glob below 14.0.6 without this override."
+    },
+    "css-what": {
+      "safeFloor": "8.1.0",
+      "severity": "MEDIUM",
+      "advisory": "Trivy fs scan 2026-12: css-what 7.0.0 (MEDIUM, CVE-2026-141399 / CVE-2026-141400 / CVE-2026-141401, fixed in 8.1.0)",
+      "reason": "svgo 4.1.0 (via astro, docs build only) pins css-what ^7 directly and through css-select 6. 8.x keeps the same API and is ESM-only, which Node's require(esm) loads for css-select's CommonJS build.",
+      "addedAt": "2026-12-10",
+      "removeWhen": "svgo (and css-select) resolve css-what 8.1.0 or later without this override."
     }
   },
   "intentional": {

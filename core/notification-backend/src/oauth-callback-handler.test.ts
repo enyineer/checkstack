@@ -1,13 +1,10 @@
+import { type NotificationStrategyRegistry, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
-import {
-  signOAuthState,
-  type ConfigService,
-  type NotificationStrategyRegistry,
-  type RegisteredNotificationStrategy,
-} from "@checkstack/backend-api";
+import { signOAuthState, type ConfigService } from "@checkstack/backend-api";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import {
   createOAuthCallbackHandler,
+  NOTIFICATION_OAUTH_DEFAULT_RETURN_URL,
   notificationOAuthStatePurpose,
 } from "./oauth-callback-handler";
 
@@ -18,7 +15,7 @@ const BASE = "https://app.example";
 function makeConfigService() {
   const writes: Array<{ id: string; data: unknown }> = [];
   const service = {
-    set: mock(async (id: string, _s: unknown, _v: unknown, data: unknown) => {
+    set: mock(async ({ id, data }: { id: string; data: unknown }) => {
       writes.push({ id, data });
     }),
     get: mock(async () => ({ clientId: "cid" })),
@@ -36,17 +33,18 @@ function makeRegistry(): NotificationStrategyRegistry {
     ownerPluginId: "test-plugin",
     config: { schema: {}, version: 1 },
     oauth: {
-      clientId: () => "cid",
-      clientSecret: () => "cs",
-      tokenUrl: () => "https://provider.example/token",
-      authorizationUrl: () => "https://provider.example/authorize",
+      client: () => ({ clientId: "cid", clientSecret: "cs" }),
+      endpoints: () => ({
+        tokenUrl: "https://provider.example/token",
+        authorizationUrl: "https://provider.example/authorize",
+      }),
       scopes: ["x"],
-      extractExternalId: () => "ext-1",
+      parseTokenResponse: () => ({ externalId: "ext-1" }),
     },
-  } as unknown as RegisteredNotificationStrategy<unknown, unknown>;
+  } as unknown as RegisteredNotificationStrategy;
   return {
-    register: mock(() => {}),
-    getStrategy: (id: string) => (id === STRATEGY ? strategy : undefined),
+    forPlugin: () => ({ register: mock(() => {}) }),
+    getStrategy: ({ qualifiedId: id }: { qualifiedId: string }) => (id === STRATEGY ? strategy : undefined),
     getStrategies: () => [strategy],
     getStrategiesForUser: () => [strategy],
   } as unknown as NotificationStrategyRegistry;
@@ -60,7 +58,7 @@ function callbackRequest(state: string): Request {
 
 function stateFor({
   userId,
-  returnUrl = "/notification/settings",
+  returnUrl = "/settings/notifications",
   strategyId = STRATEGY,
 }: {
   userId: string;
@@ -71,9 +69,15 @@ function stateFor({
     userId,
     returnUrl,
     purpose: notificationOAuthStatePurpose(strategyId),
-    defaultReturnUrl: "/notification/settings",
+    defaultReturnUrl: "/settings/notifications",
   });
 }
+
+describe("NOTIFICATION_OAUTH_DEFAULT_RETURN_URL", () => {
+  it("lands on the mounted notification settings page", () => {
+    expect(NOTIFICATION_OAUTH_DEFAULT_RETURN_URL).toBe("/settings/notifications");
+  });
+});
 
 describe("notification OAuth callback", () => {
   const originalSecret = process.env.BETTER_AUTH_SECRET;
@@ -108,7 +112,7 @@ describe("notification OAuth callback", () => {
     const res = await handler(callbackRequest(stateFor({ userId: "u1" })));
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(
-      `${BASE}/notification/settings?linked=${STRATEGY}`,
+      `${BASE}/settings/notifications?linked=${STRATEGY}`,
     );
     expect(writes.some((w) => w.id.includes("u1"))).toBe(true);
   });
@@ -150,7 +154,7 @@ describe("notification OAuth callback", () => {
       callbackRequest(stateFor({ userId: "u1", returnUrl: "//evil.example/x" })),
     );
     expect(res.headers.get("location")).toBe(
-      `${BASE}/notification/settings?linked=${STRATEGY}`,
+      `${BASE}/settings/notifications?linked=${STRATEGY}`,
     );
   });
 });

@@ -1,0 +1,135 @@
+import React from "react";
+import { ChevronRight } from "lucide-react";
+import { cn, focusRing } from "../utils";
+
+export interface UseDisclosureOptions {
+  /** Controlled open state. Omit to let the hook own it. */
+  open?: boolean;
+  /** Initial open state when uncontrolled. Default closed. */
+  defaultOpen?: boolean;
+  /** Called with the NEXT state on every toggle (controlled or not). */
+  onOpenChange?: (open: boolean) => void;
+}
+
+export interface UseDisclosureResult {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  toggle: () => void;
+  /** Spread on the ONE button that opens AND closes the panel. */
+  triggerProps: {
+    type: "button";
+    "aria-expanded": boolean;
+    "aria-controls": string;
+    onClick: () => void;
+  };
+  /** Spread on the panel. `hidden` while closed; the id matches `aria-controls`. */
+  panelProps: { id: string; hidden: boolean };
+}
+
+/**
+ * The ONE state machine behind every disclosure (a section that folds, a
+ * "more options" toggle, a details row): the trigger reports the REAL state in
+ * `aria-expanded`, points at the panel with `aria-controls`, and every click
+ * flips the state exactly once, so there is always a path back to closed.
+ * Controlled (`open`) or uncontrolled (`defaultOpen`); `onOpenChange` reports
+ * both. Hand-written `aria-expanded={true|false}` is rejected by
+ * `bun run check:disclosure`.
+ */
+export function useDisclosure({
+  open: controlledOpen,
+  defaultOpen = false,
+  onOpenChange,
+}: UseDisclosureOptions = {}): UseDisclosureResult {
+  const [internalOpen, setInternalOpen] = React.useState(defaultOpen);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : internalOpen;
+  const panelId = React.useId();
+  const latest = React.useRef({ open, onOpenChange, isControlled });
+  latest.current = { open, onOpenChange, isControlled };
+
+  const setOpen = React.useCallback((next: boolean) => {
+    if (!latest.current.isControlled) setInternalOpen(next);
+    latest.current.onOpenChange?.(next);
+  }, []);
+  const toggle = React.useCallback(
+    () => setOpen(!latest.current.open),
+    [setOpen],
+  );
+
+  return {
+    open,
+    setOpen,
+    toggle,
+    triggerProps: {
+      type: "button",
+      "aria-expanded": open,
+      "aria-controls": panelId,
+      onClick: toggle,
+    },
+    panelProps: { id: panelId, hidden: !open },
+  };
+}
+
+export interface DisclosureProps extends Omit<
+  React.HTMLAttributes<HTMLDivElement>,
+  "title"
+> {
+  /** The trigger's label. */
+  label: React.ReactNode;
+  /** A muted run after the label (a count, "2 hidden fields have errors"). */
+  summary?: React.ReactNode;
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Keep the panel children mounted while closed (default: unmounted). */
+  keepMounted?: boolean;
+}
+
+/**
+ * A labelled disclosure: a chevron button that opens and closes its panel.
+ * Built on {@link useDisclosure}, so `aria-expanded`/`aria-controls` are real
+ * and one click is one toggle.
+ */
+export const Disclosure: React.FC<DisclosureProps> = ({
+  label,
+  summary,
+  open: controlledOpen,
+  defaultOpen,
+  onOpenChange,
+  keepMounted = false,
+  className,
+  children,
+  ...rest
+}) => {
+  const { open, triggerProps, panelProps } = useDisclosure({
+    open: controlledOpen,
+    defaultOpen,
+    onOpenChange,
+  });
+  return (
+    <div className={className} {...rest}>
+      <button
+        {...triggerProps}
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-foreground",
+          focusRing,
+        )}
+      >
+        <ChevronRight
+          aria-hidden
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground",
+            open && "rotate-90",
+          )}
+        />
+        {label}
+        {summary !== undefined && summary !== null && (
+          <span className="text-xs font-normal text-muted-foreground">
+            {summary}
+          </span>
+        )}
+      </button>
+      <div {...panelProps}>{open || keepMounted ? children : null}</div>
+    </div>
+  );
+};

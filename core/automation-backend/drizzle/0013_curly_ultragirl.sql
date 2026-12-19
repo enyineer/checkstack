@@ -1,0 +1,2 @@
+ALTER TABLE "automations" ADD COLUMN "references_secrets" boolean GENERATED ALWAYS AS ((("definition")::text LIKE '%secrets.%' OR ("definition")::text LIKE '%secretEnv%')) STORED;--> statement-breakpoint
+CREATE INDEX "automations_references_secrets_idx" ON "automations" USING btree ("id") WHERE "automations"."references_secrets";

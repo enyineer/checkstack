@@ -15,13 +15,21 @@
  * `integration` CI job sets the flag and provides a real Postgres service.
  * Connection comes from `CHECKSTACK_IT_PG_URL` (defaulting to the
  * `docker-compose-dev.yml` Postgres port). Each run isolates itself in a
- * freshly created Postgres schema and cleans up after itself.
+ * freshly migrated Postgres schema and cleans up after itself.
  */
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { and, eq } from "drizzle-orm";
-import { Pool } from "pg";
+import type { Pool } from "pg";
 
+import * as schema from "../schema";
 import {
   automationRunState,
   automationRunSteps,
@@ -31,95 +39,26 @@ import {
 } from "../schema";
 import { createRunStore } from "../dispatch/run-state";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "drizzle",
+);
 
-const SCHEMA = `it_wake_${crypto.randomUUID().replace(/-/g, "")}`;
-
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "wake-index arm race + intersection lookup (real Postgres)",
   () => {
+    let testDb: TestDb<typeof schema>;
     let pool: Pool;
 
     beforeAll(async () => {
-      const setupPool = new Pool({ connectionString: PG_URL });
-      try {
-        await setupPool.query(`CREATE SCHEMA IF NOT EXISTS "${SCHEMA}"`);
-        await setupPool.query(`SET search_path TO "${SCHEMA}"`);
-        await setupPool.query(`
-          CREATE TABLE "${SCHEMA}".automations (
-            id text PRIMARY KEY,
-            name text NOT NULL,
-            status text NOT NULL DEFAULT 'enabled',
-            definition jsonb NOT NULL,
-            created_at timestamp NOT NULL DEFAULT now(),
-            updated_at timestamp NOT NULL DEFAULT now()
-          )
-        `);
-        await setupPool.query(`
-          CREATE TABLE "${SCHEMA}".automation_runs (
-            id text PRIMARY KEY,
-            automation_id text NOT NULL,
-            trigger_id text NOT NULL,
-            trigger_event_id text NOT NULL,
-            trigger_payload jsonb NOT NULL,
-            context_key text,
-            status text NOT NULL DEFAULT 'running',
-            error_message text,
-            started_at timestamp NOT NULL DEFAULT now(),
-            finished_at timestamp
-          )
-        `);
-        await setupPool.query(`
-          CREATE TABLE "${SCHEMA}".automation_wait_locks (
-            id text PRIMARY KEY,
-            run_id text NOT NULL
-              REFERENCES "${SCHEMA}".automation_runs(id) ON DELETE CASCADE,
-            action_path text NOT NULL,
-            kind text NOT NULL DEFAULT 'trigger',
-            event_id text NOT NULL,
-            context_key text,
-            filter_template text,
-            wait_config jsonb,
-            timeout_at timestamp,
-            created_at timestamp NOT NULL DEFAULT now()
-          )
-        `);
-        await setupPool.query(`
-          CREATE TABLE "${SCHEMA}".automation_wake_index (
-            id text PRIMARY KEY,
-            wait_lock_id text NOT NULL
-              REFERENCES "${SCHEMA}".automation_wait_locks(id) ON DELETE CASCADE,
-            ref text NOT NULL
-          )
-        `);
-        await setupPool.query(`
-          CREATE UNIQUE INDEX automation_wake_index_lock_ref_unique
-            ON "${SCHEMA}".automation_wake_index (wait_lock_id, ref)
-        `);
-        await setupPool.query(`
-          CREATE INDEX automation_wake_index_ref_idx
-            ON "${SCHEMA}".automation_wake_index (ref)
-        `);
-      } finally {
-        await setupPool.end();
-      }
-
-      pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
+      testDb = await withTestDb({ schema, migrationsFolder });
+      pool = testDb.pool;
     });
 
     afterAll(async () => {
-      await pool.end();
-      const cleanupPool = new Pool({ connectionString: PG_URL });
-      try {
-        await cleanupPool.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      } finally {
-        await cleanupPool.end();
-      }
+      await testDb?.dispose();
     });
 
     function makeStore() {
@@ -139,7 +78,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
     async function seedRun(): Promise<string> {
       const automationId = crypto.randomUUID();
       await pool.query(
-        `INSERT INTO "${SCHEMA}".automations (id, name, definition)
+        `INSERT INTO automations (id, name, definition)
            VALUES ($1, $2, $3)`,
         [automationId, "IT wake automation", JSON.stringify({})],
       );

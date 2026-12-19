@@ -21,13 +21,13 @@ export const StreakCounter: React.FC<StreakCounterProps> = ({
   const getFlameColor = () => {
     switch (classifyStreak({ currentStreak })) {
       case "blazing": {
-        return "text-amber-400";
+        return "text-status-degraded-text";
       }
       case "hot": {
-        return "text-orange-500";
+        return "text-status-degraded-text";
       }
       case "warm": {
-        return "text-orange-400";
+        return "text-ink";
       }
       default: {
         return "text-muted-foreground";

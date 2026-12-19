@@ -1,0 +1,30 @@
+{
+  "name": "@checkstack/usage-ingest",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Cloudflare Worker + D1 behind usage.checkstack.dev: the ingest endpoint and public stats page for opt-in anonymous usage reporting. Deployed, never published.",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "dependencies": {
+    "@checkstack/usage-reporting-common": "workspace:*",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@cloudflare/workers-types": "5.20261203.1",
+    "typescript": "^5.7.2",
+    "wrangler": "4.171.0"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test"
+  },
+  "checkstack": {
+    "type": "tooling"
+  }
+}

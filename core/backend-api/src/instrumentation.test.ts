@@ -4,10 +4,6 @@ import {
   dbQueriesCounter,
   dbQueryDurationHistogram,
   dbTransactionDurationHistogram,
-  healthcheckExecutionHistogram,
-  healthcheckPhaseHistogram,
-  queueEnqueuedCounter,
-  queueProcessedCounter,
 } from "./instrumentation";
 
 /**
@@ -27,10 +23,6 @@ describe("platform instrumentation accessors", () => {
     expect(dbTransactionDurationHistogram()).toBe(
       dbTransactionDurationHistogram(),
     );
-    expect(healthcheckExecutionHistogram()).toBe(healthcheckExecutionHistogram());
-    expect(healthcheckPhaseHistogram()).toBe(healthcheckPhaseHistogram());
-    expect(queueEnqueuedCounter()).toBe(queueEnqueuedCounter());
-    expect(queueProcessedCounter()).toBe(queueProcessedCounter());
   });
 
   it("record without throwing when no provider is registered (no-op path)", () => {
@@ -42,10 +34,6 @@ describe("platform instrumentation accessors", () => {
         operation: "select",
       });
       dbTransactionDurationHistogram().record(34, { schema: "plugin_test" });
-      healthcheckExecutionHistogram().record(123, { status: "healthy" });
-      healthcheckPhaseHistogram().record(45, { phase: "connect" });
-      queueEnqueuedCounter().add(1, { queue: "health-checks" });
-      queueProcessedCounter().add(1, { queue: "health-checks", status: "completed" });
     }).not.toThrow();
   });
 });

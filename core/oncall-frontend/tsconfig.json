@@ -1,0 +1,48 @@
+{
+  "extends": "@checkstack/tsconfig/frontend.json",
+  "include": [
+    "src",
+    "e2e"
+  ],
+  "references": [
+    {
+      "path": "../auth-common"
+    },
+    {
+      "path": "../auth-frontend"
+    },
+    {
+      "path": "../catalog-common"
+    },
+    {
+      "path": "../common"
+    },
+    {
+      "path": "../frontend-api"
+    },
+    {
+      "path": "../incident-common"
+    },
+    {
+      "path": "../integration-common"
+    },
+    {
+      "path": "../oncall-common"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
+      "path": "../test-utils-frontend"
+    },
+    {
+      "path": "../tips-common"
+    },
+    {
+      "path": "../ui"
+    },
+    {
+      "path": "../voice-common"
+    }
+  ]
+}

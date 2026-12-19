@@ -1,7 +1,6 @@
-import "@checkstack/test-utils-frontend/setup";
+import "@checkstack/test-dom-setup";
 import { describe, expect, it } from "bun:test";
 import { render } from "@testing-library/react";
-import { Activity } from "lucide-react";
 import { PageHeader } from "./Page";
 
 /**
@@ -16,7 +15,6 @@ function renderHeader() {
     <PageHeader
       title="A long dashboard title"
       subtitle="Dashboard for Payments API"
-      icon={Activity}
       actions={
         <div className="flex items-center gap-2" data-testid="page-actions">
           <button type="button">Add</button>
@@ -25,7 +23,7 @@ function renderHeader() {
       }
     />,
   );
-  const title = container.querySelector("h2");
+  const title = container.querySelector("h1");
   const titleBlock = title?.parentElement?.parentElement;
   const row = titleBlock?.parentElement;
   const actionsBox = container.querySelector(
@@ -61,20 +59,32 @@ describe("PageHeader responsive layout", () => {
 });
 
 describe("PageHeader leading slot", () => {
-  it("shows the leading element in place of the icon", () => {
+  it("shows the leading element before the title", () => {
     const { container, getByTestId } = render(
       <PageHeader
         title="Profile"
-        icon={Activity}
         leading={<span data-testid="avatar">N</span>}
       />,
     );
     expect(getByTestId("avatar").textContent).toBe("N");
-    expect(container.querySelector("svg.aurora-icon-stroke")).toBeNull();
+    expect(container.querySelector("svg")).toBeNull();
   });
 
-  it("falls back to the icon without one", () => {
-    const { container } = render(<PageHeader title="Health" icon={Activity} />);
-    expect(container.querySelector("svg.aurora-icon-stroke")).not.toBeNull();
+  it("renders no icon and no gradient defs by default (Porcelain)", () => {
+    const { container } = render(<PageHeader title="Health" />);
+    expect(container.querySelector("svg")).toBeNull();
+    expect(container.querySelector("linearGradient")).toBeNull();
+    expect(container.innerHTML).not.toMatch(/aurora|gradient/);
+  });
+});
+
+describe("PageHeader heading", () => {
+  it("renders the page title as the page's one h1", () => {
+    // Regression (UX critic M12): no page had an h1, so screen-reader heading
+    // navigation had no page title.
+    const { container } = render(<PageHeader title="Systems" />);
+    const headings = container.querySelectorAll("h1");
+    expect(headings).toHaveLength(1);
+    expect(headings[0]?.textContent).toBe("Systems");
   });
 });

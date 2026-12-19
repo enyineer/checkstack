@@ -19,7 +19,7 @@ import {
   type PanelActions,
 } from "./DashboardPanel";
 import { PanelMessage } from "./option-fields";
-import { widgetHeightMode } from "../lib/home";
+import { widgetHeightMode } from "../lib/widget-panels";
 
 /** Resolve a widget panel's `DashboardSlot` section, if installed. */
 export function widgetForPanel({
@@ -107,8 +107,11 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
           ref={contentRef}
           className={cn(
             "flow-root space-y-6",
-            heightMode === "fixed" &&
-              "h-full overflow-y-auto overscroll-contain",
+            // Wide content (a table) scrolls sideways instead of being cut off
+            // at the panel edge.
+            heightMode === "fixed"
+              ? "h-full overflow-auto overscroll-contain"
+              : "overflow-x-auto",
           )}
         >
           {body}

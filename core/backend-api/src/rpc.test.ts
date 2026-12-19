@@ -1,9 +1,10 @@
 import { describe, expect, it, mock, beforeEach, type Mock } from "bun:test";
+import { foreignResourceType } from "@checkstack/common";
 import { call, implement, ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { autoAuthMiddleware, isServiceAllowedByScope, RpcContext } from "./rpc";
-import { createMockRpcContext } from "./test-utils";
-import { access, accessPair, proc } from "@checkstack/common";
+import { createMockRpcContext } from "./internal-test-context";
+import { defineAccessRule, defineResource, proc } from "@checkstack/common";
 
 // =============================================================================
 // TEST CONTRACT DEFINITIONS
@@ -17,6 +18,7 @@ const testContracts = {
   // Anonymous endpoint - no auth required
   anonymousEndpoint: proc({
     userType: "anonymous",
+    docs: { summary: "Test procedure" },
     operationType: "query",
     access: [],
   }).output(z.object({ message: z.string() })),
@@ -24,25 +26,25 @@ const testContracts = {
   // Public endpoint with global access rules only (no instance access)
   publicGlobalEndpoint: proc({
     userType: "public",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "query",
-    access: [access("resource", "read", "Test access", { pluginId: "test" })],
+    access: [defineAccessRule({ pluginId: "test-plugin" }, { resource: "resource", level: "read", description: "Test access" })],
   }).output(z.object({ message: z.string() })),
 
   // Public endpoint with list filtering
   publicListEndpoint: proc({
     userType: "public",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "query",
     access: [
-      accessPair(
-        "system",
-        {
+      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", levels: {
           read: { description: "View systems", isPublic: true },
           manage: { description: "Manage systems" },
-        },
-        { pluginId: "test" },
-      ).read,
+        } }).rules.read,
     ],
-    instanceAccess: { listKey: "systems" },
+    instanceAccess: { by: "listFilter" },
   }).output(
     z.object({
       systems: z.array(z.object({ id: z.string(), name: z.string() })),
@@ -52,6 +54,8 @@ const testContracts = {
   // Authenticated endpoint
   authenticatedEndpoint: proc({
     userType: "authenticated",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "query",
     access: [],
   }).output(z.object({ message: z.string() })),
@@ -59,6 +63,8 @@ const testContracts = {
   // User-only endpoint
   userOnlyEndpoint: proc({
     userType: "user",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "query",
     access: [],
   }).output(z.object({ message: z.string() })),
@@ -66,6 +72,7 @@ const testContracts = {
   // Service-only endpoint
   serviceOnlyEndpoint: proc({
     userType: "service",
+    docs: { summary: "Test procedure" },
     operationType: "query",
     access: [],
   }).output(z.object({ message: z.string() })),
@@ -73,33 +80,30 @@ const testContracts = {
   // Single resource endpoint with idParam
   singleResourceEndpoint: proc({
     userType: "public",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "query",
     access: [
-      accessPair(
-        "system",
-        {
+      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", levels: {
           read: { description: "View systems", isPublic: true },
           manage: { description: "Manage systems" },
-        },
-        { pluginId: "test" },
-      ).read,
+        } }).rules.read,
     ],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { by: "id", param: "systemId" },
   })
     .input(z.object({ systemId: z.string() }))
     .output(z.object({ system: z.object({ id: z.string() }).nullable() })),
 
-  // Bulk record endpoint with recordKey (like getBulkSystemHealthStatus)
+  // Bulk record endpoint with record (like getBulkSystemHealthStatus)
   recordEndpoint: proc({
     userType: "public",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "query",
     access: [
-      access("bulk", "read", "Bulk read", {
-        isPublic: true,
-        pluginId: "test",
-      }),
+      defineAccessRule({ pluginId: "test-plugin" }, { resource: "bulk", level: "read", description: "Bulk read", isPublic: true }),
     ],
-    instanceAccess: { recordKey: "statuses" },
+    instanceAccess: { by: "record", key: "statuses" },
   })
     .input(z.object({ systemIds: z.array(z.string()) }))
     .output(
@@ -111,6 +115,8 @@ const testContracts = {
   // Mutation endpoint
   mutationEndpoint: proc({
     userType: "authenticated",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "mutation",
     access: [],
   })
@@ -120,18 +126,16 @@ const testContracts = {
   // Create endpoint with team-ownership (instanceAccess.create)
   createEndpoint: proc({
     userType: "authenticated",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "mutation",
     access: [
-      accessPair(
-        "system",
-        {
+      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", levels: {
           read: { description: "View systems" },
           manage: { description: "Manage systems" },
-        },
-        { pluginId: "test" },
-      ).manage,
+        } }).rules.manage,
     ],
-    instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
   })
     .input(z.object({ name: z.string(), teamId: z.string().optional() }))
     .output(z.object({ id: z.string() })),
@@ -139,23 +143,16 @@ const testContracts = {
   // Create endpoint gated by MANAGE on a parent resource (e.g. incident for systems)
   createWithParentEndpoint: proc({
     userType: "authenticated",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "mutation",
     access: [
-      accessPair(
-        "incident",
-        {
+      defineResource({ pluginId: "test-plugin" }, "incident", { label: "Incident", levels: {
           read: { description: "View" },
           manage: { description: "Manage" },
-        },
-        { pluginId: "test" },
-      ).manage,
+        } }).rules.manage,
     ],
-    instanceAccess: {
-      create: {
-        idField: "id",
-        parent: { resourceType: "catalog.system", idParam: "systemIds" },
-      },
-    },
+    instanceAccess: { by: "create", idField: "id", parent: { type: foreignResourceType({ qualified: "catalog.system" }), idParam: "systemIds" } },
   })
     .input(z.object({ systemIds: z.array(z.string()) }))
     .output(z.object({ id: z.string() })),
@@ -164,24 +161,16 @@ const testContracts = {
   // grant on a SIBLING type (e.g. a group creatable by a system creator).
   createWithSiblingEndpoint: proc({
     userType: "authenticated",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "mutation",
     access: [
-      accessPair(
-        "group",
-        {
+      defineResource({ pluginId: "test-plugin" }, "group", { label: "Group", levels: {
           read: { description: "View" },
           manage: { description: "Manage" },
-        },
-        { pluginId: "test" },
-      ).manage,
+        } }).rules.manage,
     ],
-    instanceAccess: {
-      create: {
-        teamIdParam: "teamId",
-        idField: "id",
-        alsoAcceptCreatorOf: ["test.system"],
-      },
-    },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id", alsoAcceptCreatorOf: [foreignResourceType({ qualified: "test.system" })] },
   })
     .input(z.object({ name: z.string(), teamId: z.string().optional() }))
     .output(z.object({ id: z.string() })),
@@ -190,55 +179,49 @@ const testContracts = {
   // the resource type (or the global rule). READ level.
   typeScopedReadEndpoint: proc({
     userType: "authenticated",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "query",
     access: [
-      accessPair(
-        "widget",
-        {
+      defineResource({ pluginId: "test-plugin" }, "widget", { label: "Widget", levels: {
           read: { description: "View widgets" },
           manage: { description: "Manage widgets" },
-        },
-        { pluginId: "test" },
-      ).read,
+        } }).rules.read,
     ],
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   }).output(z.object({ items: z.array(z.string()) })),
 
   // Type-scoped utility endpoint at MANAGE level (e.g. a sandboxed script test).
   typeScopedManageEndpoint: proc({
     userType: "authenticated",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "mutation",
     access: [
-      accessPair(
-        "widget",
-        {
+      defineResource({ pluginId: "test-plugin" }, "widget", { label: "Widget", levels: {
           read: { description: "View widgets" },
           manage: { description: "Manage widgets" },
-        },
-        { pluginId: "test" },
-      ).manage,
+        } }).rules.manage,
     ],
-    instanceAccess: { typeScoped: { action: "manage" } },
+    instanceAccess: { by: "type", action: "manage" },
   }).output(z.object({ ok: z.boolean() })),
 
   // Bulk record endpoint sharing the same access rule as the single-resource
-  // endpoint, but declaring `recordKey` scoping at the procedure level. Instance
+  // endpoint, but declaring `record` scoping at the procedure level. Instance
   // config now lives ONLY on the procedure (rules never carry it), so a bulk and
   // a single endpoint can reuse one access rule with different scoping modes.
   bulkRecordWithOverride: proc({
     userType: "public",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "query",
     access: [
-      accessPair(
-        "system",
-        {
+      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", levels: {
           read: { description: "View systems", isPublic: true },
           manage: { description: "Manage systems" },
-        },
-        { pluginId: "test" },
-      ).read,
+        } }).rules.read,
     ],
-    instanceAccess: { recordKey: "statuses" },
+    instanceAccess: { by: "record", key: "statuses" },
   })
     .input(z.object({ systemIds: z.array(z.string()) }))
     .output(
@@ -251,15 +234,11 @@ const testContracts = {
   // to the PARENT system (catalog.system), not by incident grants.
   parentScopeSingleEndpoint: proc({
     userType: "public",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "query",
-    access: [access("incident", "read", "View incidents", { pluginId: "test" })],
-    instanceAccess: {
-      parentScope: {
-        resourceType: "catalog.system",
-        action: "read",
-        idParam: "systemId",
-      },
-    },
+    access: [defineAccessRule({ pluginId: "test-plugin" }, { resource: "incident", level: "read", description: "View incidents" })],
+    instanceAccess: { by: "parent", type: foreignResourceType({ qualified: "catalog.system" }), action: "read", idParam: "systemId" },
   })
     .input(z.object({ systemId: z.string() }))
     .output(z.object({ incidents: z.array(z.object({ id: z.string() })) })),
@@ -268,18 +247,16 @@ const testContracts = {
   // manageable subset (echoed back by the handler from context.bulkAccess).
   bulkManageEndpoint: proc({
     userType: "authenticated",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "mutation",
     access: [
-      accessPair(
-        "system",
-        {
+      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", levels: {
           read: { description: "View systems" },
           manage: { description: "Manage systems" },
-        },
-        { pluginId: "test" },
-      ).manage,
+        } }).rules.manage,
     ],
-    instanceAccess: { bulkManage: { idsParam: "ids" } },
+    instanceAccess: { by: "bulk", idsParam: "ids" },
   })
     .input(z.object({ ids: z.array(z.string()).min(1) }))
     .output(
@@ -293,11 +270,11 @@ const testContracts = {
   // (catalog.system) read access.
   parentScopeRecordEndpoint: proc({
     userType: "public",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "query",
-    access: [access("incident", "read", "View incidents", { pluginId: "test" })],
-    instanceAccess: {
-      parentScope: { resourceType: "catalog.system", recordKey: "bySystem" },
-    },
+    access: [defineAccessRule({ pluginId: "test-plugin" }, { resource: "incident", level: "read", description: "View incidents" })],
+    instanceAccess: { by: "parentRecord", type: foreignResourceType({ qualified: "catalog.system" }), key: "bySystem" },
   })
     .input(z.object({ systemIds: z.array(z.string()) }))
     .output(
@@ -675,7 +652,7 @@ describe("autoAuthMiddleware", () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Type-scoped utility endpoints (typeScoped)
+  // Type-scoped utility endpoints (type-scoped)
   // ---------------------------------------------------------------------------
 
   describe("type-scoped endpoints", () => {
@@ -767,29 +744,7 @@ describe("autoAuthMiddleware", () => {
   });
 
   // ---------------------------------------------------------------------------
-  // List Filtering (listKey)
-  // ---------------------------------------------------------------------------
-
-  describe("list endpoints with listKey", () => {
-    it("should check global access for list endpoints", async () => {
-      const procedure = implement(testContracts.publicListEndpoint)
-        .$context<RpcContext>()
-        .use(autoAuthMiddleware)
-        .handler(() => ({
-          systems: [
-            { id: "1", name: "System 1" },
-            { id: "2", name: "System 2" },
-          ],
-        }));
-
-      const result = await call(procedure, undefined, { context: mockContext });
-
-      expect(result.systems).toHaveLength(2);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Record Filtering (recordKey)
+  // Record Filtering (record)
   // ---------------------------------------------------------------------------
 
   describe("record endpoints with recordKey", () => {
@@ -840,7 +795,7 @@ describe("autoAuthMiddleware", () => {
           ),
         }));
 
-      // Should use recordKey filtering (from contract override),
+      // Should use record filtering (from contract override),
       // not idParam check (from access rule)
       const result = await call(
         procedure,
@@ -882,7 +837,7 @@ describe("autoAuthMiddleware", () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Parent-scoped endpoints (parentScope) — "see X for system S iff you see S"
+  // Parent-scoped endpoints (parent) — "see X for system S iff you see S"
   // ---------------------------------------------------------------------------
 
   describe("parent-scoped endpoints (parentScope)", () => {
@@ -904,7 +859,12 @@ describe("autoAuthMiddleware", () => {
     it("denies when the caller cannot access the parent system", async () => {
       const ctx = {
         ...mockContext,
-        user: { type: "user" as const, id: "u1", accessRules: [] },
+        // Holds the procedure's own rule, but has no access to the parent.
+        user: {
+          type: "user" as const,
+          id: "u1",
+          accessRules: ["test-plugin.incident.read"],
+        },
         auth: {
           ...mockContext.auth,
           check: () => Promise.resolve({ hasAccess: false }),
@@ -954,7 +914,7 @@ describe("autoAuthMiddleware", () => {
         auth: {
           ...mockContext.auth,
           getAnonymousAccessRules: () =>
-            Promise.resolve(["catalog.system.read"]),
+            Promise.resolve(["catalog.system.read", "test-plugin.incident.read"]),
         },
       };
       const deny = {
@@ -1003,11 +963,11 @@ describe("autoAuthMiddleware", () => {
 });
 
 // =============================================================================
-// BULK-MANAGE MODE (instanceAccess.bulkManage) — per-id write authorization
+// BULK-MANAGE MODE (instanceAccess.bulk) — per-id write authorization
 // =============================================================================
 //
 // A bulk WRITE (mass delete / mass resolve) must authorize EACH id against the
-// caller's manage grant and never act on an unauthorized id. The `bulkManage`
+// caller's manage grant and never act on an unauthorized id. The `bulk`
 // mode pre-partitions input[idsParam] into { authorizedIds, deniedIds } BEFORE
 // the handler runs and exposes it on context.bulkAccess. These tests prove the
 // partition is correct for a global caller, a team-scoped caller, and an S2S
@@ -1103,138 +1063,9 @@ describe("bulkManage mode (per-id write authorization)", () => {
   });
 });
 
-// =============================================================================
-// G11: MEANINGFUL ERRORS vs SILENT EMPTY (regression anchor)
-// =============================================================================
-//
-// Today the list/record post-filter strips inaccessible items and returns an
-// empty array/record with HTTP 200. A caller that is *categorically*
-// unauthorized (no global access rule AND no qualifying team grant) is
-// therefore indistinguishable from a caller that is legitimately scoped to an
-// empty set. This is the bug behind the reported repro: an API-key
-// (application) principal whose scope lacks `catalog.system.read` calls
-// `getSystems` and receives `{ systems: [] }` at 200 instead of a 403 with a
-// useful body.
-//
-// The fix must:
-//   - 403 (FORBIDDEN) with a structured body when the caller is categorically
-//     unauthorized (no global rule AND no qualifying grant for the type), and
-//   - keep returning 200 (possibly empty) when the caller is legitimately
-//     scoped (has global access, OR is in a team that holds a grant for the
-//     type), and
-//   - NEVER 403 anonymous callers on `userType: "public"` endpoints (status
-//     pages must keep rendering an empty list rather than erroring).
-//
-// `categoricallyUnauthorized` is a property of caller + resourceType, NOT of
-// the result count. The middleware learns it from an extended
-// `auth.listAccessibleObjectIds` signal (added during implementation). Until
-// then, the first test below FAILS — it is the red anchor for the G11 fix.
-describe("G11: categorically-unauthorized list calls must 403, not silent empty", () => {
-  let mockContext: RpcContext;
-
-  beforeEach(() => {
-    mockContext = createMockRpcContext();
-  });
-
-  it("FAILING ANCHOR: an application/API-key with no global access and no team grants gets 403, not an empty 200", async () => {
-    const contextNoAccessNoGrants = {
-      ...mockContext,
-      // API-key principal whose scope lacks the required `system.read` rule.
-      user: {
-        type: "application" as const,
-        id: "app-1",
-        name: "ci-key",
-        accessRules: [],
-      },
-      auth: {
-        ...mockContext.auth,
-        // No global rule + no qualifying team grant => categorically
-        // unauthorized: the empty filter result must become a 403, not a 200.
-        listAccessibleObjectIds: () => Promise.resolve([] as string[]),
-        hasAnyTypeGrant: () => Promise.resolve({ hasGrant: false }),
-      },
-    };
-
-    const procedure = implement(testContracts.publicListEndpoint)
-      .$context<RpcContext>()
-      .use(autoAuthMiddleware)
-      .handler(() => ({
-        systems: [
-          { id: "system-1", name: "System 1" },
-          { id: "system-2", name: "System 2" },
-        ],
-      }));
-
-    // DESIRED: a meaningful 403, NOT a silent `{ systems: [] }` at 200.
-    // CURRENT behavior returns `{ systems: [] }` => this rejects-assertion
-    // fails today, anchoring the fix.
-    expect(
-      call(procedure, undefined, { context: contextNoAccessNoGrants }),
-    ).rejects.toThrow(/forbidden|not authorized|access/i);
-  });
-
-  it("GUARD: keeps returning 200 with the accessible subset when the caller is legitimately scoped (partial access)", async () => {
-    const contextPartialScope = {
-      ...mockContext,
-      user: {
-        type: "application" as const,
-        id: "app-1",
-        name: "scoped-key",
-        accessRules: [],
-      },
-      auth: {
-        ...mockContext.auth,
-        // Non-empty subset => the caller demonstrably has access to something,
-        // so this is legitimate partial scope, never a 403.
-        listAccessibleObjectIds: () => Promise.resolve(["system-1"]),
-      },
-    };
-
-    const procedure = implement(testContracts.publicListEndpoint)
-      .$context<RpcContext>()
-      .use(autoAuthMiddleware)
-      .handler(() => ({
-        systems: [
-          { id: "system-1", name: "System 1" },
-          { id: "system-2", name: "System 2" },
-        ],
-      }));
-
-    const result = await call(procedure, undefined, {
-      context: contextPartialScope,
-    });
-
-    expect(result.systems).toEqual([{ id: "system-1", name: "System 1" }]);
-  });
-
-  it("GUARD: never 403s anonymous callers on public list endpoints (status pages keep rendering an empty list)", async () => {
-    const contextAnonymousNoAccess = {
-      ...mockContext,
-      user: undefined,
-      auth: {
-        ...mockContext.auth,
-        getAnonymousAccessRules: () => Promise.resolve([] as string[]),
-      },
-    };
-
-    const procedure = implement(testContracts.publicListEndpoint)
-      .$context<RpcContext>()
-      .use(autoAuthMiddleware)
-      .handler(() => ({
-        systems: [{ id: "system-1", name: "System 1" }],
-      }));
-
-    const result = await call(procedure, undefined, {
-      context: contextAnonymousNoAccess,
-    });
-
-    expect(result.systems).toEqual([]);
-  });
-});
-
-// =============================================================================
-// CREATE-MODE TEAM OWNERSHIP (instanceAccess.create)
-// =============================================================================
+// G11 (categorical 403 vs silent empty list) is covered for the listFilter mode in
+// rpc-list-access.test.ts: no rule and no grant is a 403, partial grants are a
+// scoped 200, anonymous callers are never 403d on public endpoints.
 
 describe("create-mode team ownership", () => {
   let mockContext: RpcContext;
@@ -1532,89 +1363,9 @@ describe("autoAuthMiddleware - anonymous privacy filtering", () => {
     },
   });
 
-  it("listKey: anonymous sees public objects but not private ones", async () => {
-    const calls: Array<{ objectType: string; objectIds: string[] }> = [];
-    const ctx = anonymous({
-      rules: ["test-plugin.system.read"],
-      privateIds: ["sys-private"],
-    });
-    const base = ctx.auth.filterPublicObjectIds;
-    ctx.auth = {
-      ...ctx.auth,
-      filterPublicObjectIds: (p) => {
-        calls.push(p);
-        return base(p);
-      },
-    };
-    const procedure = implement(testContracts.publicListEndpoint)
-      .$context<RpcContext>()
-      .use(autoAuthMiddleware)
-      .handler(() => ({
-        systems: [
-          { id: "sys-public", name: "Public" },
-          { id: "sys-private", name: "Private" },
-        ],
-      }));
 
-    const result = await call(procedure, undefined, { context: ctx });
-    expect(result.systems.map((s) => s.id)).toEqual(["sys-public"]);
-    expect(calls).toEqual([
-      {
-        objectType: "test-plugin.system",
-        objectIds: ["sys-public", "sys-private"],
-      },
-    ]);
-  });
 
-  it("listKey: anonymous without the rule still sees nothing", async () => {
-    const procedure = implement(testContracts.publicListEndpoint)
-      .$context<RpcContext>()
-      .use(autoAuthMiddleware)
-      .handler(() => ({ systems: [{ id: "sys-public", name: "Public" }] }));
 
-    const result = await call(procedure, undefined, {
-      context: anonymous({ rules: [], privateIds: [] }),
-    });
-    expect(result.systems).toEqual([]);
-  });
-
-  it("listKey: fails closed when the privacy lookup errors", async () => {
-    const procedure = implement(testContracts.publicListEndpoint)
-      .$context<RpcContext>()
-      .use(autoAuthMiddleware)
-      .handler(() => ({ systems: [{ id: "sys-public", name: "Public" }] }));
-
-    const result = await call(procedure, undefined, {
-      context: anonymous({
-        rules: ["test-plugin.system.read"],
-        privateIds: [],
-        filterPublicObjectIds: () => Promise.reject(new Error("down")),
-      }),
-    });
-    expect(result.systems).toEqual([]);
-  });
-
-  it("listKey: authenticated global-rule holders are unaffected (no privacy call)", async () => {
-    let privacyCalls = 0;
-    const ctx: RpcContext = {
-      ...mockContext,
-      auth: {
-        ...mockContext.auth,
-        filterPublicObjectIds: ({ objectIds }) => {
-          privacyCalls++;
-          return Promise.resolve(objectIds);
-        },
-      },
-    };
-    const procedure = implement(testContracts.publicListEndpoint)
-      .$context<RpcContext>()
-      .use(autoAuthMiddleware)
-      .handler(() => ({ systems: [{ id: "sys-1", name: "One" }] }));
-
-    const result = await call(procedure, undefined, { context: ctx });
-    expect(result.systems).toHaveLength(1);
-    expect(privacyCalls).toBe(0);
-  });
 
   it("recordKey: anonymous record keys drop private objects", async () => {
     const procedure = implement(testContracts.bulkRecordWithOverride)
@@ -1663,7 +1414,7 @@ describe("autoAuthMiddleware - anonymous privacy filtering", () => {
       .use(autoAuthMiddleware)
       .handler(() => ({ incidents: [{ id: "inc-1" }] }));
     const ctx = anonymous({
-      rules: ["catalog.system.read"],
+      rules: ["catalog.system.read", "test-plugin.incident.read"],
       privateIds: ["sys-private"],
     });
 
@@ -1688,7 +1439,7 @@ describe("autoAuthMiddleware - anonymous privacy filtering", () => {
       { systemIds: ["sys-public", "sys-private"] },
       {
         context: anonymous({
-          rules: ["catalog.system.read"],
+          rules: ["catalog.system.read", "test-plugin.incident.read"],
           privateIds: ["sys-private"],
         }),
       },

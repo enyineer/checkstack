@@ -1,0 +1,29 @@
+{
+  "extends": "@checkstack/tsconfig/backend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../auth-common"
+    },
+    {
+      "path": "../backend-api"
+    },
+    {
+      "path": "../common"
+    },
+    {
+      "path": "../notification-backend-api"
+    },
+    {
+      "path": "../notification-common"
+    },
+    {
+      "path": "../outbound-proxy-backend-api"
+    },
+    {
+      "path": "../updates-common"
+    }
+  ]
+}

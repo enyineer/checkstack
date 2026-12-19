@@ -15,14 +15,14 @@ setup("register a non-admin member", async ({ page }) => {
   await page.goto("/auth/register");
 
   await expect(
-    page.getByRole("heading", { name: "Create your account" }),
+    page.getByRole("heading", { name: "Sign up" }),
   ).toBeVisible({ timeout: 30_000 });
 
   await page.locator("#name").fill(MEMBER_USER.name);
   await page.locator("#email").fill(MEMBER_USER.email);
   await page.locator("#password").fill(MEMBER_USER.password);
 
-  await page.getByRole("button", { name: "Create Account" }).click();
+  await page.getByRole("button", { name: "Create account" }).click();
 
   // On success RegisterPage navigates to "/" (full reload to refresh the navbar
   // session). Assert the durable authenticated signal: the dashboard with the

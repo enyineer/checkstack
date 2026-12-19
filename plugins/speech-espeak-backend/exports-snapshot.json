@@ -1,0 +1,18 @@
+{
+  "package": "@checkstack/speech-espeak-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "ESPEAK_ENTRY_ID": "const",
+      "ESPEAK_MISSING_REASON": "const",
+      "EspeakRuntime": "interface",
+      "createEspeakEngine": "function",
+      "default": "const",
+      "espeakEntry": "const",
+      "espeakVoiceFor": "function",
+      "pluginMetadata": "const",
+      "systemEspeakBinary": "function"
+    }
+  },
+  "patterns": []
+}

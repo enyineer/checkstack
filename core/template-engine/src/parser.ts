@@ -112,6 +112,15 @@ class Parser {
     let value = this.parseOr();
     while (this.match("PIPE")) {
       const filterTok = this.expect("IDENT");
+      // A plugin-contributed filter is qualified: `<pluginId>.<name>`.
+      let filterName = filterTok.value;
+      let filterEnd = filterTok.range;
+      while (this.check("DOT")) {
+        this.advance();
+        const part = this.expect("IDENT");
+        filterName += `.${part.value}`;
+        filterEnd = part.range;
+      }
       const args: Expr[] = [];
       if (this.match("LPAREN")) {
         if (!this.check("RPAREN")) {
@@ -125,11 +134,11 @@ class Parser {
       value = {
         kind: "pipe",
         value,
-        filter: filterTok.value,
+        filter: filterName,
         args,
         range: this.span(
           value.range,
-          args.length > 0 ? args.at(-1)!.range : filterTok.range,
+          args.length > 0 ? args.at(-1)!.range : filterEnd,
         ),
       };
     }

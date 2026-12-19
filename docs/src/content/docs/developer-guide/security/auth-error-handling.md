@@ -3,7 +3,7 @@ title: "Custom Authentication Strategy Error Handling"
 description: "When implementing custom authentication strategies (like LDAP or custom OAuth providers), it's important to provide a consistent error experience for end users. The auth-backend plugin provides uti…"
 ---
 
-When implementing custom authentication strategies (like LDAP or custom OAuth providers), it's important to provide a consistent error experience for end users. The `auth-backend` plugin provides utilities to redirect authentication errors to a centralized error page with user-friendly messages.
+When implementing custom authentication strategies (like LDAP or custom OAuth providers), it's important to provide a consistent error experience for end users. The `@checkstack/auth-backend-api` package provides utilities to redirect authentication errors to a centralized error page with user-friendly messages.
 
 ## The Error Redirect Utility
 
@@ -12,25 +12,27 @@ The `redirectToAuthError` utility ensures all authentication errors are handled 
 ### Usage
 
 ```typescript
-import { redirectToAuthError } from "@checkstack/auth-backend";
+import { redirectToAuthError } from "@checkstack/auth-backend-api";
 
 // In your custom HTTP authentication handler
-rpc.registerHttpHandler("/api/auth-backend/custom/login", async (req: Request) => {
+rpc.registerHttpHandler({
+  path: "/custom/login",
+  handler: async (req: Request) => {
   try {
     const credentials = await req.json();
     
     // Validate credentials
     if (!credentials.username || !credentials.password) {
-      return redirectToAuthError("Username and password are required");
+      return redirectToAuthError({ message: "Username and password are required" });
     }
     
     // Authenticate user
     const result = await authenticateUser(credentials);
     
     if (!result.success) {
-      return redirectToAuthError(
-        result.error || "Authentication failed"
-      );
+      return redirectToAuthError({
+        message: result.error || "Authentication failed",
+      });
     }
     
     // Success - return session cookie
@@ -45,46 +47,47 @@ rpc.registerHttpHandler("/api/auth-backend/custom/login", async (req: Request) =
     const message = error instanceof Error 
       ? error.message 
       : "Authentication failed. Please try again.";
-    return redirectToAuthError(message);
+    return redirectToAuthError({ message });
   }
+},
 });
 ```
 
 ## Available Functions
 
-### `redirectToAuthError(errorMessage, frontendUrl?)`
+### `redirectToAuthError({ message, frontendUrl? })`
 
 Creates an HTTP redirect response to the auth error page.
 
 **Parameters:**
-- `errorMessage` (string): User-friendly error message  
+- `message` (string): User-friendly error message  
 - `frontendUrl` (string, optional): Frontend base URL (defaults to `BASE_URL` env var)
 
 **Returns:** `Response` - HTTP 302 redirect to `/auth/error`
 
 **Example:**
 ```typescript
-return redirectToAuthError("Invalid credentials");
+return redirectToAuthError({ message: "Invalid credentials" });
 // Redirects to: http://localhost:5173/auth/error?error=Invalid_credentials
 ```
 
-### `buildAuthErrorUrl(errorMessage, frontendUrl?)`
+### `buildAuthErrorUrl({ message, frontendUrl? })`
 
 Builds the error page URL without creating a redirect response.
 
 **Parameters:**
-- `errorMessage` (string): User-friendly error message
+- `message` (string): User-friendly error message
 - `frontendUrl` (string, optional): Frontend base URL
 
 **Returns:** `string` - Full URL to error page
 
 **Example:**
 ```typescript
-const errorUrl = buildAuthErrorUrl("Session expired");
+const errorUrl = buildAuthErrorUrl({ message: "Session expired" });
 // Returns: "http://localhost:5173/auth/error?error=Session_expired"
 ```
 
-### `encodeAuthError(message)`
+### `encodeAuthError({ message })`
 
 Encodes error messages for URL transmission (replaces spaces with underscores, following better-auth convention).
 
@@ -95,7 +98,7 @@ Encodes error messages for URL transmission (replaces spaces with underscores, f
 
 **Example:**
 ```typescript
-const encoded = encodeAuthError("User not found");
+const encoded = encodeAuthError({ message: "User not found" });
 // Returns: "User_not_found"
 ```
 
@@ -107,10 +110,10 @@ Always provide clear, actionable error messages:
 
 ```typescript
 // ✅ Good - clear and actionable
-redirectToAuthError("Invalid credentials. Please try again.");
+redirectToAuthError({ message: "Invalid credentials. Please try again." });
 
 // ❌ Bad - technical jargon
-redirectToAuthError("LDAP bind failed: ERR_INVALID_DN");
+redirectToAuthError({ message: "LDAP bind failed: ERR_INVALID_DN" });
 ```
 
 ### 2. Handle All Error Cases
@@ -122,9 +125,9 @@ try {
   // ... auth logic ...
 } catch (error) {
   // Always redirect, never return JSON errors
-  return redirectToAuthError(
-    error instanceof Error ? error.message : "Authentication failed"
-  );
+  return redirectToAuthError({
+    message: error instanceof Error ? error.message : "Authentication failed",
+  });
 }
 ```
 
@@ -140,9 +143,9 @@ const authClient = rpcClient.forPlugin(AuthApi);
 const { allowRegistration } = await authClient.getRegistrationStatus();
 
 if (!allowRegistration) {
-  return redirectToAuthError(
-    "Registration is disabled. Please contact an administrator."
-  );
+  return redirectToAuthError({
+    message: "Registration is disabled. Please contact an administrator.",
+  });
 }
 ```
 

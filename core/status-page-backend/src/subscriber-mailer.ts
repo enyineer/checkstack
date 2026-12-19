@@ -46,7 +46,7 @@ export function createNotificationSubscriberMailer({
           unsubscribeUrl,
         });
       } catch (error) {
-        logger.warn("[status-page] subscriber email send failed", {
+        logger.warn("subscriber email send failed", {
           subject,
           error: extractErrorMessage(error),
         });

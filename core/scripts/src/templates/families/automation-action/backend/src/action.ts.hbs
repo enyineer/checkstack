@@ -1,0 +1,56 @@
+import { z } from "zod";
+import { configString, Versioned } from "@checkstack/backend-api";
+import {
+  defineAction,
+  dryRunPlan,
+  dryRunProblems,
+} from "@checkstack/automation-backend-api";
+
+/**
+ * What an operator configures for the step. Every field is described and
+ * bounded: the editor, the AI assistant and GitOps read the descriptions.
+ * `x-templatable` lets the value use template expressions of the run's scope.
+ */
+export const {{localNameCamel}}ConfigSchema = z.object({
+  message: configString({ "x-templatable": true })
+    .min(1)
+    .max(2000)
+    .describe("The message to write to the run log"),
+});
+
+export type {{localNamePascal}}Config = z.infer<typeof {{localNameCamel}}ConfigSchema>;
+
+/**
+ * The action. `effect` tells the editor whether running it changes anything
+ * (`read` does not, `write` and `destructive` do). `dryRun` runs without side
+ * effects and powers "Test this step" and the AI assistant.
+ */
+export const {{localNameCamel}}Action = defineAction({
+  // Stored as `{{pluginBaseName}}.{{localName}}`.
+  id: "{{localName}}",
+  label: "{{localTitle}}: write message",
+  description: "Write a message to the automation run log",
+  category: "{{localTitle}}",
+  icon: "MessageSquare",
+  effect: "read",
+  idempotent: true,
+  config: new Versioned({
+    version: 1,
+    schema: {{localNameCamel}}ConfigSchema,
+  }),
+
+  dryRun: async ({ config }) => {
+    if (config.message.trim() === "") {
+      return dryRunProblems({ problems: ["The message is empty."] });
+    }
+    return dryRunPlan({
+      summary: `Would write "${config.message}" to the run log`,
+      payload: { message: config.message },
+    });
+  },
+
+  execute: async ({ config, logger, runId }) => {
+    logger.info(`[{{pluginBaseName}}] ${config.message}`);
+    return { success: true, externalId: runId };
+  },
+});

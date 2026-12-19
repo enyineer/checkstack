@@ -1,7 +1,15 @@
+import { z } from "zod";
 import {
-  HealthCheckStrategy,
-  HealthCheckRunForAggregation,
   Versioned,
+  configString,
+  secret,
+  MAX_URL_CHARS,
+  MAX_IDENTIFIER_CHARS,
+  MAX_CREDENTIAL_CHARS,
+} from "@checkstack/backend-api";
+import {
+  HealthCheckStrategyBase,
+  HealthCheckRunForAggregation,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedRate,
@@ -9,14 +17,12 @@ import {
   mergeAverage,
   mergeRate,
   mergeCounter,
-  z,
-  configString,
-  configSecret,
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
-} from "@checkstack/backend-api";
+  type StrategyTemplate,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
@@ -24,10 +30,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  JenkinsTransportClient,
-  JenkinsRequest,
-  JenkinsResponse,
+import {
+  jenkinsTransportPlugin,
+  type JenkinsTransportClient,
+  type JenkinsRequest,
+  type JenkinsResponse,
 } from "./transport-client";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -44,15 +51,21 @@ export const jenkinsConfigSchema = baseStrategyConfigSchema.extend({
   // environments. The `.url()` validation moves to POST-RENDER (see
   // `createClient`) because the stored value `{{ environment.baseUrl }}` is not
   // itself a valid URL.
-  baseUrl: configString({ "x-templatable": true, "x-destination": true }).describe(
-    "Jenkins server URL (e.g., https://jenkins.example.com). Supports templating, e.g. {{ environment.baseUrl }}",
-  ),
-  username: configString({}).describe(
-    "Jenkins username for API authentication",
-  ),
-  apiToken: configSecret({ id: "apiToken" }).describe(
-    "Jenkins API token (generate from User > Configure > API Token)",
-  ),
+  baseUrl: configString({ "x-templatable": true, "x-destination": true })
+    .max(MAX_URL_CHARS)
+    .describe(
+      "Jenkins server URL (e.g., https://jenkins.example.com). Supports templating, e.g. {{ environment.baseUrl }}",
+    )
+    .meta({ title: "Jenkins URL" }),
+  username: configString({})
+    .max(MAX_IDENTIFIER_CHARS)
+    .describe("Jenkins username for API authentication"),
+  apiToken: secret({ id: "apiToken" })
+    .max(MAX_CREDENTIAL_CHARS)
+    .describe(
+      "Jenkins API token (generate from User > Configure > API Token)",
+    )
+    .meta({ title: "API token" }),
 });
 
 /**
@@ -80,7 +93,7 @@ const jenkinsResultSchema = healthResultSchema({
   }),
   responseTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Response Time",
+    "x-chart-label": "Response time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -103,7 +116,7 @@ type JenkinsResult = z.infer<typeof jenkinsResultSchema>;
 const jenkinsAggregatedFields = {
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -114,7 +127,7 @@ const jenkinsAggregatedFields = {
   }),
   avgResponseTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Response Time",
+    "x-chart-label": "Avg response time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -143,16 +156,27 @@ type JenkinsAggregatedResult = InferAggregatedResult<
 // STRATEGY
 // ============================================================================
 
-export class JenkinsHealthCheckStrategy implements HealthCheckStrategy<
+export class JenkinsHealthCheckStrategy extends HealthCheckStrategyBase<
   JenkinsConfig,
   JenkinsTransportClient,
   JenkinsResult,
   typeof jenkinsAggregatedFields
 > {
   id = "jenkins";
-  displayName = "Jenkins Health Check";
-  description = "Monitor Jenkins CI/CD server health and job status";
+  transport = jenkinsTransportPlugin;
+  label = "Jenkins";
+  description = "Check a Jenkins server, its jobs, build queue and nodes";
   category = StrategyCategory.INTEGRATION;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "jenkins",
+      label: "Jenkins server",
+      description: "Check a Jenkins server and its build agents.",
+      icon: "Hammer",
+      collectors: [{ collectorId: "healthcheck-jenkins.server-info" }],
+    },
+  ];
 
   config: Versioned<JenkinsConfig> = new Versioned({
     version: 1,
@@ -172,11 +196,9 @@ export class JenkinsHealthCheckStrategy implements HealthCheckStrategy<
   /**
    * Create a Jenkins transport client for API requests.
    */
-  async createClient(
-    config: JenkinsConfig,
+  protected async connect(
+    { config: validatedConfig }: { config: JenkinsConfig },
   ): Promise<ConnectedClient<JenkinsTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: `baseUrl` is a templatable string, so `.url()` cannot
     // run at store time. The executor has already rendered `{{ environment.* }}`
     // into `config.baseUrl`; validate the CONCRETE rendered URL here so a bad
@@ -277,28 +299,26 @@ export class JenkinsHealthCheckStrategy implements HealthCheckStrategy<
     return {
       client,
       timings,
-      close: () => {
+      close: async () => {
         // HTTP is stateless, nothing to close
       },
     };
   }
 
   mergeResult(
-    existing: JenkinsAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<JenkinsResult>,
+    { existing, run }: { existing: JenkinsAggregatedResult | undefined; run: HealthCheckRunForAggregation<JenkinsResult> },
   ): JenkinsAggregatedResult {
     const metadata = run.metadata;
 
     const avgResponseTimeMs = mergeAverage(
-      existing?.avgResponseTimeMs,
-      metadata?.responseTimeMs,
+      { existing: existing?.avgResponseTimeMs, value: metadata?.responseTimeMs },
     );
 
     const isSuccess = metadata?.connected ?? false;
-    const successRate = mergeRate(existing?.successRate, isSuccess);
+    const successRate = mergeRate({ existing: existing?.successRate, success: isSuccess });
 
     const hasError = metadata?.error !== undefined;
-    const errorCount = mergeCounter(existing?.errorCount, hasError);
+    const errorCount = mergeCounter({ existing: existing?.errorCount, increment: hasError });
 
     return { successRate, avgResponseTimeMs, errorCount };
   }

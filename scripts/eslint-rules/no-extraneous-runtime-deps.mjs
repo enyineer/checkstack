@@ -51,6 +51,7 @@ function getPackageName(importSource) {
 const TEST_REGEX = /[./-](test|spec|e2e|test-utils|test-preload)\.[tj]sx?$/;
 const UTILITY_PKG_REGEX = /-(test-utils|scripts)$/;
 
+/** @type {import("eslint").Rule.RuleModule} */
 export const noExtraneousRuntimeDeps = {
   meta: {
     type: "problem",

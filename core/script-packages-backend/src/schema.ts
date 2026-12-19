@@ -84,9 +84,15 @@ export const scriptPackageSizeCap = pgTable("script_package_size_cap", {
 });
 
 /**
- * Content-addressed blob index. `integrity` is the stable identity across
- * blob-store backends; `backend` records which `BlobStore` currently holds
- * it (well-defined during migration). Powers delta sync + blob GC.
+ * Index of the archives the installer published: `integrity` (the npm SRI of
+ * the package) -> `sha256` (the identity of our archive in the platform
+ * storage, namespace `script-packages`). The bytes live in the Storage
+ * platform, on whichever adapter it records; this table only maps the two
+ * identities and powers the "already published" check and delta sync.
+ *
+ * `legacyBackend` is set only on a row that predates the Storage platform
+ * (`"postgres"` | `"s3"`): its bytes still sit in the old store, `sha256` is
+ * NULL, and the startup import moves it into the platform and clears it.
  */
 export const scriptPackageBlob = pgTable(
   "script_package_blob",
@@ -94,29 +100,16 @@ export const scriptPackageBlob = pgTable(
     integrity: text("integrity").primaryKey(),
     name: text("name").notNull(),
     version: text("version").notNull(),
-    /** "postgres" | "s3" | ... */
-    backend: text("backend").notNull(),
+    /** SHA-256 of the archive in the Storage platform; null until imported. */
+    sha256: text("sha256"),
+    /** Where a pre-Storage row's bytes still are; null once imported. */
+    legacyBackend: text("backend"),
     sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => ({
-    backendIdx: index("script_package_blob_backend_idx").on(t.backend),
+    sha256Idx: index("script_package_blob_sha256_idx").on(t.sha256),
   }),
-);
-
-/** Singleton storage config + in-flight migration state. */
-export const scriptPackageStorageConfig = pgTable(
-  "script_package_storage_config",
-  {
-    id: text("id").primaryKey().default("singleton"),
-    activeBackend: text("active_backend").notNull().default("postgres"),
-    /** "idle" | "migrating" | "completed" | "error" */
-    migrationStatus: text("migration_status").notNull().default("idle"),
-    migrationTarget: text("migration_target"),
-    migratedCount: integer("migrated_count").notNull().default(0),
-    migrationError: text("migration_error"),
-    updatedAt: timestamp("updated_at").defaultNow().notNull(),
-  },
 );
 
 /**
@@ -141,22 +134,6 @@ export const scriptPackageLockfileHistory = pgTable(
   }),
 );
 
-/** Singleton blob-GC last-run state (for the admin UI; never gates safety). */
-export const scriptPackageBlobGcState = pgTable(
-  "script_package_blob_gc_state",
-  {
-    id: text("id").primaryKey().default("singleton"),
-    lastRunAt: timestamp("last_run_at"),
-    lastDeleted: integer("last_deleted").notNull().default(0),
-    lastBytesReclaimed: bigint("last_bytes_reclaimed", { mode: "number" })
-      .notNull()
-      .default(0),
-    totalBytesReclaimed: bigint("total_bytes_reclaimed", { mode: "number" })
-      .notNull()
-      .default(0),
-  },
-);
-
 /**
  * Vulnerability advisories found by the scheduled `bun audit` pass, keyed by
  * the audited `lockfile_hash` + advisory id. This is the cluster-wide source
@@ -164,10 +141,9 @@ export const scriptPackageBlobGcState = pgTable(
  * and ephemeral; advisories live here so every pod returns the same answer).
  * The elected runner replaces the whole row set for a given hash on each run.
  *
- * `first_seen_at` / `notified` let the delta logic suppress repeat-notify:
- * `notified` records that holders were already told about this advisory at
- * (at least) its current severity, so a subsequent unchanged run stays quiet
- * even across a redeploy.
+ * The rows are also the durable "previously reported" set: the next pass
+ * clears the "Script package vulnerability" problem of every advisory that is
+ * no longer found (notification de-dup is the problems platform's).
  */
 export const scriptPackageAuditAdvisory = pgTable(
   "script_package_audit_advisory",
@@ -181,8 +157,6 @@ export const scriptPackageAuditAdvisory = pgTable(
     vulnerableVersions: text("vulnerable_versions").notNull().default(""),
     url: text("url"),
     cvssScore: doublePrecision("cvss_score"),
-    /** Whether holders were already notified at the current severity. */
-    notified: boolean("notified").notNull().default(false),
     firstSeenAt: timestamp("first_seen_at").defaultNow().notNull(),
   },
   (t) => ({

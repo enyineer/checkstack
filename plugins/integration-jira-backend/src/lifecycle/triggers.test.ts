@@ -213,11 +213,11 @@ describe("issue_lifecycle phase", () => {
     expect(issueLifecyclePhase(payload({ current: labelled }), { connectionId: "nope", projectKey: "OPS" })).toBeUndefined();
   });
 
-  it("projects the phase into the payload for the run", () => {
+  it("projects the phase into the payload for the run", async () => {
     const lifecycle = createJiraIssueTriggers().find((t) => t.id === "issue_lifecycle")!;
     const p = payload({ previous: labelled, current: plain });
-    expect(lifecycle.evaluateConfig?.(p, lifecycleFilter)).toBe(true);
-    expect(lifecycle.projectPayload?.(p, lifecycleFilter)).toMatchObject({ lifecycle: "closed", issueKey: "OPS-1" });
+    expect(await lifecycle.evaluateConfig?.({ payload: p, config: lifecycleFilter })).toBe(true);
+    expect(await lifecycle.projectPayload?.({ payload: p, config: lifecycleFilter })).toMatchObject({ lifecycle: "closed", issueKey: "OPS-1" });
   });
 });
 

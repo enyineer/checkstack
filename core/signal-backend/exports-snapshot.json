@@ -1,0 +1,16 @@
+{
+  "package": "@checkstack/signal-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "SIGNAL_BROADCAST_HOOK": "const",
+      "SIGNAL_USER_HOOK": "const",
+      "SignalServiceImpl": "class",
+      "WebSocketData": "interface",
+      "WebSocketHandler": "interface",
+      "WebSocketHandlerConfig": "interface",
+      "createWebSocketHandler": "function"
+    }
+  },
+  "patterns": []
+}

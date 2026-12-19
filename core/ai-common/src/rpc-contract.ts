@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { createClientDefinition, proc } from "@checkstack/common";
+import {
+  createClientDefinition,
+  proc,
+  ResourceIdSchema,
+} from "@checkstack/common";
 import { aiAccess } from "./access";
 import { AiPermissionModeSchema } from "./permission";
 import { pluginMetadata } from "./plugin-metadata";
@@ -10,6 +14,7 @@ import {
   CreateSkillInputSchema,
   UpdateSkillInputSchema,
 } from "./skill";
+import { aiMemoryTools } from "./ai-tools";
 
 /**
  * AI platform RPC contract.
@@ -32,7 +37,17 @@ export const AiProposalSchema = z.object({
   token: z.string(),
   summary: z.string(),
   payload: z.unknown(),
-  toolCallId: z.string(),
+  /** Readable rows of what apply will do (names resolved, labels, the real target). */
+  details: z
+    .array(
+      z.object({
+        label: z.string(),
+        value: z.string(),
+        multiline: z.boolean().optional(),
+      }),
+    )
+    .optional(),
+  toolCallId: ResourceIdSchema,
   expiresAt: z.coerce.date(),
 });
 export type AiProposal = z.infer<typeof AiProposalSchema>;
@@ -43,7 +58,7 @@ export type AiProposal = z.infer<typeof AiProposalSchema>;
  */
 export const AiChatIntegrationSchema = z.object({
   /** Qualified connection id. */
-  connectionId: z.string(),
+  connectionId: ResourceIdSchema,
   name: z.string(),
   /** The connection's default model id (the picker defaults to this). */
   defaultModel: z.string(),
@@ -54,9 +69,9 @@ export type AiChatIntegration = z.infer<typeof AiChatIntegrationSchema>;
 
 /** A chat conversation summary (Phase 4). Never carries a secret. */
 export const AiConversationSchema = z.object({
-  id: z.string(),
+  id: ResourceIdSchema,
   title: z.string().nullable(),
-  integrationId: z.string().nullable(),
+  integrationId: ResourceIdSchema.nullable(),
   model: z.string().nullable(),
   /**
    * Per-conversation permission mode (Phase 4). Governs the `mutate` tool branch
@@ -75,9 +90,9 @@ export type AiConversation = z.infer<typeof AiConversationSchema>;
  * `system` scope only.
  */
 export const AiMemorySchema = z.object({
-  id: z.string(),
+  id: ResourceIdSchema,
   scope: z.enum(["user", "system"]),
-  systemId: z.string().nullable(),
+  systemId: ResourceIdSchema.nullable(),
   recallHint: z.string(),
   content: z.string(),
   tags: z.array(z.string()),
@@ -85,12 +100,11 @@ export const AiMemorySchema = z.object({
   alwaysInject: z.boolean(),
   savedAt: z.coerce.date(),
 });
-export type AiMemory = z.infer<typeof AiMemorySchema>;
 
 /** A persisted chat message (Phase 4). */
 export const AiMessageSchema = z.object({
-  id: z.string(),
-  conversationId: z.string(),
+  id: ResourceIdSchema,
+  conversationId: ResourceIdSchema,
   role: z.enum(["system", "user", "assistant", "tool"]),
   content: z.record(z.string(), z.unknown()),
   toolCalls: z.array(z.record(z.string(), z.unknown())).nullable(),
@@ -98,8 +112,18 @@ export const AiMessageSchema = z.object({
 });
 export type AiMessage = z.infer<typeof AiMessageSchema>;
 
+/** Default (and fallback) number of conversations `listConversations` returns. */
+export const DEFAULT_CONVERSATION_LIST_LIMIT = 100;
+
 export const aiContract = {
   listTools: proc({
+    docs: {
+      summary: "List every tool in the AI tool registry (admin introspection)",
+      description: "Admin view of the tool registry for the AI settings page. Agents find the tools they may call with `ai.findTools`, which is scoped to the calling principal.",
+      notes: [
+        "Returns every registered tool regardless of the caller's own access.",
+      ],
+    },
     ai: {
       exclude:
         "Admin introspection of the tool registry. Agents discover the tools they may call through ai.findTools, which is scoped to the calling principal.",
@@ -115,6 +139,15 @@ export const aiContract = {
    * by the propose/apply service against the tool's `requiredAccessRules`.
    */
   proposeTool: proc({
+    docs: {
+      summary: "Dry-run a mutating AI tool and get a single-use proposal token",
+      description: "Step 1 of the two-step mutating-tool flow behind the confirmation card: runs the tool's dry run and returns a proposal token. Nothing is written until the token is applied with `applyTool`.",
+      notes: [
+        "Per-tool authorization is checked against the tool's own required access rules.",
+        "The token is single-use and expires.",
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "AI propose/apply mechanism: it turns a tool call into a confirmation card. Tools propose through the executor, not through this endpoint.",
@@ -125,8 +158,8 @@ export const aiContract = {
   })
     .input(
       z.object({
-        toolName: z.string(),
-        input: z.unknown(),
+        toolName: z.string().min(1).max(200).describe("Name of the tool to propose."),
+        input: z.unknown().describe("Input the tool should be called with."),
       }),
     )
     .output(AiProposalSchema),
@@ -136,6 +169,18 @@ export const aiContract = {
    * second apply, an expired token, or a tampered nonce is rejected.
    */
   applyTool: proc({
+    docs: {
+      summary: "Commit a previously proposed AI tool call by its proposal token",
+      description: "Step 2 of the two-step mutating-tool flow: consumes a token from `proposeTool` and runs the proposed change. This is what the confirm button on a proposal card calls.",
+      sideEffects: [
+        "Runs the proposed tool, with all of its own side effects.",
+        "Consumes the token atomically.",
+      ],
+      notes: [
+        "A second apply, an expired token or a tampered nonce is rejected.",
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "AI propose/apply mechanism: it commits a proposal the operator approved. The model never applies its own proposals.",
@@ -144,8 +189,16 @@ export const aiContract = {
     userType: "authenticated",
     access: [aiAccess.chatUse],
   })
-    .input(z.object({ token: z.string() }))
-    .output(z.object({ toolCallId: z.string(), result: z.unknown() })),
+    .input(
+      z.object({
+        token: z
+          .string()
+          .min(1)
+          .max(500)
+          .describe("Proposal token returned by proposeTool."),
+      }),
+    )
+    .output(z.object({ toolCallId: ResourceIdSchema, result: z.unknown() })),
 
   // ─── Phase 4: chat conversation management ──────────────────────────────
   // The streaming turn itself is a raw HTTP handler at /api/ai/chat (SSE);
@@ -158,6 +211,10 @@ export const aiContract = {
    * UX metadata so a chat-only user can pick a provider + model.
    */
   listChatIntegrations: proc({
+    docs: {
+      summary: "List the AI provider connections a chat user can pick from",
+      description: "Returns only non-secret model metadata (provider and model names) for the chat model picker. Gated by the chat use rule, not by integration management.",
+    },
     ai: {
       exclude:
         "Lists the AI provider connections for the chat UI model picker. An agent already runs on a configured connection and has nothing to choose.",
@@ -168,6 +225,13 @@ export const aiContract = {
   }).output(z.object({ integrations: z.array(AiChatIntegrationSchema) })),
 
   listConversations: proc({
+    docs: {
+      summary: "List the caller's own chat conversations, newest first",
+      notes: [
+        "Owner-scoped: you only ever see your own conversations.",
+        "`limit` caps the page size (default 100).",
+      ],
+    },
     ai: {
       exclude:
         "Chat UI state: the operator's own conversation list. An agent works inside one conversation and does not browse or manage chat history.",
@@ -175,9 +239,30 @@ export const aiContract = {
     operationType: "query",
     userType: "authenticated",
     access: [aiAccess.chatUse],
-  }).output(z.object({ conversations: z.array(AiConversationSchema) })),
+  })
+    .input(
+      z
+        .object({
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(200)
+            .default(DEFAULT_CONVERSATION_LIST_LIMIT)
+            .describe("Maximum number of conversations, most recently updated first."),
+        })
+        .optional(),
+    )
+    .output(z.object({ conversations: z.array(AiConversationSchema) })),
 
   createConversation: proc({
+    docs: {
+      summary: "Start a new chat conversation for the caller",
+      sideEffects: [
+        "Creates a conversation owned by the caller.",
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "Chat UI state: starts a new operator conversation. An agent works inside the conversation it was invoked from.",
@@ -189,14 +274,20 @@ export const aiContract = {
     .input(
       z.object({
         title: z.string().max(200).optional(),
-        integrationId: z.string().optional(),
-        model: z.string().optional(),
+        integrationId: ResourceIdSchema.optional(),
+        model: z.string().min(1).max(200).optional(),
         permissionMode: AiPermissionModeSchema.optional(),
       }),
     )
     .output(AiConversationSchema),
 
   getConversation: proc({
+    docs: {
+      summary: "Read one of the caller's conversations with its full message transcript",
+      notes: [
+        "Owner-scoped: another user's conversation reads as not found.",
+      ],
+    },
     ai: {
       exclude:
         "Chat UI state: returns a persisted transcript, including tool-call parts that are not meant to be fed back to a model as tool output.",
@@ -205,7 +296,7 @@ export const aiContract = {
     userType: "authenticated",
     access: [aiAccess.chatUse],
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(
       z.object({
         conversation: AiConversationSchema,
@@ -214,6 +305,16 @@ export const aiContract = {
     ),
 
   updateConversation: proc({
+    docs: {
+      summary: "Rename a conversation or change its model or permission mode",
+      sideEffects: [
+        "Updates the conversation row only.",
+      ],
+      notes: [
+        "The permission mode governs how the assistant's own tool calls are approved, which is why agents cannot change it.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Chat UI state: renames a conversation or switches its permission mode. A model must not change the permission mode that governs its own tool calls.",
@@ -224,9 +325,9 @@ export const aiContract = {
   })
     .input(
       z.object({
-        id: z.string(),
+        id: ResourceIdSchema,
         title: z.string().max(200).optional(),
-        model: z.string().optional(),
+        model: z.string().min(1).max(200).optional(),
         permissionMode: AiPermissionModeSchema.optional(),
       }),
     )
@@ -239,6 +340,13 @@ export const aiContract = {
    * server-side, gated identically to the other conversation mutations.
    */
   archiveConversation: proc({
+    docs: {
+      summary: "Archive a conversation so it leaves the sidebar list",
+      sideEffects: [
+        "Marks the conversation archived; the transcript is kept.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Chat UI state: archives an operator conversation from the sidebar. Not something an agent does on the operator's behalf.",
@@ -247,20 +355,8 @@ export const aiContract = {
     userType: "authenticated",
     access: [aiAccess.chatUse],
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.object({ archived: z.boolean() })),
-
-  deleteConversation: proc({
-    ai: {
-      exclude:
-        "Chat UI state: removes an operator conversation. Not something an agent does on the operator's behalf.",
-    },
-    operationType: "mutation",
-    userType: "authenticated",
-    access: [aiAccess.chatUse],
-  })
-    .input(z.object({ id: z.string() }))
-    .output(z.object({ deleted: z.boolean() })),
 
   /**
    * List the saved memories the caller may see: their own `user` memories plus
@@ -274,11 +370,18 @@ export const aiContract = {
       description:
         "List the saved memories you can see: your own preferences plus memories about systems you can read, optionally narrowed to one system with systemId. Returns each memory's id, scope, recallHint, content and whether it is always injected into the prompt. Use {{tool:ai.searchMemory}} to recall memories relevant to a topic; use this to review or audit everything that is saved.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [aiAccess.memoryRead],
   })
-    .input(z.object({ systemId: z.string().optional() }).optional())
+    .input(
+      z
+        .object({
+          systemId: ResourceIdSchema
+            .optional()
+            .describe("Only memories about this system."),
+        })
+        .optional(),
+    )
     .output(z.object({ memories: z.array(AiMemorySchema) })),
 
   /**
@@ -286,12 +389,22 @@ export const aiContract = {
    * memory, system-manage for a `system` memory.
    */
   deleteMemory: proc({
-    ai: { coveredBy: "ai.deleteMemory" },
+    docs: {
+      summary: "Delete a saved AI memory by id",
+      sideEffects: [
+        "Removes the memory so it is no longer recalled or injected into prompts.",
+      ],
+      notes: [
+        "Returns `deleted: false` when the id does not exist.",
+      ],
+      idempotent: true,
+    },
+    ai: { handTool: aiMemoryTools.deleteMemory },
     operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.memoryManage],
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.object({ deleted: z.boolean() })),
 
   /**
@@ -305,11 +418,17 @@ export const aiContract = {
       description:
         "Change whether a saved memory is always injected into the system prompt (an always-apply preference such as tone or formatting) or only recalled on demand. Find the memory id with {{tool:ai.listMemories}} or {{tool:ai.searchMemory}}. Needs the same permission as deleting the memory.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.memoryManage],
   })
-    .input(z.object({ id: z.string(), alwaysInject: z.boolean() }))
+    .input(
+      z.object({
+        id: ResourceIdSchema.describe("Id of the memory."),
+        alwaysInject: z
+          .boolean()
+          .describe("true injects the memory into every prompt."),
+      }),
+    )
     .output(z.object({ updated: z.boolean() })),
 
   // ─── Skills (reusable prompt templates) ─────────────────────────────────
@@ -325,7 +444,6 @@ export const aiContract = {
       description:
         "List the AI skills (reusable prompt templates) you can use: built-in skills plus the global skills operators published. Optionally narrow by target surface. Returns each skill's id, name, description and prompt.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [aiAccess.skillRead],
   })
@@ -339,9 +457,8 @@ export const aiContract = {
       description:
         "Publish a new global skill, a reusable prompt template that appears in the chat skill picker and the AI analyze action. Check {{tool:ai.listSkills}} first so you do not duplicate an existing one.",
     },
-    operationType: "mutation",
     userType: "authenticated",
-    access: [aiAccess.skillCreate],
+    access: [aiAccess.skillManage],
   })
     .input(CreateSkillInputSchema)
     .output(AiSkillSchema),
@@ -353,7 +470,6 @@ export const aiContract = {
       description:
         "Edit a skill you authored, by id. Built-in skills cannot be changed. Find the id with {{tool:ai.listSkills}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.skillManage],
   })
@@ -367,15 +483,12 @@ export const aiContract = {
       description:
         "Delete a skill you authored, by id. This cannot be undone and built-in skills cannot be deleted. Find the id with {{tool:ai.listSkills}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.skillManage],
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.object({ deleted: z.boolean() })),
 };
-
-export type AiContract = typeof aiContract;
 
 /**
  * Client definition for typed cross-plugin / frontend access to the AI

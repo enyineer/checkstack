@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { cn } from "../utils";
+import { cn, focusRing } from "../utils";
 
 export interface VirtualListProps<T> {
   /** Items in render order. */
@@ -16,6 +16,17 @@ export interface VirtualListProps<T> {
   scrollToIndex?: number;
   /** The scroll container. Must carry a bounded height via `className`. */
   className?: string;
+  /**
+   * Whether the scroll container is itself a tab stop (default true, so
+   * keyboard users can scroll it). Set false when the rows manage focus
+   * themselves (e.g. an ARIA tree with roving tabindex), to keep one tab stop.
+   */
+  focusable?: boolean;
+  /**
+   * Accessible name of the scroll container. When set, the container is a
+   * named `region` (a focusable scroll area needs a name to be announced).
+   */
+  label?: string;
 }
 
 /**
@@ -32,6 +43,8 @@ export function VirtualList<T>({
   overscan = 8,
   scrollToIndex,
   className,
+  focusable = true,
+  label,
 }: VirtualListProps<T>) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -56,7 +69,15 @@ export function VirtualList<T>({
   }, [scrollToIndex, items.length, virtualizer]);
 
   return (
-    <div ref={scrollRef} className={cn("overflow-y-auto", className)}>
+    // Focusable so keyboard users can scroll the region (axe
+    // scrollable-region-focusable).
+    <div
+      ref={scrollRef}
+      tabIndex={focusable ? 0 : undefined}
+      role={label === undefined ? undefined : "region"}
+      aria-label={label}
+      className={cn("overflow-y-auto", focusable && focusRing, className)}
+    >
       <div
         className="relative w-full"
         style={{ height: virtualizer.getTotalSize() }}

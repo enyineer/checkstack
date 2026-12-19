@@ -27,6 +27,7 @@
 import { eq, inArray } from "drizzle-orm";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import {
+  TELEMETRY_PULL_ADVERTISED_CAPABILITY,
   TELEMETRY_PULL_CAPABILITY_KIND,
   TELEMETRY_SIGNALS,
   TelemetryPullBatchSchema,
@@ -41,11 +42,11 @@ import {
   type TelemetryRecordMap,
   type TelemetrySignal,
 } from "@checkstack/telemetry-common";
-import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend";
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 import * as schema from "../schema";
 import { telemetrySources } from "../schema";
 import { loadSourceRow, listSatelliteBoundSourceRows } from "../service";
-import type { BoundTelemetrySink } from "../extension-points";
+import type { BoundTelemetrySink } from "@checkstack/telemetry-backend-api";
 import {
   isSecretMarkerFor,
   listSecretFields,
@@ -56,11 +57,9 @@ import { isSecretReference } from "@checkstack/secrets-common";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
 import { clampInterval } from "../reconciler";
 import { DEFAULT_PULL_TIMEOUT_MS } from "../runner";
+import type { TelemetrySourceHealthEvent } from "../problems";
 import { createBoundSink } from "../bound-sink";
-import type {
-  TelemetrySinkRegistry,
-  TelemetrySourceRegistry,
-} from "../extension-points";
+import type { TelemetrySinkRegistry, TelemetrySourceRegistry } from "../extension-points";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -69,7 +68,7 @@ type NormalizedBySignal = { [S in TelemetrySignal]?: TelemetryRecordMap[S][] };
 
 /**
  * Emit one signal's normalized records through the bound sink. Generic in the
- * signal so `normalized[signal]` and `sink.emit(signal, ...)` share ONE `S` (the
+ * signal so `normalized[signal]` and `sink.emit({ signal, records })` share ONE `S` (the
  * indexed-assignment typing pattern telemetry-common's `copyWireSignal` uses),
  * letting a `for (const signal of TELEMETRY_SIGNALS)` loop drive every signal
  * without hand-written per-signal blocks. A no-op (0/0) when the signal is absent.
@@ -85,7 +84,7 @@ async function emitSignal<S extends TelemetrySignal>({
 }): Promise<{ accepted: number; rejected: number }> {
   const records = normalized[signal];
   if (!records || records.length === 0) return { accepted: 0, rejected: 0 };
-  const result = await sink.emit(signal, records);
+  const result = await sink.emit({ signal, records });
   return { accepted: result.accepted, rejected: result.rejected };
 }
 
@@ -158,6 +157,7 @@ export function createTelemetryPullCapabilityHandler({
   secretStore,
   secretResolver,
   logger,
+  reportHealth,
   now = () => new Date(),
 }: {
   db: Db;
@@ -170,6 +170,8 @@ export function createTelemetryPullCapabilityHandler({
    * without this, the agent would receive the literal template string. */
   secretResolver: SecretResolverService;
   logger: Logger;
+  /** Source-health edges (the "Telemetry source failing" problem). Best-effort. */
+  reportHealth?: (event: TelemetrySourceHealthEvent) => Promise<void>;
   now?: () => Date;
 }): SatelliteCapabilityHandler {
   /**
@@ -216,7 +218,7 @@ export function createTelemetryPullCapabilityHandler({
       // x-secret fields holding a `${{ secrets.NAME }}` REFERENCE (rather than
       // a stored marker) are secrets too: never push the template to the edge -
       // list the field so the agent fetches the resolved value JIT.
-      for (const field of listSecretFields(type.configSchema)) {
+      for (const field of listSecretFields(type.config.schema)) {
         const value = config[field];
         if (typeof value === "string" && isSecretReference(value)) {
           delete config[field];
@@ -291,8 +293,8 @@ export function createTelemetryPullCapabilityHandler({
       typeof rawValue === "string" &&
       isSecretReference(rawValue) &&
       type !== undefined &&
-      listSecretFields(type.configSchema).includes(field)
-        ? { raw: rawValue, schema: type.configSchema }
+      listSecretFields(type.config.schema).includes(field)
+        ? { raw: rawValue, schema: type.config.schema }
         : null;
     if (!isStoredMarker && !referenceValue) {
       return { error: "field is not a stored secret" };
@@ -512,11 +514,33 @@ export function createTelemetryPullCapabilityHandler({
         nextFailures: entry.consecutiveFailures,
         error: entry.lastError ?? null,
       });
+      if (reportHealth) {
+        if (entry.consecutiveFailures > previousFailures) {
+          await reportHealth({
+            sourceId: row.id,
+            condition: "failing",
+            consecutiveFailures: entry.consecutiveFailures,
+            error: entry.lastError ?? "pull run failed",
+          });
+        } else if (previousFailures > 0 && entry.consecutiveFailures === 0) {
+          await reportHealth({ sourceId: row.id, condition: "recovered" });
+        }
+      }
     }
   }
 
   return {
     kind: TELEMETRY_PULL_CAPABILITY_KIND,
+    advertises: [
+      {
+        id: TELEMETRY_PULL_ADVERTISED_CAPABILITY,
+        label: "Telemetry pull",
+        description:
+          "Executes pull telemetry sources (Prometheus scrape, Kubernetes events) from inside this satellite's zone, so the core never opens a firewall hole to reach them.",
+        order: 10,
+      },
+    ],
+    payloadVersion: 1,
     buildCapabilityConfig,
     resolveSecret,
     handleTelemetryBatch,

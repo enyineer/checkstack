@@ -5,6 +5,7 @@ import { toastError, toastSuccess } from "../src/utils/toastTemplates";
 
 const meta: Meta = {
   title: "Foundations/toastTemplates",
+  tags: ["autodocs"],
 };
 
 export default meta;
@@ -39,7 +40,7 @@ const Demo = () => {
         </Button>
 
         <Button
-          variant="outline"
+          variant="secondary"
           onClick={() =>
             toastError(
               toast,

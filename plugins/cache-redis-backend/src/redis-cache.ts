@@ -5,6 +5,10 @@ import type {
   CacheStats,
 } from "@checkstack/cache-api";
 import type { Logger } from "@checkstack/backend-api";
+import {
+  extractErrorMessage,
+  type ConnectionTestOutcome,
+} from "@checkstack/common";
 
 /**
  * Resolved configuration for the Redis cache provider.
@@ -65,7 +69,7 @@ export class RedisCache implements CacheProvider {
     return `${this.prefix}${key}`;
   }
 
-  async get<T>(key: string): Promise<T | undefined> {
+  async get<T>({ key }: { key: string }): Promise<T | undefined> {
     const buf = await this.redis.getBuffer(this.k(key));
     if (buf === null) return undefined;
     // Deserialized bytes have no static type; the caller asserts T via the
@@ -74,7 +78,15 @@ export class RedisCache implements CacheProvider {
     return deserialize(buf) as T;
   }
 
-  async set<T>(key: string, value: T, ttlMs?: number): Promise<void> {
+  async set<T>({
+    key,
+    value,
+    ttlMs,
+  }: {
+    key: string;
+    value: T;
+    ttlMs?: number;
+  }): Promise<void> {
     const buf = serialize(value);
     // PX = expire in milliseconds. Redis rejects a non-positive PX, so clamp.
     await (ttlMs === undefined
@@ -82,12 +94,12 @@ export class RedisCache implements CacheProvider {
       : this.redis.set(this.k(key), buf, "PX", Math.max(1, Math.floor(ttlMs))));
   }
 
-  async delete(key: string): Promise<void> {
+  async delete({ key }: { key: string }): Promise<void> {
     // UNLINK reclaims memory off the main thread; DEL semantics otherwise.
     await this.redis.unlink(this.k(key));
   }
 
-  async deleteByPrefix(prefix: string): Promise<number> {
+  async deleteByPrefix({ prefix }: { prefix: string }): Promise<number> {
     const match = `${this.k(prefix)}*`;
     let cursor = "0";
     let removed = 0;
@@ -109,7 +121,7 @@ export class RedisCache implements CacheProvider {
     return removed;
   }
 
-  async has(key: string): Promise<boolean> {
+  async has({ key }: { key: string }): Promise<boolean> {
     return (await this.redis.exists(this.k(key))) === 1;
   }
 
@@ -126,8 +138,27 @@ export class RedisCache implements CacheProvider {
     };
   }
 
-  /** Close the Redis connection. Duck-typed by the CacheManager on shutdown/switch. */
-  async stop(): Promise<void> {
+  async testConnection(): Promise<ConnectionTestOutcome> {
+    try {
+      const reply = await this.redis.ping();
+      return reply === "PONG"
+        ? { ok: true, message: "Connected to Redis." }
+        : {
+            ok: false,
+            message: "Redis answered the ping with an unexpected reply.",
+            details: reply,
+          };
+    } catch (error) {
+      return {
+        ok: false,
+        message: "Cannot reach Redis.",
+        details: extractErrorMessage(error),
+      };
+    }
+  }
+
+  /** Close the Redis connection (backend switched, plugin uninstalled, shutdown). */
+  async close(): Promise<void> {
     await this.redis.quit();
   }
 }

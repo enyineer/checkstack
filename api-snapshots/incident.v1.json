@@ -1,0 +1,1949 @@
+{
+  "pluginId": "incident",
+  "procedures": {
+    "addLink": {
+      "input": {
+        "properties": {
+          "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "logged_in",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "incidentId",
+          "url"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "id": {
+            "type": "string"
+          },
+          "incidentId": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "logged_in",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "incidentId",
+          "label",
+          "url",
+          "visibility",
+          "createdAt"
+        ],
+        "type": "object"
+      }
+    },
+    "addUpdate": {
+      "input": {
+        "properties": {
+          "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "statusChange": {
+            "enum": [
+              "investigating",
+              "identified",
+              "fixing",
+              "monitoring",
+              "resolved"
+            ],
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "logged_in",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "incidentId",
+          "message"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "editHistory": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {
+                  "type": "string"
+                },
+                "editedAt": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "statusChange": {
+                  "enum": [
+                    "investigating",
+                    "identified",
+                    "fixing",
+                    "monitoring",
+                    "resolved"
+                  ],
+                  "type": "string"
+                },
+                "visibility": {
+                  "enum": [
+                    "public",
+                    "logged_in",
+                    "internal"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "message",
+                "visibility",
+                "createdAt",
+                "editedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "editedAt": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusChange": {
+            "enum": [
+              "investigating",
+              "identified",
+              "fixing",
+              "monitoring",
+              "resolved"
+            ],
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "logged_in",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "incidentId",
+          "message",
+          "visibility",
+          "createdAt"
+        ],
+        "type": "object"
+      }
+    },
+    "bulkDeleteIncidents": {
+      "input": {
+        "properties": {
+          "ids": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "deleted",
+                    "resolved",
+                    "notFound",
+                    "forbidden",
+                    "error"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      }
+    },
+    "bulkResolveIncidents": {
+      "input": {
+        "properties": {
+          "ids": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "message": {
+            "maxLength": 10000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "deleted",
+                    "resolved",
+                    "notFound",
+                    "forbidden",
+                    "error"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      }
+    },
+    "createIncident": {
+      "input": {
+        "properties": {
+          "fromProblemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "healthOverride": {
+            "anyOf": [
+              {
+                "enum": [
+                  "degraded",
+                  "unhealthy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "initialMessage": {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "minor",
+              "major",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "suppressNotifications": {
+            "type": "boolean"
+          },
+          "systemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "severity",
+          "systemIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "healthOverride": {
+            "anyOf": [
+              {
+                "enum": [
+                  "degraded",
+                  "unhealthy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "minor",
+              "major",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "investigating",
+              "identified",
+              "fixing",
+              "monitoring",
+              "resolved"
+            ],
+            "type": "string"
+          },
+          "suppressNotifications": {
+            "type": "boolean"
+          },
+          "systemIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "number",
+          "reference",
+          "title",
+          "status",
+          "severity",
+          "suppressNotifications",
+          "healthOverride",
+          "createdAt",
+          "updatedAt",
+          "systemIds"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteIncident": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteUpdate": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "incidentId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "editUpdate": {
+      "input": {
+        "properties": {
+          "createdAt": {},
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "statusChange": {
+            "enum": [
+              "investigating",
+              "identified",
+              "fixing",
+              "monitoring",
+              "resolved"
+            ],
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "logged_in",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "incidentId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "editHistory": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {
+                  "type": "string"
+                },
+                "editedAt": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "statusChange": {
+                  "enum": [
+                    "investigating",
+                    "identified",
+                    "fixing",
+                    "monitoring",
+                    "resolved"
+                  ],
+                  "type": "string"
+                },
+                "visibility": {
+                  "enum": [
+                    "public",
+                    "logged_in",
+                    "internal"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "message",
+                "visibility",
+                "createdAt",
+                "editedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "editedAt": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusChange": {
+            "enum": [
+              "investigating",
+              "identified",
+              "fixing",
+              "monitoring",
+              "resolved"
+            ],
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "logged_in",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "incidentId",
+          "message",
+          "visibility",
+          "createdAt"
+        ],
+        "type": "object"
+      }
+    },
+    "getActiveHealthOverrides": {
+      "input": {
+        "properties": {
+          "systemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "systemIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "overrides": {
+            "additionalProperties": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "incidentId": {
+                    "type": "string"
+                  },
+                  "incidentTitle": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "degraded",
+                      "unhealthy"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "incidentId",
+                  "incidentTitle"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "overrides"
+        ],
+        "type": "object"
+      }
+    },
+    "getBulkIncidentUpdates": {
+      "input": {
+        "properties": {
+          "incidentIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "incidentIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "updates": {
+            "additionalProperties": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "createdAt": {},
+                  "createdBy": {
+                    "type": "string"
+                  },
+                  "createdByName": {
+                    "type": "string"
+                  },
+                  "editHistory": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "editedAt": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "statusChange": {
+                          "enum": [
+                            "investigating",
+                            "identified",
+                            "fixing",
+                            "monitoring",
+                            "resolved"
+                          ],
+                          "type": "string"
+                        },
+                        "visibility": {
+                          "enum": [
+                            "public",
+                            "logged_in",
+                            "internal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "message",
+                        "visibility",
+                        "createdAt",
+                        "editedAt"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "editedAt": {
+                    "anyOf": [
+                      {},
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "id": {
+                    "maxLength": 255,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "incidentId": {
+                    "maxLength": 255,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "statusChange": {
+                    "enum": [
+                      "investigating",
+                      "identified",
+                      "fixing",
+                      "monitoring",
+                      "resolved"
+                    ],
+                    "type": "string"
+                  },
+                  "visibility": {
+                    "enum": [
+                      "public",
+                      "logged_in",
+                      "internal"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "incidentId",
+                  "message",
+                  "visibility",
+                  "createdAt"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "updates"
+        ],
+        "type": "object"
+      }
+    },
+    "getBulkIncidentsForSystems": {
+      "input": {
+        "properties": {
+          "systemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "systemIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "incidents": {
+            "additionalProperties": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "createdAt": {},
+                  "healthOverride": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "degraded",
+                          "unhealthy"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  "reference": {
+                    "type": "string"
+                  },
+                  "severity": {
+                    "enum": [
+                      "minor",
+                      "major",
+                      "critical"
+                    ],
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "investigating",
+                      "identified",
+                      "fixing",
+                      "monitoring",
+                      "resolved"
+                    ],
+                    "type": "string"
+                  },
+                  "suppressNotifications": {
+                    "type": "boolean"
+                  },
+                  "systemIds": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "updatedAt": {}
+                },
+                "required": [
+                  "id",
+                  "number",
+                  "reference",
+                  "title",
+                  "status",
+                  "severity",
+                  "suppressNotifications",
+                  "healthOverride",
+                  "createdAt",
+                  "updatedAt",
+                  "systemIds"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "incidents"
+        ],
+        "type": "object"
+      }
+    },
+    "getIncident": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "createdAt": {},
+              "healthOverride": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "degraded",
+                      "unhealthy"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "createdAt": {},
+                    "id": {
+                      "type": "string"
+                    },
+                    "incidentId": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "visibility": {
+                      "enum": [
+                        "public",
+                        "logged_in",
+                        "internal"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "incidentId",
+                    "label",
+                    "url",
+                    "visibility",
+                    "createdAt"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "number": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "reference": {
+                "type": "string"
+              },
+              "severity": {
+                "enum": [
+                  "minor",
+                  "major",
+                  "critical"
+                ],
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "investigating",
+                  "identified",
+                  "fixing",
+                  "monitoring",
+                  "resolved"
+                ],
+                "type": "string"
+              },
+              "suppressNotifications": {
+                "type": "boolean"
+              },
+              "systemIds": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "updatedAt": {},
+              "updates": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "createdAt": {},
+                    "createdBy": {
+                      "type": "string"
+                    },
+                    "createdByName": {
+                      "type": "string"
+                    },
+                    "editHistory": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "editedAt": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "statusChange": {
+                            "enum": [
+                              "investigating",
+                              "identified",
+                              "fixing",
+                              "monitoring",
+                              "resolved"
+                            ],
+                            "type": "string"
+                          },
+                          "visibility": {
+                            "enum": [
+                              "public",
+                              "logged_in",
+                              "internal"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "message",
+                          "visibility",
+                          "createdAt",
+                          "editedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "editedAt": {
+                      "anyOf": [
+                        {},
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "id": {
+                      "maxLength": 255,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "incidentId": {
+                      "maxLength": 255,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusChange": {
+                      "enum": [
+                        "investigating",
+                        "identified",
+                        "fixing",
+                        "monitoring",
+                        "resolved"
+                      ],
+                      "type": "string"
+                    },
+                    "visibility": {
+                      "enum": [
+                        "public",
+                        "logged_in",
+                        "internal"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "incidentId",
+                    "message",
+                    "visibility",
+                    "createdAt"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "reference",
+              "title",
+              "status",
+              "severity",
+              "suppressNotifications",
+              "healthOverride",
+              "createdAt",
+              "updatedAt",
+              "systemIds",
+              "updates",
+              "links"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "getIncidentsForSystem": {
+      "input": {
+        "properties": {
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "createdAt": {},
+            "healthOverride": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "degraded",
+                    "unhealthy"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "number": {
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            "reference": {
+              "type": "string"
+            },
+            "severity": {
+              "enum": [
+                "minor",
+                "major",
+                "critical"
+              ],
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "investigating",
+                "identified",
+                "fixing",
+                "monitoring",
+                "resolved"
+              ],
+              "type": "string"
+            },
+            "suppressNotifications": {
+              "type": "boolean"
+            },
+            "systemIds": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "updatedAt": {}
+          },
+          "required": [
+            "id",
+            "number",
+            "reference",
+            "title",
+            "status",
+            "severity",
+            "suppressNotifications",
+            "healthOverride",
+            "createdAt",
+            "updatedAt",
+            "systemIds"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "hasActiveIncidentWithSuppression": {
+      "input": {
+        "properties": {
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "suppressed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "suppressed"
+        ],
+        "type": "object"
+      }
+    },
+    "linkProblems": {
+      "input": {
+        "properties": {
+          "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "problemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "incidentId",
+          "problemIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "linked": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "linked"
+        ],
+        "type": "object"
+      }
+    },
+    "listIncidents": {
+      "input": {
+        "properties": {
+          "includeResolved": {
+            "type": "boolean"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "query": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "investigating",
+              "identified",
+              "fixing",
+              "monitoring",
+              "resolved"
+            ],
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "healthOverride": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "degraded",
+                        "unhealthy"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "number": {
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "severity": {
+                  "enum": [
+                    "minor",
+                    "major",
+                    "critical"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "investigating",
+                    "identified",
+                    "fixing",
+                    "monitoring",
+                    "resolved"
+                  ],
+                  "type": "string"
+                },
+                "suppressNotifications": {
+                  "type": "boolean"
+                },
+                "systemIds": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "updatedAt": {}
+              },
+              "required": [
+                "id",
+                "number",
+                "reference",
+                "title",
+                "status",
+                "severity",
+                "suppressNotifications",
+                "healthOverride",
+                "createdAt",
+                "updatedAt",
+                "systemIds"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "type": "object"
+      }
+    },
+    "removeLink": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "incidentId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "resolveIncident": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 10000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "healthOverride": {
+            "anyOf": [
+              {
+                "enum": [
+                  "degraded",
+                  "unhealthy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "minor",
+              "major",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "investigating",
+              "identified",
+              "fixing",
+              "monitoring",
+              "resolved"
+            ],
+            "type": "string"
+          },
+          "suppressNotifications": {
+            "type": "boolean"
+          },
+          "systemIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "number",
+          "reference",
+          "title",
+          "status",
+          "severity",
+          "suppressNotifications",
+          "healthOverride",
+          "createdAt",
+          "updatedAt",
+          "systemIds"
+        ],
+        "type": "object"
+      }
+    },
+    "resolveIncidentRefs": {
+      "input": {
+        "properties": {
+          "ids": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "incidents": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "incidents"
+        ],
+        "type": "object"
+      }
+    },
+    "unlinkProblem": {
+      "input": {
+        "properties": {
+          "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "problemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "incidentId",
+          "problemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "updateIncident": {
+      "input": {
+        "properties": {
+          "healthOverride": {
+            "anyOf": [
+              {
+                "enum": [
+                  "degraded",
+                  "unhealthy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "minor",
+              "major",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "suppressNotifications": {
+            "type": "boolean"
+          },
+          "systemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "healthOverride": {
+            "anyOf": [
+              {
+                "enum": [
+                  "degraded",
+                  "unhealthy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "minor",
+              "major",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "investigating",
+              "identified",
+              "fixing",
+              "monitoring",
+              "resolved"
+            ],
+            "type": "string"
+          },
+          "suppressNotifications": {
+            "type": "boolean"
+          },
+          "systemIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "number",
+          "reference",
+          "title",
+          "status",
+          "severity",
+          "suppressNotifications",
+          "healthOverride",
+          "createdAt",
+          "updatedAt",
+          "systemIds"
+        ],
+        "type": "object"
+      }
+    },
+    "updateLink": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "incidentId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "logged_in",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "incidentId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "id": {
+            "type": "string"
+          },
+          "incidentId": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "logged_in",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "incidentId",
+          "label",
+          "url",
+          "visibility",
+          "createdAt"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

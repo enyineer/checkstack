@@ -1,10 +1,8 @@
 import { extractErrorMessage } from "@checkstack/common";
 import type { Logger } from "@checkstack/backend-api";
 import type { StatusPageLayout, SubscribableSystem } from "@checkstack/status-page-common";
-import type {
-  WidgetResolveContext,
-  WidgetTypeRegistry,
-} from "./widget-registry";
+import type { WidgetResolveContext } from "@checkstack/status-page-backend-api";
+import type { WidgetTypeRegistry } from "./widget-registry";
 
 /**
  * Resolve the union of catalog system ids a published layout CURRENTLY surfaces

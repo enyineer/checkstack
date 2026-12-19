@@ -2,20 +2,19 @@ import { describe, expect, test } from "bun:test";
 import { buildAutomationAiTools } from "./register-ai-tools";
 
 describe("buildAutomationAiTools", () => {
-  test("registers propose/update/delete with the right effects + manage rule", () => {
+  test("registers the propose/update workflows with the right effect + manage rule", () => {
     const tools = buildAutomationAiTools();
     const byName = new Map(tools.map((t) => [t.name, t]));
 
     expect(byName.get("automation.propose")?.effect).toBe("mutate");
     expect(byName.get("automation.update")?.effect).toBe("mutate");
-    // Delete is destructive, so the propose/apply gate ALWAYS confirms it.
-    expect(byName.get("automation.delete")?.effect).toBe("destructive");
+    // Plain single-procedure writes (delete) are generated from the contract.
+    expect(byName.has("automation.delete")).toBe(false);
 
     // The mutating tools are gated by the manage rule.
     for (const name of [
       "automation.propose",
       "automation.update",
-      "automation.delete",
     ]) {
       expect(byName.get(name)?.requiredAccessRules).toEqual([
         "automation.automation.manage",

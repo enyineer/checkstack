@@ -54,7 +54,9 @@ function capturingDb(captured: Captured) {
           captured.updates.push(v);
           return {
             where() {
-              return Promise.resolve();
+              return Object.assign(Promise.resolve(), {
+                returning: () => Promise.resolve([{ contextKey: null }]),
+              });
             },
           };
         },
@@ -336,6 +338,8 @@ describe("L2 cross-pod masking — resume on a fresh pod re-seeds the mask set",
       artifactType: "integration-jira.issue",
       data: { url: "https://x", auth: `Bearer ${POD_A_CRED}` },
       contextKey: "incident-1",
+      key: null,
+      lifecycleEntity: null,
     });
     const persistedArtifact = artCaptured.inserts.at(-1)!.values;
     expect(JSON.stringify(persistedArtifact.data)).not.toContain(POD_A_CRED);

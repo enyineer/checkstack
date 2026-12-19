@@ -16,7 +16,7 @@ const model: LanguageModel = "test-model";
 
 /** A generate fake that always resolves to `text`. */
 function generates(text: string): TitleTextGenerator {
-  return async () => text;
+  return async () => ({ text });
 }
 
 /** A generate fake that always rejects (simulates a model error). */
@@ -47,10 +47,25 @@ function storeStub() {
     setSummary: notImplemented,
     setActivatedTools: notImplemented,
     archiveConversation: notImplemented,
-    deleteConversation: notImplemented,
   };
   return { conversations, updates };
 }
+
+describe("generateConversationTitle metering", () => {
+  test("writes the title call's tokens to the ledger", async () => {
+    const recorded: unknown[] = [];
+    await generateConversationTitle({
+      model,
+      firstMessage: "Why is checkout slow?",
+      generate: async () => ({
+        text: "Slow checkout",
+        usage: { inputTokens: 30, outputTokens: 4 } as never,
+      }),
+      recordUsage: async (usage) => void recorded.push(usage),
+    });
+    expect(recorded).toEqual([{ inputTokens: 30, outputTokens: 4 }]);
+  });
+});
 
 describe("generateConversationTitle", () => {
   test("sanitizes a quoted/markdown model reply", async () => {

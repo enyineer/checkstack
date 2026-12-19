@@ -151,48 +151,56 @@ export function renderSubjectsAsHtml({
   return heading ? `${heading}${list}` : list;
 }
 
-/** Inline-link syntaxes supported by {@link renderSubjectsAsMarkdown}. */
-export type SubjectLinkStyle = "markdown" | "slack";
+/**
+ * The inline markup of a text format: how it writes a link and bold text.
+ * It is the OPEN replacement for naming a format after a product: a channel
+ * (or the platform) supplies the syntax object of the format it renders, and
+ * {@link renderSubjectsAsMarkup} never needs to know the format's name.
+ */
+export interface SubjectMarkupSyntax {
+  /** An inline link, e.g. `[name](url)` or `<url|name>`. */
+  link(args: { name: string; url: string }): string;
+  /** Bold text, e.g. `**text**` or `*text*`. */
+  strong(args: { text: string }): string;
+}
+
+/** Standard markdown: `[name](url)` and `**text**`. */
+export const markdownSubjectSyntax: SubjectMarkupSyntax = {
+  link: ({ name, url }) => `[${name}](${url})`,
+  strong: ({ text }) => `**${text}**`,
+};
 
 /**
- * Render the affected `subjects` as a markdown (or Slack mrkdwn) bullet list.
- * `linkStyle: "markdown"` produces `[name](url)`; `linkStyle: "slack"`
- * produces `<url|name>`. Subjects without a URL render as the bare name.
+ * Render the affected `subjects` as a bullet list in the markup of `syntax`
+ * (markdown by default). Subjects without a URL render as the bare name.
  *
  * Returns an empty string for an empty list so callers can append
  * unconditionally.
  */
-export function renderSubjectsAsMarkdown({
+export function renderSubjectsAsMarkup({
   subjects,
-  linkStyle = "markdown",
+  syntax = markdownSubjectSyntax,
   bullet = DEFAULT_BULLET,
   heading,
 }: {
   subjects: NotificationSubject[];
-  /** Inline-link syntax. Defaults to standard markdown `[name](url)`. */
-  linkStyle?: SubjectLinkStyle;
+  /** The markup of the target format. Defaults to standard markdown. */
+  syntax?: SubjectMarkupSyntax;
   /** Leading bullet for subjects without a status hint. Defaults to "•". */
   bullet?: string;
   /**
    * Heading line above the list, or `null` to omit it. Defaults to a bold
-   * heading whose syntax matches `linkStyle` (`**Affected:**` for markdown,
-   * `*Affected:*` for Slack mrkdwn).
+   * "Affected:" heading in the syntax's own emphasis.
    */
   heading?: string | null;
 }): string {
   const resolvedHeading =
-    heading === undefined
-      ? linkStyle === "slack"
-        ? "*Affected:*"
-        : "**Affected:**"
-      : heading;
+    heading === undefined ? syntax.strong({ text: "Affected:" }) : heading;
 
   const lines = subjects.map((subject) => {
     const marker = subjectMarker({ subject, bullet });
     const namePart = subject.url
-      ? linkStyle === "slack"
-        ? `<${subject.url}|${subject.name}>`
-        : `[${subject.name}](${subject.url})`
+      ? syntax.link({ name: subject.name, url: subject.url })
       : subject.name;
     return `${marker} ${namePart}`;
   });

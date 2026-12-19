@@ -13,6 +13,7 @@
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/healthcheck-backend-api": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/healthcheck-execution": "workspace:*",
     "@checkstack/ingest-utils": "workspace:*",
@@ -22,7 +23,6 @@
     "@checkstack/otlp-wire": "workspace:*",
     "@checkstack/satellite-common": "workspace:*",
     "@checkstack/script-packages-backend": "workspace:*",
-    "@checkstack/secrets-common": "workspace:*",
     "@checkstack/telemetry-common": "workspace:*",
     "@checkstack/tracestream-common": "workspace:*",
     "zod": "^4.2.1"

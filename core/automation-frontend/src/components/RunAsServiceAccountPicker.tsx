@@ -1,22 +1,19 @@
 import React from "react";
+import { HelpLabel } from "../editor/HelpLabel";
 import { Link } from "react-router";
-import { ExternalLink, KeyRound, ShieldCheck } from "lucide-react";
+import { ExternalLink, KeyRound } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { resolveRoute, APP_DOC_SLUGS, docsPath } from "@checkstack/common";
 import {
-  Label,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Alert,
-  AlertIcon,
-  AlertContent,
-  AlertDescription,
   EmptyState,
   Button,
+  QueryErrorState,
 } from "@checkstack/ui";
 
 /**
@@ -29,10 +26,10 @@ import {
 const DOCS_TEAMS_AND_ACCESS = docsPath(APP_DOC_SLUGS.teamsAndAccess);
 const DOCS_SERVICE_ACCOUNTS = docsPath(APP_DOC_SLUGS.apiKeys);
 
-/** Route to the Applications admin tab in auth settings. */
-const APPLICATIONS_ADMIN_ROUTE = `${resolveRoute(
-  authRoutes.routes.settings,
-)}?tab=applications`;
+/** Settings > Teams and access > Applications. */
+const APPLICATIONS_ADMIN_ROUTE = resolveRoute(authRoutes.routes.accessSection, {
+  section: "applications",
+});
 
 export interface RunAsServiceAccountPickerProps {
   /** Selected application id, or empty string when nothing is chosen yet. */
@@ -43,10 +40,12 @@ export interface RunAsServiceAccountPickerProps {
   disabled?: boolean;
   /** Show the inline "required" validation hint. */
   showError?: boolean;
+  /** Called when the user opens and leaves the picker (marks it touched). */
+  onTouched?: () => void;
 }
 
 /**
- * "Run as (Service Account)" picker for the automation editor.
+ * "Run as (service account)" picker for the automation editor.
  *
  * Populated from the auth plugin's `getBindableApplications` query, which
  * server-side filters to exactly the applications THIS user is allowed to
@@ -59,24 +58,30 @@ export interface RunAsServiceAccountPickerProps {
  *     required.
  *   - When no applications are bindable, an `EmptyState` points the user to
  *     the Applications admin and the docs instead of leaving them stuck.
+ *   - A FAILED read shows the error with a retry, never the "no service
+ *     accounts" empty state; a caller who may not list them sees a note.
  */
 export const RunAsServiceAccountPicker: React.FC<
   RunAsServiceAccountPickerProps
-> = ({ value, onValueChange, disabled, showError }) => {
+> = ({ value, onValueChange, disabled, showError, onTouched }) => {
   const authClient = usePluginClient(AuthApi);
-  const { data: applications = [], isLoading } =
-    authClient.getBindableApplications.useQuery({});
-
-  const hasNoApplications = !isLoading && applications.length === 0;
+  const read = authClient.getBindableApplications.useGatedQuery({});
+  const applications = read.state === "ready" ? read.data : [];
+  const isLoading = read.state === "loading";
+  const unavailable = read.state === "error" || read.state === "denied";
+  const hasNoApplications = read.state === "ready" && applications.length === 0;
 
   return (
     <div className="space-y-2">
       <div className="space-y-1">
-        <Label htmlFor="runAs">Run as (Service Account)</Label>
+        <HelpLabel helpId="automation.runAs" htmlFor="runAs" className="text-sm" subject="Run as">Run as (service account)</HelpLabel>
         <Select
           value={value || undefined}
           onValueChange={onValueChange}
-          disabled={disabled || hasNoApplications || isLoading}
+          onOpenChange={(open) => {
+            if (!open) onTouched?.();
+          }}
+          disabled={disabled || hasNoApplications || isLoading || unavailable}
         >
           <SelectTrigger
             id="runAs"
@@ -104,14 +109,25 @@ export const RunAsServiceAccountPicker: React.FC<
             ))}
           </SelectContent>
         </Select>
-        {showError && !hasNoApplications && (
+        {showError && !hasNoApplications && !unavailable && (
           <p className="text-xs text-destructive">
             A service account is required.
           </p>
         )}
       </div>
 
-      {hasNoApplications ? (
+      {read.state === "error" ? (
+        <QueryErrorState
+          error={read.error}
+          resource="service accounts"
+          onRetry={() => void read.refetch()}
+        />
+      ) : read.state === "denied" ? (
+        <p className="text-xs text-muted-foreground">
+          You are not allowed to list service accounts, so you cannot choose
+          one here.
+        </p>
+      ) : hasNoApplications ? (
         <EmptyState
           icon={<KeyRound className="h-7 w-7" />}
           title="No service accounts available"
@@ -125,7 +141,7 @@ export const RunAsServiceAccountPicker: React.FC<
           actions={
             <>
               <Link to={APPLICATIONS_ADMIN_ROUTE}>
-                <Button size="sm" variant="outline">
+                <Button size="sm" variant="secondary">
                   Open Applications admin
                 </Button>
               </Link>
@@ -143,27 +159,18 @@ export const RunAsServiceAccountPicker: React.FC<
           }
         />
       ) : (
-        <Alert variant="info">
-          <AlertIcon>
-            <ShieldCheck className="h-4 w-4" />
-          </AlertIcon>
-          <AlertContent>
-            <AlertDescription>
-              A service account is an application the automation runs as. It
-              executes with that account's permissions (assigned via roles), so
-              picking one is required.{" "}
-              <a
-                href={DOCS_TEAMS_AND_ACCESS}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-0.5 underline underline-offset-2 hover:no-underline"
-              >
-                Learn more
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            </AlertDescription>
-          </AlertContent>
-        </Alert>
+        <p className="text-xs text-muted-foreground">
+          Runs with this account's permissions.{" "}
+          <a
+            href={DOCS_TEAMS_AND_ACCESS}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-0.5 underline underline-offset-2 hover:no-underline"
+          >
+            Learn more
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        </p>
       )}
     </div>
   );

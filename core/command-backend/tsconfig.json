@@ -5,13 +5,25 @@
   ],
   "references": [
     {
+      "path": "../api-docs-common"
+    },
+    {
+      "path": "../auth-common"
+    },
+    {
       "path": "../backend-api"
+    },
+    {
+      "path": "../command-backend-api"
     },
     {
       "path": "../command-common"
     },
     {
       "path": "../common"
+    },
+    {
+      "path": "../pluginmanager-common"
     }
   ]
 }

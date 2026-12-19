@@ -11,6 +11,9 @@
       "path": "../frontend-api"
     },
     {
+      "path": "../problems-common"
+    },
+    {
       "path": "../script-packages-common"
     },
     {
@@ -18,6 +21,12 @@
     },
     {
       "path": "../signal-frontend"
+    },
+    {
+      "path": "../storage-common"
+    },
+    {
+      "path": "../test-utils-frontend"
     },
     {
       "path": "../ui"

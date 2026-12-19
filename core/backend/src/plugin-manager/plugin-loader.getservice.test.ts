@@ -1,3 +1,4 @@
+import type { CleanupHandler } from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import {
   createServiceRef,
@@ -32,11 +33,16 @@ function makeDeps(registry: ServiceRegistry): PluginLoaderDeps {
     extensionPointManager: createExtensionPointManager(),
     registeredAccessRules: [] as (AccessRule & { pluginId: string })[],
     getAllAccessRules: () => [],
+    registerContractAccessRules: () => {},
+    registerReadinessCheck: () => {},
+    registeredCapabilities: [],
+    shutdownHooks: new Map(),
+    getAllCapabilities: () => [],
     getResourceKinds: () => [],
     getAnonymousUsableAccessRuleIds: () => [],
     db: {} as PluginLoaderDeps["db"],
     pluginMetadataRegistry: new Map<string, PluginMetadata>(),
-    cleanupHandlers: new Map<string, Array<() => Promise<void>>>(),
+    cleanupHandlers: new Map<string, CleanupHandler[]>(),
     pluginContractRegistry: new Map<string, AnyContractRouter>(),
   };
 }
@@ -45,7 +51,7 @@ function makeDeps(registry: ServiceRegistry): PluginLoaderDeps {
  * Register a no-op plugin whose `register` callback captures the `env` so the
  * test can call `env.getService` the same way a plugin would at init time.
  */
-function captureEnv(deps: PluginLoaderDeps): BackendPluginRegistry {
+async function captureEnv(deps: PluginLoaderDeps): Promise<BackendPluginRegistry> {
   let captured: BackendPluginRegistry | undefined;
   const plugin = createBackendPlugin({
     metadata: { pluginId: "consumer-plugin" },
@@ -54,7 +60,7 @@ function captureEnv(deps: PluginLoaderDeps): BackendPluginRegistry {
     },
   });
   const pendingInits: PendingInit[] = [];
-  registerPlugin({
+  await registerPlugin({
     backendPlugin: plugin,
     pluginPath: "/virtual/consumer-plugin",
     pendingInits,
@@ -73,7 +79,7 @@ describe("registerPlugin pluginPath threading (migrations)", () => {
   // so their migrations were silently skipped and a scaffolded plugin booted
   // with no tables. The dev path now supplies the plugin's dir via
   // `manualPluginPaths`; this asserts the value reaches `pendingInits`.
-  function registerWithPath(pluginPath: string): PendingInit[] {
+  async function registerWithPath(pluginPath: string): Promise<PendingInit[]> {
     const pendingInits: PendingInit[] = [];
     const plugin = createBackendPlugin({
       metadata: { pluginId: "widget" },
@@ -81,7 +87,7 @@ describe("registerPlugin pluginPath threading (migrations)", () => {
         env.registerInit({ deps: {}, init: async () => {} });
       },
     });
-    registerPlugin({
+    await registerPlugin({
       backendPlugin: plugin,
       pluginPath,
       pendingInits,
@@ -91,14 +97,14 @@ describe("registerPlugin pluginPath threading (migrations)", () => {
     return pendingInits;
   }
 
-  it("threads a supplied pluginPath into the pending init (so migrations run)", () => {
-    const pending = registerWithPath("/repo/packages/widget-backend");
+  it("threads a supplied pluginPath into the pending init (so migrations run)", async () => {
+    const pending = await registerWithPath("/repo/packages/widget-backend");
     expect(pending).toHaveLength(1);
     expect(pending[0]?.pluginPath).toBe("/repo/packages/widget-backend");
   });
 
-  it("keeps an empty pluginPath when none is supplied (migrations skipped)", () => {
-    const pending = registerWithPath("");
+  it("keeps an empty pluginPath when none is supplied (migrations skipped)", async () => {
+    const pending = await registerWithPath("");
     expect(pending[0]?.pluginPath).toBe("");
   });
 });
@@ -110,7 +116,7 @@ describe("plugin env.getService", () => {
     const impl = { ping: () => "pong" };
     registry.register(ref, impl);
 
-    const env = captureEnv(makeDeps(registry));
+    const env = await captureEnv(makeDeps(registry));
     const resolved = await env.getService(ref);
 
     expect(resolved).toBe(impl);
@@ -119,10 +125,10 @@ describe("plugin env.getService", () => {
 
   it("resolves a service the SAME plugin registered via env.registerService", async () => {
     const registry = new ServiceRegistry();
-    const env = captureEnv(makeDeps(registry));
+    const env = await captureEnv(makeDeps(registry));
     const ref = createServiceRef<{ n: number }>("self.service");
 
-    env.registerService(ref, { n: 42 });
+    env.registerService({ ref, impl: { n: 42 } });
     const resolved = await env.getService(ref);
 
     expect(resolved.n).toBe(42);
@@ -130,7 +136,7 @@ describe("plugin env.getService", () => {
 
   it("throws a clear error (never undefined) when the ref is not registered", async () => {
     const registry = new ServiceRegistry();
-    const env = captureEnv(makeDeps(registry));
+    const env = await captureEnv(makeDeps(registry));
     const missing: ServiceRef<{ x: number }> =
       createServiceRef<{ x: number }>("missing.service");
 
@@ -144,5 +150,42 @@ describe("plugin env.getService", () => {
     expect((error as Error).message).toContain("missing.service");
     // Consumer identity is THIS plugin (audit / scoped factories).
     expect((error as Error).message).toContain("consumer-plugin");
+  });
+});
+
+describe("plugin env.registerServiceFactory", () => {
+  it("gives each consuming plugin its own service, bound to that plugin", async () => {
+    const registry = new ServiceRegistry();
+    const ref = createServiceRef<{ owner: string }>("bound.service");
+    const providedBy = new Map<string, string>();
+    const provider = createBackendPlugin({
+      metadata: { pluginId: "provider-plugin" },
+      register: (env) => {
+        env.registerServiceFactory({
+          ref,
+          factory: ({ consumer }) => ({ owner: consumer.pluginId }),
+        });
+      },
+    });
+    await registerPlugin({
+      backendPlugin: provider,
+      pluginPath: "/virtual/provider-plugin",
+      pendingInits: [],
+      providedBy,
+      deps: makeDeps(registry),
+    });
+
+    // Dependency ordering sees the provider like any other service provider.
+    expect(providedBy.get(ref.id)).toBe("provider-plugin");
+    expect(await registry.get(ref, { pluginId: "alpha" })).toEqual({ owner: "alpha" });
+    expect(await registry.get(ref, { pluginId: "beta" })).toEqual({ owner: "beta" });
+  });
+
+  it("is resolved for the plugin that asks through env.getService", async () => {
+    const registry = new ServiceRegistry();
+    const ref = createServiceRef<{ owner: string }>("bound.self-service");
+    const env = await captureEnv(makeDeps(registry));
+    env.registerServiceFactory({ ref, factory: ({ consumer }) => ({ owner: consumer.pluginId }) });
+    expect(await env.getService(ref)).toEqual({ owner: "consumer-plugin" });
   });
 });

@@ -21,7 +21,7 @@ import {
   payloadTooLarge,
   protobufResponse,
   rateLimited,
-} from "../http/respond";
+} from "@checkstack/ingest-utils";
 import {
   decodeExportMetricsServiceRequest,
   normalizeOtlpMetrics,

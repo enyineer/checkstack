@@ -5,7 +5,6 @@ on:
     types: [opened]
 
 permissions:
-  contents: read
   issues: write
 
 jobs:
@@ -14,19 +13,19 @@ jobs:
     if: contains(github.event.issue.labels.*.name, 'bug')
     steps:
       - name: Add criticality label
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            const issueBody = context.payload.issue.body;
-            
+            const issueBody = context.payload.issue.body ?? '';
+
             // Parse the criticality from the issue body
             // The format from GitHub forms is typically "### Criticality\n\ncritical" or similar
             const criticalityMatch = issueBody.match(/### Criticality\s*\n\s*(critical|high|medium|low)/i);
-            
+
             if (criticalityMatch) {
               const criticality = criticalityMatch[1].toLowerCase();
               const labelName = `criticality-${criticality}`;
-              
+  
               // Add the criticality label
               await github.rest.issues.addLabels({
                 owner: context.repo.owner,
@@ -34,7 +33,7 @@ jobs:
                 issue_number: context.issue.number,
                 labels: [labelName]
               });
-              
+  
               console.log(`Added label: ${labelName}`);
             } else {
               console.log('No criticality field found in issue body');

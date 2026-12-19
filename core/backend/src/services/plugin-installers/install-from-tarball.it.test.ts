@@ -17,7 +17,8 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import path from "node:path";
 import os from "node:os";
 import fs from "node:fs/promises";
-import { installBundleFromArtifacts } from "./install-from-tarball";
+import { installBundleFromArtifacts, installFromArtifact } from "./install-from-tarball";
+import { importBackendModule } from "../../plugin-manager/backend-module";
 
 async function shellTar(args: {
   cwd: string;
@@ -36,7 +37,10 @@ async function shellTar(args: {
   }
 }
 
-async function buildTarball(pkgJson: Record<string, unknown>): Promise<Uint8Array> {
+async function buildTarball(
+  pkgJson: Record<string, unknown>,
+  indexSource = "module.exports = {};",
+): Promise<Uint8Array> {
   const stage = await fs.mkdtemp(path.join(os.tmpdir(), "bundle-install-test-"));
   try {
     const pkgDir = path.join(stage, "package");
@@ -45,7 +49,7 @@ async function buildTarball(pkgJson: Record<string, unknown>): Promise<Uint8Arra
       path.join(pkgDir, "package.json"),
       JSON.stringify(pkgJson, undefined, 2),
     );
-    await fs.writeFile(path.join(pkgDir, "index.js"), "module.exports = {};");
+    await fs.writeFile(path.join(pkgDir, "index.js"), indexSource);
     const tarPath = path.join(stage, "out.tgz");
     await shellTar({ cwd: stage, tarPath, entries: ["package"] });
     return new Uint8Array(await fs.readFile(tarPath));
@@ -118,5 +122,115 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         expect(await fs.exists(pkgJsonPath)).toBe(true);
       }
     }, 60_000);
+  
+
+    it("installs a single package into a runtime dir that sits under another package.json", async () => {
+      // The Docker image keeps runtime plugins in /app/runtime_plugins below
+      // /app/package.json, and the monorepo keeps them in
+      // core/backend/runtime_plugins. An in-place `bun install --cwd` there
+      // installs into the PARENT project instead, so the plugin never shows
+      // up under the runtime dir.
+      const parent = await fs.mkdtemp(path.join(os.tmpdir(), "nested-runtime-"));
+      try {
+        await fs.writeFile(
+          path.join(parent, "package.json"),
+          JSON.stringify({ name: "host-app", version: "1.0.0", private: true }),
+        );
+        const nestedRuntime = path.join(parent, "runtime_plugins");
+        const single = await buildTarball({
+          name: "@cstest/solo",
+          version: "0.0.1",
+          description: "single-package test plugin",
+          author: "test",
+          license: "Elastic-2.0",
+          exports: {
+            "./common": "./index.js",
+            "./backend": "./index.js",
+            "./frontend": "./index.js",
+          },
+          checkstack: { type: "plugin" },
+        });
+
+        const installed = await installFromArtifact({
+          tarball: single,
+          pluginName: "@cstest/solo",
+          runtimeDir: nestedRuntime,
+        });
+
+        expect(installed.path).toBe(path.join(nestedRuntime, "node_modules", "@cstest/solo"));
+        expect(await fs.exists(path.join(installed.path, "package.json"))).toBe(true);
+        expect(await fs.exists(path.join(parent, "node_modules", "@cstest/solo"))).toBe(false);
+      } finally {
+        await fs.rm(parent, { recursive: true, force: true });
+      }
+    }, 60_000);
+
+    it("loads the new code of a reinstalled version in the same process", async () => {
+      // Bun caches an imported module for the life of the process. Each
+      // install gets its own real path, so importing the reinstalled package
+      // returns the NEW code and the new copy of its dependency.
+      const buildVersion = async (version: string) => ({
+        common: await buildTarball(
+          {
+            name: "@cstest/reload-common",
+            version,
+            description: "reload common",
+            author: "test",
+            license: "Elastic-2.0",
+            type: "module",
+            main: "./index.js",
+            checkstack: { type: "common", pluginId: "reload" },
+          },
+          `export const commonVersion = "${version}";`,
+        ),
+        backend: await buildTarball(
+          {
+            name: "@cstest/reload-backend",
+            version,
+            description: "reload backend",
+            author: "test",
+            license: "Elastic-2.0",
+            dependencies: { "@cstest/reload-common": version },
+            type: "module",
+            main: "./index.js",
+            checkstack: { type: "backend", pluginId: "reload" },
+          },
+          `import { commonVersion } from "@cstest/reload-common";
+export default { version: "${version}", commonVersion };`,
+        ),
+      });
+      const install = async (version: string) => {
+        const { common, backend } = await buildVersion(version);
+        await installBundleFromArtifacts({
+          packages: [
+            { tarball: common, pluginName: "@cstest/reload-common" },
+            { tarball: backend, pluginName: "@cstest/reload-backend" },
+          ],
+          runtimeDir,
+        });
+        const imported = await importBackendModule({
+          name: "@cstest/reload-backend",
+          path: path.join(runtimeDir, "node_modules", "@cstest/reload-backend"),
+          type: "backend",
+          runtimeInstalled: true,
+        });
+        return imported.default as unknown as {
+          version: string;
+          commonVersion: string;
+        };
+      };
+
+      expect(await install("1.0.0")).toEqual({
+        version: "1.0.0",
+        commonVersion: "1.0.0",
+      });
+      expect(await install("2.0.0")).toEqual({
+        version: "2.0.0",
+        commonVersion: "2.0.0",
+      });
+      // Only the current install's files are kept.
+      const storeRoots = await fs.readdir(path.join(runtimeDir, ".store"));
+      expect(storeRoots.filter((name) => name.includes("reload"))).toHaveLength(1);
+    }, 120_000);
   },
 );

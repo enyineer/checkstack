@@ -4,9 +4,9 @@ import path from "node:path";
 
 /**
  * `@module-federation/vite` is deliberately pinned EXACTLY - in the host
- * (`core/frontend`, so a broken upstream release can never ride in on the
- * automerged lock-file-maintenance PR and hold every other security update
- * hostage) and in the scaffolded plugin frontend template (a scaffolded
+ * (`core/frontend-api`, which owns the federation helper, so a broken
+ * upstream release can never ride in on the automerged lock-file-maintenance
+ * PR and hold every other security update hostage) and in the scaffolded plugin frontend template (a scaffolded
  * workspace has no lockfile, so a range there resolves to whatever upstream
  * published minutes ago - exactly how 1.17.1 broke CI). MF is the host<->
  * remote ABI surface, so the two pins MUST be the same version: this guard
@@ -24,8 +24,8 @@ describe("@module-federation/vite pin lockstep", () => {
 
   it("host and plugin template pin the identical exact version", () => {
     const hostPin = extractPin(
-      read("../../../frontend/package.json"),
-      "core/frontend/package.json",
+      read("../../../frontend-api/package.json"),
+      "core/frontend-api/package.json",
     );
     const templatePin = extractPin(
       read("../templates/frontend/package.json.hbs"),

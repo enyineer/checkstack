@@ -1,0 +1,72 @@
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { auditConfigBounds } from "@checkstack/backend-api";
+import { healthCheckStrategyExtensionPoint } from "@checkstack/healthcheck-backend-api";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+import plugin from "./index";
+import { {{localNamePascal}}HealthCheckStrategy } from "./strategy";
+
+describe("{{pluginBaseName}} health check strategy", () => {
+  const strategy = new {{localNamePascal}}HealthCheckStrategy();
+  let server: ReturnType<typeof Bun.serve>;
+
+  beforeAll(() => {
+    server = Bun.serve({
+      port: 0,
+      fetch: () => new Response("missing", { status: 404 }),
+    });
+  });
+
+  afterAll(async () => {
+    await server.stop(true);
+  });
+
+  it("registers the strategy through the extension point", async () => {
+    const t = createTestPlugin({ plugin });
+    await t.init();
+    const [contribution] = t.contributionsTo(healthCheckStrategyExtensionPoint);
+    expect(contribution?.method).toBe("register");
+    expect(contribution?.args[0]).toBeInstanceOf({{localNamePascal}}HealthCheckStrategy);
+  });
+
+  it("keeps every config field described and bounded", () => {
+    expect(auditConfigBounds({ schema: strategy.config.schema })).toEqual([]);
+  });
+
+  it("treats an HTTP 404 as a completed probe: the status code is a metric, not a failure", async () => {
+    const connected = await strategy.createClient({
+      config: { url: `http://127.0.0.1:${server.port}/`, timeout: 5000 },
+    });
+    const answer = await connected.client.exec({ type: "probe" });
+    expect(answer.statusCode).toBe(404);
+    await connected.close();
+  });
+
+  it("fails the probe when the transport fails (connection refused)", async () => {
+    const dead = Bun.serve({ port: 0, fetch: () => new Response("") });
+    const port = dead.port;
+    await dead.stop(true);
+    await expect(
+      strategy.createClient({
+        config: { url: `http://127.0.0.1:${port}/`, timeout: 2000 },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("folds runs into a success rate and an average response time", () => {
+    const first = strategy.mergeResult({
+      existing: undefined,
+      run: {
+        status: "healthy",
+        metadata: { connected: true, connectionTimeMs: 40 },
+      },
+    });
+    const second = strategy.mergeResult({
+      existing: first,
+      run: {
+        status: "unhealthy",
+        metadata: { connected: false, connectionTimeMs: 0 },
+      },
+    });
+    expect(second.successRate.rate).toBe(50);
+  });
+});

@@ -51,21 +51,21 @@ export function createSloCache({
     cacheManager,
     pluginId: "slo",
     defaultTtlMs: SLO_TTL_MS,
-    onError: (op: string, error: unknown) => {
+    onError: ({ op, error }) => {
       logger.warn(`slo cache ${op} failed: ${String(error)}`);
     },
   });
 
   return {
-    wrapList: (loader) => scope.wrap(LIST_KEY, loader),
-    wrapObjective: (id, loader) => scope.wrap(objectiveKey(id), loader),
-    wrapSystem: (systemId, loader) => scope.wrap(systemKey(systemId), loader),
+    wrapList: (loader) => scope.wrap({ key: LIST_KEY, loader }),
+    wrapObjective: (id, loader) => scope.wrap({ key: objectiveKey(id), loader }),
+    wrapSystem: (systemId, loader) => scope.wrap({ key: systemKey(systemId), loader }),
 
     invalidateForMutation: async ({ objectiveId, systemId }) => {
       await Promise.all([
-        scope.invalidate(LIST_KEY),
-        scope.invalidate(objectiveKey(objectiveId)),
-        scope.invalidate(systemKey(systemId)),
+        scope.invalidate({ key: LIST_KEY }),
+        scope.invalidate({ key: objectiveKey(objectiveId) }),
+        scope.invalidate({ key: systemKey(systemId) }),
       ]);
     },
 

@@ -2,7 +2,7 @@ import { useNavigate } from "react-router";
 import { Info } from "lucide-react";
 import { DropdownMenuItem } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
-import { aboutRoutes } from "./index";
+import { aboutRoutes } from "@checkstack/about-common";
 
 export function AboutMenuItem() {
   const navigate = useNavigate();

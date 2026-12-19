@@ -1,0 +1,75 @@
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { auditConfigBounds } from "@checkstack/backend-api";
+import { authStrategyExtensionPoint } from "@checkstack/auth-backend-api";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+import plugin from "./index";
+import {
+  {{localNameCamel}}Strategy,
+  STRATEGY_ID,
+  testDiscovery,
+} from "./strategy";
+
+describe("{{pluginBaseName}} authentication strategy", () => {
+  let server: ReturnType<typeof Bun.serve>;
+
+  beforeAll(() => {
+    server = Bun.serve({
+      port: 0,
+      fetch: (request) =>
+        new URL(request.url).pathname === "/good"
+          ? Response.json({
+              authorization_endpoint: "https://id.example.com/authorize",
+              token_endpoint: "https://id.example.com/token",
+            })
+          : Response.json({}),
+    });
+  });
+
+  afterAll(async () => {
+    await server.stop(true);
+  });
+
+  it("registers the strategy through the extension point", async () => {
+    const t = createTestPlugin({ plugin });
+    await t.init();
+    const [contribution] = t.contributionsTo(authStrategyExtensionPoint);
+    expect(contribution?.args[0]).toBe({{localNameCamel}}Strategy);
+  });
+
+  it("keeps every config field described and bounded", () => {
+    expect(
+      auditConfigBounds({ schema: {{localNameCamel}}Strategy.config.schema }),
+    ).toEqual([]);
+  });
+
+  it("describes a generic OpenID Connect provider from its config", () => {
+    const oauth = {{localNameCamel}}Strategy.oauth;
+    if (oauth?.protocol !== "generic") throw new Error("expected a generic provider");
+    const provider = oauth.describe({
+      config: {
+        discoveryUrl: "https://id.example.com/.well-known/openid-configuration",
+        clientId: "client",
+        clientSecret: "secret",
+      },
+    });
+    expect(provider).toMatchObject({ clientId: "client", pkce: true });
+  });
+
+  it("serves the redirect URL under the qualified strategy id", async () => {
+    const setup = await {{localNameCamel}}Strategy.setup?.({ baseUrl: "https://cs.example/" });
+    expect(setup?.urls[0]?.url).toBe(
+      `https://cs.example/api/auth/callback/${encodeURIComponent(STRATEGY_ID)}`,
+    );
+  });
+
+  it("accepts a discovery document that names both endpoints and rejects one that does not", async () => {
+    const good = await testDiscovery({
+      config: { discoveryUrl: `http://127.0.0.1:${server.port}/good` },
+    });
+    const bad = await testDiscovery({
+      config: { discoveryUrl: `http://127.0.0.1:${server.port}/bad` },
+    });
+    expect(good.ok).toBe(true);
+    expect(bad.ok).toBe(false);
+  });
+});

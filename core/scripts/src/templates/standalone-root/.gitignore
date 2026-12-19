@@ -8,3 +8,5 @@ dist/
 !.env.example
 drizzle/meta/_journal.json.bak
 .DS_Store
+# checkstack-dev's embedded database and plugin-pack output
+.checkstack/

@@ -1,0 +1,12 @@
+{
+  "package": "@checkstack/oncall-goalert-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "GOALERT_READ_QUERY": "const",
+      "default": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

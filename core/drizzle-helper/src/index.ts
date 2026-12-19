@@ -29,3 +29,4 @@ export function getPluginSchemaName(pluginId: string): string {
   }
   return `plugin_${pluginId}`;
 }
+export { qualifyIdsSql } from "./qualify-ids-sql";

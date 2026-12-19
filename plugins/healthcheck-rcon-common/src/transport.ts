@@ -1,4 +1,5 @@
-import type { TransportClient } from "@checkstack/common";
+import { defineTransportPlugin, type TransportClient } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
 // ============================================================================
 // RCON TRANSPORT TYPES
@@ -17,3 +18,11 @@ export interface RconResult {
  * Commands are strings (RCON commands), results include the response text.
  */
 export type RconTransportClient = TransportClient<string, RconResult>;
+
+/**
+ * The RCON strategy plugin, typed by its transport client. Collectors list
+ * it in `supportedPlugins`; the strategy declares it as its `transport`.
+ */
+export const rconTransportPlugin = defineTransportPlugin<RconTransportClient>({
+  pluginMetadata,
+});

@@ -1,33 +1,35 @@
 import { useMemo, useState } from "react";
-import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
+import { useNavigate } from "react-router";
+import { STATUS_WORD } from "@checkstack/common";
 import {
-  PageLayout,
+  accessApiRef,
+  emptyStateTitle,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
+import {
+  SettingsPageLayout,
   EmptyState,
   DataTable,
   Button,
   Toggle,
   StatusBadge,
-  ConfirmationModal,
+  useConfirm,
   DynamicIcon,
   Skeleton,
-  QueryErrorState,
   formatRelativeTime,
-  useToast,
-  toastError,
   type DataTableColumn,
   type LucideIconName,
+  QueryBoundary,
 } from "@checkstack/ui";
 import {
   Cable,
   Plus,
   Pencil,
-  Trash2,
+  Trash,
   KeyRound,
-  Check,
-  Ban,
-  TriangleAlert,
 } from "lucide-react";
-import { signalScopeMeta } from "@checkstack/signal-common";
 import {
   TelemetryApi,
   telemetryAccess,
@@ -39,15 +41,14 @@ import { indexSourceTypes } from "../lib/sources-section.logic";
 import { isPushType, isWebhookType } from "../lib/source-form.logic";
 import { deriveSourceHealth } from "../lib/source-health.logic";
 import { SourceBindingsSummary } from "../components/SourceBindingsSummary";
-import { AddSourceDialog } from "../components/AddSourceDialog";
-import { EditSourceDialog } from "../components/EditSourceDialog";
+import { sourceCreateHref, sourceEditHref } from "../lib/source-editor.logic";
 import { RotateSecretDialog } from "../components/RotateSecretDialog";
 
 /**
  * Global Sources page: every telemetry source instance the caller may read,
- * across all streams and signals, in one table. "Add source" opens the full
- * catalog with no preset binding, so the multi-signal binding editor drives
- * routing. Per-row management (enable, edit, rotate, delete) is gated on the
+ * across all streams and signals, in one table. "Add source" opens the source
+ * editor page with no preset binding, so the multi-signal binding editor drives
+ * routing; a row's edit action opens that source in the editor. Per-row management (enable, edit, rotate, delete) is gated on the
  * caller's manage grant for that instance.
  *
  * Read filtering, per-row manage verdicts and query invalidation all mirror the
@@ -56,37 +57,23 @@ import { RotateSecretDialog } from "../components/RotateSecretDialog";
 export function SourcesPage() {
   const client = usePluginClient(TelemetryApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
-  const [addOpen, setAddOpen] = useState(false);
-  const [editState, setEditState] = useState<{
-    source: TelemetrySource;
-    descriptor: SourceTypeDescriptor;
-  } | null>(null);
+  const navigate = useNavigate();
   const [rotateState, setRotateState] = useState<{
     source: TelemetrySource;
     descriptor: SourceTypeDescriptor;
   } | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<TelemetrySource | null>(null);
+  const confirm = useConfirm();
 
-  const {
-    data: sourcesData,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = client.listSources.useQuery({}, { meta: signalScopeMeta });
-  const { data: typesData, isLoading: typesLoading } =
-    client.listSourceTypes.useQuery({});
+  const sourcesRead = client.listSources.useGatedQuery({});
+  const typesRead = client.listSourceTypes.useGatedQuery({});
 
-  const sources = useMemo(
-    () => sourcesData?.sources ?? [],
-    [sourcesData],
-  );
-  const sourceTypes = useMemo(
-    () => typesData?.sourceTypes ?? [],
-    [typesData],
-  );
+  // Ready data only: the QueryBoundary below owns the denied / error ladder.
+  const sourcesData = readyData(sourcesRead);
+  const typesData = readyData(typesRead);
+
+  const sources = useMemo(() => sourcesData?.sources ?? [], [sourcesData]);
+  const sourceTypes = useMemo(() => typesData?.sourceTypes ?? [], [typesData]);
   const typeIndex = useMemo(() => indexSourceTypes(sourceTypes), [sourceTypes]);
 
   const { allowed: canCreate } = accessApi.useProcedureAccess(
@@ -100,18 +87,28 @@ export function SourcesPage() {
   });
 
   const toggleMutation = client.updateSource.useMutation({
-    onError: (e) => toastError(toast, "Failed to update source", e),
+    toast: { fail: "Failed to update source" },
   });
   const deleteMutation = client.deleteSource.useMutation({
-    onSuccess: () => {
-      toast.success("Source deleted");
-      setDeleteTarget(null);
-    },
-    onError: (e) => toastError(toast, "Failed to delete source", e),
+    toast: { ok: "Source deleted", fail: "Failed to delete source" },
   });
+  const requestDelete = async (source: TelemetrySource) => {
+    const confirmed = await confirm({
+      title: "Delete source",
+      description: (
+        <>
+          Delete <strong>{source.name}</strong>? Checkstack will stop ingesting
+          telemetry from it. This cannot be undone.
+        </>
+      ),
+      confirmLabel: "Delete source",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: source.id });
+  };
 
   const createButton = canCreate ? (
-    <Button onClick={() => setAddOpen(true)}>
+    <Button onClick={() => void navigate(sourceCreateHref())}>
       <Plus className="h-4 w-4" />
       Add source
     </Button>
@@ -138,19 +135,22 @@ export function SourcesPage() {
       id: "type",
       header: "Type",
       desktopOnly: true,
-      sortValue: (s) => typeIndex.get(s.sourceTypeId)?.displayName ?? s.sourceTypeId,
+      sortValue: (s) =>
+        typeIndex.get(s.sourceTypeId)?.displayName ?? "Unknown type",
       cell: (s) => {
         const descriptor = typeIndex.get(s.sourceTypeId);
         return (
           <div className="flex items-center gap-2">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-surface-inset text-foreground">
               <DynamicIcon
-                name={(descriptor?.icon as LucideIconName | undefined) ?? undefined}
+                name={
+                  (descriptor?.icon as LucideIconName | undefined) ?? undefined
+                }
                 className="size-4"
               />
             </span>
             <span className="text-sm text-foreground">
-              {descriptor?.displayName ?? s.sourceTypeId}
+              {descriptor?.displayName ?? "Unknown type"}
             </span>
           </div>
         );
@@ -173,6 +173,7 @@ export function SourcesPage() {
       cell: (s) =>
         canAccess(s.id) ? (
           <Toggle
+            aria-label={`Enable ${s.name}`}
             checked={s.enabled}
             disabled={toggleMutation.isPending}
             onCheckedChange={(checked) =>
@@ -181,8 +182,7 @@ export function SourcesPage() {
           />
         ) : (
           <StatusBadge
-            tone={s.enabled ? "ok" : "neutral"}
-            icon={s.enabled ? Check : Ban}
+            status={s.enabled ? "up" : "paused"}
             label={s.enabled ? "On" : "Off"}
           />
         ),
@@ -195,16 +195,19 @@ export function SourcesPage() {
       cell: (s) => {
         const health = deriveSourceHealth(s);
         return health.failing ? (
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive"
-            title={health.lastError ?? undefined}
-          >
-            <TriangleAlert className="size-3" aria-hidden />
-            Failing
-            {health.consecutiveFailures > 1 ? ` (${health.consecutiveFailures})` : ""}
+          <span title={health.lastError ?? undefined}>
+            <StatusBadge
+              status="down"
+              size="sm"
+              label={`Failing${
+                health.consecutiveFailures > 1
+                  ? ` (${health.consecutiveFailures})`
+                  : ""
+              }`}
+            />
           </span>
         ) : (
-          <span className="text-xs text-muted-foreground">Healthy</span>
+          <span className="text-xs text-muted-foreground">{STATUS_WORD.up}</span>
         );
       },
     },
@@ -235,7 +238,7 @@ export function SourcesPage() {
               variant="ghost"
               size="sm"
               aria-label="Edit source"
-              onClick={() => setEditState({ source: s, descriptor })}
+              onClick={() => void navigate(sourceEditHref({ sourceId: s.id }))}
             >
               <Pencil className="size-4" />
             </Button>
@@ -257,9 +260,9 @@ export function SourcesPage() {
               variant="ghost"
               size="sm"
               aria-label="Delete source"
-              onClick={() => setDeleteTarget(s)}
+              onClick={() => void requestDelete(s)}
             >
-              <Trash2 className="size-4" />
+              <Trash className="size-4" />
             </Button>
           </div>
         );
@@ -268,28 +271,34 @@ export function SourcesPage() {
   ];
 
   return (
-    <PageLayout
-      title="Sources"
-      subtitle="Push endpoints, pollers, webhooks and listeners that ingest telemetry into your streams"
-      icon={Cable}
-      actions={sources.length > 0 ? createButton : undefined}
+    <SettingsPageLayout
+      title="Telemetry"
+      createAction={
+        sources.length === 0 && sourceTypes.length === 0
+          ? undefined
+          : createButton
+      }
     >
-      {isLoading || typesLoading ? (
-        <div className="space-y-2" aria-busy="true">
+      <QueryBoundary
+        query={sourcesRead}
+        queries={[typesRead]}
+        resource="sources"
+        loading={
+          <div className="space-y-2" aria-busy="true">
           <Skeleton variant="row" />
           <Skeleton variant="row" />
           <Skeleton variant="row" />
         </div>
-      ) : isError ? (
-        <QueryErrorState
-          error={error}
-          resource="sources"
-          onRetry={() => void refetch()}
-        />
-      ) : sources.length === 0 ? (
+        }
+        isEmpty={() => sources.length === 0}
+        empty={({ scope }) => (
         <EmptyState
           icon={<Cable className="h-8 w-8" />}
-          title="Ingest telemetry from anywhere"
+          title={
+            scope === "visible"
+              ? emptyStateTitle({ resource: "sources", scope })
+              : "Ingest telemetry from anywhere"
+          }
           description="A source pushes, pulls, or receives telemetry from an external system - an OTLP shipper, a Prometheus endpoint, a vendor webhook, a syslog listener - and routes it into your log and metric streams."
           steps={
             sourceTypes.length === 0
@@ -301,8 +310,11 @@ export function SourcesPage() {
               : undefined
           }
           actions={sourceTypes.length > 0 ? createButton : undefined}
+          ownsCreateAction
         />
-      ) : (
+        )}
+      >
+        {() => (
         <DataTable
           data={sources}
           columns={columns}
@@ -311,22 +323,8 @@ export function SourcesPage() {
           searchPlaceholder="Search sources..."
           defaultSort={{ columnId: "name", direction: "asc" }}
         />
-      )}
-
-      <AddSourceDialog
-        sourceTypes={sourceTypes}
-        open={addOpen}
-        onOpenChange={setAddOpen}
-      />
-
-      {editState && (
-        <EditSourceDialog
-          descriptor={editState.descriptor}
-          source={editState.source}
-          open={editState !== null}
-          onOpenChange={(open) => !open && setEditState(null)}
-        />
-      )}
+        )}
+      </QueryBoundary>
 
       {rotateState && (
         <RotateSecretDialog
@@ -336,24 +334,6 @@ export function SourcesPage() {
           onOpenChange={(open) => !open && setRotateState(null)}
         />
       )}
-
-      <ConfirmationModal
-        isOpen={deleteTarget !== null}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() =>
-          deleteTarget && deleteMutation.mutate({ id: deleteTarget.id })
-        }
-        title="Delete source"
-        message={
-          <>
-            Delete <strong>{deleteTarget?.name}</strong>? Checkstack will stop
-            ingesting telemetry from it. This cannot be undone.
-          </>
-        }
-        confirmText="Delete source"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-      />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 }

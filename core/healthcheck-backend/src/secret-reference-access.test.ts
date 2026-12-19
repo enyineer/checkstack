@@ -11,11 +11,11 @@ import {
  * Behavioral drift guard for the handler-enforced secret-reference rule on
  * createConfiguration / updateConfiguration / createAndAssign: a NEWLY added
  * `${{ secrets.* }}` reference needs global configuration manage or
- * `secrets.secret.use.manage`; unchanged references always pass.
+ * `secrets.secret-reference.operate`; unchanged references always pass.
  */
 
 const GLOBAL_MANAGE = "healthcheck.healthcheck.manage";
-const SECRET_USE = "secrets.secret.use.manage";
+const SECRET_USE = "secrets.secret-reference.operate";
 
 const user = (accessRules: string[]): AuthUser => ({
   type: "user",
@@ -68,7 +68,7 @@ describe("resolveConfigSecretReferenceAccess", () => {
     if (!verdict.allowed) expect(verdict.secretNames).toEqual(["PROD_DB"]);
   });
 
-  test("team-only manager holding secrets.secret.use.manage may add it", () => {
+  test("team-only manager holding secrets.secret-reference.operate may add it", () => {
     expect(
       resolveConfigSecretReferenceAccess({
         user: user([SECRET_USE]),

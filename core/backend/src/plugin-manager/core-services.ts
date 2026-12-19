@@ -1,32 +1,32 @@
+import {
+  createAdvisoryLockService,
+  ResourceResolverRegistry,
+  type HostEventBus,
+  createVersionedRpcClient,
+  createSettingsService,
+  hostServices,
+} from "@checkstack/backend-api/host";
 import { Pool } from "pg";
+import { setHandlerBodyLimit } from "./http-body-limits";
+import type { AnyContractRouter } from "@orpc/contract";
 import { wellKnownHandlerKey } from "./well-known";
-import { createORPCClient } from "@orpc/client";
-import { RPCLink } from "@orpc/client/fetch";
 import {
   coreServices,
   AuthService,
-  authenticationStrategyServiceRef,
   RpcService,
   RpcClient,
-  EventBus as IEventBus,
-  AuthenticationStrategy,
-  createAdvisoryLockService,
-  ResourceResolverRegistry,
+  implementContract,
+  type HookUnsubscribe,
 } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import type { ServiceRegistry } from "../services/service-registry";
+import { registerVersionedRouter } from "./versioned-router";
 import { rootLogger } from "../logger";
 import { db, lockPool } from "../db";
 import { jwtService } from "../services/jwt";
-import {
-  CoreHealthCheckRegistry,
-  createScopedHealthCheckRegistry,
-} from "../services/health-check-registry";
-import {
-  CoreCollectorRegistry,
-  createScopedCollectorRegistry,
-} from "../services/collector-registry";
+import { createRpcClientAsUser, resolveUserPrincipal } from "./user-principal";
 import { EventBus } from "../services/event-bus.js";
+import { createPluginEventBus } from "./plugin-event-bus";
 import { createContractRegistry } from "../services/contract-registry";
 import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 import { createScopedDb } from "../utils/scoped-db.js";
@@ -39,6 +39,11 @@ import {
   createScopedReadinessRegistry,
 } from "../services/readiness-registry";
 import { filterPublicObjectIds } from "../services/public-object-filter";
+import { createCoreVerificationService } from "../services/verification";
+import { createRateLimiterService } from "../services/rate-limiter";
+import { createPostgresHookOutboxStore } from "../services/hook-outbox";
+import { createDrizzleVerificationStore } from "../services/verification-store";
+import type { VerificationServiceImpl } from "../services/verification-service";
 import { createScopedCache, type CacheProvider } from "@checkstack/cache-api";
 import {
   AUTH_CACHE_PLUGIN_ID,
@@ -68,16 +73,38 @@ export function registerCoreServices({
   pluginRpcRouters,
   pluginHttpHandlers,
   pluginContractRegistry,
+  getPluginTitle,
+  registerContractAccessRules,
+  trackHookSubscription,
 }: {
   registry: ServiceRegistry;
   adminPool: Pool;
   pluginRpcRouters: Map<string, unknown>;
   pluginHttpHandlers: Map<string, (req: Request) => Promise<Response>>;
   pluginContractRegistry: Map<string, unknown>;
+  getPluginTitle?: (pluginId: string) => string | undefined;
+  /**
+   * Registers the access rules a freshly registered contract uses (the
+   * plugin-owned ones), so `rpc.registerRouter` is the only call a plugin makes
+   * for rules its procedures use.
+   */
+  registerContractAccessRules?: (args: {
+    pluginId: string;
+    contract: AnyContractRouter;
+  }) => void;
+  /**
+   * Receives the unsubscribe of every subscription a plugin makes through its
+   * `coreServices.eventBus`, so uninstalling the plugin removes them.
+   */
+  trackHookSubscription?: (args: {
+    pluginId: string;
+    unsubscribe: HookUnsubscribe;
+  }) => void;
 }): {
-  collectorRegistry: CoreCollectorRegistry;
   wsStore: WebSocketRouteStoreImpl;
   readinessRegistry: CoreReadinessRegistry;
+  /** The verification service with its sweep (for the core sweep job). */
+  getVerificationService: () => Promise<VerificationServiceImpl>;
 } {
   // Anonymous access rules are read on every unauthenticated request that
   // reaches a `public` endpoint, yet change only when an admin edits the
@@ -197,19 +224,40 @@ export function registerCoreServices({
               return;
             }
           }
+
+          // User-principal token: minted by `rpcClientAsUser` for trusted
+          // infrastructure that verified a person out of band (a signed chat
+          // button click mapped to a linked user). See `user-principal.ts`.
+          if (payload && typeof payload.userPrincipal === "string") {
+            try {
+              const platformClient = await registry.get(
+                coreServices.rpcClient,
+                { pluginId: "core" },
+              );
+              return await resolveUserPrincipal({
+                userId: payload.userPrincipal,
+                authClient: platformClient.forPlugin(AuthApi),
+                logger: rootLogger,
+              });
+            } catch (error) {
+              // SECURITY: fail closed.
+              rootLogger.error(
+                `[auth] user-principal resolution failed; denying. Error: ${error}`,
+              );
+              return;
+            }
+          }
         }
 
         // Strategy B: User Token (via registered strategy)
         try {
-          const authStrategy = await registry.get(
-            authenticationStrategyServiceRef,
+          const authenticator = await registry.get(
+            hostServices.requestAuthenticator,
             metadata,
           );
-          if (authStrategy) {
-            // AuthenticationStrategy.validate() returns RealUser | undefined
-            return await (authStrategy as AuthenticationStrategy).validate(
-              request,
-            );
+          if (authenticator) {
+            // validate() returns the authenticated principal, or undefined
+            return await authenticator.validate(request);
           }
         } catch {
           // No strategy registered yet
@@ -232,9 +280,9 @@ export function registerCoreServices({
         });
         if (cache) {
           try {
-            const cached = await cache.get<string[]>(
-              ANONYMOUS_ACCESS_RULES_CACHE_KEY,
-            );
+            const cached = await cache.get<string[]>({
+              key: ANONYMOUS_ACCESS_RULES_CACHE_KEY,
+            });
             if (cached !== undefined) return cached;
           } catch (error) {
             rootLogger.warn(
@@ -254,11 +302,11 @@ export function registerCoreServices({
 
           if (cache) {
             try {
-              await cache.set(
-                ANONYMOUS_ACCESS_RULES_CACHE_KEY,
-                accessRulesResult,
-                ANONYMOUS_RULES_TTL_MS,
-              );
+              await cache.set({
+                key: ANONYMOUS_ACCESS_RULES_CACHE_KEY,
+                value: accessRulesResult,
+                ttlMs: ANONYMOUS_RULES_TTL_MS,
+              });
             } catch (error) {
               rootLogger.warn(
                 `[auth] getAnonymousAccessRules: cache write failed. Error: ${error}`,
@@ -308,6 +356,22 @@ export function registerCoreServices({
         }
       },
 
+      resolveReadScope: async (params) => {
+        try {
+          const rpcClient = await registry.get(coreServices.rpcClient, {
+            pluginId: "core",
+          });
+          const authClient = rpcClient.forPlugin(AuthApi);
+          return await authClient.resolveReadScope(params);
+        } catch (error) {
+          // SECURITY: Fail-Closed - an empty scope shows the caller nothing.
+          rootLogger.error(
+            `[auth] resolveReadScope: S2S call failed for type ${params.objectType}. Denying access (Fail-Closed). Error: ${error}`,
+          );
+          return { kind: "ids", ids: [] };
+        }
+      },
+
       filterPublicObjectIds: async ({ objectType, objectIds }) =>
         // The anonymous privacy filter runs on every anonymous read of a
         // team-scopable type, so the per-type private-id set is served from the
@@ -318,7 +382,9 @@ export function registerCoreServices({
           objectIds,
           readCachedPrivateIds: async () => {
             const cache = await getAnonymousRulesCache();
-            return cache.get<string[]>(privateObjectIdsCacheKey(objectType));
+            return cache.get<string[]>({
+              key: privateObjectIdsCacheKey(objectType),
+            });
           },
           loadPrivateIds: async () => {
             const rpcClient = await registry.get(coreServices.rpcClient, {
@@ -408,6 +474,13 @@ export function registerCoreServices({
         const authClient = rpcClient.forPlugin(AuthApi);
         await authClient.setOwner(params);
       },
+
+      deleteObjectRelations: async (params) => {
+        const rpcClient = await registry.get(coreServices.rpcClient, {
+          pluginId: "core",
+        });
+        await rpcClient.forPlugin(AuthApi).deleteObjectRelations(params);
+      },
     };
     return authService;
   });
@@ -478,21 +551,12 @@ export function registerCoreServices({
     const fetchService = await registry.get(coreServices.fetch, metadata);
     const apiBaseUrl = process.env.INTERNAL_URL || "http://localhost:3000";
 
-    // Create RPC Link using the fetch service (already has auth)
-    const link = new RPCLink({
-      url: `${apiBaseUrl}/api`,
+    // Versioned client over the fetch service (already has auth): each
+    // `forPlugin(def)` addresses `/api/<pluginId>/v<def.version>`.
+    const rpcClient: RpcClient = createVersionedRpcClient({
+      baseUrl: apiBaseUrl,
       fetch: fetchService.fetch,
     });
-
-    const client = createORPCClient(link);
-
-    const rpcClient: RpcClient = {
-      forPlugin(def) {
-        // Type safety is provided by the RpcClient interface - InferClient<T>
-        // extracts the typed client from the ClientDefinition passed in
-        return (client as Record<string, unknown>)[def.pluginId] as never;
-      },
-    };
 
     return rpcClient;
   });
@@ -504,9 +568,13 @@ export function registerCoreServices({
   // principal, so the call runs through the full access-rule + team-scope
   // enforcement - NOT the trusted service short-circuit. The automation
   // dispatch engine uses this to run an automation as its `runAs` account.
-  registry.registerFactory(coreServices.rpcClientAs, () => {
+  registry.registerFactory(hostServices.rpcClientAs, () => {
     const apiBaseUrl = process.env.INTERNAL_URL || "http://localhost:3000";
-    return async (applicationId: string): Promise<RpcClient> => {
+    return async ({
+      applicationId,
+    }: {
+      applicationId: string;
+    }): Promise<RpcClient> => {
       // Mint a FRESH short-lived token PER REQUEST (not once at client
       // construction). An automation run can stay live far longer than the
       // token TTL within a single un-suspended stretch - a long AI agent loop
@@ -528,40 +596,37 @@ export function registerCoreServices({
         headers.set("Authorization", `Bearer ${token}`);
         return fetch(input, { ...init, headers });
       };
-      const link = new RPCLink({
-        url: `${apiBaseUrl}/api`,
+      return createVersionedRpcClient({
+        baseUrl: apiBaseUrl,
         fetch: authedFetch,
       });
-      const appClient = createORPCClient(link);
-      return {
-        forPlugin(def) {
-          return (appClient as Record<string, unknown>)[
-            def.pluginId
-          ] as never;
-        },
-      };
     };
   });
 
-  // 6. Health Check Registry (Scoped Factory - auto-prefixes strategy IDs with pluginId)
-  const globalHealthCheckRegistry = new CoreHealthCheckRegistry();
-  registry.registerFactory(coreServices.healthCheckRegistry, (metadata) =>
-    createScopedHealthCheckRegistry(globalHealthCheckRegistry, metadata),
-  );
-
-  // 6b. Collector Registry (Scoped Factory - injects ownerPlugin automatically)
-  const globalCollectorRegistry = new CoreCollectorRegistry();
-  registry.registerFactory(coreServices.collectorRegistry, (metadata) =>
-    createScopedCollectorRegistry(globalCollectorRegistry, metadata),
+  // 5c. User-scoped RPC Client Factory (see `hostServices.rpcClientAsUser`).
+  // Mints a short-lived user-principal token PER REQUEST; the receiving
+  // `authenticate` resolves it live through `auth.enrichUserPrincipal`.
+  registry.registerFactory(hostServices.rpcClientAsUser, () =>
+    createRpcClientAsUser({
+      apiBaseUrl: process.env.INTERNAL_URL || "http://localhost:3000",
+      sign: (payload) => jwtService.sign(payload, "5m"),
+      createClient: ({ baseUrl, fetch: authedFetch }) =>
+        createVersionedRpcClient({ baseUrl, fetch: authedFetch }),
+    }),
   );
 
   // 6c. Resource Resolver Registry (in-process singleton). Owning plugins
   // register a name/search resolver for their team-scopable resource types at
   // init; the auth backend reads it to render team grants by name and power the
   // grant picker. Same instance for every consumer in this process.
-  const globalResourceResolverRegistry = new ResourceResolverRegistry();
+  const globalResourceResolverRegistry = new ResourceResolverRegistry({
+    onInheritanceListenerError: ({ childType, error }) =>
+      rootLogger.error(
+        `A team-inheritance links-changed listener for ${childType} failed: ${String(error)}`,
+      ),
+  });
   registry.registerFactory(
-    coreServices.resourceResolverRegistry,
+    hostServices.resourceResolverRegistry,
     () => globalResourceResolverRegistry,
   );
 
@@ -570,9 +635,10 @@ export function registerCoreServices({
   // project procedures into AI tools without importing any plugin's *-common.
   const globalContractRegistry = createContractRegistry({
     contracts: pluginContractRegistry,
+    getPluginTitle,
   });
   registry.registerFactory(
-    coreServices.contractRegistry,
+    hostServices.contractRegistry,
     () => globalContractRegistry,
   );
 
@@ -580,27 +646,55 @@ export function registerCoreServices({
   registry.registerFactory(coreServices.rpc, (metadata) => {
     const { pluginId } = metadata;
     return {
-      registerRouter: (router: unknown, contract: unknown): void => {
-        pluginRpcRouters.set(pluginId, router);
-        pluginContractRegistry.set(pluginId, contract);
+      registerRouter: ({
+        router,
+        contract,
+        version: requestedVersion,
+      }: {
+        router: unknown;
+        contract: unknown;
+        version?: number;
+      }): void => {
+        const version = registerVersionedRouter({
+          routers: pluginRpcRouters,
+          contracts: pluginContractRegistry,
+          metadata,
+          router,
+          contract,
+          version: requestedVersion,
+        });
+        registerContractAccessRules?.({
+          pluginId,
+          contract: contract as AnyContractRouter,
+        });
         rootLogger.debug(
-          `   -> Registered oRPC router and contract for '${pluginId}' at '/api/${pluginId}'`,
+          `   -> Registered oRPC router and contract for '${pluginId}' at '/api/${pluginId}/v${version}' (alias: '/api/${pluginId}' for v1)`,
         );
       },
-      registerHttpHandler: (
-        handler: (req: Request) => Promise<Response>,
+      implement: implementContract,
+      registerHttpHandler: ({
+        handler,
         path = "/",
-      ): void => {
+        maxBodyBytes,
+      }: {
+        handler: (req: Request) => Promise<Response>;
+        path?: string;
+        maxBodyBytes?: number;
+      }): void => {
         const fullPath = `/api/${pluginId}${path === "/" ? "" : path}`;
+        setHandlerBodyLimit({ handler, maxBodyBytes });
         pluginHttpHandlers.set(fullPath, handler);
         rootLogger.debug(
           `   -> Registered HTTP handler for '${pluginId}' at '${fullPath}'`,
         );
       },
-      registerWellKnownHandler: (
-        handler: (req: Request) => Promise<Response>,
-        path: string,
-      ): void => {
+      registerWellKnownHandler: ({
+        handler,
+        path,
+      }: {
+        handler: (req: Request) => Promise<Response>;
+        path: string;
+      }): void => {
         const fullPath = wellKnownHandlerKey({ path });
         pluginHttpHandlers.set(fullPath, handler);
         rootLogger.debug(
@@ -620,9 +714,16 @@ export function registerCoreServices({
     );
   });
 
+  // 8b. Settings Service (Scoped Factory): typed `defineSettings` access over
+  // the plugin's own ConfigService.
+  registry.registerFactory(coreServices.settings, async (metadata) => {
+    const config = await registry.get(coreServices.config, metadata);
+    return createSettingsService({ config });
+  });
+
   // 9. EventBus (Global Singleton)
-  let eventBusInstance: IEventBus | undefined;
-  registry.registerFactory(coreServices.eventBus, async () => {
+  let eventBusInstance: HostEventBus | undefined;
+  const getHostEventBus = async (): Promise<HostEventBus> => {
     if (!eventBusInstance) {
       const queueManager = await registry.get(coreServices.queueManager, {
         pluginId: "core",
@@ -630,28 +731,74 @@ export function registerCoreServices({
       const logger = await registry.get(coreServices.logger, {
         pluginId: "core",
       });
-      eventBusInstance = new EventBus(queueManager, logger);
+      const bus = new EventBus(queueManager, logger);
+      // Outbox hooks are recorded in `hook_outbox` and relayed (see
+      // `Hook.outbox`); the relay starts once every plugin's listeners exist.
+      bus.configureOutbox({
+        store: createPostgresHookOutboxStore({ db }),
+        executor: db,
+      });
+      eventBusInstance = bus;
     }
     return eventBusInstance;
-  });
+  };
+  // The unbound bus the host wires plugins with ...
+  registry.registerFactory(hostServices.eventBus, getHostEventBus);
+  // ... and the bus a plugin receives: bound to it, tracked for uninstall.
+  registry.registerFactory(coreServices.eventBus, async (metadata) =>
+    createPluginEventBus({
+      bus: await getHostEventBus(),
+      pluginId: metadata.pluginId,
+      track: (unsubscribe) =>
+        trackHookSubscription?.({ pluginId: metadata.pluginId, unsubscribe }),
+    }),
+  );
 
   // 10. WebSocket Route Registry (Scoped Factory - auto-prefixes with pluginId)
   const globalWsStore = new WebSocketRouteStoreImpl();
-  registry.registerFactory(coreServices.wsRegistry, (metadata) =>
+  registry.registerFactory(hostServices.wsRegistry, (metadata) =>
     createScopedWsRegistry(globalWsStore, metadata.pluginId),
   );
 
   // 11. Readiness Registry (Scoped Factory)
   // Plugins contribute probes that are aggregated by the /ready endpoint.
   const globalReadinessRegistry = new CoreReadinessRegistry();
-  registry.registerFactory(coreServices.readinessRegistry, () =>
-    createScopedReadinessRegistry(globalReadinessRegistry),
+  registry.registerFactory(hostServices.readinessRegistry, (metadata) =>
+    createScopedReadinessRegistry({
+      global: globalReadinessRegistry,
+      owner: metadata,
+    }),
+  );
+
+  // 12. Verification codes (Global Singleton): challenges, audit trail and the
+  // atomic issue rate limits in the core Postgres schema. Built lazily on
+  // first use.
+  let verificationService: Promise<VerificationServiceImpl> | undefined;
+  const getVerificationService = (): Promise<VerificationServiceImpl> => {
+    verificationService ??= Promise.resolve().then(() =>
+      createCoreVerificationService({
+        logger: rootLogger.child({ plugin: "core.verification" }),
+      }),
+    );
+    return verificationService;
+  };
+  registry.registerFactory(coreServices.verification, () =>
+    getVerificationService(),
+  );
+
+  // 13. Rate limiter (Scoped): the verification store's atomic quota step,
+  // keys namespaced per plugin. Cluster-wide exact (one Postgres row lock).
+  registry.registerFactory(coreServices.rateLimiter, (metadata) =>
+    createRateLimiterService({
+      store: createDrizzleVerificationStore({ db }),
+      pluginId: metadata.pluginId,
+    }),
   );
 
   // Return global registries for lifecycle cleanup
   return {
-    collectorRegistry: globalCollectorRegistry,
     wsStore: globalWsStore,
     readinessRegistry: globalReadinessRegistry,
+    getVerificationService,
   };
 }

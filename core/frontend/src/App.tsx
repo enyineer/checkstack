@@ -1,6 +1,8 @@
 import React, {
+  useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -11,34 +13,42 @@ import {
   Link,
   Outlet,
   useNavigate,
+  useSearchParams,
 } from "react-router";
-import { Menu, AlertTriangle } from "lucide-react";
-import type { AccessRule } from "@checkstack/common";
+import { AlertTriangle } from "lucide-react";
+import {
+  IA_SETTINGS,
+  IaNodes,
+  iaNodeLanding,
+} from "@checkstack/common";
 import {
   ApiProvider,
-  ApiRegistryBuilder,
+  createApiResolver,
+  type HostApi,
   loggerApiRef,
   accessApiRef,
+  placeholderApi,
+  PlaceholderApiBoundary,
   fetchApiRef,
   rpcApiRef,
-  useApi,
+  AppBannerSlot,
   ExtensionSlot,
   getLazyContribution,
   pluginRegistry,
-  DashboardSlot,
-  HomePageSlot,
+  SettingsShellSlot,
   ExtensionComponent,
   useSlotExtensions,
-  NavbarRightSlot,
-  NavbarLeftSlot,
-  NavbarCenterSlot,
+  ShellHeadlessSlot,
+  reportCaughtError,
+  KioskContext,
+  KIOSK_PARAM,
+  isKioskActive,
   RuntimeConfigProvider,
   useRuntimeConfigLoading,
   useRuntimeConfig,
   useRuntimeConfigContext,
   OrpcQueryProvider,
   readBootstrap,
-  type ManageCapability,
 } from "@checkstack/frontend-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
@@ -46,21 +56,23 @@ import { ConsoleLoggerApi } from "./apis/logger-api";
 import { CoreFetchApi } from "./apis/fetch-api";
 import { CoreRpcApi } from "./apis/rpc-api";
 import {
-  AccessDenied,
   NotFound,
   ToastProvider,
-  AmbientBackground,
+  ConfirmProvider,
   PerformanceProvider,
-  usePerformance,
   ThemeProvider,
   DensityProvider,
-  cn,
+  TimeZoneBoundary,
   Alert,
   AlertContent,
   AlertDescription,
   AlertIcon,
   AlertTitle,
+  AppMark,
   Button,
+  cn,
+  focusRing,
+  SHELL_MAIN_ID,
 } from "@checkstack/ui";
 import { SignalProvider } from "@checkstack/signal-frontend";
 import { SignalAutoInvalidator } from "./components/SignalAutoInvalidator";
@@ -70,12 +82,35 @@ import {
   defaultAuthApi,
 } from "@checkstack/auth-frontend";
 import { Sidebar } from "./components/Sidebar";
+import {
+  defaultSidebarMode,
+  parseSidebarMode,
+  type SidebarMode,
+} from "./components/Sidebar.logic";
+import { useCurrentRoute, type CurrentRoute } from "./shell/current-route";
+import { GlobalScopeProvider } from "./shell/scope/GlobalScopeProvider";
+import { PageContextProvider } from "./shell/page-context/PageContextProvider";
+import { KioskLayout } from "./shell/KioskLayout";
+import { TopBar } from "./shell/TopBar";
+import { ShellScrollRestoration } from "./shell/ShellScrollRestoration";
+import { ShellBreadcrumbs } from "./shell/ShellBreadcrumbs";
+import {
+  RightPanel,
+  RightPanelShortcuts,
+  useRightPanels,
+} from "./shell/RightPanel";
+import { LandingPage } from "./shell/LandingPage";
+import { RouteGuard } from "./shell/RouteGuard";
+import { LegacyRedirectRoute } from "./components/LegacyRedirectRoute";
+import { uniqueRedirectRules } from "./components/legacy-redirect.logic";
+import { WorstStatusFavicon } from "./shell/WorstStatusFavicon";
 import { InstanceNamespaceBanner } from "./components/InstanceNamespaceBanner";
 import { PageSkeleton, ShellSkeleton } from "./components/AppSkeletons";
+import { AccessApiReady } from "./shell/AccessApiReady";
+import { HomeRoute } from "./shell/HomeRoute";
 import { usePluginLifecycle } from "./hooks/usePluginLifecycle";
 import { loadLocalPlugins, loadRemotePlugins } from "./plugin-loader";
 import { useCommands, useGlobalShortcuts } from "@checkstack/command-frontend";
-import { AnnouncementBanner } from "@checkstack/announcement-frontend";
 
 // Create a stable query client instance
 const queryClient = new QueryClient({
@@ -131,12 +166,22 @@ const ROUTE_SUSPENSE_FALLBACK = <PageSkeleton />;
 // each StrictMode effect invocation still awaits the same promise (so the
 // surviving mount can flip `pluginsInitializing`). `readBootstrap()` is a pure
 // read of the inlined blob, so resolving it once is correct.
+let localPluginLoadPromise: Promise<void> | null = null;
 let pluginLoadPromise: Promise<void> | null = null;
+/**
+ * The bundled (core + `plugins/*-frontend`) plugins: every nav entry, route and
+ * Home section the product ships with. Settles before the runtime remotes, and
+ * is what the shell waits for (see `AccessApiReady`).
+ */
+function ensureLocalPluginsLoaded(): Promise<void> {
+  localPluginLoadPromise ??= loadLocalPlugins();
+  return localPluginLoadPromise;
+}
 function ensurePluginsLoaded(): Promise<void> {
   if (!pluginLoadPromise) {
     const boot = readBootstrap();
     pluginLoadPromise = (async () => {
-      await loadLocalPlugins();
+      await ensureLocalPluginsLoaded();
       await loadRemotePlugins({ enabledPlugins: boot?.enabledPlugins });
     })();
   }
@@ -166,7 +211,7 @@ const ErrorFallback: React.FC<{ title: string; description: string }> = ({
           <AlertDescription>{description}</AlertDescription>
         </AlertContent>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() => globalThis.location.reload()}
           className="shrink-0"
@@ -189,7 +234,7 @@ const ROUTE_ERROR_FALLBACK = (
 // in-admin navigation - must NOT flash the admin content skeleton. Direct loads
 // of these paths are served by the lean public bundle (see main.tsx); this
 // neutral themed screen only covers the brief lazy-chunk load during SPA nav.
-const STANDALONE_SUSPENSE_FALLBACK = <div className="min-h-screen bg-background" />;
+const STANDALONE_SUSPENSE_FALLBACK = <div className="min-h-dvh bg-background" />;
 
 /**
  * Top-level error boundary for the app shell. A render error OUTSIDE a plugin
@@ -210,12 +255,14 @@ class ShellErrorBoundary extends React.Component<
 
   componentDidCatch(error: unknown) {
     console.error("❌ Checkstack shell failed to render:", error);
+    // Observable by opt-in usage reporting (a no-op without a subscriber).
+    reportCaughtError({ error });
   }
 
   render() {
     if (this.state.hasError) {
       return (
-        <div className="h-screen bg-surface">
+        <div className="h-dvh bg-surface">
           <ErrorFallback
             title="Something went wrong"
             description="The app hit an unexpected error. Reloading usually fixes it."
@@ -241,33 +288,6 @@ function GlobalShortcuts() {
   // This component renders nothing - it only registers event listeners
   return <></>;
 }
-
-const RouteGuard: React.FC<{
-  children: React.ReactNode;
-  accessRule?: AccessRule;
-  manageCapability?: ManageCapability;
-}> = ({ children, accessRule, manageCapability }) => {
-  const accessApi = useApi(accessApiRef);
-  // A management route can declare a `manageCapability`: then a team-scoped user
-  // who can create/manage the type (or its parent) is allowed even without the
-  // global rule. `useRouteAccess` handles both (global rule OR capability) with a
-  // CONSTANT hook count - RouteGuard is reconciled in place as the URL changes,
-  // so branching the hook calls here would trip the rules of hooks.
-  const { allowed, loading } = accessApi.useRouteAccess({
-    accessRule,
-    manageCapability,
-  });
-
-  if (loading) {
-    return <PageSkeleton />;
-  }
-
-  if (!allowed) {
-    return <AccessDenied />;
-  }
-
-  return <>{children}</>;
-};
 
 /**
  * Inner component that handles plugin lifecycle and reactive routing.
@@ -296,96 +316,301 @@ function routeElement(
   return route.element;
 }
 
+const SIDEBAR_MODE_KEY = "checkstack.sidebar.mode.v1";
+
+function initialSidebarMode(): SidebarMode {
+  const fallback = defaultSidebarMode({
+    viewportWidth: globalThis.innerWidth,
+  });
+  try {
+    return parseSidebarMode({
+      raw: globalThis.localStorage?.getItem(SIDEBAR_MODE_KEY),
+      fallback,
+    });
+  } catch {
+    return fallback;
+  }
+}
+
+/** Sidebar mode, persisted per browser; `[` toggles it. */
+function useSidebarMode(): [SidebarMode, (mode: SidebarMode) => void] {
+  const [mode, setModeState] = useState<SidebarMode>(initialSidebarMode);
+  const setMode = useCallback((next: SidebarMode) => {
+    setModeState(next);
+    try {
+      globalThis.localStorage?.setItem(SIDEBAR_MODE_KEY, next);
+    } catch {
+      // Storage unavailable (private mode): keep the in-memory choice.
+    }
+  }, []);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "[" || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      if (isTypingTarget(event.target)) return;
+      event.preventDefault();
+      setModeState((prev) => {
+        const next = prev === "rail" ? "docked" : "rail";
+        try {
+          globalThis.localStorage?.setItem(SIDEBAR_MODE_KEY, next);
+        } catch {
+          // Storage unavailable: keep the in-memory choice.
+        }
+        return next;
+      });
+    };
+    globalThis.addEventListener("keydown", onKeyDown);
+    return () => globalThis.removeEventListener("keydown", onKeyDown);
+  }, []);
+  return [mode, setMode];
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.isContentEditable ||
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.tagName === "SELECT"
+  );
+}
+
 /**
- * The authenticated app chrome: header, sidebar, ambient background, command
- * palette. A LAYOUT route (`<Outlet/>`); only non-`standalone` routes render
- * inside it. Standalone routes (e.g. a public status page) render as siblings,
- * so they show none of this.
+ * The authenticated app chrome (Porcelain): sidebar, top bar, breadcrumb row,
+ * right-hand panel, plus the global scope, page context and kiosk providers.
+ * A LAYOUT route (`<Outlet/>`); only non-`standalone` routes render inside
+ * it. On a kiosk-capable page `?kiosk` swaps the chrome for the wall layout.
  */
 function AppShellLayout() {
-  const { isLowPower } = usePerformance();
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const current = useCurrentRoute();
+  const [params, setParams] = useSearchParams();
+  const kioskActive = isKioskActive({
+    routeSupportsKiosk: current.kiosk,
+    params,
+  });
+  const exitKiosk = useCallback(
+    () =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete(KIOSK_PARAM);
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  const kiosk = useMemo(
+    () => ({ active: kioskActive, exit: exitKiosk }),
+    [kioskActive, exitKiosk],
+  );
 
   return (
-    <>
-      <GlobalShortcuts />
-      <AmbientBackground className="text-foreground font-sans">
-        <div className="flex flex-col h-screen overflow-hidden">
-          <InstanceNamespaceBanner />
-          <AnnouncementBanner />
-          <header
-            className={cn(
-              "shrink-0 p-4 shadow-sm border-b border-border z-40 relative",
-              isLowPower ? "bg-surface-2" : "bg-surface-2/80 backdrop-blur-sm",
-            )}
-          >
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-4 md:gap-8 flex-shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setMobileNavOpen(true)}
-                  aria-label="Open navigation"
-                  className="md:hidden inline-flex items-center justify-center rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                >
-                  <Menu className="h-5 w-5" />
-                </button>
-                <Link to="/" className="flex items-center gap-2">
-                  <img src="/favicon.svg" alt="Checkstack" className="w-7 h-7" />
-                  {/* The wordmark is dropped below `sm`: it fits, but it is the
-                      widest low-value element in the bar, and the logo already
-                      anchors the home link. */}
-                  <h1 className="hidden text-lg font-bold text-primary sm:block sm:text-xl">
-                    Checkstack
-                  </h1>
-                </Link>
-                <nav className="hidden md:flex gap-1">
-                  <ExtensionSlot slot={NavbarLeftSlot} />
-                </nav>
-              </div>
-              <div className="flex-1 flex justify-center max-w-md">
-                <ExtensionSlot slot={NavbarCenterSlot} />
-              </div>
-              {/* Help used to sit here as a standalone `?` popover. It now lives
-                  in the user menu (contributed by tips-frontend): a static
-                  utility is not a peer of the notification bell (a stateful
-                  indicator) or the avatar (identity). */}
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <ExtensionSlot slot={NavbarRightSlot} />
-              </div>
-            </div>
-          </header>
-          <div className="flex flex-1 min-h-0">
-            <Sidebar
-              mobileOpen={mobileNavOpen}
-              onMobileOpenChange={setMobileNavOpen}
+    <GlobalScopeProvider
+      routeScope={current.scope}
+      pathname={current.pathname}
+    >
+      <PageContextProvider current={current}>
+        <KioskContext.Provider value={kiosk}>
+          <GlobalShortcuts />
+          <ShellScrollRestoration />
+          <WorstStatusFavicon />
+          <ExtensionSlot slot={ShellHeadlessSlot} />
+          {kioskActive ? (
+            <KioskLayout onExit={exitKiosk}>
+              <Outlet />
+            </KioskLayout>
+          ) : (
+            <AppChrome current={current} />
+          )}
+        </KioskContext.Provider>
+      </PageContextProvider>
+    </GlobalScopeProvider>
+  );
+}
+
+/** Target of the "Skip to content" link. */
+const MAIN_CONTENT_ID = SHELL_MAIN_ID;
+
+function AppChrome({ current }: { current: CurrentRoute }) {
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarMode, setSidebarMode] = useSidebarMode();
+  const rightPanels = useRightPanels();
+
+  return (
+    <div className="bg-background text-foreground font-sans">
+      {/* First focusable element: keyboard users jump past the sidebar and
+          top bar straight to the page (skip-link.test.ts). */}
+      <a
+        href={`#${MAIN_CONTENT_ID}`}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:border focus:border-border focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-md"
+      >
+        Skip to content
+      </a>
+      <RightPanelShortcuts
+        panels={rightPanels.panels}
+        toggle={rightPanels.toggle}
+      />
+      {/* Scrolling contract (core/ui `shell-scroll`): below lg the shell is
+          `min-h-dvh` and the DOCUMENT scrolls (the top bar is sticky, and from
+          md the sidebar is sticky beside the page); from lg up it is a
+          fixed-height frame and `<main>` scrolls. The root pads the top
+          safe-area inset exactly ONCE, whether or not a banner renders above
+          the top bar; the pinned bar then sticks at `top: inset` and the
+          fixed backdrop below fills the notch strip above it. */}
+      <div className="relative flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+        <div
+          aria-hidden
+          data-testid="shell-inset-backdrop"
+          className="fixed inset-x-0 top-0 z-40 h-[env(safe-area-inset-top)] bg-surface lg:hidden"
+        />
+        <InstanceNamespaceBanner />
+        <ExtensionSlot slot={AppBannerSlot} />
+        <div className="flex flex-1 lg:min-h-0">
+          <Sidebar
+            mobileOpen={mobileNavOpen}
+            onMobileOpenChange={setMobileNavOpen}
+            mode={sidebarMode}
+            onModeChange={setSidebarMode}
+          />
+          <div className="flex flex-1 min-w-0 flex-col">
+            <TopBar
+              scope={current.scope}
+              showFreshness={!current.isSettings}
+              onOpenMobileNav={() => setMobileNavOpen(true)}
+              rightPanels={rightPanels}
             />
-            <main className="flex flex-1 min-w-0 flex-col overflow-y-auto">
-              {/* `flex-1 min-h-0 flex flex-col` establishes a bounded height
-                  chain so a page can fill the viewport (PageLayout `fillHeight`)
-                  and scroll an inner pane instead of the whole page. */}
-              <div className="flex flex-1 min-h-0 flex-col px-3 py-4 md:p-8 w-full max-w-7xl mx-auto">
-                <Outlet />
-              </div>
-            </main>
+            <div className="flex flex-1 lg:min-h-0">
+              {/* `relative`: the page's absolutely positioned descendants
+                  (every `sr-only` label) must be contained by the scroll
+                  container. Without a positioned ancestor they escaped to
+                  the document, made it scrollable, and `scrollIntoView`
+                  then scrolled the whole shell, pushing the header and
+                  banners off screen (app-shell-containment.test.ts).
+                  `data-shell-scroll` marks the md+ scroller for the
+                  shell-scroll helper; below lg `<main>` does not scroll
+                  (`overflow-x-clip` keeps wide content from widening the
+                  document) and the document does. */}
+              <main
+                className="relative flex flex-1 min-w-0 flex-col max-lg:overflow-x-clip lg:overflow-y-auto focus:outline-none"
+                id={MAIN_CONTENT_ID}
+                tabIndex={-1}
+                data-shell-scroll=""
+              >
+                {/* `flex-1 min-h-0 flex flex-col` establishes a bounded height
+                    chain so a page can fill the viewport (PageLayout
+                    `fillHeight`) and scroll an inner pane instead of the
+                    whole page. Below lg the chain is unbounded (the document
+                    scrolls); a page that marks itself `data-fill-height`
+                    gets a definite height here (viewport minus the sticky
+                    top bar) so its inner panes scroll instead. */}
+                <div className="flex flex-1 lg:min-h-0 flex-col px-3 pt-4 md:px-8 md:pt-5 w-full max-w-7xl mx-auto max-lg:[&:has([data-fill-height])]:h-[calc(100dvh-var(--shell-top-offset))]">
+                  <ShellBreadcrumbs />
+                  {current.isSettings ? (
+                    <SettingsShellHost>
+                      <Outlet />
+                    </SettingsShellHost>
+                  ) : (
+                    <Outlet />
+                  )}
+                  {/* End-of-page spacer. This container is height-bounded
+                      (`flex-1 min-h-0`), so a tall page overflows it and
+                      bottom PADDING here (or on `<main>`) never lands after
+                      the content: the last row sat flush on the viewport edge
+                      and, on a phone, under the gesture bar. A `shrink-0`
+                      flex item is laid out after the last page element even
+                      when the page overflows, so it always trails the content.
+                      Desktop keeps only the (0) safe-area inset. */}
+                  <div
+                    aria-hidden
+                    data-testid="shell-end-spacer"
+                    className="h-[calc(1rem+env(safe-area-inset-bottom))] shrink-0 lg:h-[env(safe-area-inset-bottom)]"
+                  />
+                </div>
+              </main>
+              <RightPanel
+                panels={rightPanels.panels}
+                openId={rightPanels.openId}
+                close={rightPanels.close}
+              />
+            </div>
           </div>
         </div>
-      </AmbientBackground>
-    </>
+      </div>
+    </div>
   );
+}
+
+/**
+ * The chrome of sign-in, sign-up and onboarding pages (`chrome: "minimal"`):
+ * the product mark and the page, nothing else. No sidebar, search, freshness
+ * or "Sign in" button before anyone can use them (UX critic L5).
+ */
+function MinimalLayout() {
+  return (
+    <div className="relative flex min-h-dvh flex-col bg-background pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] font-sans text-foreground lg:h-dvh lg:overflow-hidden">
+      <InstanceNamespaceBanner />
+      <header className="flex items-center px-4 py-3 md:px-8">
+        <Link
+          to="/"
+          className={cn(
+            "flex items-center gap-2.5 rounded text-base font-bold text-foreground",
+            focusRing,
+          )}
+        >
+          <AppMark size={20} title="Checkstack" />
+          <span>Checkstack</span>
+        </Link>
+      </header>
+      <main
+        className="relative flex flex-1 flex-col px-3 pt-4 max-lg:overflow-x-clip lg:min-h-0 lg:overflow-y-auto md:px-8 focus:outline-none"
+        id={MAIN_CONTENT_ID}
+        tabIndex={-1}
+        data-shell-scroll=""
+      >
+        <Outlet />
+        {/* End-of-page spacer: see the shell's `<main>`. */}
+        <div
+          aria-hidden
+          data-testid="shell-end-spacer"
+          className="h-[calc(1rem+env(safe-area-inset-bottom))] shrink-0"
+        />
+      </main>
+    </div>
+  );
+}
+
+/**
+ * Wraps every page under `/settings` in the settings shell (section nav,
+ * search, page gate) when the settings plugin is loaded; bare otherwise.
+ */
+function SettingsShellHost({ children }: { children: React.ReactNode }) {
+  const [shell] = useSlotExtensions(SettingsShellSlot);
+  if (!shell) return <>{children}</>;
+  return <ExtensionComponent extension={shell} context={{ children }} />;
 }
 
 function AppContent() {
   // Enable dynamic plugin loading/unloading via signals
   usePluginLifecycle();
 
-  // Load plugins AFTER first paint. The shell chrome above renders immediately
-  // (the auth API has a safe default in the core registry), and plugins register
-  // reactively, so nav entries and routes stream in. `pluginsInitializing` keeps
-  // an unmatched path on a skeleton instead of flashing "Not found" until the
-  // registry has filled.
+  // Load plugins AFTER first paint. The shell chrome mounts only once the
+  // bundled plugins have all registered AND the auth plugin has replaced the
+  // placeholder AccessApi (see `AccessApiReady`): the swap remounts everything
+  // below the boundary, and a shell mounted earlier showed a half-filled
+  // sidebar whose entries popped in as their plugins registered. The boot
+  // loader (same frame as the shell) covers that window, so the first real
+  // frame already has the final nav. Runtime remotes still register reactively
+  // after that. `pluginsInitializing` keeps an unmatched path on a skeleton
+  // instead of flashing "Not found" until the registry has filled.
+  const [localPluginsLoading, setLocalPluginsLoading] = useState(true);
   const [pluginsInitializing, setPluginsInitializing] = useState(true);
   useEffect(() => {
     let cancelled = false;
+    void ensureLocalPluginsLoaded().finally(() => {
+      if (!cancelled) setLocalPluginsLoading(false);
+    });
     // Memoized at module scope, so StrictMode's second dev invocation reuses the
     // same in-flight load instead of re-registering every plugin.
     void ensurePluginsLoaded().finally(() => {
@@ -397,10 +622,24 @@ function AppContent() {
   }, []);
 
   const allRoutes = pluginRegistry.getAllRoutes();
-  const standaloneRoutes = allRoutes.filter((r) => r.standalone);
-  const shellRoutes = allRoutes.filter((r) => !r.standalone);
+  const standaloneRoutes = allRoutes.filter((r) => r.chrome === "none");
+  const minimalRoutes = allRoutes.filter((r) => r.chrome === "minimal");
+  const shellRoutes = allRoutes.filter(
+    (r) => r.chrome !== "none" && r.chrome !== "minimal",
+  );
+  // Old URLs (route `legacy` paths + plugin `redirects`) redirect permanently
+  // to their canonical page. react-router ranks every route by specificity, so
+  // a canonical page always wins over a redirect pattern of the same shape.
+  const redirectRules = uniqueRedirectRules({
+    rules: pluginRegistry.getRedirects(),
+  });
 
   return (
+    <AccessApiReady
+      localPluginsLoading={localPluginsLoading}
+      pluginsInitializing={pluginsInitializing}
+      fallback={<ShellSkeleton />}
+    >
     <BrowserRouter>
       <Routes>
         {/* Standalone routes: no chrome (public surfaces, e.g. status pages). */}
@@ -410,19 +649,43 @@ function AppContent() {
             path={route.path}
             element={
               <RouteGuard
-                accessRule={route.accessRule}
-                manageCapability={route.manageCapability}
+                gate={route.gate}
               >
                 {routeElement(route, { standalone: true })}
               </RouteGuard>
             }
           />
         ))}
+        {/* Sign-in and onboarding: the product mark and the page only. */}
+        <Route element={<MinimalLayout />}>
+          {minimalRoutes.map((route) => (
+            <Route
+              key={route.path}
+              path={route.path}
+              element={
+                <RouteGuard gate={route.gate}>{routeElement(route)}</RouteGuard>
+              }
+            />
+          ))}
+        </Route>
         {/* Everything else renders inside the authenticated app shell. */}
         <Route element={<AppShellLayout />}>
           <Route
             path="/"
             element={<HomeRoute pluginsInitializing={pluginsInitializing} />}
+          />
+          {/* Shell landing pages for IA nodes without a page of their own. */}
+          <Route
+            path={iaNodeLanding(IaNodes.monitors)}
+            element={<LandingPage node={IaNodes.monitors} />}
+          />
+          <Route
+            path={iaNodeLanding(IaNodes.explore)}
+            element={<LandingPage node={IaNodes.explore} />}
+          />
+          <Route
+            path={IA_SETTINGS.landing}
+            element={<LandingPage node={IaNodes.settings} />}
           />
           {/* Plugin Routes — code-split via `load` (Suspense + error boundary). */}
           {shellRoutes.map((route) => (
@@ -431,12 +694,19 @@ function AppContent() {
               path={route.path}
               element={
                 <RouteGuard
-                  accessRule={route.accessRule}
-                  manageCapability={route.manageCapability}
+                  gate={route.gate}
                 >
                   {routeElement(route)}
                 </RouteGuard>
               }
+            />
+          ))}
+          {/* Permanent redirects from old URLs (query string and hash kept). */}
+          {redirectRules.map((rule) => (
+            <Route
+              key={`redirect:${rule.path}`}
+              path={rule.path}
+              element={<LegacyRedirectRoute rule={rule} />}
             />
           ))}
           {/* Catch-all: while plugins are still registering, an unmatched path
@@ -449,24 +719,7 @@ function AppContent() {
         </Route>
       </Routes>
     </BrowserRouter>
-  );
-}
-
-/**
- * The home route. A plugin that fills {@link HomePageSlot} (the dashboards
- * plugin's configurable home dashboard) owns `/`; without one, the
- * {@link DashboardSlot} sections render stacked in priority order. While
- * plugins are still registering, a skeleton avoids flashing the fallback
- * before the home-page plugin arrives.
- */
-function HomeRoute({ pluginsInitializing }: { pluginsInitializing: boolean }) {
-  const [homePage] = useSlotExtensions(HomePageSlot);
-  if (homePage) return <ExtensionComponent extension={homePage} />;
-  if (pluginsInitializing) return <PageSkeleton />;
-  return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      <ExtensionSlot slot={DashboardSlot} />
-    </div>
+    </AccessApiReady>
   );
 }
 
@@ -488,16 +741,31 @@ function AppWithApis() {
     getRegisteredPlugins,
   );
 
-  const apiRegistry = useMemo(() => {
-    // Initialize API Registry with core apiRefs
-    const registryBuilder = new ApiRegistryBuilder()
-      .register(loggerApiRef, new ConsoleLoggerApi())
-      .register(accessApiRef, {
+  // The host's own APIs. They depend only on the base URL, so their instances
+  // survive every plugin registration (the registry below is rebuilt, the
+  // stateful APIs are not).
+  const hostApis = useMemo(
+    (): HostApi[] => [
+      { ref: loggerApiRef, impl: new ConsoleLoggerApi() },
+      {
+        ref: accessApiRef,
+        impl: placeholderApi({
         // Default to allow all if no auth plugin present (mirrors useAccess).
         useAccess: () => ({ loading: false, allowed: true }),
         useCanAccessType: () => ({ loading: false, allowed: true }),
         useSurfaceAccess: () => ({ loading: false, allowed: true }),
-        useRouteAccess: () => ({ loading: false, allowed: true }),
+          useUsableAccess: () => ({ loading: false, allowed: true }),
+        useGateAccess: () => ({ loading: false, allowed: true }),
+        useGatePrincipal: () => ({
+          loading: false,
+          principal: {
+            isAuthenticated: true,
+            accessRules: ["*"],
+            isInAnyTeam: true,
+            managesAnyTeam: true,
+            manageableTypes: new Set<string>(),
+          },
+        }),
         useResourceAccess: () => ({
           loading: false,
           hasGlobal: true,
@@ -505,34 +773,24 @@ function AppWithApis() {
         }),
         useIsAuthenticated: () => ({ loading: false, isAuthenticated: true }),
         useProcedureAccess: () => ({ loading: false, allowed: true }),
-      })
+      }),
+      },
       // Safe default so the shell (sidebar's useAccessRules) can render BEFORE
-      // the auth plugin loads; the plugin's factory overrides it on register.
-      .register(authApiRef, defaultAuthApi)
-      .registerFactory(fetchApiRef, (_registry) => {
-        return new CoreFetchApi(baseUrl);
-      })
-      .registerFactory(rpcApiRef, (_registry) => {
-        return new CoreRpcApi(baseUrl);
-      });
-
-    // Register API factories from plugins
-    for (const plugin of plugins) {
-      if (plugin.apis) {
-        for (const api of plugin.apis) {
-          registryBuilder.registerFactory(api.ref, (registry) => {
-            // Adapt registry map to dependency getter
-            const deps = {
-              get: <T,>(ref: { id: string }) => registry.get(ref.id) as T,
-            };
-            return api.factory(deps);
-          });
-        }
-      }
-    }
-
-    return registryBuilder.build();
-  }, [baseUrl, plugins]);
+      // the auth plugin loads; the plugin's factory replaces it on register.
+      { ref: authApiRef, impl: defaultAuthApi },
+      { ref: fetchApiRef, impl: new CoreFetchApi(baseUrl) },
+      { ref: rpcApiRef, impl: new CoreRpcApi(baseUrl) },
+    ],
+    [baseUrl],
+  );
+  const apiResolver = useRef(createApiResolver());
+  // Lazy, memoized, order-independent resolution of every plugin's `apis`
+  // (see `createApiResolver`): an unrelated plugin registering does not rebuild
+  // the APIs that did not change.
+  const apiRegistry = useMemo(
+    () => apiResolver.current.resolve({ hostApis, plugins }),
+    [hostApis, plugins],
+  );
 
   // Show a shell skeleton while fetching runtime config and probing baseUrl.
   // With the inlined bootstrap this is rarely hit on the admin origin (config
@@ -552,7 +810,7 @@ function AppWithApis() {
         : "http://localhost:3000";
 
     return (
-      <div className="h-screen flex items-center justify-center bg-surface p-8">
+      <div className="h-dvh flex items-center justify-center bg-surface p-8">
         <div className="max-w-lg w-full rounded-xl border border-destructive/50 bg-destructive/10 p-8 space-y-4 text-center">
           <div className="text-4xl">⚠️</div>
           <h1 className="text-xl font-bold text-destructive">
@@ -599,7 +857,20 @@ function AppWithApis() {
               <SignalAutoInvalidator />
               <ToastProvider>
                 <PerformanceProvider>
-                  <AppContent />
+                  {/* A changed display time zone remounts the app content so every
+                      timestamp re-renders in the new zone. */}
+                  <TimeZoneBoundary>
+                    {/* The one confirmation dialog behind `useConfirm()`. */}
+                    <ConfirmProvider>
+                      {/* Remounts the app once the auth plugin replaces the
+                          hook-free AccessApi placeholder, so no component
+                          renders across that swap with a different hook
+                          count (UX re-check N1: a hard load of / crashed). */}
+                      <PlaceholderApiBoundary>
+                        <AppContent />
+                      </PlaceholderApiBoundary>
+                    </ConfirmProvider>
+                  </TimeZoneBoundary>
                 </PerformanceProvider>
               </ToastProvider>
             </SignalProvider>

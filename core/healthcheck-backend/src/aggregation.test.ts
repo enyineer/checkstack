@@ -418,13 +418,16 @@ describe("HealthCheckService.getAggregatedHistory", () => {
           if (collectorId === "healthcheck-http.request") {
             return {
               collector: {
-                mergeResult: (
-                  existing: Record<string, unknown> | undefined,
-                  newRun: {
+                mergeResult: ({
+                  existing,
+                  run: newRun,
+                }: {
+                  existing: Record<string, unknown> | undefined;
+                  run: {
                     status: string;
                     metadata?: Record<string, unknown>;
-                  },
-                ) => {
+                  };
+                }) => {
                   const prevSum = (existing?.sumResponseTimeMs as number) ?? 0;
                   const prevCount = (existing?.count as number) ?? 0;
                   const responseTime =

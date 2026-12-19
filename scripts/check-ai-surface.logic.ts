@@ -5,17 +5,19 @@
  * the REAL tool set and feeds it in.
  */
 
+import { z } from "zod";
 import {
   extractAiToolPlaceholders,
   replaceAiToolPlaceholders,
 } from "../core/common/src/ai-exposure.ts";
+import { extractErrorMessage } from "../core/common/src/error-utils.ts";
 
 export type SurfaceProblemKind =
   | "tool-name"
   | "alias-clash"
   | "unresolved-placeholder"
   | "bare-tool-reference"
-  | "dangling-covered-by"
+  | "dangling-hand-tool"
   | "invalid-exposure"
   | "registration"
   | "missing-alias"
@@ -23,7 +25,9 @@ export type SurfaceProblemKind =
   | "input-schema"
   | "output-schema"
   | "approval-claim"
-  | "instructions-length";
+  | "instructions-length"
+  | "settings-ai-tool"
+  | "tool-name-stability";
 
 export interface SurfaceProblem {
   kind: SurfaceProblemKind;
@@ -148,7 +152,7 @@ export interface AliasExpectation {
 }
 
 /**
- * Every projected procedure (and every `coveredBy` procedure) must resolve by
+ * Every projected procedure (and every `handTool` procedure) must resolve by
  * its `<pluginId>.<procedureKey>` spelling, whatever name the tool carries, so a
  * description written against either form works.
  */
@@ -286,7 +290,7 @@ function isObjectSchema(schema: unknown): boolean {
 }
 
 function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return extractErrorMessage(error, String(error));
 }
 
 /**
@@ -424,10 +428,10 @@ export function checkSchemaDescriptions<TSchema>({
 
 /** The slice of a contract-tool sync report the guard turns into problems. */
 export interface SyncReportLike {
-  danglingCoveredBy: Array<{
+  danglingHandTools: Array<{
     pluginId: string;
     procedureKey: string;
-    coveredBy: string;
+    handTool: string;
   }>;
   invalid: Array<{ pluginId: string; procedureKey: string; reason: string }>;
   unresolvedPlaceholders: Array<{ toolName: string; reference: string }>;
@@ -447,11 +451,11 @@ export function problemsFromSyncReport({
         message: item.reason,
       }),
     ),
-    ...report.danglingCoveredBy.map(
+    ...report.danglingHandTools.map(
       (item): SurfaceProblem => ({
-        kind: "dangling-covered-by",
+        kind: "dangling-hand-tool",
         subject: `${item.pluginId}.${item.procedureKey}`,
-        message: `ai.coveredBy "${item.coveredBy}" names no registered hand-authored tool`,
+        message: `ai.handTool "${item.handTool}" names no registered hand-authored tool`,
       }),
     ),
     ...report.unresolvedPlaceholders.map(
@@ -533,6 +537,117 @@ export function checkApprovalClaims({
         kind: "approval-claim",
         subject: source,
         message: `mentions "${phrase}": tool text is served to MCP clients too, where no confirmation card exists; state the effect plainly and keep approval wording in the chat prompt sections`,
+      });
+    }
+  }
+  return problems;
+}
+
+/** The part of a settings page descriptor the `aiTools` check reads. */
+export interface SettingsAiToolsPage {
+  id: string;
+  sections: ReadonlyArray<{ id: string; aiTools?: readonly string[] }>;
+}
+
+/**
+ * Every `aiTools` entry of a settings section must name a real AI tool (or an
+ * alias that resolves to one). `command.findSettings` hands these names to an
+ * agent, so a typo, a renamed procedure or an `ai.exclude`d procedure would
+ * send it to a tool that does not exist.
+ */
+export function checkSettingsAiTools({
+  pages,
+  resolveName,
+}: {
+  pages: readonly SettingsAiToolsPage[];
+  resolveName: (name: string) => string | undefined;
+}): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
+  for (const page of pages) {
+    for (const section of page.sections) {
+      for (const tool of section.aiTools ?? []) {
+        if (resolveName(tool) === undefined) {
+          problems.push({
+            kind: "settings-ai-tool",
+            subject: `settings ${page.id}/${section.id}`,
+            message: `aiTools names "${tool}", which is not a registered AI tool or alias`,
+          });
+        }
+      }
+    }
+  }
+  return problems;
+}
+
+/**
+ * The recorded tool-name surface: every canonical tool name with its effect and
+ * every alias with the tool it resolves to. Tool names are persisted (AI
+ * memories, skills, conversations, automations), so this is the "data never
+ * breaks" baseline: names may be added, never removed or re-pointed.
+ */
+export const ToolNameSnapshotSchema = z.object({
+  tools: z.record(z.string(), z.object({ effect: z.string() })),
+  aliases: z.record(z.string(), z.string()),
+});
+export type ToolNameSnapshot = z.infer<typeof ToolNameSnapshotSchema>;
+
+export function buildToolNameSnapshot({
+  tools,
+  aliases,
+}: {
+  tools: ReadonlyArray<{ name: string; effect: string }>;
+  aliases: ReadonlyMap<string, string>;
+}): ToolNameSnapshot {
+  const sortedTools = tools.toSorted((a, b) => a.name.localeCompare(b.name));
+  const sortedAliases = [...aliases].toSorted(([a], [b]) => a.localeCompare(b));
+  return {
+    tools: Object.fromEntries(
+      sortedTools.map((tool) => [tool.name, { effect: tool.effect }]),
+    ),
+    aliases: Object.fromEntries(sortedAliases),
+  };
+}
+
+/**
+ * Fail when a recorded tool disappeared or changed effect, or a recorded alias
+ * stopped resolving to the same tool. New tools and aliases are fine.
+ */
+export function checkToolNameStability({
+  baseline,
+  current,
+}: {
+  baseline: ToolNameSnapshot;
+  current: ToolNameSnapshot;
+}): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
+  for (const [name, { effect }] of Object.entries(baseline.tools)) {
+    const now = current.tools[name];
+    if (now === undefined) {
+      problems.push({
+        kind: "tool-name-stability",
+        subject: name,
+        message:
+          "tool existed in scripts/fixtures/ai-tool-names.json but is no longer registered; stored memories, skills and conversations may name it. Keep the name, or add a forward-only data migration and re-record with --update-tool-names",
+      });
+    } else if (now.effect !== effect) {
+      problems.push({
+        kind: "tool-name-stability",
+        subject: name,
+        message: `effect changed from ${effect} to ${now.effect}`,
+      });
+    }
+  }
+  for (const [alias, target] of Object.entries(baseline.aliases)) {
+    const now = current.aliases[alias];
+    if (now === undefined && current.tools[alias] !== undefined) continue;
+    if (now !== target) {
+      problems.push({
+        kind: "tool-name-stability",
+        subject: alias,
+        message:
+          now === undefined
+            ? `alias to "${target}" no longer resolves`
+            : `alias now resolves to "${now}" instead of "${target}"`,
       });
     }
   }

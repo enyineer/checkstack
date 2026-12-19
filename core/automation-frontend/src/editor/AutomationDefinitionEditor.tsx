@@ -1,5 +1,7 @@
+import { TargetNamesProvider } from "./target/TargetNamesContext";
 import React from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@checkstack/ui";
+import { HelpButton } from "./HelpLabel";
+import { Card, CardContent, CardHeader, CardTitle, QueryErrorState } from "@checkstack/ui";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import {
   AutomationDefinitionProvider,
@@ -16,6 +18,8 @@ import { ValidationProvider, type DefinitionIssue } from "./editor-validation";
 import { useScriptDiagnostics } from "./useScriptDiagnostics";
 import { collectScriptActions } from "./script-actions";
 import { ScriptServicesBooter } from "./ScriptServicesBooter";
+import { ExampleDataBar } from "./RunReplayPicker";
+import type { ExampleDataChoice } from "./example-data.logic";
 
 export interface AutomationDefinitionEditorProps {
   value: AutomationDefinition;
@@ -23,10 +27,17 @@ export interface AutomationDefinitionEditorProps {
   disabled?: boolean;
   /**
    * Id of the automation being edited, if it already exists (omitted for
-   * a brand-new, unsaved automation). Enables the script-test "Load from
-   * run" picker, which lists this automation's prior runs.
+   * a brand-new, unsaved automation). Enables the "Example data" picker,
+   * which lists this automation's prior runs.
    */
   automationId?: string;
+  /**
+   * Run preselected as the example data every test tool uses ("Debug in
+   * editor" on a run page passes `?exampleRun=<runId>`).
+   */
+  initialExampleRunId?: string;
+  /** Called when the author picks other example data (keeps the URL in sync). */
+  onExampleChoiceChange?: (choice: ExampleDataChoice) => void;
   /**
    * Structural validation issues (from the backend `validateDefinition`),
    * merged here with the live, frontend-computed inline-script TYPE issues so
@@ -49,7 +60,11 @@ export interface AutomationDefinitionEditorProps {
 export const AutomationDefinitionEditor: React.FC<
   AutomationDefinitionEditorProps
 > = (props) => (
-  <AutomationRegistryProvider automationId={props.automationId}>
+  <AutomationRegistryProvider
+    automationId={props.automationId}
+    initialExampleRunId={props.initialExampleRunId}
+    onExampleChoiceChange={props.onExampleChoiceChange}
+  >
     <AutomationDefinitionProvider definition={props.value}>
       <EditorBody {...props} />
     </AutomationDefinitionProvider>
@@ -62,7 +77,7 @@ const EditorBody: React.FC<AutomationDefinitionEditorProps> = ({
   disabled,
   structuralIssues = [],
 }) => {
-  const { loading, actions } = useAutomationRegistry();
+  const { loading, actions, registryError, retryRegistry } = useAutomationRegistry();
 
   // Live type-check of every inline script action (collapsed cards included),
   // merged with the backend's structural issues so both drive the same
@@ -92,8 +107,16 @@ const EditorBody: React.FC<AutomationDefinitionEditorProps> = ({
 
   return (
     <ValidationProvider issues={issues}>
+    <TargetNamesProvider definition={value}>
     {hasScriptActions && <ScriptServicesBooter />}
     <div className="space-y-4">
+      {registryError && (
+        <QueryErrorState
+          error={registryError}
+          resource="the automation registry (triggers, actions, outcomes)"
+          onRetry={retryRegistry}
+        />
+      )}
       {loading && (
         <Card className="border-dashed">
           <CardContent className="p-3">
@@ -103,6 +126,8 @@ const EditorBody: React.FC<AutomationDefinitionEditorProps> = ({
           </CardContent>
         </Card>
       )}
+
+      <ExampleDataBar />
 
       <TriggersEditor
         value={value.triggers}
@@ -120,7 +145,10 @@ const EditorBody: React.FC<AutomationDefinitionEditorProps> = ({
 
       <Card>
         <CardHeader className="border-b">
-          <CardTitle className="text-base">Actions</CardTitle>
+          <CardTitle className="flex items-center gap-1 text-base">
+            Actions (then)
+            <HelpButton helpId="template.syntax" subject="Actions and templates" />
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 p-3">
           <ActionListEditor
@@ -133,6 +161,7 @@ const EditorBody: React.FC<AutomationDefinitionEditorProps> = ({
         </CardContent>
       </Card>
     </div>
+    </TargetNamesProvider>
     </ValidationProvider>
   );
 };

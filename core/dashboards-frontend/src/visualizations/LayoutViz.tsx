@@ -81,7 +81,7 @@ export const DividerViz: React.FC<VisualizationProps> = ({
     >
       <div className={line} />
       {title && (
-        <span className="max-w-[60%] shrink truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="max-w-[60%] shrink truncate text-xs font-medium text-muted-foreground">
           {title}
         </span>
       )}

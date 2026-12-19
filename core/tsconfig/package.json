@@ -6,7 +6,8 @@
     "base.json",
     "frontend.json",
     "backend.json",
-    "common.json"
+    "common.json",
+    "vite-env.d.ts"
   ],
   "scripts": {
     "typecheck": "echo skipping",

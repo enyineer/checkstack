@@ -36,7 +36,7 @@ export const BurnRateIndicator: React.FC<BurnRateIndicatorProps> = ({
         isGood
           ? "text-status-ok"
           : isBad
-            ? "text-status-down"
+            ? "text-status-down-text"
             : "text-muted-foreground"
       }`}
     >

@@ -1,0 +1,26 @@
+{
+  "extends": "@checkstack/tsconfig/frontend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../about-common"
+    },
+    {
+      "path": "../common"
+    },
+    {
+      "path": "../frontend-api"
+    },
+    {
+      "path": "../outbound-proxy-common"
+    },
+    {
+      "path": "../ui"
+    },
+    {
+      "path": "../updates-common"
+    }
+  ]
+}

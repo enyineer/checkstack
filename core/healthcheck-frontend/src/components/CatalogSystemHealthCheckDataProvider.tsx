@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useMemo } from "react";
-import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
+import { readyData, usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { catalogAccess, catalogResourceTypes } from "@checkstack/catalog-common";
 import {
@@ -14,6 +14,8 @@ export interface CatalogSystemHealthCheckData {
   canManageSystem: (systemId: string) => boolean;
   /** Assigned-check count for the badge. */
   getCount: (systemId: string) => number;
+  /** The counts have loaded (a 0 from `getCount` before that means "not known yet"). */
+  countsLoaded: boolean;
 }
 
 const Ctx = createContext<CatalogSystemHealthCheckData | undefined>(undefined);
@@ -44,19 +46,23 @@ export const CatalogSystemHealthCheckDataProvider: React.FC<{
     objectType: catalogResourceTypes.system,
     resourceIds: systemIds,
   });
-  const { data: countsData } =
-    healthCheckClient.getBulkAssignedHealthCheckCounts.useQuery(
-      { systemIds },
-      { enabled: systemIds.length > 0, staleTime: 30_000 },
-    );
+  const countsRead = healthCheckClient.getBulkAssignedHealthCheckCounts.useGatedQuery(
+    { systemIds },
+    { enabled: systemIds.length > 0, staleTime: 30_000 },
+  );
+  // Only a READY read counts as loaded: a failed or denied count never shows
+  // the "No health checks" hint.
+  const countsData = readyData(countsRead);
+  const countsLoaded = countsRead.state === "ready";
 
   const value = useMemo<CatalogSystemHealthCheckData>(
     () => ({
       canManageCapability,
       canManageSystem,
       getCount: (systemId) => countsData?.counts[systemId] ?? 0,
+      countsLoaded,
     }),
-    [canManageCapability, canManageSystem, countsData],
+    [canManageCapability, canManageSystem, countsData, countsLoaded],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

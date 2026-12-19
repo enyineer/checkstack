@@ -1,7 +1,8 @@
+import { type NotificationSendContext } from "@checkstack/notification-backend-api";
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
-import { createMockRpcContext } from "@checkstack/backend-api";
-import type { Logger, NotificationSendContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
+import type { Logger } from "@checkstack/backend-api";
 import { ORPCError } from "@orpc/server";
 import {
   dispatchWithAttempt,
@@ -287,8 +288,11 @@ function createSelectMockDb({
     const thenable = {
       where: mock(() => {
         recorder.whereCalls += 1;
-        return Promise.resolve(branchData(branch));
+        const settled = Promise.resolve(branchData(branch));
+        // The count query groups by status after filtering.
+        return Object.assign(settled, { groupBy: mock(() => settled) });
       }),
+      groupBy: mock(() => Promise.resolve(branchData(branch))),
       then: (
         onFulfilled?: (value: unknown) => unknown,
         onRejected?: (reason: unknown) => unknown,
@@ -312,6 +316,7 @@ function createSelectMockDb({
     const fromReturn = {
       orderBy: mock(() => orderByReturn),
       where: offsetReturn.where,
+      groupBy: offsetReturn.groupBy,
       then: offsetReturn.then,
     };
     return { from: mock(() => fromReturn) };
@@ -346,6 +351,7 @@ function buildRouterForGetDeliveryAttempts({
   // procedure would surface as an obvious test failure.
   const router = createNotificationRouter({
     database: db as never,
+    verification: {} as never,
     configService: {} as never,
     signalService: {} as never,
     strategyRegistry: { getStrategies: () => [] } as never,
@@ -478,5 +484,48 @@ describe("getDeliveryAttempts", () => {
 
     expect(caught).toBeInstanceOf(ORPCError);
     expect((caught as ORPCError<string, unknown>).code).toBe("FORBIDDEN");
+  });
+});
+
+describe("dispatchWithAttempt failure kind", () => {
+  it("passes the channel's failure kind to the failed hook", async () => {
+    const failed: Array<{ failure?: string }> = [];
+    const result = await dispatchWithAttempt({
+      database: { insert: () => ({ values: async () => {} }) } as never,
+      logger: { debug() {}, info() {}, warn() {}, error() {} } as never,
+      strategy: {
+        qualifiedId: "x.chat",
+        send: async () => ({ success: false, error: "user blocked the bot", failure: "recipient-gone" }),
+      },
+      sendContext: {} as never,
+      notificationId: "n-1",
+      hookSink: {
+        onDelivered: async () => {},
+        onFailed: async (event) => {
+          failed.push(event);
+        },
+      },
+    });
+    expect(result.success).toBe(false);
+    expect(failed).toHaveLength(1);
+    expect(failed[0]?.failure).toBe("recipient-gone");
+  });
+
+  it("omits the kind when the channel names none", async () => {
+    const failed: Array<{ failure?: string }> = [];
+    await dispatchWithAttempt({
+      database: { insert: () => ({ values: async () => {} }) } as never,
+      logger: { debug() {}, info() {}, warn() {}, error() {} } as never,
+      strategy: { qualifiedId: "x.chat", send: async () => ({ success: false, error: "boom" }) },
+      sendContext: {} as never,
+      notificationId: "n-1",
+      hookSink: {
+        onDelivered: async () => {},
+        onFailed: async (event) => {
+          failed.push(event);
+        },
+      },
+    });
+    expect(failed[0]).not.toHaveProperty("failure");
   });
 });

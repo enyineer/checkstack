@@ -1,29 +1,46 @@
+import { createBackendPlugin } from "@checkstack/backend-api";
 import {
-  createBackendPlugin,
+  authStrategyExtensionPoint,
   type AuthStrategy,
-} from "@checkstack/backend-api";
-import { betterAuthExtensionPoint } from "@checkstack/auth-backend";
+} from "@checkstack/auth-backend-api";
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 
-// Credential strategy has no configuration - it's built into better-auth
+// The email and password method has no configuration of its own: better-auth
+// stores and verifies the password accounts, the platform wires it up from the
+// declared `kind`.
 const credentialConfigV1 = z.object({});
 
-const credentialStrategy: AuthStrategy<z.infer<typeof credentialConfigV1>> = {
+/**
+ * Its id is better-auth's own provider id for password accounts (the platform
+ * checks a `local-credential` strategy uses it); `defaultEnabled` is what makes
+ * a fresh install able to sign in before anything is configured.
+ */
+export const credentialStrategy: AuthStrategy<z.infer<typeof credentialConfigV1>> = {
   id: "credential",
-  displayName: "Email & Password",
+  kind: "local-credential",
+  label: "Email & password",
   description: "Traditional email and password authentication",
   icon: "KeyRound",
-  configVersion: 1,
-  configSchema: credentialConfigV1,
+  category: "password",
+  order: 0,
+  keywords: ["password", "credentials", "email"],
+  config: new Versioned({ version: 1, schema: credentialConfigV1 }),
   requiresManualRegistration: true,
-  clientFlow: { type: "credential" },
+  defaultEnabled: true,
 };
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    const extensionPoint = env.getExtensionPoint(betterAuthExtensionPoint);
-    extensionPoint.addStrategy(credentialStrategy);
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        env
+          .getExtensionPoint(authStrategyExtensionPoint)
+          .register(credentialStrategy);
+      },
+    });
   },
 });

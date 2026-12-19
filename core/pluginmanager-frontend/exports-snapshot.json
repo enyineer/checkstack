@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/pluginmanager-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

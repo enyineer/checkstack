@@ -37,7 +37,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
   if (loading) {
     return (
       <div className="space-y-4">
-        <h2 className="text-lg font-semibold">Add Check Item</h2>
+        <h2 className="text-lg font-semibold">Add check item</h2>
         <p className="text-sm text-muted-foreground">Loading collectors...</p>
       </div>
     );
@@ -55,7 +55,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
         onClick={() => onAdd(collector.id)}
         className={`flex flex-col items-start gap-1.5 rounded-lg border p-4 text-left transition-all ${
           canAdd
-            ? "hover:border-primary/50 hover:shadow-md hover:shadow-primary/5 cursor-pointer"
+            ? "hover:border-primary/50 cursor-pointer"
             : "opacity-50 cursor-not-allowed"
         }`}
       >
@@ -86,7 +86,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold">Add Check Item</h2>
+        <h2 className="text-lg font-semibold">Add check item</h2>
         <p className="text-sm text-muted-foreground">
           Select a collector to add to this health check.
         </p>
@@ -101,7 +101,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
         <div className="space-y-6">
           {builtInCollectors.length > 0 && (
             <section>
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+              <h3 className="text-xs font-semibold text-muted-foreground mb-3">
                 Built-in
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -112,7 +112,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
 
           {externalCollectors.length > 0 && (
             <section>
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+              <h3 className="text-xs font-semibold text-muted-foreground mb-3">
                 External
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

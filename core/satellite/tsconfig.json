@@ -15,6 +15,9 @@
       "path": "../common"
     },
     {
+      "path": "../healthcheck-backend-api"
+    },
+    {
       "path": "../healthcheck-common"
     },
     {
@@ -40,9 +43,6 @@
     },
     {
       "path": "../script-packages-backend"
-    },
-    {
-      "path": "../secrets-common"
     },
     {
       "path": "../telemetry-common"

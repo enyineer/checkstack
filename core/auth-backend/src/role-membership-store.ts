@@ -1,11 +1,45 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type {
   SafeDatabase,
   ScopedQueryRunner,
 } from "@checkstack/backend-api";
 import * as schema from "./schema";
-import { ANONYMOUS_ROLE_ID } from "./role-ids";
+import { ANONYMOUS_ROLE_ID, LEGACY_USERS_ROLE_ID, VIEWER_ROLE_ID } from "./role-ids";
 import type { AuthCache } from "./auth-cache";
+import type { RoleBasePreset } from "@checkstack/auth-common";
+import type { RoleConversionPlan } from "./role-conversion";
+
+/** A role's definition as stored: base preset, capability grants and raw extra rules. */
+export interface RoleDefinitionWrite {
+  basePreset: RoleBasePreset;
+  /** Capabilities granted on top of the base preset. */
+  addedCapabilityIds: readonly string[];
+  /** Capabilities of the base preset taken away. */
+  removedCapabilityIds: readonly string[];
+  /** Raw access rule ids held in addition to the capabilities. */
+  extraRuleIds: readonly string[];
+}
+
+function capabilityRows({
+  roleId,
+  definition,
+}: {
+  roleId: string;
+  definition: RoleDefinitionWrite;
+}): { roleId: string; capabilityId: string; effect: "add" | "remove" }[] {
+  return [
+    ...definition.addedCapabilityIds.map((capabilityId) => ({
+      roleId,
+      capabilityId,
+      effect: "add" as const,
+    })),
+    ...definition.removedCapabilityIds.map((capabilityId) => ({
+      roleId,
+      capabilityId,
+      effect: "remove" as const,
+    })),
+  ];
+}
 
 /**
  * The single sanctioned writer of the three role-membership tables - `role`,
@@ -40,20 +74,20 @@ export class RoleMembershipStore {
   ) {}
 
   /**
-   * Create a role and its access-rule mappings in one transaction. No cache
-   * invalidation: a brand-new role (fresh id) cannot be present in the
-   * `role -> rules` cache yet.
+   * Create a role with its definition (base preset, capability grants, extra
+   * rules) in one transaction. No cache invalidation: a brand-new role (fresh
+   * id) cannot be present in the `role -> rules` cache yet.
    */
   async createRole({
     id,
     name,
     description,
-    accessRuleIds,
+    definition,
   }: {
     id: string;
     name: string;
     description?: string;
-    accessRuleIds: string[];
+    definition: RoleDefinitionWrite;
   }): Promise<void> {
     await this.db.transaction(async (tx) => {
       await tx.insert(schema.role).values({
@@ -61,54 +95,73 @@ export class RoleMembershipStore {
         name,
         description: description || undefined,
         isSystem: false,
+        basePreset: definition.basePreset,
       });
-      if (accessRuleIds.length > 0) {
+      const rows = capabilityRows({ roleId: id, definition });
+      if (rows.length > 0) await tx.insert(schema.roleCapability).values(rows);
+      if (definition.extraRuleIds.length > 0) {
         await tx.insert(schema.roleAccessRule).values(
-          accessRuleIds.map((accessRuleId) => ({ roleId: id, accessRuleId })),
+          definition.extraRuleIds.map((accessRuleId) => ({
+            roleId: id,
+            accessRuleId,
+          })),
         );
       }
     });
   }
 
   /**
-   * Update a role's name/description and, when `replaceAccessRuleIds` is
-   * provided, REPLACE its access-rule set - all in one transaction. Pass
-   * `replaceAccessRuleIds: undefined` to leave the rule set untouched (the
-   * admin / caller's-own-role case), which also skips cache invalidation since
-   * the mapping did not change. The role name is not cached, so a name-only
-   * update invalidates nothing.
+   * Update a role's name/description and, when `definition` is provided,
+   * REPLACE its definition (base preset, capability grants, extra rules) - all
+   * in one transaction. Pass `definition: undefined` to leave the definition
+   * untouched, which also skips cache invalidation since the effective rules did
+   * not change. The role name is not cached, so a name-only update invalidates
+   * nothing.
    */
   async updateRole({
     roleId,
     name,
     description,
-    replaceAccessRuleIds,
+    definition,
   }: {
     roleId: string;
     name?: string;
     description?: string | null;
-    replaceAccessRuleIds?: string[];
+    definition?: RoleDefinitionWrite;
   }): Promise<void> {
     await this.db.transaction(async (tx) => {
-      if (name !== undefined || description !== undefined) {
-        const updates: { name?: string; description?: string | null } = {};
-        if (name !== undefined) updates.name = name;
-        if (description !== undefined) updates.description = description;
+      const updates: {
+        name?: string;
+        description?: string | null;
+        basePreset?: RoleBasePreset;
+      } = {};
+      if (name !== undefined) updates.name = name;
+      if (description !== undefined) updates.description = description;
+      if (definition !== undefined) updates.basePreset = definition.basePreset;
+      if (Object.keys(updates).length > 0) {
         await tx.update(schema.role).set(updates).where(eq(schema.role.id, roleId));
       }
-      if (replaceAccessRuleIds !== undefined) {
+      if (definition !== undefined) {
+        await tx
+          .delete(schema.roleCapability)
+          .where(eq(schema.roleCapability.roleId, roleId));
+        const rows = capabilityRows({ roleId, definition });
+        if (rows.length > 0) await tx.insert(schema.roleCapability).values(rows);
         await tx
           .delete(schema.roleAccessRule)
           .where(eq(schema.roleAccessRule.roleId, roleId));
-        if (replaceAccessRuleIds.length > 0) {
+        if (definition.extraRuleIds.length > 0) {
           await tx.insert(schema.roleAccessRule).values(
-            replaceAccessRuleIds.map((accessRuleId) => ({ roleId, accessRuleId })),
+            definition.extraRuleIds.map((accessRuleId) => ({
+              roleId,
+              accessRuleId,
+            })),
           );
         }
       }
     });
 
-    if (replaceAccessRuleIds !== undefined) {
+    if (definition !== undefined) {
       await this.authCache.invalidateRoleAccessRules(roleId);
       // Editing the anonymous role also changes what unauthenticated visitors
       // may do, which is cached separately (the anonymous-access-rules entry
@@ -120,17 +173,24 @@ export class RoleMembershipStore {
   }
 
   /**
-   * Delete a role: its access-rule mappings, its user memberships, and the role
-   * row itself, in one transaction. Busts both caches - the role's
-   * `role -> rules` entry, and the whole `user -> roles` cache (the cascade
-   * changed the role set of every user that held it, which we do not enumerate).
+   * Delete a role: its capability grants, access-rule mappings, user and
+   * application memberships, and the role row itself, in one transaction. Busts
+   * both caches - the role's `role -> rules` entry, and the whole `user ->
+   * roles` cache (the cascade changed the role set of every user that held it,
+   * which we do not enumerate).
    */
   async deleteRole({ roleId }: { roleId: string }): Promise<void> {
     await this.db.transaction(async (tx) => {
       await tx
+        .delete(schema.roleCapability)
+        .where(eq(schema.roleCapability.roleId, roleId));
+      await tx
         .delete(schema.roleAccessRule)
         .where(eq(schema.roleAccessRule.roleId, roleId));
       await tx.delete(schema.userRole).where(eq(schema.userRole.roleId, roleId));
+      await tx
+        .delete(schema.applicationRole)
+        .where(eq(schema.applicationRole.roleId, roleId));
       await tx.delete(schema.role).where(eq(schema.role.id, roleId));
     });
 
@@ -256,5 +316,129 @@ export class RoleMembershipStore {
 
     await this.authCache.invalidateRoleAccessRules();
     await this.authCache.invalidateAnonymousAccessRules();
+  }
+
+  /**
+   * Run the one-time conversion of pre-1.0 roles to the capability model.
+   *
+   * Exactly one pod converts: the work happens in a transaction that first
+   * takes a transaction-scoped advisory lock and then re-checks the durable
+   * marker row, so a second pod blocks until the first commits and then sees the
+   * marker and does nothing. `buildPlan` runs INSIDE the lock, against the
+   * state the plan will be applied to. Returns the applied plan, or `undefined`
+   * when the conversion had already run. Every role / membership cache is
+   * evicted after the commit.
+   */
+  async convertRolesOnce({
+    markerKey,
+    lockKey,
+    buildPlan,
+  }: {
+    markerKey: string;
+    lockKey: number;
+    buildPlan: (runner: ScopedQueryRunner<typeof schema>) => Promise<RoleConversionPlan>;
+  }): Promise<RoleConversionPlan | undefined> {
+    const applied = await this.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(${lockKey})`);
+      const [done] = await tx
+        .select({ key: schema.accessModelMigration.key })
+        .from(schema.accessModelMigration)
+        .where(eq(schema.accessModelMigration.key, markerKey))
+        .limit(1);
+      if (done) return;
+
+      const plan = await buildPlan(tx);
+
+      for (const conversion of plan.conversions) {
+        await tx
+          .update(schema.role)
+          .set({ basePreset: "none" })
+          .where(eq(schema.role.id, conversion.roleId));
+        await tx
+          .delete(schema.roleCapability)
+          .where(eq(schema.roleCapability.roleId, conversion.roleId));
+        if (conversion.capabilityIds.length > 0) {
+          await tx.insert(schema.roleCapability).values(
+            conversion.capabilityIds.map((capabilityId) => ({
+              roleId: conversion.roleId,
+              capabilityId,
+              effect: "add" as const,
+            })),
+          );
+        }
+        await tx
+          .delete(schema.roleAccessRule)
+          .where(eq(schema.roleAccessRule.roleId, conversion.roleId));
+        if (conversion.extraRules.length > 0) {
+          await tx.insert(schema.roleAccessRule).values(
+            conversion.extraRules.map((accessRuleId) => ({
+              roleId: conversion.roleId,
+              accessRuleId,
+            })),
+          );
+        }
+      }
+
+      if (plan.clearAdminRules) {
+        // Admin is the preset `*`; its per-rule rows are meaningless.
+        await tx
+          .delete(schema.roleAccessRule)
+          .where(eq(schema.roleAccessRule.roleId, "admin"));
+      }
+
+      if (plan.usersRole.kind === "replace-with-viewer") {
+        await tx
+          .insert(schema.role)
+          .values({
+            id: VIEWER_ROLE_ID,
+            name: "Viewer",
+            isSystem: true,
+          })
+          .onConflictDoNothing();
+        await tx.execute(sql`
+          INSERT INTO "user_role" ("user_id", "role_id")
+          SELECT "user_id", ${VIEWER_ROLE_ID}::text FROM "user_role"
+          WHERE "role_id" = ${LEGACY_USERS_ROLE_ID}
+          ON CONFLICT DO NOTHING
+        `);
+        await tx.execute(sql`
+          INSERT INTO "application_role" ("application_id", "role_id")
+          SELECT "application_id", ${VIEWER_ROLE_ID}::text FROM "application_role"
+          WHERE "role_id" = ${LEGACY_USERS_ROLE_ID}
+          ON CONFLICT DO NOTHING
+        `);
+        await tx
+          .delete(schema.userRole)
+          .where(eq(schema.userRole.roleId, LEGACY_USERS_ROLE_ID));
+        await tx
+          .delete(schema.applicationRole)
+          .where(eq(schema.applicationRole.roleId, LEGACY_USERS_ROLE_ID));
+        await tx
+          .delete(schema.roleCapability)
+          .where(eq(schema.roleCapability.roleId, LEGACY_USERS_ROLE_ID));
+        await tx
+          .delete(schema.roleAccessRule)
+          .where(eq(schema.roleAccessRule.roleId, LEGACY_USERS_ROLE_ID));
+        await tx
+          .delete(schema.role)
+          .where(eq(schema.role.id, LEGACY_USERS_ROLE_ID));
+      } else if (plan.usersRole.kind === "keep-as-custom") {
+        // A customized Users role is now an ordinary, deletable custom role.
+        await tx
+          .update(schema.role)
+          .set({ isSystem: false })
+          .where(eq(schema.role.id, LEGACY_USERS_ROLE_ID));
+      }
+
+      await tx.insert(schema.accessModelMigration).values({ key: markerKey });
+      return plan;
+    });
+
+    if (applied) {
+      await this.authCache.invalidateRoleAccessRules();
+      await this.authCache.invalidateUserRoles();
+      await this.authCache.invalidateAnonymousAccessRules();
+    }
+    return applied;
   }
 }

@@ -25,7 +25,7 @@ const FullFeaturedDemo = () => {
     <div className="w-[680px] p-4">
       <ActionCard
         id="notify-1"
-        title="Notify User"
+        title="Notify user"
         description="Send a transactional notification to a specific operator."
         category="Notification"
         icon="Bell"
@@ -74,7 +74,7 @@ const CollapsedSummaryDemo = () => {
     <div className="w-[680px] space-y-2 p-4">
       <ActionCard
         id="notify-1"
-        title="Notify User"
+        title="Notify user"
         category="Notification"
         icon="Bell"
         summary="notify_user → on-call engineer"
@@ -89,7 +89,7 @@ const CollapsedSummaryDemo = () => {
           { label: "Duplicate", icon: "Copy", onClick: () => alert("Duplicate") },
           {
             label: "Delete",
-            icon: "Trash2",
+            icon: "Trash",
             onClick: () => alert("Delete"),
             variant: "destructive",
           },
@@ -107,7 +107,7 @@ const CollapsedSummaryDemo = () => {
           { label: "Duplicate", icon: "Copy", onClick: () => alert("Duplicate") },
           {
             label: "Delete",
-            icon: "Trash2",
+            icon: "Trash",
             onClick: () => alert("Delete"),
             variant: "destructive",
           },

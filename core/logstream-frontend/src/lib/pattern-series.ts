@@ -73,8 +73,3 @@ export function toPatternSeries({
   }
   return out;
 }
-
-/** The bucket width (ms) for a grain - exported for callers that annotate spans. */
-export function patternGrainSpanMs(grain: BucketGrain): number {
-  return GRAIN_MS[grain];
-}

@@ -1,0 +1,40 @@
+import { createExtensionPoint, defineHook } from "@checkstack/backend-api";
+import { z } from "zod";
+
+/**
+ * What another plugin contributes to {{pluginTitle}}. Keep this interface small
+ * and implementation-free: {{pluginTitle}}'s backend calls it, the contributing
+ * plugin implements it.
+ */
+export interface {{pluginNamePascal}}Contributor {
+  /** Stable source id, e.g. `"my-plugin"`. */
+  sourceId: string;
+  /** A one-line description of an item, shown next to it. */
+  describe(args: { itemId: string }): Promise<string>;
+}
+
+export interface {{pluginNamePascal}}ExtensionPoint {
+  register(contributor: {{pluginNamePascal}}Contributor): void;
+}
+
+/**
+ * Contribute to {{pluginTitle}}. The owning backend registers the implementation
+ * of this point (registration is buffered, so load order does not matter);
+ * contributors call `register` from their own `register()`.
+ */
+export const {{pluginNameCamel}}ExtensionPoint =
+  createExtensionPoint<{{pluginNamePascal}}ExtensionPoint>({
+    id: "{{pluginBaseName}}.contributors",
+    description: "Contribute to {{pluginTitle}}.",
+  });
+
+/**
+ * Hooks other plugins can subscribe to. Declared here (not in the backend) so a
+ * subscriber depends on this contract package, never on `{{scoped pluginBaseName}}-backend`.
+ */
+export const {{pluginNameCamel}}Hooks = {
+  itemCreated: defineHook({
+    id: "{{pluginBaseName}}.item.created",
+    payload: z.object({ itemId: z.string() }),
+  }),
+} as const;

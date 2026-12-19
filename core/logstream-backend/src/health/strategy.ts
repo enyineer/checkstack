@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { MAX_RESOURCE_ID_CHARS, defineTransportPlugin } from "@checkstack/common";
 /**
  * The `logstream` health-check strategy. Unlike a network strategy it probes
  * NOTHING: a log stream's health is derived by the collectors from
@@ -9,28 +11,30 @@
  */
 
 import {
-  HealthCheckStrategy,
-  HealthCheckRunForAggregation,
   Versioned,
-  VersionedAggregated,
-  aggregatedCounter,
-  mergeCounter,
-  z,
   configString,
-  baseStrategyConfigSchema,
-  type ConnectedClient,
-  type InferAggregatedResult,
   type SafeDatabase,
   type TransportClient,
 } from "@checkstack/backend-api";
+import {
+  HealthCheckStrategyBase,
+  HealthCheckRunForAggregation,
+  VersionedAggregated,
+  aggregatedCounter,
+  mergeCounter,
+  baseStrategyConfigSchema,
+  type ConnectedClient,
+  type InferAggregatedResult,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultString,
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
 import {
+  pluginMetadata,
   LOGSTREAM_STRATEGY_ID as LOGSTREAM_STRATEGY_ID_SHARED,
-  LOGSTREAM_STREAM_OPTIONS_RESOLVER,
+  logstreamResourceTypes,
 } from "@checkstack/logstream-common";
 import type * as schema from "../schema";
 import type { Storage } from "../storage";
@@ -43,24 +47,16 @@ import {
 /** Strategy id (unqualified). Registered as `logstream.logstream`. */
 export const LOGSTREAM_STRATEGY_ID = LOGSTREAM_STRATEGY_ID_SHARED;
 
-/**
- * Resolver name the config's `streamId` field references for dynamic dropdown
- * options (a stream picker). DynamicForm renders it as a plain input until the
- * host editor supplies a matching resolver, so the annotation is safe. The
- * shared name lives in `logstream-common` so the frontend resolver cannot drift
- * from this annotation; re-exported for existing local references.
- */
-export const STREAM_OPTIONS_RESOLVER = LOGSTREAM_STREAM_OPTIONS_RESOLVER;
-
 // ============================================================================
 // CONFIG
 // ============================================================================
 
 export const logStreamStrategyConfigSchema = baseStrategyConfigSchema.extend({
   streamId: configString({
-    "x-options-resolver": STREAM_OPTIONS_RESOLVER,
+    "x-resource": { type: logstreamResourceTypes.stream, action: "read" },
   })
     .min(1)
+    .max(MAX_RESOURCE_ID_CHARS)
     .describe("The log stream to evaluate"),
 });
 
@@ -83,6 +79,11 @@ export interface LogStreamHealthClient extends TransportClient<never, never> {
   readonly reader: LogStreamHealthReader;
 }
 
+/** The logstream strategy plugin, typed by its client; collectors list it. */
+export const logstreamTransportPlugin = defineTransportPlugin<LogStreamHealthClient>({
+  pluginMetadata,
+});
+
 // ============================================================================
 // RESULT / AGGREGATION (strategy-level; metrics come from collectors)
 // ============================================================================
@@ -100,7 +101,7 @@ type LogStreamResult = z.infer<typeof logStreamResultSchema>;
 const logStreamAggregatedFields = {
   errorCount: aggregatedCounter({
     "x-chart-type": "counter",
-    "x-chart-label": "Config Errors",
+    "x-chart-label": "Config errors",
     "x-chart-good-direction": "down",
     "x-anomaly-enabled": false,
   }),
@@ -124,21 +125,19 @@ re-evaluates within seconds of an error burst.`;
 // ============================================================================
 
 export class LogStreamHealthStrategy
-  implements
-    HealthCheckStrategy<
-      LogStreamStrategyConfig,
-      LogStreamHealthClient,
-      LogStreamResult,
-      typeof logStreamAggregatedFields
-    >
+  extends HealthCheckStrategyBase<
+    LogStreamStrategyConfig,
+    LogStreamHealthClient,
+    LogStreamResult,
+    typeof logStreamAggregatedFields
+  >
 {
   id = LOGSTREAM_STRATEGY_ID;
-  displayName = "Log Stream";
-  description = "Assert on windowed metrics derived from a log stream";
-  // MUST be a StrategyCategory enum VALUE (lowercase): the getStrategies
-  // endpoint validates its output against StrategyCategorySchema, and a
-  // non-enum string 500s the whole strategy picker. The base interface types
-  // `category` as a bare string, so only the enum constant keeps this safe.
+  transport = logstreamTransportPlugin;
+  label = "Log stream";
+  description = "Check metrics computed from a log stream over a time window";
+  // A well-known category id (see StrategyCategory); the category is an open
+  // string, any plugin may declare its own with `categoryLabel`.
   category: StrategyCategory = StrategyCategory.OBSERVABILITY;
   setupInstructions = SETUP_INSTRUCTIONS;
 
@@ -152,6 +151,7 @@ export class LogStreamHealthStrategy
     db: SafeDatabase<typeof schema>;
     storage: Storage;
   }) {
+    super();
     this.db = db;
     this.storage = storage;
   }
@@ -172,19 +172,16 @@ export class LogStreamHealthStrategy
   });
 
   mergeResult(
-    existing: LogStreamAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<LogStreamResult>,
+    { existing, run: newRun }: { existing: LogStreamAggregatedResult | undefined; run: HealthCheckRunForAggregation<LogStreamResult> },
   ): LogStreamAggregatedResult {
     return {
-      errorCount: mergeCounter(existing?.errorCount, !!newRun.metadata?.error),
+      errorCount: mergeCounter({ existing: existing?.errorCount, increment: !!newRun.metadata?.error }),
     };
   }
 
-  async createClient(
-    config: unknown,
+  protected async connect(
+    { config: { streamId } }: { config: LogStreamStrategyConfig },
   ): Promise<ConnectedClient<LogStreamHealthClient>> {
-    const { streamId } = this.config.validate(config);
-
     const handle = await loadStreamHandle({ db: this.db, streamId });
     if (!handle) {
       // Config error: the referenced stream was deleted. Treated by the
@@ -211,7 +208,7 @@ export class LogStreamHealthStrategy
 
     return {
       client,
-      close: () => {
+      close: async () => {
         // Read handle over a shared pool; nothing to release.
       },
     };

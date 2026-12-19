@@ -1,0 +1,307 @@
+import { z } from "zod";
+import { formatDuration, resolveRoute } from "@checkstack/common";
+import { editorSectionAnchor, type EditorIssue } from "@checkstack/ui";
+import {
+  TelemetrySignalSchema,
+  telemetryRoutes,
+  type SourceTypeDescriptor,
+  type TelemetrySignal,
+} from "@checkstack/telemetry-common";
+import {
+  isPullType,
+  isPushType,
+  isWebhookType,
+  validateSourceEditor,
+  type SourceEditorValues,
+} from "./source-form.logic";
+import {
+  bindingsToArray,
+  signalLabel,
+  type BindingSelection,
+} from "./binding-editor.logic";
+
+/**
+ * Pure rules of the full-page source editor (`SourceEditorPage`): which
+ * sections it shows, what blocks the save (anchored at the field that fixes
+ * it), the one-line section summaries, and the create/edit links with their
+ * prefill. See `source-editor.logic.test.ts`.
+ */
+
+/** Anchor prefix of the source editor's sections. */
+export const SOURCE_EDITOR_PREFIX = "source";
+
+export type SourceEditorSectionId =
+  | "type"
+  | "basics"
+  | "connection"
+  | "streams"
+  | "schedule"
+  | "ownership";
+
+/** DOM ids of the fields an issue jumps to. */
+export const SOURCE_FIELD_IDS = {
+  name: "source-name",
+  config: "source-config",
+  interval: "source-interval",
+} as const;
+
+/** The DOM id of a signal's stream picker (see `BindingEditor`). */
+export function bindingFieldId(signal: TelemetrySignal): string {
+  return `binding-${signal}`;
+}
+
+export function sourceSectionAnchor(section: SourceEditorSectionId): string {
+  return editorSectionAnchor({ prefix: SOURCE_EDITOR_PREFIX, section });
+}
+
+/**
+ * The editor's sections, in the order a user decides them: what kind of
+ * source (create only; a source's type is fixed), what to call it, how to
+ * reach it, where its signals go, how often it polls (pull types only), and
+ * who owns it (create only). Until a type is picked only the type and the
+ * name show: every other section depends on the type.
+ */
+export function sourceEditorSections({
+  mode,
+  descriptor,
+}: {
+  mode: "create" | "edit";
+  descriptor: SourceTypeDescriptor | null;
+}): Array<{ id: SourceEditorSectionId; title: string }> {
+  const sections: Array<{ id: SourceEditorSectionId; title: string }> = [];
+  if (mode === "create") sections.push({ id: "type", title: "Source type" });
+  sections.push({ id: "basics", title: "Name" });
+  if (!descriptor) return sections;
+  sections.push(
+    { id: "connection", title: "Connection" },
+    { id: "streams", title: "Streams" },
+  );
+  if (isPullType(descriptor)) sections.push({ id: "schedule", title: "Schedule" });
+  if (mode === "create") sections.push({ id: "ownership", title: "Ownership" });
+  return sections;
+}
+
+/**
+ * Everything that keeps the editor from saving, in page order. Each issue
+ * anchors at the field that fixes it so the save bar can jump there. An owning
+ * team is required when the caller may not create an un-owned source (the
+ * server enforces this too; asking up front saves a failed round-trip).
+ */
+export function sourceEditorIssues({
+  descriptor,
+  values,
+  configValid,
+  ownerRequired = false,
+  ownerTeamId = null,
+}: {
+  descriptor: SourceTypeDescriptor | null;
+  values: SourceEditorValues;
+  configValid: boolean;
+  ownerRequired?: boolean;
+  ownerTeamId?: string | null;
+}): EditorIssue<SourceEditorSectionId>[] {
+  if (!descriptor) {
+    const issues: EditorIssue<SourceEditorSectionId>[] = [
+      {
+        section: "type",
+        anchor: sourceSectionAnchor("type"),
+        message: "Choose a source type",
+      },
+    ];
+    if (values.name.trim().length === 0) {
+      issues.push({ section: "basics", anchor: SOURCE_FIELD_IDS.name, message: "Enter a name" });
+    }
+    return issues;
+  }
+  const errors = validateSourceEditor({ descriptor, values, configValid });
+  const issues: EditorIssue<SourceEditorSectionId>[] = [];
+  if (errors.name) {
+    issues.push({ section: "basics", anchor: SOURCE_FIELD_IDS.name, message: "Enter a name" });
+  }
+  if (errors.config) {
+    issues.push({
+      section: "connection",
+      anchor: SOURCE_FIELD_IDS.config,
+      message: "Fix the connection settings",
+    });
+  }
+  if (errors.bindings) {
+    const first = descriptor.signals[0];
+    issues.push({
+      section: "streams",
+      anchor: first ? bindingFieldId(first) : sourceSectionAnchor("streams"),
+      message: "Route at least one signal to a stream",
+    });
+  }
+  if (errors.intervalSeconds) {
+    issues.push({
+      section: "schedule",
+      anchor: SOURCE_FIELD_IDS.interval,
+      message: `Poll every ${descriptor.pull?.minIntervalSeconds ?? 1} seconds or less often`,
+    });
+  }
+  if (ownerRequired && !ownerTeamId) {
+    issues.push({
+      section: "ownership",
+      anchor: sourceSectionAnchor("ownership"),
+      message: "Choose an owning team",
+    });
+  }
+  return issues;
+}
+
+/** How the source gets its data, in a few words (the type section's summary). */
+export function ingestModeText(descriptor: SourceTypeDescriptor): string {
+  if (isPushType(descriptor)) return "Your shippers push to a Checkstack endpoint";
+  if (isWebhookType(descriptor)) return "A service calls a Checkstack webhook";
+  if (isPullType(descriptor)) return "Checkstack polls it on a schedule";
+  return "Checkstack listens for it";
+}
+
+/** "Metrics to Prod metrics, logs not routed" (the streams section's summary). */
+export function streamsSummary({
+  descriptor,
+  selection,
+  streamNames = {},
+}: {
+  descriptor: SourceTypeDescriptor;
+  selection: BindingSelection;
+  streamNames?: Partial<Record<TelemetrySignal, string | null>>;
+}): string {
+  const bound = bindingsToArray({ descriptor, selection });
+  if (bound.length === 0) return "No signal routed yet";
+  return descriptor.signals
+    .map((signal) => {
+      const streamId = selection[signal];
+      const label = signalLabel(signal);
+      if (!streamId) return `${label} not routed`;
+      const name = streamNames[signal];
+      return name ? `${label} to ${name}` : `${label} routed`;
+    })
+    .join(", ");
+}
+
+/** "Every 1 minute" / "Every 1 minute (type default)" (the schedule summary). */
+export function scheduleSummary({
+  descriptor,
+  intervalSeconds,
+}: {
+  descriptor: SourceTypeDescriptor;
+  intervalSeconds: number | null;
+}): string {
+  const fallback = descriptor.pull?.defaultIntervalSeconds;
+  const seconds = intervalSeconds ?? fallback;
+  if (seconds === undefined) return "No schedule";
+  const every = `Every ${formatDuration({ ms: seconds * 1000 })}`;
+  return intervalSeconds === null || intervalSeconds === fallback
+    ? `${every} (type default)`
+    : every;
+}
+
+/** The save bar's lines: what the save does, then what follows it. */
+export function sourceSaveSummary({
+  mode,
+  descriptor,
+  values,
+}: {
+  mode: "create" | "edit";
+  descriptor: SourceTypeDescriptor | null;
+  values: SourceEditorValues;
+}): string[] {
+  const name = values.name.trim() || "this source";
+  if (!descriptor) return ["Choose a source type to start."];
+  const routed = bindingsToArray({ descriptor, selection: values.bindings }).length;
+  const streams = `${routed} ${routed === 1 ? "stream" : "streams"}`;
+  if (mode === "edit") return [`Saves ${name} and routes it into ${streams}.`];
+  const lines = [`Creates ${descriptor.displayName} source ${name}, routed into ${streams}.`];
+  if (isPushType(descriptor)) {
+    lines.push("Its push token is shown once, right after you create it.");
+  } else if (isWebhookType(descriptor)) {
+    lines.push("Its webhook secret is shown once, right after you create it.");
+  }
+  return lines;
+}
+
+// ─── Links and prefill ──────────────────────────────────────────────────────
+
+/** Query parameters of the create route. */
+const PREFILL_KEYS = {
+  signal: "signal",
+  stream: "stream",
+  type: "type",
+  returnTo: "returnTo",
+} as const;
+
+/** What the create link can preset. */
+export interface SourceEditorPrefill {
+  /** With `streamId`: route this signal into that stream. */
+  signal?: TelemetrySignal;
+  streamId?: string;
+  /** Preselect this source type (qualified id). */
+  typeId?: string;
+  /** Where to go after saving or cancelling (a same-origin path). */
+  returnTo?: string;
+}
+
+/** A same-origin app path only: never another origin (`//host`, `https:`). */
+function safeReturnPath(value: string | null): string | undefined {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return undefined;
+  if (value.includes("\\")) return undefined;
+  return value;
+}
+
+const optionalId = z.string().trim().min(1).max(200).optional();
+
+/** Read the create route's prefill from its query string (invalid values drop). */
+export function parseSourceEditorPrefill(search: URLSearchParams): SourceEditorPrefill {
+  const signal = TelemetrySignalSchema.safeParse(search.get(PREFILL_KEYS.signal));
+  const streamId = optionalId.safeParse(search.get(PREFILL_KEYS.stream) ?? undefined);
+  const typeId = optionalId.safeParse(search.get(PREFILL_KEYS.type) ?? undefined);
+  const returnTo = safeReturnPath(search.get(PREFILL_KEYS.returnTo));
+  const prefill: SourceEditorPrefill = {};
+  // A stream preset only means something together with its signal.
+  if (signal.success && streamId.success && streamId.data) {
+    prefill.signal = signal.data;
+    prefill.streamId = streamId.data;
+  } else if (signal.success) {
+    prefill.signal = signal.data;
+  }
+  if (typeId.success && typeId.data) prefill.typeId = typeId.data;
+  if (returnTo) prefill.returnTo = returnTo;
+  return prefill;
+}
+
+function withQuery(path: string, params: URLSearchParams): string {
+  const query = params.toString();
+  return query === "" ? path : `${path}?${query}`;
+}
+
+/** The create link, with an optional stream preset and return path. */
+export function sourceCreateHref(prefill: SourceEditorPrefill = {}): string {
+  const params = new URLSearchParams();
+  if (prefill.signal) params.set(PREFILL_KEYS.signal, prefill.signal);
+  if (prefill.signal && prefill.streamId) params.set(PREFILL_KEYS.stream, prefill.streamId);
+  if (prefill.typeId) params.set(PREFILL_KEYS.type, prefill.typeId);
+  const returnTo = safeReturnPath(prefill.returnTo ?? null);
+  if (returnTo) params.set(PREFILL_KEYS.returnTo, returnTo);
+  return withQuery(resolveRoute(telemetryRoutes.routes.sourceCreate), params);
+}
+
+/** The edit link of one source, with an optional return path. */
+export function sourceEditHref({
+  sourceId,
+  returnTo,
+}: {
+  sourceId: string;
+  returnTo?: string;
+}): string {
+  const params = new URLSearchParams();
+  const back = safeReturnPath(returnTo ?? null);
+  if (back) params.set(PREFILL_KEYS.returnTo, back);
+  return withQuery(resolveRoute(telemetryRoutes.routes.sourceEdit, { sourceId }), params);
+}
+
+/** Where the editor goes after a save or cancel: the caller's page, else the Sources list. */
+export function sourceEditorExitPath({ returnTo }: { returnTo?: string }): string {
+  return safeReturnPath(returnTo ?? null) ?? resolveRoute(telemetryRoutes.routes.sources);
+}

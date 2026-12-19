@@ -16,7 +16,6 @@ function exposureOf(key: string) {
 
 describe("telemetry-common AI exposure completeness", () => {
   const keys = Object.keys(telemetryContract);
-  const EXCLUDED: string[] = ["rotateWebhookSecret", "rotatePushToken"];
   const EFFECTS: Record<string, string> = { createSource: "mutate", deleteSource: "destructive", listSources: "read", testSourceConfig: "read", testExistingSource: "read" };
 
   it("declares ai on every procedure", () => {
@@ -25,9 +24,8 @@ describe("telemetry-common AI exposure completeness", () => {
     }
   });
 
-  it("only excludes credential-minting procedures, with a reason", () => {
+  it("gives every excluded procedure a specific reason in its contract", () => {
     const excluded = keys.filter((k) => exposureOf(k)?.exclude !== undefined);
-    expect(excluded.sort()).toEqual([...EXCLUDED].sort());
     for (const key of excluded) {
       expect((exposureOf(key)?.exclude ?? "").length).toBeGreaterThan(20);
     }

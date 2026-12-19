@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { Text } from "@checkstack/common";
+import { ResourceIdSchema } from "@checkstack/common";
 
 /**
  * AI "skills" - reusable prompt templates that help operators write good
@@ -16,8 +18,18 @@ import { z } from "zod";
  * relevant skills (a chat picker hides analyze-only skills, and vice versa).
  */
 
-/** The surfaces a skill can target. */
-export const AiSkillTargetSchema = z.enum(["chat", "ai_analyze"]);
+/** The chat skill picker surface. */
+export const AI_SKILL_TARGET_CHAT = "chat";
+/** The `ai_analyze` automation action surface. */
+export const AI_SKILL_TARGET_AI_ANALYZE = "ai_analyze";
+
+/**
+ * The surfaces a skill can target, as an OPEN id: the two surfaces above ship
+ * with the platform, and a later surface needs no schema change (the target
+ * list used to be a two-member enum capped at two entries, so a third surface
+ * broke every stored and contributed skill).
+ */
+export const AiSkillTargetSchema = z.string().min(1).max(100);
 export type AiSkillTarget = z.infer<typeof AiSkillTargetSchema>;
 
 /**
@@ -26,31 +38,59 @@ export type AiSkillTarget = z.infer<typeof AiSkillTargetSchema>;
  * automation-backend.
  */
 export const AiSkillOutputFieldSchema = z.object({
-  key: z.string().min(1),
+  key: z.string().min(1).max(100),
   type: z.enum(["string", "number", "boolean", "enum"]),
-  description: z.string().min(1),
-  options: z.array(z.string()).optional(),
+  description: z.string().min(1).max(500),
+  options: z.array(z.string().max(200)).max(50).optional(),
 });
 export type AiSkillOutputField = z.infer<typeof AiSkillOutputFieldSchema>;
 
 /** Where a skill came from. */
 export const AiSkillSourceSchema = z.enum(["builtin", "user"]);
-export type AiSkillSource = z.infer<typeof AiSkillSourceSchema>;
 
 export const AiSkillSchema = z.object({
   /** Stable id. Builtins are qualified `${pluginId}.${localId}`; user skills are a uuid. */
   id: z.string(),
-  name: z.string().min(1).max(120),
-  description: z.string().min(1).max(500),
+  name: z.string().min(1).max(120).describe("Short skill name."),
+  description: z
+    .string()
+    .min(1)
+    .max(500)
+    .describe("What the skill does, shown in the skill picker."),
   /** Surfaces this skill applies to. At least one. */
-  targets: z.array(AiSkillTargetSchema).min(1),
+  targets: z
+    .array(AiSkillTargetSchema)
+    .min(1)
+    .max(20)
+    .describe("Surfaces the skill applies to (chat, ai_analyze, ...)."),
+  /**
+   * Version of the skill definition (the prompt contract). Contributed skills
+   * bump it when their prompt changes meaning; absent means 1.
+   */
+  version: z.number().int().min(1).optional(),
   /** Instruction fragment folded into the system prompt when the skill is active. */
-  systemPrompt: z.string().max(8000).optional(),
+  systemPrompt: z
+    .string()
+    .max(8000)
+    .optional()
+    .describe("Instructions folded into the system prompt when the skill is active."),
   /** Starter prompt seeded into the composer / analyze prompt. */
-  promptTemplate: z.string().max(8000).optional(),
+  promptTemplate: z
+    .string()
+    .max(8000)
+    .optional()
+    .describe("Starter prompt placed in the composer."),
   /** Suggested `ai_analyze` output fields (used only when targeting ai_analyze). */
-  suggestedOutputFields: z.array(AiSkillOutputFieldSchema).max(20).optional(),
-  tags: z.array(z.string()).optional(),
+  suggestedOutputFields: z
+    .array(AiSkillOutputFieldSchema)
+    .max(20)
+    .optional()
+    .describe("Suggested ai_analyze output fields."),
+  tags: z
+    .array(z.string().min(1).max(50))
+    .max(20)
+    .optional()
+    .describe("Free-form tags used to find the skill."),
   source: AiSkillSourceSchema,
   /** Creator principal id for `user` skills (attribution + edit/delete authority). */
   ownerId: z.string().nullable().optional(),
@@ -71,8 +111,19 @@ export const AiSkillDefinitionInputSchema = AiSkillSchema.omit({
   pluginId: true,
   createdAt: true,
   updatedAt: true,
+  name: true,
+  description: true,
 });
-export type AiSkillDefinitionInput = z.input<typeof AiSkillDefinitionInputSchema>;
+/**
+ * A contributed skill. `name` and `description` are {@link Text} (translatable);
+ * the registry resolves them to the plain strings the skill picker shows.
+ */
+export type AiSkillDefinitionInput = z.input<
+  typeof AiSkillDefinitionInputSchema
+> & {
+  name: Text;
+  description: Text;
+};
 
 /** RPC input to create a global user skill (server stamps id/source/owner). */
 export const CreateSkillInputSchema = AiSkillSchema.pick({
@@ -88,6 +139,6 @@ export type CreateSkillInput = z.infer<typeof CreateSkillInputSchema>;
 
 /** RPC input to update an existing user skill. Only the author may apply it. */
 export const UpdateSkillInputSchema = CreateSkillInputSchema.partial().extend({
-  id: z.string(),
+  id: ResourceIdSchema.describe("Id of the skill to update."),
 });
 export type UpdateSkillInput = z.infer<typeof UpdateSkillInputSchema>;

@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, ListChecks } from "lucide-react";
 import {
   Button,
   Popover,
@@ -7,6 +7,7 @@ import {
   PopoverTrigger,
 } from "@checkstack/ui";
 import type { BlockingIssue } from "../editor/blocking-issues";
+import { describeBlockersSummary } from "../editor/validation-visibility";
 
 export interface SaveBlockersSummaryProps {
   /** Ordered list of everything blocking the Save button. */
@@ -16,11 +17,14 @@ export interface SaveBlockersSummaryProps {
    * focus the offending field or reveal the definition editor.
    */
   onResolve: (blocker: BlockingIssue) => void;
+  /** True once the user attempted to save: switches to the warning style. */
+  submitted?: boolean;
 }
 
 /**
- * Compact "N issue(s) blocking save" affordance shown next to the Save button
- * when the automation is invalid. Each row links to the offending field /
+ * Compact "N things to finish before saving" affordance shown next to the
+ * Save button while the automation is incomplete. Neutral for an untouched
+ * draft; a warning ("N issues to fix") only after a save attempt. Each row links to the offending field /
  * section so a greyed-out Save is never a dead end.
  *
  * Renders nothing when there are no blockers, so the page can drop it next to
@@ -29,28 +33,41 @@ export interface SaveBlockersSummaryProps {
 export const SaveBlockersSummary: React.FC<SaveBlockersSummaryProps> = ({
   blockers,
   onResolve,
+  submitted = false,
 }) => {
   const [open, setOpen] = React.useState(false);
   if (blockers.length === 0) return null;
 
-  const count = blockers.length;
+  const { label, heading, tone } = describeBlockersSummary({
+    count: blockers.length,
+    submitted,
+  });
+  const warning = tone === "warning";
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
-          className="border-destructive/50 text-destructive hover:text-destructive"
+          className={
+            warning
+              ? "border-warning/60 text-warning hover:text-warning"
+              : "text-muted-foreground"
+          }
         >
-          <AlertCircle className="mr-1 h-4 w-4" />
-          {count} {count === 1 ? "issue" : "issues"} blocking
+          {warning ? (
+            <AlertCircle className="mr-1 h-4 w-4" />
+          ) : (
+            <ListChecks className="mr-1 h-4 w-4" />
+          )}
+          {label}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0">
         <div className="border-b px-3 py-2 text-xs font-medium text-muted-foreground">
-          Fix these to save
+          {heading}
         </div>
         <ul className="max-h-64 overflow-y-auto py-1">
           {blockers.map((blocker, index) => (
@@ -63,7 +80,13 @@ export const SaveBlockersSummary: React.FC<SaveBlockersSummaryProps> = ({
                 }}
                 className="flex w-full items-start gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-muted/50"
               >
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
+                <AlertCircle
+                  className={
+                    warning
+                      ? "mt-0.5 h-3.5 w-3.5 shrink-0 text-warning"
+                      : "mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                  }
+                />
                 <span className="break-words">{blocker.message}</span>
               </button>
             </li>

@@ -37,6 +37,18 @@ gates the whole system.
 > IDs are per-environment. This is an internal queue contract with no external
 > package API surface.
 
+## Unknown and missing strategies
+
+Strategy ids are fully qualified: `<pluginId>.<strategyId>` (for example `healthcheck-tcp.tcp`), as listed by `healthcheck/getStrategies`. Every write of a configuration goes through `config-mutations.ts`, which refuses an id nothing is registered under with a `BAD_REQUEST` naming the id and the available ones. The same holds for collector ids and, on `createConfiguration` and `createAndAssign`, for a strategy or collector config that violates its schema. An update only checks what it changes, so a stored check whose plugin was uninstalled can still be renamed, paused or deleted.
+
+A stored configuration whose strategy is no longer registered is not skipped. Each tick records an `unhealthy` run with an error (`Strategy <id> is not installed, so this check cannot run.`), because a probe that cannot run is a transport failure. The stored configuration is untouched, so installing the plugin again makes the next tick run normally.
+
+```ts
+// core/healthcheck-backend/src/missing-strategy.ts
+buildMissingStrategyRun({ environmentId: null, strategyId: "healthcheck-tcp" });
+// { status: "unhealthy", result: { metadata: { strategyMissing: true, ... } }, ... }
+```
+
 ## The convergence reconciler
 
 Rather than imperatively scheduling and unscheduling jobs from every mutation
@@ -81,7 +93,7 @@ tick. Instead a debounced consumer owns it (`rollup-consumer.ts`):
 
 Notifications stay owned by the per-environment runs. The consumer never
 notifies, so the system-level notification is **structurally deduplicated** - a
-system going unhealthy across three environments no longer emits three rollup
+system going unhealthy across three environments does not emit three rollup
 notifications.
 
 ## The slow-check bulkhead

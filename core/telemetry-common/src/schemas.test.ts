@@ -8,7 +8,6 @@ import {
   NormalizedLogRecordSchema,
   NormalizedMetricPointSchema,
   NormalizedSpanSchema,
-  TELEMETRY_RECORD_SCHEMAS,
 } from "./records";
 import { TELEMETRY_SIGNALS } from "./signal-model";
 
@@ -123,11 +122,5 @@ describe("normalized records", () => {
         spanId: "b7ad6b7169203331",
       }).success,
     ).toBe(false);
-  });
-
-  it("provides a record schema for every signal", () => {
-    for (const signal of TELEMETRY_SIGNALS) {
-      expect(TELEMETRY_RECORD_SCHEMAS[signal]).toBeDefined();
-    }
   });
 });

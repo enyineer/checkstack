@@ -10,8 +10,8 @@
  * package fails CI rather than silently disabling masking.
  */
 
-/** Must equal `secretResolverRef.id` in `@checkstack/secrets-backend`. */
-export const SECRET_RESOLVER_REF_ID = "secrets.resolver";
+/** Must equal `coreServices.secrets.id` in `@checkstack/backend-api`. */
+export const SECRET_RESOLVER_REF_ID = "core.secrets";
 
 /** Must equal `connectionStoreRef.id` in `@checkstack/integration-backend`. */
 export const CONNECTION_STORE_REF_ID = "integration.connectionStore";

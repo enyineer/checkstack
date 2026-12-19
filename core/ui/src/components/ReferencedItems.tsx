@@ -1,5 +1,5 @@
 import React from "react";
-import { Link2 } from "lucide-react";
+import { LinkHorizontal} from "lucide-react";
 import {
   extractMentions,
   type ExtractedMention,
@@ -70,7 +70,7 @@ export function ReferencedItems({
   return (
     <div className={cn("space-y-2", className)}>
       <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        <Link2 className="h-3.5 w-3.5" />
+        <LinkHorizontal className="h-3.5 w-3.5" />
         <span>Referenced items</span>
       </div>
       <ul className="flex flex-wrap gap-1.5">

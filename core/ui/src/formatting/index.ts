@@ -8,13 +8,47 @@
  */
 
 export { formatDate, formatDateTime, formatTime, type DateInput } from "./date";
-export { formatRelativeTime } from "./relativeTime";
+export {
+  formatRelativeTime,
+  formatCompactAgo,
+  formatCompactSpan,
+} from "./relativeTime";
 export {
   formatNumber,
   formatBytes,
   formatPercent,
+  formatShare,
   type FormatNumberOptions,
   type FormatBytesOptions,
   type FormatPercentOptions,
 } from "./number";
-export { formatDuration } from "./duration";
+export { THIN_SPACE } from "./spacing";
+export {
+  formatMetricUnitValue,
+  NO_VALUE,
+  type FormatMetricUnitValueOptions,
+} from "./metric-unit";
+export {
+  LOCAL_TIME_ZONE,
+  UTC_TIME_ZONE,
+  TIME_ZONE_STORAGE_KEY,
+  isValidIanaZone,
+  isValidTimeZonePreference,
+  normalizeTimeZonePreference,
+  resolveIntlZone,
+  getTimeZonePreference,
+  getDisplayIntlZone,
+  setTimeZonePreference,
+  subscribeTimeZonePreference,
+  zonedParts,
+  zoneOffsetMs,
+  startOfZonedDay,
+  formatZonedMonthDay,
+  formatZonedClock,
+  zoneAbbreviation,
+  timeZoneLabel,
+  formatChartTimestamp,
+  formatChartTimeSpan,
+  type TimeZonePreference,
+  type ZonedParts,
+} from "./time-zone";

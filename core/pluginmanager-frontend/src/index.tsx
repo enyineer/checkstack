@@ -1,45 +1,31 @@
-import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
-import { Puzzle } from "lucide-react";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
   pluginMetadata,
-  pluginManagerRoutes,
-  pluginManagerAccess,
+  pluginManagerSettingsPage,
 } from "@checkstack/pluginmanager-common";
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  routes: [
-    {
-      route: pluginManagerRoutes.routes.installed,
-      load: () =>
-        import("./pages/InstalledPluginsPage").then((m) => ({
-          default: m.InstalledPluginsPage,
-        })),
-      title: "Plugin Manager",
-      accessRule: pluginManagerAccess.view,
-      nav: {
-        group: NavGroups.platform,
-        order: 3,
-        icon: Puzzle,
+  settings: {
+    pages: [
+      {
+        descriptor: pluginManagerSettingsPage,
+        sectionLayout: "stack",
+        load: () =>
+          import("./pages/InstalledPluginsPage").then((m) => ({
+            default: m.InstalledPluginsPage,
+          })),
+        subRouteLoads: {
+          "/install": () =>
+            import("./pages/InstallPluginPage").then((m) => ({
+              default: m.InstallPluginPage,
+            })),
+          "/events": () =>
+            import("./pages/PluginEventsPage").then((m) => ({
+              default: m.PluginEventsPage,
+            })),
+        },
       },
-    },
-    {
-      route: pluginManagerRoutes.routes.install,
-      load: () =>
-        import("./pages/InstallPluginPage").then((m) => ({
-          default: m.InstallPluginPage,
-        })),
-      title: "Install plugin",
-      accessRule: pluginManagerAccess.manage,
-    },
-    {
-      route: pluginManagerRoutes.routes.events,
-      load: () =>
-        import("./pages/PluginEventsPage").then((m) => ({
-          default: m.PluginEventsPage,
-        })),
-      title: "Plugin events",
-      accessRule: pluginManagerAccess.view,
-    },
-  ],
+    ],
+  },
 });

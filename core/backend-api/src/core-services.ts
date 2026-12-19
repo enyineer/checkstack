@@ -1,32 +1,34 @@
+import type { GitOpsLockService } from "./gitops-lock";
 import { createServiceRef } from "./service-ref";
 import type { RpcService } from "./rpc";
-import type { HealthCheckRegistry } from "./health-check";
-import type { CollectorRegistry } from "./collector-registry";
-import type { QueuePluginRegistry, QueueManager } from "@checkstack/queue-api";
-import type {
-  CachePluginRegistry,
-  CacheManager,
-} from "@checkstack/cache-api";
-import type { ConfigService } from "./config-service";
+import type { QueueManager } from "@checkstack/queue-api";
+import type { CacheManager } from "@checkstack/cache-api";
+import type { ConfigService, SettingsService } from "./config-service";
+import type { SecretsService } from "./secrets-service";
 import type { SignalService } from "@checkstack/signal-common";
 import { SafeDatabase } from "./plugin-system";
 import { Logger, Fetch, AuthService, RpcClient } from "./types";
-import type { PluginInstallerRegistry } from "./plugin-source";
-import type { PluginArtifactStore } from "./plugin-artifact-store";
 import type { EventBus } from "./event-bus-types";
-import type { WebSocketRouteRegistry } from "./ws-registry";
-import type { ReadinessRegistry } from "./readiness-registry";
 import type { AdvisoryLockService } from "./advisory-lock";
-import type { ResourceResolverRegistry } from "./resource-resolver";
 import type { InstanceRuntime } from "./instance-runtime";
-import type { ContractRegistry } from "./contract-registry";
+import type { PlatformInfo } from "./platform-info";
+import type { VerificationService } from "./verification";
+import type { RateLimiterService } from "./rate-limiter";
+import type { CapabilityDefinition } from "@checkstack/common";
+
+/** Read-only view of the registered capabilities (`coreServices.capabilities`). */
+export interface CapabilityRegistryService {
+  getAll(): CapabilityDefinition[];
+}
 
 export * from "./types";
-export * from "./resource-resolver";
-
-export const authenticationStrategyServiceRef = createServiceRef<unknown>(
-  "internal.authenticationStrategy",
-);
+export {
+  namesToResources,
+  resourceNamesOf,
+  type ResolvedResource,
+  type ResourceResolver,
+} from "./resource-resolver";
+export type { ResourceInheritanceEdge } from "./resource-inheritance";
 
 export const coreServices = {
   database:
@@ -34,70 +36,35 @@ export const coreServices = {
   logger: createServiceRef<Logger>("core.logger"),
   fetch: createServiceRef<Fetch>("core.fetch"),
   auth: createServiceRef<AuthService>("core.auth"),
-  healthCheckRegistry: createServiceRef<HealthCheckRegistry>(
-    "core.healthCheckRegistry",
-  ),
-  collectorRegistry: createServiceRef<CollectorRegistry>(
-    "core.collectorRegistry",
-  ),
-  /**
-   * Cross-plugin resource name/search registry. Owning plugins register a
-   * resolver for their team-scopable resource types at init; the auth backend
-   * reads it to render team grants by name and to power the grant picker.
-   */
-  resourceResolverRegistry: createServiceRef<ResourceResolverRegistry>(
-    "core.resourceResolverRegistry",
-  ),
-  /**
-   * Live, read-only view of every plugin's contract router, with change
-   * notifications for runtime plugin install/removal.
-   */
-  contractRegistry: createServiceRef<ContractRegistry>("core.contractRegistry"),
-  /**
-   * Per-source installer registry used by the runtime plugin system.
-   * Indexed by `PluginSource["type"]` (npm, tarball, github, catalog).
-   */
-  pluginInstallerRegistry: createServiceRef<PluginInstallerRegistry>(
-    "core.pluginInstallerRegistry",
-  ),
-  /**
-   * Persistent tarball store backing fresh-instance bootstrap and
-   * cross-instance artifact sharing.
-   */
-  pluginArtifactStore: createServiceRef<PluginArtifactStore>(
-    "core.pluginArtifactStore",
-  ),
   rpc: createServiceRef<RpcService>("core.rpc"),
-  rpcClient: createServiceRef<RpcClient>("core.rpcClient"),
   /**
-   * Factory for an RPC client that authenticates as a specific APPLICATION
-   * (service account), not as the trusted service. The returned client mints a
-   * short-lived, backend-signed app-principal token; the live router resolves
-   * it to an `application` principal subject to the FULL access-rule and
-   * team-scope enforcement (never the service short-circuit). Used by the
-   * automation dispatch engine to run an automation as its configured `runAs`.
-   *
-   * Trusted infra: callable only by backend plugin code. The authority to bind
-   * a given application is gated separately when the automation is saved.
+   * Every capability the loaded plugins registered through
+   * `env.registerCapabilities` (read-only). Roles, presets and the assistant's
+   * building blocks resolve against it.
    */
-  rpcClientAs: createServiceRef<(applicationId: string) => Promise<RpcClient>>(
-    "core.rpcClientAs",
+  capabilities: createServiceRef<CapabilityRegistryService>(
+    "core.capabilities",
   ),
-  queuePluginRegistry: createServiceRef<QueuePluginRegistry>(
-    "core.queuePluginRegistry",
-  ),
+  rpcClient: createServiceRef<RpcClient>("core.rpcClient"),
   queueManager: createServiceRef<QueueManager>("core.queueManager"),
   config: createServiceRef<ConfigService>("core.config"),
+  /** Typed reads/writes of the plugin's `defineSettings` definitions. */
+  settings: createServiceRef<SettingsService>("core.settings"),
+  /**
+   * The one secrets facade: resolve `${{ secrets.NAME }}` references and a
+   * run's secret env, and read or write platform-internal credentials.
+   * Provided by the secrets plugin. See {@link SecretsService}.
+   */
+  secrets: createServiceRef<SecretsService>("core.secrets"),
   eventBus: createServiceRef<EventBus>("core.eventBus"),
   signalService: createServiceRef<SignalService>("core.signalService"),
-  wsRegistry: createServiceRef<WebSocketRouteRegistry>("core.wsRegistry"),
-  cachePluginRegistry: createServiceRef<CachePluginRegistry>(
-    "core.cachePluginRegistry",
-  ),
+  /**
+   * Whether an object is managed by a GitOps repository. Provided by the
+   * GitOps plugin; the RPC pipeline reads it to enforce a procedure's
+   * `meta.gitops` lock. See {@link GitOpsLockService}.
+   */
+  gitopsLock: createServiceRef<GitOpsLockService>("core.gitopsLock"),
   cacheManager: createServiceRef<CacheManager>("core.cacheManager"),
-  readinessRegistry: createServiceRef<ReadinessRegistry>(
-    "core.readinessRegistry",
-  ),
   /**
    * Postgres advisory-lock service backed by a dedicated pooled client, so
    * session-level locks keep connection affinity across acquire/release.
@@ -112,4 +79,21 @@ export const coreServices = {
    * carries a non-empty slug. See {@link InstanceRuntime}.
    */
   instanceRuntime: createServiceRef<InstanceRuntime>("core.instanceRuntime"),
+  /**
+   * Read-only platform facts (release version, loaded plugins) for platform
+   * plugins that cannot import `@checkstack/backend`. See {@link PlatformInfo}.
+   */
+  platformInfo: createServiceRef<PlatformInfo>("core.platformInfo"),
+  /**
+   * Generic 6-digit verification codes bound to a signed-in user: issue,
+   * hashed storage, expiry, attempt limits, shared rate limits and an audit
+   * trail. The caller delivers the code. See {@link VerificationService}.
+   */
+  verification: createServiceRef<VerificationService>("core.verification"),
+  /**
+   * Cluster-wide fixed-window rate limits, counted atomically in Postgres
+   * (the verification issue limits' primitive), keys namespaced per plugin.
+   * See {@link RateLimiterService}.
+   */
+  rateLimiter: createServiceRef<RateLimiterService>("core.rateLimiter"),
 };

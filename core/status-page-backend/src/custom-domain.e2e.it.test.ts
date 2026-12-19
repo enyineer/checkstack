@@ -5,6 +5,7 @@ import type { Logger, RpcClient, SafeDatabase } from "@checkstack/backend-api";
 import { customDomainTxtRecordName } from "@checkstack/status-page-common";
 import { verifyDomainTxt } from "./custom-domain";
 import { StatusPageService } from "./service";
+import { withTransactionMock } from "@checkstack/test-utils-backend";
 import type { WidgetTypeRegistry } from "./widget-registry";
 import type { StatusPageRow } from "./schema";
 import * as schema from "./schema";
@@ -133,6 +134,7 @@ const noopLogger = {
 const noRpc: RpcClient = { forPlugin: () => ({}) as never };
 const emptyRegistry: WidgetTypeRegistry = {
   register: () => {},
+    listSubscriptionCategories: () => [],
   get: () => undefined,
   list: () => [],
 };
@@ -162,7 +164,7 @@ function statefulDb(initial: StatusPageRow): {
   current: () => StatusPageRow;
 } {
   const state = { row: initial };
-  const db = {
+  const db = withTransactionMock({
     select: () => ({
       from: () => ({
         where: () => ({ limit: async () => [state.row] }),
@@ -178,7 +180,7 @@ function statefulDb(initial: StatusPageRow): {
         }),
       }),
     }),
-  } as unknown as SafeDatabase<typeof schema>;
+  }) as unknown as SafeDatabase<typeof schema>;
   return { db, current: () => state.row };
 }
 

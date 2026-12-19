@@ -1,0 +1,195 @@
+import {
+  plainTextMessageFormat,
+  type NotificationDeliveryResult,
+  type NotificationInteractionHandler,
+  type NotificationSendContext,
+  type NotificationStrategy,
+} from "@checkstack/notification-backend-api";
+import { z } from "zod";
+import { Versioned } from "@checkstack/backend-api";
+import { defineForm, extractErrorMessage, field } from "@checkstack/common";
+import { SUPPORTED_LOCALES } from "@checkstack/voice-common";
+import {
+  buildCallVariables,
+  isDialable,
+  normalizeAddress,
+} from "./call-variables";
+import type { CallService } from "./call-service";
+import { createHash } from "node:crypto";
+
+/** The strategy id; qualified with the plugin id it is `voice.voice`. */
+export const VOICE_STRATEGY_ID = "voice";
+export const VOICE_STRATEGY_QUALIFIED_ID = `voice.${VOICE_STRATEGY_ID}`;
+
+const strategyConfigSchema = defineForm(
+  z.object({
+    locale: field.ui(
+      z
+        .enum(SUPPORTED_LOCALES.map((l) => l.code) as [string, ...string[]])
+        .default("en"),
+      {
+        label: "Language",
+        description: "The language calls are placed in",
+        section: "calls",
+      },
+    ),
+  }),
+  {
+    sections: [
+      {
+        id: "calls",
+        title: "Phone calls",
+        description:
+          "Which provider places the calls and what they say is set under Settings > Voice calls.",
+      },
+    ],
+  },
+).schema;
+type VoiceStrategyConfig = z.infer<typeof strategyConfigSchema>;
+
+const userConfigSchema = defineForm(
+  z.object({
+    phoneNumber: field.ui(
+      z
+        .string()
+        .min(3)
+        .max(320)
+        .transform((value) => normalizeAddress({ address: value }))
+        .refine((value) => isDialable({ address: value }), {
+          message: "Use international form (+491512345678) or a sip: address",
+        }),
+      {
+        label: "Phone number or SIP address",
+        description: "Where Checkstack calls you",
+        placeholder: "+491512345678",
+        help: {
+          summary:
+            "Your number in international form, starting with + and the country code, or a SIP address like sip:you@pbx.example.com.",
+        },
+        section: "number",
+      },
+    ),
+  }),
+  {
+    sections: [
+      {
+        id: "number",
+        title: "Your number",
+        description: "The number or SIP address Checkstack calls.",
+      },
+    ],
+  },
+).schema;
+type VoiceUserConfig = z.infer<typeof userConfigSchema>;
+
+const userInstructions = `
+## Get called by Checkstack
+
+Enter the number Checkstack should call, in international form (for example \`+491512345678\`) or as a SIP address (\`sip:you@pbx.example.com\`).
+
+When you answer you hear what happened and which keys you can press (for example, **1** to acknowledge). Pressing the acknowledge key acknowledges in Checkstack exactly like the Acknowledge button in chat.
+
+> **Note**: Calls only work once an administrator has chosen and configured a voice provider.
+`.trim();
+
+/**
+ * The voice channel has no inbound webhook (the key press arrives through the
+ * provider, not an HTTP callback), but declaring `interactions` is what makes
+ * the platform mint an acknowledge handle for the message. So it is "enabled"
+ * for the platform and answers 404 to any HTTP request.
+ */
+const acknowledgeHandle: NotificationInteractionHandler<VoiceStrategyConfig> = {
+  isEnabled: () => true,
+  handle: async () => ({
+    kind: "respond",
+    response: { status: 404, body: "Not found" },
+  }),
+};
+
+/** A stable call id per (notification, person): a retried delivery never dials twice. */
+export function callIdFor({
+  notificationId,
+  userId,
+}: {
+  notificationId: string | undefined;
+  userId: string;
+}): string | undefined {
+  if (!notificationId) return undefined;
+  const hash = createHash("sha256")
+    .update(`${notificationId}:${userId}`)
+    .digest("hex");
+  return `n-${hash.slice(0, 40)}`;
+}
+
+export function createVoiceStrategy({
+  callService,
+  instanceName,
+}: {
+  callService: Pick<CallService, "requestCall">;
+  instanceName: () => string;
+}): NotificationStrategy<VoiceStrategyConfig, VoiceUserConfig> {
+  return {
+    id: VOICE_STRATEGY_ID,
+    label: "Phone call",
+    description:
+      "Call you and let you act with a key press (press 1 to acknowledge)",
+    icon: "PhoneCall",
+    config: new Versioned({ version: 1, schema: strategyConfigSchema }),
+    // A call is read aloud by the call flow; the platform's markdown body is
+    // flattened to plain text.
+    messageFormat: plainTextMessageFormat,
+    // A page ("urgency: page") takes the intrusive route of a phone call, and
+    // the key press acknowledges through the interactions handler.
+    capabilities: { interactions: true, urgentPage: true },
+    contactResolution: { type: "user-config", field: "phoneNumber" },
+    userConfig: new Versioned({ version: 1, schema: userConfigSchema }),
+    userInstructions,
+    interactions: acknowledgeHandle,
+
+    async send(
+      context: NotificationSendContext<VoiceStrategyConfig, VoiceUserConfig>,
+    ): Promise<NotificationDeliveryResult> {
+      const { userConfig, notification, strategyConfig, user } = context;
+      const to = userConfig?.phoneNumber;
+      if (!to) {
+        return {
+          success: false,
+          error: "User has not saved a phone number for calls",
+        };
+      }
+      try {
+        const { callId } = await callService.requestCall({
+          callId: callIdFor({
+            notificationId: context.notificationId,
+            userId: user.userId,
+          }),
+          userId: user.userId,
+          to,
+          locale: strategyConfig.locale,
+          variables: buildCallVariables({
+            notification: {
+              title: notification.title,
+              importance: notification.importance,
+              timestamp: notification.timestamp,
+              subjects: notification.subjects,
+              fields: notification.fields,
+            },
+            instanceName: instanceName(),
+          }),
+          notificationId: context.notificationId,
+          // The flow an escalation step asked for (oncall paging sets it on the
+          // payload); absent, the usual team/global default resolution applies.
+          requestedFlowId: notification.callFlowId,
+          ackActionId: notification.interactive?.acknowledge?.actionId,
+          strategyQualifiedId: VOICE_STRATEGY_QUALIFIED_ID,
+        });
+        return { success: true, externalId: callId };
+      } catch (error) {
+        return {
+          success: false,
+          error: `Failed to place the call: ${extractErrorMessage(error)}`,
+        };
+      }
+    },
+  };
+}

@@ -1,25 +1,25 @@
 import {
-  SEVERITY_BANDS,
   LogsQuerySchema,
+  pivotBuckets,
   type LogsQuery,
   type LogsQueryMode,
   type LogEvent,
   type LogPattern,
   type PatternBucketPoint,
   type SeverityBand,
-  type SeverityBucketPoint,
 } from "@checkstack/logstream-common";
 import type {
   LogEntry,
   LogLevel,
   LogsFrame,
-  TimeSeries,
   TimeSeriesFrame,
 } from "@checkstack/dashboards-common";
 
 // =============================================================================
 // QUERY SCHEMA
 // =============================================================================
+
+export { pivotBuckets, severityBucketsToFrame } from "@checkstack/logstream-common";
 
 export {
   LOGS_QUERY_MODES,
@@ -170,67 +170,6 @@ export function eventsToLogsFrame({ events }: { events: LogEvent[] }): LogsFrame
 // =============================================================================
 // BUCKETS -> TIME SERIES FRAMES
 // =============================================================================
-
-/**
- * Pivot `(start, key, count)` triples into one zero-filled series per key over
- * the UNION of bucket starts seen in the response (oldest first).
- */
-export function pivotBuckets({
-  points,
-}: {
-  points: Array<{ start: number; key: string; count: number }>;
-}): { starts: number[]; byKey: Map<string, Map<number, number>> } {
-  const startSet = new Set<number>();
-  const byKey = new Map<string, Map<number, number>>();
-  for (const p of points) {
-    startSet.add(p.start);
-    const counts = byKey.get(p.key) ?? new Map<number, number>();
-    counts.set(p.start, (counts.get(p.start) ?? 0) + p.count);
-    byKey.set(p.key, counts);
-  }
-  const starts = [...startSet].toSorted((a, b) => a - b);
-  return { starts, byKey };
-}
-
-function bandLabel(band: SeverityBand): string {
-  return band.charAt(0).toUpperCase() + band.slice(1);
-}
-
-/**
- * Severity buckets -> one `count` series per band present (ordered trace ..
- * fatal), zero-filled across the union of bucket starts. A non-empty `bands`
- * restricts the output to those bands.
- */
-export function severityBucketsToFrame({
-  points,
-  bands,
-}: {
-  points: SeverityBucketPoint[];
-  bands: SeverityBand[];
-}): TimeSeriesFrame {
-  const wanted = bands.length > 0 ? new Set(bands) : null;
-  const { starts, byKey } = pivotBuckets({
-    points: points
-      .filter((p) => !wanted || wanted.has(p.band))
-      .map((p) => ({
-        start: new Date(p.bucketStart).getTime(),
-        key: p.band,
-        count: p.count,
-      })),
-  });
-  const series: TimeSeries[] = [];
-  for (const band of SEVERITY_BANDS) {
-    const counts = byKey.get(band);
-    if (!counts) continue;
-    series.push({
-      id: band,
-      name: bandLabel(band),
-      unit: "count",
-      points: starts.map((t) => ({ t, v: counts.get(t) ?? 0 })),
-    });
-  }
-  return { kind: "timeseries", series };
-}
 
 function patternName({
   patternId,

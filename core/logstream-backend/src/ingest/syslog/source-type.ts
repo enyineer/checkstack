@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 /**
  * Syslog as the FIRST telemetry platform LISTENER source type.
  *
@@ -44,7 +45,7 @@ import type { NormalizedLogRecord } from "@checkstack/telemetry-common";
 import {
   defineTelemetrySourceType,
   type TelemetryListenerContext,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 
 /** Default cap on concurrent syslog TCP connections per pod (per instance). */
 export const DEFAULT_SYSLOG_MAX_CONNECTIONS = 100;
@@ -54,7 +55,7 @@ export const DEFAULT_SYSLOG_MAX_CONNECTIONS = 100;
  *
  * TLS uses FILE PATHS, not inline PEM. Justification:
  * - A private key + full cert chain are large; the platform's inline-secret
- *   channel (`configSecret` / top-level `x-secret` strings) is built for short
+ *   channel (`secret()` / top-level `x-secret` strings) is built for short
  *   tokens, and `assertConfigSecretFieldsValid` forbids the NESTED secret fields
  *   a natural `tls: { cert, key }` grouping would need. Paths keep the clean
  *   nested shape and put NO key material in the DB config at all.
@@ -79,6 +80,7 @@ export const SyslogSourceConfigSchema = z.object({
   host: z
     .string()
     .min(1)
+    .max(255)
     .default("0.0.0.0")
     .describe("Bind address for the listener. Defaults to 0.0.0.0 (all interfaces)."),
   /** Max concurrent connections before new ones are rejected. */
@@ -97,12 +99,14 @@ export const SyslogSourceConfigSchema = z.object({
       certPath: z
         .string()
         .min(1)
+        .max(1000)
         .describe(
           "Filesystem path to the PEM certificate (chain) file mounted into the container.",
         ),
       keyPath: z
         .string()
         .min(1)
+        .max(1000)
         .describe(
           "Filesystem path to the PEM private key file mounted into the container.",
         ),
@@ -200,7 +204,7 @@ export async function startSyslogListener(
     if (records.length === 0) return;
     // The instance binding routes "logs" to the bound stream; an emit for a
     // signal the instance did not bind returns `bound: false` (a legal no-op).
-    await sink.emit("logs", records);
+    await sink.emit({ signal: "logs", records });
   }
 
   // Validate TLS material BEFORE binding: a missing/empty cert or key must fail
@@ -279,14 +283,14 @@ export async function startSyslogListener(
  */
 export const syslogSourceType = defineTelemetrySourceType<SyslogSourceConfig>({
   id: "syslog",
-  displayName: "Syslog",
+  label: "Syslog",
   description:
     "Receive RFC 5424 syslog over TCP (optionally TLS). Every line on the " +
     "bound socket is routed to the bound log stream - the instance binding is " +
     "the authorization, so no per-message token is needed.",
   icon: "Network",
   signals: ["logs"],
-  configSchema: SyslogSourceConfigSchema,
+  config: new Versioned({ version: 1, schema: SyslogSourceConfigSchema }),
   listener: {
     start: startSyslogListener,
   },

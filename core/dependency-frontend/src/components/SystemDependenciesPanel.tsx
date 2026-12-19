@@ -1,23 +1,19 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useMemo } from "react";
 import { Link } from "react-router";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { STATUS_WORD, countLabel, resolveRoute, type StatusKind } from "@checkstack/common";
 import {
-  usePluginClient,
-  useApi,
-  accessApiRef,
-  type SlotContext,
-} from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
-import {
-  SystemDetailsSlot,
   CatalogApi,
-  catalogAccess,
-  catalogResourceTypes,
   catalogRoutes,
+  type System,
 } from "@checkstack/catalog-common";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import {
+  HealthCheckApi,
+  healthStatusToKind,
+  type SystemHealthStatus,
+} from "@checkstack/healthcheck-common";
 import {
   DependencyApi,
-  dependencyAccess,
   type Dependency,
   type ImpactType,
 } from "@checkstack/dependency-common";
@@ -26,6 +22,8 @@ import {
   CollapsibleDetailCard,
   DetailCard,
   LoadingSpinner,
+  QueryErrorState,
+  StatusGlyph,
   Tooltip,
 } from "@checkstack/ui";
 import { ArrowUpRight, ArrowDownLeft, Info, Network, Zap } from "lucide-react";
@@ -35,7 +33,7 @@ import {
   type ImpactTone,
 } from "../utils/impact.logic";
 
-type Props = SlotContext<typeof SystemDetailsSlot>;
+type Props = { system: System };
 
 /** One neighbour system in a given direction, with the edge that links it. */
 interface NeighbourRow {
@@ -43,22 +41,9 @@ interface NeighbourRow {
   dependency: Dependency;
 }
 
-/** Health dot colour by the neighbour's own health status. */
-function healthDotClass(status: string | undefined): string {
-  switch (status) {
-    case "unhealthy": {
-      return "bg-status-down";
-    }
-    case "degraded": {
-      return "bg-status-warn";
-    }
-    case "healthy": {
-      return "bg-status-ok";
-    }
-    default: {
-      return "bg-muted-foreground/40";
-    }
-  }
+/** Status kind of the neighbour's own health (no data while unknown / loading). */
+function neighbourStatusKind(status: SystemHealthStatus | undefined): StatusKind {
+  return status ? healthStatusToKind({ status }) : "nodata";
 }
 
 /**
@@ -104,7 +89,7 @@ function ImpactChip({
       <span
         tabIndex={0}
         className={cn(
-          "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "inline-flex shrink-0 items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
           impactToneClass[tone],
         )}
       >
@@ -119,7 +104,7 @@ function ImpactChip({
 function scopeSummary(dependency: Dependency): string {
   const cells = dependency.healthCheckRules ?? [];
   if (cells.length === 0) return "Any check, any env";
-  return cells.length === 1 ? "1 scope" : `${cells.length} scopes`;
+  return countLabel({ count: cells.length, singular: "scope" });
 }
 
 /** A single neighbour row: health dot, linked name, scope, impact chip. */
@@ -134,14 +119,14 @@ function DependencyRow({
   name: string;
   systemName: string;
   direction: DependencyDirection;
-  healthStatus: string | undefined;
+  healthStatus: SystemHealthStatus | undefined;
 }): React.ReactNode {
   return (
     <div className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-surface-inset">
       <div className="flex min-w-0 items-center gap-2">
-        <span
-          className={cn("size-2 shrink-0 rounded-full", healthDotClass(healthStatus))}
-          aria-hidden
+        <StatusGlyph
+          status={neighbourStatusKind(healthStatus)}
+          label={STATUS_WORD[neighbourStatusKind(healthStatus)]}
         />
         <Link
           to={resolveRoute(catalogRoutes.routes.systemDetail, {
@@ -176,31 +161,24 @@ function DependencyRow({
  */
 export const SystemDependenciesPanel: React.FC<Props> = ({
   system,
-  onLoadingChange,
 }) => {
   const systemId = system?.id ?? "";
-  const accessApi = useApi(accessApiRef);
   const depClient = usePluginClient(DependencyApi);
   const catalogClient = usePluginClient(CatalogApi);
   const healthClient = usePluginClient(HealthCheckApi);
 
-  // Gate: global map read OR team manage-on-this-system.
-  const { allowed: hasMapAccess } = accessApi.useAccess(dependencyAccess.map);
-  const { canAccess: canManageSystem } = accessApi.useResourceAccess({
-    accessRule: catalogAccess.system.manage,
-    objectType: catalogResourceTypes.system,
-    resourceIds: systemId ? [systemId] : [],
-  });
-  const allowed = Boolean(systemId) && (hasMapAccess || canManageSystem(systemId));
-
-  const { data: depsData, isLoading } = depClient.getDependencies.useQuery(
+  // Gate: derived from the procedure this panel reads (same verdict the tab
+  // badge uses), not from the unrelated map rule.
+  const depsRead = depClient.listSystemDependencies.useGatedQuery(
     { systemId, direction: "both" },
-    { enabled: allowed && Boolean(systemId) },
+    { enabled: Boolean(systemId) },
   );
+  const depsData = readyData(depsRead);
+  const allowed = Boolean(systemId) && depsRead.allowed;
 
-  const { data: systemsData } = catalogClient.getSystems.useQuery(
-    {},
-    { enabled: allowed },
+  // Neighbour names only: a missing list falls back to the short id.
+  const systemsData = readyData(
+    catalogClient.listSystems.useGatedQuery({}, { enabled: allowed }),
   );
 
   const nameMap = useMemo(() => {
@@ -224,25 +202,35 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
     return { upstream: up, downstream: down, neighbourIds: ids };
   }, [depsData, systemId]);
 
-  const { data: healthData } = healthClient.getBulkSystemHealthStatus.useQuery(
-    { systemIds: neighbourIds },
-    { enabled: allowed && neighbourIds.length > 0 },
+  // Live dots only: without a ready status a neighbour shows "no data" (never
+  // "healthy").
+  const healthData = readyData(
+    healthClient.getBulkSystemHealthStatus.useGatedQuery(
+      { systemIds: neighbourIds },
+      { enabled: allowed && neighbourIds.length > 0 },
+    ),
   );
   const healthStatuses = healthData?.statuses ?? {};
 
-  // Report load state so the detail page reveals all overview cards together
-  // instead of each popping in as its own fetch settles.
-  useEffect(() => {
-    onLoadingChange?.("dependency.panel", isLoading);
-  }, [isLoading, onLoadingChange]);
+  // A caller who may not read the edges sees no panel at all.
+  if (depsRead.state === "denied" || depsRead.state === "idle") return null;
 
-  if (!allowed) return null;
-
-  if (isLoading) {
+  if (depsRead.state === "loading") {
     return (
-      <DetailCard surface="flat" className="flex items-center justify-center px-3 py-2">
+      <DetailCard className="flex items-center justify-center px-3 py-2">
         <LoadingSpinner />
       </DetailCard>
+    );
+  }
+
+  // A failed read is not "no recorded dependencies".
+  if (depsRead.state === "error") {
+    return (
+      <QueryErrorState
+        error={depsRead.error}
+        resource="dependencies"
+        onRetry={() => void depsRead.refetch()}
+      />
     );
   }
 
@@ -265,7 +253,7 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
         <>
           {upstream.length > 0 && (
             <div>
-              <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <ArrowUpRight className="h-3.5 w-3.5" />
                 Depends on
               </div>
@@ -286,7 +274,7 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
 
           {downstream.length > 0 && (
             <div>
-              <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <ArrowDownLeft className="h-3.5 w-3.5" />
                 Depended on by
               </div>

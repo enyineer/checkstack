@@ -54,11 +54,11 @@ describe("dependency-common AI exposure", () => {
   });
 
   it("keeps the established tool name", () => {
-    expect(exposed("getAllDependencies").name).toBe("dependency.list");
+    expect(exposed("listDependencies").name).toBe("dependency.list");
   });
 
   it("exposes create/update as mutate and delete as destructive", () => {
-    expect(exposed("getDependencies").effect).toBe("read");
+    expect(exposed("listSystemDependencies").effect).toBe("read");
     expect(exposed("createDependency").effect).toBe("mutate");
     expect(exposed("updateDependency").effect).toBe("mutate");
     expect(exposed("deleteDependency").effect).toBe("destructive");

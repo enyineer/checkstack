@@ -1,0 +1,471 @@
+import "@checkstack/test-dom-setup";
+import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
+import { act, fireEvent, render } from "@testing-library/react";
+import type { ResultEnvelope } from "@checkstack/common";
+import { ResultViewer } from "./ResultViewer";
+import { ResultVerdictLine, TimingPanel } from "./Panels";
+import { ResultValue } from "./ResultValue";
+
+// happy-dom has no layout; give scroll containers a size so the virtualizer
+// mounts rows.
+const sizeProps = ["offsetHeight", "offsetWidth"] as const;
+const originals = sizeProps.map((prop) => Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop));
+beforeAll(() => {
+  for (const prop of sizeProps) {
+    Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, get: () => 600 });
+  }
+});
+afterAll(() => {
+  sizeProps.forEach((prop, index) => {
+    const original = originals[index];
+    if (original) Object.defineProperty(HTMLElement.prototype, prop, original);
+  });
+});
+
+/**
+ * Type into a controlled input. Under Bun, react-dom is evaluated before the
+ * DOM setup, so React detects a value change on keyup (see
+ * storedSecretMarker.test.tsx).
+ */
+function typeInto(el: HTMLElement, value: string): void {
+  act(() => {
+    el.focus();
+    fireEvent.focusIn(el);
+  });
+  fireEvent.change(el, { target: { value } });
+  fireEvent.keyUp(el);
+}
+
+/** The clickable value of a tree row in pick mode. */
+function pickTrigger({
+  getAllByRole,
+  path,
+}: {
+  getAllByRole: (role: string) => HTMLElement[];
+  path: string;
+}): HTMLElement {
+  const row = getAllByRole("treeitem").find((item) => item.dataset.path === path);
+  const trigger = row?.querySelector<HTMLElement>("[data-pick-trigger]");
+  if (!trigger) throw new Error(`no pick trigger for ${path}`);
+  return trigger;
+}
+
+const jsonResult: ResultEnvelope = {
+  verdict: "failed",
+  summary: "status should be \"ok\"",
+  durationMs: 312,
+  sections: [
+    {
+      kind: "body",
+      id: "body",
+      label: "Body",
+      contentType: "application/json",
+      text: JSON.stringify({ data: { status: "down", count: 3 } }),
+      byteLength: 40,
+    },
+    { kind: "headers", id: "headers", label: "Headers", entries: [["Authorization", "****"]], masked: ["authorization"] },
+  ],
+  rules: [
+    {
+      ruleId: "r1",
+      field: "body",
+      jsonPath: "$.data.status",
+      operator: "equals",
+      value: "ok",
+      state: "fail",
+      actual: '"down"',
+      actualType: "string",
+      location: { sectionId: "body", path: "$.data.status" },
+    },
+  ],
+  decidedBy: ["r1"],
+};
+
+describe("ResultViewer", () => {
+  it("renders the verdict, the rule and an ARIA tree with true positions", () => {
+    const { getAllByText, getByText, getByRole, getAllByRole } = render(<ResultViewer result={jsonResult} />);
+    expect(getAllByText("Failed").length).toBeGreaterThan(0);
+    expect(getByText("decided the verdict")).toBeTruthy();
+    expect(getByRole("tree", { name: "Body" })).toBeTruthy();
+    const items = getAllByRole("treeitem");
+    const status = items.find((item) => item.dataset.path === "$.data.status")!;
+    expect(status.getAttribute("aria-level")).toBe("2");
+    expect(status.getAttribute("aria-setsize")).toBe("2");
+    expect(status.getAttribute("aria-posinset")).toBe("1");
+    // Failing value is linked to its rule sentence.
+    const describedBy = status.getAttribute("aria-describedby")!;
+    expect(document.getElementById(describedBy)?.textContent).toContain("Field data.status in the body is");
+    // Exactly one row is a tab stop (roving tabindex).
+    expect(items.filter((item) => item.tabIndex === 0)).toHaveLength(1);
+  });
+
+  it("leads a labelled field with its label and keeps the key secondary", () => {
+    // Regression: rows read "statusCode (Status code)", camelCase first.
+    const metrics: ResultEnvelope = {
+      verdict: "passed",
+      summary: "Status code is 200",
+      sections: [
+        { kind: "value", id: "metrics", label: "Metrics", value: { statusCode: 200 } },
+      ],
+      assertable: [{ field: "statusCode", label: "Status code", kind: "number", sectionId: "metrics" }],
+    };
+    const { getAllByRole } = render(<ResultViewer result={metrics} />);
+    const row = getAllByRole("treeitem").find((item) => item.dataset.path === "$.statusCode")!;
+    expect(row.textContent).toMatch(/^Status code\s*\(statusCode\): 200$/);
+  });
+
+  it("collapses and expands with the arrow keys", () => {
+    const { getAllByRole } = render(<ResultViewer result={jsonResult} />);
+    const data = getAllByRole("treeitem").find((item) => item.dataset.path === "$.data")!;
+    expect(data.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.keyDown(data, { key: "ArrowLeft" });
+    const collapsed = getAllByRole("treeitem").find((item) => item.dataset.path === "$.data")!;
+    expect(collapsed.getAttribute("aria-expanded")).toBe("false");
+    expect(getAllByRole("treeitem")).toHaveLength(1);
+  });
+
+  it("opens a popover with the suggested rule on click, and adds it with Add rule", () => {
+    const onPick = mock();
+    const { getAllByRole, getByRole, getByText } = render(
+      <ResultViewer result={jsonResult} mode="pick" onPick={onPick} />,
+    );
+    const value = pickTrigger({ getAllByRole, path: "$.data.status" });
+    // Not a nested button inside the treeitem: the row owns the keyboard.
+    expect(value.tagName).toBe("SPAN");
+    fireEvent.click(value);
+    expect(onPick).not.toHaveBeenCalled();
+    expect(pickTrigger({ getAllByRole, path: "$.data.status" }).dataset.open).toBe("");
+    expect(getByText('Field data.status is "down"')).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Add rule" }));
+    expect(onPick).toHaveBeenCalledWith({
+      sectionId: "body",
+      path: "$.data.status",
+      value: "down",
+      suggestedOperator: "equals",
+    });
+  });
+
+  it("keeps the popover open on the first click of a value in a row that was not active (N8)", async () => {
+    const onPick = mock();
+    const { getAllByRole, getByRole } = render(
+      <ResultViewer result={jsonResult} mode="pick" onPick={onPick} />,
+    );
+    const rowAt = (path: string) => getAllByRole("treeitem").find((item) => item.dataset.path === path)!;
+    // A real click focuses the row under the pointer first; the active row is
+    // still the first one, so the tree used to pull focus back to it.
+    act(() => rowAt("$.data").focus());
+    act(() => rowAt("$.data.count").focus());
+    fireEvent.click(pickTrigger({ getAllByRole, path: "$.data.count" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(document.activeElement).not.toBe(rowAt("$.data"));
+    expect(pickTrigger({ getAllByRole, path: "$.data.count" }).dataset.open).toBe("");
+    fireEvent.click(getByRole("button", { name: "Add rule" }));
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ path: "$.data.count", value: 3 }));
+    // The clicked value's row is the active row now.
+    expect(rowAt("$.data.count").getAttribute("tabindex")).toBe("0");
+  });
+
+  it("uses the host's describePick sentence in the popover", () => {
+    const { getAllByRole, getByText } = render(
+      <ResultViewer
+        result={jsonResult}
+        mode="pick"
+        onPick={() => {}}
+        describePick={(pick) => `Status should stay ${JSON.stringify(pick.value)}`}
+      />,
+    );
+    fireEvent.click(pickTrigger({ getAllByRole, path: "$.data.status" }));
+    expect(getByText('Status should stay "down"')).toBeTruthy();
+  });
+
+  it("adds the rule directly on Shift+click", () => {
+    const onPick = mock();
+    const { getAllByRole, queryByRole } = render(
+      <ResultViewer result={jsonResult} mode="pick" onPick={onPick} />,
+    );
+    fireEvent.click(pickTrigger({ getAllByRole, path: "$.data.status" }), { shiftKey: true });
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ path: "$.data.status", value: "down" }));
+    expect(queryByRole("button", { name: "Add rule" })).toBeNull();
+  });
+
+  it("opens the popover of the focused value with Enter, and adds directly with Shift+Enter", () => {
+    const onPick = mock();
+    const { getAllByRole, getByRole } = render(<ResultViewer result={jsonResult} mode="pick" onPick={onPick} />);
+    const count = getAllByRole("treeitem").find((item) => item.dataset.path === "$.data.count")!;
+    fireEvent.keyDown(count, { key: "Enter" });
+    expect(onPick).not.toHaveBeenCalled();
+    expect(getByRole("button", { name: "Add rule" })).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Add rule" }));
+    expect(onPick).toHaveBeenCalledTimes(1);
+    const again = getAllByRole("treeitem").find((item) => item.dataset.path === "$.data.count")!;
+    fireEvent.keyDown(again, { key: "Enter", shiftKey: true });
+    expect(onPick).toHaveBeenCalledTimes(2);
+    expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ path: "$.data.count", value: 3 }));
+  });
+
+  it("is an ARIA tree with one tab stop and levels", () => {
+    const { getByRole, getAllByRole } = render(<ResultViewer result={jsonResult} mode="pick" onPick={() => {}} />);
+    expect(getByRole("tree")).toBeTruthy();
+    const items = getAllByRole("treeitem");
+    expect(items.filter((item) => item.getAttribute("tabindex") === "0")).toHaveLength(1);
+    const data = items.find((item) => item.dataset.path === "$.data")!;
+    expect(data.getAttribute("aria-level")).toBe("1");
+    expect(data.getAttribute("aria-expanded")).toBe("true");
+    const status = items.find((item) => item.dataset.path === "$.data.status")!;
+    expect(status.getAttribute("aria-level")).toBe("2");
+    fireEvent.keyDown(data, { key: "ArrowDown" });
+    expect(getAllByRole("treeitem").find((item) => item.dataset.path === "$.data.status")!.getAttribute("tabindex")).toBe("0");
+  });
+
+  it("filters by JSONPath and reports the match count", () => {
+    const { getByLabelText, getByText } = render(<ResultViewer result={jsonResult} />);
+    typeInto(getByLabelText("Filter"), "$.data.*");
+    expect(getByText("This path matches 2 values")).toBeTruthy();
+  });
+
+  it("falls back to the standard view when the custom view throws or returns undefined", () => {
+    const thrower = () => {
+      throw new Error("boom");
+    };
+    const originalError = console.error;
+    console.error = () => {};
+    try {
+      const { getByRole } = render(<ResultViewer result={jsonResult} renderCustomView={thrower} />);
+      expect(getByRole("tree", { name: "Body" })).toBeTruthy();
+    } finally {
+      console.error = originalError;
+    }
+    const { getAllByRole } = render(<ResultViewer result={jsonResult} renderCustomView={() => undefined} />);
+    expect(getAllByRole("tree").length).toBeGreaterThan(0);
+  });
+
+  it("renders a custom view when it returns content", () => {
+    const { getByText } = render(
+      <ResultViewer result={jsonResult} renderCustomView={({ highlights }) => <p>custom {highlights.length}</p>} />,
+    );
+    expect(getByText("custom 1")).toBeTruthy();
+  });
+
+  it("hands the custom view the standard sections to render beside it", () => {
+    const { getByText, getByRole } = render(
+      <ResultViewer
+        result={jsonResult}
+        renderCustomView={({ standard }) => (
+          <div>
+            <p>custom part</p>
+            {standard}
+          </div>
+        )}
+      />,
+    );
+    expect(getByText("custom part")).toBeTruthy();
+    expect(getByRole("tree", { name: "Body" })).toBeTruthy();
+  });
+
+  it("ResultValue shows a value tree without a verdict and toggles raw", () => {
+    const { getByRole, queryByRole, getByText } = render(
+      <ResultValue value={{ a: 1 }} label="Attributes" />,
+    );
+    expect(getByRole("tree", { name: "Attributes" })).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Raw" }));
+    expect(queryByRole("tree", { name: "Attributes" })).toBeNull();
+    expect(getByText(/"a": 1/)).toBeTruthy();
+  });
+
+  it("runs again with the r shortcut", () => {
+    const onRunAgain = mock();
+    const { getAllByRole } = render(<ResultViewer result={jsonResult} onRunAgain={onRunAgain} />);
+    fireEvent.keyDown(getAllByRole("treeitem")[0]!, { key: "r" });
+    expect(onRunAgain).toHaveBeenCalledTimes(1);
+  });
+
+  it("notes masked headers", () => {
+    const { getByRole, getByText } = render(<ResultViewer result={jsonResult} />);
+    fireEvent.click(getByRole("tab", { name: /Headers/ }));
+    expect(getByText("(masked: sensitive header)")).toBeTruthy();
+  });
+
+  it("shows a stage stepper and the raw error for transport failures", () => {
+    const { getByText, getByLabelText } = render(
+      <ResultViewer
+        result={{
+          verdict: "transportFailure",
+          summary: "Connection refused",
+          stage: {
+            steps: [
+              { id: "dns", label: "DNS", status: "ok" },
+              { id: "connect", label: "Connect", status: "failed" },
+              { id: "tls", label: "TLS", status: "notReached" },
+            ],
+            rawError: "ECONNREFUSED 10.0.0.1:443",
+          },
+          sections: [],
+        }}
+      />,
+    );
+    expect(getByLabelText("Transport stages")).toBeTruthy();
+    expect(getByText("ECONNREFUSED 10.0.0.1:443")).toBeTruthy();
+    expect(getByText(": not reached")).toBeTruthy();
+  });
+});
+
+describe("ResultViewer header in a narrow panel", () => {
+  it("lets the summary wrap onto its own line instead of collapsing", () => {
+    // Regression: in the automation step test and the health check Test panel
+    // the summary shrank to "S…" (flex-1 = basis 0) next to the buttons. A
+    // fixed basis makes the wrapping header move it to its own line.
+    const { getByTestId } = render(<ResultViewer result={jsonResult} />);
+    const summary = getByTestId("result-summary");
+    expect(summary.className).toContain("basis-48");
+    expect(summary.className).not.toContain("flex-1");
+  });
+});
+
+describe("ResultVerdictLine", () => {
+  it("says passed with the duration", () => {
+    const { getByText } = render(
+      <ResultVerdictLine result={{ verdict: "passed", summary: "ok", durationMs: 312 }} />,
+    );
+    expect(getByText("Test passed in 312ms")).toBeTruthy();
+  });
+
+  it("names the failing stage and shows the raw error with a copy button", () => {
+    const { getByText, getByRole } = render(
+      <ResultVerdictLine
+        result={{
+          verdict: "transportFailure",
+          summary: "refused",
+          stage: { steps: [{ id: "connect", label: "Connect", status: "failed" }], rawError: "ECONNREFUSED" },
+        }}
+      />,
+    );
+    expect(getByText("Test failed at Connect")).toBeTruthy();
+    expect(getByText("ECONNREFUSED")).toBeTruthy();
+    expect(getByRole("button", { name: "Copy error" })).toBeTruthy();
+  });
+});
+
+describe("ResultValue with an empty value", () => {
+  it("renders a labelled group, not a tree without tree items", () => {
+    const { queryByRole, getByRole } = render(<ResultValue value={[]} label="Stored rules" />);
+    expect(queryByRole("tree")).toBeNull();
+    const group = getByRole("group", { name: "Stored rules" });
+    expect(group.textContent).toContain("Empty list");
+  });
+});
+
+// Regression (final UX critique L11): the timing showed bars and then a table
+// of the same numbers.
+describe("TimingPanel", () => {
+  it("shows each phase once, with its bar and duration, and the total", () => {
+    const { container, getAllByText, getByText } = render(
+      <TimingPanel
+        timings={{
+          phases: [
+            { id: "dns", label: "DNS", ms: 1 },
+            { id: "connect", label: "Connect", ms: 10 },
+          ],
+        }}
+      />,
+    );
+    expect(container.querySelector("table")).toBeNull();
+    expect(getAllByText("DNS")).toHaveLength(1);
+    expect(getAllByText("Connect")).toHaveLength(1);
+    expect(getByText("Total")).toBeTruthy();
+    expect(container.querySelectorAll("li")).toHaveLength(2);
+  });
+});
+
+// The run detail's value tiles (which repeated every field) are gone, so the
+// viewer itself names each check item that could not run (final UX critique
+// L11 / H1).
+describe("item errors", () => {
+  it("names each check item that could not run, with its own why", () => {
+    const { getByText, getByLabelText } = render(
+      <ResultViewer
+        result={{
+          verdict: "failed",
+          summary: "Script failed",
+          sections: [],
+          itemErrors: [{ itemId: "e1", itemLabel: "Inline script", message: "Disk almost full" }],
+        }}
+      />,
+    );
+    expect(getByLabelText("Check items that failed")).toBeTruthy();
+    expect(getByText("Inline script failed:")).toBeTruthy();
+    expect(getByText("Disk almost full")).toBeTruthy();
+  });
+});
+
+// A check with several items of one collector (five pattern-occurrence
+// collectors, two HTTP requests): each rule sits under its item, and a click
+// on the item or the rule selects that item's tab.
+describe("several check items", () => {
+  const twoItems: ResultEnvelope = {
+    verdict: "failed",
+    summary: "“Player <*> was kicked” pattern: occurrences 1, expected less than 1",
+    sections: [
+      { kind: "value", id: "collector:a", label: "“Player <*> joined” pattern", value: { occurrenceCount: 2 } },
+      { kind: "value", id: "collector:b", label: "“Player <*> was kicked” pattern", value: { occurrenceCount: 1 } },
+    ],
+    rules: [
+      {
+        ruleId: "ra",
+        field: "occurrenceCount",
+        label: "Occurrences",
+        operator: "lessThan",
+        value: 3,
+        state: "pass",
+        actual: "2",
+        itemId: "a",
+        itemLabel: "“Player <*> joined” pattern",
+        location: { sectionId: "collector:a", path: "$.occurrenceCount" },
+      },
+      {
+        ruleId: "rb",
+        field: "occurrenceCount",
+        label: "Occurrences",
+        operator: "lessThan",
+        value: 1,
+        state: "fail",
+        actual: "1",
+        itemId: "b",
+        itemLabel: "“Player <*> was kicked” pattern",
+        location: { sectionId: "collector:b", path: "$.occurrenceCount" },
+      },
+    ],
+    decidedBy: ["rb"],
+  };
+
+  it("groups the rules under each item, the failing item first", () => {
+    const { getAllByTestId } = render(<ResultViewer result={twoItems} />);
+    const items = getAllByTestId("rules-item");
+    expect(items.map((item) => item.getAttribute("aria-label"))).toEqual([
+      "“Player <*> was kicked” pattern",
+      "“Player <*> joined” pattern",
+    ]);
+    expect(items[0]?.textContent).toContain("1 failing");
+  });
+
+  it("selects the item's tab from its heading", () => {
+    const { getByRole } = render(<ResultViewer result={twoItems} />);
+    // The failing item's tab is selected first.
+    expect(getByRole("tab", { name: /was kicked/ }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(getByRole("button", { name: "“Player <*> joined” pattern" }));
+    expect(getByRole("tab", { name: /joined/ }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("shows no filter box over a flat handful of fields", () => {
+    const { queryByPlaceholderText } = render(<ResultViewer result={twoItems} />);
+    expect(queryByPlaceholderText("Filter: $.data.items[*].id or text")).toBeNull();
+  });
+
+  it("wraps a long summary instead of cutting it off", () => {
+    const { getByTestId } = render(<ResultViewer result={twoItems} />);
+    const summary = getByTestId("result-summary");
+    expect(summary.className).not.toContain("truncate");
+    expect(summary.className).toContain("line-clamp-3");
+  });
+});

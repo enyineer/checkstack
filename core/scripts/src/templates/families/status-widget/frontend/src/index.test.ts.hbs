@@ -1,0 +1,11 @@
+import { describe, expect, it } from "bun:test";
+import plugin from "./index";
+
+describe("{{pluginBaseName}} frontend", () => {
+  it("contributes the status-page renderer of its widget type", () => {
+    expect(plugin.metadata.pluginId).toBe("{{pluginBaseName}}");
+    expect(plugin.extensions?.map((extension) => extension.id)).toEqual([
+      "{{pluginBaseName}}.widget-renderer.{{localName}}",
+    ]);
+  });
+});

@@ -34,6 +34,8 @@ function makeRecordingAuthCache() {
   const calls: { method: string; arg?: string }[] = [];
   const authCache: AuthCache = {
     resolveUserRoles: ({ loadRoles }) => loadRoles(),
+    resolveTeamReadableIds: ({ loadIds }) => loadIds(),
+    invalidateTeamReadable: async () => {},
     markSessionsRevoked: async () => {},
     isSessionRevoked: async () => false,
     resolveRoleAccessRules: ({ nonAdminRoleIds, loadMisses }) =>
@@ -55,11 +57,27 @@ function makeRecordingAuthCache() {
   return { authCache, calls };
 }
 
+const DEFINITION = {
+  basePreset: "none" as const,
+  addedCapabilityIds: ["catalog.viewSystems"],
+  removedCapabilityIds: [],
+  extraRuleIds: ["new"],
+};
+
 describe("createRole", () => {
   test("writes without any cache invalidation (a new role cannot be cached)", async () => {
     const { authCache, calls } = makeRecordingAuthCache();
     const store = new RoleMembershipStore(createMockDb(), authCache);
-    await store.createRole({ id: "new-role", name: "New", accessRuleIds: ["a"] });
+    await store.createRole({
+      id: "new-role",
+      name: "New",
+      definition: {
+        basePreset: "viewer",
+        addedCapabilityIds: ["incident.respond"],
+        removedCapabilityIds: [],
+        extraRuleIds: ["a"],
+      },
+    });
     expect(calls).toEqual([]);
   });
 });
@@ -68,13 +86,13 @@ describe("updateRole", () => {
   test("replacing rules evicts that role", async () => {
     const { authCache, calls } = makeRecordingAuthCache();
     const store = new RoleMembershipStore(createMockDb(), authCache);
-    await store.updateRole({ roleId: "editor", replaceAccessRuleIds: ["new"] });
+    await store.updateRole({ roleId: "editor", definition: DEFINITION });
     expect(calls).toEqual([
       { method: "invalidateRoleAccessRules", arg: "editor" },
     ]);
   });
 
-  test("name-only update (undefined rules) invalidates nothing", async () => {
+  test("name-only update (undefined definition) invalidates nothing", async () => {
     const { authCache, calls } = makeRecordingAuthCache();
     const store = new RoleMembershipStore(createMockDb(), authCache);
     await store.updateRole({ roleId: "editor", name: "Renamed" });
@@ -84,10 +102,7 @@ describe("updateRole", () => {
   test("editing the anonymous role also evicts the anonymous-rules entry", async () => {
     const { authCache, calls } = makeRecordingAuthCache();
     const store = new RoleMembershipStore(createMockDb(), authCache);
-    await store.updateRole({
-      roleId: "anonymous",
-      replaceAccessRuleIds: ["public.read"],
-    });
+    await store.updateRole({ roleId: "anonymous", definition: DEFINITION });
     expect(calls.map((c) => c.method)).toEqual([
       "invalidateRoleAccessRules",
       "invalidateAnonymousAccessRules",

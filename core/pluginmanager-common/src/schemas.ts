@@ -16,6 +16,7 @@ export const compatibilityIssueSchema = z.object({
     "missing-dependency",
     "version-mismatch",
     "platform-version-mismatch",
+    "remote-name-collision",
   ]),
   dependency: z.string(),
   declared: z.string(),
@@ -54,6 +55,22 @@ export const uninstallPreviewSchema = z.object({
   pluginConfigCount: z.number().int().nonnegative(),
 });
 export type UninstallPreview = z.infer<typeof uninstallPreviewSchema>;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Install sources offered by the host's installer registry.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const installSourceSchema = z.object({
+  /** The `PluginSource.type` an installer handles (`npm`, or `<pluginId>.<id>`). */
+  id: z.string(),
+  label: z.string(),
+  description: z.string().optional(),
+  /** `form`: render `fields`; `upload`: upload a tarball, then use its artifact id. */
+  input: z.enum(["form", "upload"]),
+  /** JSON Schema of the user-facing fields (without `type`), for `input: "form"`. */
+  fields: z.record(z.string(), z.unknown()).optional(),
+});
+export type InstallSource = z.infer<typeof installSourceSchema>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Installed-plugin row returned from `list`.
@@ -121,3 +138,38 @@ export const installEventSchema = z.object({
   createdAt: z.string(),
 });
 export type InstallEvent = z.infer<typeof installEventSchema>;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Extension points and what is registered on them (this instance).
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const extensionPointListingSchema = z.object({
+  id: z
+    .string()
+    .max(200)
+    .describe("Extension point id, e.g. `automation.action` or `healthcheck.strategy`."),
+  owner: z
+    .string()
+    .max(200)
+    .optional()
+    .describe("Plugin id that offers it (`core` for the platform itself)."),
+  singleContributor: z
+    .boolean()
+    .describe("True when only ONE plugin may contribute to it."),
+  contributors: z
+    .array(
+      z.object({
+        pluginId: z.string().max(200),
+        contributions: z
+          .array(
+            z.object({
+              method: z.string().max(200),
+              id: z.string().max(500).optional(),
+            }),
+          )
+          .max(5000),
+      }),
+    )
+    .max(1000)
+    .describe("Every plugin that contributed, with what it registered."),
+});

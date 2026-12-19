@@ -7,11 +7,11 @@ This guide takes you from nothing to logs flowing into a Checkstack log stream. 
 
 ## 1. Create a stream
 
-Sign in as a user who can manage log streams (the `logstream.stream.manage` access rule, held by team owners of the stream and by global stream managers). Open **Telemetry > Log Streams** in the sidebar and create a stream. Give it a name; you can leave the sampling and retention settings on their defaults and change them later.
+Sign in as a user who can manage log streams (the `logstream.stream.manage` access rule, held by team owners of the stream and by global stream managers). Open **Settings > Organization > Telemetry > Log streams** (`/settings/telemetry/log-streams`) and click **New stream**. Give it a name; you can leave the sampling and retention settings on their defaults and change them later.
 
 ## 2. Add a push source
 
-Open the stream, go to its **Sources** tab, click **Add source**, and pick **Push (OTLP / native)**. Give the source a name and create it. On success the source token is shown **once** and starts with `ckls_`. Copy it now and store it wherever your shipper reads secrets; Checkstack keeps only a hash and cannot show it again. The same panel shows ready-to-paste shipper snippets with the token already filled in.
+Open the stream, go to its **Sources** tab, click **Add source**, and pick **Push (OTLP / native)** in the source editor. Give the source a name and click **Create source**. The token is then shown **once** and starts with `ckls_`. Copy it now and store it wherever your shipper reads secrets; Checkstack keeps only a hash and cannot show it again. The same panel shows ready-to-paste shipper snippets with the token already filled in.
 
 If you lose the token, rotate it from the source's **rotate** action (the key icon on the source row) and update your shipper with the new value. To revoke access entirely, disable or delete the source.
 
@@ -209,4 +209,4 @@ token belongs to. Confirm ingestion the same way as step 5, on the stream's
 
 ## Next steps
 
-With logs flowing, attach a **Log Stream** health check to a system and assert on the stream's metrics. See [Log health checks](/checkstack/user-guide/concepts/log-streams/#log-health-checks) for the collectors and example assertions, including how to alert when a stream goes silent.
+With logs flowing, attach a **Log stream** health check to a system and assert on the stream's metrics. See [Log health checks](/checkstack/user-guide/concepts/log-streams/#log-health-checks) for the collectors and example assertions, including how to alert when a stream goes silent.

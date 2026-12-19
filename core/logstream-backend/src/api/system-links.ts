@@ -1,8 +1,14 @@
 import { and, desc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
-import { ORPCError } from "@orpc/server";
-import type { SafeDatabase } from "@checkstack/backend-api";
-import { withScopedTransaction } from "@checkstack/backend-api";
+import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
 import {
+  emitResourceLifecycle,
+  readScopeSql,
+  withScopedTransaction,
+  notFound,
+} from "@checkstack/backend-api";
+import type { ReadScope } from "@checkstack/common";
+import {
+  logstreamResourceTypes,
   MAX_SERVICE_NAME_SUGGESTIONS,
   LOGSTREAM_SIGNAL_EVENT_TYPES,
 } from "@checkstack/logstream-common";
@@ -50,29 +56,134 @@ export interface SystemLinkOperations {
    * you cannot see") lives in the ROUTER's injected authorizer over the ADDED
    * subset, so this method only persists.
    */
-  setSystemLinks(input: {
-    streamId: string;
-    systemIds: string[];
-  }): Promise<void>;
+  setSystemLinks(
+    input: {
+      streamId: string;
+      systemIds: string[];
+    },
+    options: { emitHook: EmitHookFn },
+  ): Promise<void>;
   listStreamsForSystem(input: {
     systemId: string;
+    /** The caller's read scope over streams, applied in the query. */
+    scope?: ReadScope;
   }): Promise<ListStreamsForSystemResult>;
   listLinkedStreamStatuses(input: {
     systemIds: string[];
+    /** The caller's read scope over streams, applied in the query. */
+    scope?: ReadScope;
   }): Promise<ListLinkedStreamStatusesResult>;
   listServiceNames(input: {
     streamId: string;
   }): Promise<ListServiceNamesResult>;
+  /**
+   * The systems each stream is linked to (ONE set-based query): the `parentsOf`
+   * half of the team-access inheritance edge. Unlinked streams are absent.
+   */
+  listSystemIdsByStreams(input: {
+    streamIds: string[];
+  }): Promise<Map<string, string[]>>;
+  /**
+   * The streams linked to each system (ONE set-based query): the `childrenOf`
+   * half of the inheritance edge. Systems without a stream are absent.
+   */
+  listStreamIdsBySystems(input: {
+    systemIds: string[];
+  }): Promise<Map<string, string[]>>;
+  /**
+   * Drop every link to a deleted catalog system, so a stream is not left
+   * inheriting through a system that no longer exists. Returns the ids of the streams whose links were removed.
+   */
+  removeLinksForSystem(
+    input: { systemId: string },
+    options: { emitHook: EmitHookFn },
+  ): Promise<string[]>;
 }
 
 export function createSystemLinkOperations({
   db,
   now = () => new Date(),
+  onLinksChanged,
 }: {
   db: SafeDatabase<typeof schema>;
   now?: () => Date;
+  /**
+   * Called after every COMMITTED change to the stream -> system links (so the
+   * team-access inheritance edge drops what it derived from them). A failure is
+   * swallowed: the cached derivative still expires on its TTL.
+   */
+  onLinksChanged?: () => Promise<void>;
 }): SystemLinkOperations {
+  const announce = async (): Promise<void> => {
+    try {
+      await onLinksChanged?.();
+    } catch {
+      // Never fail a committed write over a cache-invalidation hiccup.
+    }
+  };
   return {
+    async listSystemIdsByStreams({ streamIds }) {
+      const byStream = new Map<string, string[]>();
+      if (streamIds.length === 0) return byStream;
+      const rows = await db
+        .select({
+          streamId: logStreamSystemLinks.streamId,
+          systemId: logStreamSystemLinks.systemId,
+        })
+        .from(logStreamSystemLinks)
+        .where(inArray(logStreamSystemLinks.streamId, [...new Set(streamIds)]));
+      for (const row of rows) {
+        const list = byStream.get(row.streamId);
+        if (list) list.push(row.systemId);
+        else byStream.set(row.streamId, [row.systemId]);
+      }
+      return byStream;
+    },
+
+    async listStreamIdsBySystems({ systemIds }) {
+      const bySystem = new Map<string, string[]>();
+      if (systemIds.length === 0) return bySystem;
+      const rows = await db
+        .select({
+          streamId: logStreamSystemLinks.streamId,
+          systemId: logStreamSystemLinks.systemId,
+        })
+        .from(logStreamSystemLinks)
+        .where(inArray(logStreamSystemLinks.systemId, [...new Set(systemIds)]));
+      for (const row of rows) {
+        const list = bySystem.get(row.systemId);
+        if (list) list.push(row.streamId);
+        else bySystem.set(row.systemId, [row.streamId]);
+      }
+      return bySystem;
+    },
+
+    async removeLinksForSystem({ systemId }, { emitHook }) {
+      // The delete and the `updated` event of every stream that lost a link are
+      // ONE transaction.
+      const streamIds = await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const removed = await tx
+            .delete(logStreamSystemLinks)
+            .where(eq(logStreamSystemLinks.systemId, systemId))
+            .returning({ streamId: logStreamSystemLinks.streamId });
+          const ids = [...new Set(removed.map((row) => row.streamId))];
+          await emitResourceLifecycle({
+            emitHook,
+            event: "updated",
+            resourceType: logstreamResourceTypes.stream,
+            ids,
+            changedFields: ["systemLinks"],
+            tx,
+          });
+          return ids;
+        },
+      });
+      if (streamIds.length > 0) await announce();
+      return streamIds;
+    },
+
     async listSystemLinks({ streamId }) {
       const rows = await db
         .select({ systemId: logStreamSystemLinks.systemId })
@@ -92,7 +203,7 @@ export function createSystemLinkOperations({
         .where(eq(logStreams.id, streamId))
         .limit(1);
       if (!stream) {
-        throw new ORPCError("NOT_FOUND", { message: "Log stream not found" });
+        throw notFound({ what: "Log stream" });
       }
       const rows = await db
         .select({ systemId: logStreamSystemLinks.systemId })
@@ -101,28 +212,53 @@ export function createSystemLinkOperations({
       return { systemIds: rows.map((r) => r.systemId) };
     },
 
-    async setSystemLinks({ streamId, systemIds }) {
+    async setSystemLinks({ streamId, systemIds }, { emitHook }) {
       // De-dupe (a duplicated id in the request is not an extra system). The
       // router already verified existence + authorized the added subset.
       const uniqueSystemIds = [...new Set(systemIds)];
       // Full replacement: clear then re-insert in ONE transaction so a reader
       // never sees a half-applied set.
-      await withScopedTransaction(db, async (tx) => {
-        await tx
-          .delete(logStreamSystemLinks)
-          .where(eq(logStreamSystemLinks.streamId, streamId));
-        if (uniqueSystemIds.length > 0) {
+      await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const previous = await tx
+            .select({ systemId: logStreamSystemLinks.systemId })
+            .from(logStreamSystemLinks)
+            .where(eq(logStreamSystemLinks.streamId, streamId));
           await tx
-            .insert(logStreamSystemLinks)
-            .values(uniqueSystemIds.map((systemId) => ({ streamId, systemId })));
-        }
+            .delete(logStreamSystemLinks)
+            .where(eq(logStreamSystemLinks.streamId, streamId));
+          if (uniqueSystemIds.length > 0) {
+            await tx
+              .insert(logStreamSystemLinks)
+              .values(
+                uniqueSystemIds.map((systemId) => ({ streamId, systemId })),
+              );
+          }
+          // Announce only a real change (a re-save of the same set is a no-op).
+          const previousSet = new Set(previous.map((row) => row.systemId));
+          const changed =
+            uniqueSystemIds.length !== previousSet.size ||
+            uniqueSystemIds.some((systemId) => !previousSet.has(systemId));
+          if (changed) {
+            await emitResourceLifecycle({
+              emitHook,
+              event: "updated",
+              resourceType: logstreamResourceTypes.stream,
+              ids: [streamId],
+              changedFields: ["systemLinks"],
+              tx,
+            });
+          }
+        },
       });
+      await announce();
     },
 
-    async listStreamsForSystem({ systemId }) {
+    async listStreamsForSystem({ systemId, scope }) {
       // Join the junction to the streams table so a deleted (but not-yet-swept)
       // link never surfaces a phantom stream; `id` on each row IS the stream id
-      // (the field the `listKey` RLAC filter post-filters on).
+      // (the id the caller's read scope is applied to).
       const rows = await db
         .select({ id: logStreams.id, name: logStreams.name })
         .from(logStreamSystemLinks)
@@ -130,12 +266,17 @@ export function createSystemLinkOperations({
           logStreams,
           eq(logStreams.id, logStreamSystemLinks.streamId),
         )
-        .where(eq(logStreamSystemLinks.systemId, systemId))
+        .where(
+          and(
+            eq(logStreamSystemLinks.systemId, systemId),
+            scope ? readScopeSql({ scope, column: logStreams.id }) : undefined,
+          ),
+        )
         .orderBy(logStreams.name);
       return { streams: rows };
     },
 
-    async listLinkedStreamStatuses({ systemIds }) {
+    async listLinkedStreamStatuses({ systemIds, scope }) {
       if (systemIds.length === 0) return { matches: [] };
 
       // 1) Links for the requested systems, in ONE query. Group them so each
@@ -147,7 +288,14 @@ export function createSystemLinkOperations({
           systemId: logStreamSystemLinks.systemId,
         })
         .from(logStreamSystemLinks)
-        .where(inArray(logStreamSystemLinks.systemId, systemIds));
+        .where(
+          and(
+            inArray(logStreamSystemLinks.systemId, systemIds),
+            scope
+              ? readScopeSql({ scope, column: logStreamSystemLinks.streamId })
+              : undefined,
+          ),
+        );
       if (linkRows.length === 0) return { matches: [] };
 
       const systemIdsByStream = new Map<string, string[]>();

@@ -1,17 +1,21 @@
 import type {
   ActionInput,
   ChooseInput,
+  CloseArtifactInput,
+  FindArtifactInput,
   ConditionGuardInput,
   DelayInput,
   ParallelInput,
   ProviderAction,
   RepeatInput,
   SequenceInput,
+  SetSubjectInput,
   StopInput,
   VariablesInput,
   WaitForTriggerInput,
   WaitUntilInput,
 } from "@checkstack/automation-common";
+import { trimChars } from "@checkstack/common";
 import type { LucideIconName } from "@checkstack/ui";
 
 /**
@@ -30,21 +34,10 @@ export type ActionKind =
   | "wait_for_trigger"
   | "wait_until"
   | "sequence"
-  | "delay";
-
-export const ACTION_KINDS: ActionKind[] = [
-  "action",
-  "choose",
-  "parallel",
-  "repeat",
-  "variables",
-  "condition",
-  "stop",
-  "wait_for_trigger",
-  "wait_until",
-  "sequence",
-  "delay",
-];
+  | "delay"
+  | "set_subject"
+  | "find_artifact"
+  | "close_artifact";
 
 export interface ActionKindMeta {
   kind: ActionKind;
@@ -124,6 +117,27 @@ export const ACTION_KIND_META: Record<ActionKind, ActionKindMeta> = {
     description: "Sleep for a fixed or templated number of seconds.",
     icon: "Timer",
   },
+  set_subject: {
+    kind: "set_subject",
+    label: "Set this run's system",
+    description:
+      "Make the run about the systems of an earlier step's output (an incident) or a list, for conditions on this run's system.",
+    icon: "Crosshair",
+  },
+  find_artifact: {
+    kind: "find_artifact",
+    label: "Find artifact",
+    description:
+      "Look up what an earlier run produced (the open Jira issue for this system) and use it in later steps.",
+    icon: "PackageSearch",
+  },
+  close_artifact: {
+    kind: "close_artifact",
+    label: "Close artifact",
+    description:
+      "Mark an artifact of this automation as done, so later runs no longer find it as open.",
+    icon: "PackageCheck",
+  },
 };
 
 /**
@@ -143,6 +157,9 @@ export function actionKindOf(action: ActionInput): ActionKind {
   if ("wait_for_trigger" in action) return "wait_for_trigger";
   if ("wait_until" in action) return "wait_until";
   if ("sequence" in action) return "sequence";
+  if ("set_subject" in action) return "set_subject";
+  if ("find_artifact" in action) return "find_artifact";
+  if ("close_artifact" in action) return "close_artifact";
   return "delay";
 }
 
@@ -218,6 +235,30 @@ export function makeEmptyAction(kind: ActionKind): ActionInput {
     case "delay": {
       return { ...BASE, delay: { seconds: 30 } } satisfies DelayInput;
     }
+    case "set_subject": {
+      return {
+        ...BASE,
+        set_subject: { from: "", mode: "replace" },
+      } satisfies SetSubjectInput;
+    }
+    case "find_artifact": {
+      return {
+        ...BASE,
+        find_artifact: {
+          type: "",
+          from: "this_automation",
+          key: "subject",
+          state: "open",
+          latest: true,
+        },
+      } satisfies FindArtifactInput;
+    }
+    case "close_artifact": {
+      return {
+        ...BASE,
+        close_artifact: { artifact: "" },
+      } satisfies CloseArtifactInput;
+    }
   }
 }
 
@@ -239,7 +280,7 @@ export function makeProviderAction(qualifiedId: string): ProviderAction {
  * is prefixed with `_`. Empty input falls back to `action`.
  */
 function slugifyId(raw: string): string {
-  const cleaned = raw.replaceAll(/[^a-zA-Z0-9_]+/g, "_").replaceAll(/^_+|_+$/g, "");
+  const cleaned = trimChars({ value: raw.replaceAll(/[^a-zA-Z0-9_]+/g, "_"), chars: "_" });
   const base = cleaned.length > 0 ? cleaned : "action";
   return /^[0-9]/.test(base) ? `_${base}` : base;
 }

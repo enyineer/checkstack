@@ -3,17 +3,37 @@ import {
   coreServices,
 } from "@checkstack/backend-api";
 import {
-  {{pluginNameCamel}}AccessRules,
+  {{pluginNameCamel}}Resource,
   pluginMetadata,
   {{pluginNameCamel}}Contract,
-} from "{{scoped pluginBaseName}}-common";
+} from "{{commonImport}}";
+{{#if hasBackendApi}}
+import {
+  {{pluginNameCamel}}ExtensionPoint,
+  type {{pluginNamePascal}}Contributor,
+} from "{{scoped pluginBaseName}}-backend-api";
+{{/if}}
 import * as schema from "./schema";
 import { create{{pluginNamePascal}}Router } from "./router";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env.registerAccessRules({{pluginNameCamel}}AccessRules);
+    env.registerResource({ resource: {{pluginNameCamel}}Resource });
+{{#if hasBackendApi}}
+
+    // Other plugins contribute through the extension point declared in the
+    // `{{scoped pluginBaseName}}-backend-api` contract package; they never import this backend.
+    const contributors: {{pluginNamePascal}}Contributor[] = [];
+    env.registerExtensionPoint({
+      ref: {{pluginNameCamel}}ExtensionPoint,
+      create: () => ({
+        register: (contributor) => {
+          contributors.push(contributor);
+        },
+      }),
+    });
+{{/if}}
 
     env.registerInit({
       schema,
@@ -23,10 +43,15 @@ export default createBackendPlugin({
       },
       init: async ({ database, rpc, logger }) => {
         logger.debug("Initializing {{pluginNamePascal}} Backend...");
+{{#if hasBackendApi}}
+        logger.debug(
+          `{{pluginNamePascal}}: ${contributors.length} contributor(s) registered.`,
+        );
+{{/if}}
 
         // Create and register router with plugin-scoped database
         const router = create{{pluginNamePascal}}Router({ database });
-        rpc.registerRouter(router, {{pluginNameCamel}}Contract);
+        rpc.registerRouter({ router, contract: {{pluginNameCamel}}Contract });
 
         logger.debug("✅ {{pluginNamePascal}} Backend initialized.");
       },

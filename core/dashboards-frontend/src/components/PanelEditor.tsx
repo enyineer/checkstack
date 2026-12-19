@@ -1,3 +1,5 @@
+import { resolveText } from "@checkstack/common";
+import { type ResolvedTimeRange } from "@checkstack/common";
 import React, { Suspense, useMemo, useState } from "react";
 import {
   ChevronDown,
@@ -6,11 +8,13 @@ import {
   Eye,
   EyeOff,
   Plus,
-  Trash2,
+  Trash,
 } from "lucide-react";
 import {
   Button,
   Dialog,
+  FieldGroup,
+  FormRow,
   DialogContent,
   DialogTitle,
   Input,
@@ -23,20 +27,17 @@ import {
   Textarea,
   Tooltip,
   cn,
+  formatDateTime,
+  IdText,
 } from "@checkstack/ui";
-import {
-  DASHBOARD_MAX_QUERIES_PER_PANEL,
-  type Panel,
-  type PanelQuery,
-  type ResolvedTimeRange,
-} from "@checkstack/dashboards-common";
+import { DASHBOARD_MAX_QUERIES_PER_PANEL, type Panel, type PanelQuery } from "@checkstack/dashboards-common";
 import type {
   RegisteredDataSource,
   RegisteredVisualization,
 } from "../hooks/registries";
 import { nextRefId } from "../lib/layout";
 import { DashboardPanel } from "./DashboardPanel";
-import { Field, OptionGroup, PanelMessage } from "./option-fields";
+import { PanelMessage } from "./option-fields";
 
 interface PanelEditorProps {
   /** The panel being edited; null closes the editor. */
@@ -110,7 +111,7 @@ const DataSourceSelect: React.FC<{
           <SelectItem key={metadata.dataSourceId} value={metadata.dataSourceId}>
             <span className="flex items-center gap-2">
               <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-              {metadata.label}
+              {resolveText(metadata.label)}
             </span>
           </SelectItem>
         );
@@ -119,13 +120,15 @@ const DataSourceSelect: React.FC<{
   </Select>
 );
 
-const QueryRow: React.FC<{
+/** One query of a panel: data source, system, the source's editor, legend. */
+export const QueryRow: React.FC<{
   query: PanelQuery;
   systemId: string | null;
   systems: ReadonlyArray<{ id: string; name: string }>;
   dataSources: ReadonlyMap<string, RegisteredDataSource>;
   onChange: (query: PanelQuery) => void;
-  onRemove: () => void;
+  /** Omit to hide the remove button (a single-query surface). */
+  onRemove?: () => void;
 }> = ({
   query,
   systemId: dashboardSystemId,
@@ -146,7 +149,9 @@ const QueryRow: React.FC<{
         <button
           type="button"
           onClick={() => setCollapsed((c) => !c)}
-          aria-label={collapsed ? "Expand query" : "Collapse query"}
+          aria-expanded={!collapsed}
+          aria-controls={`query-body-${query.refId}`}
+          aria-label={`Query ${query.refId}`}
           className="flex items-center gap-1 rounded text-sm font-semibold text-primary hover:bg-accent"
         >
           {collapsed ? (
@@ -205,21 +210,26 @@ const QueryRow: React.FC<{
               )}
             </Button>
           </Tooltip>
-          <Tooltip content="Remove query">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
-              aria-label="Remove query"
-              onClick={onRemove}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </Tooltip>
+          {onRemove && (
+            <Tooltip content="Remove query">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+                aria-label="Remove query"
+                onClick={onRemove}
+              >
+                <Trash className="h-4 w-4" />
+              </Button>
+            </Tooltip>
+          )}
         </div>
       </div>
       {!collapsed && (
-        <div className={cn("space-y-3 p-3", query.hidden && "opacity-60")}>
+        <div
+          id={`query-body-${query.refId}`}
+          className={cn("space-y-3 p-3", query.hidden && "opacity-60")}
+        >
           {picksSystem && systemId === "" ? (
             <p className="text-sm text-muted-foreground">
               Pick the system this query reads from.
@@ -234,10 +244,11 @@ const QueryRow: React.FC<{
             </Suspense>
           ) : (
             <p className="text-sm text-destructive">
-              Data source &quot;{query.dataSourceId}&quot; is not installed.
+              Data source <IdText value={query.dataSourceId} /> is not installed.
             </p>
           )}
-          <Field
+          <FormRow
+            size="sm"
             label="Legend"
             hint="Series name override. {{name}} inserts the original name."
           >
@@ -252,7 +263,7 @@ const QueryRow: React.FC<{
                 })
               }
             />
-          </Field>
+          </FormRow>
         </div>
       )}
     </div>
@@ -269,19 +280,19 @@ const VisualizationPicker: React.FC<{
       const Icon = metadata.icon;
       const active = metadata.visualizationId === value;
       return (
-        <Tooltip key={metadata.visualizationId} content={metadata.description}>
+        <Tooltip key={metadata.visualizationId} content={resolveText(metadata.description)}>
           <button
             type="button"
             onClick={() => onChange(metadata.visualizationId)}
             className={cn(
               "flex items-center gap-2 rounded-md border px-2.5 py-2 text-left text-sm",
               active
-                ? "border-primary bg-primary/10 text-primary"
+                ? "border-primary bg-hover text-foreground"
                 : "border-border bg-card hover:border-primary/50 hover:bg-accent",
             )}
           >
             {Icon && <Icon className="h-4 w-4 shrink-0" />}
-            <span className="truncate">{metadata.label}</span>
+            <span className="truncate">{resolveText(metadata.label)}</span>
           </button>
         </Tooltip>
       );
@@ -370,7 +381,7 @@ const PanelEditorBody: React.FC<
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1fr_22rem]">
         {/* Left: live preview + queries */}
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto bg-surface-inset p-4">
-          <div className="h-[38vh] min-h-[220px] shrink-0">
+          <div className="h-[38dvh] min-h-[220px] shrink-0">
             <DashboardPanel
               panel={draft}
               systemId={systemId}
@@ -386,8 +397,8 @@ const PanelEditorBody: React.FC<
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Queries</h3>
                 <span className="text-xs text-muted-foreground">
-                  Range: {timeRange.from.toLocaleString()} →{" "}
-                  {timeRange.to.toLocaleString()}
+                  Range: {formatDateTime(timeRange.from)} →{" "}
+                  {formatDateTime(timeRange.to)}
                 </span>
               </div>
               {dataSources.size === 0 ? (
@@ -416,7 +427,7 @@ const PanelEditorBody: React.FC<
                     />
                   ))}
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     className="gap-1.5"
                     onClick={addQuery}
@@ -440,8 +451,8 @@ const PanelEditorBody: React.FC<
 
         {/* Right: panel + visualization options */}
         <div className="min-h-0 space-y-5 overflow-y-auto border-t border-border bg-card p-4 lg:border-l lg:border-t-0">
-          <OptionGroup title="Panel">
-            <Field label="Title">
+          <FieldGroup title="Panel">
+            <FormRow size="sm" label="Title">
               <Input
                 className="h-8 text-sm"
                 value={draft.title}
@@ -449,8 +460,9 @@ const PanelEditorBody: React.FC<
                   setDraft((d) => ({ ...d, title: e.target.value }))
                 }
               />
-            </Field>
-            <Field
+            </FormRow>
+            <FormRow
+              size="sm"
               label="Description"
               hint={
                 chromeless
@@ -470,15 +482,15 @@ const PanelEditorBody: React.FC<
                   }))
                 }
               />
-            </Field>
-          </OptionGroup>
-          <OptionGroup title="Visualization">
+            </FormRow>
+          </FieldGroup>
+          <FieldGroup title="Visualization">
             <VisualizationPicker
               value={draft.type}
               visualizations={pickable}
               onChange={changeVisualization}
             />
-          </OptionGroup>
+          </FieldGroup>
           {OptionsEditor && (
             <Suspense fallback={<Skeleton className="h-40 w-full" />}>
               <OptionsEditor
@@ -503,7 +515,8 @@ export const PanelEditor: React.FC<PanelEditorProps> = ({
     <DialogContent
       size="full"
       hideCloseButton
-      className="flex h-[90dvh] max-h-[90dvh] w-[96vw] max-w-[96vw] flex-col overflow-hidden p-0"
+      flush
+      className="flex h-[90dvh] max-h-[90dvh] w-[96vw] max-w-[96vw] flex-col overflow-hidden"
     >
       {panel && (
         <PanelEditorBody

@@ -1,5 +1,4 @@
 import { describe, it, expect, mock } from "bun:test";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import type { AuthService } from "@checkstack/backend-api";
 import {
@@ -20,10 +19,7 @@ import {
 import type { IngestPipeline, IngestResult } from "./ingest/pipeline";
 import type { StreamConfigResolver } from "./ingest/stream-config";
 
-const MANAGE_ID = qualifyAccessRuleId(
-  pluginMetadata,
-  logstreamAccess.manage,
-);
+const MANAGE_ID = logstreamAccess.manage.qualifiedId;
 const SOURCE = { sourceId: "src-1", sourceTypeId: "vector.http" };
 
 type SinkAuth = Pick<AuthService, "check"> &

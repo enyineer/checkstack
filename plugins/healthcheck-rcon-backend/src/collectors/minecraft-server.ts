@@ -1,6 +1,7 @@
+import { z } from "zod";
+import { defineCollectorResult } from "@checkstack/common";
+import { Versioned } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -10,13 +11,15 @@ import {
   aggregatedAverage,
   aggregatedMinMax,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "../plugin-metadata";
-import type { RconTransportClient } from "@checkstack/healthcheck-rcon-common";
+import {
+  rconTransportPlugin,
+  type RconTransportClient,
+} from "@checkstack/healthcheck-rcon-common";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -26,7 +29,10 @@ const minecraftServerConfigSchema = z.object({
   includeTps: z
     .boolean()
     .default(false)
-    .describe("Include TPS (Paper/Spigot servers only)"),
+    .describe(
+      "Include the server's ticks per second, TPS (Paper and Spigot servers only)",
+    )
+    .meta({ title: "Include ticks per second" }),
 });
 
 export type MinecraftServerConfig = z.infer<typeof minecraftServerConfigSchema>;
@@ -95,6 +101,15 @@ export type MinecraftServerAggregatedResult = InferAggregatedResult<
 // MINECRAFT SERVER COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const minecraftServerResultContract = defineCollectorResult({
+  schema: minecraftServerResultSchema,
+  assertable: {
+    motd: { label: "Message of the day", kind: "string" },
+    tps: { label: "Ticks per second", kind: "number" },
+  },
+});
+
 /**
  * Minecraft server info collector.
  * Can optionally collect TPS for Paper/Spigot servers.
@@ -103,18 +118,19 @@ export class MinecraftServerCollector implements CollectorStrategy<
   RconTransportClient,
   MinecraftServerConfig,
   MinecraftServerResult,
-  MinecraftServerAggregatedResult
+  typeof minecraftServerAggregatedFields
 > {
   id = "minecraft-server";
-  displayName = "Minecraft Server";
+  label = "Minecraft server";
   description =
     "Get server info from Minecraft server, optionally including TPS for Paper/Spigot";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [rconTransportPlugin];
   allowMultiple = false;
 
   config = new Versioned({ version: 1, schema: minecraftServerConfigSchema });
   result = new Versioned({ version: 1, schema: minecraftServerResultSchema });
+  resultContract = minecraftServerResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: minecraftServerAggregatedFields,
@@ -171,14 +187,23 @@ export class MinecraftServerCollector implements CollectorStrategy<
     return undefined;
   }
 
-  mergeResult(
-    existing: MinecraftServerAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<MinecraftServerResult>,
-  ): MinecraftServerAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: {
+    existing: MinecraftServerAggregatedResult | undefined;
+    run: HealthCheckRunForAggregation<MinecraftServerResult>;
+  }): MinecraftServerAggregatedResult {
     const metadata = run.metadata;
 
-    const avgState = mergeAverage(existing?.avgTps, metadata?.tps);
-    const minState = mergeMinMax(existing?.minTps, metadata?.tps);
+    const avgState = mergeAverage({
+      existing: existing?.avgTps,
+      value: metadata?.tps,
+    });
+    const minState = mergeMinMax({
+      existing: existing?.minTps,
+      value: metadata?.tps,
+    });
 
     return {
       avgTps: { ...avgState, avg: Math.round(avgState.avg * 10) / 10 },

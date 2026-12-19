@@ -6,19 +6,13 @@ import {
   PopoverTrigger,
   Button,
   usePerformance,
+  StatusGlyph,
 } from "@checkstack/ui";
-import type { NotificationSubject } from "@checkstack/notification-common";
-import { getSubjectKindRenderer } from "./SubjectKindRegistry";
-
-const STATUS_DOT_COLOR: Record<
-  NonNullable<NotificationSubject["status"]>,
-  string
-> = {
-  healthy: "bg-status-ok",
-  degraded: "bg-status-warn",
-  unhealthy: "bg-status-down",
-  unknown: "bg-status-unknown",
-};
+import {
+  subjectStatusToKind,
+  type NotificationSubject,
+} from "@checkstack/notification-common";
+import { useSubjectKindRenderer } from "./SubjectKinds";
 
 interface NotificationSubjectsProps {
   subjects: NotificationSubject[];
@@ -63,7 +57,7 @@ export function NotificationSubjects({
           <PopoverTrigger asChild>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               className="h-6 px-2 text-xs"
             >
@@ -111,10 +105,10 @@ function SubjectChip({
   onClick,
   fullWidth,
 }: SubjectChipProps) {
-  const renderer = getSubjectKindRenderer(subject.kind);
+  const renderer = useSubjectKindRenderer(subject.kind);
   const Icon = renderer.icon;
-  const dotColor = subject.status
-    ? STATUS_DOT_COLOR[subject.status]
+  const statusKind = subject.status
+    ? subjectStatusToKind({ status: subject.status })
     : undefined;
 
   const baseClass = [
@@ -130,10 +124,11 @@ function SubjectChip({
   const content = (
     <>
       <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-      {dotColor && (
-        <span
-          className={`inline-block h-2 w-2 rounded-full shrink-0 ${dotColor}`}
-          aria-label={subject.status ?? undefined}
+      {statusKind && (
+        <StatusGlyph
+          status={statusKind}
+          size={8}
+          label={subject.status ?? undefined}
         />
       )}
       <span className="truncate" title={`${renderer.label}: ${subject.name}`}>

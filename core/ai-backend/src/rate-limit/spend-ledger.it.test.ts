@@ -15,9 +15,14 @@
  * a freshly created, self-cleaning schema.
  */
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+  type TestDbPool,
+} from "@checkstack/test-utils-backend";
 import type { AiSpendCap } from "@checkstack/ai-common";
 import * as schema from "../schema";
 import type { AuditPrincipal } from "../propose-apply/store";
@@ -28,61 +33,32 @@ import {
   recordSpend,
 } from "./spend-ledger";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "drizzle",
+);
 
-const SCHEMA = `it_ai_spend_${crypto.randomUUID().replace(/-/g, "")}`;
 const INTEGRATION = "ai.openai-compatible.c1";
 
-interface Pod {
-  pool: Pool;
-  db: SafeDatabase<typeof schema>;
-  end(): Promise<void>;
-}
+type Pod = TestDbPool<typeof schema>;
 
-function makePod(): Pod {
-  const pool = new Pool({
-    connectionString: PG_URL,
-    options: `-c search_path=${SCHEMA}`,
-  });
-  const db = drizzle(pool, { schema }) as unknown as SafeDatabase<typeof schema>;
-  return { pool, db, end: () => pool.end() };
-}
-
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "per-integration spend cap (shared Postgres, cross-pod)",
   () => {
-    let admin: Pool;
+    let testDb: TestDb<typeof schema>;
     let podA: Pod;
     let podB: Pod;
 
     beforeAll(async () => {
-      admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      await admin.query(`
-        CREATE TABLE "${SCHEMA}".ai_spend (
-          id text PRIMARY KEY,
-          integration_id text NOT NULL,
-          principal_kind text NOT NULL,
-          principal_id text NOT NULL,
-          conversation_id text,
-          model text,
-          input_tokens integer NOT NULL DEFAULT 0,
-          output_tokens integer NOT NULL DEFAULT 0,
-          total_tokens integer NOT NULL DEFAULT 0,
-          created_at timestamp NOT NULL DEFAULT now()
-        )
-      `);
-      podA = makePod();
-      podB = makePod();
+      testDb = await withTestDb({ schema, migrationsFolder });
+      podA = testDb.openPool();
+      podB = testDb.openPool();
     });
 
     afterAll(async () => {
-      await podA?.end();
-      await podB?.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.end();
+      await testDb?.dispose();
     });
 
     it("sums token usage from BOTH pods against ONE shared cap (no N x leak)", async () => {
@@ -198,7 +174,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       const principal: AuditPrincipal = { kind: "user", id: "spend-window" };
       // An OLD turn outside the window.
       await podA.pool.query(
-        `INSERT INTO "${SCHEMA}".ai_spend
+        `INSERT INTO ai_spend
            (id, integration_id, principal_kind, principal_id, total_tokens, created_at)
          VALUES ($1, $2, 'user', $3, 5000, now() - interval '120 minutes')`,
         [crypto.randomUUID(), INTEGRATION, principal.id],

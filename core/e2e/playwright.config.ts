@@ -4,6 +4,8 @@ import {
   ADMIN_STORAGE_STATE,
   MEMBER_STORAGE_STATE,
 } from "./tests/support/auth";
+import { SPEECH_FIXTURE_PORT } from "./tests/support/speech-fixture";
+import { UPDATES_STUB_URL } from "./tests/support/updates-stub";
 
 /**
  * App-wide end-to-end tests (authenticated), BOOT-ONCE model.
@@ -38,8 +40,44 @@ import {
  * Lower-level entrypoints (Postgres + build already provided):
  *  - `bun run test:e2e:file` (`playwright test`) - run a single spec.
  */
+/**
+ * The e2e backend's port: 3100 unless `CHECKSTACK_E2E_PORT` says otherwise, so
+ * a second instance (another worktree, a parallel run) can run the suite next
+ * to one already on 3100. `start-e2e-server.ts` reads the same variable.
+ */
+const E2E_PORT = process.env.CHECKSTACK_E2E_PORT ?? "3100";
+
+/**
+ * Point the update check at the spec's local stub (see
+ * `tests/support/updates-stub.ts`) so no e2e run ever reaches GitHub. Set here,
+ * before the webServer spawns, so the backend inherits it.
+ */
+process.env.CHECKSTACK_UPDATE_CHECK_URL = UPDATES_STUB_URL;
+
+/**
+ * The speech library's test-only fixture entries (a tiny pinned archive served
+ * by `tests/support/speech-fixture.ts`) are registered only when this port is
+ * set, and never in production. Set before the webServer spawns.
+ */
+process.env.CHECKSTACK_SPEECH_FIXTURE_PORT = String(SPEECH_FIXTURE_PORT);
+
+/**
+ * Specs that change platform-wide state other specs depend on. `storage.spec`
+ * selects the adapter for the LARGE size class; the voice and settings specs
+ * assume none is selected.
+ */
+const GLOBAL_STATE_SPECS = /storage\.spec\.ts$/;
+
+/**
+ * Runs after every other admin spec and fails when one of them left a
+ * platform-wide singleton configured. Each spec that sets one must restore it
+ * (storage.spec and voice-speech-library.spec do), so no spec's result depends
+ * on file order; this is the check that keeps the next such spec honest.
+ */
+const GLOBAL_STATE_GUARD = /global-state-restored\.spec\.ts$/;
+
 export default createPlaywrightConfig({
-  baseURL: "http://localhost:3100",
+  baseURL: `http://localhost:${E2E_PORT}`,
   testDir: "./tests",
   overrides: {
     /**
@@ -68,13 +106,15 @@ export default createPlaywrightConfig({
     projects: [
       {
         name: "setup-admin",
-        testMatch: /auth\.setup\.ts$/,
+        // Anchored to the file name: a sibling like `goalert-auth.setup.ts`
+        // must not match and race the admin onboarding.
+        testMatch: /(?:^|[\\/])auth\.setup\.ts$/,
         use: { ...devices["Desktop Chrome"] },
       },
       {
         // Self-registers a non-admin AFTER the admin exists.
         name: "setup-member",
-        testMatch: /member\.setup\.ts$/,
+        testMatch: /(?:^|[\\/])member\.setup\.ts$/,
         use: { ...devices["Desktop Chrome"] },
         dependencies: ["setup-admin"],
       },
@@ -95,15 +135,38 @@ export default createPlaywrightConfig({
         // empty-state phase has finished.
         name: "chromium",
         testIgnore: [
-          /.*\.setup\.ts$/,
+          /\.setup\.ts$/,
           /permissions\.spec\.ts$/,
           /\.empty\.spec\.ts$/,
+          GLOBAL_STATE_SPECS,
+          GLOBAL_STATE_GUARD,
         ],
         use: {
           ...devices["Desktop Chrome"],
           storageState: ADMIN_STORAGE_STATE,
         },
         dependencies: ["empty-state"],
+      },
+      {
+        // Specs that write a platform-wide singleton other specs read or assume
+        // unset (the large-file storage class): they run AFTER the parallel
+        // phase, never beside it.
+        name: "global-state",
+        testMatch: GLOBAL_STATE_SPECS,
+        use: {
+          ...devices["Desktop Chrome"],
+          storageState: ADMIN_STORAGE_STATE,
+        },
+        dependencies: ["chromium"],
+      },
+      {
+        name: "global-state-guard",
+        testMatch: GLOBAL_STATE_GUARD,
+        use: {
+          ...devices["Desktop Chrome"],
+          storageState: ADMIN_STORAGE_STATE,
+        },
+        dependencies: ["chromium", "global-state"],
       },
       {
         // Non-admin actor: the permissions spec with the member's session.
@@ -119,7 +182,7 @@ export default createPlaywrightConfig({
     webServer: {
       command: "bun --env-file=.env core/e2e/scripts/start-e2e-server.ts",
       cwd: "../../",
-      url: "http://localhost:3100/.checkstack/ready",
+      url: `http://localhost:${E2E_PORT}/.checkstack/ready`,
       timeout: 180_000,
       reuseExistingServer: false,
     },

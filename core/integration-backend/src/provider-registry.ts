@@ -1,7 +1,12 @@
 import type { PluginMetadata } from "@checkstack/common";
-import { toJsonSchema, validateSecretIds } from "@checkstack/backend-api";
+import {
+  createOwnedRegistry,
+  enforceConfigBounds,
+  toJsonSchema,
+  validateSecretIds,
+} from "@checkstack/backend-api";
 import type {
-  IntegrationProvider,
+  ErasedIntegrationProvider,
   RegisteredIntegrationProvider,
 } from "./provider-types";
 
@@ -14,21 +19,27 @@ import type {
  */
 export interface IntegrationProviderRegistry {
   /**
-   * Register an integration provider.
+   * Register an integration provider, erased by `defineIntegrationProvider`.
    * Called via the extension point during plugin registration.
    */
   register(
-    provider: IntegrationProvider<unknown>,
+    provider: ErasedIntegrationProvider,
     pluginMetadata: PluginMetadata
   ): void;
 
   /** Get all registered providers */
-  getProviders(): RegisteredIntegrationProvider<unknown>[];
+  getProviders(): RegisteredIntegrationProvider[];
 
   /** Get a specific provider by its fully qualified ID */
-  getProvider(
-    qualifiedId: string
-  ): RegisteredIntegrationProvider<unknown> | undefined;
+  getProvider(qualifiedId: string): RegisteredIntegrationProvider | undefined;
+
+  /**
+   * The registered provider erased from this typed definition (identity), or
+   * `undefined` when that definition object was never registered.
+   */
+  getProviderByDefinition(
+    definition: object
+  ): RegisteredIntegrationProvider | undefined;
 
   /** Check if a provider is registered */
   hasProvider(qualifiedId: string): boolean;
@@ -40,50 +51,71 @@ export interface IntegrationProviderRegistry {
 }
 
 /**
- * Create a new integration provider registry instance.
+ * Create a new integration provider registry instance. Built on
+ * `createOwnedRegistry`: a duplicate provider id throws naming both plugins, and
+ * an uninstalled plugin's providers (plus their derived connection schemas)
+ * are removed.
  */
 export function createIntegrationProviderRegistry(): IntegrationProviderRegistry {
-  const providers = new Map<string, RegisteredIntegrationProvider<unknown>>();
+  // Derived state, kept in step with the owned registry through `onRemoved`.
+  const registeredById = new Map<string, RegisteredIntegrationProvider>();
+  const byDefinition = new WeakMap<object, RegisteredIntegrationProvider>();
   const connectionSchemas = new Map<string, Record<string, unknown>>();
+
+  const providers = createOwnedRegistry<ErasedIntegrationProvider>({
+    name: "integration.provider",
+    idMode: "prefix",
+    validate: ({ definition, id }) => {
+      // Load-time guard: every x-secret credential field must carry a stable,
+      // unique x-secret-id (secret({ id })), or its extracted secret would
+      // mis-key/orphan on the connection scope.
+      enforceConfigBounds({
+        label: `integration provider:${id}`,
+        schema: definition.config.schema,
+      });
+      validateSecretIds({
+        schema: definition.config.schema,
+        label: `connection:${id}`,
+      });
+    },
+    onRemoved: (entry) => {
+      registeredById.delete(entry.id);
+      connectionSchemas.delete(entry.id);
+      byDefinition.delete(entry.definition.definition);
+    },
+  });
 
   return {
     register(
-      provider: IntegrationProvider<unknown>,
+      provider: ErasedIntegrationProvider,
       pluginMetadata: PluginMetadata
     ): void {
-      const qualifiedId = `${pluginMetadata.pluginId}.${provider.id}`;
-
-      const registered: RegisteredIntegrationProvider<unknown> = {
+      const entry = providers.register({
+        owner: pluginMetadata,
+        definition: provider,
+      });
+      const registered: RegisteredIntegrationProvider = {
         ...provider,
-        qualifiedId,
-        ownerPluginId: pluginMetadata.pluginId,
+        qualifiedId: entry.id,
+        ownerPluginId: entry.ownerPluginId,
       };
-
-      providers.set(qualifiedId, registered);
-
-      if (provider.connectionSchema) {
-        // Load-time guard: every x-secret credential field must carry a stable,
-        // unique x-secret-id (configSecret), or its extracted secret would
-        // mis-key/orphan on the connection scope.
-        validateSecretIds({
-          schema: provider.connectionSchema.schema,
-          label: `connection:${qualifiedId}`,
-        });
-        const connectionJsonSchema = toJsonSchema(
-          provider.connectionSchema.schema
-        );
-        connectionSchemas.set(qualifiedId, connectionJsonSchema);
-      }
+      registeredById.set(entry.id, registered);
+      byDefinition.set(provider.definition, registered);
+      connectionSchemas.set(entry.id, toJsonSchema(provider.config.schema));
     },
 
-    getProviders(): RegisteredIntegrationProvider<unknown>[] {
-      return [...providers.values()];
+    getProviders(): RegisteredIntegrationProvider[] {
+      return [...registeredById.values()];
     },
 
-    getProvider(
-      qualifiedId: string
-    ): RegisteredIntegrationProvider<unknown> | undefined {
-      return providers.get(qualifiedId);
+    getProvider(qualifiedId: string): RegisteredIntegrationProvider | undefined {
+      return registeredById.get(qualifiedId);
+    },
+
+    getProviderByDefinition(
+      definition: object
+    ): RegisteredIntegrationProvider | undefined {
+      return byDefinition.get(definition);
     },
 
     hasProvider(qualifiedId: string): boolean {

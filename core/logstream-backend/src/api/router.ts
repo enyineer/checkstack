@@ -1,18 +1,31 @@
-import { implement } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
+  readScopeOf,
+  resolveCallerReadScope,
   resolveActor,
-  type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
-import { logstreamContract } from "@checkstack/logstream-common";
+import {
+  logstreamAccess,
+  logstreamContract,
+} from "@checkstack/logstream-common";
+import {
+  callerHasGlobalRule,
+  findUnattachableSystems,
+} from "@checkstack/catalog-common";
+import {
+  authorizeStreamScope,
+  MAX_COUNTED_STREAMS,
+  scopeResult,
+} from "@checkstack/telemetry-common";
 import type { LogstreamService } from "./service";
 import type { SystemLinkAuthorizer } from "./system-links-auth";
+import type { CallerPatternAlertFinder } from "../health/pattern-alerts";
 
 /**
  * The logstream oRPC router. Deliberately thin: every handler passes straight
- * through to {@link LogstreamService}. Auth + RLAC (listKey / idParam / create /
- * typeScoped) are enforced by `autoAuthMiddleware` from the contract's
+ * through to {@link LogstreamService}. Auth + RLAC (listFilter / idParam / create /
+ * type-scoped) are enforced by `autoAuthMiddleware` from the contract's
  * `instanceAccess`, so handlers never re-check grants (see `.claude/rules/rlac.md`).
  *
  * The ONE thing instanceAccess cannot express is authorizing the caller-supplied
@@ -24,45 +37,62 @@ import type { SystemLinkAuthorizer } from "./system-links-auth";
 export function createLogstreamRouter({
   service,
   authorizeSystemLinks,
+  findPatternAlerts,
 }: {
   service: LogstreamService;
   authorizeSystemLinks: SystemLinkAuthorizer;
+  /** Reads a pattern's existing alerts AS the caller (their health-check access). */
+  findPatternAlerts: CallerPatternAlertFinder;
 }) {
-  const os = implement(logstreamContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(logstreamContract);
 
   return os.router({
     // ── Stream CRUD ─────────────────────────────────────────────────────
-    createStream: os.createStream.handler(async ({ input }) => {
+    createStream: os.createStream.handler(async ({ input, context }) => {
       // `teamId` is consumed by the create-mode middleware (owning-team grant)
       // and must NOT reach the insert - the `log_streams` table has no such
       // column.
       const { teamId: _teamId, ...rest } = input;
-      return service.createStream(rest);
+      // The service records the `core.resource.created` event in the SAME
+      // transaction as the insert.
+      return service.createStream(rest, { emitHook: context.emitHook });
     }),
 
-    updateStream: os.updateStream.handler(async ({ input }) =>
-      service.updateStream({ id: input.id, body: input.body }),
+    updateStream: os.updateStream.handler(async ({ input, context }) => {
+      return service.updateStream(
+        { id: input.id, body: input.body },
+        { emitHook: context.emitHook },
+      );
+    }),
+
+    deleteStream: os.deleteStream.handler(async ({ input, context }) => {
+      await service.deleteStream(
+        { id: input.id },
+        { emitHook: context.emitHook },
+      );
+    }),
+
+    listStreams: os.listStreams.handler(async ({ context }) =>
+      service.listStreams({ scope: readScopeOf({ context }) }),
     ),
 
-    deleteStream: os.deleteStream.handler(async ({ input }) => {
-      await service.deleteStream({ id: input.id });
-    }),
-
-    listStreams: os.listStreams.handler(async () => service.listStreams()),
-
-    listStreamSummaries: os.listStreamSummaries.handler(async () =>
-      service.listStreamSummaries(),
+    listStreamSummaries: os.listStreamSummaries.handler(async ({ context }) =>
+      service.listStreamSummaries({ scope: readScopeOf({ context }) }),
     ),
 
     getStream: os.getStream.handler(async ({ input }) =>
       service.getStream({ id: input.id }),
     ),
 
-    listStreamsForPicker: os.listStreamsForPicker.handler(async () =>
-      service.listStreamsForPicker(),
+    // `type`-gated so a creator-only manager can open the picker, but it
+    // lists only the streams the caller can read (team-private ones hidden).
+    listStreamsForPicker: os.listStreamsForPicker.handler(async ({ context }) =>
+      service.listStreamsForPicker({
+        scope: await resolveCallerReadScope({
+          context,
+          rule: logstreamAccess.read,
+        }),
+      }),
     ),
 
     // ── Viewer reads ────────────────────────────────────────────────────
@@ -70,8 +100,12 @@ export function createLogstreamRouter({
       service.searchEvents(input),
     ),
 
-    findEventsByTraceId: os.findEventsByTraceId.handler(async ({ input }) =>
-      service.findEventsByTraceId(input),
+    findEventsByTraceId: os.findEventsByTraceId.handler(
+      async ({ input, context }) =>
+        service.findEventsByTraceId({
+          ...input,
+          scope: readScopeOf({ context }),
+        }),
     ),
 
     getSeverityBuckets: os.getSeverityBuckets.handler(async ({ input }) =>
@@ -86,22 +120,98 @@ export function createLogstreamRouter({
       service.listPatterns(input),
     ),
 
-    // ── Custom patterns + pattern variables ─────────────────────────────
-    createPattern: os.createPattern.handler(async ({ input }) =>
-      service.createPattern(input),
+    // ── Multi-stream reads (Signals explorer) ───────────────────────────
+    // Handler-enforced: `authorizeStreamScope` narrows the requested scope to
+    // the caller's readable streams (pure decision + behavioural tests in
+    // telemetry-common `multi-stream.test.ts` and `router.rlac.test.ts`)
+    // BEFORE anything is queried.
+    searchEventsAcrossStreams: os.searchEventsAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, environmentId, ...query } = input;
+        const scope = await authorizeStreamScope({
+          readScope: readScopeOf({ context }),
+          scope: { streamIds, systemIds, environmentId },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+        });
+        const page = await service.searchEventsInStreams({
+          ...query,
+          streamIds: scope.streamIds,
+        });
+        return { ...scopeResult(scope), ...page };
+      },
     ),
 
-    deletePattern: os.deletePattern.handler(async ({ input }) => {
-      await service.deletePattern(input);
+    getSeverityBucketsAcrossStreams: os.getSeverityBucketsAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, environmentId, ...query } = input;
+        const scope = await authorizeStreamScope({
+          readScope: readScopeOf({ context }),
+          scope: { streamIds, systemIds, environmentId },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+        });
+        const buckets = await service.getSeverityBucketsInStreams({
+          ...query,
+          streamIds: scope.streamIds,
+        });
+        return { ...scopeResult(scope), ...buckets };
+      },
+    ),
+
+    countLogsAcrossStreams: os.countLogsAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, environmentId, from, to } = input;
+        const scope = await authorizeStreamScope({
+          readScope: readScopeOf({ context }),
+          scope: { streamIds, systemIds, environmentId },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+          max: MAX_COUNTED_STREAMS,
+        });
+        const counts = await service.countLogsInStreams({
+          streamIds: scope.streamIds,
+          from,
+          to,
+        });
+        return { ...scopeResult(scope), ...counts };
+      },
+    ),
+
+    listPatternsAcrossStreams: os.listPatternsAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, environmentId, ...query } = input;
+        const scope = await authorizeStreamScope({
+          readScope: readScopeOf({ context }),
+          scope: { streamIds, systemIds, environmentId },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+        });
+        const patterns = await service.listPatternsInStreams({
+          ...query,
+          streamIds: scope.streamIds,
+        });
+        return { ...scopeResult(scope), patterns };
+      },
+    ),
+
+    // ── Custom patterns + pattern variables ─────────────────────────────
+    // A pattern is a sub-entity of its stream: authoring or changing one is an
+    // `updated` of the stream (`changedFields: ["patterns"]`).
+    createPattern: os.createPattern.handler(async ({ input, context }) => {
+      return service.createPattern(input, { emitHook: context.emitHook });
     }),
 
-    setPatternHidden: os.setPatternHidden.handler(async ({ input }) =>
-      service.setPatternHidden(input),
-    ),
+    deletePattern: os.deletePattern.handler(async ({ input, context }) => {
+      await service.deletePattern(input, { emitHook: context.emitHook });
+    }),
 
-    setPatternMuted: os.setPatternMuted.handler(async ({ input, context }) =>
-      service.setPatternMuted(input, { actor: resolveActor(context.user) }),
-    ),
+    setPatternHidden: os.setPatternHidden.handler(async ({ input, context }) => {
+      return service.setPatternHidden(input, { emitHook: context.emitHook });
+    }),
+
+    setPatternMuted: os.setPatternMuted.handler(async ({ input, context }) => {
+      return service.setPatternMuted(input, {
+        actor: resolveActor(context.user),
+        emitHook: context.emitHook,
+      });
+    }),
 
     testPattern: os.testPattern.handler(async ({ input }) =>
       service.testPattern(input),
@@ -119,6 +229,16 @@ export function createLogstreamRouter({
 
     getStreamOverview: os.getStreamOverview.handler(async ({ input }) =>
       service.getStreamOverview({ streamId: input.streamId }),
+    ),
+
+    listPatternAlerts: os.listPatternAlerts.handler(
+      async ({ input, context }) => ({
+        alerts: await findPatternAlerts({
+          streamId: input.streamId,
+          patternId: input.patternId,
+          requestHeaders: context.requestHeaders,
+        }),
+      }),
     ),
 
     // ── System links (explicit stream -> catalog-system mapping) ─────────
@@ -146,19 +266,47 @@ export function createLogstreamRouter({
           requestHeaders: context.requestHeaders,
         });
       }
-      await service.setSystemLinks({
-        streamId: input.streamId,
-        systemIds: requested,
+      // A stream inherits access through EVERY system it links (changing it
+      // needs the Editor role on all of them), so a caller without the global
+      // stream manage rule may only ADD systems they can manage - otherwise
+      // they would lock themselves out of the stream they are editing.
+      const unmanageable = await findUnattachableSystems({
+        user: context.user,
+        auth: context.auth,
+        previousSystemIds: persisted,
+        nextSystemIds: requested,
+        hasGlobalOverride: callerHasGlobalRule({
+          user: context.user,
+          qualifiedRuleId: logstreamAccess.manage.qualifiedId,
+        }),
       });
+      if (unmanageable.length > 0) {
+        throw new ORPCError("FORBIDDEN", {
+          message: `You need the Editor role on every system you link. Not manageable: ${unmanageable.join(", ")}.`,
+        });
+      }
+      // The service records the `updated` event (only for a real change) in
+      // the SAME transaction as the link replacement.
+      await service.setSystemLinks(
+        { streamId: input.streamId, systemIds: requested },
+        { emitHook: context.emitHook },
+      );
     }),
 
-    listStreamsForSystem: os.listStreamsForSystem.handler(async ({ input }) =>
-      service.listStreamsForSystem({ systemId: input.systemId }),
+    listStreamsForSystem: os.listStreamsForSystem.handler(
+      async ({ input, context }) =>
+        service.listStreamsForSystem({
+          systemId: input.systemId,
+          scope: readScopeOf({ context }),
+        }),
     ),
 
     listLinkedStreamStatuses: os.listLinkedStreamStatuses.handler(
-      async ({ input }) =>
-        service.listLinkedStreamStatuses({ systemIds: input.systemIds }),
+      async ({ input, context }) =>
+        service.listLinkedStreamStatuses({
+          systemIds: input.systemIds,
+          scope: readScopeOf({ context }),
+        }),
     ),
 
     listServiceNames: os.listServiceNames.handler(async ({ input }) =>
@@ -166,5 +314,3 @@ export function createLogstreamRouter({
     ),
   });
 }
-
-export type LogstreamRouter = ReturnType<typeof createLogstreamRouter>;

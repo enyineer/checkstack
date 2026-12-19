@@ -1,16 +1,22 @@
-import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
-  secretsRoutes,
-  secretsAccess,
+  secretsSettingsPage,
   pluginMetadata,
 } from "@checkstack/secrets-common";
-import { KeyRound } from "lucide-react";
 
 /**
  * Frontend plugin for the Secrets platform.
  *
- * Route: `/secrets/` -> the admin settings page (create / rotate / delete
- * secrets, view the active backend). Gated on `secrets.manage`.
+ * Route: `/settings/secrets` -> Settings > Organization > Secrets (list with
+ * usage, owner team and rotation; storage status). Reachable with
+ * `secrets.manage` or a team grant that lets the person change a secret
+ * (owner/editor/creator). `secrets.read` is a default rule every signed-in user
+ * holds, so it never reveals this page; secret pickers keep reading names
+ * through the read procedures.
+ *
+ * Route: `/settings/secrets/backend/setup` -> the storage backend setup page
+ * (pick the backend, its settings, a connection test, and an explained,
+ * confirmed switch). Needs global `secrets.manage`.
  *
  * Secret VALUES are write-only: the create/rotate forms accept a value but
  * no endpoint ever returns one. The list shows only name + metadata +
@@ -18,22 +24,31 @@ import { KeyRound } from "lucide-react";
  */
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  routes: [
-    {
-      route: secretsRoutes.routes.home,
-      load: () =>
-        import("./pages/SecretsSettingsPage").then((m) => ({
-          default: m.SecretsSettingsPage,
-        })),
-      title: "Secrets",
-      accessRule: secretsAccess.secret.manage,
-      nav: {
-        group: NavGroups.settings,
-        order: 4,
-        icon: KeyRound,
+  settings: {
+    pages: [
+      {
+        descriptor: secretsSettingsPage,
+        sectionLayout: "stack",
+        load: () =>
+          import("./pages/SecretsSettingsPage").then((m) => ({
+            default: m.SecretsSettingsPage,
+          })),
+        // Secret detail: the same gate as the list. Never shows the value.
+        subRouteLoads: {
+          // Choose and set up the storage backend (gated on the procedure that
+          // saves it: `secrets.manage`, global).
+          "/backend/setup": () =>
+            import("./pages/BackendSetupPage").then((m) => ({
+              default: m.BackendSetupPage,
+            })),
+          "/:name": () =>
+            import("./pages/SecretDetailPage").then((m) => ({
+              default: m.SecretDetailPage,
+            })),
+        },
       },
-    },
-  ],
+    ],
+  },
 });
 
 export { useSecretNames } from "./useSecretNames";

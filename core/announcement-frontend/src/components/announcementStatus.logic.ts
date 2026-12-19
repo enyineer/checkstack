@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { AnnouncementSeverity } from "@checkstack/announcement-common";
-import type { StatusPillTone } from "@checkstack/ui";
+import type { StatusOrNeutral } from "@checkstack/common";
 
 /**
  * The lifecycle status of an announcement, derived purely from its `active`
@@ -26,14 +26,6 @@ export interface AnnouncementLifecycle {
 }
 
 /**
- * The colorblind-safe status tones used across the design system. Aliased from
- * the shared `@checkstack/ui` tone set so announcements can never drift out of
- * sync with it - notably the fifth blue `info` hue, which sits OUTSIDE the
- * ok/warn/down ladder.
- */
-export type StatusTone = StatusPillTone;
-
-/**
  * Classifies an announcement into its lifecycle status. Pure: takes `now` so it
  * is deterministic and unit-testable.
  */
@@ -55,57 +47,30 @@ export function getAnnouncementStatus(
 }
 
 /**
- * Maps a lifecycle status onto its status tone, for the AGGREGATE view only -
- * the manage page's 4-up stat strip, where each card IS a lifecycle bucket.
+ * Maps a lifecycle status onto its Porcelain status, for the AGGREGATE view
+ * only - the manage page's 4-up stat strip, where each card IS a lifecycle
+ * bucket.
  *
- * Individual announcements are NOT tinted by lifecycle: a row's colour is its
- * SEVERITY (see {@link severityToTone}) and its lifecycle is stated in words by
- * a neutral pill. Hue therefore answers "how loud is this announcement" in one
- * place and "which bucket is this" in the other, instead of the two competing.
+ * Individual announcements are NOT marked by lifecycle: a row's status is its
+ * SEVERITY (`announcementSeverityToKind` in `announcement-common`) and its
+ * lifecycle is stated as a neutral word.
  *
- * Every arm is spelled out: scheduled/expired/inactive previously fell through a
- * `default:` to the grey `unknown` tone, so "scheduled" was grey by omission
- * rather than by decision.
+ * - `active` is live right now: up.
+ * - `inactive` was deliberately switched off: paused (two bars, uncoloured).
+ * - `scheduled` and `expired` are lifecycle words with no health meaning:
+ *   neutral (no glyph), told apart by their labels.
  */
-export function statusToTone(status: AnnouncementStatus): StatusTone {
+export function statusToKind(status: AnnouncementStatus): StatusOrNeutral {
   switch (status) {
     case "active": {
-      // Live right now.
-      return "ok";
-    }
-    case "scheduled": {
-      // Configured and waiting for its start date - informational, NOT a fault.
-      // Deliberately not the amber `warn` tone, which means "degraded / needs
-      // attention" everywhere else and would read as a problem.
-      return "info";
-    }
-    case "expired": {
-      // Its window has passed: inert, which is what the grey tone is for.
-      return "unknown";
+      return "up";
     }
     case "inactive": {
-      // Deliberately switched off: also inert. Shares grey with `expired` - the
-      // two are distinguished by their labels, never by colour alone.
-      return "unknown";
+      return "paused";
     }
-  }
-}
-
-/** Maps an announcement severity onto its colorblind-safe status tone. */
-export function severityToTone(severity: AnnouncementSeverity): StatusTone {
-  switch (severity) {
-    case "critical": {
-      return "down";
-    }
-    case "warning": {
-      return "warn";
-    }
-    default: {
-      // Blue "info" tone, matching the incident/status-page severity ramp:
-      // an informational announcement is deliberately published content, not an
-      // inert/indeterminate state, so it must NOT fall through to the neutral
-      // grey `unknown` tone (which read as "disabled" wherever it appeared).
-      return "info";
+    case "scheduled":
+    case "expired": {
+      return "neutral";
     }
   }
 }

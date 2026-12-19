@@ -10,6 +10,7 @@ import { pluginMetadata } from "./plugin-metadata";
 export const NOTIFICATION_RECEIVED = createSignal({
   pluginMetadata,
   event: "received",
+  scope: "plugin",
   payloadSchema: z.object({
     id: z.string(),
     title: z.string(),
@@ -19,23 +20,12 @@ export const NOTIFICATION_RECEIVED = createSignal({
 });
 
 /**
- * Signal emitted when the unread notification count changes.
- * Used to update the badge count on the notification bell.
- */
-export const NOTIFICATION_COUNT_CHANGED = createSignal({
-  pluginMetadata,
-  event: "countChanged",
-  payloadSchema: z.object({
-    unreadCount: z.number(),
-  }),
-});
-
-/**
  * Signal emitted when a notification is marked as read.
  */
 export const NOTIFICATION_READ = createSignal({
   pluginMetadata,
   event: "read",
+  scope: "plugin",
   payloadSchema: z.object({
     notificationId: z.string().optional(), // undefined means all marked as read
   }),

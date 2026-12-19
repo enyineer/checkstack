@@ -1,0 +1,199 @@
+name: Sync Backstage docs
+
+# The Backstage plugin docs live in enyineer/checkstack-backstage (docs/) and are
+# pulled into the docs site at the commit pinned in docs/backstage-docs.lock.json
+# (scripts/sync-backstage-docs.ts). This workflow moves the pin: it resolves the
+# commit of the plugin repository's latest GitHub Release (so the published docs
+# match what is on npm), validates the pages at that commit, refreshes the
+# bundled AI docs index and opens a CI-gated PR. It never merges.
+#
+# Triggers:
+#   - daily schedule;
+#   - manual dispatch, optionally with an explicit full commit sha (`ref`);
+#   - repository_dispatch `backstage-docs-released` from the plugin repository
+#     (optional `client_payload.ref`: a full commit sha).
+
+on:
+  schedule:
+    # Daily at 05:17 UTC (off the hour to avoid the scheduler rush).
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Full 40-character commit sha to pin instead of the latest release"
+        required: false
+        type: string
+  repository_dispatch:
+    types: [backstage-docs-released]
+
+concurrency:
+  group: sync-backstage-docs
+  cancel-in-progress: false
+
+# Nothing by default: the job names exactly the scopes it needs.
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sync:
+    name: Pin the latest Backstage plugin docs
+    runs-on: ubuntu-latest
+    permissions:
+      # Push the sync branch and open / update the PR (falls back to
+      # GITHUB_TOKEN without the bot token).
+      contents: write
+      pull-requests: write
+    env:
+      PLUGIN_REPO: enyineer/checkstack-backstage
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # No dependency cache in a job that opens PRs with a write token.
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
+        with:
+          cache: "false"
+
+      # Untrusted input (dispatch payload, tag name) only ever reaches the
+      # script through `env:` and is validated before use.
+      - name: Resolve target commit
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_REF: ${{ inputs.ref }}
+          DISPATCH_REF: ${{ github.event.client_payload.ref }}
+        run: |
+          set -euo pipefail
+          lock=docs/backstage-docs.lock.json
+          current=$(jq -r .ref "$lock")
+
+          explicit="${INPUT_REF:-${DISPATCH_REF:-}}"
+          tag=""
+          if [ -n "$explicit" ]; then
+            if ! [[ "$explicit" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::ref must be a full 40-character lowercase commit sha"
+              exit 1
+            fi
+            sha="$explicit"
+            # Fails (HTTP 404) when the commit does not exist in the plugin repo.
+            gh api "repos/${PLUGIN_REPO}/commits/${sha}" --jq .sha > /dev/null
+          else
+            tag=$(gh api "repos/${PLUGIN_REPO}/releases/latest" --jq .tag_name)
+            if ! [[ "$tag" =~ ^[A-Za-z0-9@/._-]+$ ]]; then
+              echo "::error::unexpected release tag name"
+              exit 1
+            fi
+            # Resolve the tag to a commit, dereferencing annotated tags.
+            type=$(gh api "repos/${PLUGIN_REPO}/git/ref/tags/${tag}" --jq .object.type)
+            sha=$(gh api "repos/${PLUGIN_REPO}/git/ref/tags/${tag}" --jq .object.sha)
+            for _ in 1 2 3 4 5; do
+              [ "$type" = "tag" ] || break
+              type=$(gh api "repos/${PLUGIN_REPO}/git/tags/${sha}" --jq .object.type)
+              sha=$(gh api "repos/${PLUGIN_REPO}/git/tags/${sha}" --jq .object.sha)
+            done
+            if [ "$type" != "commit" ] || ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::could not resolve release tag ${tag} to a commit"
+              exit 1
+            fi
+          fi
+
+          {
+            echo "sha=$sha"
+            echo "old=$current"
+            echo "tag=$tag"
+          } >> "$GITHUB_OUTPUT"
+
+          if [ "$sha" = "$current" ]; then
+            echo "::notice::Backstage plugin docs are already pinned to ${sha}; nothing to do."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Update the pin
+        if: steps.target.outputs.changed == 'true'
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+          TAG: ${{ steps.target.outputs.tag }}
+        run: |
+          set -euo pipefail
+          lock=docs/backstage-docs.lock.json
+          jq --arg ref "$SHA" --arg release "$TAG" \
+            '.ref = $ref | .release = (if $release == "" then null else $release end)' \
+            "$lock" > /tmp/lock.json
+          mv /tmp/lock.json "$lock"
+          cat "$lock"
+
+      # Validation failures fail the workflow: no PR with broken docs.
+      - name: Sync and validate the docs at the new pin
+        if: steps.target.outputs.changed == 'true'
+        run: bun run docs:sync-backstage
+
+      - name: Regenerate the docs index
+        if: steps.target.outputs.changed == 'true'
+        run: bun run generate:docs-index
+
+      - name: Write changeset and PR body
+        id: compose
+        if: steps.target.outputs.changed == 'true'
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+          OLD: ${{ steps.target.outputs.old }}
+          TAG: ${{ steps.target.outputs.tag }}
+        run: |
+          set -euo pipefail
+          short="${SHA:0:12}"
+          label="${TAG:-$short}"
+          cat > ".changeset/backstage-docs-sync-${short}.md" <<CHANGESET
+          ---
+          "@checkstack/ai-backend": patch
+          ---
+
+          Refresh the bundled docs index with the Backstage plugin documentation at ${label} (commit ${short} of ${PLUGIN_REPO}).
+          CHANGESET
+
+          {
+            echo "Automated by the **Sync Backstage docs** workflow."
+            echo ""
+            echo "The docs site pulls the Backstage plugin documentation from"
+            echo "[${PLUGIN_REPO}](https://github.com/${PLUGIN_REPO}) at the commit pinned in"
+            echo "\`docs/backstage-docs.lock.json\`. This PR moves the pin."
+            echo ""
+            echo "- Release: ${TAG:-_none (explicit commit)_}"
+            echo "- Pin: \`${OLD}\` -> \`${SHA}\`"
+            if [[ "$OLD" =~ ^0+$ ]]; then
+              echo "- Compare: _initial pin, nothing to compare_"
+            else
+              echo "- Compare: https://github.com/${PLUGIN_REPO}/compare/${OLD}...${SHA}"
+            fi
+            echo ""
+            echo "The pages were validated by \`bun run docs:sync-backstage\` and the AI docs"
+            echo "index (\`core/ai-backend/src/generated/docs-index.ts\`) was regenerated."
+          } > /tmp/pr-body.md
+          echo "title=docs: sync Backstage plugin docs to ${label}" >> "$GITHUB_OUTPUT"
+
+      - name: Open / update the sync PR
+        if: steps.target.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7.0.11
+        with:
+          # A non-GITHUB_TOKEN identity is REQUIRED for the PR's CI to run (see
+          # security-maintenance.yml); falls back to GITHUB_TOKEN without it.
+          token: ${{ secrets.SECURITY_BOT_TOKEN || secrets.GITHUB_TOKEN }}
+          branch: chore/backstage-docs-sync
+          base: main
+          commit-message: ${{ steps.compose.outputs.title }}
+          title: ${{ steps.compose.outputs.title }}
+          body-path: /tmp/pr-body.md
+          delete-branch: true
+          # Commit ONLY the pin, the regenerated index and the changeset - never
+          # the generated docs folder or the download cache.
+          add-paths: |
+            docs/backstage-docs.lock.json
+            core/ai-backend/src/generated/docs-index.ts
+            .changeset/*.md

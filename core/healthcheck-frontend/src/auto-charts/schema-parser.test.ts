@@ -12,7 +12,7 @@ const httpLikeSchema = {
     responseTime: {
       type: "number",
       "x-chart-type": "line",
-      "x-chart-label": "Response Time",
+      "x-chart-label": "Response time",
       "x-chart-unit": "ms",
       "x-chart-priority": 10,
       "x-anomaly-direction": "lower-is-better",
@@ -33,7 +33,7 @@ const httpLikeSchema = {
             statusCode: {
               type: "number",
               "x-chart-type": "counter",
-              "x-chart-label": "Status Code",
+              "x-chart-label": "Status code",
             },
             role: {
               type: "string",
@@ -68,10 +68,10 @@ describe("extractChartFields", () => {
   test("labels fall back to a humanized field name", () => {
     const fields = extractChartFields(httpLikeSchema);
     expect(fields.find((f) => f.name === "successRate")?.label).toBe(
-      "Success Rate",
+      "Success rate",
     );
     expect(fields.find((f) => f.name === "responseTime")?.label).toBe(
-      "Response Time",
+      "Response time",
     );
   });
 

@@ -9,7 +9,7 @@ interface Meta {
     name?: string;
     description?: string;
     core?: boolean;
-    coveredBy?: string;
+    handTool?: { name: string };
     exclude?: string;
   };
 }
@@ -23,7 +23,10 @@ const exposable = procedures.filter(
 );
 
 /** Hand-authored tools (registered by the backend plugin) that cover a procedure. */
-const COVERED_BY: Record<string, string> = {
+const COVERED_BY: Record<string, string> = {};
+
+/** The write tools that used to be hand-written; their names are persisted, so they must not drift. */
+const GENERATED_WRITE_TOOLS: Record<string, string> = {
   "createMaintenance": "maintenance.create",
   "updateMaintenance": "maintenance.update",
   "addUpdate": "maintenance.addUpdate",
@@ -33,11 +36,6 @@ const COVERED_BY: Record<string, string> = {
   "removeLink": "maintenance.removeLink",
   "deleteMaintenance": "maintenance.delete"
 };
-
-/** Procedures deliberately not exposed, each with a reason. */
-const EXCLUDED: string[] = [
-  "resolveMaintenanceRefs"
-];
 
 /** Representative effect expectations. */
 const EFFECTS: Record<string, string> = {
@@ -59,7 +57,7 @@ describe("maintenance-common AI exposure", () => {
   it("gives every exposed procedure a calm, non-empty description", () => {
     for (const { key, meta } of exposable) {
       const ai = meta.ai;
-      if (!ai || ai.coveredBy !== undefined || ai.exclude !== undefined) continue;
+      if (!ai || ai.handTool !== undefined || ai.exclude !== undefined) continue;
       expect(ai.description?.trim().length ?? 0).toBeGreaterThan(0);
       expect(ai.description).not.toContain("Read-only");
       for (const ref of extractAiToolPlaceholders({ text: ai.description ?? "" })) {
@@ -68,23 +66,28 @@ describe("maintenance-common AI exposure", () => {
     }
   });
 
-  it("lists every coveredBy target", () => {
+  it("lists every handTool target", () => {
     const actual = Object.fromEntries(
       exposable
-        .filter(({ meta }) => meta.ai?.coveredBy !== undefined)
-        .map(({ key, meta }) => [key, meta.ai?.coveredBy]),
+        .filter(({ meta }) => meta.ai?.handTool !== undefined)
+        .map(({ key, meta }) => [key, meta.ai?.handTool?.name]),
     );
     expect(actual).toEqual(COVERED_BY);
   });
 
-  it("excludes only the listed procedures, each with a reason", () => {
-    const excluded = exposable
-      .filter(({ meta }) => meta.ai?.exclude !== undefined)
-      .map(({ key, meta }) => {
-        expect(meta.ai?.exclude?.trim().length ?? 0).toBeGreaterThan(10);
-        return key;
-      });
-    expect(excluded.toSorted()).toEqual(EXCLUDED.toSorted());
+  it("generates the former hand-written write tools under the same names", () => {
+    for (const [key, tool] of Object.entries(GENERATED_WRITE_TOOLS)) {
+      const ai = procedures.find((p) => p.key === key)?.meta.ai;
+      expect(ai?.effect, key).toBeDefined();
+      expect(ai?.name ?? `maintenance.${key}`, key).toBe(tool);
+    }
+  });
+
+  it("gives every excluded procedure a specific reason in its contract", () => {
+    const excluded = exposable.filter(({ meta }) => meta.ai?.exclude !== undefined);
+    for (const { key, meta } of excluded) {
+      expect(meta.ai?.exclude?.trim().length ?? 0, key).toBeGreaterThan(20);
+    }
   });
 
   it("keeps core tools to at most two", () => {

@@ -1,0 +1,27 @@
+import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import { healthCheckStrategyExtensionPoint } from "@checkstack/healthcheck-backend-api";
+import { pluginMetadata } from "./plugin-metadata";
+import { {{localNamePascal}}HealthCheckStrategy } from "./strategy";
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerInit({
+      deps: { logger: coreServices.logger },
+      init: async ({ logger }) => {
+        // Contribute the strategy; the host stores it as `{{pluginBaseName}}.{{localName}}`.
+        env
+          .getExtensionPoint(healthCheckStrategyExtensionPoint)
+          .register(new {{localNamePascal}}HealthCheckStrategy());
+        logger.debug("{{pluginTitle}} health check strategy registered.");
+      },
+    });
+  },
+});
+
+export { pluginMetadata } from "./plugin-metadata";
+export {
+  {{localNamePascal}}HealthCheckStrategy,
+  {{localNameCamel}}ConfigSchema,
+  {{localNameCamel}}TransportPlugin,
+} from "./strategy";

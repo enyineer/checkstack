@@ -133,7 +133,7 @@ function setup(initialStatus: string) {
   const health = mutableHealthClient(initialStatus);
   const { deps, runs, queue, state } = makeDispatchDeps({
     actions: actionsReg,
-    healthCheckClient: health.client,
+    healthStateProvider: health.client,
   });
   return { deps, runs, queue, state, rec, health };
 }
@@ -271,7 +271,7 @@ describe("wait_until — lost-wakeup arm-window guard (§17)", () => {
     });
     const { deps, runs, queue } = makeDispatchDeps({
       actions: actionsReg,
-      healthCheckClient: health.client,
+      healthStateProvider: health.client,
     });
 
     const auto = automation([

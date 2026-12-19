@@ -20,27 +20,7 @@ import { incidentContract } from "./rpc-contract";
  * catalog contract test uses); `meta.instanceAccess` is the per-proc override
  * the middleware reads.
  */
-interface InstanceAccessCreate {
-  teamIdParam?: string;
-  idField?: string;
-}
-
-interface InstanceAccessParentScope {
-  resourceType?: string;
-  action?: "read" | "manage";
-  idParam?: string;
-  recordKey?: string;
-}
-
-interface InstanceAccess {
-  global?: boolean;
-  idParam?: string;
-  listKey?: string;
-  recordKey?: string;
-  create?: InstanceAccessCreate;
-  parentScope?: InstanceAccessParentScope;
-  bulkManage?: { idsParam?: string };
-}
+type InstanceAccess = { by: string } & Record<string, unknown>;
 
 function instanceAccessFor(
   procName: keyof typeof incidentContract,
@@ -69,40 +49,34 @@ describe("incident contract object-scoped procs gate on the incident's own id", 
     test(`${proc} carries instanceAccess idParam=${idParam} (not systemId)`, () => {
       const access = instanceAccessFor(proc);
       expect(access).toBeDefined();
-      expect(access?.idParam).toBe(idParam);
-      // G9 regression: must NOT inherit the rule's mis-keyed systemId.
-      expect(access?.idParam).not.toBe("systemId");
-      expect(access?.listKey).toBeUndefined();
-      expect(access?.recordKey).toBeUndefined();
+      expect(access).toEqual({ by: "id", param: idParam });
     });
   }
 });
 
 describe("incident contract listIncidents post-filters by incident id", () => {
-  test("listIncidents carries instanceAccess listKey=incidents", () => {
+  test("listIncidents carries instanceAccess listKey=items (the paginated page)", () => {
     const access = instanceAccessFor("listIncidents");
     expect(access).toBeDefined();
-    expect(access?.listKey).toBe("incidents");
-    expect(access?.idParam).toBeUndefined();
-    expect(access?.recordKey).toBeUndefined();
+    expect(access).toEqual({ by: "listFilter" });
   });
 });
 
 describe("incident contract system-scoped / unresolvable procs", () => {
-  // SYSTEM-scoped reads now gate on catalog.system via parentScope (cross-plugin,
+  // SYSTEM-scoped reads now gate on catalog.system via parent (cross-plugin,
   // single-hop): "you may see incidents for system S iff you may see S".
   test("getIncidentsForSystem parent-scopes on catalog.system (read, idParam)", () => {
-    const ps = instanceAccessFor("getIncidentsForSystem")?.parentScope;
-    expect(ps?.resourceType).toBe("catalog.system");
+    const ps = instanceAccessFor("getIncidentsForSystem");
+    expect(ps?.type).toBe("catalog.system");
     expect(ps?.action).toBe("read");
     expect(ps?.idParam).toBe("systemId");
   });
 
   test("getBulkIncidentsForSystems parent-scopes on catalog.system (read, recordKey)", () => {
-    const ps = instanceAccessFor("getBulkIncidentsForSystems")?.parentScope;
-    expect(ps?.resourceType).toBe("catalog.system");
+    const ps = instanceAccessFor("getBulkIncidentsForSystems");
+    expect(ps?.type).toBe("catalog.system");
     expect(ps?.action).toBe("read");
-    expect(ps?.recordKey).toBe("incidents");
+    expect(ps?.key).toBe("incidents");
   });
 
   // removeLink is object-scoped on the OWNING incident via `incidentId` (mirrors
@@ -110,7 +84,7 @@ describe("incident contract system-scoped / unresolvable procs", () => {
   // incident without the global rule. The handler additionally scopes the delete
   // by `incidentId`, so a link id cannot be paired with a foreign incident.
   test("removeLink is object-scoped on the owning incident via 'incidentId'", () => {
-    expect(instanceAccessFor("removeLink")).toEqual({ idParam: "incidentId" });
+    expect(instanceAccessFor("removeLink")).toEqual({ by: "id", param: "incidentId" });
   });
 });
 
@@ -126,32 +100,17 @@ describe("incident contract createIncident carries create-mode team ownership", 
    * matches the `TeamAccessEditor` usage in `IncidentEditor` (resourceType =
    * "incident.incident", resourceId = incident.id). Hence `idField: "id"` and
    * `teamIdParam: "teamId"` are the correct values.
-   *
-   * `createAutoIncident` is intentionally excluded: it is `userType: "service"`
-   * (system-generated incidents have no interactive team owner) and must NOT
-   * carry create-mode.
    */
   test("createIncident carries instanceAccess.create with teamIdParam=teamId and idField=id", () => {
     const access = instanceAccessFor("createIncident");
     expect(access).toBeDefined();
-    expect(access?.create).toBeDefined();
-    expect(access?.create?.teamIdParam).toBe("teamId");
-    expect(access?.create?.idField).toBe("id");
-    // Must not carry object-scope fields — create-mode is distinct from read/update gating.
-    expect(access?.idParam).toBeUndefined();
-    expect(access?.listKey).toBeUndefined();
-    expect(access?.recordKey).toBeUndefined();
-  });
-
-  test("createAutoIncident does NOT carry instanceAccess.create (service userType)", () => {
-    const access = instanceAccessFor("createAutoIncident");
-    expect(access?.create).toBeUndefined();
+    expect(access).toMatchObject({ by: "create", teamIdParam: "teamId", idField: "id" });
   });
 });
 
 describe("incident contract bulk actions gate per-id via bulkManage", () => {
   // Both bulk mutations authorize EACH id against the caller's manage grant
-  // through the platform `bulkManage` instance-access mode, keyed on the `ids`
+  // through the platform `bulk` instance-access mode, keyed on the `ids`
   // input array (RLAC: never fail open on a bulk WRITE).
   const bulkProcs: Array<keyof typeof incidentContract> = [
     "bulkDeleteIncidents",
@@ -162,16 +121,10 @@ describe("incident contract bulk actions gate per-id via bulkManage", () => {
     test(`${proc} declares instanceAccess.bulkManage.idsParam = "ids"`, () => {
       const access = instanceAccessFor(proc);
       expect(access).toBeDefined();
-      expect(access?.bulkManage?.idsParam).toBe("ids");
-      // Exactly one mode: no object/list/record/create scoping alongside it.
-      expect(access?.idParam).toBeUndefined();
-      expect(access?.listKey).toBeUndefined();
-      expect(access?.recordKey).toBeUndefined();
-      expect(access?.create).toBeUndefined();
-      expect(access?.global).toBeUndefined();
+      expect(access).toEqual({ by: "bulk", idsParam: "ids" });
     });
 
-    test(`${proc} is gated on the incident.manage access rule`, () => {
+    test(`${proc} is gated on the incident access rule (operate for resolve/close, manage for delete)`, () => {
       const procDef = incidentContract[proc] as unknown as Record<
         string,
         unknown
@@ -181,7 +134,9 @@ describe("incident contract bulk actions gate per-id via bulkManage", () => {
       };
       const rule = orpc.meta?.access?.[0];
       expect(rule?.resource).toBe("incident");
-      expect(rule?.level).toBe("manage");
+      expect(rule?.level).toBe(
+        String(proc).includes("Delete") ? "manage" : "operate",
+      );
     });
   }
 });

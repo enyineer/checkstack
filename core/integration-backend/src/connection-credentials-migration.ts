@@ -21,7 +21,7 @@
  */
 import { z } from "zod";
 import type { ConfigService, Logger } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, Versioned } from "@checkstack/common";
 import type {
   SecretResolverService,
   InternalSecretsService,
@@ -42,6 +42,11 @@ function backupKey(providerId: string, connectionId: string): string {
 const BackupSchema = z.object({
   config: z.record(z.string(), z.unknown()),
   migratedAt: z.coerce.date(),
+});
+
+const backupConfig = new Versioned({
+  version: BACKUP_VERSION,
+  schema: BackupSchema,
 });
 
 export interface ConnectionForMigration {
@@ -103,15 +108,12 @@ export async function migrateConnectionCredentials(params: {
     try {
       // 1. Back up the original raw config (idempotent — only once).
       const bKey = backupKey(conn.providerId, conn.connectionId);
-      const existingBackup = await configService.get(
-        bKey,
-        BackupSchema,
-        BACKUP_VERSION,
-      );
+      const existingBackup = await configService.get({ id: bKey, config: backupConfig });
       if (!existingBackup) {
-        await configService.set(bKey, BackupSchema, BACKUP_VERSION, {
-          config: conn.config,
-          migratedAt: new Date(),
+        await configService.set({
+          id: bKey,
+          config: backupConfig,
+          data: { config: conn.config, migratedAt: new Date() },
         });
       }
 

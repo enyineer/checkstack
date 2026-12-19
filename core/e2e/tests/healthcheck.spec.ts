@@ -12,12 +12,12 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * global counts). Tests within this file still run serially (the create -> edit
  * -> delete chain).
  *
- * Routes (SPA): /healthcheck/config (list), /healthcheck/config/create
- * (strategy picker), /healthcheck/config/:id/edit (IDE), /healthcheck/history.
+ * Routes (SPA): /health-checks (list), /health-checks/new and
+ * /health-checks/:id (the one-page editor), /health-checks/runs.
  *
- * The HTTP/HTTPS and DNS strategies carry no REQUIRED strategy config (only a
- * defaulted `timeout`), so a check is valid to save with just a Name — which is
- * what lets the happy-path create succeed without touching the strategy form.
+ * The "Website or API" type adds an HTTP request item that needs a URL. The
+ * create tests remove that item, so a check is valid to save with just a Name
+ * and nothing depends on the request form's field widgets.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -29,116 +29,80 @@ const NS = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
 test.describe("health checks", () => {
   const checkName = `E2E HTTP Check-${NS}`;
 
-  test("strategy picker lists available strategies grouped by category", async ({
+  test("type chips and More types list the available check types", async ({
     page,
   }) => {
-    await page.goto("/healthcheck/config/create", { timeout: NAV_TIMEOUT });
+    await page.goto("/health-checks/new", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Create Health Check", level: 2 }),
+      page.getByRole("heading", { name: "New health check", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
+    const types = page.getByRole("radiogroup", { name: "Check type" });
     await expect(
-      page.getByPlaceholder("Search strategies..."),
-    ).toBeVisible();
+      types.getByRole("radio", { name: /Website or API/ }),
+    ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    // The "Networking" category groups the HTTP + DNS strategies, both of which
-    // ship as auto-discovered backend plugins.
-    await expect(
-      page.getByRole("heading", { name: "Networking" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "HTTP/HTTPS Health Check" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "DNS Health Check" }),
-    ).toBeVisible();
-
-    // Search filters the grid: typing "DNS" hides the HTTP card.
-    await page.getByPlaceholder("Search strategies...").fill("DNS");
-    await expect(
-      page.getByRole("heading", { name: "DNS Health Check" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "HTTP/HTTPS Health Check" }),
-    ).toBeHidden();
-
-    // A search with no matches shows the no-results copy.
-    await page
-      .getByPlaceholder("Search strategies...")
-      .fill("zzz-no-such-strategy");
-    await expect(
-      page.getByText("No strategies match your search."),
-    ).toBeVisible();
+    // "More types" lists every type, grouped and searchable.
+    await page.getByRole("button", { name: "More types" }).click();
+    const search = page.getByPlaceholder("Search check types");
+    await expect(search).toBeVisible();
+    await search.fill("DNS");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button", { name: /DNS/ }).first()).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /Website or API/ })).toBeHidden();
   });
 
-  test("editor blocks save and surfaces a validation issue when the name is empty", async ({
+  test("Save explains what to fix instead of being disabled", async ({
     page,
   }) => {
-    await page.goto("/healthcheck/config/create", { timeout: NAV_TIMEOUT });
-
+    await page.goto("/health-checks/new", { timeout: NAV_TIMEOUT });
     await page
-      .getByRole("heading", { name: "HTTP/HTTPS Health Check" })
-      .click();
+      .getByRole("radio", { name: /Website or API/ })
+      .click({ timeout: NAV_TIMEOUT });
+    await page.getByRole("button", { name: /^Remove / }).click();
 
-    // Lands in the IDE for a brand-new check.
-    await expect(
-      page.getByRole("heading", { name: "New Health Check", level: 2 }),
-    ).toBeVisible({ timeout: NAV_TIMEOUT });
-
-    // Name starts empty → Save is disabled and the status bar lists the issue.
-    const saveButton = page.getByRole("button", { name: "Save" });
-    await expect(saveButton).toBeDisabled();
-    await expect(page.getByText("Name is required")).toBeVisible();
-
-    // Typing a name clears the issue and enables Save.
-    await page.getByLabel("Name").fill(checkName);
-    await expect(page.getByText("Name is required")).toBeHidden();
-    await expect(page.getByText("No issues found")).toBeVisible();
-    await expect(saveButton).toBeEnabled();
-
-    // Clearing the name re-blocks save (round-trip guard).
-    await page.getByLabel("Name").fill("");
-    await expect(page.getByText("Name is required")).toBeVisible();
-    await expect(saveButton).toBeDisabled();
-  });
-
-  test("creating a check saves it and it appears in the config list", async ({
-    page,
-  }) => {
-    await page.goto("/healthcheck/config/create", { timeout: NAV_TIMEOUT });
-
-    await page
-      .getByRole("heading", { name: "HTTP/HTTPS Health Check" })
-      .click();
-
-    await expect(
-      page.getByRole("heading", { name: "New Health Check", level: 2 }),
-    ).toBeVisible({ timeout: NAV_TIMEOUT });
-
-    // Fill the required Name and a non-warning interval.
-    await page.getByLabel("Name").fill(checkName);
-    await page.getByLabel("Interval (seconds)").fill("120");
-
-    const saveButton = page.getByRole("button", { name: "Save" });
+    // No target, no name: Save stays enabled and lists the blocker on press.
+    const saveButton = page.getByRole("button", { name: "Save without running" });
     await expect(saveButton).toBeEnabled();
     await saveButton.click();
+    await expect(page.getByRole("button", { name: "Enter a name" })).toBeVisible();
 
-    // Create navigates back to the config list, where the new row shows up.
+    // Typing a name clears the blocker.
+    await page.getByLabel("Name").fill(checkName);
+    await expect(page.getByRole("button", { name: "Enter a name" })).toBeHidden();
+  });
+
+  test("creating a check saves it and opens it in the editor", async ({
+    page,
+  }) => {
+    await page.goto("/health-checks/new", { timeout: NAV_TIMEOUT });
+    await page
+      .getByRole("radio", { name: /Website or API/ })
+      .click({ timeout: NAV_TIMEOUT });
+    await page.getByRole("button", { name: /^Remove / }).click();
+    await page.getByLabel("Name").fill(checkName);
+
+    await page.getByRole("button", { name: "Save without running" }).click();
+
+    // Create hands over to the edit route of the new check.
+    await expect(page).toHaveURL(/\/health-checks\/[0-9a-f-]{36}$/, {
+      timeout: NAV_TIMEOUT,
+    });
     await expect(
-      page.getByRole("heading", { name: "Health Checks", level: 2 }),
+      page.getByRole("heading", { name: checkName, level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Scoped to OUR namespaced check; the shared DB may hold rows from other
     // parallel specs, so we never assert global counts or the empty state.
+    await page.goto("/health-checks", { timeout: NAV_TIMEOUT });
     const row = page.getByRole("row", { name: new RegExp(checkName) });
     await expect(row).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(row.getByText("HTTP/HTTPS Health Check")).toBeVisible();
-    await expect(row.getByText("120", { exact: true })).toBeVisible();
-    await expect(row.getByText("Active")).toBeVisible();
+    // The Type column names the check type as the picker does.
+    await expect(row.getByText("Website or API", { exact: true })).toBeVisible();
   });
 
-  test("opening the edit IDE seeds the saved values", async ({ page }) => {
-    await page.goto("/healthcheck/config", { timeout: NAV_TIMEOUT });
+  test("opening the editor seeds the saved values", async ({ page }) => {
+    await page.goto("/health-checks", { timeout: NAV_TIMEOUT });
 
     const row = page.getByRole("row", { name: new RegExp(checkName) });
     await expect(row).toBeVisible({ timeout: NAV_TIMEOUT });
@@ -146,42 +110,40 @@ test.describe("health checks", () => {
     // Edit button carries the title "Edit configuration".
     await row.getByRole("button", { name: "Edit configuration" }).click();
 
-    // Edit-mode title is `Edit: <name>`; the strategy is the subtitle.
+    // The editor's title is the check's name; the type is the subtitle.
     await expect(
-      page.getByRole("heading", { name: `Edit: ${checkName}`, level: 2 }),
+      page.getByRole("heading", { name: checkName, level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Form is seeded from the saved configuration.
     await expect(page.getByLabel("Name")).toHaveValue(checkName);
-    await expect(page.getByLabel("Interval (seconds)")).toHaveValue("120");
   });
 
-  test("history page renders its run feed for a global manager", async ({
+  test("runs tab renders its run feed for a global manager", async ({
     page,
   }) => {
     // Regression guard for the manage-or-team-grant history model: the
     // global History feed (`getDetailedHistory`) is authorized in the HANDLER
     // (global `configuration.manage` → full feed), so this drives the real
     // authorization path, not just the route guard. The admin holds the
-    // wildcard rule, so the page must render its Run History table (runs may
+    // wildcard rule, so the page must open on its Runs tab (runs may
     // legitimately be empty - the created check may not have fired yet).
-    await page.goto("/healthcheck/history", { timeout: NAV_TIMEOUT });
+    await page.goto("/health-checks/runs", { timeout: NAV_TIMEOUT });
 
-    await expect(
-      page.getByRole("heading", { name: "Health Check History" }),
-    ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(
-      page.getByRole("heading", { name: "Run History" }),
-    ).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Runs" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+      { timeout: NAV_TIMEOUT },
+    );
     // Must NOT be the Access-Denied gate or the catch-all 404.
-    await expect(page.locator("body")).not.toContainText("Access Denied");
+    await expect(page.locator("body")).not.toContainText("Access denied");
     await expect(page.locator("body")).not.toContainText("Route not found");
   });
 
   test("deleting a check requires confirmation and removes it from the list", async ({
     page,
   }) => {
-    await page.goto("/healthcheck/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/health-checks", { timeout: NAV_TIMEOUT });
 
     const row = page.getByRole("row", { name: new RegExp(checkName) });
     await expect(row).toBeVisible({ timeout: NAV_TIMEOUT });
@@ -191,11 +153,11 @@ test.describe("health checks", () => {
 
     // ConfirmationModal copy.
     await expect(
-      page.getByRole("heading", { name: "Delete Health Check" }),
+      page.getByRole("heading", { name: "Delete health check" }),
     ).toBeVisible();
     await expect(
       page.getByText(
-        "Are you sure you want to delete this health check configuration? This action cannot be undone.",
+        "Delete this health check and stop it on every system it runs on? This cannot be undone.",
       ),
     ).toBeVisible();
 

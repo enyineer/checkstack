@@ -2,26 +2,13 @@ import {
   StatusBadge,
   formatDateTime,
   formatSpanDuration,
-  type StatusTone,
 } from "@checkstack/ui";
-import { CircleAlert, CircleCheck, CircleDashed, type LucideIcon } from "lucide-react";
+import { spanStatusToKind } from "@checkstack/telemetry-common";
 import type { TraceSpan } from "@checkstack/tracestream-common";
 
 export interface SpanDetailPanelProps {
   span: TraceSpan;
 }
-
-const statusTone: Record<TraceSpan["statusCode"], StatusTone> = {
-  ok: "ok",
-  error: "error",
-  unset: "neutral",
-};
-
-const statusIcon: Record<TraceSpan["statusCode"], LucideIcon> = {
-  ok: CircleCheck,
-  error: CircleAlert,
-  unset: CircleDashed,
-};
 
 /**
  * Detail for one selected span: identity, timing and status, then its
@@ -37,8 +24,7 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
             {span.name}
           </h3>
           <StatusBadge
-            tone={statusTone[span.statusCode]}
-            icon={statusIcon[span.statusCode]}
+            status={spanStatusToKind({ status: span.statusCode })}
             label={span.statusCode}
           />
         </div>
@@ -70,7 +56,7 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
 
       {span.events && span.events.length > 0 && (
         <section className="space-y-2">
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h4 className="text-xs font-semibold text-muted-foreground">
             Events
           </h4>
           <ul className="space-y-2">
@@ -138,7 +124,7 @@ function AttributeTable({
     if (!title) return null;
     return (
       <section className="space-y-1">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <h4 className="text-xs font-semibold text-muted-foreground">
           {title}
         </h4>
         <p className="text-sm text-muted-foreground">None</p>
@@ -148,7 +134,7 @@ function AttributeTable({
   return (
     <section className="space-y-1">
       {title && (
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <h4 className="text-xs font-semibold text-muted-foreground">
           {title}
         </h4>
       )}

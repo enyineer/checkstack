@@ -1,0 +1,133 @@
+import { z } from "zod";
+import {
+  defineForm,
+  extractErrorMessage,
+  field,
+  Versioned,
+} from "@checkstack/common";
+import { configString, MAX_URL_CHARS, secret } from "@checkstack/backend-api";
+import type {
+  ConnectionOption,
+  GetConnectionOptionsParams,
+  IntegrationProvider,
+  TestConnectionResult,
+} from "@checkstack/integration-backend";
+
+/**
+ * One saved connection to the external service: where it lives and how to
+ * authenticate. Administrators create connections on the Integrations page;
+ * automation actions and other plugins pick one by id. The token is a
+ * `secret()`: stored encrypted, never shown again.
+ */
+export const {{localNameCamel}}ConnectionSchema = defineForm(
+  z.object({
+    baseUrl: field.ui(configString({}).url().max(MAX_URL_CHARS), {
+      label: "Base URL",
+      description: "Where the service's API lives",
+      placeholder: "https://api.example.com",
+      section: "service",
+    }),
+    token: field.ui(secret().max(1024), {
+      label: "API token",
+      description: "Sent as a bearer token with every request",
+      section: "service",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "service",
+        title: "Service",
+        description: "The service this connection talks to.",
+      },
+    ],
+  },
+).schema;
+
+export type {{localNamePascal}}Connection = z.infer<
+  typeof {{localNameCamel}}ConnectionSchema
+>;
+
+const projectsSchema = z.array(
+  z.object({ id: z.string(), name: z.string() }),
+);
+
+function endpoint({
+  connection,
+  path,
+}: {
+  connection: {{localNamePascal}}Connection;
+  path: string;
+}): string {
+  return `${connection.baseUrl.replace(/\/+$/, "")}${path}`;
+}
+
+/**
+ * The provider. Registered once; every saved connection is validated against
+ * `config` before `testConnection` or `getConnectionOptions` sees it.
+ */
+export const {{localNameCamel}}Provider: IntegrationProvider<{{localNamePascal}}Connection> = {
+  // Stored as `{{pluginBaseName}}.{{localName}}`.
+  id: "{{localName}}",
+  label: "{{localTitle}}",
+  description: "Connect to {{localTitle}}",
+  icon: "Plug",
+  config: new Versioned({
+    version: 1,
+    schema: {{localNameCamel}}ConnectionSchema,
+  }),
+  documentation: {
+    setupGuide: `
+## Connect {{localTitle}}
+
+1. Create an API token in {{localTitle}}
+2. Enter the base URL of its API and the token below
+3. Use **Test connection** to check both
+`.trim(),
+  },
+
+  async testConnection({
+    config,
+  }: {
+    config: {{localNamePascal}}Connection;
+  }): Promise<TestConnectionResult> {
+    try {
+      const response = await fetch(endpoint({ connection: config, path: "/health" }), {
+        headers: { Authorization: `Bearer ${config.token}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      return response.ok
+        ? { ok: true, message: "Connected." }
+        : { ok: false, message: `The service answered HTTP ${response.status}.` };
+    } catch (error) {
+      return {
+        ok: false,
+        message: "Could not reach the service.",
+        details: extractErrorMessage(error),
+      };
+    }
+  },
+
+  /** The dropdown an action's config offers: `resolverName` picks which list. */
+  async getConnectionOptions({
+    connectionId,
+    resolverName,
+    getConnectionWithCredentials,
+  }: GetConnectionOptionsParams<{{localNamePascal}}Connection>): Promise<ConnectionOption[]> {
+    if (resolverName !== "projects") return [];
+    const connection = await getConnectionWithCredentials(connectionId);
+    if (!connection) return [];
+    const response = await fetch(
+      endpoint({ connection: connection.config, path: "/projects" }),
+      {
+        headers: { Authorization: `Bearer ${connection.config.token}` },
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (!response.ok) return [];
+    const projects = projectsSchema.safeParse(await response.json());
+    return projects.success
+      ? projects.data.map((project) => ({ value: project.id, label: project.name }))
+      : [];
+  },
+};

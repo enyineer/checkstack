@@ -3,7 +3,7 @@ import {
   SUBJECT_STATUS_EMOJI,
   renderSubjectLabel,
   renderSubjectsAsHtml,
-  renderSubjectsAsMarkdown,
+  renderSubjectsAsMarkup,
   renderSubjectsAsPlainText,
 } from "./subject-render";
 import type { NotificationSubject } from "./schemas";
@@ -62,37 +62,40 @@ describe("renderSubjectsAsPlainText", () => {
   });
 });
 
-describe("renderSubjectsAsMarkdown", () => {
+describe("renderSubjectsAsMarkup", () => {
   it("returns an empty string for an empty list", () => {
-    expect(renderSubjectsAsMarkdown({ subjects: [] })).toBe("");
+    expect(renderSubjectsAsMarkup({ subjects: [] })).toBe("");
   });
 
   it("renders a markdown link when a url is present", () => {
     expect(
-      renderSubjectsAsMarkdown({
+      renderSubjectsAsMarkup({
         subjects: [subject({ url: "https://x.test/c" })],
       }),
     ).toBe("**Affected:**\n• [Checkout](https://x.test/c)");
   });
 
   it("renders a plain name when no url is present", () => {
-    expect(renderSubjectsAsMarkdown({ subjects: [subject()] })).toBe(
+    expect(renderSubjectsAsMarkup({ subjects: [subject()] })).toBe(
       "**Affected:**\n• Checkout",
     );
   });
 
-  it("uses slack link syntax when linkStyle is slack", () => {
+  it("uses the link and emphasis of a supplied syntax", () => {
     expect(
-      renderSubjectsAsMarkdown({
+      renderSubjectsAsMarkup({
         subjects: [subject({ url: "https://x.test/c" })],
-        linkStyle: "slack",
+        syntax: {
+          link: ({ name, url }) => `<${url}|${name}>`,
+          strong: ({ text }) => `*${text}*`,
+        },
       }),
     ).toBe("*Affected:*\n• <https://x.test/c|Checkout>");
   });
 
   it("prefixes the status emoji in place of the bullet when status is set", () => {
     expect(
-      renderSubjectsAsMarkdown({
+      renderSubjectsAsMarkup({
         subjects: [subject({ status: "degraded", url: "https://x.test/c" })],
       }),
     ).toBe(
@@ -102,7 +105,7 @@ describe("renderSubjectsAsMarkdown", () => {
 
   it("omits the heading when heading is null", () => {
     expect(
-      renderSubjectsAsMarkdown({ subjects: [subject()], heading: null }),
+      renderSubjectsAsMarkup({ subjects: [subject()], heading: null }),
     ).toBe("• Checkout");
   });
 });

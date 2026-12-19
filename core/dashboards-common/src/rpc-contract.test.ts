@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import type { ProcedureMetadata } from "@checkstack/common";
 import { dashboardsContract } from "./rpc-contract";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { dashboardsAccess } from "./access";
+import { HOME_MAX_PINS, SetHomePinsInputSchema } from "./schemas";
 
 function metaFor(name: keyof typeof dashboardsContract): ProcedureMetadata {
   const procedure = dashboardsContract[name] as unknown as Record<string, unknown>;
@@ -33,23 +35,25 @@ describe("dashboardsContract authorization wiring", () => {
 
   test("system list is scoped by the parent system", () => {
     expect(metaFor("listDashboardsForSystem").instanceAccess).toEqual({
-      parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" },
+      by: "parent",
+      type: catalogResourceTypes.system,
+      action: "read",
+      idParam: "systemId",
     });
   });
 
   test("create is parent-gated on the system with team ownership", () => {
     expect(metaFor("createDashboard").instanceAccess).toEqual({
-      create: {
-        teamIdParam: "teamId",
-        idField: "id",
-        parent: { resourceType: "catalog.system", idParam: "systemId" },
-      },
+      by: "create",
+      teamIdParam: "teamId",
+      idField: "id",
+      parent: { type: catalogResourceTypes.system, idParam: "systemId" },
     });
   });
 
   test("per-instance procs authorize on the dashboard id", () => {
     for (const name of ["updateDashboard", "deleteDashboard"] as const) {
-      expect(metaFor(name).instanceAccess).toEqual({ idParam: "id" });
+      expect(metaFor(name).instanceAccess).toEqual({ by: "id", param: "id" });
     }
   });
 
@@ -64,29 +68,36 @@ describe("dashboardsContract authorization wiring", () => {
   });
 
   test("dashboard reads are handler-enforced by visibility", () => {
-    expect(metaFor("getDashboard").instanceAccess).toEqual({ global: true });
+    // type-scoped: the global read rule OR a team grant opens it (a team viewer
+    // without the global rule is not 403'd); visibility is decided per row.
+    expect(metaFor("getDashboard").instanceAccess).toEqual({ by: "type" });
+    expect(metaFor("listDashboards").instanceAccess).toEqual({ by: "type" });
     expect(metaFor("getPublishedDashboard").userType).toBe("public");
     expect(metaFor("getPublishedDashboard").access).toEqual([dashboardsAccess.published]);
     expect(metaFor("getPublishedDashboard").accessNote?.summary.length).toBeGreaterThan(0);
   });
 
-  test("home: reading and picking your own home need only the read rule", () => {
-    for (const name of [
-      "getHomeDashboard",
-      "setMyHomeDashboard",
-      "resetMyHomeDashboard",
-    ] as const) {
-      expect(metaFor(name).access).toEqual([dashboardsAccess.dashboard.read]);
+  test("home pins: reading and pinning your own are personal state", () => {
+    // Personal state: no rule, any signed-in user (userType "user").
+    for (const name of ["getHomePins", "setMyHomePins", "resetMyHomePins"] as const) {
+      expect(metaFor(name).access).toEqual([]);
+      expect(metaFor(name).userType).toBe("user");
     }
-    // You can only pin a dashboard you can view (handler-enforced).
-    expect(metaFor("setMyHomeDashboard").accessNote?.summary.length).toBeGreaterThan(0);
-    expect(metaFor("getHomeDashboard").accessNote?.summary.length).toBeGreaterThan(0);
+    // You can only pin and see dashboards you can view (handler-enforced).
+    expect(metaFor("setMyHomePins").accessNote?.summary.length).toBeGreaterThan(0);
+    expect(metaFor("getHomePins").accessNote?.summary.length).toBeGreaterThan(0);
   });
 
-  test("home: the organization-wide home is a global-only manage setting", () => {
-    expect(metaFor("setGlobalHomeDashboard").access).toEqual([
-      dashboardsAccess.dashboard.manage,
-    ]);
-    expect(metaFor("setGlobalHomeDashboard").instanceAccess).toEqual({ global: true });
+  test("home pins: the default pins for everyone are a global-only manage setting", () => {
+    expect(metaFor("setGlobalHomePins").access).toEqual([dashboardsAccess.home]);
+    expect(metaFor("setGlobalHomePins").instanceAccess).toEqual({ by: "global" });
+  });
+
+  test("home pins: the pin list is bounded and replaces the whole list", () => {
+    const input = SetHomePinsInputSchema;
+    expect(input.safeParse({ dashboardIds: [] }).success).toBe(true);
+    expect(
+      input.safeParse({ dashboardIds: Array.from({ length: HOME_MAX_PINS + 1 }, (_, i) => `d${i}`) }).success,
+    ).toBe(false);
   });
 });

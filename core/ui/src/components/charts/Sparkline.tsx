@@ -90,7 +90,11 @@ export const Sparkline: React.FC<SparklineProps> = ({
     const yDomain = domain ?? padRange({ range: yRaw, fraction: 0.15 });
     const box = { left: 1, top: 1, width: width - 2, height: 100 - 2 };
     const projected = projectSeries({ points, xDomain, yDomain, box });
-    return toPolylineSegments({ projected });
+    // A lone sample has no segment to stroke; doubling the point makes a
+    // zero-length subpath that the round line cap renders as a dot.
+    return toPolylineSegments({ projected }).map((segment) =>
+      segment.includes(" ") ? segment : `${segment} ${segment}`,
+    );
   }, [points, domain, width]);
 
   return (
@@ -110,7 +114,7 @@ export const Sparkline: React.FC<SparklineProps> = ({
           points={p}
           fill="none"
           stroke={toneStroke[tone]}
-          strokeWidth={(strokeWidth * 100) / Math.max(1, height ?? 28)}
+          strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"

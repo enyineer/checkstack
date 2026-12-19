@@ -1,4 +1,6 @@
+import { trackSubprocess } from "@checkstack/backend-api/sandbox";
 import { spawn } from "bun";
+
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import type {
@@ -77,7 +79,7 @@ export function createAuditScanner(options: AuditScannerOptions): AuditScanner {
   return {
     async scan({ packages, ignoreScripts }) {
       const { scratchDir, cacheDir, registry } = options;
-      const spawnFn: SpawnFn = options.spawnFn ?? ((o) => spawn(o));
+      const spawnFn: SpawnFn = options.spawnFn ?? ((o) => trackSubprocess(spawn(o)));
 
       // No enabled packages → nothing to audit.
       if (Object.keys(buildDependencies(packages)).length === 0) {

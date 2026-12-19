@@ -101,17 +101,6 @@ export function bindingsToArray({
   return bindings;
 }
 
-/** Whether the selection routes at least one signal (SourceBindings .min(1)). */
-export function hasAtLeastOneBinding({
-  descriptor,
-  selection,
-}: {
-  descriptor: SourceTypeDescriptor;
-  selection: BindingSelection;
-}): boolean {
-  return bindingsToArray({ descriptor, selection }).length > 0;
-}
-
 /** Presentation of one binding in the routing summary. */
 export interface BindingSummaryText {
   /** Always shown: the signal name. */

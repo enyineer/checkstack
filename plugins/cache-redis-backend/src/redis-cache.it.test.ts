@@ -85,21 +85,21 @@ describe.skipIf(!process.env.CHECKSTACK_IT)("RedisCache (real Redis)", () => {
       cursor = next;
       if (keys.length > 0) await admin.unlink(...keys);
     } while (cursor !== "0");
-    await cache.stop();
+    await cache.close();
     await admin.quit();
   });
 
   it("round-trips a value and returns undefined on miss", async () => {
-    expect(await cache.get("missing")).toBeUndefined();
-    await cache.set("a", { n: 1 });
-    expect(await cache.get<{ n: number }>("a")).toEqual({ n: 1 });
+    expect(await cache.get({ key: "missing" })).toBeUndefined();
+    await cache.set({ key: "a", value: { n: 1 } });
+    expect(await cache.get<{ n: number }>({ key: "a" })).toEqual({ n: 1 });
   });
 
   it("preserves Date types through v8 serialization (not JSON)", async () => {
     const when = new Date("2026-07-09T12:00:00.000Z");
-    await cache.set("d", { evaluatedAt: when, nested: new Map([["k", when]]) });
+    await cache.set({ key: "d", value: { evaluatedAt: when, nested: new Map([["k", when]]) } });
     const got = await cache.get<{ evaluatedAt: Date; nested: Map<string, Date> }>(
-      "d",
+      { key: "d" },
     );
     expect(got?.evaluatedAt).toBeInstanceOf(Date);
     expect(got?.evaluatedAt.toISOString()).toBe(when.toISOString());
@@ -108,45 +108,45 @@ describe.skipIf(!process.env.CHECKSTACK_IT)("RedisCache (real Redis)", () => {
   });
 
   it("expires a key after its TTL", async () => {
-    await cache.set("t", "v", 20);
-    expect(await cache.get<string>("t")).toBe("v");
+    await cache.set({ key: "t", value: "v", ttlMs: 20 });
+    expect(await cache.get<string>({ key: "t" })).toBe("v");
     await new Promise((r) => setTimeout(r, 60));
-    expect(await cache.get("t")).toBeUndefined();
+    expect(await cache.get({ key: "t" })).toBeUndefined();
   });
 
   it("delete removes a single key; has reflects existence", async () => {
-    await cache.set("x", 1);
-    expect(await cache.has("x")).toBe(true);
-    await cache.delete("x");
-    expect(await cache.has("x")).toBe(false);
-    expect(await cache.get("x")).toBeUndefined();
+    await cache.set({ key: "x", value: 1 });
+    expect(await cache.has({ key: "x" })).toBe(true);
+    await cache.delete({ key: "x" });
+    expect(await cache.has({ key: "x" })).toBe(false);
+    expect(await cache.get({ key: "x" })).toBeUndefined();
   });
 
   it("deleteByPrefix removes only matching keys and returns the count", async () => {
-    await cache.set("status:s1", 1);
-    await cache.set("status:s1:prod", 2);
-    await cache.set("status:s2", 3);
-    await cache.set("other:s1", 4);
+    await cache.set({ key: "status:s1", value: 1 });
+    await cache.set({ key: "status:s1:prod", value: 2 });
+    await cache.set({ key: "status:s2", value: 3 });
+    await cache.set({ key: "other:s1", value: 4 });
 
-    const removed = await cache.deleteByPrefix("status:s1");
+    const removed = await cache.deleteByPrefix({ prefix: "status:s1" });
     expect(removed).toBe(2);
-    expect(await cache.get("status:s1")).toBeUndefined();
-    expect(await cache.get("status:s1:prod")).toBeUndefined();
-    expect(await cache.get<number>("status:s2")).toBe(3); // different system, kept
-    expect(await cache.get<number>("other:s1")).toBe(4); // different family, kept
+    expect(await cache.get({ key: "status:s1" })).toBeUndefined();
+    expect(await cache.get({ key: "status:s1:prod" })).toBeUndefined();
+    expect(await cache.get<number>({ key: "status:s2" })).toBe(3); // different system, kept
+    expect(await cache.get<number>({ key: "other:s1" })).toBe(4); // different family, kept
   });
 
   it("isolates keys by instance keyPrefix", async () => {
     const a = makeCache("inst-a:cache:");
     const b = makeCache("inst-b:cache:");
     try {
-      await a.set("k", "from-a");
-      await b.set("k", "from-b");
-      expect(await a.get<string>("k")).toBe("from-a");
-      expect(await b.get<string>("k")).toBe("from-b");
+      await a.set({ key: "k", value: "from-a" });
+      await b.set({ key: "k", value: "from-b" });
+      expect(await a.get<string>({ key: "k" })).toBe("from-a");
+      expect(await b.get<string>({ key: "k" })).toBe("from-b");
     } finally {
-      await a.stop();
-      await b.stop();
+      await a.close();
+      await b.close();
     }
   });
 

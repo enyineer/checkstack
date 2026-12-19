@@ -1,9 +1,15 @@
 import type { PluginMetadata } from "@checkstack/common";
-import { toJsonSchema } from "@checkstack/backend-api";
+import {
+  createOwnedRegistry,
+  enforceConfigBounds,
+  toJsonSchema,
+  Versioned,
+} from "@checkstack/backend-api";
+import { subjectProvisionOfJsonSchema } from "@checkstack/automation-common";
 import type {
+  DefinedTrigger,
   RegisteredTrigger,
-  TriggerDefinition,
-} from "./action-types";
+} from "@checkstack/automation-backend-api";
 
 /**
  * Registry for automation triggers. Plugins register triggers here through
@@ -12,10 +18,8 @@ import type {
  * setups.
  */
 export interface TriggerRegistry {
-  register<TPayload, TConfig = void>(
-    definition: TriggerDefinition<TPayload, TConfig>,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  /** Register a trigger built with `defineTrigger` (the erased, checked form). */
+  register(definition: DefinedTrigger, pluginMetadata: PluginMetadata): void;
 
   /** Get every registered trigger. */
   getTriggers(): RegisteredTrigger[];
@@ -27,20 +31,22 @@ export interface TriggerRegistry {
 }
 
 export function createTriggerRegistry(): TriggerRegistry {
-  const triggers = new Map<string, RegisteredTrigger>();
+  // Ids are `<pluginId>.<localId>` ("prefix"): the contributor passes its local
+  // id. A duplicate throws naming both plugins; uninstall removes the entries.
+  const triggers = createOwnedRegistry<RegisteredTrigger>({
+    name: "automation.trigger",
+    idMode: "prefix",
+  });
+
+  // Former qualified id -> current qualified id. A trigger that is not (or no
+  // longer) registered under the current id is never resolved through an alias.
+  const aliasTargets = new Map<string, string>();
+  const resolve = (id: string): string =>
+    triggers.has(id) ? id : (aliasTargets.get(id) ?? id);
 
   return {
-    register<TPayload, TConfig = void>(
-      definition: TriggerDefinition<TPayload, TConfig>,
-      pluginMetadata: PluginMetadata,
-    ): void {
+    register(definition: DefinedTrigger, pluginMetadata: PluginMetadata): void {
       const qualifiedId = `${pluginMetadata.pluginId}.${definition.id}`;
-      if (triggers.has(qualifiedId)) {
-        throw new Error(
-          `Trigger ${qualifiedId} already registered — likely a duplicate registration in ${pluginMetadata.pluginId}.`,
-        );
-      }
-
       // Defence in depth: a trigger must be reachable somehow.
       if (!definition.hook && !definition.setup) {
         throw new Error(
@@ -48,46 +54,57 @@ export function createTriggerRegistry(): TriggerRegistry {
         );
       }
 
-      const payloadJsonSchema = toJsonSchema(definition.payloadSchema);
+      if (definition.config) {
+        enforceConfigBounds({
+          label: `automation-trigger:${qualifiedId}`,
+          schema: definition.config.schema,
+        });
+      }
+      const payloadVersioned =
+        definition.payloadSchema instanceof Versioned
+          ? definition.payloadSchema
+          : new Versioned({ version: 1, schema: definition.payloadSchema });
+      const payloadJsonSchema = toJsonSchema(payloadVersioned.schema);
       const configJsonSchema = definition.config
         ? toJsonSchema(definition.config.schema)
         : undefined;
 
-      const registered: RegisteredTrigger<TPayload, TConfig> = {
-        id: definition.id,
-        displayName: definition.displayName,
-        description: definition.description,
+      // Spread the definition so every registry-metadata field (docsUrl, order,
+      // deprecated, stability, since, keywords, capabilities, aliases) reaches
+      // the registered entry without being re-listed here.
+      const registered: RegisteredTrigger = {
+        ...definition,
         category: definition.category ?? "Uncategorized",
-        icon: definition.icon,
-        payloadSchema: definition.payloadSchema,
-        config: definition.config,
-        contextKey: definition.contextKey,
-        contextKeyLabel: definition.contextKeyLabel,
-        connectionProviderId: definition.connectionProviderId,
-        hook: definition.hook,
-        setup: definition.setup,
-        evaluateConfig: definition.evaluateConfig,
-        projectPayload: definition.projectPayload,
+        payloadSchema: payloadVersioned.schema,
+        payloadVersioned,
+        payloadVersion: payloadVersioned.version,
         qualifiedId,
         ownerPluginId: pluginMetadata.pluginId,
         payloadJsonSchema,
         configJsonSchema,
+        subjectProvision:
+          definition.providesSubject ??
+          subjectProvisionOfJsonSchema(payloadJsonSchema),
       };
 
-      triggers.set(qualifiedId, registered as RegisteredTrigger);
+      triggers.register({ owner: pluginMetadata, definition: registered });
+      // Former qualified ids keep resolving (see `TriggerDefinition.aliases`).
+      for (const alias of definition.aliases ?? []) {
+        aliasTargets.set(alias, qualifiedId);
+      }
     },
 
     getTriggers(): RegisteredTrigger[] {
-      return [...triggers.values()];
+      return triggers.list();
     },
 
     getTrigger(qualifiedId: string): RegisteredTrigger | undefined {
-      return triggers.get(qualifiedId);
+      return triggers.get(resolve(qualifiedId));
     },
 
     getTriggersByCategory(): Map<string, RegisteredTrigger[]> {
       const byCategory = new Map<string, RegisteredTrigger[]>();
-      for (const trigger of triggers.values()) {
+      for (const trigger of triggers.list()) {
         const category = trigger.category ?? "Uncategorized";
         const existing = byCategory.get(category) ?? [];
         existing.push(trigger);
@@ -97,7 +114,7 @@ export function createTriggerRegistry(): TriggerRegistry {
     },
 
     hasTrigger(qualifiedId: string): boolean {
-      return triggers.has(qualifiedId);
+      return triggers.has(resolve(qualifiedId));
     },
   };
 }

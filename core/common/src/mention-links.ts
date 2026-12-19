@@ -82,11 +82,6 @@ export function parseMentionHref({
   return { type, id };
 }
 
-/** Whether an href is a mention (cheaper than parsing when that is all you need). */
-export function isMentionHref({ href }: { href?: string }): boolean {
-  return parseMentionHref({ href }) !== undefined;
-}
-
 /**
  * Build the markdown a mention is inserted as.
  *

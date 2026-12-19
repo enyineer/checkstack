@@ -1,8 +1,8 @@
-export { announcementAccess, announcementAccessRules } from "./access";
+export * from "./access";
+export { announcementCapabilities } from "./capabilities";
 export {
   announcementContract,
   AnnouncementApi,
-  type AnnouncementContract,
 } from "./rpc-contract";
 export {
   AnnouncementSeverityEnum,
@@ -15,8 +15,6 @@ export {
   type AnnouncementVisibility,
   type AnnouncementDisplayMode,
   type Announcement,
-  type CreateAnnouncementInput,
-  type UpdateAnnouncementInput,
 } from "./schemas";
 export * from "./plugin-metadata";
 export { announcementRoutes } from "./routes";
@@ -26,7 +24,7 @@ export {
   AnnouncementsWidgetConfigSchema,
   AnnouncementsWidgetItemDtoSchema,
   AnnouncementsWidgetDtoSchema,
-  type AnnouncementsWidgetConfig,
-  type AnnouncementsWidgetItemDto,
   type AnnouncementsWidgetDto,
 } from "./widget";
+export * from "./status-kind";
+export { announcementSettingsPage } from "./settings";

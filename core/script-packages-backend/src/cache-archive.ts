@@ -56,7 +56,13 @@ export async function packEntries({
   if (entryNames.length === 0) {
     throw new Error("packEntries requires at least one entry name");
   }
-  return runTar(["-czf", "-", ...entryNames], parentDir);
+  // bsdtar (macOS) treats an operand starting with `@` as "read members from
+  // this archive", which breaks scoped packages (`@types/...`). A `./` prefix
+  // makes it a literal path on every tar flavour.
+  const operands = entryNames.map((name) =>
+    name.startsWith("@") ? `./${name}` : name,
+  );
+  return runTar(["-czf", "-", ...operands], parentDir);
 }
 
 /**

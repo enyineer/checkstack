@@ -36,6 +36,13 @@
       "when": 1785266524207,
       "tag": "0004_solid_patriot",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796974480206,
+      "tag": "0005_unusual_queen_noir",
+      "breakpoints": true
     }
   ]
 }

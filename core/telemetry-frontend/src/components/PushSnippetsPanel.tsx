@@ -97,7 +97,7 @@ export function PushSnippetsPanel({
 
       <div className="relative">
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="absolute right-2 top-2 z-10"
           onClick={() => void copy(active.code)}

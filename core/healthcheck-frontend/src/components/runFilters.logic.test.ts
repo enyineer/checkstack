@@ -12,6 +12,9 @@ import {
   runSourceFilterInput,
   runStatusControl,
   runStatusFilterInput,
+  runServerFilterInput,
+  runRuleControl,
+  runVerdictControl,
   selectedRunStatus,
 } from "./runFilters.logic";
 
@@ -26,11 +29,21 @@ const satellites = [
 ];
 
 describe("runStatusControl", () => {
-  test("offers the two coarse buckets as pills", () => {
+  test("offers the three stored statuses as pills, degraded in amber", () => {
     expect(runStatusControl.kind).toBe("pills");
-    expect(runStatusControl.options.map((option) => option.value)).toEqual([
+    expect(runStatusControl.options.map((option) => [option.value, option.status])).toEqual([
+      ["healthy", "up"],
+      ["degraded", "degraded"],
+      ["unhealthy", "down"],
+    ]);
+  });
+
+  test("the verdict control splits unhealthy into failed and transport failure", () => {
+    expect(runVerdictControl.options.map((option) => option.value)).toEqual([
       "healthy",
-      "failing",
+      "degraded",
+      "failed",
+      "transport",
     ]);
   });
 
@@ -40,7 +53,13 @@ describe("runStatusControl", () => {
 });
 
 describe("runStatusFilterInput", () => {
-  test("failing collapses degraded AND unhealthy", () => {
+  test("each verdict maps to its stored status", () => {
+    expect(runStatusFilterInput({ filters: withFacets({ status: "degraded" }) })).toEqual(["degraded"]);
+    expect(runStatusFilterInput({ filters: withFacets({ status: "failed" }) })).toEqual(["unhealthy"]);
+    expect(runStatusFilterInput({ filters: withFacets({ status: "transport" }) })).toEqual(["unhealthy"]);
+  });
+
+  test("a legacy failing link collapses degraded AND unhealthy", () => {
     // The whole point of the bucket: an operator hunting a problem wants
     // "anything not green", not the degraded/unhealthy distinction.
     expect(runStatusFilterInput({ filters: withFacets({ status: "failing" }) }))
@@ -65,6 +84,33 @@ describe("runStatusFilterInput", () => {
     expect(
       selectedRunStatus({ filters: withFacets({ status: "flapping" }) }),
     ).toBeUndefined();
+  });
+});
+
+describe("runServerFilterInput", () => {
+  test("splits unhealthy by verdict and carries the rule to the server query", () => {
+    expect(runServerFilterInput({ filters: withFacets({ status: "transport" }) })).toEqual({
+      verdictFilter: "transport",
+    });
+    expect(runServerFilterInput({ filters: withFacets({ status: "failed", rule: "k1" }) })).toEqual({
+      verdictFilter: "failed",
+      failingRuleKey: "k1",
+    });
+    expect(runServerFilterInput({ filters: withFacets({ status: "unhealthy" }) })).toEqual({});
+    expect(runServerFilterInput({ filters: EMPTY_TABLE_FILTERS })).toEqual({});
+  });
+});
+
+describe("runRuleControl", () => {
+  test("offers the page's failing rules with counts", () => {
+    const control = runRuleControl({ rules: [{ key: "k1", text: "Status code equals 200", count: 3 }] });
+    expect(control.options).toEqual([{ value: "k1", label: "Status code equals 200 (3)" }]);
+    expect(control.disabled).toBeUndefined();
+  });
+
+  test("keeps a linked selection visible and disables an empty control", () => {
+    expect(runRuleControl({ rules: [], selected: "gone" }).options[0]?.value).toBe("gone");
+    expect(runRuleControl({ rules: [] }).disabled).toBe(true);
   });
 });
 

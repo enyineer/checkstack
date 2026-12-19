@@ -1,7 +1,11 @@
+import { z } from "zod";
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
-  z,
   configString,
+  MAX_COMMAND_CHARS,
+} from "@checkstack/backend-api";
+import {
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -11,14 +15,18 @@ import {
   aggregatedAverage,
   aggregatedRate,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+  quoteInstanceValue,
+  firstScriptLine,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata as sshPluginMetadata } from "./plugin-metadata";
-import type { SshTransportClient } from "@checkstack/healthcheck-ssh-common";
+import {
+  sshTransportPlugin,
+  type SshTransportClient,
+} from "@checkstack/healthcheck-ssh-common";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -31,6 +39,7 @@ const commandConfigSchema = z.object({
   // `execute` because an empty render must not run as a successful command.
   command: configString({ "x-templatable": true })
     .min(1)
+    .max(MAX_COMMAND_CHARS)
     .describe(
       "Shell command to execute. Supports templating, e.g. {{ environment.command }}",
     ),
@@ -53,7 +62,7 @@ const renderedCommandSchema = z.string().trim().min(1);
 const commandResultSchema = healthResultSchema({
   exitCode: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Exit Code",
+    "x-chart-label": "Exit code",
     // Disabled by default: the command is arbitrary and user-supplied, so the
     // exit code has no learnable baseline (many commands legitimately return
     // non-zero, and the meaningful "did it succeed" signal is already carried
@@ -65,17 +74,17 @@ const commandResultSchema = healthResultSchema({
   }),
   stdout: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Standard Output",
+    "x-chart-label": "Standard output",
     "x-anomaly-enabled": false,
   }),
   stderr: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Standard Error",
+    "x-chart-label": "Standard error",
     "x-anomaly-enabled": false,
   }),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution Time",
+    "x-chart-label": "Execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -93,7 +102,7 @@ export type CommandResult = z.infer<typeof commandResultSchema>;
 const commandAggregatedFields = {
   avgExecutionTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Execution Time",
+    "x-chart-label": "Avg execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -107,7 +116,7 @@ const commandAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -128,6 +137,20 @@ export type CommandAggregatedResult = InferAggregatedResult<
 // COMMAND COLLECTOR (PSEUDO-COLLECTOR)
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const commandResultContract = defineCollectorResult({
+  schema: commandResultSchema,
+  assertable: {
+    exitCode: { label: "Exit code", kind: "number" },
+    stdout: { label: "Standard output", kind: "string" },
+    stderr: { label: "Standard error", kind: "string" },
+    executionTimeMs: { label: "Execution time", kind: "duration", unit: "ms" },
+  },
+  defaults: [
+    { field: "exitCode", operator: "equals", value: 0, expectedType: "number" },
+  ],
+});
+
 /**
  * Built-in command collector for SSH strategy.
  * Allows users to run arbitrary shell commands as check items.
@@ -137,7 +160,7 @@ export class CommandCollector implements CollectorStrategy<
   SshTransportClient,
   CommandConfig,
   CommandResult,
-  CommandAggregatedResult
+  typeof commandAggregatedFields
 > {
   /**
    * ID for this collector.
@@ -145,16 +168,28 @@ export class CommandCollector implements CollectorStrategy<
    * Fully-qualified: healthcheck-ssh.command
    */
   id = "command";
-  displayName = "Shell Command";
+  label = "Shell command";
   description = "Execute a shell command and check the result";
 
-  supportedPlugins = [sshPluginMetadata];
+  supportedPlugins = [sshTransportPlugin];
 
   /** Allow multiple command instances per config */
   allowMultiple = true;
 
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: CommandConfig | undefined;
+    result: CommandResult | undefined;
+  }): string | undefined {
+    const quoted = quoteInstanceValue({ value: firstScriptLine({ script: config?.command }) });
+    return quoted ? `Command ${quoted}` : undefined;
+  }
+
   config = new Versioned({ version: 1, schema: commandConfigSchema });
   result = new Versioned({ version: 1, schema: commandResultSchema });
+  resultContract = commandResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: commandAggregatedFields,
@@ -203,18 +238,16 @@ export class CommandCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: CommandAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<CommandResult>,
+    { existing, run }: { existing: CommandAggregatedResult | undefined; run: HealthCheckRunForAggregation<CommandResult> },
   ): CommandAggregatedResult {
     const metadata = run.metadata;
 
     // Success is exit code 0
     return {
       avgExecutionTimeMs: mergeAverage(
-        existing?.avgExecutionTimeMs,
-        metadata?.executionTimeMs,
+        { existing: existing?.avgExecutionTimeMs, value: metadata?.executionTimeMs },
       ),
-      successRate: mergeRate(existing?.successRate, metadata?.exitCode === 0),
+      successRate: mergeRate({ existing: existing?.successRate, success: metadata?.exitCode === 0 }),
     };
   }
 }

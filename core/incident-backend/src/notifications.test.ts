@@ -1,16 +1,31 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
-import { notifyAffectedSystems } from "./notifications";
-import { incidentCollapseKey } from "@checkstack/incident-common";
+import {
+  buildIncidentAbout,
+  notifyAffectedSystems,
+  removeIncidentFollowResource,
+  upsertIncidentFollowResource,
+} from "./notifications";
+import {
+  incidentAlertType,
+  incidentCollapseKey,
+  incidentTarget,
+} from "@checkstack/incident-common";
+import { catalogSystemTarget } from "@checkstack/catalog-common";
+
+const sysRef = (id: string) => ({
+  targetTypeId: catalogSystemTarget.targetTypeId,
+  resourceKey: id,
+});
 
 function createMockCatalogClient() {
   return {
-    getSystemGroups: mock(() => Promise.resolve([])),
+    listSystemGroups: mock(() => Promise.resolve([])),
   };
 }
 
 function createMockNotificationClient() {
   return {
-    notifyForSubscription: mock(() =>
+    notifyFollowers: mock(() =>
       Promise.resolve({ notifiedCount: 0 }),
     ),
   };
@@ -50,7 +65,7 @@ describe("notifyAffectedSystems", () => {
       });
 
       expect(
-        mockNotificationClient.notifyForSubscription,
+        mockNotificationClient.notifyFollowers,
       ).toHaveBeenCalledWith(
         expect.objectContaining({
           importance: "info",
@@ -71,7 +86,7 @@ describe("notifyAffectedSystems", () => {
       });
 
       expect(
-        mockNotificationClient.notifyForSubscription,
+        mockNotificationClient.notifyFollowers,
       ).toHaveBeenCalledWith(
         expect.objectContaining({
           importance: "critical",
@@ -92,7 +107,7 @@ describe("notifyAffectedSystems", () => {
       });
 
       expect(
-        mockNotificationClient.notifyForSubscription,
+        mockNotificationClient.notifyFollowers,
       ).toHaveBeenCalledWith(
         expect.objectContaining({
           importance: "warning",
@@ -113,7 +128,7 @@ describe("notifyAffectedSystems", () => {
       });
 
       expect(
-        mockNotificationClient.notifyForSubscription,
+        mockNotificationClient.notifyFollowers,
       ).toHaveBeenCalledWith(
         expect.objectContaining({
           importance: "info",
@@ -136,7 +151,7 @@ describe("notifyAffectedSystems", () => {
       });
 
       expect(
-        mockNotificationClient.notifyForSubscription,
+        mockNotificationClient.notifyFollowers,
       ).toHaveBeenCalledWith(
         expect.objectContaining({
           title: "Incident reported: API Outage",
@@ -158,7 +173,7 @@ describe("notifyAffectedSystems", () => {
       });
 
       expect(
-        mockNotificationClient.notifyForSubscription,
+        mockNotificationClient.notifyFollowers,
       ).toHaveBeenCalledWith(
         expect.objectContaining({
           title: "Incident reopened: API Outage",
@@ -181,13 +196,20 @@ describe("notifyAffectedSystems", () => {
       });
 
       expect(
-        mockNotificationClient.notifyForSubscription,
+        mockNotificationClient.notifyFollowers,
       ).toHaveBeenCalledTimes(1);
       expect(
-        mockNotificationClient.notifyForSubscription,
+        mockNotificationClient.notifyFollowers,
       ).toHaveBeenCalledWith(
         expect.objectContaining({
-          resourceKeys: ["sys-1", "sys-2", "sys-3"],
+          alertTypeId: incidentAlertType.alertTypeId,
+          about: [
+            {
+              targetTypeId: incidentTarget.targetTypeId,
+              resourceKey: "inc-1",
+              parents: [sysRef("sys-1"), sysRef("sys-2"), sysRef("sys-3")],
+            },
+          ],
         }),
       );
     });
@@ -205,13 +227,19 @@ describe("notifyAffectedSystems", () => {
       });
 
       expect(
-        mockNotificationClient.notifyForSubscription,
+        mockNotificationClient.notifyFollowers,
       ).toHaveBeenCalledTimes(1);
       expect(
-        mockNotificationClient.notifyForSubscription,
+        mockNotificationClient.notifyFollowers,
       ).toHaveBeenCalledWith(
         expect.objectContaining({
-          resourceKeys: ["sys-1", "sys-2"],
+          about: [
+            {
+              targetTypeId: incidentTarget.targetTypeId,
+              resourceKey: "inc-1",
+              parents: [sysRef("sys-1"), sysRef("sys-2")],
+            },
+          ],
         }),
       );
     });
@@ -229,7 +257,7 @@ describe("notifyAffectedSystems", () => {
       });
 
       expect(
-        mockNotificationClient.notifyForSubscription,
+        mockNotificationClient.notifyFollowers,
       ).not.toHaveBeenCalled();
     });
   });
@@ -254,7 +282,7 @@ describe("notifyAffectedSystems", () => {
       });
 
       const call = (
-        mockNotificationClient.notifyForSubscription.mock
+        mockNotificationClient.notifyFollowers.mock
           .calls[0] as unknown as [
           { subjects?: Array<Record<string, unknown>> },
         ]
@@ -287,7 +315,7 @@ describe("notifyAffectedSystems", () => {
       });
 
       const call = (
-        mockNotificationClient.notifyForSubscription.mock
+        mockNotificationClient.notifyFollowers.mock
           .calls[0] as unknown as [
           { subjects?: Array<Record<string, unknown>> },
         ]
@@ -308,7 +336,7 @@ describe("notifyAffectedSystems", () => {
       });
 
       expect(
-        mockNotificationClient.notifyForSubscription,
+        mockNotificationClient.notifyFollowers,
       ).toHaveBeenCalledWith(
         expect.objectContaining({
           collapseKey: incidentCollapseKey("inc-42"),
@@ -320,7 +348,7 @@ describe("notifyAffectedSystems", () => {
   describe("update message in body", () => {
     const bodyOf = () =>
       (
-        mockNotificationClient.notifyForSubscription.mock
+        mockNotificationClient.notifyFollowers.mock
           .calls[0] as unknown as [{ body?: string }]
       )[0]?.body ?? "";
 
@@ -448,7 +476,7 @@ describe("notifyAffectedSystems", () => {
 
   describe("error handling", () => {
     it("logs a warning but does not throw when the notify call fails", async () => {
-      mockNotificationClient.notifyForSubscription.mockRejectedValue(
+      mockNotificationClient.notifyFollowers.mockRejectedValue(
         new Error("Network error"),
       );
 
@@ -475,12 +503,12 @@ describe("notifyAffectedSystems", () => {
  * `mention-leak.test.ts` proves each channel converter is faithful. Neither
  * proves that THIS function actually routes the update message through the
  * sanitizer - a caller that interpolated `updateMessage` directly would pass
- * both of those suites and still ship the internal URI to every subscriber.
+ * both of those suites and still ship the internal URI to every follower.
  */
 describe("notifyAffectedSystems does not leak the mention scheme", () => {
   const bodyOf = (client: ReturnType<typeof createMockNotificationClient>) => {
     const payload = (
-      client.notifyForSubscription.mock.calls[0] as unknown[] | undefined
+      client.notifyFollowers.mock.calls[0] as unknown[] | undefined
     )?.[0] as { body?: string } | undefined;
     return payload?.body ?? "";
   };
@@ -526,5 +554,128 @@ describe("notifyAffectedSystems does not leak the mention scheme", () => {
     });
 
     expect(bodyOf(mockNotify)).toContain("https://example.com/rb");
+  });
+});
+
+describe("incident notification threads", () => {
+  let mockCatalogClient: ReturnType<typeof createMockCatalogClient>;
+  let mockNotificationClient: ReturnType<typeof createMockNotificationClient>;
+  let mockLogger: ReturnType<typeof createMockLogger>;
+
+  beforeEach(() => {
+    mockCatalogClient = createMockCatalogClient();
+    mockNotificationClient = createMockNotificationClient();
+    mockLogger = createMockLogger();
+  });
+
+  describe("threads and acknowledge button", () => {
+    async function send(action: "created" | "updated" | "resolved" | "reopened") {
+      await notifyAffectedSystems({
+        catalogClient: mockCatalogClient as never,
+        notificationClient: mockNotificationClient as never,
+        logger: mockLogger as never,
+        incidentId: "inc-1",
+        incidentTitle: "DB down",
+        systemIds: ["sys-1", "sys-1", "sys-2"],
+        action,
+        severity: "major",
+      });
+      return (
+        mockNotificationClient.notifyFollowers.mock.calls[0] as unknown[]
+      )[0] as {
+        thread: { event: string };
+        acknowledge?: { actionId: string; params: { systemIds: string[] } };
+      };
+    }
+
+    it("maps incident actions to thread events", async () => {
+      expect((await send("created")).thread.event).toBe("start");
+    });
+
+    it("updates and reopens reply in the thread", async () => {
+      expect((await send("updated")).thread.event).toBe("update");
+    });
+
+    it("resolution closes the thread and carries no acknowledge button", async () => {
+      const call = await send("resolved");
+      expect(call.thread.event).toBe("resolve");
+      expect(call.acknowledge).toBeUndefined();
+    });
+
+    it("offers triage.acknowledge for the deduplicated affected systems", async () => {
+      const call = await send("created");
+      expect(call.acknowledge).toEqual({
+        actionId: "triage.acknowledge",
+        params: { systemIds: ["sys-1", "sys-2"] },
+      });
+    });
+  });
+});
+
+describe("buildIncidentAbout", () => {
+  it("is the incident with its deduplicated affected systems as parents", () => {
+    expect(
+      buildIncidentAbout({
+        incidentId: "inc-7",
+        systemIds: ["sys-a", "sys-b", "sys-a"],
+      }),
+    ).toEqual([
+      {
+        targetTypeId: incidentTarget.targetTypeId,
+        resourceKey: "inc-7",
+        parents: [sysRef("sys-a"), sysRef("sys-b")],
+      },
+    ]);
+  });
+
+  it("names the incident target and the catalog system target", () => {
+    expect(incidentTarget.targetTypeId).toBe("incident.incident");
+    expect(catalogSystemTarget.targetTypeId).toBe("catalog.system");
+  });
+});
+
+describe("incident follow resource lifecycle", () => {
+  it("removes the deleted incident's follow resource", async () => {
+    const removeNotificationResource = mock(() =>
+      Promise.resolve({ removedFollows: 2 }),
+    );
+    await removeIncidentFollowResource({
+      notificationClient: { removeNotificationResource } as never,
+      logger: createMockLogger() as never,
+      incidentId: "inc-9",
+    });
+    expect(removeNotificationResource).toHaveBeenCalledWith({
+      targetTypeId: "incident.incident",
+      resourceKey: "inc-9",
+    });
+  });
+
+  it("logs and swallows a failed removal (best effort)", async () => {
+    const logger = createMockLogger();
+    const removeNotificationResource = mock(() =>
+      Promise.reject(new Error("down")),
+    );
+    await removeIncidentFollowResource({
+      notificationClient: { removeNotificationResource } as never,
+      logger: logger as never,
+      incidentId: "inc-9",
+    });
+    expect(logger.warn).toHaveBeenCalled();
+  });
+
+  it("upserts the incident title as the follow label", async () => {
+    const upsertNotificationResource = mock(() =>
+      Promise.resolve({ success: true }),
+    );
+    await upsertIncidentFollowResource({
+      notificationClient: { upsertNotificationResource } as never,
+      logger: createMockLogger() as never,
+      incidentId: "inc-9",
+      title: "DB down",
+    });
+    expect(upsertNotificationResource).toHaveBeenCalledWith({
+      targetTypeId: "incident.incident",
+      resource: { resourceKey: "inc-9", displayLabel: "DB down" },
+    });
   });
 });

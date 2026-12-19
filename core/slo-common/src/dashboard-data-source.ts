@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
+import { sloCapabilities } from "./capabilities";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -34,6 +35,7 @@ export const sloObjectivesDataSourceSpec =
     produces: ["table", "timeseries"],
     querySchema: SloObjectivesQuerySchema,
     requiredFields: [],
+    requiredCapabilities: [sloCapabilities.viewSlos.id],
     ai: {
       useFor:
         "Whether a system meets its service-level objectives: current status (mode status -> dashboards.status), daily availability or remaining error budget (-> dashboards.timeseries or dashboards.stat).",

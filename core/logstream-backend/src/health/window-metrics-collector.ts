@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { defineCollectorResult } from "@checkstack/common";
 /**
  * `window-metrics` collector: the primary way to assert on a log stream. It
  * reads pre-aggregated severity + pattern counts over a complete-minute window
@@ -9,29 +11,30 @@
  * health, never the collector.
  */
 
+import { field } from "@checkstack/common";
+import { Versioned } from "@checkstack/backend-api";
 import {
-  Versioned,
-  z,
   VersionedAggregated,
   aggregatedAverage,
   aggregatedMinMax,
   mergeAverage,
   mergeMinMax,
-  configNumber,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
   type CollectorRunContext,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultSchema,
   computeWindowBounds,
   MIN_WINDOW_SECONDS,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "@checkstack/logstream-common";
-import type { LogStreamHealthClient } from "./strategy";
+import {
+  logstreamTransportPlugin,
+  type LogStreamHealthClient,
+} from "./strategy";
 import { buildWindowMetrics, type WindowMetricsResult } from "./window";
 
 export const WINDOW_METRICS_COLLECTOR_ID = "window-metrics";
@@ -41,13 +44,20 @@ export const WINDOW_METRICS_COLLECTOR_ID = "window-metrics";
 // ============================================================================
 
 const windowMetricsConfigSchema = z.object({
-  windowSeconds: configNumber({})
+  // Stored in seconds (unchanged); edited as a duration. The 1m minimum is
+  // MIN_WINDOW_SECONDS and the 24h maximum the window cap.
+  windowSeconds: field
+    .duration({
+      label: "Window",
+      description:
+        "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
+      storedAs: "s",
+      presets: ["5m", "15m", "1h", "24h"],
+      min: "1m",
+      max: "24h",
+    })
     .int()
-    .min(MIN_WINDOW_SECONDS)
-    .optional()
-    .describe(
-      "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
-    ),
+    .optional(),
 });
 
 export type WindowMetricsConfig = z.infer<typeof windowMetricsConfigSchema>;
@@ -229,24 +239,42 @@ function resolveWindowSeconds({
 // COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const windowMetricsResultContract = defineCollectorResult({
+  schema: windowMetricsResultSchema,
+  assertable: {
+    totalCount: { label: "Total lines", kind: "number" },
+    fatalCount: { label: "Fatal lines", kind: "number" },
+    errorCount: { label: "Error lines", kind: "number" },
+    warnCount: { label: "Warning lines", kind: "number" },
+    infoCount: { label: "Info lines", kind: "number" },
+    debugCount: { label: "Debug lines", kind: "number" },
+    errorRatePerMinute: { label: "Error rate", kind: "number", unit: "/min" },
+    secondsSinceLastLog: { label: "Time since last log line", kind: "duration", unit: "s" },
+    newPatternCount: { label: "New patterns", kind: "number" },
+    distinctPatternCount: { label: "Distinct patterns", kind: "number" },
+  },
+});
+
 export class WindowMetricsCollector
   implements
     CollectorStrategy<
       LogStreamHealthClient,
       WindowMetricsConfig,
       WindowMetricsResultShape,
-      WindowMetricsAggregatedResult
+      typeof windowMetricsAggregatedFields
     >
 {
   id = WINDOW_METRICS_COLLECTOR_ID;
-  displayName = "Window Metrics";
+  label = "Window metrics";
   description =
-    "Windowed log severity + pattern metrics for a stream (assertable)";
+    "Windowed log severity + pattern metrics for a stream";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [logstreamTransportPlugin];
 
   config = new Versioned({ version: 1, schema: windowMetricsConfigSchema });
   result = new Versioned({ version: 1, schema: windowMetricsResultSchema });
+  resultContract = windowMetricsResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: windowMetricsAggregatedFields,
@@ -306,22 +334,19 @@ export class WindowMetricsCollector
   }
 
   mergeResult(
-    existing: WindowMetricsAggregatedResult | undefined,
-    newRun: HealthCheckRunForAggregation<WindowMetricsResultShape>,
+    { existing, run: newRun }: { existing: WindowMetricsAggregatedResult | undefined; run: HealthCheckRunForAggregation<WindowMetricsResultShape> },
   ): WindowMetricsAggregatedResult {
     const m = newRun.metadata;
     return {
-      avgTotalCount: mergeAverage(existing?.avgTotalCount, m?.totalCount),
-      avgErrorCount: mergeAverage(existing?.avgErrorCount, m?.errorCount),
-      avgFatalCount: mergeAverage(existing?.avgFatalCount, m?.fatalCount),
-      avgWarnCount: mergeAverage(existing?.avgWarnCount, m?.warnCount),
+      avgTotalCount: mergeAverage({ existing: existing?.avgTotalCount, value: m?.totalCount }),
+      avgErrorCount: mergeAverage({ existing: existing?.avgErrorCount, value: m?.errorCount }),
+      avgFatalCount: mergeAverage({ existing: existing?.avgFatalCount, value: m?.fatalCount }),
+      avgWarnCount: mergeAverage({ existing: existing?.avgWarnCount, value: m?.warnCount }),
       avgErrorRatePerMinute: mergeAverage(
-        existing?.avgErrorRatePerMinute,
-        m?.errorRatePerMinute,
+        { existing: existing?.avgErrorRatePerMinute, value: m?.errorRatePerMinute },
       ),
       secondsSinceLastLog: mergeMinMax(
-        existing?.secondsSinceLastLog,
-        m?.secondsSinceLastLog,
+        { existing: existing?.secondsSinceLastLog, value: m?.secondsSinceLastLog },
       ),
     };
   }

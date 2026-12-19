@@ -34,11 +34,12 @@
  * registries when the kind-browser RPC is queried, so the docs always reflect
  * the fully-populated registries regardless of registration order.
  */
-import type {
-  EntityKindRegistry,
-  SpecSchemaDocumentation,
-} from "@checkstack/gitops-common";
+import {
+  type GitOpsKindExtensionPoint,
+  type SpecSchemaDocumentation,
+} from "@checkstack/gitops-backend-api";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
+import { resolveOptionalText } from "@checkstack/common";
 import type { TriggerRegistry } from "./trigger-registry";
 import type { ActionRegistry } from "./action-registry";
 
@@ -95,10 +96,10 @@ export function buildAutomationSpecSchemaDocumentation({
       kind: "Automation",
       fieldPath: "triggers[].config",
       variantId: trigger.qualifiedId,
-      label: trigger.displayName,
+      label: trigger.label,
       description: buildDescription({
         qualifiedId: trigger.qualifiedId,
-        description: trigger.description,
+        description: resolveOptionalText(trigger.description),
       }),
       schema: trigger.config.schema,
     });
@@ -116,10 +117,10 @@ export function buildAutomationSpecSchemaDocumentation({
       kind: "Automation",
       fieldPath: "actions[].config",
       variantId: action.qualifiedId,
-      label: action.displayName,
+      label: action.label,
       description: buildDescription({
         qualifiedId: action.qualifiedId,
-        description: action.description,
+        description: resolveOptionalText(action.description),
       }),
       schema: action.config.schema,
     });
@@ -139,7 +140,7 @@ export function registerAutomationGitOpsDocumentation({
   triggerRegistry,
   actionRegistry,
 }: {
-  kindRegistry: EntityKindRegistry;
+  kindRegistry: GitOpsKindExtensionPoint;
   triggerRegistry: TriggerRegistry;
   actionRegistry: ActionRegistry;
 }): void {

@@ -41,6 +41,7 @@ import {
 } from "./ssrf-guard";
 import { pinnedHttpRequest, type PinnedAddress } from "./pinned-http-transport";
 import { proxyEnvAppliesTo, type ProxyEnv } from "./egress-proxy-env";
+import { resolveOutboundCa } from "./outbound-tls-trust";
 import type { Logger } from "./types";
 
 /** Schemes a guarded fetch may request. */
@@ -96,7 +97,7 @@ export function createGuardedFetch({
    * Issue ONE hop. Pinned to the validated `addresses` unless the caller
    * injected `fetchImpl` or an env egress proxy applies (see the module note).
    */
-  const issueHop = ({
+  const issueHop = async ({
     url,
     parsed,
     init,
@@ -110,15 +111,29 @@ export function createGuardedFetch({
     if (fetchImpl !== undefined) {
       return fetchImpl(url, { ...init, redirect: "manual" });
     }
+    // The platform's extra trusted certificates (Settings > Outbound network),
+    // resolved per request so a change applies on every pod without a restart.
+    const ca =
+      parsed.protocol === "https:" ? await resolveOutboundCa() : undefined;
     if (
       proxyEnvAppliesTo({
         url: parsed,
         ...(proxyEnv === undefined ? {} : { env: proxyEnv }),
       })
     ) {
-      return fetch(url, { ...init, redirect: "manual" });
+      return fetch(url, {
+        ...init,
+        redirect: "manual",
+        ...(ca === undefined ? {} : ({ tls: { ca } } as object)),
+      });
     }
-    return pinnedHttpRequest({ url, init, addresses, denyCidrs });
+    return pinnedHttpRequest({
+      url,
+      init,
+      addresses,
+      denyCidrs,
+      ...(ca === undefined ? {} : { ca }),
+    });
   };
 
   const guarded = async (

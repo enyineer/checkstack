@@ -1,4 +1,6 @@
-import { test, expect, type Page } from "@checkstack/test-utils-frontend/playwright";
+import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { fillDateTime, pickResource } from "./support/pickers";
+import { createSystemViaEditor } from "./support/catalog";
 
 /**
  * Data-isolated, boot-once variant of the "Maintenance windows" E2E coverage.
@@ -11,17 +13,19 @@ import { test, expect, type Page } from "@checkstack/test-utils-frontend/playwri
  *     including the prerequisite catalog system, so parallel specs never collide.
  *   - Asserts ONLY on its own namespaced rows; no global empty-state or global
  *     listing-count assertions (those would race other specs).
- *   - Opens the editor via the always-present toolbar "Create Maintenance"
- *     button, never an empty-state-only CTA.
+ *   - Opens the editor page via the always-present toolbar "Schedule
+ *     maintenance" button, never an empty-state-only CTA.
  *
  * Tests within this file still run SERIALLY on one worker (system -> create ->
  * edit -> delete chain). Parallelism is ACROSS spec files.
  *
  * Routes exercised:
- *   /catalog/config              - create the prerequisite system
- *   /catalog/                    - resolve the created system's id from its row link
- *   /maintenance/config          - manage (list, create, edit, delete) windows
- *   /maintenance/system/:id/...  - history list (the only UI path into detail)
+ *   /systems?configure=1              - create the prerequisite system
+ *   /systems                    - resolve the created system's id from its row link
+ *   /maintenance                 - list and delete windows
+ *   /maintenance/new             - the full-page editor for a new window
+ *   /maintenance/:id/edit        - the full-page editor of one window
+  *   /systems/:id/maintenance  - history list (the only UI path into detail)
  *   /maintenance/:id             - detail page (reached by clicking a history row)
  */
 
@@ -38,95 +42,46 @@ const WINDOW_DESCRIPTION = "Rolling restart of the primary database cluster.";
 /** systemId resolved from the catalog browse row link; shared across tests. */
 let systemId = "";
 
-/**
- * Fill the DateTimePicker that owns the given Date & Time label. The picker has
- * no single labelled input, so we scope to the labelled field group and drive
- * its DD/MM/YYYY + HH/MM text inputs by their placeholders. The editor now wraps
- * each datetime field in a `role="group"` labelled (via aria-labelledby) by its
- * "Start Date & Time" / "End Date & Time" label, so locate the group by role.
- */
-async function fillDateTime({
-  page,
-  label,
-  date,
-}: {
-  page: Page;
-  label: string;
-  date: Date;
-}): Promise<void> {
-  const group = page.getByRole("group", { name: label });
-
-  const pad = (value: number): string => String(value).padStart(2, "0");
-
-  await group.getByPlaceholder("DD").fill(pad(date.getDate()));
-  await group.getByPlaceholder("MM").first().fill(pad(date.getMonth() + 1));
-  await group.getByPlaceholder("YYYY").fill(String(date.getFullYear()));
-  await group.getByPlaceholder("HH").fill(pad(date.getHours()));
-  // The minute input shares the "MM" placeholder with the month field; it is
-  // the second "MM" within the picker (after the month field).
-  await group.getByPlaceholder("MM").last().fill(pad(date.getMinutes()));
-}
 
 test.describe("maintenance windows", () => {
   test("creates the prerequisite system via the catalog UI", async ({
     page,
   }) => {
-    await page.goto("/catalog/config", { waitUntil: "commit" });
+    await page.goto("/systems?configure=1", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Catalog Management" }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    // The shared DB may already contain systems from sibling specs, so the
-    // "Add your first system" empty-state CTA may be absent. Use the
-    // always-present toolbar "Add System" button instead.
-    await page.getByRole("button", { name: "Add System" }).click();
-
-    const dialog = page.getByRole("dialog");
-    await expect(
-      dialog.getByRole("heading", { name: "Create System" }),
-    ).toBeVisible();
-
-    await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await dialog.getByRole("button", { name: "Create System" }).click();
-
-    // Scope to the desktop table: the ResponsiveTable's display:none
-    // MobileCardList duplicates the name, which would trip strict mode.
-    // Generous: this is the create round-trip plus the list refetch, which is
-    // what the removed success toast used to absorb.
-    await expect(page.getByRole("table").getByText(SYSTEM_NAME)).toBeVisible({
-      timeout: 30_000,
-    });
+    // The full-page "New system" editor; it returns to the management list.
+    await createSystemViaEditor({ page, name: SYSTEM_NAME });
   });
 
   test("resolves the created system's id from the catalog browse row", async ({
     page,
   }) => {
-    await page.goto("/catalog/", { waitUntil: "commit" });
+    await page.goto("/systems", { waitUntil: "commit" });
 
     // Systems live inside collapsible group sections (e.g. the synthetic
     // "Ungrouped" group). The shared DB is non-empty and sibling specs add
     // their own systems, so resolve OUR namespaced system's link directly
     // rather than relying on a group header with a specific system count.
-    const systemLink = page.getByRole("link").filter({ hasText: SYSTEM_NAME });
+    const systemLink = page
+      .getByRole("main")
+      .getByRole("link")
+      .filter({ hasText: SYSTEM_NAME });
 
-    // Expand any collapsed group sections so OUR row link is mounted. Click
-    // each collapsed group header (idempotent: skip already-expanded ones).
-    const groupHeaders = page.getByRole("button", { name: /\d+ systems?$/ });
-    await expect(groupHeaders.first()).toBeVisible({ timeout: 30_000 });
-    const headerCount = await groupHeaders.count();
-    for (let i = 0; i < headerCount; i++) {
-      const header = groupHeaders.nth(i);
-      if ((await header.getAttribute("aria-expanded")) !== "true") {
-        await header.click();
-      }
-    }
+    // The Systems landing is a flat table (worst status first); wait for
+    // its rows instead of expanding group sections.
+    await expect(
+      page.getByRole("main").getByTestId("systems-table-row").first(),
+    ).toBeVisible({ timeout: 30_000 });
 
     await expect(systemLink).toBeVisible({ timeout: 30_000 });
 
     const href = await systemLink.getAttribute("href");
     expect(href).toBeTruthy();
-    const match = href?.match(/\/catalog\/system\/([^/?#]+)/);
+    const match = href?.match(/\/systems\/(?!config|map)([^/?#]+)/);
     expect(match?.[1]).toBeTruthy();
     systemId = match?.[1] ?? "";
     expect(systemId).not.toBe("");
@@ -135,97 +90,123 @@ test.describe("maintenance windows", () => {
   test("validates required fields and end-before-start in the editor", async ({
     page,
   }) => {
-    await page.goto("/maintenance/config", { waitUntil: "commit" });
+    await page.goto("/maintenance", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Maintenances", exact: true }),
+      page.getByRole("heading", { name: "Maintenance", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     // Open the editor from the always-present toolbar action (the shared DB may
     // be non-empty, so the empty-state CTA may not be present).
-    await page.getByRole("button", { name: "Create Maintenance" }).click();
+    await page.getByRole("button", { name: "Schedule maintenance" }).click();
 
-    const dialog = page.getByRole("dialog");
+    await expect(page).toHaveURL(/\/maintenance\/new(\?|$)/);
+    const editor = page.locator("#main-content");
     await expect(
-      dialog.getByRole("heading", { name: "Create Maintenance" }),
-    ).toBeVisible();
+      editor.getByRole("heading", { name: "Schedule maintenance", level: 1 }),
+    ).toBeVisible({ timeout: 30_000 });
+    const save = editor.getByRole("button", {
+      name: "Schedule maintenance",
+      exact: true,
+    });
 
-    // 1. Title required: submit with everything blank.
-    await dialog.getByRole("button", { name: "Create" }).click();
-    await expect(page.getByText("Title is required")).toBeVisible();
+    // 1. Title required: Save with everything blank lists the blocker (inline
+    // and in the save bar's "Fix before saving") instead of saving.
+    await save.click();
+    await expect(editor.getByText("Title is required").first()).toBeVisible();
 
     // 2. System required: provide a title but pick no system.
-    await dialog.getByLabel("Title").fill(WINDOW_TITLE);
-    await dialog.getByRole("button", { name: "Create" }).click();
+    await editor.getByLabel("Title").fill(WINDOW_TITLE);
+    await save.click();
     await expect(
-      page.getByText("At least one system must be selected"),
+      editor.getByText("At least one system must be selected").first(),
     ).toBeVisible();
 
     // 3. End-before-start: pick the system, then set end earlier than start.
-    await dialog
-      .getByText(SYSTEM_NAME, { exact: true })
-      .click();
-    await expect(dialog.getByText("1 system(s) selected")).toBeVisible();
+    await pickResource({
+      page,
+      scope: editor,
+      label: "Systems",
+      name: SYSTEM_NAME,
+    });
 
     const start = new Date(Date.now() + 60 * 60 * 1000);
     const endBeforeStart = new Date(Date.now() - 60 * 60 * 1000);
-    await fillDateTime({ page, label: "Start Date & Time", date: start });
-    await fillDateTime({ page, label: "End Date & Time", date: endBeforeStart });
+    await fillDateTime({ page, label: "Start", date: start });
+    await fillDateTime({ page, label: "End", date: endBeforeStart });
 
-    await dialog.getByRole("button", { name: "Create" }).click();
+    await save.click();
     await expect(
-      page.getByText("End date must be after start date"),
+      editor.getByText("End date must be after start date").first(),
     ).toBeVisible();
 
-    // Editor stays open after a validation failure.
-    await expect(
-      dialog.getByRole("heading", { name: "Create Maintenance" }),
-    ).toBeVisible();
+    // The editor stays put after a validation failure.
+    await expect(page).toHaveURL(/\/maintenance\/new(\?|$)/);
 
     // The form is dirty (title, system and dates set), so Cancel opens the
-    // discard-confirm modal instead of closing immediately. Confirm the discard
-    // (modal title "Discard changes?", confirm button "Discard"), scoping to the
-    // discard dialog to avoid the two-dialog strict-mode ambiguity.
-    await dialog.getByRole("button", { name: "Cancel" }).click();
+    // discard-confirm modal instead of leaving immediately. Confirm the
+    // discard (modal title "Discard changes?", confirm button "Discard").
+    await editor.getByRole("button", { name: "Cancel", exact: true }).click();
     const discard = page.getByRole("dialog", { name: "Discard changes?" });
     await expect(discard).toBeVisible();
     await discard.getByRole("button", { name: "Discard" }).click();
+    // Back on the list it was opened from.
     await expect(
-      page.getByRole("dialog", { name: "Create Maintenance" }),
-    ).toBeHidden();
+      page.getByRole("heading", { name: "Maintenance", exact: true }),
+    ).toBeVisible({ timeout: 30_000 });
   });
 
   test("creates a maintenance window and lists it", async ({ page }) => {
-    await page.goto("/maintenance/config", { waitUntil: "commit" });
+    await page.goto("/maintenance", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Maintenances", exact: true }),
+      page.getByRole("heading", { name: "Maintenance", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole("button", { name: "Create Maintenance" }).click();
+    await page.getByRole("button", { name: "Schedule maintenance" }).click();
 
-    const dialog = page.getByRole("dialog");
+    const editor = page.locator("#main-content");
     await expect(
-      dialog.getByRole("heading", { name: "Create Maintenance" }),
-    ).toBeVisible();
+      editor.getByRole("heading", { name: "Schedule maintenance", level: 1 }),
+    ).toBeVisible({ timeout: 30_000 });
 
-    await dialog.getByLabel("Title").fill(WINDOW_TITLE);
-    await dialog.getByLabel("Description").fill(WINDOW_DESCRIPTION);
-    await dialog.getByText(SYSTEM_NAME, { exact: true }).click();
-    await expect(dialog.getByText("1 system(s) selected")).toBeVisible();
+    await editor.getByLabel("Title").fill(WINDOW_TITLE);
+    await editor.getByLabel("Description").fill(WINDOW_DESCRIPTION);
+    await pickResource({
+      page,
+      scope: editor,
+      label: "Systems",
+      name: SYSTEM_NAME,
+    });
 
     const start = new Date(Date.now() + 60 * 60 * 1000);
     const end = new Date(Date.now() + 2 * 60 * 60 * 1000);
-    await fillDateTime({ page, label: "Start Date & Time", date: start });
-    await fillDateTime({ page, label: "End Date & Time", date: end });
+    await fillDateTime({ page, label: "Start", date: start });
+    await fillDateTime({ page, label: "End", date: end });
 
-    await dialog.getByRole("button", { name: "Create" }).click();
+    // The window preview names the picked window in words.
+    await expect(editor.getByTestId("maintenance-window-preview")).toContainText(
+      "(1 hour)",
+    );
 
+    await editor
+      .getByRole("button", { name: "Schedule maintenance", exact: true })
+      .click();
+
+    // The new window opens on its own page, with no "Discard changes?"
+    // prompt in the way (UX re-check N2).
+    await expect(page).toHaveURL(/\/maintenance\/[^/]+(\?|$)/, {
+      timeout: 30_000,
+    });
     await expect(
-      dialog.getByRole("heading", { name: "Create Maintenance" }),
-    ).toBeHidden({ timeout: 30_000 });
+      page.getByRole("heading", { name: WINDOW_TITLE }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("dialog", { name: "Discard changes?" }),
+    ).toHaveCount(0);
 
     // The new window shows in the list with its title and system.
+    await page.goto("/maintenance", { timeout: 30_000 });
     const row = page.getByRole("row", { name: new RegExp(WINDOW_TITLE) });
     await expect(row).toBeVisible();
     await expect(row).toContainText(SYSTEM_NAME);
@@ -235,15 +216,15 @@ test.describe("maintenance windows", () => {
   test("opens the detail page from the system history", async ({ page }) => {
     expect(systemId).not.toBe("");
 
-    await page.goto(`/maintenance/system/${systemId}/history`, {
+    await page.goto(`/systems/${systemId}/incidents?kind=maintenance`, {
       waitUntil: "commit",
     });
 
-    await expect(
-      page.getByRole("heading", {
-        name: new RegExp(`Maintenance History: ${SYSTEM_NAME}`),
-      }),
-    ).toBeVisible({ timeout: 30_000 });
+    // The per-system history is the Maintenance section of the system
+    // hub's Incidents tab now.
+    await expect(page.getByTestId("system-maintenance-section")).toBeVisible({
+      timeout: 30_000,
+    });
 
     const row = page.getByRole("row", { name: new RegExp(WINDOW_TITLE) });
     await expect(row).toBeVisible();
@@ -255,46 +236,61 @@ test.describe("maintenance windows", () => {
       page.getByRole("heading", { name: WINDOW_TITLE }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Maintenance Details" }),
+      page.getByRole("heading", { name: "Maintenance details" }),
     ).toBeVisible();
     await expect(page.getByText(WINDOW_DESCRIPTION)).toBeVisible();
-    // The affected system is rendered as a clickable badge.
-    await expect(page.getByText(SYSTEM_NAME)).toBeVisible();
+    // The affected system is rendered as a clickable badge (scoped to the page
+    // body: the sidebar's Recent list also names the visited system).
+    await expect(
+      page.locator("#main-content").getByText(SYSTEM_NAME, { exact: true }),
+    ).toBeVisible();
   });
 
   test("edits an existing maintenance window", async ({ page }) => {
-    await page.goto("/maintenance/config", { waitUntil: "commit" });
+    await page.goto("/maintenance", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Maintenances", exact: true }),
+      page.getByRole("heading", { name: "Maintenance", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     const row = page.getByRole("row", { name: new RegExp(WINDOW_TITLE) });
     await expect(row).toBeVisible();
-    // The edit action is the first ghost button in the row's Actions cell.
-    await row.getByRole("button").first().click();
+    // Click the edit action by name: the row also has select and Follow buttons.
+    await row.getByRole("button", { name: `Edit ${WINDOW_TITLE}` }).click();
 
-    const dialog = page.getByRole("dialog");
+    await expect(page).toHaveURL(/\/maintenance\/[^/]+\/edit(\?|$)/);
+    const editor = page.locator("#main-content");
     await expect(
-      dialog.getByRole("heading", { name: "Edit Maintenance" }),
-    ).toBeVisible();
+      editor.getByRole("heading", { name: "Edit maintenance", level: 1 }),
+    ).toBeVisible({ timeout: 30_000 });
 
-    const titleInput = dialog.getByLabel("Title");
+    const titleInput = editor.getByLabel("Title");
     await expect(titleInput).toHaveValue(WINDOW_TITLE);
     await titleInput.fill(WINDOW_TITLE_EDITED);
 
-    await dialog.getByRole("button", { name: "Update", exact: true }).click();
+    await editor
+      .getByRole("button", { name: "Save changes", exact: true })
+      .click();
 
+    // Saving opens the window's page, which offers Edit again.
+    await expect(
+      page.getByRole("heading", { name: WINDOW_TITLE_EDITED }),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(
+      page.locator("#main-content").getByRole("button", { name: "Edit", exact: true }),
+    ).toBeVisible();
+
+    await page.goto("/maintenance", { waitUntil: "commit" });
     await expect(
       page.getByRole("row", { name: WINDOW_TITLE_EDITED }),
     ).toBeVisible({ timeout: 30_000 });
   });
 
   test("deletes a maintenance window with confirmation", async ({ page }) => {
-    await page.goto("/maintenance/config", { waitUntil: "commit" });
+    await page.goto("/maintenance", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Maintenances", exact: true }),
+      page.getByRole("heading", { name: "Maintenance", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     const row = page.getByRole("row", { name: WINDOW_TITLE_EDITED });

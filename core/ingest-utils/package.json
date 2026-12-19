@@ -9,8 +9,7 @@
   "main": "src/index.ts",
   "dependencies": {
     "@checkstack/cache-api": "workspace:*",
-    "@checkstack/cache-utils": "workspace:*",
-    "@checkstack/otlp-wire": "workspace:*"
+    "@checkstack/cache-utils": "workspace:*"
   },
   "devDependencies": {
     "@checkstack/tsconfig": "workspace:*",

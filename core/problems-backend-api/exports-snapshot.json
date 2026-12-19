@@ -1,0 +1,30 @@
+{
+  "package": "@checkstack/problems-backend-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "DeferredProblemKindLimits": "interface",
+      "ProblemKindExtensionPoint": "interface",
+      "ProblemKindHandle": "interface",
+      "ProblemKindRegisterInput": "type",
+      "ProblemKindRegistration": "interface",
+      "ProblemLinkEvent": "interface",
+      "ProblemLinkHandle": "interface",
+      "ProblemLinkTypeExtensionPoint": "interface",
+      "ProblemLinkTypeRegisterInput": "type",
+      "ProblemLinkTypeRegistration": "interface",
+      "ProblemMuteHandle": "interface",
+      "ProblemMuteSource": "interface",
+      "ProblemMuteSourceExtensionPoint": "interface",
+      "ProblemNotifyContext": "interface",
+      "ProblemReportInput": "interface",
+      "ProblemReportResult": "interface",
+      "ProblemSnapshot": "interface",
+      "deferProblemKind": "function",
+      "problemKindExtensionPoint": "const",
+      "problemLinkTypeExtensionPoint": "const",
+      "problemMuteSourceExtensionPoint": "const"
+    }
+  },
+  "patterns": []
+}

@@ -37,19 +37,6 @@ import type {
 } from "../storage";
 import type { PreparedSpan } from "./prepare";
 
-/** Everything one stream's flush writes, plus the drop bookkeeping for events. */
-export interface FlushPlan {
-  streamId: string;
-  inserts: InsertSpanInput[];
-  summaries: SummaryFlushInput[];
-  buckets: OpBucketFoldInput[];
-  catalogTouches: CatalogTouchInput[];
-  /** Spans dropped by the per-flush-batch `maxSpansPerTrace` cap. */
-  spanCapDropped: number;
-  /** Spans actually persisted (drives the activity spans delta). */
-  persistedSpanCount: number;
-}
-
 /** Result of the per-trace-per-batch span cap. */
 export interface CappedSpans {
   /** Spans kept after the cap, roots first (their order is otherwise preserved). */
@@ -226,36 +213,6 @@ export function foldAggregates({
     summaries,
     buckets: [...bucketAcc.values()],
     catalogTouches: [...catalog.values()],
-  };
-}
-
-/**
- * Fold one stream's prepared spans into the full flush plan (cap + build inserts
- * + fold aggregates over the kept spans). This composed form assumes every kept
- * span is persisted; the pipeline uses the individual steps above to fold only
- * over the store's actually-inserted subset.
- */
-export function foldStreamSpans({
-  streamId,
-  spans,
-  maxSpansPerTrace,
-}: {
-  streamId: string;
-  spans: PreparedSpan[];
-  maxSpansPerTrace: number;
-}): FlushPlan {
-  const { kept, spanCapDropped } = capStreamSpans({ spans, maxSpansPerTrace });
-  const inserts = buildSpanInserts({ streamId, spans: kept });
-  const { summaries, buckets, catalogTouches } = foldAggregates({ streamId, spans: kept });
-
-  return {
-    streamId,
-    inserts,
-    summaries,
-    buckets,
-    catalogTouches,
-    spanCapDropped,
-    persistedSpanCount: inserts.length,
   };
 }
 

@@ -1,15 +1,22 @@
 import { useEffect, useCallback, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 import {
   createFrontendPlugin,
-  NavbarCenterSlot,
+  extensionScope,
+  readyData,
+  TopBarSearchSlot,
   usePluginClient,
 } from "@checkstack/frontend-api";
 import {
   CommandApi,
+  commandContract,
   pluginMetadata,
   type SearchResult,
 } from "@checkstack/command-common";
 import { NavbarSearch } from "./components/NavbarSearch";
+
+const ext = extensionScope(pluginMetadata);
+
 
 // =============================================================================
 // PLUGIN
@@ -19,11 +26,12 @@ export const commandPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [],
   extensions: [
-    {
-      id: "command.navbar.search",
-      slot: NavbarCenterSlot,
+    ext.slot(TopBarSearchSlot, {
+      id: "navbar.search",
       component: NavbarSearch,
-    },
+      // The palette lists pages without the backend search.
+      optionalReads: [commandContract.search],
+    }),
   ],
 });
 
@@ -187,7 +195,7 @@ export function useGlobalShortcuts(
         // `manageCapability` type. Re-checking the GLOBAL rules only (as this
         // did) contradicted that and silently dropped the shortcuts of
         // team-scoped users - who hold no global `*.manage` rule but are
-        // authorized via their team - so "Create Incident" had a visible palette
+        // authorized via their team - so "Create incident" had a visible palette
         // entry whose keyboard shortcut did nothing. The destination route
         // carries its own guard regardless.
 
@@ -231,6 +239,13 @@ export function useFormatShortcut(): (shortcut: string) => string {
 export function useDebouncedSearch(delayMs: number = 300): {
   results: SearchResult[];
   loading: boolean;
+  /**
+   * The backend search failed: "No results" would be a lie, so the palette
+   * says the search could not run instead.
+   */
+  failed: boolean;
+  /** Re-run the failed backend search. */
+  retry: () => void;
   setQuery: (query: string) => void;
   reset: () => void;
 } {
@@ -238,19 +253,27 @@ export function useDebouncedSearch(delayMs: number = 300): {
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebouncedValue(query, delayMs);
 
-  // useQuery automatically refetches when debouncedQuery changes
-  const { data, isLoading } = commandClient.search.useQuery(
+  // The gated read refetches automatically when debouncedQuery changes.
+  const search = commandClient.search.useGatedQuery(
     { query: debouncedQuery },
     { staleTime: 30_000 } // Cache results for 30 seconds
   );
+  const { refetch } = search;
+  const retry = useCallback(() => {
+    void refetch();
+  }, [refetch]);
 
   const reset = useCallback(() => {
     setQuery("");
   }, []);
 
   return {
-    results: data ?? [],
-    loading: isLoading,
+    // A caller who may not search (denied) gets no backend rows; the page
+    // index and client-side sources still fill the palette.
+    results: search.state === "ready" ? search.data : [],
+    loading: search.state === "loading",
+    failed: search.state === "error",
+    retry,
     setQuery,
     reset,
   };
@@ -271,9 +294,12 @@ export function useCommands(): {
   const commandClient = usePluginClient(CommandApi);
 
   // Fetch all commands (empty query returns all)
-  const { data, isLoading } = commandClient.getCommands.useQuery(undefined, {
+  const read = commandClient.getCommands.useGatedQuery(undefined, {
     staleTime: 60_000, // Cache for 1 minute
   });
+  // Shortcuts are an enhancement: without the list (denied, failed) no
+  // shortcut is registered, which is the neutral fallback.
+  const data = readyData(read);
 
   // Filter to only commands with shortcuts
   const commandsWithShortcuts = useMemo(
@@ -281,7 +307,7 @@ export function useCommands(): {
     [data]
   );
 
-  return { commands: commandsWithShortcuts, loading: isLoading };
+  return { commands: commandsWithShortcuts, loading: read.state === "loading" };
 }
 
 /**
@@ -304,10 +330,14 @@ export function useCommands(): {
  */
 export function GlobalShortcuts(): React.ReactNode {
   const { commands } = useCommands();
-  const navigate = useCallback((route: string) => {
-    // Use window.location for reliable navigation
-    globalThis.location.href = route;
-  }, []);
+  // SPA navigation (no full page reload, so the shell keeps its state).
+  const routerNavigate = useNavigate();
+  const navigate = useCallback(
+    (route: string) => {
+      void routerNavigate(route);
+    },
+    [routerNavigate],
+  );
 
   // For now, pass "*" as access rule since the backend already filters
   // The commands returned from getCommands are already filtered

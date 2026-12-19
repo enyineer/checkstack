@@ -1,10 +1,13 @@
-import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
-  integrationRoutes,
   pluginMetadata,
-  integrationAccess,
+  integrationSettingsPage,
 } from "@checkstack/integration-common";
-import { Webhook } from "lucide-react";
+
+const loadConnectionEditor = () =>
+  import("./pages/ConnectionEditorPage").then((m) => ({
+    default: m.ConnectionEditorPage,
+  }));
 
 /**
  * Integration frontend — now scoped to connection management. The
@@ -15,30 +18,29 @@ import { Webhook } from "lucide-react";
  */
 export const integrationPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
-  routes: [
-    {
-      route: integrationRoutes.routes.list,
-      load: () =>
-        import("./pages/IntegrationsLandingPage").then((m) => ({
-          default: m.IntegrationsLandingPage,
-        })),
-      accessRule: integrationAccess.manage,
-      nav: {
-        group: NavGroups.platform,
-        order: 1,
-        icon: Webhook,
-        label: "Integrations",
+  settings: {
+    pages: [
+      {
+        descriptor: integrationSettingsPage,
+        sectionLayout: "stack",
+        load: () =>
+          import("./pages/IntegrationsLandingPage").then((m) => ({
+            default: m.IntegrationsLandingPage,
+          })),
+        // One provider's connections: the same gate as the page.
+        subRouteLoads: {
+          "/:providerId": () =>
+            import("./pages/ProviderConnectionsPage").then((m) => ({
+              default: m.ProviderConnectionsPage,
+            })),
+          // Create / edit one connection on a full page (gated on the
+          // create / update procedure).
+          "/:providerId/new": loadConnectionEditor,
+          "/:providerId/:connectionId": loadConnectionEditor,
+        },
       },
-    },
-    {
-      route: integrationRoutes.routes.connections,
-      load: () =>
-        import("./pages/ProviderConnectionsPage").then((m) => ({
-          default: m.ProviderConnectionsPage,
-        })),
-      accessRule: integrationAccess.manage,
-    },
-  ],
+    ],
+  },
 });
 
 export default integrationPlugin;

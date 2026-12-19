@@ -1,5 +1,5 @@
 import React from "react";
-import type { LucideIcon } from "lucide-react";
+import type { StatusKind } from "@checkstack/common";
 import {
   Page,
   PageHeader,
@@ -9,14 +9,30 @@ import {
 } from "..";
 import type { BreadcrumbItem } from "./Breadcrumb";
 import { cn } from "../utils";
+import { SHELL_FILL_HEIGHT_ATTR } from "../shell-scroll";
+import {
+  CreateActionOwnerContext,
+  useCreateActionScope,
+} from "./createActionOwner";
 
 interface PageLayoutProps {
   title: string;
   subtitle?: string;
-  icon: LucideIcon;
-  /** Shown in place of the icon when set (see `PageHeader`'s `leading`). */
+  /** Rendered before the title (see `PageHeader`'s `leading`). */
   leading?: React.ReactNode;
   actions?: React.ReactNode;
+  /**
+   * The page's "Create X" header action. It sits after `actions` and is
+   * hidden while an {@link EmptyState} with `ownsCreateAction` (the list's
+   * "No X yet" state, which carries the same call to action) is on the page,
+   * and returns the moment the list has a row. Put EVERY create action of a
+   * list page here, never in `actions`, so the two can never both show.
+   */
+  createAction?: React.ReactNode;
+  /** The page object's status (see `PageHeader`'s `status`). */
+  status?: StatusKind;
+  /** Muted facts line under the title (see `PageHeader`'s `meta`). */
+  meta?: React.ReactNode;
   loading?: boolean;
   allowed?: boolean;
   children: React.ReactNode;
@@ -32,8 +48,13 @@ interface PageLayoutProps {
    * content. The page's own children then own their scrolling (e.g. a chat
    * message list), so the page itself never scrolls. Use for full-height app
    * surfaces (chat, canvases); leave off for normal document-flow pages, which
-   * scroll the main area as usual. Relies on the bounded height chain in
-   * core/frontend's App shell.
+   * scroll the main area as usual. At `md` and up it relies on the bounded
+   * height chain of core/frontend's App shell (`<main>` scrolls). Below `md`
+   * the DOCUMENT scrolls, so the page marks itself `data-fill-height` and the
+   * shell gives its content frame a definite height (the viewport minus the
+   * sticky top bar): the page then fills exactly one screen and its inner
+   * panes scroll, while the top bar stays pinned (see the app-shell docs,
+   * "Full-height surfaces").
    */
   fillHeight?: boolean;
   maxWidth?:
@@ -53,9 +74,11 @@ interface PageLayoutProps {
 export const PageLayout: React.FC<PageLayoutProps> = ({
   title,
   subtitle,
-  icon,
   leading,
   actions,
+  createAction,
+  status,
+  meta,
   loading,
   allowed,
   children,
@@ -66,9 +89,25 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
 }) => {
   // If loading is explicitly true, show loading state
   // If loading is undefined and allowed is false, also show loading state
-  // (this prevents "Access Denied" flash when access rules are still being fetched)
+  // (this prevents "Access denied" flash when access rules are still being fetched)
   const isLoading =
     loading === true || (loading === undefined && allowed === false);
+
+  const createScope = useCreateActionScope();
+  const showCreateAction = createAction !== undefined && createScope.visible;
+  const headerActions =
+    actions !== undefined && actions !== null && actions !== false
+      ? showCreateAction
+        ? (
+            <>
+              {actions}
+              {createAction}
+            </>
+          )
+        : actions
+      : showCreateAction
+        ? createAction
+        : undefined;
 
   // One header for every state, so loading / denied / loaded pages can never
   // render it differently.
@@ -76,9 +115,10 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
     <PageHeader
       title={title}
       subtitle={subtitle}
-      icon={icon}
       leading={leading}
-      actions={actions}
+      actions={headerActions}
+      status={status}
+      meta={meta}
       breadcrumbs={breadcrumbs}
       onBreadcrumbNavigate={onBreadcrumbNavigate}
     />
@@ -110,7 +150,10 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
   }
 
   return (
-    <Page className={fillHeight ? "min-h-0" : undefined}>
+    <Page
+      className={fillHeight ? "min-h-0" : undefined}
+      {...(fillHeight ? { [SHELL_FILL_HEIGHT_ATTR]: "" } : {})}
+    >
       {header}
       <PageContent
         className={fillHeight ? "flex min-h-0 flex-col" : undefined}
@@ -123,7 +166,9 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
             fillHeight ? "flex min-h-0 flex-1 flex-col" : "space-y-6",
           )}
         >
-          {children}
+          <CreateActionOwnerContext.Provider value={createScope.value}>
+            {children}
+          </CreateActionOwnerContext.Provider>
         </div>
       </PageContent>
     </Page>

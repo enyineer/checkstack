@@ -2,7 +2,7 @@ import { describe, it, expect } from "bun:test";
 import type {
   PushTokenLookupResult,
   PushTokenVerifier,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import type { SourceBinding } from "@checkstack/telemetry-common";
 import { createMetricstreamPushTokenLookup } from "./token-lookup";
 

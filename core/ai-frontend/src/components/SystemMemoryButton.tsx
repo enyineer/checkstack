@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useApi, accessApiRef } from "@checkstack/frontend-api";
-import type { System } from "@checkstack/catalog-common";
 import { aiAccess } from "@checkstack/ai-common";
 import {
   Button,
@@ -14,9 +13,17 @@ import {
 import { Brain } from "lucide-react";
 import { MemoryList } from "./MemoryList";
 
+export interface SystemMemoryButtonProps {
+  /** Id of the system whose `system`-scoped memories to list. */
+  systemId: string;
+  /** Display name of the system, used in the sheet description. */
+  systemName: string;
+}
+
 /**
- * Fills catalog's `SystemMetaSlot` (the System Details "About" sidebar, next to
- * Contacts / Links / Groups) with a compact "Assistant Memories" button.
+ * A compact "Assistant Memories" button for a system detail sidebar. The
+ * owning domain plugin (catalog) mounts it in its System Details "About"
+ * sidebar via `loadSystemMemoryButton`.
  * Clicking it opens a Sheet listing the `system`-scoped memories the assistant
  * has saved about THIS system. This replaces the old always-open card that ate
  * the whole sidebar.
@@ -26,7 +33,10 @@ import { MemoryList } from "./MemoryList";
  * users who lack it. Delete / always-apply inside the sheet are server-enforced
  * (`ai.memory.manage`).
  */
-export function SystemMemoryButton({ system }: { system: System }) {
+export function SystemMemoryButton({
+  systemId,
+  systemName,
+}: SystemMemoryButtonProps) {
   const accessApi = useApi(accessApiRef);
   const { allowed: canReadMemory } = accessApi.useAccess(aiAccess.memoryRead);
   const [open, setOpen] = useState(false);
@@ -36,12 +46,12 @@ export function SystemMemoryButton({ system }: { system: System }) {
   return (
     <div className="border-t border-border/60 pt-4">
       <Button
-        variant="outline"
+        variant="secondary"
         className="w-full justify-start"
         onClick={() => setOpen(true)}
       >
         <Brain className="mr-2 h-4 w-4" />
-        Assistant Memories
+        Assistant memories
       </Button>
 
       <Sheet open={open} onOpenChange={setOpen}>
@@ -49,13 +59,13 @@ export function SystemMemoryButton({ system }: { system: System }) {
           <SheetHeader>
             <SheetTitle>Assistant memory</SheetTitle>
             <SheetDescription>
-              Durable facts the assistant has saved about {system.name}. Delete
+              Durable facts the assistant has saved about {systemName}. Delete
               any that are stale, or toggle whether one is always applied.
             </SheetDescription>
           </SheetHeader>
           <SheetBody>
             <MemoryList
-              systemId={system.id}
+              systemId={systemId}
               emptyTitle="No memories for this system"
               emptyDescription="The assistant saves a memory here when it learns a lasting, non-obvious fact about this system."
             />

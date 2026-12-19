@@ -1,14 +1,14 @@
 import { extractErrorMessage } from "@checkstack/common";
 import type { Logger } from "@checkstack/common";
 import type { TemplateContext } from "@checkstack/template-engine";
+import { renderTemplatableConfig } from "@checkstack/backend-api";
 import {
-  renderTemplatableConfig,
-  type CollectorResult,
+  collectorErrorMessage,
   type CollectorRunContext,
   type RegisteredCollector,
   type HealthCheckStrategy,
   type TransportTimings,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 
 /**
  * The shared health-check execution engine used by BOTH the core queue
@@ -79,6 +79,23 @@ export function buildTemplateContext(
   };
 }
 
+/** A run's or a collector's graded outcome. */
+export type CollectionVerdict = "healthy" | "degraded" | "unhealthy";
+
+const VERDICT_RANK: Record<CollectionVerdict, number> = {
+  healthy: 0,
+  degraded: 1,
+  unhealthy: 2,
+};
+
+/** The worse of two verdicts. */
+export function worseCollectionVerdict(
+  a: CollectionVerdict,
+  b: CollectionVerdict,
+): CollectionVerdict {
+  return VERDICT_RANK[b] > VERDICT_RANK[a] ? b : a;
+}
+
 /** A collector's finished, storage-ready outcome. */
 export interface CollectorOutcome {
   /** Key under which {@link storedResult} is filed in `collectorResults`. */
@@ -87,6 +104,13 @@ export interface CollectorOutcome {
   success: boolean;
   /** The failure message when `success` is false; drives the run's error. */
   error?: string;
+  /**
+   * The collector's verdict. A failed rule of severity `degraded` makes it
+   * `degraded`; a transport error or an `unhealthy` rule makes it
+   * `unhealthy`. Defaults from `success` (true => healthy, false =>
+   * unhealthy) when the caller does not grade results.
+   */
+  verdict?: CollectionVerdict;
   /** The value stored under `storageKey`, already post-processed by the caller. */
   storedResult: Record<string, unknown>;
 }
@@ -115,10 +139,29 @@ export interface HealthCheckCollectionOutcome {
   latencyMs: number;
   /** Whether any collector failed (or the sequence threw/timed out). */
   hasCollectorError: boolean;
+  /**
+   * The run's verdict: the worst collector verdict. `unhealthy` when the
+   * sequence aborted. A run whose only failures are `degraded` rules is
+   * `degraded`, not `unhealthy`.
+   */
+  verdict: CollectionVerdict;
+  /** The thrown error when {@link aborted}; callers classify its stage. */
+  abortError?: unknown;
   /** The first failure message, when there was one. */
   errorMessage?: string;
   /** Each non-skipped collector's stored result, keyed by its storage key. */
   collectorResults: Record<string, unknown>;
+}
+
+/**
+ * A collector's result as the hooks see it: the transport failure is flattened
+ * to its message (a collector may report a bare string or a structured
+ * failure).
+ */
+export interface EngineCollectorResult {
+  result: unknown;
+  /** Set only when the probe could not complete (a transport failure). */
+  error?: string;
 }
 
 /** Injected, caller-specific edges around the shared execution sequence. */
@@ -150,7 +193,7 @@ export interface HealthCheckCollectionHooks<TEntry> {
   mapResult(args: {
     entry: TEntry;
     registered: RegisteredCollector;
-    collectorResult: CollectorResult<unknown>;
+    collectorResult: EngineCollectorResult;
   }): CollectorOutcome;
   /** Turn a collector that threw into its stored (failed) outcome. */
   mapError(args: {
@@ -162,6 +205,12 @@ export interface HealthCheckCollectionHooks<TEntry> {
 
 export interface RunHealthCheckCollectionParams<TEntry> {
   strategy: HealthCheckStrategy;
+  /**
+   * How long the client's `close()` may take before the run moves on without
+   * it (default {@link CLIENT_CLOSE_TIMEOUT_MS}). The teardown wait is never
+   * part of the run's latency.
+   */
+  closeTimeoutMs?: number;
   /**
    * The strategy config, already secret-resolved by the caller. The engine
    * renders its `x-templatable` fields before building the client.
@@ -182,6 +231,37 @@ export interface RunHealthCheckCollectionParams<TEntry> {
   hooks: HealthCheckCollectionHooks<TEntry>;
 }
 
+/** How long a transport client may take to close before the run moves on. */
+export const CLIENT_CLOSE_TIMEOUT_MS = 5000;
+
+/**
+ * Await a client's `close()` inside a bounded teardown window. A failing or
+ * hanging close is swallowed (and the wait abandoned after
+ * {@link CLIENT_CLOSE_TIMEOUT_MS}): a broken teardown must never mask the run
+ * outcome or stall the executor.
+ */
+async function closeClientBounded({
+  client,
+  timeoutMs = CLIENT_CLOSE_TIMEOUT_MS,
+}: {
+  client: { close(): Promise<void> };
+  timeoutMs?: number;
+}): Promise<void> {
+  let handle: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      client.close(),
+      new Promise<void>((resolve) => {
+        handle = setTimeout(resolve, timeoutMs);
+      }),
+    ]);
+  } catch {
+    // Best-effort close.
+  } finally {
+    if (handle !== undefined) clearTimeout(handle);
+  }
+}
+
 /**
  * Run one health check's transport + collectors for ONE resolved environment,
  * returning a sink-agnostic {@link HealthCheckCollectionOutcome}. The caller
@@ -189,6 +269,7 @@ export interface RunHealthCheckCollectionParams<TEntry> {
  */
 export async function runHealthCheckCollection<TEntry>({
   strategy,
+  closeTimeoutMs,
   strategyConfig,
   collectors,
   runContext,
@@ -208,6 +289,7 @@ export async function runHealthCheckCollection<TEntry>({
   const collectorResults: Record<string, unknown> = {};
   let hasCollectorError = false;
   let errorMessage: string | undefined;
+  let verdict: CollectionVerdict = "healthy";
 
   // Captured before `close()` in the finally, so a caller can lift the
   // strategy's sub-phase timings even though the engine owns the client. Only
@@ -234,6 +316,9 @@ export async function runHealthCheckCollection<TEntry>({
   const abortController = new AbortController();
   const { signal } = abortController;
   let timedOut = false;
+  // Wall time of the build + collect sequence, captured BEFORE the (awaited)
+  // client teardown so closing a slow transport never inflates the latency.
+  let workElapsedMs: number | undefined;
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
 
   try {
@@ -245,17 +330,14 @@ export async function runHealthCheckCollection<TEntry>({
         schema: strategy.config.schema,
         context: templateContext,
       });
-      const built = await strategy.createClient(renderedStrategyConfig, {
+      const built = await strategy.createClient({
+        config: renderedStrategyConfig,
         signal,
       });
       if (timedOut) {
         // The build finished after the run already timed out and returned:
         // nobody will use (or close) this client, so release it now.
-        try {
-          built.close();
-        } catch {
-          // Best-effort close of an orphaned client.
-        }
+        await closeClientBounded({ client: built, timeoutMs: closeTimeoutMs });
         return;
       }
       connectedClient = built;
@@ -298,7 +380,20 @@ export async function runHealthCheckCollection<TEntry>({
                 signal,
                 ...(secretEnv ? { secretEnv } : {}),
               });
-              return hooks.mapResult({ entry, registered, collectorResult });
+              return hooks.mapResult({
+                entry,
+                registered,
+                collectorResult: {
+                  result: collectorResult.result,
+                  ...(collectorResult.error === undefined
+                    ? {}
+                    : {
+                        error: collectorErrorMessage({
+                          error: collectorResult.error,
+                        }),
+                      }),
+                },
+              });
             } catch (error) {
               return hooks.mapError({ entry, registered, error });
             }
@@ -311,12 +406,17 @@ export async function runHealthCheckCollection<TEntry>({
           // The per-collector body catches its own errors, so this is a
           // defensive path; treat it as a collector failure.
           hasCollectorError = true;
+          verdict = "unhealthy";
           if (!errorMessage) errorMessage = String(outcome.reason);
           continue;
         }
         const value = outcome.value;
         if ("skipped" in value) continue;
         collectorResults[value.storageKey] = value.storedResult;
+        const collectorVerdict: CollectionVerdict =
+          value.verdict ??
+          (!value.success || value.error ? "unhealthy" : "healthy");
+        verdict = worseCollectionVerdict(verdict, collectorVerdict);
         if (!value.success || value.error) {
           hasCollectorError = true;
           if (!errorMessage) errorMessage = value.error;
@@ -342,7 +442,9 @@ export async function runHealthCheckCollection<TEntry>({
             }, timeoutMs);
           }),
         ]));
+    workElapsedMs = Math.round(performance.now() - start);
   } catch (error) {
+    workElapsedMs = Math.round(performance.now() - start);
     // A thrown build (createClient) or a timeout lands here. `connected`
     // reflects whether the client was built, mirroring the pre-extraction
     // executors' `metadata.connected`.
@@ -351,8 +453,10 @@ export async function runHealthCheckCollection<TEntry>({
       aborted: true,
       connectionTimeMs,
       clientTimings: readClientTimings(),
-      latencyMs: Math.round(performance.now() - start),
+      latencyMs: workElapsedMs ?? Math.round(performance.now() - start),
       hasCollectorError: true,
+      verdict: "unhealthy",
+      abortError: error,
       errorMessage: errorMessage ?? extractErrorMessage(error),
       collectorResults,
     };
@@ -360,10 +464,11 @@ export async function runHealthCheckCollection<TEntry>({
     // Clear the hard-timeout timer as soon as the work settles, so a fast run
     // does not keep a dangling timer (and its closure) alive for timeoutMs.
     if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
-    try {
-      connectedClient?.close();
-    } catch {
-      // Best-effort close; a failed teardown must not mask the run outcome.
+    if (connectedClient) {
+      await closeClientBounded({
+        client: connectedClient,
+        timeoutMs: closeTimeoutMs,
+      });
     }
   }
 
@@ -372,8 +477,9 @@ export async function runHealthCheckCollection<TEntry>({
     aborted: false,
     connectionTimeMs,
     clientTimings: readClientTimings(),
-    latencyMs: Math.round(performance.now() - start),
+    latencyMs: workElapsedMs ?? Math.round(performance.now() - start),
     hasCollectorError,
+    verdict,
     errorMessage,
     collectorResults,
   };

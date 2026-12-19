@@ -1,8 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
-import { createMockRpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext, createMockLogger } from "@checkstack/test-utils-backend";
 import type { Logger } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
 import { createCatalogRouter } from "./router";
 import type { CatalogCache } from "./cache";
 
@@ -28,22 +27,25 @@ function makeRouter() {
     },
     wrapGroups: (loader) => loader(),
     wrapSystem: (_id, loader) => loader(),
-    wrapGroupsForSystem: (_id, loader) => loader(),
-    wrapViews: (loader) => loader(),
     wrapContacts: (_id, loader) => loader(),
     wrapLinks: (_id, loader) => loader(),
     invalidateTopology: async () => 0,
-    invalidateViews: async () => 0,
     invalidateContacts: async () => {},
     invalidateLinks: async () => {},
     scope: {} as CatalogCache["scope"],
   };
-  // select().from(systems) is awaitable and also chains where().orderBy().
+  // select().from(systems) is awaitable and also chains where().orderBy()
+  // (and .limit(), which the service now applies in SQL after the scope).
   const database = {
     select: mock(() => ({
       from: mock(() =>
         Object.assign(Promise.resolve(systems), {
-          where: () => ({ orderBy: () => Promise.resolve(systems) }),
+          where: () => ({
+            orderBy: () =>
+              Object.assign(Promise.resolve(systems), {
+                limit: (n: number) => Promise.resolve(systems.slice(0, n)),
+              }),
+          }),
         }),
       ),
     })),
@@ -52,7 +54,6 @@ function makeRouter() {
     database: database as never,
     notificationClient: {} as never,
     authClient: {} as never,
-    gitOpsClient: {} as never,
     pluginId: "test-catalog",
     cache,
     logger: createMockLogger() as Logger,
@@ -60,7 +61,7 @@ function makeRouter() {
   return { router, cachedLoads: () => cachedLoads };
 }
 
-describe("catalog getSystems name search", () => {
+describe("catalog listSystems name search", () => {
   // Services are trusted: every system counts as readable.
   const context = createMockRpcContext({
     user: { type: "service" as const, pluginId: "test" },
@@ -68,15 +69,15 @@ describe("catalog getSystems name search", () => {
 
   it("serves no-input calls from the shared cache (unchanged path)", async () => {
     const { router, cachedLoads } = makeRouter();
-    const result = await call(router.getSystems, undefined, { context });
+    const result = await call(router.listSystems, undefined, { context });
     expect(result.systems).toHaveLength(3);
     expect(cachedLoads()).toBe(1);
   });
 
-  it("bypasses the cache for a name search and applies limit after narrowing", async () => {
+  it("bypasses the cache for a name search and applies the limit in the query", async () => {
     const { router, cachedLoads } = makeRouter();
     const result = await call(
-      router.getSystems,
+      router.listSystems,
       { query: "alp", limit: 2 },
       { context },
     );
@@ -87,7 +88,7 @@ describe("catalog getSystems name search", () => {
   it("returns every match when only a query is given", async () => {
     const { router } = makeRouter();
     const result = await call(
-      router.getSystems,
+      router.listSystems,
       { query: "alp" },
       { context },
     );

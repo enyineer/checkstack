@@ -1,15 +1,14 @@
 import React from "react";
-import { cn } from "@checkstack/ui";
+import { cn, formatDateTime } from "@checkstack/ui";
 import { EnvironmentPill, SourcePill } from "./EnvironmentPill";
 import { HealthCheckSparkline } from "./HealthCheckSparkline";
 import { HealthStatusPill } from "./HealthStatusPill";
 import {
   countHealthy,
-  pausedToTone,
-  statusToLabel,
-  statusToTone,
-  toneStyles,
-  type StatusTone,
+  pausedToKind,
+  checkStatusWord,
+  statusToKind,
+  kindStyles,
 } from "./healthcheckDisplay.logic";
 import type {
   StateThresholds,
@@ -44,7 +43,7 @@ export interface HealthCheckOverviewItem {
   environmentId?: string | null;
   /**
    * Human-readable env name for an env-scoped row. The overview fetches the
-   * system's `getSystemEnvironments` and resolves the env id → name here so
+   * system's `listSystemEnvironments` and resolves the env id → name here so
    * each row carries a stable operator-facing label.
    */
   environmentName?: string;
@@ -92,7 +91,7 @@ export function formatCompactTime(date: Date | undefined): string {
  */
 export function formatLastHealthy(date: Date | undefined): string {
   if (!date) return "Never healthy";
-  return `Healthy until ${formatCompactTime(date)} ago`;
+  return `Up until ${formatCompactTime(date)} ago`;
 }
 
 /**
@@ -105,19 +104,19 @@ export const HealthCheckOverviewRow: React.FC<{
   item: HealthCheckOverviewItem;
   onSelect: (item: HealthCheckOverviewItem) => void;
 }> = ({ item, onSelect }) => {
-  const tone = statusToTone({ status: item.state });
+  const kind = statusToKind({ status: item.state });
   const historyLength = item.recentStatusHistory.length;
   const healthyCount = countHealthy({ history: item.recentStatusHistory });
-  // A paused check is dormant — render a "Paused" pill (unknown tone) instead
+  // A paused check is dormant — render a "Paused" pill (nodata) instead
   // of the run-evaluated status, since its stale runs are not a meaningful
   // current verdict. The accent stripe and the healthy/total figure +
   // sparkline still reflect the pre-pause history for context.
-  const displayTone = item.paused
-    ? (pausedToTone({ paused: true }) as StatusTone)
-    : tone;
+  const displayKind = item.paused
+    ? pausedToKind({ paused: true })
+    : kind;
   const displayLabel = item.paused
     ? "Paused"
-    : statusToLabel({ status: item.state });
+    : checkStatusWord({ status: item.state });
   // An env-scoped row carries the env name as a pill next to the check name.
   // `null` is the env-less slice; `undefined` is the single-row rollup (no
   // pill). A non-null env with no resolved name has been deleted from the
@@ -137,7 +136,7 @@ export const HealthCheckOverviewRow: React.FC<{
       <span
         className={cn(
           "absolute inset-y-0 left-0 w-1",
-          toneStyles[displayTone].accent,
+          kindStyles[displayKind].accent,
         )}
         aria-hidden
       />
@@ -152,7 +151,7 @@ export const HealthCheckOverviewRow: React.FC<{
           {item.sourceLabel && <SourcePill label={item.sourceLabel} />}
         </div>
         <HealthStatusPill
-          tone={displayTone}
+          status={displayKind}
           label={displayLabel}
           className="self-start"
         />
@@ -165,7 +164,7 @@ export const HealthCheckOverviewRow: React.FC<{
             className="text-[11px] leading-none text-muted-foreground"
             title={
               item.lastSuccessfulRunAt
-                ? `Last healthy run: ${item.lastSuccessfulRunAt.toLocaleString()}`
+                ? `Last healthy run: ${formatDateTime(item.lastSuccessfulRunAt)}`
                 : "No successful run recorded yet"
             }
           >
@@ -180,7 +179,7 @@ export const HealthCheckOverviewRow: React.FC<{
           <span className="text-lg font-semibold leading-none tabular-nums text-foreground">
             {healthyCount}/{historyLength}
           </span>
-          <span className="mt-0.5 block text-[10px] uppercase tracking-wide text-muted-foreground">
+          <span className="mt-0.5 block text-[10px] text-muted-foreground">
             healthy
           </span>
         </div>

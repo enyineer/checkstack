@@ -7,6 +7,10 @@
     "**/*.css"
   ],
   "main": "src/index.tsx",
+  "exports": {
+    ".": "./src/index.tsx",
+    "./public-kit": "./src/public-kit/index.ts"
+  },
   "checkstack": {
     "type": "frontend"
   },
@@ -16,13 +20,14 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "dependencies": {
-    "@checkstack/status-page-common": "workspace:*",
     "@checkstack/auth-frontend": "workspace:*",
-    "@checkstack/catalog-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/status-page-common": "workspace:*",
+    "@checkstack/tips-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
-    "lucide-react": "^1.17.0",
+    "@tanstack/react-query": "^5.100.14",
+    "lucide-react": "^1.91.0",
     "react": "19.2.7",
     "react-router": "^8.5.1"
   },

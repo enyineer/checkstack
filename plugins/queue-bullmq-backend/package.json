@@ -20,7 +20,7 @@
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/queue-api": "workspace:*",
     "@checkstack/queue-bullmq-common": "workspace:*",
-    "bullmq": "^5.66.4",
+    "bullmq": "^6.7.14",
     "zod": "^4.0.0",
     "@checkstack/common": "workspace:*"
   },

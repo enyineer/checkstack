@@ -1,0 +1,24 @@
+{
+  "package": "@checkstack/catalog-backend-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "CATALOG_GROUP_ENTITY_KIND": "const",
+      "CATALOG_SYSTEM_ENTITY_KIND": "const",
+      "SituationRelay": "interface",
+      "SystemHubChangeHook": "interface",
+      "SystemHubContributor": "interface",
+      "SystemHubExtensionPoint": "interface",
+      "SystemHubReadContext": "interface",
+      "SystemHubResult": "type",
+      "SystemHubSourceAccess": "type",
+      "SystemHubStatusPart": "interface",
+      "SystemSituationPart": "interface",
+      "situationRelay": "function",
+      "systemHubChangeHook": "function",
+      "systemHubExtensionPoint": "const",
+      "withSystemSituationRelay": "function"
+    }
+  },
+  "patterns": []
+}

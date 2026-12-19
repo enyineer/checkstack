@@ -24,17 +24,13 @@ describe("buildInitialScope — trigger.actor", () => {
     expect(trigger.payload).toEqual({ incidentId: "i1" });
   });
 
-  it("exposes trigger.id and the canonical trigger.event (with eventId alias)", () => {
+  it("exposes trigger.id and trigger.event (no legacy eventId alias)", () => {
     const scope = buildInitialScope(base);
-    const trigger = scope.trigger as {
-      id: unknown;
-      event: unknown;
-      eventId: unknown;
-    };
+    const trigger = scope.trigger as Record<string, unknown>;
     expect(trigger.id).toBe("t1");
-    // `event` is canonical (matches the editor + script contract); `eventId`
-    // stays as a back-compat alias.
+    // `event` is the one key (matches the editor + script contract); the old
+    // `eventId` alias was rewritten away by migration 0019.
     expect(trigger.event).toBe("incident.created");
-    expect(trigger.eventId).toBe("incident.created");
+    expect("eventId" in trigger).toBe(false);
   });
 });

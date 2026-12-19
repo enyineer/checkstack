@@ -1,5 +1,6 @@
 import * as React from "react";
-import { cn } from "../utils";
+import { cn, focusRing } from "../utils";
+import { useFormControlId } from "./form-control-id";
 
 export interface InputProps
   extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -10,17 +11,30 @@ export interface InputProps
    * provided, still wins.
    */
   invalid?: boolean;
+  /**
+   * `bare`: no border, background or focus ring, for an input that sits inside
+   * its own framed row (the command palette, a combobox search). Use this
+   * instead of overriding `border-0` / `ring-0` in `className`: the shared
+   * focus ring keeps a 2px offset that still draws a frame when only the ring
+   * width is zeroed.
+   */
+  appearance?: "field" | "bare";
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, invalid, "aria-invalid": ariaInvalid, ...props }, ref) => {
+  ({ className, type, invalid, appearance = "field", "aria-invalid": ariaInvalid, id, ...props }, ref) => {
     const isInvalid = ariaInvalid ?? invalid;
+    const controlId = useFormControlId(id);
     return (
       <input
+        id={controlId}
         type={type}
         aria-invalid={isInvalid}
         className={cn(
-          "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-8 w-full text-sm placeholder:text-muted-foreground placeholder:italic disabled:cursor-not-allowed disabled:opacity-50",
+          appearance === "bare"
+            ? "border-0 bg-transparent px-0 py-1 outline-none"
+            : [focusRing, "rounded border border-input bg-card px-2.5 py-1"],
           isInvalid &&
             "border-destructive focus:ring-destructive aria-invalid:border-destructive",
           className,

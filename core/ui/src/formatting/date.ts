@@ -6,7 +6,12 @@
  * in the user's preferred locale. They accept a `Date`, an ISO/parseable
  * string, or a numeric epoch (milliseconds) and return an empty string for
  * absent or invalid input so callers never surface "Invalid Date" in the UI.
+ *
+ * They render in the user's display time zone preference (Settings >
+ * Appearance: local time, UTC or a named zone, see `time-zone.ts`).
  */
+
+import { getTimeZonePreference, resolveIntlZone } from "./time-zone";
 
 export type DateInput = Date | string | number;
 
@@ -16,6 +21,11 @@ function toDate(value: DateInput | null | undefined): Date | null {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return date;
+}
+
+/** The user's display zone (`undefined` = the browser's own). */
+function zone(): string | undefined {
+  return resolveIntlZone({ preference: getTimeZonePreference() });
 }
 
 /** Default options for a short human-readable date (e.g. "Jan 5, 2025"). */
@@ -49,7 +59,7 @@ const TIME_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
 export function formatDate(value: DateInput | null | undefined): string {
   const date = toDate(value);
   if (!date) return "";
-  return date.toLocaleDateString(undefined, DATE_FORMAT_OPTIONS);
+  return date.toLocaleDateString(undefined, { ...DATE_FORMAT_OPTIONS, timeZone: zone() });
 }
 
 /**
@@ -60,7 +70,7 @@ export function formatDate(value: DateInput | null | undefined): string {
 export function formatDateTime(value: DateInput | null | undefined): string {
   const date = toDate(value);
   if (!date) return "";
-  return date.toLocaleString(undefined, DATE_TIME_FORMAT_OPTIONS);
+  return date.toLocaleString(undefined, { ...DATE_TIME_FORMAT_OPTIONS, timeZone: zone() });
 }
 
 /**
@@ -71,5 +81,5 @@ export function formatDateTime(value: DateInput | null | undefined): string {
 export function formatTime(value: DateInput | null | undefined): string {
   const date = toDate(value);
   if (!date) return "";
-  return date.toLocaleTimeString(undefined, TIME_FORMAT_OPTIONS);
+  return date.toLocaleTimeString(undefined, { ...TIME_FORMAT_OPTIONS, timeZone: zone() });
 }

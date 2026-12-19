@@ -1,7 +1,7 @@
 import type {
   CollectorRegistry,
   HealthCheckRegistry,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   ASSERTIONS_AGG_KEY,
   AssertionOutcomeSchema,
@@ -151,11 +151,11 @@ export function aggregateCollectorData(
         data;
 
       // Call mergeResult to incrementally aggregate
-      const merged = registered.collector.mergeResult(existing, {
+      const merged = registered.collector.mergeResult({ existing, run: {
         status: run.status as "healthy" | "unhealthy" | "degraded",
         latencyMs: run.latencyMs,
         metadata: collectorMetadata,
-      });
+      } });
 
       aggregatedByUuid.set(uuid, {
         collectorId,
@@ -280,8 +280,7 @@ export function mergeAggregatedBucketResults(params: {
           merged === undefined
             ? data
             : registeredStrategy.aggregatedResult.mergeAggregatedStates(
-                merged,
-                data,
+                { a: merged, b: data },
               );
       }
       if (merged) {
@@ -350,8 +349,7 @@ export function mergeAggregatedBucketResults(params: {
         merged === undefined
           ? stateData
           : registered.collector.aggregatedResult.mergeAggregatedStates(
-              merged,
-              stateData,
+              { a: merged, b: stateData },
             );
     }
 

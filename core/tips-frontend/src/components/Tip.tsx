@@ -9,6 +9,7 @@ import {
 import type { PluginMetadata } from "@checkstack/common";
 import { Lightbulb, X } from "lucide-react";
 import { useTipState } from "../hooks/useTipState";
+import { TipGateResolver, type TipGate } from "./TipGateResolver";
 
 export interface TipProps {
   /**
@@ -59,6 +60,21 @@ export interface TipProps {
 
   /** Optional className applied to the lightbulb button. */
   triggerClassName?: string;
+
+  /**
+   * Who the tip is for. REQUIRED when the tip has an `action` (enforced by the
+   * tip-gate audit test) and whenever the text suggests something the reader
+   * may not be allowed to do. When the verdict is false the tip is hidden, or
+   * shows `readOnly` text when given. See {@link TipGate}.
+   */
+  gate?: TipGate;
+
+  /**
+   * What a reader without the gate's access sees instead: same lightbulb, no
+   * action, wording for someone who can look but not change. Omit to hide the
+   * tip from them.
+   */
+  readOnly?: { title?: string; description?: React.ReactNode };
 }
 
 /**
@@ -77,7 +93,7 @@ export interface TipProps {
  * Soft closes (clicking outside the popover, Escape) just close the
  * popover for now — the lightbulb remains so the user can re-open it.
  */
-export const Tip: React.FC<TipProps> = ({
+const TipBody: React.FC<Omit<TipProps, "gate" | "readOnly">> = ({
   plugin,
   id,
   title,
@@ -112,7 +128,7 @@ export const Tip: React.FC<TipProps> = ({
             type="button"
             aria-label={`Show tip: ${title}`}
             className={cn(
-              "inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-warning/5 text-warning hover:bg-warning/10 hover:text-warning/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warning/40 transition-colors",
+              "inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors",
               triggerClassName,
             )}
           >
@@ -128,7 +144,7 @@ export const Tip: React.FC<TipProps> = ({
             <div className="flex min-w-0 items-center gap-2">
               <span
                 aria-hidden
-                className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-warning/10 text-warning"
+                className="inline-flex size-6 shrink-0 items-center justify-center rounded border border-border bg-surface-inset text-muted-foreground"
               >
                 <Lightbulb className="size-3.5" />
               </span>
@@ -170,3 +186,28 @@ export const Tip: React.FC<TipProps> = ({
     </span>
   );
 };
+
+/**
+ * The public tip: applies the optional `gate` (see {@link TipGate}) and then
+ * renders {@link TipBody}. Without a verdict yet, or when the reader may not do
+ * what the tip suggests, only the wrapped element is rendered.
+ */
+export const Tip: React.FC<TipProps> = ({ gate, readOnly, ...rest }) => (
+  <TipGateResolver gate={gate}>
+    {({ allowed, loading }) => {
+      if (loading) return <>{rest.children}</>;
+      if (allowed) return <TipBody {...rest} />;
+      if (readOnly) {
+        return (
+          <TipBody
+            {...rest}
+            title={readOnly.title ?? rest.title}
+            description={readOnly.description ?? rest.description}
+            action={undefined}
+          />
+        );
+      }
+      return <>{rest.children}</>;
+    }}
+  </TipGateResolver>
+);

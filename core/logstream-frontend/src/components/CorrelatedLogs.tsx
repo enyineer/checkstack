@@ -9,19 +9,17 @@ import {
   CardContent,
   StatusBadge,
   Skeleton,
+  QueryErrorState,
   formatDateTime,
 } from "@checkstack/ui";
 import {
+  logSeverityToKind,
   LogstreamApi,
   type FindEventsByTraceIdMatch,
 } from "@checkstack/logstream-common";
 import { ArrowUpRight } from "lucide-react";
-import { buildExploreHref } from "../lib/explore-link";
-import {
-  severityBandIcon,
-  severityBandLabel,
-  severityBandToTone,
-} from "../lib/severity-tone";
+import { buildSignalsLogsHref } from "../lib/explore-link";
+import { severityBandLabel } from "../lib/severity-tone";
 
 /** Pad (ms) applied to the trace's span window before the log lookup - a
  * correlated line can be stamped slightly outside the span window (clock skew,
@@ -56,10 +54,10 @@ function StreamGroup({
           {match.streamName}
         </span>
         <Link
-          to={buildExploreHref({ streamId: match.id, traceId, from, to })}
+          to={buildSignalsLogsHref({ streamId: match.id, traceId, from, to })}
           className="inline-flex shrink-0 items-center gap-1 text-xs text-primary transition-colors hover:underline"
         >
-          Open in Explore
+          Open in Signals
           <ArrowUpRight className="size-3" aria-hidden />
         </Link>
       </div>
@@ -67,8 +65,7 @@ function StreamGroup({
         {match.events.map((event) => (
           <li key={event.id} className="flex items-start gap-2 px-3 py-1.5">
             <StatusBadge
-              tone={severityBandToTone(event.band)}
-              icon={severityBandIcon(event.band)}
+              status={logSeverityToKind({ band: event.band })}
               label={severityBandLabel(event.band)}
               className="mt-px"
             />
@@ -106,13 +103,24 @@ export function CorrelatedLogs({ traceId, startTs, endTs }: CorrelatedLogsProps)
     [startTs, endTs],
   );
 
-  const { data, isLoading } = client.findEventsByTraceId.useQuery({
+  const read = client.findEventsByTraceId.useGatedQuery({
     traceId,
     from,
     to,
   });
 
-  if (isLoading) {
+  // Denied: no panel for a caller who may not read logs.
+  if (read.state === "denied" || read.state === "idle") return null;
+  if (read.state === "error") {
+    return (
+      <QueryErrorState
+        error={read.error}
+        resource="correlated logs"
+        onRetry={() => void read.refetch()}
+      />
+    );
+  }
+  if (read.state === "loading") {
     return (
       <div className="space-y-2" aria-busy="true" aria-label="Loading correlated logs">
         <Skeleton variant="row" />
@@ -121,7 +129,7 @@ export function CorrelatedLogs({ traceId, startTs, endTs }: CorrelatedLogsProps)
     );
   }
 
-  const matches = data?.matches ?? [];
+  const matches = read.data.matches;
   // Only groups that actually carry lines; a stream with an empty page is noise.
   const nonEmpty = matches.filter((match) => match.events.length > 0);
   if (nonEmpty.length === 0) return null;

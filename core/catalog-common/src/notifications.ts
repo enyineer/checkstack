@@ -3,6 +3,8 @@ import {
   defineNotificationTarget,
 } from "@checkstack/notification-common";
 import { pluginMetadata } from "./plugin-metadata";
+import { catalogRoutes } from "./routes";
+import { resolveRoute } from "@checkstack/common";
 
 /**
  * Builders for the catalog plugin's notification subject kinds. Use these
@@ -22,8 +24,8 @@ export const createGroupSubject = createSubjectKindBuilder(
 // ─── Notification targets ────────────────────────────────────────────────────
 // Catalog owns the platform's "system" and "group" target types. Emitting
 // plugins (anomaly, incident, maintenance, healthcheck, ...) reference
-// these objects directly when defining their subscription specs — no
-// strings, no per-plugin lifecycle code.
+// these objects directly in their alert types' `about` lists - no strings,
+// no per-plugin lifecycle code.
 
 export interface CatalogSystemResource {
   systemId: string;
@@ -39,33 +41,33 @@ export interface CatalogGroupResource {
  * The "system" target type. Resources are the entries of catalog's
  * `systems` table; the catalog backend pushes them to notification-
  * backend whenever a system is created, renamed, or deleted, and
- * declares each system's parent catalog groups.
- *
- * `legacy.legacyGroupIdTemplate` covers users who were already
- * subscribed to the pre-pattern `catalog.system.<id>` group — the
- * notification backend seeds new spec groups from those subscribers
- * exactly once per (spec × resource) pair.
+ * declares each system's parent catalog groups, so a follow on a group
+ * covers every system in it.
  */
-export const catalogSystemTarget = defineNotificationTarget<CatalogSystemResource>({
+export const catalogSystemTarget = defineNotificationTarget({
   pluginMetadata,
   localId: "system",
   resourceKind: "system",
-  keyOf: ({ systemId }) => systemId,
+  keyOf: ({ systemId }: CatalogSystemResource) => systemId,
   labelOf: ({ systemName }) => systemName,
   parents: { targetTypeId: `${pluginMetadata.pluginId}.group` },
-  legacy: { legacyGroupIdTemplate: "catalog.system.{resourceKey}" },
+
+  linkOf: (systemId) => resolveRoute(catalogRoutes.routes.systemDetail, { systemId }),
 });
 
 /**
- * The "group" target type. Catalog groups don't currently have parent
- * resources; emitting plugins targeting groups deliver only to direct
- * subscribers of the group.
+ * The "group" target type. Catalog groups have no parent resources; a group
+ * hangs directly under "everything", and following it covers its systems
+ * (and, through them, their incidents, checks, ...).
  */
-export const catalogGroupTarget = defineNotificationTarget<CatalogGroupResource>({
+export const catalogGroupTarget = defineNotificationTarget({
   pluginMetadata,
   localId: "group",
   resourceKind: "group",
-  keyOf: ({ groupId }) => groupId,
+  keyOf: ({ groupId }: CatalogGroupResource) => groupId,
   labelOf: ({ groupName }) => groupName,
-  legacy: { legacyGroupIdTemplate: "catalog.group.{resourceKey}" },
+
+  // Groups have no page of their own: the Systems list filtered to the group.
+  linkOf: (groupId) =>
+    `${resolveRoute(catalogRoutes.routes.home)}?group=${encodeURIComponent(groupId)}`,
 });

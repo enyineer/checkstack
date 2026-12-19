@@ -1,3 +1,7 @@
+import {
+  Versioned,
+  unregisterAllRegistriesByOwner,
+} from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { createMockLogger } from "@checkstack/test-utils-backend";
@@ -12,14 +16,8 @@ import {
   type DeriveRow,
   type DeriveStore,
 } from "./derive";
-import {
-  createTelemetrySinkRegistry,
-  createTelemetrySourceRegistry,
-  defineTelemetrySourceType,
-  type TelemetryDeriveDispatch,
-  type TelemetrySinkContribution,
-  type TelemetrySourceRegistry,
-} from "./extension-points";
+import { createTelemetrySinkRegistry, createTelemetrySourceRegistry, type TelemetrySourceRegistry } from "./extension-points";
+import { defineTelemetrySourceType, type TelemetryDeriveDispatch, type TelemetrySinkContribution } from "@checkstack/telemetry-backend-api";
 import type { SourceSecretStore } from "./secrets";
 
 const passthroughSecrets: SourceSecretStore = {
@@ -38,13 +36,13 @@ function registry(): TelemetrySourceRegistry {
   reg.register(
     defineTelemetrySourceType({
       id: "echo",
-      displayName: "Echo",
+      label: "Echo",
       description: "",
       signals: ["metrics"],
-      configSchema: z.object({
-        inputStreamId: z.string(),
-        shouldThrow: z.boolean().optional(),
-      }),
+      config: new Versioned({ version: 1, schema: z.object({
+        inputStreamId: z.string().max(100).describe("Input stream"),
+        shouldThrow: z.boolean().optional().describe("Fail"),
+      }) }),
       derive: {
         fromSignal: "logs",
         getInputStreamId: (c) => c.inputStreamId,
@@ -58,7 +56,7 @@ function registry(): TelemetrySourceRegistry {
             value: 1,
             ts: new Date(0),
           };
-          await sink.emit("metrics", [point]);
+          await sink.emit({ signal: "metrics", records: [point] });
         },
       },
     }),
@@ -73,6 +71,7 @@ function capturingSinks() {
   const sinks = createTelemetrySinkRegistry();
   const sink: TelemetrySinkContribution<"metrics"> = {
     signal: "metrics",
+    streamResourceType: "metricstream.stream",
     assertBindable: async () => {},
     describeStream: async () => null,
     write: async ({ streamId, records }) => {
@@ -125,11 +124,12 @@ function fakeEventBus(): {
   let handler: ((payload: unknown) => Promise<void>) | null = null;
   let didUnsub = false;
   const bus = {
-    subscribe: async (
-      _plugin: string,
-      _hook: unknown,
-      h: (payload: unknown) => Promise<void>,
-    ): Promise<HookUnsubscribe> => {
+    subscribe: async ({
+      listener: h,
+    }: {
+      hook: unknown;
+      listener: (payload: unknown) => Promise<void>;
+    }): Promise<HookUnsubscribe> => {
       handler = h;
       return async () => void (didUnsub = true);
     },
@@ -328,9 +328,8 @@ describe("createDeriveTapPoint", () => {
     const tap = createDeriveTapPoint();
     const received: TelemetrySignal[] = [];
     // Registered BEFORE activation -> buffered.
-    tap.point.connectTap(
+    tap.forPlugin({ owner: { pluginId: "p" } }).register(
       { signal: "logs", onReady: () => received.push("logs") },
-      { pluginId: "logstream" },
     );
     expect(received).toHaveLength(0);
 
@@ -342,10 +341,65 @@ describe("createDeriveTapPoint", () => {
     expect(received).toEqual(["logs"]);
 
     // Registered AFTER activation -> resolves immediately.
-    tap.point.connectTap(
+    tap.forPlugin({ owner: { pluginId: "p" } }).register(
       { signal: "metrics", onReady: () => received.push("metrics") },
-      { pluginId: "metricstream" },
     );
     expect(received).toEqual(["logs", "metrics"]);
+  });
+
+  it("never fires a buffered tap whose plugin was uninstalled before activation", () => {
+    const tap = createDeriveTapPoint();
+    const received: string[] = [];
+    tap
+      .forPlugin({ owner: { pluginId: "tap-uninstalled" } })
+      .register({ signal: "logs", onReady: () => received.push("gone") });
+    tap
+      .forPlugin({ owner: { pluginId: "tap-kept" } })
+      .register({ signal: "logs", onReady: () => received.push("kept") });
+    unregisterAllRegistriesByOwner({ pluginId: "tap-uninstalled" });
+    tap.activate(() => async () => {});
+    expect(received).toEqual(["kept"]);
+  });
+
+  it("disconnect turns the handed-out dispatch into a no-op", async () => {
+    const tap = createDeriveTapPoint();
+    let dispatch: TelemetryDeriveDispatch | undefined;
+    const calls: string[] = [];
+    const disconnect = tap
+      .forPlugin({ owner: { pluginId: "tap-disc" } })
+      .register({
+        signal: "logs",
+        onReady: (d) => {
+          dispatch = d;
+        },
+      });
+    tap.activate(() => async ({ streamId }) => {
+      calls.push(streamId);
+    });
+    await dispatch?.({ streamId: "a", records: [] });
+    disconnect();
+    await dispatch?.({ streamId: "b", records: [] });
+    expect(calls).toEqual(["a"]);
+  });
+
+  it("an uninstalled owner's connected tap goes quiet", async () => {
+    const tap = createDeriveTapPoint();
+    let dispatch: TelemetryDeriveDispatch | undefined;
+    const calls: string[] = [];
+    tap.activate(() => async ({ streamId }) => {
+      calls.push(streamId);
+    });
+    tap
+      .forPlugin({ owner: { pluginId: "tap-gone-after" } })
+      .register({
+        signal: "logs",
+        onReady: (d) => {
+          dispatch = d;
+        },
+      });
+    await dispatch?.({ streamId: "a", records: [] });
+    unregisterAllRegistriesByOwner({ pluginId: "tap-gone-after" });
+    await dispatch?.({ streamId: "b", records: [] });
+    expect(calls).toEqual(["a"]);
   });
 });

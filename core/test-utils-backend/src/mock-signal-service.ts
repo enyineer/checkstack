@@ -1,4 +1,3 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { SignalService, Signal } from "@checkstack/signal-common";
 
 /**
@@ -70,7 +69,11 @@ export interface MockSignalService extends SignalService {
  * const mockSignalService = createMockSignalService();
  *
  * // In your code under test
- * await mockSignalService.sendToUser(NOTIFICATION_RECEIVED, "user-123", { ... });
+ * await mockSignalService.sendToUser({
+ * signal: NOTIFICATION_RECEIVED,
+ * userId: "user-123",
+ * payload: { ... },
+ * });
  *
  * // Assertions
  * expect(mockSignalService.wasSignalSentToUser("notification.received", "user-123")).toBe(true);
@@ -84,7 +87,13 @@ export function createMockSignalService(): MockSignalService {
     | undefined;
 
   return {
-    async broadcast<T>(signal: Signal<T>, payload: T): Promise<void> {
+    async broadcast<T>({
+      signal,
+      payload,
+    }: {
+      signal: Signal<T>;
+      payload: T;
+    }): Promise<void> {
       recordedSignals.push({
         signal: signal as Signal<unknown>,
         payload,
@@ -93,11 +102,15 @@ export function createMockSignalService(): MockSignalService {
       });
     },
 
-    async sendToUser<T>(
-      signal: Signal<T>,
-      userId: string,
-      payload: T
-    ): Promise<void> {
+    async sendToUser<T>({
+      signal,
+      userId,
+      payload,
+    }: {
+      signal: Signal<T>;
+      userId: string;
+      payload: T;
+    }): Promise<void> {
       recordedSignals.push({
         signal: signal as Signal<unknown>,
         payload,
@@ -107,11 +120,15 @@ export function createMockSignalService(): MockSignalService {
       });
     },
 
-    async sendToUsers<T>(
-      signal: Signal<T>,
-      userIds: string[],
-      payload: T
-    ): Promise<void> {
+    async sendToUsers<T>({
+      signal,
+      userIds,
+      payload,
+    }: {
+      signal: Signal<T>;
+      userIds: string[];
+      payload: T;
+    }): Promise<void> {
       recordedSignals.push({
         signal: signal as Signal<unknown>,
         payload,
@@ -133,7 +150,7 @@ export function createMockSignalService(): MockSignalService {
       return recordedSignals.filter(
         (r) =>
           r.targetType === "broadcast" ||
-          (r.userIds && r.userIds.includes(userId))
+          (r.userIds && r.userIds.includes(userId)),
       );
     },
 
@@ -148,22 +165,24 @@ export function createMockSignalService(): MockSignalService {
     wasSignalSentToUser(signalId: string, userId: string): boolean {
       return recordedSignals.some(
         (r) =>
-          r.signal.id === signalId && r.userIds && r.userIds.includes(userId)
+          r.signal.id === signalId && r.userIds && r.userIds.includes(userId),
       );
     },
 
-    async sendToAuthorizedUsers<T>(
-      signal: Signal<T>,
-      userIds: string[],
-      payload: T,
-      pluginMetadata: { pluginId: string },
-      accessRule: { id: string }
-    ): Promise<void> {
+    async sendToAuthorizedUsers<T>({
+      signal,
+      userIds,
+      payload,
+      accessRule,
+    }: {
+      signal: Signal<T>;
+      userIds: string[];
+      payload: T;
+      pluginMetadata: { pluginId: string };
+      accessRule: { qualifiedId: string };
+    }): Promise<void> {
       // Construct fully-qualified access rule ID
-      const qualifiedAccessRule = qualifyAccessRuleId(
-        pluginMetadata,
-        accessRule
-      );
+      const qualifiedAccessRule = accessRule.qualifiedId;
 
       // Apply access filter if set
       const filteredUserIds = accessFilter
@@ -181,7 +200,7 @@ export function createMockSignalService(): MockSignalService {
     },
 
     setAccessFilter(
-      filter: (userIds: string[], accessRule: string) => string[]
+      filter: (userIds: string[], accessRule: string) => string[],
     ): void {
       accessFilter = filter;
     },

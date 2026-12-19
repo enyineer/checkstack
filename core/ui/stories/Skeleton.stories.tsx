@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { Skeleton, SkeletonTableRows } from "../src/components/Skeleton";
+import { Skeleton } from "../src/components/Skeleton";
 
 const meta: Meta<typeof Skeleton> = {
   title: "Components/Feedback/Skeleton",
@@ -57,7 +57,11 @@ export const Variants: Story = {
   render: () => (
     <div className="max-w-xl space-y-6">
       <Skeleton variant="chart" />
-      <SkeletonTableRows rows={3} />
+      <div className="flex flex-col gap-[var(--d-gap)]">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <Skeleton key={index} variant="row" />
+        ))}
+      </div>
       <Skeleton variant="card" />
       <Skeleton variant="text" className="w-2/3" />
     </div>
@@ -76,7 +80,11 @@ export const ChartVariant: Story = {
 export const TableRowsVariant: Story = {
   render: () => (
     <div className="max-w-xl">
-      <SkeletonTableRows rows={4} />
+      <div className="flex flex-col gap-[var(--d-gap)]">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <Skeleton key={index} variant="row" />
+        ))}
+      </div>
     </div>
   ),
 };

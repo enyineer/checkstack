@@ -1,6 +1,18 @@
 import React from "react";
-import type { ImpactType } from "@checkstack/dependency-common";
-import { Label, Toggle } from "@checkstack/ui";
+import {
+  IMPACT_TYPE_LABELS,
+  ImpactTypeSchema,
+  type ImpactType,
+} from "@checkstack/dependency-common";
+import {
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Toggle,
+} from "@checkstack/ui";
 import { HealthCheckRulesEditor, type ScopeCell } from "./HealthCheckRulesEditor";
 
 interface Props {
@@ -40,24 +52,36 @@ export const DependencyEdgeForm: React.FC<Props> = ({
   // Unique per-instance id: this form renders multiple times (the add panel
   // plus one per editing row), so a static id would collide.
   const impactId = React.useId();
+  const impactHelpId = React.useId();
   return (
     <>
       <div className="space-y-2">
-        <Label htmlFor={impactId} required>
+        <Label id={impactId} required>
           Impact
         </Label>
-        <select
-          id={impactId}
-          className="w-full rounded-md border border-input bg-surface-inset px-3 py-2 text-sm"
+        <Select
           value={impactType}
-          onChange={(e) => onImpactTypeChange(e.target.value as ImpactType)}
+          onValueChange={(value) => {
+            const parsed = ImpactTypeSchema.safeParse(value);
+            if (parsed.success) onImpactTypeChange(parsed.data);
+          }}
         >
-          <option value="informational">Informational</option>
-          <option value="degraded">Degraded</option>
-          <option value="critical">Critical</option>
-        </select>
+          <SelectTrigger aria-labelledby={impactId} aria-describedby={impactHelpId}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {ImpactTypeSchema.options.map((option) => (
+              <SelectItem key={option} value={option}>
+                {IMPACT_TYPE_LABELS[option].label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p id={impactHelpId} className="text-xs text-muted-foreground">
+          {IMPACT_TYPE_LABELS[impactType].description}
+        </p>
       </div>
-      <div className="flex items-center justify-between rounded-lg border border-border p-3">
+      <div className="flex items-center justify-between rounded-lg border border-border bg-card p-3">
         <div className="space-y-0.5">
           <Label>{compact ? "Multi-hop" : "Multi-hop propagation"}</Label>
           <p className="text-xs text-muted-foreground">

@@ -8,6 +8,7 @@ import {
   createHealthcheckGetScriptContextTool,
   createHealthcheckTestScriptTool,
 } from "./healthcheck-script-tools";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const principal: AuthUser = {
   type: "user",
@@ -27,11 +28,11 @@ const CANNED_RESULT = {
 };
 
 function fakeHealthcheckRpcClient(): RpcClient {
-  return {
+  return stubRpcClient({
     forPlugin: () => ({
       testCollectorScript: mock(() => Promise.resolve(CANNED_RESULT)),
     }),
-  } as unknown as RpcClient;
+  });
 }
 
 describe("healthcheck.getScriptContext tool", () => {

@@ -1,0 +1,85 @@
+import { describe, expect, it } from "bun:test";
+import { auditConfigBounds } from "@checkstack/backend-api";
+import {
+  StorageIntegrityError,
+  bytesToStream,
+  sha256Hex,
+  storageAdapterExtensionPoint,
+  streamToBytes,
+} from "@checkstack/storage-backend-api";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+import plugin from "./index";
+import { {{localNameCamel}}Adapter, {{localNameCamel}}ConfigSchema } from "./adapter";
+import { createMemoryBackend } from "./memory-backend";
+
+const encode = (text: string) => new TextEncoder().encode(text);
+
+describe("{{pluginBaseName}} storage adapter", () => {
+  it("registers the adapter through the extension point", async () => {
+    const t = createTestPlugin({ plugin });
+    await t.init();
+    const [contribution] = t.contributionsTo(storageAdapterExtensionPoint);
+    expect(contribution?.args[0]).toBe({{localNameCamel}}Adapter);
+  });
+
+  it("keeps every config field described and bounded", () => {
+    expect(auditConfigBounds({ schema: {{localNameCamel}}ConfigSchema })).toEqual([]);
+  });
+
+  it("connects a backend from a validated config", async () => {
+    const backend = await {{localNameCamel}}Adapter.connect({ config: {} });
+    const bytes = encode("hello");
+    await backend.put({
+      namespace: "files",
+      sha256: sha256Hex({ bytes }),
+      size: bytes.byteLength,
+      contentType: "text/plain",
+      body: bytesToStream({ bytes }),
+    });
+    expect(await backend.head({ namespace: "files", sha256: sha256Hex({ bytes }) })).toEqual({
+      size: 5,
+      contentType: "text/plain",
+    });
+  });
+
+  describe("the memory backend", () => {
+    const backend = createMemoryBackend({ maxObjectBytes: 1024 });
+
+    it("stores, ranges, lists and deletes an object", async () => {
+      const bytes = encode("0123456789");
+      const sha256 = sha256Hex({ bytes });
+      await backend.put({
+        namespace: "files",
+        sha256,
+        size: bytes.byteLength,
+        contentType: "text/plain",
+        body: bytesToStream({ bytes }),
+      });
+
+      const part = await backend.get({
+        namespace: "files",
+        sha256,
+        range: { start: 2, endInclusive: 4 },
+      });
+      expect(new TextDecoder().decode(await streamToBytes({ stream: part!.stream, maxBytes: 100 }))).toBe("234");
+      expect((await backend.list({ namespace: "files" })).items).toEqual([{ sha256, size: 10 }]);
+
+      await backend.delete({ namespace: "files", sha256 });
+      expect(await backend.get({ namespace: "files", sha256 })).toBeUndefined();
+    });
+
+    it("keeps nothing when the bytes do not match the declared SHA-256", async () => {
+      const bytes = encode("tampered");
+      await expect(
+        backend.put({
+          namespace: "files",
+          sha256: sha256Hex({ bytes: encode("other") }),
+          size: bytes.byteLength,
+          contentType: "text/plain",
+          body: bytesToStream({ bytes }),
+        }),
+      ).rejects.toBeInstanceOf(StorageIntegrityError);
+      expect((await backend.list({ namespace: "files" })).items).toHaveLength(0);
+    });
+  });
+});

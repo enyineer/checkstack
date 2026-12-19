@@ -29,6 +29,7 @@ import {
   TRACESTREAM_ACTIVITY,
   type TraceStreamConfig,
 } from "@checkstack/tracestream-common";
+import { countLabel } from "@checkstack/common";
 import type { NormalizedSpan } from "@checkstack/telemetry-common";
 import type { Logger } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
@@ -306,7 +307,7 @@ export function createIngestPipeline({
         await writeOnce();
       } catch (retryError) {
         logger.error(
-          `tracestream: flush retry failed for ${streamId}, dropping ${items.length} spans: ${String(retryError)}`,
+          `tracestream: flush retry failed for ${streamId}, dropping ${countLabel({ count: items.length, singular: "span" })}: ${String(retryError)}`,
         );
         await countDroppedBatch(streamId, flushAt, rateEstimate, items.length);
         return;
@@ -482,9 +483,14 @@ export function createIngestPipeline({
     s.lastActivityBroadcastMs = nowMs;
     s.pendingSpansDelta = 0;
     void signalService
-      .broadcast(TRACESTREAM_ACTIVITY, { streamId, spansDelta })
+      .broadcast({
+        signal: TRACESTREAM_ACTIVITY,
+        payload: { streamId, spansDelta },
+      })
       .catch((error: unknown) =>
-        logger.warn(`tracestream: activity broadcast failed for ${streamId}: ${String(error)}`),
+        logger.warn(
+          `tracestream: activity broadcast failed for ${streamId}: ${String(error)}`,
+        ),
       );
   }
 

@@ -7,6 +7,7 @@ import { describe, expect, mock, test } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
 import type { AutomationProposeInput } from "./automation-propose";
 import { collectProposeIssues } from "./automation-propose-validate";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 function makeInput(
   overrides: Partial<AutomationProposeInput> = {},
@@ -40,14 +41,14 @@ function fakeRpcClient({
   listConnectionSummaries?: ReturnType<typeof mock>;
   resolveConnectionOptions?: ReturnType<typeof mock>;
 } = {}): RpcClient {
-  return {
+  return stubRpcClient({
     forPlugin: () => ({
       getBindableApplications,
       listActions,
       listConnectionSummaries,
       resolveConnectionOptions,
     }),
-  } as unknown as RpcClient;
+  });
 }
 
 /** A create_issue action whose schema carries dynamic-option fields. */

@@ -116,9 +116,10 @@ describe("resolveGuardedHost", () => {
   });
 
   test("an empty proxy string is treated as no proxy", () => {
-    expect(
-      resolveGuardedHost({ targetUrl: target, proxyUrl: "  " }),
-    ).toEqual({ host: "api.example.com", viaProxy: false });
+    expect(resolveGuardedHost({ targetUrl: target, proxyUrl: "  " })).toEqual({
+      host: "api.example.com",
+      viaProxy: false,
+    });
   });
 
   test("falls back to guarding the target if the proxy is unparseable", () => {

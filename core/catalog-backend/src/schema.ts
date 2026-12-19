@@ -5,6 +5,7 @@ import {
   text,
   timestamp,
   json,
+  boolean,
   integer,
   primaryKey,
   uniqueIndex,
@@ -62,6 +63,8 @@ export const systemContacts = pgTable(
       t.systemId,
       t.email,
     ),
+    // Home's "on call" task reads one user's contacts across systems.
+    userIdx: index("system_contacts_user_idx").on(t.userId),
   }),
 );
 
@@ -97,6 +100,9 @@ export const systemsGroups = pgTable(
   },
   (t) => ({
     pk: primaryKey(t.systemId, t.groupId),
+    // The PK leads with system_id; member lookups by group (automation
+    // targets, group expansion) need their own index.
+    groupIdx: index("systems_groups_group_idx").on(t.groupId),
   }),
 );
 
@@ -115,6 +121,13 @@ export const environments = pgTable(
     name: text("name").notNull(),
     description: text("description"),
     metadata: json("metadata").$type<Record<string, unknown>>().default({}),
+    /**
+     * The organization's default environment: the one the app's environment
+     * picker selects for users who have not chosen their own default. At most
+     * one row may be true (partial unique index below); set atomically via
+     * `EntityService.setDefaultEnvironment`.
+     */
+    isDefault: boolean("is_default").notNull().default(false),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -123,6 +136,11 @@ export const environments = pgTable(
     nameUnique: uniqueIndex("environments_name_unique").on(
       sql`lower(${t.name})`,
     ),
+    // At most ONE default environment: a partial unique index over the
+    // constant `is_default` column, restricted to the rows where it is true.
+    singleDefault: uniqueIndex("environments_single_default")
+      .on(t.isDefault)
+      .where(sql`${t.isDefault} = true`),
   }),
 );
 
@@ -167,12 +185,3 @@ export const systemLinks = pgTable(
     ),
   }),
 );
-
-export const views = pgTable("views", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  description: text("description"),
-  configuration: json("configuration").$type<string[]>().default([]).notNull(), // List of group_ids to show
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});

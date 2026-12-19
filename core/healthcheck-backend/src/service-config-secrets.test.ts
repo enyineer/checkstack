@@ -1,6 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { z } from "zod";
-import { configSecret, Versioned } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/backend-api";
 import type {
   InternalSecretsService,
   SecretResolverService,
@@ -25,7 +25,7 @@ import type { HealthCheckConfiguration } from "@checkstack/healthcheck-common";
 
 const strategySchema = z.object({
   url: z.string(),
-  password: configSecret({ id: "password" }).optional(),
+  password: secret({ id: "password" }).optional(),
 });
 
 function fakeInternalSecrets(): InternalSecretsService & {
@@ -50,6 +50,16 @@ const fakeResolver = {
   resolveForRun: mock(async () => ({ env: {}, masking: undefined })),
 } as unknown as SecretResolverService;
 
+/** Gives a fake db a `transaction` whose handle is the fake itself. */
+function withSelfTransaction<T extends object>(db: T): T & {
+  transaction: <R>(fn: (tx: T) => Promise<R>) => Promise<R>;
+} {
+  const wrapped = Object.assign(db, {
+    transaction: <R,>(fn: (tx: T) => Promise<R>) => fn(wrapped),
+  });
+  return wrapped;
+}
+
 interface CapturedUpdate {
   set: Record<string, unknown>;
 }
@@ -62,7 +72,7 @@ function createDb({
   stored: Record<string, unknown>;
   updates: CapturedUpdate[];
 }) {
-  return {
+  return withSelfTransaction({
     select: () => ({
       from: () => ({
         where: () => Promise.resolve([stored]),
@@ -79,7 +89,7 @@ function createDb({
       },
     }),
     delete: () => ({ where: () => Promise.resolve(undefined) }),
-  };
+  });
 }
 
 function buildService({
@@ -435,7 +445,7 @@ describe("updateConfiguration concurrency serialization (advisory lock)", () => 
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-    const db = {
+    const db = withSelfTransaction({
       select: () => ({ from: () => ({ where: () => Promise.resolve([row]) }) }),
       update: () => ({
         set: (set: Record<string, unknown>) => ({
@@ -447,7 +457,7 @@ describe("updateConfiguration concurrency serialization (advisory lock)", () => 
           }),
         }),
       }),
-    };
+    });
     // A real per-key mutex, so overlapping calls serialize.
     const chains = new Map<string, Promise<unknown>>();
     const advisoryLock = {
@@ -512,7 +522,7 @@ function createInsertDb({
   inserted: Record<string, unknown>[];
   throwOnInsert?: boolean;
 }) {
-  return {
+  return withSelfTransaction({
     insert: () => ({
       values: (values: Record<string, unknown>) => ({
         returning: () => {
@@ -526,7 +536,7 @@ function createInsertDb({
     }),
     select: () => ({ from: () => ({ where: () => Promise.resolve([]) }) }),
     delete: () => ({ where: () => Promise.resolve(undefined) }),
-  };
+  });
 }
 
 describe("createConfiguration secret extraction (finding A / plaintext-at-rest)", () => {

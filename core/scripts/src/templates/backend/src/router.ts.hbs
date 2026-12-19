@@ -1,30 +1,30 @@
-import { implement } from "@orpc/server";
-import { autoAuthMiddleware, correlationMiddleware, type RpcContext, type SafeDatabase } from "@checkstack/backend-api";
-import { {{pluginNameCamel}}Contract } from "{{scoped pluginBaseName}}-common";
+import {
+  type ContractRouter,
+  type SafeDatabase,
+  implementContract,
+} from "@checkstack/backend-api";
+import { {{pluginNameCamel}}Contract } from "{{commonImport}}";
 import type * as schema from "./schema";
 import { {{pluginNamePascal}}Service } from "./service";
 
 /**
  * Creates the {{pluginBaseName}} router using contract-based implementation.
  *
- * Auth and access rules are automatically enforced via autoAuthMiddleware
+ * Auth and access rules are automatically enforced by `implementContract`
  * based on the contract's meta.userType and meta.access.
  */
-const os = implement({{pluginNameCamel}}Contract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+const os = implementContract({{pluginNameCamel}}Contract);
 
 export function create{{pluginNamePascal}}Router({
   database,
 }: {
   database: SafeDatabase<typeof schema>;
-}) {
+}): ContractRouter<typeof {{pluginNameCamel}}Contract> {
   const service = new {{pluginNamePascal}}Service(database);
 
   return os.router({
-    getItems: os.getItems.handler(async () => {
-      return await service.getItems();
+    listItems: os.listItems.handler(async ({ input }) => {
+      return await service.listItems(input);
     }),
 
     getItem: os.getItem.handler(async ({ input }) => {

@@ -16,5 +16,5 @@ export const TELEMETRY_SOURCE_CHANGED = createSignal({
   payloadSchema: z.object({
     sourceId: z.string(),
   }),
-  resourceKey: (payload) => payload.sourceId,
+  scope: { resourceKey: (payload) => payload.sourceId },
 });

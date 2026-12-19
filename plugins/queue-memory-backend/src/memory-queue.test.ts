@@ -8,7 +8,7 @@ import {
   setDefaultTimeout,
 } from "bun:test";
 import { InMemoryQueue } from "./memory-queue";
-import type { QueueJob } from "@checkstack/queue-api";
+import { UnrecoverableJobError, type QueueJob } from "@checkstack/queue-api";
 import type { Logger } from "@checkstack/backend-api";
 
 // Retry/backoff tests poll real timers, which fire arbitrarily late when the
@@ -60,22 +60,22 @@ describe("InMemoryQueue Consumer Groups", () => {
       const received: string[] = [];
 
       // Register two consumers with different groups
-      await queue.consume(
-        async (job) => {
+      await queue.consume({
+        consumer: async (job) => {
           received.push(`consumer-1:${job.data}`);
         },
-        { consumerGroup: "group-1", maxRetries: 0 },
-      );
+        options: { consumerGroup: "group-1", maxRetries: 0 },
+      });
 
-      await queue.consume(
-        async (job) => {
+      await queue.consume({
+        consumer: async (job) => {
           received.push(`consumer-2:${job.data}`);
         },
-        { consumerGroup: "group-2", maxRetries: 0 },
-      );
+        options: { consumerGroup: "group-2", maxRetries: 0 },
+      });
 
       // Enqueue a message
-      await queue.enqueue("test-message");
+      await queue.enqueue({ data: "test-message" });
 
       // Wait for processing
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -92,24 +92,24 @@ describe("InMemoryQueue Consumer Groups", () => {
         "group-2": [],
       };
 
-      await queue.consume(
-        async (job) => {
+      await queue.consume({
+        consumer: async (job) => {
           received["group-1"].push(job.data);
         },
-        { consumerGroup: "group-1", maxRetries: 0 },
-      );
+        options: { consumerGroup: "group-1", maxRetries: 0 },
+      });
 
-      await queue.consume(
-        async (job) => {
+      await queue.consume({
+        consumer: async (job) => {
           received["group-2"].push(job.data);
         },
-        { consumerGroup: "group-2", maxRetries: 0 },
-      );
+        options: { consumerGroup: "group-2", maxRetries: 0 },
+      });
 
       // Enqueue multiple messages
-      await queue.enqueue("msg-1");
-      await queue.enqueue("msg-2");
-      await queue.enqueue("msg-3");
+      await queue.enqueue({ data: "msg-1" });
+      await queue.enqueue({ data: "msg-2" });
+      await queue.enqueue({ data: "msg-3" });
 
       // Wait for processing
       await new Promise((resolve) => setTimeout(resolve, 150));
@@ -128,25 +128,25 @@ describe("InMemoryQueue Consumer Groups", () => {
       };
 
       // Two consumers in the same group
-      await queue.consume(
-        async (job) => {
+      await queue.consume({
+        consumer: async (job) => {
           received["consumer-1"].push(job.data);
         },
-        { consumerGroup: "shared-group", maxRetries: 0 },
-      );
+        options: { consumerGroup: "shared-group", maxRetries: 0 },
+      });
 
-      await queue.consume(
-        async (job) => {
+      await queue.consume({
+        consumer: async (job) => {
           received["consumer-2"].push(job.data);
         },
-        { consumerGroup: "shared-group", maxRetries: 0 },
-      );
+        options: { consumerGroup: "shared-group", maxRetries: 0 },
+      });
 
       // Enqueue multiple messages
-      await queue.enqueue("msg-1");
-      await queue.enqueue("msg-2");
-      await queue.enqueue("msg-3");
-      await queue.enqueue("msg-4");
+      await queue.enqueue({ data: "msg-1" });
+      await queue.enqueue({ data: "msg-2" });
+      await queue.enqueue({ data: "msg-3" });
+      await queue.enqueue({ data: "msg-4" });
 
       // Wait for processing
       await new Promise((resolve) => setTimeout(resolve, 150));
@@ -172,22 +172,22 @@ describe("InMemoryQueue Consumer Groups", () => {
       let consumer1Count = 0;
       let consumer2Count = 0;
 
-      await queue.consume(
-        async () => {
+      await queue.consume({
+        consumer: async () => {
           consumer1Count++;
         },
-        { consumerGroup: "work-group", maxRetries: 0 },
-      );
+        options: { consumerGroup: "work-group", maxRetries: 0 },
+      });
 
-      await queue.consume(
-        async () => {
+      await queue.consume({
+        consumer: async () => {
           consumer2Count++;
         },
-        { consumerGroup: "work-group", maxRetries: 0 },
-      );
+        options: { consumerGroup: "work-group", maxRetries: 0 },
+      });
 
       // Single message
-      await queue.enqueue("test");
+      await queue.enqueue({ data: "test" });
 
       // Wait for processing
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -204,18 +204,18 @@ describe("InMemoryQueue Consumer Groups", () => {
         let attempts = 0;
         const attemptTimestamps: number[] = [];
 
-        await queue.consume(
-          async (job) => {
+        await queue.consume({
+          consumer: async (job) => {
             attemptTimestamps.push(Date.now());
             attempts++;
             if (attempts < 3) {
               throw new Error("Simulated failure");
             }
           },
-          { consumerGroup: "retry-group", maxRetries: 3 },
-        );
+          options: { consumerGroup: "retry-group", maxRetries: 3 },
+        });
 
-        await queue.enqueue("test");
+        await queue.enqueue({ data: "test" });
 
         // Wait for all three attempts by POLLING instead of a fixed sleep.
         // Nominal schedule (delayMultiplier=0.01) is 20ms + 40ms = 60ms, but
@@ -262,15 +262,15 @@ describe("InMemoryQueue Consumer Groups", () => {
       async () => {
         let attempts = 0;
 
-        await queue.consume(
-          async () => {
+        await queue.consume({
+          consumer: async () => {
             attempts++;
             throw new Error("Always fails");
           },
-          { consumerGroup: "fail-group", maxRetries: 2 },
-        );
+          options: { consumerGroup: "fail-group", maxRetries: 2 },
+        });
 
-        await queue.enqueue("test");
+        await queue.enqueue({ data: "test" });
 
         // Poll on the TERMINAL signal, not a fixed sleep or a wall-clock
         // window. The job fails permanently only after the retry loop gives up
@@ -299,6 +299,34 @@ describe("InMemoryQueue Consumer Groups", () => {
       },
       RETRY_TEST_TIMEOUT_MS,
     );
+
+    it(
+      "moves an unrecoverable job straight to failed without retrying",
+      async () => {
+        let attempts = 0;
+
+        await queue.consume({
+          consumer: async () => {
+            attempts++;
+            throw new UnrecoverableJobError({
+              message: "payload does not match",
+            });
+          },
+          options: { consumerGroup: "unrecoverable-group", maxRetries: 3 },
+        });
+
+        await queue.enqueue({ data: "test" });
+
+        const deadline = Date.now() + RETRY_POLL_CEILING_MS;
+        while ((await queue.getStats()).failed < 1 && Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+
+        expect(attempts).toBe(1);
+        expect((await queue.getStats()).failed).toBe(1);
+      },
+      RETRY_TEST_TIMEOUT_MS,
+    );
   });
 
   describe("Mixed Patterns", () => {
@@ -307,36 +335,36 @@ describe("InMemoryQueue Consumer Groups", () => {
       const workQueueReceived: string[] = [];
 
       // Broadcast consumers (different groups)
-      await queue.consume(
-        async (job) => {
+      await queue.consume({
+        consumer: async (job) => {
           broadcastReceived.push(`broadcast-1:${job.data}`);
         },
-        { consumerGroup: "broadcast-1", maxRetries: 0 },
-      );
+        options: { consumerGroup: "broadcast-1", maxRetries: 0 },
+      });
 
-      await queue.consume(
-        async (job) => {
+      await queue.consume({
+        consumer: async (job) => {
           broadcastReceived.push(`broadcast-2:${job.data}`);
         },
-        { consumerGroup: "broadcast-2", maxRetries: 0 },
-      );
+        options: { consumerGroup: "broadcast-2", maxRetries: 0 },
+      });
 
       // Work-queue consumers (same group)
-      await queue.consume(
-        async (job) => {
+      await queue.consume({
+        consumer: async (job) => {
           workQueueReceived.push(`work-1:${job.data}`);
         },
-        { consumerGroup: "work-group", maxRetries: 0 },
-      );
+        options: { consumerGroup: "work-group", maxRetries: 0 },
+      });
 
-      await queue.consume(
-        async (job) => {
+      await queue.consume({
+        consumer: async (job) => {
           workQueueReceived.push(`work-2:${job.data}`);
         },
-        { consumerGroup: "work-group", maxRetries: 0 },
-      );
+        options: { consumerGroup: "work-group", maxRetries: 0 },
+      });
 
-      await queue.enqueue("test-msg");
+      await queue.enqueue({ data: "test-msg" });
 
       // Wait for processing
       await new Promise((resolve) => setTimeout(resolve, 150));
@@ -357,17 +385,26 @@ describe("InMemoryQueue Consumer Groups", () => {
 
   describe("Queue Stats", () => {
     it("should track consumer group count", async () => {
-      await queue.consume(async () => {}, {
-        consumerGroup: "group-1",
-        maxRetries: 0,
+      await queue.consume({
+        consumer: async () => {},
+        options: {
+          consumerGroup: "group-1",
+          maxRetries: 0,
+        },
       });
-      await queue.consume(async () => {}, {
-        consumerGroup: "group-2",
-        maxRetries: 0,
+      await queue.consume({
+        consumer: async () => {},
+        options: {
+          consumerGroup: "group-2",
+          maxRetries: 0,
+        },
       });
-      await queue.consume(async () => {}, {
-        consumerGroup: "group-3",
-        maxRetries: 0,
+      await queue.consume({
+        consumer: async () => {},
+        options: {
+          consumerGroup: "group-3",
+          maxRetries: 0,
+        },
       });
 
       const stats = await queue.getStats();
@@ -377,8 +414,8 @@ describe("InMemoryQueue Consumer Groups", () => {
     it("should track pending, processing, completed, and failed", async () => {
       let processedCount = 0;
 
-      await queue.consume(
-        async () => {
+      await queue.consume({
+        consumer: async () => {
           processedCount++;
           if (processedCount === 2) {
             throw new Error("Fail second job");
@@ -386,12 +423,12 @@ describe("InMemoryQueue Consumer Groups", () => {
           // Simulate some processing time
           await new Promise((resolve) => setTimeout(resolve, 50));
         },
-        { consumerGroup: "stats-group", maxRetries: 0 },
-      );
+        options: { consumerGroup: "stats-group", maxRetries: 0 },
+      });
 
-      await queue.enqueue("msg-1");
-      await queue.enqueue("msg-2");
-      await queue.enqueue("msg-3");
+      await queue.enqueue({ data: "msg-1" });
+      await queue.enqueue({ data: "msg-2" });
+      await queue.enqueue({ data: "msg-3" });
 
       // Check stats during processing
       await new Promise((resolve) => setTimeout(resolve, 25));
@@ -415,15 +452,15 @@ describe("InMemoryQueue Consumer Groups", () => {
 
       let processed = false;
 
-      await queue.consume(
-        async () => {
+      await queue.consume({
+        consumer: async () => {
           processed = true;
         },
-        { consumerGroup: "delay-group", maxRetries: 0 },
-      );
+        options: { consumerGroup: "delay-group", maxRetries: 0 },
+      });
 
       // Enqueue with 2-second delay (becomes 20ms with delayMultiplier=0.01)
-      await queue.enqueue("delayed-job", { startDelay: 2 });
+      await queue.enqueue({ data: "delayed-job", options: { startDelay: 2 } });
 
       // Advance time but NOT past the delay (20ms)
       jest.advanceTimersByTime(15);
@@ -444,18 +481,18 @@ describe("InMemoryQueue Consumer Groups", () => {
 
       const processed: string[] = [];
 
-      await queue.consume(
-        async (job) => {
+      await queue.consume({
+        consumer: async (job) => {
           processed.push(job.data);
         },
-        { consumerGroup: "mixed-delay-group", maxRetries: 0 },
-      );
+        options: { consumerGroup: "mixed-delay-group", maxRetries: 0 },
+      });
 
       // Enqueue delayed job first (10s delay = 100ms with 0.01 multiplier)
-      await queue.enqueue("delayed", { startDelay: 10 });
+      await queue.enqueue({ data: "delayed", options: { startDelay: 10 } });
 
       // Enqueue immediate job
-      await queue.enqueue("immediate");
+      await queue.enqueue({ data: "immediate" });
 
       // Advance timers just enough for immediate job to process, but NOT the delayed job
       jest.advanceTimersByTime(10);
@@ -480,26 +517,35 @@ describe("InMemoryQueue Consumer Groups", () => {
 
       const processed: string[] = [];
 
-      await queue.consume(
-        async (job) => {
+      await queue.consume({
+        consumer: async (job) => {
           processed.push(job.data);
         },
-        { consumerGroup: "priority-delay-group", maxRetries: 0 },
-      );
+        options: { consumerGroup: "priority-delay-group", maxRetries: 0 },
+      });
 
       // Enqueue multiple delayed jobs with same delay but different priorities
       // (1s delay = 10ms with multiplier)
-      await queue.enqueue("low-priority", {
-        startDelay: 1,
-        priority: 1,
+      await queue.enqueue({
+        data: "low-priority",
+        options: {
+          startDelay: 1,
+          priority: 1,
+        },
       });
-      await queue.enqueue("high-priority", {
-        startDelay: 1,
-        priority: 10,
+      await queue.enqueue({
+        data: "high-priority",
+        options: {
+          startDelay: 1,
+          priority: 10,
+        },
       });
-      await queue.enqueue("medium-priority", {
-        startDelay: 1,
-        priority: 5,
+      await queue.enqueue({
+        data: "medium-priority",
+        options: {
+          startDelay: 1,
+          priority: 5,
+        },
       });
 
       // Advance past the delay (10ms)
@@ -521,20 +567,26 @@ describe("InMemoryQueue Consumer Groups", () => {
     it("should skip duplicate jobs with same jobId", async () => {
       const processed: string[] = [];
 
-      await queue.consume(
-        async (job) => {
+      await queue.consume({
+        consumer: async (job) => {
           processed.push(job.data);
         },
-        { consumerGroup: "dedup-group", maxRetries: 0 },
-      );
+        options: { consumerGroup: "dedup-group", maxRetries: 0 },
+      });
 
       // Enqueue job with custom jobId
-      const jobId1 = await queue.enqueue("first", { jobId: "unique-job-1" });
+      const jobId1 = await queue.enqueue({
+        data: "first",
+        options: { jobId: "unique-job-1" },
+      });
       expect(jobId1).toBe("unique-job-1");
 
       // Try to enqueue duplicate (should return same jobId without adding to queue)
-      const jobId2 = await queue.enqueue("duplicate", {
-        jobId: "unique-job-1",
+      const jobId2 = await queue.enqueue({
+        data: "duplicate",
+        options: {
+          jobId: "unique-job-1",
+        },
       });
       expect(jobId2).toBe("unique-job-1");
 
@@ -549,16 +601,16 @@ describe("InMemoryQueue Consumer Groups", () => {
     it("should allow different jobIds", async () => {
       const processed: string[] = [];
 
-      await queue.consume(
-        async (job) => {
+      await queue.consume({
+        consumer: async (job) => {
           processed.push(job.data);
         },
-        { consumerGroup: "different-group", maxRetries: 0 },
-      );
+        options: { consumerGroup: "different-group", maxRetries: 0 },
+      });
 
-      await queue.enqueue("job1", { jobId: "job-1" });
-      await queue.enqueue("job2", { jobId: "job-2" });
-      await queue.enqueue("job3", { jobId: "job-3" });
+      await queue.enqueue({ data: "job1", options: { jobId: "job-1" } });
+      await queue.enqueue({ data: "job2", options: { jobId: "job-2" } });
+      await queue.enqueue({ data: "job3", options: { jobId: "job-3" } });
 
       await new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -578,9 +630,9 @@ describe("InMemoryQueue Consumer Groups", () => {
     });
 
     it("lists waiting jobs in FIFO order", async () => {
-      await queue.enqueue("a", { jobId: "j-a" });
-      await queue.enqueue("b", { jobId: "j-b" });
-      await queue.enqueue("c", { jobId: "j-c" });
+      await queue.enqueue({ data: "a", options: { jobId: "j-a" } });
+      await queue.enqueue({ data: "b", options: { jobId: "j-b" } });
+      await queue.enqueue({ data: "c", options: { jobId: "j-c" } });
 
       const waiting = await queue.listJobs({
         state: "waiting",
@@ -595,8 +647,8 @@ describe("InMemoryQueue Consumer Groups", () => {
 
     it("classifies delayed jobs separately from waiting", async () => {
       // delayMultiplier=0.01 means startDelay=10s becomes 100ms; list before it elapses.
-      await queue.enqueue("now");
-      await queue.enqueue("later", { startDelay: 10 });
+      await queue.enqueue({ data: "now" });
+      await queue.enqueue({ data: "later", options: { startDelay: 10 } });
 
       const waiting = await queue.listJobs({
         state: "waiting",
@@ -614,9 +666,12 @@ describe("InMemoryQueue Consumer Groups", () => {
 
     it("surfaces recurring (cron) schedules under pending with nextRunAt", async () => {
       // Use cron pattern: every minute
-      await queue.scheduleRecurring("payload", {
-        jobId: "cron-job",
-        cronPattern: "*/1 * * * *",
+      await queue.scheduleRecurring({
+        data: "payload",
+        options: {
+          jobId: "cron-job",
+          cronPattern: "*/1 * * * *",
+        },
       });
 
       const pending = await queue.listJobs({
@@ -633,9 +688,12 @@ describe("InMemoryQueue Consumer Groups", () => {
     });
 
     it("surfaces recurring (interval) schedules under delayed with nextRunAt", async () => {
-      await queue.scheduleRecurring("payload", {
-        jobId: "interval-job",
-        intervalSeconds: 60,
+      await queue.scheduleRecurring({
+        data: "payload",
+        options: {
+          jobId: "interval-job",
+          intervalSeconds: 60,
+        },
       });
 
       const delayed = await queue.listJobs({
@@ -650,9 +708,12 @@ describe("InMemoryQueue Consumer Groups", () => {
     });
 
     it("'pending' is the union of waiting and delayed, FIFO", async () => {
-      await queue.enqueue("now1", { jobId: "p-now-1" });
-      await queue.enqueue("later", { jobId: "p-later", startDelay: 10 });
-      await queue.enqueue("now2", { jobId: "p-now-2" });
+      await queue.enqueue({ data: "now1", options: { jobId: "p-now-1" } });
+      await queue.enqueue({
+        data: "later",
+        options: { jobId: "p-later", startDelay: 10 },
+      });
+      await queue.enqueue({ data: "now2", options: { jobId: "p-now-2" } });
 
       const pending = await queue.listJobs({
         state: "pending",
@@ -675,13 +736,16 @@ describe("InMemoryQueue Consumer Groups", () => {
     });
 
     it("records completed jobs in history (most-recent first)", async () => {
-      await queue.consume(async () => {}, {
-        consumerGroup: "g1",
-        maxRetries: 0,
+      await queue.consume({
+        consumer: async () => {},
+        options: {
+          consumerGroup: "g1",
+          maxRetries: 0,
+        },
       });
 
-      await queue.enqueue("x", { jobId: "ok-1" });
-      await queue.enqueue("y", { jobId: "ok-2" });
+      await queue.enqueue({ data: "x", options: { jobId: "ok-1" } });
+      await queue.enqueue({ data: "y", options: { jobId: "ok-2" } });
       await new Promise((resolve) => setTimeout(resolve, 60));
 
       const completed = await queue.listJobs({
@@ -699,14 +763,14 @@ describe("InMemoryQueue Consumer Groups", () => {
     });
 
     it("records failed jobs with the error message", async () => {
-      await queue.consume(
-        async () => {
+      await queue.consume({
+        consumer: async () => {
           throw new Error("boom");
         },
-        { consumerGroup: "g1", maxRetries: 0 },
-      );
+        options: { consumerGroup: "g1", maxRetries: 0 },
+      });
 
-      await queue.enqueue("z", { jobId: "bad-1" });
+      await queue.enqueue({ data: "z", options: { jobId: "bad-1" } });
       await new Promise((resolve) => setTimeout(resolve, 60));
 
       const failed = await queue.listJobs({
@@ -720,12 +784,15 @@ describe("InMemoryQueue Consumer Groups", () => {
     });
 
     it("paginates with offset/limit", async () => {
-      await queue.consume(async () => {}, {
-        consumerGroup: "g1",
-        maxRetries: 0,
+      await queue.consume({
+        consumer: async () => {},
+        options: {
+          consumerGroup: "g1",
+          maxRetries: 0,
+        },
       });
       for (let i = 0; i < 10; i++) {
-        await queue.enqueue("v", { jobId: `id-${i}` });
+        await queue.enqueue({ data: "v", options: { jobId: `id-${i}` } });
       }
       await new Promise((resolve) => setTimeout(resolve, 80));
 
@@ -778,17 +845,17 @@ describe("InMemoryQueue Consumer Groups", () => {
       const gate = new Promise<void>((r) => {
         release = r;
       });
-      await q.consume(
-        async () => {
+      await q.consume({
+        consumer: async () => {
           await gate;
         },
-        { consumerGroup: "g", maxRetries: 0 },
-      );
+        options: { consumerGroup: "g", maxRetries: 0 },
+      });
 
       // Three jobs against a single slot: one runs, two wait for the slot.
-      await q.enqueue("a");
-      await q.enqueue("b");
-      await q.enqueue("c");
+      await q.enqueue({ data: "a" });
+      await q.enqueue({ data: "b" });
+      await q.enqueue({ data: "c" });
 
       // Let processNext/processJob run to the point where the two extra jobs are
       // blocked on semaphore.acquire().

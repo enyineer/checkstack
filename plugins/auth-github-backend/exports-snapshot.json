@@ -1,0 +1,12 @@
+{
+  "package": "@checkstack/auth-github-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "githubConfigV2": "const",
+      "githubStrategy": "const"
+    }
+  },
+  "patterns": []
+}

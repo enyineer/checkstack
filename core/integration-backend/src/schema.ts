@@ -1,4 +1,10 @@
-import { boolean, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
 
 /**
  * Legacy webhook subscriptions table.
@@ -8,11 +14,7 @@ import { boolean, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
  * them to automations. Once Automation Platform consumers have all
  * been migrated and at least one release has shipped without
  * regressions, a follow-up PR will drop this table along with the
- * schema entry.
- *
- * The `delivery_logs` table is also retained in the database for the
- * same reason but no longer modelled here — nothing in the platform
- * reads or writes it.
+ * schema entry. (Its legacy `delivery_logs` companion is already dropped.)
  */
 export const webhookSubscriptions = pgTable("webhook_subscriptions", {
   id: text("id")

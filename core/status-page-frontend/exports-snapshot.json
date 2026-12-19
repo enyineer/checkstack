@@ -1,0 +1,36 @@
+{
+  "package": "@checkstack/status-page-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "LoadRendererRemotes": "type",
+      "PublicEventDetailHost": "const",
+      "PublicStatusPageView": "const",
+      "RendererRemotesProvider": "const",
+      "default": "const",
+      "useLoadRendererRemotes": "function"
+    },
+    "./public-kit": {
+      "ActiveEventCard": "const",
+      "BackLink": "const",
+      "Description": "const",
+      "DetailShell": "const",
+      "ErrorShell": "const",
+      "LoadingShell": "const",
+      "MaybeLink": "const",
+      "NotFoundShell": "const",
+      "PastHeader": "const",
+      "PastRow": "const",
+      "PublicUpdate": "type",
+      "Section": "const",
+      "StatusChangePresenter": "interface",
+      "UpdatesTimeline": "const",
+      "buildInAppDetailHref": "function",
+      "formatAt": "const",
+      "shortDate": "const",
+      "useDocumentTitle": "function",
+      "usePublicMentions": "function"
+    }
+  },
+  "patterns": []
+}

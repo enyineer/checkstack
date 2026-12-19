@@ -64,7 +64,7 @@ describe("oRPC router registration + mounting wiring", () => {
     const rpcService = await pluginManager
       .getRegistry()
       .get(coreServices.rpc, { pluginId: "auth" });
-    rpcService.registerRouter(authRouter, contract);
+    rpcService.registerRouter({ router: authRouter, contract });
 
     // The contract MUST land in the shared registry the API route handler
     // (and OpenAPI generation) consumes, keyed by the plugin id —
@@ -80,7 +80,10 @@ describe("oRPC router registration + mounting wiring", () => {
     const rpcService = await pluginManager
       .getRegistry()
       .get(coreServices.rpc, { pluginId: "auth" });
-    rpcService.registerRouter(authRouter, { accessRules: {} });
+    rpcService.registerRouter({
+      router: authRouter,
+      contract: { accessRules: {} },
+    });
     pluginManager.registerCorePluginMetadata({ pluginId: "auth" });
 
     // At least one (manual) plugin is required for loadPlugins to proceed
@@ -99,7 +102,7 @@ describe("oRPC router registration + mounting wiring", () => {
     // the proof we want: the route is mounted and the request reached the
     // handler. (A regression that fails to mount the route would surface as
     // a Hono 404 here instead.)
-    const reached = await app.request("/api/auth/accessRules", {
+    const reached = await app.request("/api/auth/getMyAccessRules", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: "{}",

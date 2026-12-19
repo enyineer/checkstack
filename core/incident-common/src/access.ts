@@ -1,49 +1,48 @@
-import { accessPair, resourceType } from "@checkstack/common";
+import { defineAccessRule, defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
+import { incidentMessages } from "./messages";
 
 /**
- * Plugin-qualified resource type ids for the incident plugin's resources.
- * Reference these (never a raw `"incident.incident"` string) at capability call
- * sites so a typo fails typecheck.
+ * Incidents: a team-scopable resource with read, operate and manage levels.
+ * Read is public-safe. Operate is "respond to incidents": declare, post and edit
+ * your own updates, resolve, add links. Manage edits any incident, deletes, and
+ * runs the bulk actions. Scoping is declared per procedure (`instanceAccess`).
  */
-export const incidentResourceTypes = {
-  incident: resourceType(pluginMetadata, "incident"),
-};
+export const incidentResource = defineResource(pluginMetadata, "incident", {
+  label: incidentMessages.incident,
+  levels: {
+    read: { description: "View incidents" },
+    operate: {
+      description:
+        "Respond to incidents - declare, post updates, resolve, and add links",
+    },
+    manage: {
+      description:
+        "Manage incidents - edit any incident or update, delete, and use bulk actions",
+    },
+  },
+});
 
 /**
- * Access rules for the Incident plugin.
+ * "See sensitive detail": the internal-audience updates, internal links and
+ * the edit history of incident updates. A DIFFERENT noun than `incident`, so
+ * holding `incident.incident.manage` does not imply it; the Manage incidents
+ * capability requires the View internal incident updates capability instead.
+ * Enforced in the read handlers (audience grading), not on a procedure.
  */
+export const incidentInternalRule = defineAccessRule(pluginMetadata, {
+  resource: "incident-internal",
+  level: "read",
+  description: "View internal incident updates, internal links and edit history",
+});
+
+/** Rules by name, for `proc({ access: [...] })`. */
 export const incidentAccess = {
-  /**
-   * Incident access with both read and manage levels.
-   * Read is public by default.
-   * Uses system-level instance access for team-based filtering.
-   *
-   * Bulk endpoints should use the same access rule with instanceAccess
-   * override at the contract level.
-   */
-  incident: accessPair(
-    "incident",
-    {
-      read: {
-        description: "View incidents",
-        isDefault: true,
-        isPublic: true,
-      },
-      manage: {
-        description: "Manage incidents - create, edit, resolve, and delete",
-      },
-    },
-    {
-      pluginId: pluginMetadata.pluginId,
-    },
-  ),
+  incident: incidentResource.rules,
+  internal: incidentInternalRule,
 };
 
-/**
- * All access rules for registration with the plugin system.
- */
-export const incidentAccessRules = [
-  incidentAccess.incident.read,
-  incidentAccess.incident.manage,
-];
+/** Resource types by name, for capability call sites (`useCanAccessType`, ...). */
+export const incidentResourceTypes = {
+  incident: incidentResource.type,
+};

@@ -35,8 +35,10 @@ The blob is written as a global immediately before the entry module script:
 
 The per-user session is deliberately **not** inlined; it stays a better-auth
 fetch so the served HTML never carries user-specific data. The HTML is served
-`Cache-Control: no-cache` (it changes when an operator installs a plugin), while
-the hashed `/assets/*` chunks stay immutably cacheable.
+`Cache-Control: no-cache` with a strong `ETag` of the final injected bytes (it
+changes when an operator installs a plugin; a matching `If-None-Match` gets a
+`304`), while the hashed `/assets/*` chunks stay immutably cacheable (see
+[Load speed](#load-speed)).
 
 > [!NOTE]
 > The Vite dev server serves a static `index.html` with no inlined blob. When
@@ -123,3 +125,59 @@ than a full-page spinner:
 The inline boot splash in `index.html` (a no-JS, theme-aware spinner) still
 covers the window between HTML parse and the first React commit; it is removed
 once the app mounts.
+
+## Load speed
+
+The boot path is tuned for slow, high-latency links, where the number of
+requests (not the bytes) dominates. Four mechanisms work together.
+
+**Caching.** The backend serves content-hashed files under `/assets/` with
+`Cache-Control: public, max-age=31536000, immutable`, so a reload fetches none
+of them. Everything without a hash in its name (the HTML shells, `/favicon.svg`,
+a remote's `mf-manifest.json` and `remoteEntry.js`) is `no-cache` with a strong
+`ETag` derived from the bytes only (never mtimes), so any pod answers a
+revalidation with the same `304`. A request for a missing `/assets/...` file is
+a hard `404`, never the SPA `index.html`: a stale tab whose HTML names a deleted
+hash fails loudly instead of executing HTML as a script. Runtime plugin assets
+(`/assets/plugins/<package>/@<version>/<file>`) follow the same rules, and the
+per-file `plugins` lookup is cached on the shared platform cache
+(`core.plugin-assets` scope) and deleted on every install, update and uninstall.
+
+**Fewer files.** The host build enables Rolldown's
+`experimentalInlineCommonChunks` (`maxSize` 30 KB), which copies small shared
+chunks into their importers: about 570 boot requests become about 190. Modules
+that own state (React, router, query, `@checkstack/frontend-api`, `@checkstack/ui`
+providers, the oRPC client, Module Federation) are excluded, and
+`chunkSingletonGuardPlugin` fails the build if any of them still lands in more
+than one chunk. A new singleton owner belongs in
+`core/frontend/src/build/chunk-singleton-guard.ts`.
+
+**Preload and early session.** `bootHintsPlugin` appends, at the end of
+`<body>` (after the stylesheet, font preloads and boot-shell style, so first
+paint is not delayed), a `modulepreload` for the App chunk's static imports and
+an inline script that starts `GET /api/auth/get-session` at parse time. The auth
+client reuses that exact response for its first session call (one request, not
+two), and the script does nothing on public hosts, public path prefixes or a
+cross-origin `baseUrl`. Both live between `admin-hints` markers that
+`public.html` strips.
+
+**Lazy heavy dependencies.** `rehype-raw` (parse5), Ajv and `fast-xml-parser`
+load on first use (`Markdown` with embedded HTML, `DynamicForm`, an XML result
+body) instead of with every plugin entry. `lazy-heavy-deps.guard.test.ts` keeps
+them behind `import()`.
+
+```ts
+// core/frontend/vite.config.ts
+build: {
+  rolldownOptions: {
+    output: {
+      codeSplitting: {
+        experimentalInlineCommonChunks: {
+          maxSize: 30 * 1024,
+          exclude: [...INLINE_COMMON_CHUNKS_EXCLUDE],
+        },
+      },
+    },
+  },
+},
+```

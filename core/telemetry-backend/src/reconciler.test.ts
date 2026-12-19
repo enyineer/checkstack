@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { createMockLogger, createMockQueueManager } from "@checkstack/test-utils-backend";
@@ -7,23 +8,19 @@ import {
   computeDesiredPulls,
   createPullReconciler,
   pullJobId,
-  sourceIdFromPullJobId,
   type ReconcileSourceRow,
   TELEMETRY_PULL_QUEUE,
 } from "./reconciler";
 import type { PullRunner } from "./runner";
-import {
-  createTelemetrySourceRegistry,
-  defineTelemetrySourceType,
-  type TelemetrySourceRegistry,
-} from "./extension-points";
+import { createTelemetrySourceRegistry, type TelemetrySourceRegistry } from "./extension-points";
+import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 
 const pullType = defineTelemetrySourceType({
   id: "poller",
-  displayName: "Poller",
+  label: "Poller",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({}),
+  config: new Versioned({ version: 1, schema: z.object({}) }),
   pull: {
     defaultIntervalSeconds: 60,
     minIntervalSeconds: 30,
@@ -33,10 +30,10 @@ const pullType = defineTelemetrySourceType({
 
 const webhookType = defineTelemetrySourceType({
   id: "hook",
-  displayName: "Hook",
+  label: "Hook",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({}),
+  config: new Versioned({ version: 1, schema: z.object({}) }),
   webhook: { handle: async () => new Response(null) },
 });
 
@@ -50,11 +47,9 @@ function registryWith(): TelemetrySourceRegistry {
 const PULL_QUALIFIED = "p.poller";
 const WEBHOOK_QUALIFIED = "p.hook";
 
-describe("pullJobId / sourceIdFromPullJobId", () => {
-  it("round-trips", () => {
+describe("pullJobId", () => {
+  it("prefixes the source id", () => {
     expect(pullJobId("src-1")).toBe(`${PULL_JOB_PREFIX}src-1`);
-    expect(sourceIdFromPullJobId(pullJobId("src-1"))).toBe("src-1");
-    expect(sourceIdFromPullJobId("other:x")).toBeNull();
   });
 });
 
@@ -84,13 +79,11 @@ describe("computeDesiredPulls", () => {
 });
 
 describe("createPullReconciler (applies plan to the queue)", () => {
-  const runner: PullRunner = { run: async () => {} };
-
   it("reconcileAll schedules enabled instances and cancels orphans", async () => {
     const queueManager = createMockQueueManager();
     const queue = queueManager.getQueue(TELEMETRY_PULL_QUEUE);
     // Pre-seed an orphaned pull job.
-    await queue.scheduleRecurring({ sourceId: "gone" }, { jobId: pullJobId("gone"), intervalSeconds: 60 });
+    await queue.scheduleRecurring({ data: { sourceId: "gone" }, options: { jobId: pullJobId("gone"), intervalSeconds: 60 } });
 
     const reconciler = createPullReconciler({
       queueManager,
@@ -100,7 +93,6 @@ describe("createPullReconciler (applies plan to the queue)", () => {
         ],
         get: async () => null,
       },
-      runner,
       sourceRegistry: registryWith(),
       logger: createMockLogger(),
     });
@@ -114,12 +106,11 @@ describe("createPullReconciler (applies plan to the queue)", () => {
   it("reconcileSource cancels the job when the source is gone/disabled", async () => {
     const queueManager = createMockQueueManager();
     const queue = queueManager.getQueue(TELEMETRY_PULL_QUEUE);
-    await queue.scheduleRecurring({ sourceId: "a" }, { jobId: pullJobId("a"), intervalSeconds: 60 });
+    await queue.scheduleRecurring({ data: { sourceId: "a" }, options: { jobId: pullJobId("a"), intervalSeconds: 60 } });
 
     const reconciler = createPullReconciler({
       queueManager,
       lister: { listAll: async () => [], get: async () => null },
-      runner,
       sourceRegistry: registryWith(),
       logger: createMockLogger(),
     });

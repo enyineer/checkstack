@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
+import { existsSync } from "node:fs";
 import {
   __resetCapabilitiesCacheForTest,
   detectSandboxCapabilities,
+  TUN_DEVICE,
 } from "./capabilities";
 
 describe("detectSandboxCapabilities", () => {
@@ -32,6 +34,9 @@ describe("detectSandboxCapabilities", () => {
       expect(caps.platform).toBe("linux");
       expect(caps.wrapper).toBe("bwrap");
       expect(caps.userNamespaces).toBe(true);
+      // slirp4netns needs the TUN device; a container without it is not
+      // offered the path (allowlisted runs would otherwise fail at spawn).
+      expect(existsSync(TUN_DEVICE)).toBe(true);
     }
   });
 

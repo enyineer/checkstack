@@ -10,10 +10,11 @@ import {
   configBoolean,
   configString,
   type ConfigService,
-  type Migration,
+  migrationChain,
+  secret,
+  Versioned,
 } from "@checkstack/backend-api";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import type { NotificationStrategyRegistry } from "@checkstack/backend-api";
 import type * as schema from "./schema";
 
 // Config ID patterns (module-level for lint compliance)
@@ -42,11 +43,11 @@ export const UserPreferenceConfigSchema = z.object({
   /** External user ID from OAuth linking (e.g., Slack user ID) */
   externalId: configString({}).optional(),
   /** Encrypted access token for OAuth strategies */
-  accessToken: configString({ "x-secret": true })
+  accessToken: secret()
     .describe("Access token")
     .optional(),
   /** Encrypted refresh token for OAuth strategies */
-  refreshToken: configString({ "x-secret": true })
+  refreshToken: secret()
     .describe("Refresh token")
     .optional(),
   /** Token expiration timestamp (ISO string) */
@@ -66,7 +67,15 @@ const USER_PREFERENCE_VERSION = 1;
  * call site. Omitting the argument would silently drop the migrate-then-validate
  * capability and leave reads validate-only.
  */
-const USER_PREFERENCE_MIGRATIONS: Migration<unknown, unknown>[] = [];
+const USER_PREFERENCE_MIGRATIONS = migrationChain<
+  z.input<typeof UserPreferenceConfigSchema>
+>();
+
+const userPreferenceConfig = new Versioned({
+  version: USER_PREFERENCE_VERSION,
+  schema: UserPreferenceConfigSchema,
+  migrations: USER_PREFERENCE_MIGRATIONS,
+});
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Strategy Config Schema (admin settings)
@@ -88,7 +97,15 @@ const STRATEGY_META_VERSION = 1;
  * threaded through the read so future reshapes migrate-then-validate. See
  * {@link USER_PREFERENCE_MIGRATIONS}.
  */
-const STRATEGY_META_MIGRATIONS: Migration<unknown, unknown>[] = [];
+const STRATEGY_META_MIGRATIONS = migrationChain<
+  z.input<typeof StrategyMetaConfigSchema>
+>();
+
+const strategyMetaConfig = new Versioned({
+  version: STRATEGY_META_VERSION,
+  schema: StrategyMetaConfigSchema,
+  migrations: STRATEGY_META_MIGRATIONS,
+});
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Service Interface
@@ -97,7 +114,22 @@ const STRATEGY_META_MIGRATIONS: Migration<unknown, unknown>[] = [];
 export interface StrategyServiceDeps {
   db: SafeDatabase<typeof schema>;
   configService: ConfigService;
-  strategyRegistry: NotificationStrategyRegistry;
+}
+
+/**
+ * The parts of a (registered) strategy the admin-config accessors need. The
+ * config type is inferred from the strategy's own `config` schema, never
+ * chosen by the caller.
+ */
+export interface StrategyConfigRef<TConfig> {
+  qualifiedId: string;
+  config: Versioned<TConfig>;
+}
+
+/** The parts of a strategy the layout-config accessors need (see {@link StrategyConfigRef}). */
+export interface StrategyLayoutRef<TLayoutConfig> {
+  qualifiedId: string;
+  layoutConfig?: Versioned<TLayoutConfig>;
 }
 
 export interface StrategyService {
@@ -111,27 +143,41 @@ export interface StrategyService {
   /** Update meta-config (enabled state) for a strategy */
   setStrategyMeta(strategyId: string, meta: StrategyMetaConfig): Promise<void>;
 
-  /** Get strategy config (parsed via strategy's Versioned config) */
-  getStrategyConfig<T>(strategyId: string): Promise<T | undefined>;
+  /**
+   * Get strategy config, migrated and parsed through the strategy's own
+   * `config` schema (the type is inferred from it). A strategy whose config is
+   * empty or fully defaulted counts as configured even when never saved.
+   */
+  getStrategyConfig<TConfig>(args: {
+    strategy: StrategyConfigRef<TConfig>;
+  }): Promise<TConfig | undefined>;
 
   /** Get strategy config redacted (for frontend - secrets stripped) */
-  getStrategyConfigRedacted<T>(
-    strategyId: string
-  ): Promise<Partial<T> | undefined>;
+  getStrategyConfigRedacted<TConfig>(args: {
+    strategy: StrategyConfigRef<TConfig>;
+  }): Promise<Partial<TConfig> | undefined>;
 
-  /** Set strategy config (stored via ConfigService) */
-  setStrategyConfig<T>(strategyId: string, config: T): Promise<void>;
+  /** Set strategy config (stored via ConfigService, typed by the strategy's schema) */
+  setStrategyConfig<TConfig>(args: {
+    strategy: StrategyConfigRef<TConfig>;
+    config: TConfig;
+  }): Promise<void>;
 
-  /** Get layout config (parsed via strategy's layoutConfig schema) */
-  getLayoutConfig<T>(strategyId: string): Promise<T | undefined>;
+  /** Get layout config (parsed via the strategy's layoutConfig schema) */
+  getLayoutConfig<TLayoutConfig>(args: {
+    strategy: StrategyLayoutRef<TLayoutConfig>;
+  }): Promise<TLayoutConfig | undefined>;
 
   /** Get layout config redacted (for frontend - secrets stripped) */
-  getLayoutConfigRedacted<T>(
-    strategyId: string
-  ): Promise<Partial<T> | undefined>;
+  getLayoutConfigRedacted<TLayoutConfig>(args: {
+    strategy: StrategyLayoutRef<TLayoutConfig>;
+  }): Promise<Partial<TLayoutConfig> | undefined>;
 
-  /** Set layout config (stored via ConfigService) */
-  setLayoutConfig<T>(strategyId: string, config: T): Promise<void>;
+  /** Set layout config; throws when the strategy has no layout config. */
+  setLayoutConfig<TLayoutConfig>(args: {
+    strategy: StrategyLayoutRef<TLayoutConfig>;
+    config: TLayoutConfig;
+  }): Promise<void>;
 
   // ─────────────────────────────────────────────────────────────────────────
   // User Preferences
@@ -174,6 +220,11 @@ export interface StrategyService {
 
   /** Delete all preferences for a user (for cleanup on user deletion) */
   deleteUserPreferences(userId: string): Promise<void>;
+
+  /** Every user's stored preference for one strategy (identity import). */
+  listUserPreferencesForStrategy(strategyId: string): Promise<
+    Array<{ userId: string; preference: UserPreferenceConfig }>
+  >;
 
   // ─────────────────────────────────────────────────────────────────────────
   // OAuth Token Storage
@@ -230,7 +281,7 @@ export interface StrategyService {
 export function createStrategyService(
   deps: StrategyServiceDeps
 ): StrategyService {
-  const { configService, strategyRegistry } = deps;
+  const { configService } = deps;
 
   return {
     // ─────────────────────────────────────────────────────────────────────────
@@ -238,12 +289,7 @@ export function createStrategyService(
     // ─────────────────────────────────────────────────────────────────────────
 
     async getStrategyMeta(strategyId: string): Promise<StrategyMetaConfig> {
-      const meta = await configService.get(
-        strategyMetaId(strategyId),
-        StrategyMetaConfigSchema,
-        STRATEGY_META_VERSION,
-        STRATEGY_META_MIGRATIONS
-      );
+      const meta = await configService.get({ id: strategyMetaId(strategyId), config: strategyMetaConfig });
       return meta ?? { enabled: false };
     },
 
@@ -251,112 +297,66 @@ export function createStrategyService(
       strategyId: string,
       meta: StrategyMetaConfig
     ): Promise<void> {
-      await configService.set(
-        strategyMetaId(strategyId),
-        StrategyMetaConfigSchema,
-        STRATEGY_META_VERSION,
-        meta
-      );
+      await configService.set({ id: strategyMetaId(strategyId), config: strategyMetaConfig, data: meta });
     },
 
-    async getStrategyConfig<T>(strategyId: string): Promise<T | undefined> {
-      const strategy = strategyRegistry.getStrategy(strategyId);
-      if (!strategy) return undefined;
-
+    async getStrategyConfig({ strategy }) {
       const versioned = strategy.config;
-      const config = await configService.get(
-        strategyConfigId(strategyId),
-        versioned.schema,
-        versioned.version,
-        versioned.migrations
-      );
-      if (config !== undefined) return config as T;
+      const config = await configService.get({
+        id: strategyConfigId(strategy.qualifiedId),
+        config: versioned,
+      });
+      if (config !== undefined) return config;
 
       // Nothing stored. Strategies whose admin config is empty or fully
       // defaulted (e.g. Discord, where each user brings their own webhook)
       // never get an admin save, so treat "no required fields" as configured.
       const defaults = versioned.safeValidate({});
-      return defaults.success ? (defaults.data as T) : undefined;
+      return defaults.success ? defaults.data : undefined;
     },
 
-    async getStrategyConfigRedacted<T>(
-      strategyId: string
-    ): Promise<Partial<T> | undefined> {
-      const strategy = strategyRegistry.getStrategy(strategyId);
-      if (!strategy) return undefined;
-
-      const versioned = strategy.config;
-      const config = await configService.getRedacted(
-        strategyConfigId(strategyId),
-        versioned.schema,
-        versioned.version,
-        versioned.migrations
-      );
-      return config as Partial<T> | undefined;
+    async getStrategyConfigRedacted({ strategy }) {
+      return configService.getRedacted({
+        id: strategyConfigId(strategy.qualifiedId),
+        config: strategy.config,
+      });
     },
 
-    async setStrategyConfig<T>(strategyId: string, config: T): Promise<void> {
-      const strategy = strategyRegistry.getStrategy(strategyId);
-      if (!strategy) {
-        throw new Error(`Strategy not found: ${strategyId}`);
-      }
-
-      const versioned = strategy.config;
-      await configService.set(
-        strategyConfigId(strategyId),
-        versioned.schema,
-        versioned.version,
-        config,
-        versioned.migrations
-      );
+    async setStrategyConfig({ strategy, config }) {
+      await configService.set({
+        id: strategyConfigId(strategy.qualifiedId),
+        config: strategy.config,
+        data: config,
+      });
     },
 
-    async getLayoutConfig<T>(strategyId: string): Promise<T | undefined> {
-      const strategy = strategyRegistry.getStrategy(strategyId);
-      if (!strategy?.layoutConfig) return undefined;
-
-      const versioned = strategy.layoutConfig;
-      const config = await configService.get(
-        strategyLayoutConfigId(strategyId),
-        versioned.schema,
-        versioned.version,
-        versioned.migrations
-      );
-      return config as T | undefined;
+    async getLayoutConfig({ strategy }) {
+      if (!strategy.layoutConfig) return;
+      return configService.get({
+        id: strategyLayoutConfigId(strategy.qualifiedId),
+        config: strategy.layoutConfig,
+      });
     },
 
-    async getLayoutConfigRedacted<T>(
-      strategyId: string
-    ): Promise<Partial<T> | undefined> {
-      const strategy = strategyRegistry.getStrategy(strategyId);
-      if (!strategy?.layoutConfig) return undefined;
-
-      const versioned = strategy.layoutConfig;
-      const config = await configService.getRedacted(
-        strategyLayoutConfigId(strategyId),
-        versioned.schema,
-        versioned.version,
-        versioned.migrations
-      );
-      return config as Partial<T> | undefined;
+    async getLayoutConfigRedacted({ strategy }) {
+      if (!strategy.layoutConfig) return;
+      return configService.getRedacted({
+        id: strategyLayoutConfigId(strategy.qualifiedId),
+        config: strategy.layoutConfig,
+      });
     },
 
-    async setLayoutConfig<T>(strategyId: string, config: T): Promise<void> {
-      const strategy = strategyRegistry.getStrategy(strategyId);
-      if (!strategy?.layoutConfig) {
+    async setLayoutConfig({ strategy, config }) {
+      if (!strategy.layoutConfig) {
         throw new Error(
-          `Strategy ${strategyId} does not support layout configuration`
+          `Strategy ${strategy.qualifiedId} does not support layout configuration`
         );
       }
-
-      const versioned = strategy.layoutConfig;
-      await configService.set(
-        strategyLayoutConfigId(strategyId),
-        versioned.schema,
-        versioned.version,
-        config,
-        versioned.migrations
-      );
+      await configService.set({
+        id: strategyLayoutConfigId(strategy.qualifiedId),
+        config: strategy.layoutConfig,
+        data: config,
+      });
     },
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -367,24 +367,14 @@ export function createStrategyService(
       userId: string,
       strategyId: string
     ): Promise<UserPreferenceConfig | undefined> {
-      return configService.get(
-        userPreferenceId(userId, strategyId),
-        UserPreferenceConfigSchema,
-        USER_PREFERENCE_VERSION,
-        USER_PREFERENCE_MIGRATIONS
-      );
+      return configService.get({ id: userPreferenceId(userId, strategyId), config: userPreferenceConfig });
     },
 
     async getUserPreferenceRedacted(
       userId: string,
       strategyId: string
     ): Promise<Partial<UserPreferenceConfig> | undefined> {
-      return configService.getRedacted(
-        userPreferenceId(userId, strategyId),
-        UserPreferenceConfigSchema,
-        USER_PREFERENCE_VERSION,
-        USER_PREFERENCE_MIGRATIONS
-      );
+      return configService.getRedacted({ id: userPreferenceId(userId, strategyId), config: userPreferenceConfig });
     },
 
     async setUserPreference(
@@ -399,12 +389,7 @@ export function createStrategyService(
         ...preference,
       };
 
-      await configService.set(
-        userPreferenceId(userId, strategyId),
-        UserPreferenceConfigSchema,
-        USER_PREFERENCE_VERSION,
-        merged
-      );
+      await configService.set({ id: userPreferenceId(userId, strategyId), config: userPreferenceConfig, data: merged });
     },
 
     async getAllUserPreferences(userId: string): Promise<
@@ -425,12 +410,7 @@ export function createStrategyService(
 
       for (const id of userPrefIds) {
         const strategyId = id.slice(prefix.length);
-        const pref = await configService.get(
-          id,
-          UserPreferenceConfigSchema,
-          USER_PREFERENCE_VERSION,
-          USER_PREFERENCE_MIGRATIONS
-        );
+        const pref = await configService.get({ id: id, config: userPreferenceConfig });
         if (pref) {
           results.push({ strategyId, preference: pref });
         }
@@ -457,12 +437,7 @@ export function createStrategyService(
 
       for (const id of userPrefIds) {
         const strategyId = id.slice(prefix.length);
-        const pref = await configService.getRedacted(
-          id,
-          UserPreferenceConfigSchema,
-          USER_PREFERENCE_VERSION,
-          USER_PREFERENCE_MIGRATIONS
-        );
+        const pref = await configService.getRedacted({ id: id, config: userPreferenceConfig });
         if (pref) {
           results.push({ strategyId, preference: pref });
         }
@@ -477,7 +452,7 @@ export function createStrategyService(
       const userPrefIds = allIds.filter((id) => id.startsWith(prefix));
 
       for (const id of userPrefIds) {
-        await configService.delete(id);
+        await configService.delete({ id: id });
       }
       // Note: Legacy userNotificationPreferences table is deprecated
       // Cleanup of that table can be done as a separate migration task
@@ -551,14 +526,29 @@ export function createStrategyService(
     // ─────────────────────────────────────────────────────────────────────────
 
     async deleteStrategyConfig(strategyId: string): Promise<void> {
-      await configService.delete(strategyConfigId(strategyId));
+      await configService.delete({ id: strategyConfigId(strategyId) });
     },
 
     async deleteAllStrategyConfigs(strategyId: string): Promise<void> {
       // Delete meta-config (enabled state)
-      await configService.delete(strategyMetaId(strategyId));
+      await configService.delete({ id: strategyMetaId(strategyId) });
       // Delete strategy config
-      await configService.delete(strategyConfigId(strategyId));
+      await configService.delete({ id: strategyConfigId(strategyId) });
+    },
+
+    async listUserPreferencesForStrategy(strategyId: string) {
+      const allIds = await configService.list();
+      const prefix = "user-pref.";
+      const suffix = `.${strategyId}`;
+      const results: Array<{ userId: string; preference: UserPreferenceConfig }> = [];
+      for (const id of allIds) {
+        if (!id.startsWith(prefix) || !id.endsWith(suffix)) continue;
+        const userId = id.slice(prefix.length, id.length - suffix.length);
+        if (userId.length === 0 || userId.includes(".")) continue;
+        const preference = await configService.get({ id, config: userPreferenceConfig });
+        if (preference) results.push({ userId, preference });
+      }
+      return results;
     },
 
     async deleteAllUserPreferencesForStrategy(
@@ -572,7 +562,7 @@ export function createStrategyService(
       );
 
       for (const id of prefIdsForStrategy) {
-        await configService.delete(id);
+        await configService.delete({ id: id });
       }
     },
   };

@@ -1,3 +1,5 @@
+import { trimTrailingSlashes } from "@checkstack/common";
+
 /**
  * Root-level `/.well-known/*` handlers contributed by plugins through
  * `RpcService.registerWellKnownHandler`. They share the plugin HTTP handler map
@@ -10,7 +12,7 @@ type HttpHandler = (req: Request) => Promise<Response>;
 
 /** Full handler-map key for a path relative to `/.well-known`. */
 export function wellKnownHandlerKey({ path }: { path: string }): string {
-  const relative = path.replace(/^\/+/, "").replace(/\/+$/, "");
+  const relative = trimTrailingSlashes(path.replace(/^\/+/, ""));
   if (!relative || relative.split("/").some((seg) => seg === ".." || seg === ".")) {
     throw new Error(`Invalid well-known path: "${path}"`);
   }

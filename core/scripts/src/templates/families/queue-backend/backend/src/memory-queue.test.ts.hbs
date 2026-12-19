@@ -1,0 +1,85 @@
+import { describe, expect, it } from "bun:test";
+import {
+  auditConfigBounds,
+  queueBackendExtensionPoint,
+} from "@checkstack/backend-api";
+import { createMockLogger, createTestPlugin } from "@checkstack/test-utils-backend";
+import plugin from "./index";
+import { {{localNamePascal}}QueuePlugin } from "./plugin";
+import { MemoryQueue } from "./memory-queue";
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+function queue() {
+  return new MemoryQueue<{ n: number }>({ retryDelayMs: 1, maxFailedKept: 10 });
+}
+
+describe("{{pluginBaseName}} queue backend", () => {
+  it("registers the backend and declares the contribution so the host starts it first", async () => {
+    const t = createTestPlugin({ plugin });
+    await t.init();
+    expect(t.initDeclaration?.contributes).toContain("queue.backend");
+    const [contribution] = t.contributionsTo(queueBackendExtensionPoint);
+    expect(contribution?.args[0]).toBeInstanceOf({{localNamePascal}}QueuePlugin);
+  });
+
+  it("states what it can and cannot do, and bounds its config", () => {
+    const backend = new {{localNamePascal}}QueuePlugin();
+    expect(backend.capabilities.recurring).toBe(false);
+    expect(auditConfigBounds({ schema: backend.config.schema })).toEqual([]);
+    const created = backend.createQueue<{ n: number }>({
+      name: "jobs",
+      config: backend.config.validate({}),
+      logger: createMockLogger(),
+    });
+    expect(created).toBeInstanceOf(MemoryQueue);
+  });
+
+  it("gives each consumer group a copy and one consumer per group the job", async () => {
+    const jobs = queue();
+    const seen: string[] = [];
+    await jobs.consume({
+      consumer: async (job) => void seen.push(`a:${job.data.n}`),
+      options: { consumerGroup: "a" },
+    });
+    await jobs.consume({
+      consumer: async (job) => void seen.push(`b:${job.data.n}`),
+      options: { consumerGroup: "b" },
+    });
+    await jobs.enqueue({ data: { n: 1 } });
+    await settle();
+    expect(seen.toSorted()).toEqual(["a:1", "b:1"]);
+    expect((await jobs.getStats()).completed).toBe(2);
+  });
+
+  it("retries a failing consumer and then counts the job as failed", async () => {
+    const jobs = queue();
+    let attempts = 0;
+    await jobs.consume({
+      consumer: async () => {
+        attempts++;
+        throw new Error("boom");
+      },
+      options: { consumerGroup: "a", maxRetries: 2 },
+    });
+    await jobs.enqueue({ data: { n: 1 } });
+    await settle();
+    expect(attempts).toBe(3);
+    const failed = await jobs.listJobs({ state: "failed", offset: 0, limit: 10 });
+    expect(failed.items[0]?.failedReason).toBe("boom");
+  });
+
+  it("holds jobs enqueued before any consumer exists and refuses recurring jobs", async () => {
+    const jobs = queue();
+    await jobs.enqueue({ data: { n: 7 } });
+    expect((await jobs.getStats()).pending).toBe(1);
+    const seen: number[] = [];
+    await jobs.consume({
+      consumer: async (job) => void seen.push(job.data.n),
+      options: { consumerGroup: "late" },
+    });
+    await settle();
+    expect(seen).toEqual([7]);
+    await expect(jobs.scheduleRecurring()).rejects.toThrow("recurring");
+  });
+});

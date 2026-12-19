@@ -1,12 +1,10 @@
 // Access rules + resource types
-export {
-  logstreamAccess,
-  logstreamAccessRules,
-  logstreamResourceTypes,
-} from "./access";
+export * from "./access";
+export { logstreamCapabilities } from "./capabilities";
 
 // Routes
 export { logstreamRoutes } from "./routes";
+export { logstreamSettingsSection } from "./settings";
 
 // Plugin metadata
 export * from "./plugin-metadata";
@@ -21,7 +19,13 @@ export * from "./regex-safety";
 export * from "./token";
 
 // Schemas and inferred types
+export * from "./ids";
 export * from "./schemas";
+export * from "./settings-form";
+export * from "./multi-stream-schemas";
+
+// Log-pattern alerts (a health check on one pattern): schemas + lookup helpers
+export * from "./pattern-alerts";
 
 // Pattern muting (alerting exclusion) schemas + pure helpers
 export * from "./pattern-mute";
@@ -43,7 +47,6 @@ export * from "./health-resolvers";
 export {
   logstreamContract,
   LogstreamApi,
-  type LogstreamContract,
 } from "./rpc-contract";
 
 // Pure ingest parsing / normalization (shared by the backend ingest area and
@@ -58,3 +61,8 @@ export * from "./ingest/syslog/framing";
 export * from "./ingest/satellite-relay";
 export * from "./ai-projections";
 export * from "./dashboard-data-source";
+export * from "./dashboard-frames";
+export * from "./status-kind";
+export * from "./tour";
+export * from "./ai-tools";
+export * from "./problems";

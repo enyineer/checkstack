@@ -1,53 +1,40 @@
-import { accessPair, resourceType } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
 
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
- * Plugin-qualified resource type ids for this plugin's team-scopable resources.
- * Reference these (never a raw string) at capability call sites - `useCanCreate`,
- * `useCanAccessType`, `useResourceAccess`, and a route's `manageCapability` - so
- * a typo fails typecheck.
+ * The {{pluginBaseName}} plugin's team-scopable resource, declared ONCE.
  *
- * IMPORTANT: a resource's team grants are keyed on
- * `qualifyResourceType(pluginId, <the access rule's resource>)`, so this constant
- * MUST use the SAME noun you pass to `accessPair` below ("item" here). Naming
- * them differently is the health-check footgun: grants key on one type while the
- * frontend gate checks another, and team-scoped users silently see no surface.
- * See `.claude/rules/rlac.md`.
+ * `defineResource` derives everything else from this single declaration:
+ * - the rule ids `<pluginId>.item.read` / `<pluginId>.item.manage`,
+ * - the resource type `<pluginId>.item` that team grants are keyed on, and
+ * - (in the backend) the resource resolver, the inheritance edge and, when
+ *   the plugin declares no capabilities for these rules, default capabilities.
+ *
+ * Add an `operate` level between read and manage when the resource has an
+ * "act on it" tier (respond, trigger, run). See `.claude/rules/rlac.md`.
+ */
+export const {{pluginNameCamel}}Resource = defineResource(pluginMetadata, "item", {
+  label: "{{pluginBaseName}} item",
+  levels: {
+    read: { description: "Read {{pluginBaseName}} data" },
+    manage: { description: "Manage {{pluginBaseName}} data" },
+  },
+});
+
+/**
+ * Rules by level, for `proc({ access: [...] })`:
+ * - read: View {{pluginBaseName}} data
+ * - manage: Create, update, and delete {{pluginBaseName}} data
+ */
+export const {{pluginNameCamel}}Access = {{pluginNameCamel}}Resource.rules;
+
+/**
+ * Resource types by name, for capability call sites (`useCanAccessType`,
+ * `useResourceAccess`, `useManageableResources`). Derived from the
+ * resource above, so the frontend gate and the backend grant key agree by
+ * construction.
  */
 export const {{pluginNameCamel}}ResourceTypes = {
-  item: resourceType(pluginMetadata, "item"),
+  item: {{pluginNameCamel}}Resource.type,
 };
-
-/**
- * Access rules for the {{pluginBaseName}} plugin.
- * Uses accessPair() to create read/manage access rule pairs.
- */
-export const {{pluginNameCamel}}Access = {
-  /**
-   * Access rules for {{pluginBaseName}} items.
-   * - read: View {{pluginBaseName}} data (auto-assigned to authenticated users)
-   * - manage: Create, update, and delete {{pluginBaseName}} data
-   */
-  ...accessPair(
-    "item",
-    {
-      read: {
-        description: "Read {{pluginBaseName}} data",
-        isDefault: true, // read is auto-assigned to "users" role
-      },
-      manage: {
-        description: "Manage {{pluginBaseName}} data",
-      },
-    },
-    {
-      // Owning plugin id - rules are matched only as `{pluginId}.{id}`.
-      pluginId: pluginMetadata.pluginId,
-    },
-  ),
-};
-
-/**
- * List of all access rules for registration.
- */
-export const {{pluginNameCamel}}AccessRules = Object.values({{pluginNameCamel}}Access);

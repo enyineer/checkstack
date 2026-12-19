@@ -1,3 +1,4 @@
+import { getDisplayIntlZone } from "@checkstack/ui";
 /**
  * Date formatting helpers for catalog-frontend.
  *
@@ -23,5 +24,8 @@ export function formatDate(value: Date | string | null | undefined): string {
   if (!value) return "";
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString(undefined, DATE_FORMAT_OPTIONS);
+  return date.toLocaleDateString(undefined, {
+    ...DATE_FORMAT_OPTIONS,
+    timeZone: getDisplayIntlZone(),
+  });
 }

@@ -1,17 +1,12 @@
 {
   "extends": "@checkstack/tsconfig/frontend.json",
   "include": [
-    "src"
+    "src",
+    "stories"
   ],
   "references": [
     {
       "path": "../auth-common"
-    },
-    {
-      "path": "../automation-common"
-    },
-    {
-      "path": "../catalog-common"
     },
     {
       "path": "../common"
@@ -20,16 +15,10 @@
       "path": "../frontend-api"
     },
     {
-      "path": "../healthcheck-common"
-    },
-    {
-      "path": "../incident-common"
-    },
-    {
-      "path": "../maintenance-common"
-    },
-    {
       "path": "../test-utils-frontend"
+    },
+    {
+      "path": "../tips-common"
     },
     {
       "path": "../ui"

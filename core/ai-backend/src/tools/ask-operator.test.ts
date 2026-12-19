@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createAskOperatorTool } from "./ask-operator";
+import { createMockRpcClient } from "@checkstack/test-utils-backend";
 
 const principal: AuthUser = { type: "user", id: "u1", accessRules: [] };
-const rpcClient = {} as unknown as RpcClient;
+const rpcClient = createMockRpcClient();
 
 describe("ai.askOperator tool", () => {
   test("is a read tool gated by a chat-use access rule", () => {

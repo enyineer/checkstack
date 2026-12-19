@@ -1,38 +1,36 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Link } from "react-router";
 import { LayoutDashboard, Plus } from "lucide-react";
 import { accessApiRef, useApi, usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
-import { SystemDetailsSlot } from "@checkstack/catalog-common";
+import type { SystemTabsSlot } from "@checkstack/catalog-common";
 import { DashboardsApi, dashboardsRoutes } from "@checkstack/dashboards-common";
-import { Button, DetailCard } from "@checkstack/ui";
+import { Button, DetailCard, QueryErrorState, Skeleton } from "@checkstack/ui";
 import { CreateDashboardDialog } from "./CreateDashboardDialog";
 
-type Props = SlotContext<typeof SystemDetailsSlot>;
+type Props = SlotContext<typeof SystemTabsSlot>;
 
 /**
  * "Dashboards" card on the system detail page: links to the system's
  * dashboards plus a create shortcut. Hides itself when the system has none
- * and the viewer cannot create one.
+ * and the viewer cannot create one, and when the viewer may not list them. A
+ * failed read shows the error, never "No dashboards yet".
  */
-export const SystemDashboardsCard: React.FC<Props> = ({ system, onLoadingChange }) => {
+export const SystemDashboardsCard: React.FC<Props> = ({ system }) => {
   const client = usePluginClient(DashboardsApi);
   const accessApi = useApi(accessApiRef);
   const [createOpen, setCreateOpen] = useState(false);
   const systemId = system?.id ?? "";
 
-  const { data, isLoading } = client.listDashboardsForSystem.useQuery(
+  const read = client.listDashboardsForSystem.useGatedQuery(
     { systemId },
     { enabled: systemId !== "" },
   );
   const { allowed: canCreate } = accessApi.useProcedureAccess(DashboardsApi.contract.createDashboard);
 
-  useEffect(() => {
-    onLoadingChange?.("dashboards.system-card", isLoading);
-  }, [isLoading, onLoadingChange]);
-
-  const dashboards = data?.dashboards ?? [];
-  if (!system || (dashboards.length === 0 && !canCreate)) return null;
+  if (!system || read.state === "denied" || read.state === "idle") return null;
+  const dashboards = read.state === "ready" ? read.data.dashboards : [];
+  if (read.state === "ready" && dashboards.length === 0 && !canCreate) return null;
 
   return (
     <DetailCard className="overflow-hidden">
@@ -53,7 +51,19 @@ export const SystemDashboardsCard: React.FC<Props> = ({ system, onLoadingChange 
           </Button>
         )}
       </div>
-      {dashboards.length === 0 ? (
+      {read.state === "loading" ? (
+        <div className="px-[var(--d-pad)] py-3">
+          <Skeleton className="h-5 w-full" />
+        </div>
+      ) : read.state === "error" ? (
+        <div className="px-[var(--d-pad)] py-3">
+          <QueryErrorState
+            error={read.error}
+            onRetry={() => void read.refetch()}
+            resource="dashboards"
+          />
+        </div>
+      ) : dashboards.length === 0 ? (
         <p className="px-[var(--d-pad)] py-3 text-sm text-muted-foreground">
           No dashboards yet. Create one to chart this system&apos;s health, metrics, logs and traces.
         </p>

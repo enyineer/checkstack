@@ -1,17 +1,29 @@
-import { implement } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
+  readScopeOf,
+  resolveCallerReadScope,
+  implementContract,
 } from "@checkstack/backend-api";
-import { tracestreamContract } from "@checkstack/tracestream-common";
+import {
+  tracestreamAccess,
+  tracestreamContract,
+} from "@checkstack/tracestream-common";
+import {
+  callerHasGlobalRule,
+  findUnattachableSystems,
+} from "@checkstack/catalog-common";
+import {
+  authorizeStreamScope,
+  MAX_COUNTED_STREAMS,
+  scopeResult,
+} from "@checkstack/telemetry-common";
 import type { TracestreamService } from "./service";
 import type { SystemLinkAuthorizer } from "./system-links-auth";
 
 /**
  * The tracestream oRPC router. Deliberately thin: every handler passes straight
- * through to {@link TracestreamService}. Auth + RLAC (listKey / idParam /
- * create / typeScoped) are enforced by `autoAuthMiddleware` from the contract's
+ * through to {@link TracestreamService}. Auth + RLAC (listFilter / idParam /
+ * create / type-scoped) are enforced by `autoAuthMiddleware` from the contract's
  * `instanceAccess`, so handlers never re-check grants (see `.claude/rules/rlac.md`).
  *
  * The ONE thing instanceAccess cannot express is authorizing the caller-supplied
@@ -27,40 +39,54 @@ export function createTracestreamRouter({
   service: TracestreamService;
   authorizeSystemLinks: SystemLinkAuthorizer;
 }) {
-  const os = implement(tracestreamContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(tracestreamContract);
 
   return os.router({
     // ── Stream CRUD ─────────────────────────────────────────────────────
-    createStream: os.createStream.handler(async ({ input }) => {
+    createStream: os.createStream.handler(async ({ input, context }) => {
       // `teamId` is consumed by the create-mode middleware (owning-team grant)
       // and must NOT reach the insert - streams have no such column.
       const { teamId: _teamId, ...rest } = input;
-      return service.createStream(rest);
+      // The service records the `core.resource.created` event in the SAME
+      // transaction as the insert.
+      return service.createStream(rest, { emitHook: context.emitHook });
     }),
 
-    updateStream: os.updateStream.handler(async ({ input }) =>
-      service.updateStream({ id: input.id, body: input.body }),
+    updateStream: os.updateStream.handler(async ({ input, context }) => {
+      return service.updateStream(
+        { id: input.id, body: input.body },
+        { emitHook: context.emitHook },
+      );
+    }),
+
+    deleteStream: os.deleteStream.handler(async ({ input, context }) => {
+      await service.deleteStream(
+        { id: input.id },
+        { emitHook: context.emitHook },
+      );
+    }),
+
+    listStreams: os.listStreams.handler(async ({ context }) =>
+      service.listStreams({ scope: readScopeOf({ context }) }),
     ),
 
-    deleteStream: os.deleteStream.handler(async ({ input }) => {
-      await service.deleteStream({ id: input.id });
-    }),
-
-    listStreams: os.listStreams.handler(async () => service.listStreams()),
-
-    listStreamSummaries: os.listStreamSummaries.handler(async () =>
-      service.listStreamSummaries(),
+    listStreamSummaries: os.listStreamSummaries.handler(async ({ context }) =>
+      service.listStreamSummaries({ scope: readScopeOf({ context }) }),
     ),
 
     getStream: os.getStream.handler(async ({ input }) =>
       service.getStream({ id: input.id }),
     ),
 
-    listStreamsForPicker: os.listStreamsForPicker.handler(async () =>
-      service.listStreamsForPicker(),
+    // `type`-gated so a creator-only manager can open the picker, but it
+    // lists only the streams the caller can read (team-private ones hidden).
+    listStreamsForPicker: os.listStreamsForPicker.handler(async ({ context }) =>
+      service.listStreamsForPicker({
+        scope: await resolveCallerReadScope({
+          context,
+          rule: tracestreamAccess.read,
+        }),
+      }),
     ),
 
     // ── Viewer reads ────────────────────────────────────────────────────
@@ -78,6 +104,59 @@ export function createTracestreamRouter({
       service.listServices(input),
     ),
 
+    // ── Multi-stream reads (Signals explorer) ───────────────────────────
+    // Handler-enforced: `authorizeStreamScope` narrows the requested scope to
+    // the caller's readable streams (pure decision + behavioural tests in
+    // telemetry-common `multi-stream.test.ts` and `router.rlac.test.ts`)
+    // BEFORE anything is queried.
+    searchTracesAcrossStreams: os.searchTracesAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, environmentId, ...query } = input;
+        const scope = await authorizeStreamScope({
+          readScope: readScopeOf({ context }),
+          scope: { streamIds, systemIds, environmentId },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+        });
+        const page = await service.searchTracesInStreams({
+          ...query,
+          streamIds: scope.streamIds,
+        });
+        return { ...scopeResult(scope), ...page };
+      },
+    ),
+
+    countTracesAcrossStreams: os.countTracesAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, environmentId, from, to } = input;
+        const scope = await authorizeStreamScope({
+          readScope: readScopeOf({ context }),
+          scope: { streamIds, systemIds, environmentId },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+          max: MAX_COUNTED_STREAMS,
+        });
+        const counts = await service.countTracesInStreams({
+          streamIds: scope.streamIds,
+          from,
+          to,
+        });
+        return { ...scopeResult(scope), ...counts };
+      },
+    ),
+
+    listServicesAcrossStreams: os.listServicesAcrossStreams.handler(
+      async ({ input, context }) => {
+        const scope = await authorizeStreamScope({
+          readScope: readScopeOf({ context }),
+          scope: input,
+          loadCandidates: (s) => service.resolveStreamScope(s),
+        });
+        const services = await service.listServicesInStreams({
+          streamIds: scope.streamIds,
+        });
+        return { ...scopeResult(scope), services };
+      },
+    ),
+
     listOperations: os.listOperations.handler(async ({ input }) =>
       service.listOperations(input),
     ),
@@ -90,8 +169,8 @@ export function createTracestreamRouter({
       service.listImportantEvents(input),
     ),
 
-    findTraceById: os.findTraceById.handler(async ({ input }) =>
-      service.findTraceById(input),
+    findTraceById: os.findTraceById.handler(async ({ input, context }) =>
+      service.findTraceById({ ...input, scope: readScopeOf({ context }) }),
     ),
 
     // ── System links ────────────────────────────────────────────────────
@@ -115,20 +194,47 @@ export function createTracestreamRouter({
         addedSystemIds: added,
         requestHeaders: context.requestHeaders,
       });
-      await service.setSystemLinks({
-        streamId: input.streamId,
-        systemIds: requested,
+      // A stream inherits access through EVERY system it links (changing it
+      // needs the Editor role on all of them), so a caller without the global
+      // stream manage rule may only ADD systems they can manage - otherwise
+      // they would lock themselves out of the stream they are editing.
+      const unmanageable = await findUnattachableSystems({
+        user: context.user,
+        auth: context.auth,
+        previousSystemIds: persisted,
+        nextSystemIds: requested,
+        hasGlobalOverride: callerHasGlobalRule({
+          user: context.user,
+          qualifiedRuleId: tracestreamAccess.manage.qualifiedId,
+        }),
       });
+      if (unmanageable.length > 0) {
+        throw new ORPCError("FORBIDDEN", {
+          message: `You need the Editor role on every system you link. Not manageable: ${unmanageable.join(", ")}.`,
+        });
+      }
+      // Linked systems are a sub-entity of the stream: the service records an
+      // `updated` of it (only for a real change) in the SAME transaction.
+      await service.setSystemLinks(
+        { streamId: input.streamId, systemIds: requested },
+        { emitHook: context.emitHook },
+      );
     }),
 
-    listStreamsForSystem: os.listStreamsForSystem.handler(async ({ input }) =>
-      service.listStreamsForSystem(input),
+    listStreamsForSystem: os.listStreamsForSystem.handler(
+      async ({ input, context }) =>
+        service.listStreamsForSystem({
+          ...input,
+          scope: readScopeOf({ context }),
+        }),
     ),
 
     listLinkedStreamStatuses: os.listLinkedStreamStatuses.handler(
-      async ({ input }) => service.listLinkedStreamStatuses(input),
+      async ({ input, context }) =>
+        service.listLinkedStreamStatuses({
+          ...input,
+          scope: readScopeOf({ context }),
+        }),
     ),
   });
 }
-
-export type TracestreamRouter = ReturnType<typeof createTracestreamRouter>;

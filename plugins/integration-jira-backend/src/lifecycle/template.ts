@@ -9,12 +9,15 @@
  *   - lifecycle == closed  -> resolve THAT incident (label removed, issue
  *                             closed, moved away, or deleted)
  *
- * The later runs reference the incident the `opened` run created as
- * `artifacts.open_incident.incident.incidentId`: every Jira trigger scopes runs to
- * the issue (context key), and the engine seeds `artifacts.<actionId>` with
- * what an earlier run produced for the same issue. The `&& artifacts...`
- * guards make update / close a no-op for an issue that never got an incident
- * (e.g. it already matched before the automation existed).
+ * Every run first looks up "the open incident for THIS issue" with a
+ * `find_artifact` step (`mirrored`): the incident artifact the `opened` run
+ * recorded is keyed by the run's context key (the issue, as every Jira
+ * trigger scopes runs to it), which the payload carries as `contextKey`. The
+ * incident artifact closes on its own when the incident is resolved, so an
+ * update to an issue whose incident someone already resolved posts nothing.
+ * The `&& artifacts.mirrored...` guards make update / close a no-op for an
+ * issue that never got an incident (e.g. it already matched before the
+ * automation existed).
  *
  * The incident actions belong to the incident plugin; the template references
  * them by id only (no package dependency). The startup validator skips the
@@ -34,8 +37,8 @@ const filter = {
   excludeDone: true,
 };
 
-/** "The incident step `open_incident` created for THIS issue". */
-const HAS_INCIDENT = "artifacts.open_incident.incident.incidentId";
+/** "The open incident an earlier run created for THIS issue" (found below). */
+const HAS_INCIDENT = "artifacts.mirrored.incident.incidentId";
 
 export const mirrorJiraIssuesAsIncidents: AutomationTemplateInput = {
   id: "mirror-jira-issues-as-incidents",
@@ -56,13 +59,22 @@ export const mirrorJiraIssuesAsIncidents: AutomationTemplateInput = {
     conditions: [],
     actions: [
       {
+        // The open incident the `opened` run created for this issue, if any.
+        id: "mirrored",
+        find_artifact: {
+          type: "incident.incident",
+          key: "{{ trigger.payload.contextKey }}",
+          state: "open",
+        },
+      },
+      {
         choose: [
           {
             when: "trigger.payload.lifecycle == 'opened'",
             sequence: [
               {
-                // The id other runs use to reference this incident:
-                // artifacts.open_incident.incident.incidentId
+                // Recorded under this issue's key, so later runs find it
+                // with the `mirrored` step above.
                 id: "open_incident",
                 action: "incident.create",
                 config: {

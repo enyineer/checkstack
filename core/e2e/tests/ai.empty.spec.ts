@@ -19,10 +19,10 @@ test.describe("AI assistant shell", () => {
   test("the chat route renders its shell with the no-integration empty state", async ({
     page,
   }) => {
-    await page.goto("/ai/chat", { waitUntil: "domcontentloaded" });
+    await page.goto("/assistant", { waitUntil: "domcontentloaded" });
 
     await expect(
-      page.getByRole("heading", { name: "AI assistant", level: 2 }),
+      page.getByRole("heading", { name: "Assistant", level: 1, exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     // With no OpenAI-compatible connection, the composer surface guides the
@@ -43,7 +43,7 @@ test.describe("AI assistant shell", () => {
   test("the message composer is disabled while no integration is configured", async ({
     page,
   }) => {
-    await page.goto("/ai/chat", { waitUntil: "domcontentloaded" });
+    await page.goto("/assistant", { waitUntil: "domcontentloaded" });
 
     const input = page.getByPlaceholder("Message the assistant...");
     await expect(input).toBeVisible({ timeout: 30_000 });
@@ -52,14 +52,14 @@ test.describe("AI assistant shell", () => {
   });
 
   test("the chat sidebar exposes a new-chat control", async ({ page }) => {
-    await page.goto("/ai/chat", { waitUntil: "domcontentloaded" });
+    await page.goto("/assistant", { waitUntil: "domcontentloaded" });
     await expect(
       page.getByRole("button", { name: /New chat/i }),
     ).toBeVisible({ timeout: 30_000 });
   });
 
   test("the skills route renders without crashing", async ({ page }) => {
-    await page.goto("/ai/skills", { waitUntil: "domcontentloaded" });
+    await page.goto("/automations/assistant/skills", { waitUntil: "domcontentloaded" });
     await expect(
       page.getByRole("heading", { name: "Route not found" }),
     ).toHaveCount(0);
@@ -69,7 +69,7 @@ test.describe("AI assistant shell", () => {
   });
 
   test("the memories route renders without crashing", async ({ page }) => {
-    await page.goto("/ai/memories", { waitUntil: "domcontentloaded" });
+    await page.goto("/automations/assistant/memory", { waitUntil: "domcontentloaded" });
     await expect(
       page.getByRole("heading", { name: "Route not found" }),
     ).toHaveCount(0);

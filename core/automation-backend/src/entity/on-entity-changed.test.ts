@@ -1,6 +1,9 @@
 import { describe, it, expect } from "bun:test";
 import { SYSTEM_ACTOR } from "@checkstack/common";
-import type { HookEventMeta } from "@checkstack/backend-api";
+import {
+  unregisterAllRegistriesByOwner,
+  type HookEventMeta,
+} from "@checkstack/backend-api";
 import type { EntityChanged } from "@checkstack/automation-common";
 
 import {
@@ -29,7 +32,7 @@ function fakeOnHook() {
     options: unknown;
     active: boolean;
   }> = [];
-  const onHook = ((hook, listener, options) => {
+  const onHook = (({ hook, listener, options }) => {
     const entry = {
       hookId: hook.id,
       listener: listener as (
@@ -185,5 +188,31 @@ describe("onEntityChanged", () => {
     svc.wire({ onHook: fake.onHook, logger: noopLogger });
     await fake.emit(change());
     expect(secondRan).toBe(true);
+  });
+});
+
+describe("onEntityChanged ownership", () => {
+  it("unsubscribes an uninstalled plugin's handlers, leaving others", async () => {
+    const svc = createEntityChangedSubscriptions();
+    const goneGot: EntityChanged[] = [];
+    const keptGot: EntityChanged[] = [];
+    svc
+      .forPlugin({ owner: { pluginId: "subscriber-uninstalled" } })
+      .onEntityChanged({
+        kind: "health",
+        handler: (c) => void goneGot.push(c),
+      });
+    svc.forPlugin({ owner: { pluginId: "subscriber-kept" } }).onEntityChanged({
+      kind: "health",
+      handler: (c) => void keptGot.push(c),
+    });
+    const fake = fakeOnHook();
+    svc.wire({ onHook: fake.onHook, logger: noopLogger });
+
+    unregisterAllRegistriesByOwner({ pluginId: "subscriber-uninstalled" });
+    await fake.emit(change());
+
+    expect(goneGot).toHaveLength(0);
+    expect(keptGot).toHaveLength(1);
   });
 });

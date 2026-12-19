@@ -1,0 +1,27 @@
+import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
+import { storageAdapterExtensionPoint } from "@checkstack/storage-backend-api";
+import { {{localNameCamel}}Adapter } from "./adapter";
+import { pluginMetadata } from "./plugin-metadata";
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerInit({
+      deps: { logger: coreServices.logger },
+      init: async ({ logger }) => {
+        env
+          .getExtensionPoint(storageAdapterExtensionPoint)
+          .register({{localNameCamel}}Adapter);
+        logger.debug("{{pluginTitle}} storage adapter registered.");
+      },
+    });
+  },
+});
+
+export { pluginMetadata } from "./plugin-metadata";
+export {
+  {{localNameCamel}}Adapter,
+  {{localNameCamel}}ConfigSchema,
+  ADAPTER_ID,
+} from "./adapter";
+export { createMemoryBackend } from "./memory-backend";
