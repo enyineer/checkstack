@@ -390,6 +390,11 @@ const ContextSampleEditor: React.FC<ContextSampleEditorProps>
 interface ContextSampleEditorProps { value: string; onChange: (value: string) => void; label?: string; disabled?: boolean; runPicker?: React.ReactNode; }
 ```
 
+### ControlSize
+```ts
+type ControlSize = "default" | "sm";
+```
+
 ### CopyableValue
 ```ts
 const CopyableValue: React.FC<CopyableValueProps>
@@ -905,6 +910,26 @@ const FormError: React.ForwardRefExoticComponent<FormErrorProps & React.RefAttri
 interface FormErrorProps extends React.HTMLAttributes<HTMLParagraphElement> { children?: React.ReactNode; }
 ```
 
+### FormGrid
+```ts
+const FormGrid: React.FC<FormGridProps>
+```
+
+### FormGridAction
+```ts
+const FormGridAction: React.FC<FormGridActionProps>
+```
+
+### FormGridActionProps
+```ts
+interface FormGridActionProps { className?: string; children: React.ReactNode; }
+```
+
+### FormGridProps
+```ts
+interface FormGridProps { columns?: keyof typeof COLUMN_CLASSES; className?: string; children: React.ReactNode; }
+```
+
 ### FormHostProvider
 ```ts
 const FormHostProvider: React.FC<{ value: FormHostValue; children: React.ReactNode; }>
@@ -927,7 +952,7 @@ const FormRow: React.FC<FormRowProps>
 
 ### FormRowProps
 ```ts
-interface FormRowProps { label: string; htmlFor?: string; hint?: React.ReactNode; error?: string; required?: boolean; inline?: boolean; size?: "default" | "sm"; className?: string; children: React.ReactNode; }
+interface FormRowProps { label: string; htmlFor?: string; hint?: React.ReactNode; help?: React.ReactNode; error?: string; labelId?: string; errorId?: string; icon?: React.ReactNode; required?: boolean; inline?: boolean; size?: "default" | "sm"; className?: string; children: React.ReactNode; }
 ```
 
 ### FormatBytesOptions
@@ -1082,7 +1107,7 @@ const Input: React.ForwardRefExoticComponent<InputProps & React.RefAttributes<HT
 
 ### InputProps
 ```ts
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> { invalid?: boolean; appearance?: "field" | "bare"; }
+interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> { invalid?: boolean; appearance?: "field" | "bare"; controlSize?: ControlSize; }
 ```
 
 ### InstanceScopeBanner
@@ -1967,7 +1992,7 @@ const SelectSeparator: React.ForwardRefExoticComponent<Omit<SelectPrimitive.Sele
 
 ### SelectTrigger
 ```ts
-const SelectTrigger: React.ForwardRefExoticComponent<Omit<SelectPrimitive.SelectTriggerProps & React.RefAttributes<HTMLButtonElement>, "ref"> & React.RefAttributes<HTMLButtonElement>>
+const SelectTrigger: React.ForwardRefExoticComponent<Omit<SelectPrimitive.SelectTriggerProps & React.RefAttributes<HTMLButtonElement>, "ref"> & { controlSize?: ControlSize; } & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### SelectValue
@@ -2433,6 +2458,16 @@ interface StepperProps { steps: StepperStep[]; activeStep: number; onStepSelect?
 ### StepperStep
 ```ts
 interface StepperStep { id: string; title: string; description?: string; optional?: boolean; }
+```
+
+### SuggestInput
+```ts
+const SuggestInput: React.ForwardRefExoticComponent<SuggestInputProps & React.RefAttributes<HTMLInputElement>>
+```
+
+### SuggestInputProps
+```ts
+interface SuggestInputProps extends Omit<InputProps, "value" | "onChange" | "list" | "role"> { value: string; onChange: (value: string) => void; suggestions: readonly string[]; }
 ```
 
 ### SystemChip
@@ -3073,6 +3108,21 @@ function containsTemplateDelimiters(value: string): boolean
 ### contrastRatio
 ```ts
 function contrastRatio({ fg, bg }: { fg: string; bg: string; }): number
+```
+
+### controlHeight
+```ts
+const controlHeight: "h-8"
+```
+
+### controlHeightFor
+```ts
+function controlHeightFor({ size }: { size?: ControlSize; }): string
+```
+
+### controlHeightSm
+```ts
+const controlHeightSm: "h-7"
 ```
 
 ### countHeartbeat
