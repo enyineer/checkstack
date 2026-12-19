@@ -1,0 +1,35 @@
+{
+  "name": "@checkstack/healthcheck-push-common",
+  "version": "0.0.0",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "main": "src/index.ts",
+  "checkstack": {
+    "type": "common",
+    "pluginId": "healthcheck-push"
+  },
+  "scripts": {
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "pack": "bunx @checkstack/scripts plugin-pack"
+  },
+  "dependencies": {
+    "@checkstack/common": "workspace:*",
+    "@checkstack/healthcheck-common": "workspace:*",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.0.0",
+    "typescript": "^5.0.0"
+  },
+  "description": "Checkstack healthcheck-push-common plugin (contract of push health checks)",
+  "author": {
+    "name": "Checkstack contributors"
+  }
+}

@@ -37,6 +37,7 @@
       "OutboundProxyApi": "const",
       "PluginManagerApi": "const",
       "ProblemsApi": "const",
+      "PushApi": "const",
       "QueueApi": "const",
       "SatelliteApi": "const",
       "ScriptPackagesApi": "const",

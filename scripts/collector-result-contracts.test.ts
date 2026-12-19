@@ -29,6 +29,7 @@ import { requestResultContract } from "../plugins/healthcheck-http-backend/src/r
 import { queryResultContract as mysqlQueryResultContract } from "../plugins/healthcheck-mysql-backend/src/query-collector.ts";
 import { queryResultContract as postgresQueryResultContract } from "../plugins/healthcheck-postgres-backend/src/query-collector.ts";
 import { pingResultContract } from "../plugins/healthcheck-ping-backend/src/ping-collector.ts";
+import { pingResultContract as pushPingResultContract } from "../plugins/healthcheck-push-backend/src/ping-collector.ts";
 import { commandResultContract as rconCommandResultContract } from "../plugins/healthcheck-rcon-backend/src/command-collector.ts";
 import { minecraftPlayersResultContract } from "../plugins/healthcheck-rcon-backend/src/collectors/minecraft-players.ts";
 import { minecraftServerResultContract } from "../plugins/healthcheck-rcon-backend/src/collectors/minecraft-server.ts";
@@ -68,6 +69,7 @@ const CONTRACTS: Record<string, CollectorResultContract<unknown, string>> = {
   "plugins/healthcheck-mysql-backend/src/query-collector.ts": mysqlQueryResultContract,
   "plugins/healthcheck-postgres-backend/src/query-collector.ts": postgresQueryResultContract,
   "plugins/healthcheck-ping-backend/src/ping-collector.ts": pingResultContract,
+  "plugins/healthcheck-push-backend/src/ping-collector.ts": pushPingResultContract,
   "plugins/healthcheck-rcon-backend/src/command-collector.ts": rconCommandResultContract,
   "plugins/healthcheck-rcon-backend/src/collectors/minecraft-players.ts": minecraftPlayersResultContract,
   "plugins/healthcheck-rcon-backend/src/collectors/minecraft-server.ts": minecraftServerResultContract,

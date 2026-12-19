@@ -2944,6 +2944,7 @@
         "@checkstack/embed-common": "workspace:*",
         "@checkstack/gitops-common": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
+        "@checkstack/healthcheck-push-common": "workspace:*",
         "@checkstack/incident-common": "workspace:*",
         "@checkstack/integration-common": "workspace:*",
         "@checkstack/logstream-common": "workspace:*",
@@ -4682,6 +4683,68 @@
         "typescript": "^5.0.0",
       },
     },
+    "plugins/healthcheck-push-backend": {
+      "name": "@checkstack/healthcheck-push-backend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/auth-backend-api": "workspace:*",
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/catalog-common": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/healthcheck-backend-api": "workspace:*",
+        "@checkstack/healthcheck-common": "workspace:*",
+        "@checkstack/healthcheck-push-common": "workspace:*",
+        "@orpc/server": "1.15.0",
+        "cron-parser": "^4.9.0",
+        "drizzle-orm": "^0.45.0",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/drizzle-helper": "workspace:*",
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.0.0",
+        "drizzle-kit": "^0.31.10",
+        "typescript": "^5.0.0",
+      },
+    },
+    "plugins/healthcheck-push-common": {
+      "name": "@checkstack/healthcheck-push-common",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "@checkstack/healthcheck-common": "workspace:*",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
+    "plugins/healthcheck-push-frontend": {
+      "name": "@checkstack/healthcheck-push-frontend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/healthcheck-common": "workspace:*",
+        "@checkstack/healthcheck-push-common": "workspace:*",
+        "@checkstack/ui": "workspace:*",
+        "date-fns": "^4.4.0",
+        "lucide-react": "^1.91.0",
+        "react": "19.2.7",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "plugins/healthcheck-rcon-backend": {
       "name": "@checkstack/healthcheck-rcon-backend",
       "version": "0.6.14",
@@ -5871,6 +5934,12 @@
     "@checkstack/healthcheck-ping-backend": ["@checkstack/healthcheck-ping-backend@workspace:plugins/healthcheck-ping-backend"],
 
     "@checkstack/healthcheck-postgres-backend": ["@checkstack/healthcheck-postgres-backend@workspace:plugins/healthcheck-postgres-backend"],
+
+    "@checkstack/healthcheck-push-backend": ["@checkstack/healthcheck-push-backend@workspace:plugins/healthcheck-push-backend"],
+
+    "@checkstack/healthcheck-push-common": ["@checkstack/healthcheck-push-common@workspace:plugins/healthcheck-push-common"],
+
+    "@checkstack/healthcheck-push-frontend": ["@checkstack/healthcheck-push-frontend@workspace:plugins/healthcheck-push-frontend"],
 
     "@checkstack/healthcheck-rcon-backend": ["@checkstack/healthcheck-rcon-backend@workspace:plugins/healthcheck-rcon-backend"],
 

@@ -1,0 +1,35 @@
+{
+  "package": "@checkstack/healthcheck-push-common",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "PUSH_API_PATH": "const",
+      "PUSH_API_SEGMENT": "const",
+      "PUSH_STRATEGY_ID": "const",
+      "PUSH_TOKEN_PATTERN": "const",
+      "PUSH_TOKEN_PLACEHOLDER": "const",
+      "PushApi": "const",
+      "PushContract": "type",
+      "PushEndpoint": "type",
+      "PushEndpointList": "type",
+      "PushEndpointListSchema": "const",
+      "PushEndpointSchema": "const",
+      "PushEndpointState": "type",
+      "PushEndpointStateSchema": "const",
+      "PushListInput": "type",
+      "PushListInputSchema": "const",
+      "PushSliceInput": "type",
+      "PushSliceInputSchema": "const",
+      "PushSnippet": "interface",
+      "PushSnippetId": "type",
+      "PushTokenReveal": "type",
+      "PushTokenRevealSchema": "const",
+      "buildPushSnippets": "function",
+      "buildPushUrl": "function",
+      "isPushTokenShape": "function",
+      "pluginMetadata": "const",
+      "pushContract": "const"
+    }
+  },
+  "patterns": []
+}
