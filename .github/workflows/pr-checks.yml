@@ -7,6 +7,8 @@ name: PR Checks
 # Job graph:
 #   security_deps ─┬─ checks, typecheck, lint, deps, test, storybook,
 #                  │  integration, protocol_integration, e2e_build ── e2e (sharded)
+#                  │  kubernetes_integration, browser_image (only when `scope`
+#                  │  says the PR touches them; skipped otherwise)
 #   security       │  (container scan, Docker-isolated, runs in parallel)
 #   e2e_matrix  ───┘
 #   workflows         (actionlint + zizmor on .github)
@@ -675,7 +677,20 @@ jobs:
           done
 
       # The lifecycle test drives a real browser to assert the Monaco
-      # CodeEditor renders in the standalone dev server.
+      # CodeEditor renders in the standalone dev server, and the browser check
+      # tests (script sandbox lane below) run Playwright's Chromium inside the
+      # sandbox. The browsers are cached by lockfile so a run skips the ~150 MB
+      # download; `--with-deps` still installs the OS libraries (apt) every run,
+      # and the install is pinned to the locked Playwright version, so a stale
+      # cache can only miss, never mismatch.
+      - name: Restore Playwright browsers
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Install Playwright Chromium
         run: bun run playwright:install --with-deps
 
@@ -869,6 +884,150 @@ jobs:
         with:
           name: protocol-integration-output
           path: /tmp/protocol-integration-output.txt
+          if-no-files-found: ignore
+
+  # Which opt-in lanes this PR can affect. The Kubernetes (k3s) and browser
+  # image lanes are heavy, so they run only for a PR that touches the code,
+  # compose service or Dockerfiles they exercise (or this workflow itself); for
+  # every other PR they are skipped, which the report counts as passing.
+  scope:
+    name: Change scope
+    runs-on: ubuntu-latest
+    outputs:
+      kubernetes: ${{ steps.scope.outputs.kubernetes }}
+      browser_image: ${{ steps.scope.outputs.browser_image }}
+    steps:
+      # The PR's merge commit plus its first parent (the base): the diff below
+      # is exactly what this PR changes.
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Detect the lanes this PR touches
+        id: scope
+        run: |
+          changed=$(git diff --name-only HEAD^1 HEAD)
+          lane() {
+            if grep -Eq "$1" <<< "${changed}"; then echo "true"; else echo "false"; fi
+          }
+          kubernetes=$(lane '^(plugins/healthcheck-kubernetes-backend/|test-fixtures/it/k3s/|core/test-utils-backend/src/it/|docker-compose-it\.yml$|scripts/run-protocol-it\.ts$|\.github/workflows/pr-checks\.yml$)')
+          browser_image=$(lane '^(plugins/healthcheck-browser-|core/satellite/|core/satellite-common/|core/e2e/satellite-browser-image|core/backend-api/src/script-sandbox/|deploy/seccomp/|docker-entrypoint-satellite\.sh$|Dockerfile\.(satellite\.)?browser$|\.github/workflows/pr-checks\.yml$)')
+          echo "kubernetes=${kubernetes}" >> "$GITHUB_OUTPUT"
+          echo "browser_image=${browser_image}" >> "$GITHUB_OUTPUT"
+          echo "kubernetes lane: ${kubernetes}; browser image lane: ${browser_image}"
+
+  # Real Kubernetes API (k3s, `kubernetes` compose profile) for the Kubernetes
+  # health check: the protocol lane skips these suites because they need the
+  # heavy opt-in service (CHECKSTACK_IT_KUBERNETES), so this job starts it.
+  kubernetes_integration:
+    name: Kubernetes integration
+    needs: [security_deps, scope]
+    if: ${{ needs.scope.outputs.kubernetes == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CHECKSTACK_IT: "1"
+      CHECKSTACK_IT_PROTOCOLS: "1"
+      CHECKSTACK_IT_KUBERNETES: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
+
+      # k3s writes its admin kubeconfig into test-fixtures/it/k3s (mounted into
+      # the container); `--wait` returns once its /readyz healthcheck passes.
+      - name: Start k3s
+        run: |
+          mkdir -p test-fixtures/it/k3s
+          docker compose -f docker-compose-it.yml --profile kubernetes up -d --wait --wait-timeout 300 k3s 2>&1 | tee -a /tmp/kubernetes-integration-output.txt
+
+      - name: Run Kubernetes integration tests
+        run: bun run test:it:protocols plugins/healthcheck-kubernetes 2>&1 | tee -a /tmp/kubernetes-integration-output.txt
+
+      - name: Dump k3s logs
+        if: failure()
+        run: docker compose -f docker-compose-it.yml --profile kubernetes logs --no-color --tail 200 k3s 2>&1 | tee -a /tmp/kubernetes-integration-output.txt
+
+      - name: Stop k3s
+        if: always()
+        run: docker compose -f docker-compose-it.yml --profile kubernetes down -v
+
+      - name: Upload output
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kubernetes-integration-output
+          path: /tmp/kubernetes-integration-output.txt
+          if-no-files-found: ignore
+
+  # The satellite browser image running a real browser check: builds
+  # Dockerfile.satellite.browser, runs it the way an operator does (tuned
+  # seccomp profile, /proc unmask, /dev/net/tun) against a real core, and
+  # waits for a goto + check flow to pass on it. Catches an image that builds
+  # but cannot run a browser (a Chromium bump, a missing package).
+  browser_image:
+    name: Browser image
+    needs: [security_deps, scope]
+    if: ${{ needs.scope.outputs.browser_image == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
+        env:
+          POSTGRES_USER: checkstack
+          POSTGRES_PASSWORD: checkstack
+          POSTGRES_DB: checkstack
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U checkstack"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
+
+      # The satellite container shares this host's kernel. Ubuntu 24.04 blocks
+      # unprivileged user namespaces through AppArmor, which would stop bwrap and
+      # Chromium inside the container: lift that for this throwaway runner (the
+      # integration job's sandbox lane does the same).
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Build the satellite browser image
+        run: |
+          docker build -f Dockerfile.satellite.browser \
+            --build-arg "APK_UPGRADE_DATE=$(date -u +%F)" \
+            -t checkstack-satellite-browser:ci . 2>&1 | tee -a /tmp/browser-image-output.txt
+
+      # Deterministic, NON-SECRET values: the backend only needs some key.
+      - name: Run a browser check on the image
+        env:
+          CHECKSTACK_BROWSER_IMAGE_E2E: checkstack-satellite-browser:ci
+          DATABASE_URL: postgres://checkstack:checkstack@localhost:5432/checkstack
+          ENCRYPTION_MASTER_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+          BETTER_AUTH_SECRET: checkstack-it-ci-deterministic-secret
+        run: bun test core/e2e/satellite-browser-image.e2e.it.test.ts 2>&1 | tee -a /tmp/browser-image-output.txt
+
+      - name: Upload output
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-image-output
+          path: /tmp/browser-image-output.txt
           if-no-files-found: ignore
 
   # Derive the E2E shard count from the actual spec files (~11 per shard,
@@ -1124,6 +1283,8 @@ jobs:
       - storybook
       - integration
       - protocol_integration
+      - kubernetes_integration
+      - browser_image
       - e2e_matrix
       - e2e_build
       - e2e

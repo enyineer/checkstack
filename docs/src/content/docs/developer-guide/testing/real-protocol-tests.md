@@ -151,6 +151,24 @@ Some protocols need no container, because an in-process server is faster and giv
 
 The `protocol_integration` job (display name "Protocol integration") in `.github/workflows/pr-checks.yml` checks out the repo, installs dependencies, runs `docker compose -f docker-compose-it.yml up -d --wait`, then `bun run test:it:protocols`, and always runs `docker compose down -v`. On failure it appends the service logs to the output. It uploads `protocol-integration-output`, which the `Report` job turns into a "Protocol integration" row on the PR, with the fix hint "start the stack with `bun run it:up`, then run `bun run test:it:protocols`". The timeout is 30 minutes.
 
+### Kubernetes and browser image lanes
+
+Two heavier lanes run only for a PR that touches what they exercise. A `scope` job decides from the PR's diff (the `Change scope` job in `pr-checks.yml`); when it says no, the lane is skipped, which the `Report` job counts as passing.
+
+- **Kubernetes integration** (`kubernetes_integration`): starts the `k3s` service of the `kubernetes` compose profile and runs `CHECKSTACK_IT_KUBERNETES=1 bun run test:it:protocols plugins/healthcheck-kubernetes`. It runs when `plugins/healthcheck-kubernetes-backend`, the k3s fixtures, the IT helpers or the compose file change.
+- **Browser image** (`browser_image`): builds `Dockerfile.satellite.browser`, runs it the way an operator does against a real core, and waits for a goto + check flow to pass on it (`core/e2e/satellite-browser-image.e2e.it.test.ts`, gated on `CHECKSTACK_BROWSER_IMAGE_E2E=<image>`). It runs when the browser plugin, the satellite, the sandbox, the seccomp profile or the browser Dockerfiles change.
+
+Run the browser image lane locally (Docker, and the dev Postgres from `.env`):
+
+```bash
+docker build -f Dockerfile.satellite.browser -t checkstack-satellite-browser:local .
+CHECKSTACK_BROWSER_IMAGE_E2E=checkstack-satellite-browser:local \
+  bun --env-file=.env test core/e2e/satellite-browser-image.e2e.it.test.ts
+```
+
+> [!NOTE]
+> The `linux/amd64` image cannot run a browser under QEMU user-mode emulation (for example on an Apple silicon Mac): bubblewrap's mounts are not implemented there and the run reports `bwrap: Can't open source /usr: Function not implemented`. The image builds and Chromium starts under emulation; run the lane on a native amd64 host (CI does).
+
 ## Adding a service
 
 1. Add the service to `docker-compose-it.yml` with a pinned `tag@digest` image, a healthcheck and a port in `25000-25999`.

@@ -80,6 +80,18 @@ const CHECKS = [
     fix: "Start the stack with `bun run it:up` (Docker; Keycloak and Jenkins need ~2 GB), then run `bun run test:it:protocols`. Fix the implementation; do not weaken or skip the tests. Tear down with `bun run it:down`.",
   },
   {
+    label: "Kubernetes integration",
+    jobs: ["kubernetes_integration"],
+    artifact: "kubernetes-integration-output",
+    fix: "Start k3s with `docker compose -f docker-compose-it.yml --profile kubernetes up -d --wait k3s`, then run `CHECKSTACK_IT_KUBERNETES=1 bun run test:it:protocols plugins/healthcheck-kubernetes`. Fix the implementation; do not weaken or skip the tests. Tear down with `docker compose -f docker-compose-it.yml --profile kubernetes down -v`.",
+  },
+  {
+    label: "Browser image",
+    jobs: ["browser_image"],
+    artifact: "browser-image-output",
+    fix: "Build with `docker build -f Dockerfile.satellite.browser -t checkstack-satellite-browser:local .`, then run `CHECKSTACK_BROWSER_IMAGE_E2E=checkstack-satellite-browser:local bun --env-file=.env test core/e2e/satellite-browser-image.e2e.it.test.ts` (Docker and the dev Postgres must be running). The failure message carries the satellite's log tail.",
+  },
+  {
     label: "Security (deps)",
     jobs: ["security_deps"],
     artifact: "security-deps-output",

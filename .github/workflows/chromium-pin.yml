@@ -1,0 +1,80 @@
+name: Chromium Pin
+
+# The `-browser` image variants (Dockerfile.browser, Dockerfile.satellite.browser)
+# pin the Debian `chromium` package with `ARG CHROMIUM_VERSION`. Debian drops
+# superseded builds from its archive, so a stale pin both ships an unpatched
+# browser and, once the build disappears, breaks the image build. Renovate's
+# `deb` datasource cannot track it (it reads Packages.gz only; trixie-security
+# publishes Packages.xz only), so this daily job compares the pin with the
+# archive and opens a PR with the new pin and a changeset.
+#
+# A failing run (archive unreachable, no build common to both architectures, a
+# Dockerfile without a pin) is a real signal: this check never skips silently.
+
+on:
+  schedule:
+    # Daily at 06:30 UTC, after security-maintenance.
+    - cron: "30 6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: chromium-pin
+  cancel-in-progress: true
+
+# Nothing by default: the job names exactly the scopes it needs.
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  pin:
+    name: Update the pinned Chromium
+    runs-on: ubuntu-24.04
+    permissions:
+      # Open the pin PR (falls back to GITHUB_TOKEN without the bot token).
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # No dependency cache in a job that pushes with the bot token.
+      - name: Setup Bun
+        uses: ./.github/actions/bun-install
+        with:
+          cache: "false"
+          install: "false"
+
+      # Rewrites both Dockerfiles and writes the changeset only when the pin is
+      # stale; exits non-zero when the archive cannot be read.
+      - name: Compare the pin with the Debian archive
+        id: pin
+        run: bun run scripts/check-chromium-pin.ts --write
+
+      - name: Open or update the pin PR
+        if: steps.pin.outputs.stale == 'true'
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7.0.11
+        with:
+          # A PR opened with GITHUB_TOKEN does not trigger PR Checks, so the bot
+          # token is used when it is configured (see security-maintenance.yml).
+          token: ${{ secrets.SECURITY_BOT_TOKEN || secrets.GITHUB_TOKEN }}
+          branch: chore/chromium-pin
+          base: main
+          commit-message: "chore(browser): update pinned Chromium to ${{ steps.pin.outputs.version }}"
+          title: "chore(browser): update pinned Chromium to ${{ steps.pin.outputs.version }}"
+          body: |
+            Automated by the daily **Chromium Pin** workflow.
+
+            Debian now offers chromium `${{ steps.pin.outputs.version }}` for every architecture the browser images build for. The pin in `Dockerfile.browser` and `Dockerfile.satellite.browser` was stale; Debian drops superseded builds, so a stale pin fails the image build.
+
+            The PR Checks **Browser image** job builds the satellite image with the new pin and runs a browser check on it.
+          labels: security-maintenance
+          delete-branch: true
+          add-paths: |
+            Dockerfile.browser
+            Dockerfile.satellite.browser
+            .changeset/chromium-pin-update.md

@@ -59,6 +59,10 @@ Some suites are too heavy or need more than Postgres and Redis, so they sit behi
 | MCP conformance | `CHECKSTACK_IT=1`, `CHECKSTACK_IT_MCP=1`, `DATABASE_URL` | `core/ai-backend/src/mcp/mcp-conformance.it.test.ts` | Boots the backend on a throwaway database and seeds a narrowed OAuth token. |
 | External plugin install | `CHECKSTACK_E2E_INSTALL=1`, repo `.env` | `core/create-checkstack-plugin/src/external-plugin-install.e2e.it.test.ts` | A built frontend, the local registry and Chromium. |
 | Script sandbox | `CHECKSTACK_IT=1`, `CHECKSTACK_IT_SANDBOX=1` | `core/backend-api/src/script-sandbox/forkbomb.it.test.ts`, `rootless-egress.it.test.ts` | Linux with `bwrap`, `slirp4netns`, `nft`, `prlimit` and unprivileged user namespaces. The step installs them. |
+| Browser worker and sandbox | `CHECKSTACK_IT=1`, `CHECKSTACK_IT_SANDBOX=1`, `CHECKSTACK_IT_DENIED_IP` | `plugins/healthcheck-browser-backend/src/worker.it.test.ts`, `sandbox.it.test.ts` | The script sandbox primitives above, plus Playwright's Chromium (installed and cached earlier in the job) and an extra loopback address (`sudo ip addr add 10.99.99.1/32 dev lo`) that the blocked-range tests deny. Linux only: a Mac cannot run this lane. |
+| Browser image | `CHECKSTACK_BROWSER_IMAGE_E2E=<image>`, `DATABASE_URL` | `core/e2e/satellite-browser-image.e2e.it.test.ts` | Docker and the built `Dockerfile.satellite.browser` image. Run by the `browser_image` job only when the PR touches the browser plugin, the satellite, the sandbox or the browser Dockerfiles. |
+
+On Ubuntu 24.04 the sandbox lanes need `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` first: the kernel blocks unprivileged user namespaces through AppArmor, which stops `bwrap` and Chromium's own sandbox. The workflow does this in the same step that installs the primitives.
 
 Run a lane locally with the same flags, for example:
 
