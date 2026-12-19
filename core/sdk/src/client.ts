@@ -2781,7 +2781,7 @@ export interface CheckstackClient {
      */
     updateLagThresholds: InferClient<typeof QueueApi>["updateLagThresholds"];
   };
-  satellite: Omit<InferClient<typeof SatelliteApi>, "createSatellite" | "deleteSatellite" | "getOnlineSatelliteIds" | "getSatellite" | "listCapabilityDescriptions" | "listSatellites" | "rotateSatelliteToken" | "updateSatellite"> & {
+  satellite: Omit<InferClient<typeof SatelliteApi>, "createSatellite" | "deleteSatellite" | "getOnlineSatelliteIds" | "getSatellite" | "getSatelliteStrategyReadiness" | "listCapabilityDescriptions" | "listSatellites" | "rotateSatelliteToken" | "updateSatellite"> & {
     /**
      * Create a satellite, a remote location that runs health checks.
      * Side effects: Writes data.
@@ -2800,6 +2800,10 @@ export interface CheckstackClient {
      * Get one satellite with its online status.
      */
     getSatellite: InferClient<typeof SatelliteApi>["getSatellite"];
+    /**
+     * Read what each given satellite reports it can run (service only).
+     */
+    getSatelliteStrategyReadiness: InferClient<typeof SatelliteApi>["getSatelliteStrategyReadiness"];
     /**
      * List the satellite agent capabilities that plugins describe (id, label, explainer).
      */
