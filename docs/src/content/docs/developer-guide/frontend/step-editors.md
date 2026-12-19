@@ -148,11 +148,32 @@ The kind id is emitted as `x-field-kind` in the JSON Schema; this is the editor 
 
 - `issues`: every validation problem inside the value with a path relative to the field, for example `{ path: [2, "url"], message }`. Show each on the card at `path[0]`.
 - `hostValues`: values of the hosting page, for example the strategy config.
+- `secretNames`: the stored secrets the user may reference (empty when the host does not know them).
+- `onFormChange({ patch })`: replaces the field AND its siblings in one update. A renderer that keeps a sibling field in step with its own (the HTTP flow editor writes `secretEnv` together with `steps`) must use it, not `onChange` followed by a write to the sibling: the second call would read stale values and drop the first edit.
 
 If no renderer is registered (the frontend plugin is absent, or its renderer threw), `DynamicForm` shows a JSON/YAML text editor for the field. It validates syntax with line and column, validates against the field's JSON Schema, lists problems with their step position, and only saves valid values.
 
+## Inside the health check editor
+
+A step editor that lives in a collector's config form gets two more things from the health check editor, through `useCollectorEditorHost()` in `@checkstack/healthcheck-common` (a peer domain plugin may not import `@checkstack/healthcheck-frontend`):
+
+- `test`: Test now for this check item. `runTest({ upToStepId })` runs the draft cut after one step, `values` holds the item's result of the last test (read the collector's own fields, for example the HTTP flow's `trace`), and `stale` says the draft changed since.
+- `RuleEditor`: the editor's rule rows. Pass `flat` for a list of plain rules (a step's assertions), `sample` to show each rule's verdict against the last run.
+
+The host is `undefined` outside the editor (a story, another form), so an editor must work without it.
+
+```tsx
+const host = useCollectorEditorHost();
+host?.test.runTest({ upToStepId: step.id });
+const RuleEditor = host?.RuleEditor;
+```
+
+`StepPanelLayout` takes `dockMinWidth` for an editor nested in a page that already has columns: it docks the panel only when the layout itself is that wide, and shows the bottom sheet otherwise.
+
+The HTTP flow editor (`@checkstack/healthcheck-http-frontend`) is the reference: `HttpStepsField` builds on `useStepList`, `StepList`, `StepTypePicker`, `StepPanelPortal`, `StepBadge`, `StepTestDrawer` and `StepVariablesPanel`.
+
 > [!TIP]
-> Storybook has a runnable example under "Components / Forms / DynamicForm / Step list field kind". It uses a fake `demo.steps` kind with a small renderer built from the pieces above.
+> Storybook has a runnable example under "Components / Forms / DynamicForm / Step list field kind". It uses a fake `demo.steps` kind with a small renderer built from the pieces above. The real HTTP flow editor is under "Health checks / HTTP flow steps".
 
 ## Testing
 

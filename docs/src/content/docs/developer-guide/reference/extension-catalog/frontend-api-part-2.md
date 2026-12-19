@@ -9,6 +9,53 @@ This page is split to stay small. All parts: [part 1](/checkstack/developer-guid
 
 ## Frontend slots
 
+### `core.shell.right-panel`
+
+Page-aware right-hand panels (the Assistant). The shell renders a toggle in the top bar for each registered panel and mounts the open one as a right column (a sheet on small screens).
+
+- Export: `ShellRightPanelSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+- Context: `ShellRightPanelContext`
+- Metadata: `ShellRightPanelMetadata`
+
+Context (`ShellRightPanelContext`):
+
+```ts
+/** Close the panel. */
+onClose: () => void;
+```
+
+Metadata (`ShellRightPanelMetadata`, extends SlotOrdering):
+
+```ts
+/** Stable id; the open panel is kept in the URL as `?panel=<id>`. */
+id: string;
+/** Label of the top bar toggle button and the panel heading. */
+label: Text;
+/** Keyboard shortcut, e.g. `"mod+j"` (mod = Cmd on macOS, Ctrl elsewhere). */
+shortcut?: string;
+/** Do not render a top bar toggle: the panel is opened from elsewhere (a menu entry, a card, a link such as `?panel=<id>`). Its shortcut still works. */
+hideToggle?: boolean;
+/** Other URL params the panel owns (e.g. the tour's `chapter`). The shell keeps an open panel open across navigation and carries these along with `?panel=`, so a link that leaves them out does not reset the panel. */
+keepParams?: readonly string[];
+/** Gate the panel needs. The shell shows the toggle, registers the shortcut and mounts the panel only for users who pass it (`useGateAccess`), so nobody gets a button that opens a "no access" screen. */
+gate?: Gate;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { ShellRightPanelSlot } from "@checkstack/frontend-api";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(ShellRightPanelSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: ShellRightPanelContext
+  metadata: { /* ShellRightPanelMetadata */ },
+});
+```
+
 ### `core.shell.sidebar.mode`
 
 A sidebar MODE: a section of the app (Settings) that replaces the app sidebar's contents with its own navigation, like the Settings of Linear or GitHub. The owning plugin fills the slot; the shell resolves the mode from the URL and never imports the plugin. The filler renders its own "Back to app" link at the top (using `backTo`) and its list below; the shell keeps the column chrome (width, scroll, drawer).

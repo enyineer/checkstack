@@ -197,7 +197,7 @@ interface FieldRendererMetadata { kind: string; precedence?: number; }
 
 ### FieldRendererProps
 ```ts
-interface FieldRendererProps<T = unknown> { id: string; label: string; description?: string; value: T | undefined; onChange: (next: T | undefined) => void; required: boolean; invalid: boolean; issues: readonly FieldIssue[]; errorId?: string; disabled?: boolean; schema: Readonly<Record<string, unknown>>; options: Readonly<Record<string, unknown>>; formValues: Readonly<Record<string, unknown>>; hostValues: Readonly<Record<string, unknown>>; templating?: { renderTemplateInput: (props: { value: string; onChange: (next: string) => void; }) => React.ReactNode; }; }
+interface FieldRendererProps<T = unknown> { id: string; label: string; description?: string; value: T | undefined; onChange: (next: T | undefined) => void; onFormChange?: (args: { patch: Readonly<Record<string, unknown>>; }) => void; required: boolean; invalid: boolean; issues: readonly FieldIssue[]; errorId?: string; disabled?: boolean; schema: Readonly<Record<string, unknown>>; options: Readonly<Record<string, unknown>>; formValues: Readonly<Record<string, unknown>>; hostValues: Readonly<Record<string, unknown>>; secretNames: readonly string[]; templating?: { renderTemplateInput: (props: { value: string; onChange: (next: string) => void; }) => React.ReactNode; }; }
 ```
 
 ### FieldRendererSlot

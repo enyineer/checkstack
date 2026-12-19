@@ -185,6 +185,16 @@ type CollectorDto = z.infer<typeof CollectorDtoSchema>;
 const CollectorDtoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; resultSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; aggregatedResultSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; allowMultiple: z.ZodBoolean; result: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ f ...[len=4089 sha1=d5e8eff94628]
 ```
 
+### CollectorEditorHostProvider
+```ts
+const CollectorEditorHostProvider: React.FC<{ value: CollectorEditorHostValue; children: React.ReactNode; }>
+```
+
+### CollectorEditorHostValue
+```ts
+interface CollectorEditorHostValue { entryId: string; test: CollectorTestState; RuleEditor: React.ComponentType<HostRuleEditorProps>; showAllIssues: boolean; }
+```
+
 ### CollectorScriptTestInputSchema
 ```ts
 const CollectorScriptTestInputSchema: z.ZodObject<{ kind: z.ZodEnum<{ typescript: "typescript"; shell: "shell"; }>; script: z.ZodString; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; env: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; secretEnv: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; secretOverrides: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; workingDirectory: z.ZodOptional<z.ZodString>; runContext: z.ZodOptional<z.ZodObject<{ check: z.ZodOptional<z.ZodObject<{ id: z.ZodString; name: z.ZodString; intervalSeconds: z.ZodNumber; }, z.core.$strip>>; system: z.ZodOptional<z.ZodObject<{ id: z.ZodString; name: z.ZodString; metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>>; environment: z.ZodOptional<z.ZodObject<{ id: z.ZodString; name: z.ZodString; fields: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>>; }, z.core.$strip>>; timeoutMs: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
@@ -203,6 +213,11 @@ type CollectorTestRunContextDto = z.infer<typeof CollectorTestRunContextSchema>;
 ### CollectorTestRunContextSchema
 ```ts
 const CollectorTestRunContextSchema: z.ZodObject<{ check: z.ZodOptional<z.ZodObject<{ id: z.ZodString; name: z.ZodString; intervalSeconds: z.ZodNumber; }, z.core.$strip>>; system: z.ZodOptional<z.ZodObject<{ id: z.ZodString; name: z.ZodString; metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>>; environment: z.ZodOptional<z.ZodObject<{ id: z.ZodString; name: z.ZodString; fields: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>>; }, z.core.$strip>
+```
+
+### CollectorTestState
+```ts
+interface CollectorTestState { runTest: (args?: { upToStepId?: string; }) => void; running: boolean; canRun: boolean; disabledReason?: string; error?: string; values?: Record<string, unknown>; stale: boolean; testedAt?: number; lastUpToStepId?: string; }
 ```
 
 ### CollectorVerdictRecord
@@ -558,6 +573,16 @@ type HeartbeatStatus = z.infer<typeof HeartbeatStatusSchema>;
 ### HeartbeatStatusSchema
 ```ts
 const HeartbeatStatusSchema: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; no_data: "no_data"; }>
+```
+
+### HostAssertionItem
+```ts
+type HostAssertionItem = z.infer<typeof AssertionSetInputSchema>[number];
+```
+
+### HostRuleEditorProps
+```ts
+interface HostRuleEditorProps { assertable: ReadonlyArray<AssertableFieldDto>; value: HostAssertionItem[]; onChange: (next: HostAssertionItem[]) => void; showAllIssues: boolean; sample?: { values: Record<string, unknown>; stale: boolean; }; readOnly?: boolean; idPrefix: string; flat?: boolean; }
 ```
 
 ### INHERITABLE_ASSIGNMENT_FIELDS
@@ -1489,6 +1514,11 @@ function truncateActual({ value }: { value: unknown; }): string
 ### typedRuleValue
 ```ts
 function typedRuleValue({ value, valueType, }: { value: string | undefined; valueType: "number" | "boolean" | "string" | undefined; }): string | number | boolean | undefined
+```
+
+### useCollectorEditorHost
+```ts
+function useCollectorEditorHost(): CollectorEditorHostValue | undefined
 ```
 
 ### useEditorPartRegistration

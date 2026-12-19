@@ -4702,6 +4702,29 @@
         "typescript": "^5.0.0",
       },
     },
+    "plugins/healthcheck-http-frontend": {
+      "name": "@checkstack/healthcheck-http-frontend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/healthcheck-common": "workspace:*",
+        "@checkstack/healthcheck-http-common": "workspace:*",
+        "@checkstack/ui": "workspace:*",
+        "lucide-react": "^1.91.0",
+        "react": "19.2.7",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@storybook/react": "^10.5.9",
+        "@testing-library/react": "^16.3.2",
+        "@types/react": "^19.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "plugins/healthcheck-imap-backend": {
       "name": "@checkstack/healthcheck-imap-backend",
       "version": "0.0.1",
@@ -6142,6 +6165,8 @@
     "@checkstack/healthcheck-http-backend": ["@checkstack/healthcheck-http-backend@workspace:plugins/healthcheck-http-backend"],
 
     "@checkstack/healthcheck-http-common": ["@checkstack/healthcheck-http-common@workspace:plugins/healthcheck-http-common"],
+
+    "@checkstack/healthcheck-http-frontend": ["@checkstack/healthcheck-http-frontend@workspace:plugins/healthcheck-http-frontend"],
 
     "@checkstack/healthcheck-imap-backend": ["@checkstack/healthcheck-imap-backend@workspace:plugins/healthcheck-imap-backend"],
 

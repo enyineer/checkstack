@@ -2332,7 +2332,7 @@ interface StepPanelItem { itemId: string; depth: number; selected: boolean; open
 
 ### StepPanelLayout
 ```ts
-const StepPanelLayout: React.FC<{ children: React.ReactNode; storageKey?: string; }>
+const StepPanelLayout: React.FC<{ children: React.ReactNode; storageKey?: string; dockMinWidth?: number; }>
 ```
 
 ### StepPanelPortal

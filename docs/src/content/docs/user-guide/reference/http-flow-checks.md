@@ -19,6 +19,40 @@ A step that fails an unhealthy assertion, or whose extract finds nothing, stops 
 
 Only a request that cannot complete (DNS, connect, TLS, timeout, a blocked destination) or a configuration problem that prevents sending (a variable with no value, a line break in a header) fails the item as an error. The steps that ran before it keep their results.
 
+## Build a flow in the editor
+
+Add the **HTTP flow** check item to a health check (**Also check**, then **HTTP flow**). The **Steps** field is a step editor, not a text box: you never write the JSON by hand.
+
+1. Select **Add the first step**, then **Blank request** (or **Paste cURL**). Each step appears as a card such as `POST /login` with its name, its position and, after a test, its result.
+2. The step opens in a panel beside the list (a bottom sheet on a phone). Use the tabs:
+   - **Request**: name, method, URL, headers, body and the wait before sending. Type `${{` in a URL or header value to complete a value from an earlier step or a secret. The body is None, JSON (checked as you type, with **Format**) or Text; **Insert variable** writes a reference at the caret.
+   - **Extract**: pick where a value comes from (JSON body, response header, body regex or cookie), the expression and the variable name. **Mask the value** is on for headers, cookies and names such as `token`; switch it off for a value you want to see in traces.
+   - **Assertions**: the same rule rows as the check's own rules, on this step's response. With no rule, the step must answer 2xx or 3xx.
+3. Select **Add step** for the next one. Variables appear under the list, and only steps after the one that extracts them can use them.
+
+To import a request, choose **Paste cURL** in the step picker, or paste a `curl ...` command straight into a step's URL field. Options that cannot be imported (`-k`, `-F`, certificates, proxies) are listed under the field.
+
+### Secrets
+
+Use the key button next to a URL or header value (or **Insert variable** in the body) to pick a stored secret. The editor writes `${{ env.NAME }}` for you and keeps the flow's secret mapping in step: it adds the secret when you pick it and removes it when no step uses it any more. You never edit that mapping by hand. **Advanced** lists the secrets the flow can read (read only, never the values).
+
+A header such as `Authorization` with a plain-text value gets a hint to use a secret instead.
+
+### Step ids
+
+Every step has an id that keys its history and its variables. It is made from the name (`Log in` becomes `log_in`) and follows the name until you change it yourself under **Request**, **Advanced**. Changing an id updates the `${{ steps.<id>.<name> }}` references of the steps after it. Ids use `a-z`, `0-9` and `_` and must be unique, so failure messages read like `Step "log_in" ...`.
+
+### Test the flow
+
+- **Test flow** runs every step once without saving. Each card shows the status, the time and how many values it extracted.
+- Select a card's badge to see the masked request, the response, the redirects and the extracted values of that step.
+- **Run up to this step** (on the card's menu and in the panel) cuts the flow after that step; later steps show **Not run**.
+- After you change the flow, the results stay visible but are marked out of date.
+- Problems land on the card and the tab they belong to, and the panel opens on the first tab with a problem.
+
+> [!NOTE]
+> Moving steps works with the arrow buttons on every screen size, and with the keyboard on the drag handle (Space, arrow keys, Space).
+
 ## Configuration
 
 | Field | What it does |
@@ -26,7 +60,7 @@ Only a request that cannot complete (DNS, connect, TLS, timeout, a blocked desti
 | `version` | Format version, always `1`. |
 | `steps` | The steps, in order (1 to 25). |
 | `timeout` | One time budget for the whole flow in milliseconds (1000 to 600000, default 60000). Delays, requests and redirect hops share it; each request gets at most `min(step timeout, time left)`. |
-| `secretEnv` | Secrets the steps may use, for example `{ "API_PASSWORD": "${{ secrets.api_password }}" }`. |
+| `secretEnv` | Secrets the steps may use, for example `{ "API_PASSWORD": "${{ secrets.api_password }}" }`. The step editor maintains it for you and hides it in the form. |
 
 Each step of type `request` has:
 
@@ -81,7 +115,7 @@ A step assertion uses the standard rule operators on one of these fields:
 | `body` | The body text; with `jsonPath`, a value in the JSON body. |
 | `headers` | Response headers, with a `jsonPath` such as `$["content-type"]`. |
 
-A step with no assertions must answer 2xx or 3xx. Add any assertion (for example `statusCode equals 401` for a negative test) to replace that default.
+An assertion can also carry `match` (`every`, `any`, `none`, `index` with `index`) and `optional: true` for JSONPaths that return several values, and an `id` the editor keeps while you edit. A step with no assertions must answer 2xx or 3xx. Add any assertion (for example `statusCode equals 401` for a negative test) to replace that default.
 
 The assertions are compiled into ordinary rules on flattened result fields, so the run explanation, problems and anomaly detection treat a flow like any other check. The flow reports:
 
@@ -170,4 +204,4 @@ spec:
 **Test now** runs the whole flow once without saving and shows the verdict and the trace. To test only the first steps, pass `upToStep` (`{ collectorEntryId, stepId }`) to the `testNow` procedure: the flow is cut after that step and the later steps are not sent.
 
 > [!NOTE]
-> Until a step editor ships, the **Steps** field shows the JSON editor in the check form. The stored shape is the same one the editor will use.
+> Where the step editor is not available (a front end without it), the **Steps** field shows a JSON/YAML editor with the same stored shape. GitOps, the API and the AI assistant always use that plain JSON.

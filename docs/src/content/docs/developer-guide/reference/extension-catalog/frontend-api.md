@@ -61,6 +61,8 @@ description?: string;
 value: T | undefined;
 /** Emit the next value; `undefined` clears the field. */
 onChange: (next: T | undefined) => void;
+/** Change this field AND its siblings in ONE update: each key of `patch` is a top-level field of the form and replaces that field's value. A renderer that owns derived state in a sibling (the HTTP flow editor keeps its secret mapping in step with the steps) must use this instead of calling `onChange` and then writing the sibling, which would read stale values and drop one of the two edits. Absent in a host that cannot patch siblings. */
+onFormChange?: (args: { patch: Readonly<Record<string, unknown>> }) => void;
 required: boolean;
 /** The field currently shows an error. */
 invalid: boolean;
@@ -77,6 +79,8 @@ options: Readonly<Record<string, unknown>>;
 formValues: Readonly<Record<string, unknown>>;
 /** Values the page hosting the form supplies (`FormHostProvider`), e.g. the sibling strategy config a collector field depends on. */
 hostValues: Readonly<Record<string, unknown>>;
+/** Names of the stored secrets the user may reference, when the host knows them (empty when none exist or the caller may not list them). A field that lets the user pick a secret offers these. */
+secretNames: readonly string[];
 /** Set when the form accepts `{{ ... }}` templates for this field (the automation editor). A picker should then offer "pick or write a template", using `renderTemplateInput` for the template side. */
 templating?: { renderTemplateInput: (props: { value: string; onChange: (next: string) => void; }) => React.ReactNode; };
 ```
@@ -589,52 +593,5 @@ createSlotExtension(PaletteResultsSlot, {
   id: "<your-plugin>.<what-it-adds>",
   component: MyComponent, // props: PaletteResultsContext
   metadata: { /* SlotOrdering */ },
-});
-```
-
-### `core.shell.right-panel`
-
-Page-aware right-hand panels (the Assistant). The shell renders a toggle in the top bar for each registered panel and mounts the open one as a right column (a sheet on small screens).
-
-- Export: `ShellRightPanelSlot` from `@checkstack/frontend-api`
-- Defined in: `core/frontend-api/src/slots.ts`
-- Context: `ShellRightPanelContext`
-- Metadata: `ShellRightPanelMetadata`
-
-Context (`ShellRightPanelContext`):
-
-```ts
-/** Close the panel. */
-onClose: () => void;
-```
-
-Metadata (`ShellRightPanelMetadata`, extends SlotOrdering):
-
-```ts
-/** Stable id; the open panel is kept in the URL as `?panel=<id>`. */
-id: string;
-/** Label of the top bar toggle button and the panel heading. */
-label: Text;
-/** Keyboard shortcut, e.g. `"mod+j"` (mod = Cmd on macOS, Ctrl elsewhere). */
-shortcut?: string;
-/** Do not render a top bar toggle: the panel is opened from elsewhere (a menu entry, a card, a link such as `?panel=<id>`). Its shortcut still works. */
-hideToggle?: boolean;
-/** Other URL params the panel owns (e.g. the tour's `chapter`). The shell keeps an open panel open across navigation and carries these along with `?panel=`, so a link that leaves them out does not reset the panel. */
-keepParams?: readonly string[];
-/** Gate the panel needs. The shell shows the toggle, registers the shortcut and mounts the panel only for users who pass it (`useGateAccess`), so nobody gets a button that opens a "no access" screen. */
-gate?: Gate;
-```
-
-Usage:
-
-```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
-import { ShellRightPanelSlot } from "@checkstack/frontend-api";
-
-// in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(ShellRightPanelSlot, {
-  id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // props: ShellRightPanelContext
-  metadata: { /* ShellRightPanelMetadata */ },
 });
 ```
