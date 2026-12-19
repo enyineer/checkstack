@@ -1037,7 +1037,7 @@ function DefaultPicker({
               placeholder="de"
             />
           </FormRow>
-          <FormRow label="Engine">
+          <FormRow label="Engine" labelId={`${idBase}-locale-engine-label`}>
             <Select value={localeEntry} onValueChange={setLocaleEntry}>
               <SelectTrigger aria-labelledby={`${idBase}-locale-engine-label`}>
                 <SelectValue />
