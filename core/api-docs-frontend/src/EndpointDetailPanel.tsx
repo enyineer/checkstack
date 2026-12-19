@@ -18,6 +18,7 @@ import {
   Textarea,
   SegmentedControl,
   TableScroller,
+  Label,
 } from "@checkstack/ui";
 import { useRuntimeConfig } from "@checkstack/frontend-api";
 import { extractErrorMessage, type JsonValue, type ResultEnvelope } from "@checkstack/common";
@@ -389,9 +390,9 @@ export function EndpointDetailPanel({
       <Section title="Request">
         {detail.inputSchema !== null && (
           <div className="space-y-1">
-            <label htmlFor={`input-${detail.id}`} className="text-xs text-muted-foreground">
+            <Label htmlFor={`input-${detail.id}`} className="font-normal leading-normal text-xs text-muted-foreground">
               Example input (edit it: the snippets and Try it follow)
-            </label>
+            </Label>
             <Textarea
               id={`input-${detail.id}`}
               value={inputText}

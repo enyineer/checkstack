@@ -52,8 +52,9 @@ export const EventFeedScopeEditor: React.FC<
     name,
     indent,
   }) => (
-    <label
+    <Label
       className={cn(
+"font-normal leading-normal",
         "flex cursor-pointer items-center gap-2 py-1 text-sm",
         indent && "pl-6",
       )}
@@ -65,7 +66,7 @@ export const EventFeedScopeEditor: React.FC<
         }
       />
       <span className="min-w-0 truncate">{name}</span>
-    </label>
+    </Label>
   );
 
   return (
@@ -117,7 +118,7 @@ export const EventFeedScopeEditor: React.FC<
                     <ChevronRight className="h-4 w-4" />
                   )}
                 </button>
-                <label className="flex flex-1 cursor-pointer items-center gap-2">
+                <Label className="font-normal leading-normal flex flex-1 cursor-pointer items-center gap-2">
                   <Checkbox
                     checked={on}
                     onCheckedChange={(next) =>
@@ -127,7 +128,7 @@ export const EventFeedScopeEditor: React.FC<
                   <span className="min-w-0 truncate font-medium">
                     {group.name}
                   </span>
-                </label>
+                </Label>
                 {on && excludedCount > 0 && (
                   <Badge variant="secondary" className="text-[10px]">
                     {excludedCount} excluded
@@ -174,13 +175,13 @@ export const EventFeedScopeEditor: React.FC<
           </p>
           {includedSystems.map((s) => (
             <div key={s.id} className="flex items-center gap-2">
-              <label
+              <Label
                 htmlFor={`${idPrefix}-label-${s.id}`}
-                className="w-1/3 min-w-0 truncate text-xs text-muted-foreground"
+                className="font-normal leading-normal w-1/3 min-w-0 truncate text-xs text-muted-foreground"
               >
                 {s.name}
-              </label>
-              <Input
+              </Label>
+              <Input controlSize="sm"
                 id={`${idPrefix}-label-${s.id}`}
                 value={value.systemLabels[s.id] ?? ""}
                 onChange={(e) =>
@@ -189,7 +190,7 @@ export const EventFeedScopeEditor: React.FC<
                   )
                 }
                 placeholder={s.name}
-                className="h-7 flex-1 text-xs"
+                className="flex-1 text-xs"
               />
             </div>
           ))}

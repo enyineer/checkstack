@@ -82,7 +82,7 @@ const SystemSelect: React.FC<{
   onChange: (systemId: string) => void;
 }> = ({ value, systems, onChange }) => (
   <Select value={value ?? ""} onValueChange={onChange}>
-    <SelectTrigger className="h-8 w-56 text-sm" aria-label="System">
+    <SelectTrigger className="w-56 text-sm" aria-label="System">
       <SelectValue placeholder="Pick a system" />
     </SelectTrigger>
     <SelectContent>
@@ -101,7 +101,7 @@ const DataSourceSelect: React.FC<{
   onChange: (dataSourceId: string) => void;
 }> = ({ value, dataSources, onChange }) => (
   <Select value={value} onValueChange={onChange}>
-    <SelectTrigger className="h-8 w-56 text-sm">
+    <SelectTrigger className="w-56 text-sm">
       <SelectValue placeholder="Data source" />
     </SelectTrigger>
     <SelectContent>
@@ -253,7 +253,7 @@ export const QueryRow: React.FC<{
             hint="Series name override. {{name}} inserts the original name."
           >
             <Input
-              className="h-8 text-sm"
+              className="text-sm"
               placeholder="Auto"
               value={query.legend ?? ""}
               onChange={(e) =>
@@ -454,7 +454,7 @@ const PanelEditorBody: React.FC<
           <FieldGroup title="Panel">
             <FormRow size="sm" label="Title">
               <Input
-                className="h-8 text-sm"
+                className="text-sm"
                 value={draft.title}
                 onChange={(e) =>
                   setDraft((d) => ({ ...d, title: e.target.value }))

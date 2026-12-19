@@ -25,6 +25,7 @@ import {
   SectionCardAction,
   SectionFooterRow,
   Skeleton,
+  Label,
 } from "@checkstack/ui";
 import {
   homeBands,
@@ -126,9 +127,9 @@ const CustomizeHomeMenu: React.FC<{
           const inputId = `home-customize-${section.id}`;
           return (
             <li key={section.id}>
-              <label
+              <Label
                 htmlFor={inputId}
-                className="flex cursor-pointer items-center gap-2 text-sm"
+                className="font-normal leading-normal flex cursor-pointer items-center gap-2 text-sm"
               >
                 <Checkbox
                   id={inputId}
@@ -144,7 +145,7 @@ const CustomizeHomeMenu: React.FC<{
                   }
                 />
                 {section.title}
-              </label>
+              </Label>
             </li>
           );
         })}

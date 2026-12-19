@@ -233,7 +233,7 @@ function ScopeCellRow({
             if (parsed.success) onChange({ overrideImpactType: parsed.data });
           }}
         >
-          <SelectTrigger aria-label="Severity" className="h-7 w-auto min-w-24 text-xs">
+          <SelectTrigger controlSize="sm" aria-label="Severity" className="w-auto min-w-24 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -281,7 +281,7 @@ function AxisSelect({
     value !== ANY_SCOPE && !options.some((option) => option.id === value);
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger aria-label={ariaLabel} className="h-7 min-w-24 flex-1 text-xs">
+      <SelectTrigger controlSize="sm" aria-label={ariaLabel} className="min-w-24 flex-1 text-xs">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

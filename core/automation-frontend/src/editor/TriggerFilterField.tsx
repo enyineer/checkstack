@@ -455,8 +455,8 @@ const FilterBuilder: React.FC<{
               }
               disabled={disabled}
             >
-              <SelectTrigger
-                className="h-7 w-20 text-xs"
+              <SelectTrigger controlSize="sm"
+                className="w-20 text-xs"
                 aria-label="Combine conditions with"
               >
                 <SelectValue />
@@ -590,7 +590,7 @@ const FilterConditionRow: React.FC<{
         disabled={disabled}
       >
         <SelectTrigger
-          className="h-10 w-full text-xs"
+          className="w-full text-xs"
           aria-label="Operator"
           id={`${id}-operator`}
         >
@@ -683,7 +683,7 @@ const SingleValueInput: React.FC<{
         }
         disabled={disabled}
       >
-        <SelectTrigger className="h-10 text-xs" id={id} aria-label="Value">
+        <SelectTrigger className="text-xs" id={id} aria-label="Value">
           <SelectValue placeholder="Pick a value" />
         </SelectTrigger>
         <SelectContent>

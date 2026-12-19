@@ -13,6 +13,8 @@ import {
   useSaveShortcut,
   useUnsavedChangesGuard,
   type EditorSaveResult,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import {
   accessApiRef,
@@ -151,9 +153,8 @@ export const StatusPageCreatePage: React.FC = () => {
           description="What visitors see in the page header, and where the page lives."
           summary={draft.title ? `${draft.title} at ${publicPath}` : "Untitled"}
         >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor={CREATE_FIELD_IDS.title}>Title</Label>
+          <FormGrid>
+            <FormRow label="Title" htmlFor={CREATE_FIELD_IDS.title}>
               <Input
                 id={CREATE_FIELD_IDS.title}
                 value={draft.title}
@@ -164,9 +165,8 @@ export const StatusPageCreatePage: React.FC = () => {
                 }}
                 placeholder="Acme Status"
               />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor={CREATE_FIELD_IDS.slug}>URL slug</Label>
+            </FormRow>
+            <FormRow label="URL slug" htmlFor={CREATE_FIELD_IDS.slug} help="Filled in from the title until you change it.">
               <Input
                 id={CREATE_FIELD_IDS.slug}
                 value={draft.slug}
@@ -176,11 +176,8 @@ export const StatusPageCreatePage: React.FC = () => {
                 }}
                 placeholder="acme"
               />
-              <p className="text-xs text-muted-foreground">
-                Filled in from the title until you change it.
-              </p>
-            </div>
-          </div>
+            </FormRow>
+          </FormGrid>
           <div className="mt-4 rounded-md border border-border bg-surface-inset px-3 py-2">
             <p className="text-xs text-muted-foreground">Public address once published</p>
             <p

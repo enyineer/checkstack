@@ -14,6 +14,8 @@ import {
   SelectValue,
   QueryBoundary,
   LoadingSpinner,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import {
   accessApiRef,
@@ -355,11 +357,8 @@ export const AttachmentsSection: React.FC<{
           </div>
         )}
         {canRaiseAlerts && serviceSecret && (
-          <div className="grid gap-2 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label htmlFor="oc-attach-priority">
-                Alert priority (optional)
-              </Label>
+          <FormGrid>
+            <FormRow label="Alert priority (optional)" htmlFor="oc-attach-priority">
               <Input
                 id="oc-attach-priority"
                 value={priority}
@@ -367,11 +366,8 @@ export const AttachmentsSection: React.FC<{
                 placeholder="For example P1"
                 onChange={(event) => setPriority(event.target.value)}
               />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="oc-attach-escalation">
-                Escalation target (optional)
-              </Label>
+            </FormRow>
+            <FormRow label="Escalation target (optional)" htmlFor="oc-attach-escalation">
               <Input
                 id="oc-attach-escalation"
                 value={escalationTarget}
@@ -379,8 +375,8 @@ export const AttachmentsSection: React.FC<{
                 placeholder="Policy or team in the provider"
                 onChange={(event) => setEscalationTarget(event.target.value)}
               />
-            </div>
-          </div>
+            </FormRow>
+          </FormGrid>
         )}
         <FormError>{mutationError}</FormError>
         <Button

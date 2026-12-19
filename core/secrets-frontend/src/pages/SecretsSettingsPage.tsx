@@ -219,7 +219,7 @@ const SettingsContent: React.FC = () => {
                 placeholder="Filter by name"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="h-8 w-48"
+                className="w-48"
               />
               <div
                 role="group"

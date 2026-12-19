@@ -162,7 +162,7 @@ export function SettingsSearch({
             setSelected(-1);
           }}
           onKeyDown={onKeyDown}
-          className="h-8 pl-8"
+          className="pl-8"
         />
       </div>
       {showResults && (

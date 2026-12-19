@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
   Toggle,
+  Label,
 } from "@checkstack/ui";
 import type { FieldIssue } from "@checkstack/frontend-api";
 import {
@@ -123,9 +124,9 @@ export const ExtractTab: React.FC<{
                       )
                     }
                   />
-                  <label htmlFor={`${base}-mask`} className="text-xs text-muted-foreground">
+                  <Label htmlFor={`${base}-mask`} className="font-normal leading-normal text-xs text-muted-foreground">
                     Mask the value
-                  </label>
+                  </Label>
                 </div>
                 <div className="ml-auto flex items-center gap-1">
                   <Button

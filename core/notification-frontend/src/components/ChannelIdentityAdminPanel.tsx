@@ -223,7 +223,7 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
             )}
           </div>
           {draft.mode === "account" && (
-            <label className="flex items-start gap-2 text-sm">
+            <Label className="font-normal leading-normal flex items-start gap-2 text-sm">
               <Checkbox
                 checked={draft.vouch}
                 onCheckedChange={(vouch) => setDraft({ ...draft, vouch })}
@@ -232,7 +232,7 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
                 I vouch for this mapping: people turn it on without a code. Only for a mapping
                 you control (the account id is set by your directory, not by the person).
               </span>
-            </label>
+            </Label>
           )}
           {draft.mode === "email" && (
             <p className="text-xs text-muted-foreground">

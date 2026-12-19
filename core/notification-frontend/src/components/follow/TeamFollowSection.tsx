@@ -1,4 +1,4 @@
-import { Checkbox } from "@checkstack/ui";
+import { Checkbox, Label } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { NotificationApi, type FollowSubject } from "@checkstack/notification-common";
@@ -71,7 +71,7 @@ function TeamFollowRow({
 
   return (
     <li className="rounded px-2 hover:bg-hover">
-      <label className="flex min-h-8 items-center gap-2 text-sm" title={row.hint}>
+      <Label className="font-normal leading-normal flex min-h-8 items-center gap-2 text-sm" title={row.hint}>
         <Checkbox
           checked={row.checked}
           disabled={pending || row.locked}
@@ -83,7 +83,7 @@ function TeamFollowRow({
             {row.hint}
           </span>
         )}
-      </label>
+      </Label>
     </li>
   );
 }

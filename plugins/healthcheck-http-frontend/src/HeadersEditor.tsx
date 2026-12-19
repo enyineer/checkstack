@@ -1,6 +1,6 @@
 import React from "react";
 import { Plus, Trash } from "lucide-react";
-import { Button, Input } from "@checkstack/ui";
+import { Button, SuggestInput } from "@checkstack/ui";
 import type { FieldIssue } from "@checkstack/frontend-api";
 import { isSensitiveHeaderName } from "@checkstack/healthcheck-common";
 import type { RequestStep } from "@checkstack/healthcheck-http-common";
@@ -34,16 +34,10 @@ export const HeadersEditor: React.FC<{
   issues: readonly FieldIssue[];
 }> = ({ idPrefix, stepIndex, headers, onChange, issues }) => {
   const { disabled } = useFlowEditor();
-  const listId = `${idPrefix}-header-names`;
   const update = (index: number, patch: Partial<Headers[number]>) =>
     onChange(headers.map((header, i) => (i === index ? { ...header, ...patch } : header)));
   return (
     <div className="space-y-2">
-      <datalist id={listId}>
-        {COMMON_HEADERS.map((name) => (
-          <option key={name} value={name} />
-        ))}
-      </datalist>
       {headers.length === 0 && (
         <p className="text-xs text-muted-foreground">No headers.</p>
       )}
@@ -54,15 +48,15 @@ export const HeadersEditor: React.FC<{
           return (
             <li key={index} className="space-y-1">
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-1 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto]">
-                <Input
+                <SuggestInput
                   id={`${idPrefix}-header-${index}-name`}
-                  list={listId}
+                  suggestions={COMMON_HEADERS}
                   aria-label={`Header ${index + 1} name`}
                   placeholder="Name"
                   value={header.name}
                   invalid={own.some((issue) => issue.path[2] === "name")}
                   disabled={disabled}
-                  onChange={(event) => update(index, { name: event.target.value })}
+                  onChange={(name) => update(index, { name })}
                   className="col-span-1"
                 />
                 <Button

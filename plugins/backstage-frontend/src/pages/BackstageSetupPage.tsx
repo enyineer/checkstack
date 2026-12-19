@@ -38,6 +38,9 @@ import {
   TableRow,
   useConfirm,
   useInitOnceForKey,
+  FormGrid,
+  FormRow,
+  FormGridAction,
 } from "@checkstack/ui";
 
 import { chipToneClass } from "./setup-chips";
@@ -561,9 +564,8 @@ function IdentitySection({
           );
         })}
       </div>
-      <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto_1fr]">
-        <label className="flex flex-col gap-1 text-sm">
-          Backstage user entity
+      <FormGrid className="sm:grid-cols-[1fr_auto_1fr]">
+        <FormRow label="Backstage user entity" htmlFor="bs-user-entity-key">
           <Select
             value={backstageKey}
             onValueChange={(value) => {
@@ -571,7 +573,7 @@ function IdentitySection({
               setPreview(null);
             }}
           >
-            <SelectTrigger aria-label="Backstage user entity key">
+            <SelectTrigger id="bs-user-entity-key" aria-label="Backstage user entity key">
               <SelectValue placeholder="Choose a key" />
             </SelectTrigger>
             <SelectContent>
@@ -582,14 +584,15 @@ function IdentitySection({
               ))}
             </SelectContent>
           </Select>
-        </label>
-        <span className="pb-2 text-center text-muted-foreground" aria-hidden="true">
-          ⇄
-        </span>
-        <label className="flex flex-col gap-1 text-sm">
-          Checkstack account
+        </FormRow>
+        <FormGridAction>
+          <span className="text-center text-muted-foreground" aria-hidden="true">
+            ⇄
+          </span>
+        </FormGridAction>
+        <FormRow label="Checkstack account" htmlFor="bs-checkstack-provider">
           <Select value={checkstackProvider} onValueChange={setCheckstackProvider}>
-            <SelectTrigger aria-label="Checkstack sign-in provider">
+            <SelectTrigger id="bs-checkstack-provider" aria-label="Checkstack sign-in provider">
               <SelectValue placeholder="Choose a sign-in provider" />
             </SelectTrigger>
             <SelectContent>
@@ -600,8 +603,8 @@ function IdentitySection({
               ))}
             </SelectContent>
           </Select>
-        </label>
-      </div>
+        </FormRow>
+      </FormGrid>
       <div className="flex flex-wrap items-center gap-3">
         <Button
           variant="secondary"

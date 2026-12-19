@@ -174,10 +174,10 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search metrics..."
-              className="h-9 w-44"
+              className="w-44"
             />
             <Select value={metricName} onValueChange={setMetricName}>
-              <SelectTrigger className="h-9 w-56">
+              <SelectTrigger className="w-56">
                 <SelectValue placeholder="Select a metric" />
               </SelectTrigger>
               <SelectContent>

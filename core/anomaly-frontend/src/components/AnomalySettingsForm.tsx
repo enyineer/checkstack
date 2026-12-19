@@ -6,6 +6,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import type { AnomalyFieldConfig } from "@checkstack/anomaly-common";
 import { AnomalyFieldOverridesEditor } from "./AnomalyFieldOverridesEditor";
@@ -109,17 +111,18 @@ export function AnomalySettingsForm({
         </div>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
-        <div className="space-y-2">
-          <Label htmlFor="baselineWindow" className="text-sm font-medium">
-            Baseline window
-          </Label>
+      <FormGrid className="rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
+        <FormRow
+          label="Baseline window"
+          htmlFor="baselineWindow"
+          help="How much history to use when computing each metric's baseline. Longer windows are smoother but slower to react to legitimate changes."
+        >
           <Select
             value={baselineWindow}
             onValueChange={(val) => onChange("baselineWindow", val)}
             disabled={!enabled || isLocked}
           >
-            <SelectTrigger id="baselineWindow" className="h-10">
+            <SelectTrigger id="baselineWindow">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -130,28 +133,16 @@ export function AnomalySettingsForm({
               ))}
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">
-            How much history to use when computing each metric's baseline.
-            Longer windows are smoother but slower to react to legitimate
-            changes.
-          </p>
-        </div>
-
-        <div className="flex items-center justify-between md:col-span-1">
-          <div className="space-y-0.5">
-            <Label className="text-sm font-medium">{copy.notifyLabel}</Label>
-            <div className="text-xs text-muted-foreground">
-              {copy.notifyDescription}
-            </div>
-          </div>
+        </FormRow>
+        <FormRow label={copy.notifyLabel} htmlFor="anomaly-notify" hint={copy.notifyDescription}>
           <Toggle
-            aria-label={copy.notifyLabel}
+            id="anomaly-notify"
             checked={notify}
             onCheckedChange={(val) => onChange("notify", val)}
             disabled={!enabled || isLocked}
           />
-        </div>
-      </div>
+        </FormRow>
+      </FormGrid>
 
       <AnomalyFieldOverridesEditor
         title={copy.fieldOverridesTitle}

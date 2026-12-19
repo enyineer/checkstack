@@ -36,6 +36,8 @@ import {
   SelectValue,
   Toggle,
   cn,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import { AssistantPreview } from "../components/AssistantPreview";
 import { ListenAssistantControls } from "../components/ListenAssistantControls";
@@ -281,9 +283,8 @@ function SayForm({
             onChange={(instruction) => onChange({ ...node, instruction })}
             placeholder="Briefly describe what happened and what is affected."
           />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-            <div className="grid gap-1">
-              <Label htmlFor={`${idPrefix}-max-words`}>Longest (words)</Label>
+          <FormGrid>
+            <FormRow label="Longest (words)" htmlFor={`${idPrefix}-max-words`}>
               <NumberInput
                 id={`${idPrefix}-max-words`}
                 value={node.maxWords ?? DEFAULT_COMPOSE_MAX_WORDS}
@@ -294,11 +295,8 @@ function SayForm({
                   maxWords !== undefined && onChange({ ...node, maxWords })
                 }
               />
-            </div>
-            <div className="grid gap-1">
-              <Label htmlFor={`${idPrefix}-compose-budget`}>
-                Time to write (seconds)
-              </Label>
+            </FormRow>
+            <FormRow label="Time to write (seconds)" htmlFor={`${idPrefix}-compose-budget`} help="Past this the fallback text is spoken. The call waits at most this long before it dials.">
               <NumberInput
                 id={`${idPrefix}-compose-budget`}
                 value={node.budgetSeconds ?? DEFAULT_COMPOSE_BUDGET_SECONDS}
@@ -310,12 +308,8 @@ function SayForm({
                   onChange({ ...node, budgetSeconds })
                 }
               />
-              <p className="text-xs text-muted-foreground">
-                Past this the fallback text is spoken. The call waits at most
-                this long before it dials.
-              </p>
-            </div>
-          </div>
+            </FormRow>
+          </FormGrid>
           <LocalizedTextField
             id={`${idPrefix}-fallback`}
             label="Fallback text"
@@ -378,9 +372,8 @@ function AskingFields<
         onChange={(prompt) => onChange({ ...node, prompt })}
         hint='Say what the keys do, for example "Press 1 to acknowledge, press 2 to decline."'
       />
-      <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
-        <div className="grid gap-1">
-          <Label htmlFor={`${idPrefix}-timeout`}>Wait (seconds)</Label>
+      <FormGrid columns={3}>
+        <FormRow label="Wait (seconds)" htmlFor={`${idPrefix}-timeout`}>
           <NumberInput
             id={`${idPrefix}-timeout`}
             value={node.timeoutSeconds}
@@ -392,9 +385,8 @@ function AskingFields<
               onChange({ ...node, timeoutSeconds: value })
             }
           />
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor={`${idPrefix}-retries`}>Ask again at most</Label>
+        </FormRow>
+        <FormRow label="Ask again at most" htmlFor={`${idPrefix}-retries`} help="Every path back to this node counts. Past the limit the call ends as a timeout.">
           <NumberInput
             id={`${idPrefix}-retries`}
             value={node.maxRetries}
@@ -406,19 +398,12 @@ function AskingFields<
               value !== undefined && onChange({ ...node, maxRetries: value })
             }
           />
-          <p className="text-xs text-muted-foreground">
-            Every path back to this node counts. Past the limit the call ends as
-            a timeout.
-          </p>
-        </div>
+        </FormRow>
         {listens &&
           "maxSeconds" in node &&
           typeof node.maxSeconds === "number" && (
-            <div className="grid gap-1">
-              <Label htmlFor={`${idPrefix}-max-seconds`}>
-                Listen up to (seconds)
-              </Label>
-              <NumberInput
+        <FormRow label="Listen up to (seconds)" htmlFor={`${idPrefix}-max-seconds`}>
+          <NumberInput
                 id={`${idPrefix}-max-seconds`}
                 value={node.maxSeconds}
                 min={1}
@@ -429,9 +414,10 @@ function AskingFields<
                   onChange({ ...node, maxSeconds: value })
                 }
               />
-            </div>
+        </FormRow>
           )}
-      </div>
+
+      </FormGrid>
     </>
   );
 }
@@ -449,11 +435,8 @@ function ListenForm({
         mode={node.mode}
         onModeChange={(mode) => onChange({ ...node, mode })}
       />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-        <div className="grid gap-1">
-          <Label htmlFor={`${idPrefix}-transcribe-budget`}>
-            Time to hear the answer (seconds)
-          </Label>
+      <FormGrid>
+        <FormRow label="Time to hear the answer (seconds)" htmlFor={`${idPrefix}-transcribe-budget`} help="How long the caller waits for the speech engine. Raise it on a slow server.">
           <NumberInput
             id={`${idPrefix}-transcribe-budget`}
             value={node.transcribeSeconds ?? DEFAULT_TRANSCRIBE_BUDGET_SECONDS}
@@ -465,17 +448,10 @@ function ListenForm({
               onChange({ ...node, transcribeSeconds })
             }
           />
-          <p className="text-xs text-muted-foreground">
-            How long the caller waits for the speech engine. Raise it on a slow
-            server.
-          </p>
-        </div>
+        </FormRow>
         {node.mode === "assistant" && (
-          <div className="grid gap-1">
-            <Label htmlFor={`${idPrefix}-assistant-budget`}>
-              Time for the assistant (seconds)
-            </Label>
-            <NumberInput
+        <FormRow label="Time for the assistant (seconds)" htmlFor={`${idPrefix}-assistant-budget`} help="Past this the node simply asks again.">
+          <NumberInput
               id={`${idPrefix}-assistant-budget`}
               value={node.assistantSeconds ?? DEFAULT_ASSISTANT_BUDGET_SECONDS}
               min={1}
@@ -486,12 +462,10 @@ function ListenForm({
                 onChange({ ...node, assistantSeconds })
               }
             />
-            <p className="text-xs text-muted-foreground">
-              Past this the node simply asks again.
-            </p>
-          </div>
+        </FormRow>
         )}
-      </div>
+
+      </FormGrid>
       <AskingFields
         listens
         node={node}

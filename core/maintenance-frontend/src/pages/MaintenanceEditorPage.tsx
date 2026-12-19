@@ -45,6 +45,8 @@ import {
   useEditorSections,
   useSaveShortcut,
   useUnsavedChangesGuard,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import {
   ScopedResourcePicker,
@@ -433,18 +435,35 @@ function MaintenanceEditorForm({
           description="Pick the start and how long it lasts. Moving the start keeps the duration."
           summary={windowText ?? "No valid window yet"}
         >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div
-              id={maintenanceFieldAnchors.startAt}
-              className="grid gap-2"
-              role="group"
-              aria-labelledby={startLabelId}
-              aria-describedby={startError ? "mt-start-error" : undefined}
+          <FormGrid>
+            <FormRow
+              label="Start"
+              labelId={startLabelId}
+              required
+              error={startError}
+              errorId="mt-start-error"
             >
-              <div className="flex items-center justify-between gap-2">
-                <Label id={startLabelId} required>
-                  Start
-                </Label>
+              <div
+                id={maintenanceFieldAnchors.startAt}
+                className="flex flex-wrap items-center gap-2"
+                role="group"
+                aria-labelledby={startLabelId}
+                aria-describedby={startError ? "mt-start-error" : undefined}
+              >
+                <DateTimePicker
+                  value={draft.startAt}
+                  onChange={(date) => {
+                    markTouched("startAt");
+                    // Rescheduling keeps the window's length.
+                    update(
+                      moveWindowStart({
+                        startAt: draft.startAt,
+                        endAt: draft.endAt,
+                        nextStart: date,
+                      }),
+                    );
+                  }}
+                />
                 <Button
                   type="button"
                   variant="ghost"
@@ -463,24 +482,8 @@ function MaintenanceEditorForm({
                   Start now
                 </Button>
               </div>
-              <DateTimePicker
-                value={draft.startAt}
-                onChange={(date) => {
-                  markTouched("startAt");
-                  // Rescheduling keeps the window's length.
-                  update(
-                    moveWindowStart({
-                      startAt: draft.startAt,
-                      endAt: draft.endAt,
-                      nextStart: date,
-                    }),
-                  );
-                }}
-              />
-              <FormError id="mt-start-error">{startError}</FormError>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor={durationId}>Duration</Label>
+            </FormRow>
+            <FormRow label="Duration" htmlFor={durationId}>
               <DurationInput
                 id={durationId}
                 storedAs="ms"
@@ -498,8 +501,8 @@ function MaintenanceEditorForm({
                 max="365d"
                 unitAriaLabel="Duration unit"
               />
-            </div>
-          </div>
+            </FormRow>
+          </FormGrid>
           <div
             id={maintenanceFieldAnchors.endAt}
             className="grid gap-2 sm:max-w-[50%] sm:pr-2"

@@ -21,6 +21,8 @@ import {
   Textarea,
   formatDateTime,
   IdText,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import { ExplanationItems } from "./ExplanationItems";
 import { OutcomeCheckView } from "./OutcomeCheckView";
@@ -210,12 +212,9 @@ const MemberCheckPicker: React.FC<{
         Builds the event the outcome would see for one targeted system, from
         its current state and its last change.
       </p>
-      <div className="flex flex-wrap items-end gap-2">
+      <FormGrid columns={triggers.length > 1 ? 2 : 1}>
         {triggers.length > 1 && (
-          <div className="space-y-1">
-            <Label htmlFor={triggerSelectId} className="text-xs">
-              Trigger
-            </Label>
+          <FormRow label="Trigger" htmlFor={triggerSelectId} size="sm">
             <Select
               value={trigger.triggerId}
               onValueChange={(next) => {
@@ -223,7 +222,7 @@ const MemberCheckPicker: React.FC<{
                 setSystemId("");
               }}
             >
-              <SelectTrigger id={triggerSelectId} className="h-8 w-48 text-xs">
+              <SelectTrigger id={triggerSelectId} className="text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -234,14 +233,11 @@ const MemberCheckPicker: React.FC<{
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </FormRow>
         )}
-        <div className="space-y-1">
-          <Label htmlFor={systemSelectId} className="text-xs">
-            System
-          </Label>
+        <FormRow label="System" htmlFor={systemSelectId} size="sm">
           <Select value={systemId} onValueChange={setSystemId} disabled={systems.length === 0}>
-            <SelectTrigger id={systemSelectId} className="h-8 w-56 text-xs">
+            <SelectTrigger id={systemSelectId} className="text-xs">
               <SelectValue
                 placeholder={
                   preview.state === "loading"
@@ -262,16 +258,16 @@ const MemberCheckPicker: React.FC<{
               ))}
             </SelectContent>
           </Select>
-        </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={!systemId}
-          onClick={() => onCheck({ triggerId: trigger.triggerId, systemId })}
-        >
-          Check as this system
-        </Button>
-      </div>
+        </FormRow>
+      </FormGrid>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={!systemId}
+        onClick={() => onCheck({ triggerId: trigger.triggerId, systemId })}
+      >
+        Check as this system
+      </Button>
       {previewData?.truncated && (
         <p className="text-xs text-muted-foreground">
           Showing the first {systems.length} of {countLabel({ count: previewData.systemCount, singular: "system" })}.

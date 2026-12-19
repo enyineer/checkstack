@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
   cn,
+  Label,
 } from "@checkstack/ui";
 import { AutomationApi } from "@checkstack/automation-common";
 import { useAutomationRegistry } from "./registry-context";
@@ -60,10 +61,10 @@ export const ExampleDataPicker: React.FC<{
       value={choiceKey({ choice: exampleChoice })}
       onValueChange={(key) => setExampleChoice(choiceFromKey({ key }))}
     >
-      <SelectTrigger
+      <SelectTrigger controlSize="sm"
         id={id}
         aria-label="Example data"
-        className={cn(compact ? "h-7 w-[200px] text-xs" : "h-8 w-[260px] text-xs")}
+        className={cn(compact ? "w-[200px] text-xs" : "w-[260px] text-xs")}
       >
         <SelectValue />
       </SelectTrigger>
@@ -107,9 +108,9 @@ export const ExampleDataBar: React.FC = () => {
       className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border bg-card px-3 py-2"
       data-testid="example-data-bar"
     >
-      <label htmlFor="example-data-picker" className="text-xs font-medium">
+      <Label htmlFor="example-data-picker" className="leading-normal text-xs font-medium">
         Example data
-      </label>
+      </Label>
       <ExampleDataPicker id="example-data-picker" />
       <p
         role="status"

@@ -139,7 +139,7 @@ export function TestPanel({
               onContextChange(value === NONE ? { satelliteId: context.satelliteId } : { systemId: value, satelliteId: context.satelliteId })
             }
           >
-            <SelectTrigger aria-label="Test as system" className="h-8 text-sm">
+            <SelectTrigger aria-label="Test as system" className="text-sm">
               <SelectValue placeholder="No system" />
             </SelectTrigger>
             <SelectContent>
@@ -159,7 +159,7 @@ export function TestPanel({
               onContextChange(value === NONE ? rest : { ...rest, environmentId: value });
             }}
           >
-            <SelectTrigger aria-label="Test as environment" className="h-8 text-sm">
+            <SelectTrigger aria-label="Test as environment" className="text-sm">
               <SelectValue placeholder="No environment" />
             </SelectTrigger>
             <SelectContent>
@@ -178,7 +178,7 @@ export function TestPanel({
               onContextChange(value === LOCAL ? rest : { ...rest, satelliteId: value });
             }}
           >
-            <SelectTrigger aria-label="Test from location" className="h-8 text-sm">
+            <SelectTrigger aria-label="Test from location" className="text-sm">
               <SelectValue placeholder="Local" />
             </SelectTrigger>
             <SelectContent>

@@ -10,6 +10,7 @@ import {
   SegmentedControl,
   Tooltip,
   cn,
+  Label,
 } from "@checkstack/ui";
 import { accessApiRef, readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
@@ -251,14 +252,14 @@ function FollowButtonInner(props: FollowButtonProps) {
                 return (
                   <li key={t.alertTypeId} className="rounded px-2 hover:bg-hover">
                     <div className="flex min-h-8 items-center gap-2 text-sm">
-                      <label className="flex min-w-0 flex-1 items-center gap-2" title={reason}>
+                      <Label className="font-normal leading-normal flex min-w-0 flex-1 items-center gap-2" title={reason}>
                         <Checkbox
                           checked={on}
                           disabled={pending || reason !== undefined}
                           onCheckedChange={(checked: boolean) => toggle({ entry: t, on: checked })}
                         />
                         <span className="truncate">{titleOf.get(t.alertTypeId) ?? "Unknown alert type"}</span>
-                      </label>
+                      </Label>
                       {t.via && (
                         <span className="max-w-28 shrink-0 truncate text-xs text-muted-foreground">
                           {t.state === "muted" ? "muted at" : "via"} {t.via.label}

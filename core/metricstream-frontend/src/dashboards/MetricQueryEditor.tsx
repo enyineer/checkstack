@@ -14,6 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
   useDebouncedValue,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import { Plus, X } from "lucide-react";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
@@ -124,16 +126,15 @@ export function MetricQueryEditor({
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label>Stream</Label>
+      <FormGrid>
+        <FormRow label="Stream">
           <Select
             value={query.streamId || undefined}
             onValueChange={(streamId) =>
               patch({ streamId, metricName: "", labelFilters: [], groupBy: "" })
             }
           >
-            <SelectTrigger className="h-9">
+            <SelectTrigger>
               <SelectValue
                 placeholder={streamPlaceholder({
                   read: streamsRead,
@@ -149,10 +150,8 @@ export function MetricQueryEditor({
               ))}
             </SelectContent>
           </Select>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label>Aggregation</Label>
+        </FormRow>
+        <FormRow label="Aggregation">
           <Select
             value={query.aggregation}
             onValueChange={(value) => {
@@ -160,7 +159,7 @@ export function MetricQueryEditor({
               if (aggregation) patch({ aggregation });
             }}
           >
-            <SelectTrigger className="h-9">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -171,8 +170,8 @@ export function MetricQueryEditor({
               ))}
             </SelectContent>
           </Select>
-        </div>
-      </div>
+        </FormRow>
+      </FormGrid>
 
       <div className="space-y-1.5">
         <Label>Metric</Label>
@@ -181,7 +180,7 @@ export function MetricQueryEditor({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search metrics..."
-            className="h-9 w-40"
+            className="w-40"
             disabled={!query.streamId}
           />
           <Select
@@ -191,7 +190,7 @@ export function MetricQueryEditor({
             }
             disabled={!query.streamId}
           >
-            <SelectTrigger className="h-9 min-w-0 flex-1">
+            <SelectTrigger className="min-w-0 flex-1">
               <SelectValue placeholder="Select a metric" />
             </SelectTrigger>
             <SelectContent>
@@ -274,7 +273,7 @@ export function MetricQueryEditor({
           }
           disabled={!query.metricName}
         >
-          <SelectTrigger className="h-9">
+          <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -328,7 +327,7 @@ function LabelFilterRow({
   return (
     <div className="flex items-center gap-2">
       <Select value={filter.key || undefined} onValueChange={onKeyChange}>
-        <SelectTrigger className="h-9 min-w-0 flex-1">
+        <SelectTrigger className="min-w-0 flex-1">
           <SelectValue placeholder="Label" />
         </SelectTrigger>
         <SelectContent>
@@ -348,7 +347,7 @@ function LabelFilterRow({
         onValueChange={onValueChange}
         disabled={!filter.key}
       >
-        <SelectTrigger className="h-9 min-w-0 flex-1">
+        <SelectTrigger className="min-w-0 flex-1">
           <SelectValue placeholder="Value" />
         </SelectTrigger>
         <SelectContent>

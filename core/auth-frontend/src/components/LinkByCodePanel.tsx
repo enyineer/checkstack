@@ -106,9 +106,9 @@ export const LinkByCodePanel: React.FC<{
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Send the code to</legend>
           {view.channels.map((channel) => (
-            <label
+            <Label
               key={channel.id}
-              className="flex items-center gap-2 text-sm"
+              className="font-normal leading-normal flex items-center gap-2 text-sm"
             >
               <input
                 type="radio"
@@ -118,7 +118,7 @@ export const LinkByCodePanel: React.FC<{
                 onChange={() => setSelectedId(channel.id)}
               />
               {channel.label}
-            </label>
+            </Label>
           ))}
         </fieldset>
       )}

@@ -29,6 +29,7 @@ import {
   type EditorSectionDef,
   type FieldErrorMap,
   type JsonSchema,
+  Label,
 } from "@checkstack/ui";
 import {
   BACKEND_FIELD_PREFIX,
@@ -330,14 +331,14 @@ const BackendSetupForm: React.FC<{
             {plan.paragraphs.map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
             ))}
-            <label htmlFor={BACKEND_SWITCH_ANCHOR} className="flex items-start gap-3">
+            <Label htmlFor={BACKEND_SWITCH_ANCHOR} className="font-normal leading-normal flex items-start gap-3">
               <Checkbox
                 id={BACKEND_SWITCH_ANCHOR}
                 checked={confirmed}
                 onCheckedChange={setConfirmed}
               />
               <span>{plan.confirmLabel}</span>
-            </label>
+            </Label>
           </div>
         </EditorSection>
       )}

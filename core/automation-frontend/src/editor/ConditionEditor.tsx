@@ -115,7 +115,7 @@ export const ConditionEditor: React.FC<ConditionEditorProps> = ({
                 onChange(defaultForKind(next as ConditionKind))
               }
             >
-              <SelectTrigger className="h-7 w-40 text-xs">
+              <SelectTrigger controlSize="sm" className="w-40 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -308,7 +308,7 @@ const NumericStateBody: React.FC<{
             }
           }}
         >
-          <SelectTrigger className="h-8 w-32 text-xs">
+          <SelectTrigger className="w-32 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -473,7 +473,7 @@ const StateBody: React.FC<{
               patch({ status: next as StateCondition["state"]["status"] })
             }
           >
-            <SelectTrigger className="h-8 text-xs">
+            <SelectTrigger className="text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

@@ -195,7 +195,7 @@ const ArtifactsPageContent: React.FC = () => {
                   })
                 }
               >
-                <SelectTrigger id={TYPE_FILTER_ID} className="h-8 w-full sm:w-56">
+                <SelectTrigger id={TYPE_FILTER_ID} className="w-full sm:w-56">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

@@ -30,6 +30,8 @@ import {
   useConfirm,
   type DataTableColumn,
   IdText,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import type { PagingSyncTarget } from "@checkstack/oncall-common";
 import { OncallApi } from "../api";
@@ -89,11 +91,13 @@ const NewTargetForm: React.FC = () => {
       <h2 className="text-base font-semibold">
         Mirror pages to an incident system
       </h2>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="grid gap-2">
-          <Label htmlFor="ps-provider" required>
-            Incident system
-          </Label>
+      <FormGrid>
+        <FormRow
+          label="Incident system"
+          htmlFor="ps-provider"
+          required
+          help={provider?.description}
+        >
           <Select
             value={draft.providerId}
             onValueChange={(providerId) =>
@@ -111,16 +115,17 @@ const NewTargetForm: React.FC = () => {
               ))}
             </SelectContent>
           </Select>
-          {provider?.description && (
-            <p className="text-xs text-muted-foreground">
-              {provider.description}
-            </p>
-          )}
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="ps-connection" required>
-            Connection
-          </Label>
+        </FormRow>
+        <FormRow
+          label="Connection"
+          htmlFor="ps-connection"
+          required
+          help={
+            connectionsRead.state === "ready" && connections.length === 0
+              ? "There is no connection for this system yet. Add one under Settings, Integrations."
+              : undefined
+          }
+        >
           <Select
             value={draft.connectionId}
             onValueChange={(connectionId) =>
@@ -139,16 +144,9 @@ const NewTargetForm: React.FC = () => {
               ))}
             </SelectContent>
           </Select>
-          {connectionsRead.state === "ready" && connections.length === 0 && (
-            <p className="text-xs text-muted-foreground">
-              There is no connection for this system yet. Add one under
-              Settings, Integrations.
-            </p>
-          )}
-        </div>
+        </FormRow>
         {provider?.capabilities.services && draft.connectionId && (
-          <div className="grid gap-2">
-            <Label htmlFor="ps-service">Service</Label>
+          <FormRow label="Service" htmlFor="ps-service">
             {servicesRead.state === "error" ? (
               <Alert variant="error">
                 <AlertDescription>
@@ -183,12 +181,9 @@ const NewTargetForm: React.FC = () => {
                 </SelectContent>
               </Select>
             )}
-          </div>
+          </FormRow>
         )}
-        <div className="grid gap-2">
-          <Label htmlFor="ps-name" required>
-            Name
-          </Label>
+        <FormRow label="Name" htmlFor="ps-name" required>
           <Input
             id="ps-name"
             value={draft.name}
@@ -197,8 +192,8 @@ const NewTargetForm: React.FC = () => {
               setDraft({ ...draft, name: event.target.value })
             }
           />
-        </div>
-      </div>
+        </FormRow>
+      </FormGrid>
       {test.data && (
         <Alert variant={test.data.ok ? "info" : "error"}>
           <AlertDescription>{test.data.message}</AlertDescription>
@@ -291,14 +286,14 @@ const PagingSyncPageContent: React.FC = () => {
       id: "enabled",
       header: "Mirroring",
       cell: (t) => (
-        <label className="flex items-center gap-2 text-sm">
+        <Label className="font-normal leading-normal flex items-center gap-2 text-sm">
           <Checkbox
             checked={t.enabled}
             aria-label={`Mirror pages to ${t.name}`}
             onCheckedChange={(enabled) => update.mutate({ id: t.id, enabled })}
           />
           {t.enabled ? "On" : "Paused"}
-        </label>
+        </Label>
       ),
     },
     {

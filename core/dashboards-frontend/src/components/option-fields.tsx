@@ -45,7 +45,7 @@ export function SelectField<T extends string>({
           if (match) onChange(match.id);
         }}
       >
-        <SelectTrigger className="h-8 text-sm" aria-label={label}>
+        <SelectTrigger className="text-sm" aria-label={label}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -137,7 +137,7 @@ export const UnitField: React.FC<{
       />
       {!known && (
         <Input
-          className="h-8 text-sm"
+          className="text-sm"
           placeholder="e.g. rpm"
           value={value}
           maxLength={32}
@@ -184,7 +184,7 @@ const ColorSelect: React.FC<{
       if (parsed.success) onChange(parsed.data);
     }}
   >
-    <SelectTrigger className="h-8 w-28 text-sm">
+    <SelectTrigger className="w-28 text-sm">
       <span className="flex items-center gap-2">
         <ColorDot color={value} />
         {THRESHOLD_LABELS[value]}

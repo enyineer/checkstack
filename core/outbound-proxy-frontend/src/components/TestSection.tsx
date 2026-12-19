@@ -1,6 +1,13 @@
 import React, { useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
-import { Badge, Button, FormRow, Input, SettingsSection } from "@checkstack/ui";
+import {
+  Badge,
+  Button,
+  FormRow,
+  Input,
+  SettingsSection,
+  FormGrid,
+} from "@checkstack/ui";
 import type {
   TestDownloadResult,
   TlsTestResult,
@@ -71,7 +78,7 @@ export function TestSection({
 
         <div className="space-y-3 border-t border-border pt-5">
           <h3 className="text-sm font-semibold">Test TLS to a host</h3>
-          <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
+          <FormGrid className="sm:grid-cols-[1fr_8rem]">
             <FormRow label="Host" htmlFor="test-tls-host">
               <Input
                 id="test-tls-host"
@@ -92,7 +99,7 @@ export function TestSection({
                 onChange={(event) => setPort(event.target.value)}
               />
             </FormRow>
-          </div>
+          </FormGrid>
           <Button
             variant="secondary"
             disabled={host.trim() === "" || !portValid || busy !== undefined}

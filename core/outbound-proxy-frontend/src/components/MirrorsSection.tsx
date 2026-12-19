@@ -5,7 +5,6 @@ import {
   Button,
   FormRow,
   Input,
-  Label,
   SegmentedControl,
   Select,
   SelectContent,
@@ -15,6 +14,7 @@ import {
   SettingsSection,
   Toggle,
   useConfirm,
+  FormGrid,
 } from "@checkstack/ui";
 import type {
   MirrorRule,
@@ -198,7 +198,7 @@ export function MirrorsSection({
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <FormGrid>
                 <FormRow label="Name" htmlFor={`rule-name-${rule.id}`}>
                   <Input
                     id={`rule-name-${rule.id}`}
@@ -210,14 +210,13 @@ export function MirrorsSection({
                     }
                   />
                 </FormRow>
-                <div className="flex items-end gap-3 pb-1">
+                <FormRow label="Enabled" htmlFor={`rule-enabled-${rule.id}`}>
                   <Toggle
                     id={`rule-enabled-${rule.id}`}
                     checked={rule.enabled}
                     onCheckedChange={(enabled) => update(rule.id, { enabled })}
                   />
-                  <Label htmlFor={`rule-enabled-${rule.id}`}>Enabled</Label>
-                </div>
+                </FormRow>
                 <FormRow
                   label="When the URL starts with"
                   htmlFor={`rule-match-${rule.id}`}
@@ -290,8 +289,7 @@ export function MirrorsSection({
                     </SelectContent>
                   </Select>
                 </FormRow>
-                <div className="space-y-1.5">
-                  <Label>Sent as</Label>
+                <FormRow label="Sent as">
                   <SegmentedControl
                     ariaLabel={`Credential type of rule ${index + 1}`}
                     value={rule.credentialsScheme}
@@ -303,8 +301,8 @@ export function MirrorsSection({
                       { value: "bearer", label: "Bearer token" },
                     ]}
                   />
-                </div>
-              </div>
+                </FormRow>
+              </FormGrid>
 
               <div className="space-y-2 border-t border-border pt-3">
                 <FormRow

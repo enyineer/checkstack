@@ -7,7 +7,6 @@ import {
   DataTable,
   type DataTableColumn,
   Alert,
-  Label,
   LoadingSpinner,
   Select,
   SelectContent,
@@ -18,6 +17,9 @@ import {
   KpiValue,
   StatusBadge,
   formatDateTime,
+  FormGrid,
+  FormRow,
+  FormGridAction,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -173,9 +175,8 @@ export const DeliveryAttemptsSection = () => {
         yet - this is visibility only.
       </p>
 
-      <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-[var(--d-pad)]">
-        <div className="space-y-1.5">
-          <Label>Channel</Label>
+      <FormGrid columns={4} className="rounded-lg border border-border bg-card p-[var(--d-pad)]">
+        <FormRow label="Channel">
           <Select
             value={filters.channel}
             onValueChange={(channel) => {
@@ -194,9 +195,8 @@ export const DeliveryAttemptsSection = () => {
               ))}
             </SelectContent>
           </Select>
-        </div>
-        <div className="space-y-1.5">
-          <Label>Status</Label>
+        </FormRow>
+        <FormRow label="Status">
           <Select
             value={filters.status}
             onValueChange={(status) => {
@@ -212,9 +212,8 @@ export const DeliveryAttemptsSection = () => {
               <SelectItem value="success">Successes</SelectItem>
             </SelectContent>
           </Select>
-        </div>
-        <div className="space-y-1.5">
-          <Label>Time range</Label>
+        </FormRow>
+        <FormRow label="Time range">
           <Select
             value={filters.range}
             onValueChange={(range) => {
@@ -232,8 +231,9 @@ export const DeliveryAttemptsSection = () => {
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </FormRow>
         {hasActiveFilters({ filters }) && (
+        <FormGridAction>
           <Button
             variant="ghost"
             size="sm"
@@ -243,13 +243,17 @@ export const DeliveryAttemptsSection = () => {
           >
             Clear filters
           </Button>
+        </FormGridAction>
         )}
         {data && (
+        <FormGridAction>
           <p className="ml-auto text-xs text-muted-foreground">
             {total} attempt{total === 1 ? "" : "s"}
           </p>
+        </FormGridAction>
         )}
-      </div>
+
+      </FormGrid>
 
       {attemptsRead.state === "denied" || attemptsRead.state === "idle" ? null : attemptsRead.state ===
         "loading" ? (

@@ -54,6 +54,9 @@ import {
   formatBytes,
   formatDateTime,
   IdText,
+  FormGrid,
+  FormRow,
+  FormGridAction,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -740,9 +743,8 @@ const SettingsContent: React.FC = () => {
                   Installs warn above the warning threshold and are blocked
                   above the block threshold (resolved total size).
                 </p>
-                <div className="flex flex-wrap items-end gap-2">
-                  <div className="w-40">
-                    <Label htmlFor="warn-mb">Warn at</Label>
+                <FormGrid columns={3}>
+                  <FormRow label="Warn at" htmlFor="warn-mb" className="w-40">
                     <NumberInput
                       id="warn-mb"
                       value={warnMb}
@@ -753,9 +755,8 @@ const SettingsContent: React.FC = () => {
                       disabled={!setSizeCapMutation.allowed}
                       placeholder="150"
                     />
-                  </div>
-                  <div className="w-40">
-                    <Label htmlFor="block-mb">Block at</Label>
+                  </FormRow>
+                  <FormRow label="Block at" htmlFor="block-mb" className="w-40">
                     <NumberInput
                       id="block-mb"
                       value={blockMb}
@@ -766,9 +767,10 @@ const SettingsContent: React.FC = () => {
                       disabled={!setSizeCapMutation.allowed}
                       placeholder="300"
                     />
-                  </div>
+                  </FormRow>
                   {setSizeCapMutation.allowed && (
-                  <Button
+                  <FormGridAction>
+                    <Button
                     type="button"
                     onClick={handleSaveSizeCap}
                     disabled={
@@ -779,8 +781,10 @@ const SettingsContent: React.FC = () => {
                   >
                     Save thresholds
                   </Button>
+                  </FormGridAction>
                   )}
-                </div>
+
+                </FormGrid>
               </AccordionContent>
             </AccordionItem>
 

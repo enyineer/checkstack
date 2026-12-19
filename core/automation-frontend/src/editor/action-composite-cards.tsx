@@ -245,7 +245,7 @@ export const RepeatActionBody: React.FC<{
           }}
           disabled={disabled}
         >
-          <SelectTrigger className="h-7 w-56 text-xs">
+          <SelectTrigger controlSize="sm" className="w-56 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

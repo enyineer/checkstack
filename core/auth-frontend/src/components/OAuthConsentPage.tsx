@@ -31,6 +31,7 @@ import {
   Badge,
   LoadingSpinner,
   IdText,
+  Label,
 } from "@checkstack/ui";
 
 /**
@@ -247,9 +248,9 @@ export const OAuthConsentPage = () => {
             ) : (
               <div className="space-y-2">
                 {options.map((option) => (
-                  <label
+                  <Label
                     key={option.level}
-                    className="flex items-start gap-2 text-sm"
+                    className="font-normal leading-normal flex items-start gap-2 text-sm"
                   >
                     <input
                       type="radio"
@@ -265,7 +266,7 @@ export const OAuthConsentPage = () => {
                         {option.description}
                       </span>
                     </span>
-                  </label>
+                  </Label>
                 ))}
                 <p className="text-xs text-muted-foreground">
                   This choice applies to this connection only. You can change it

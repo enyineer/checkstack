@@ -19,6 +19,7 @@ import {
   Tooltip,
   cn,
   usePerformance,
+  Label,
 } from "@checkstack/ui";
 import { formatTimestamp } from "../lib/format";
 
@@ -51,27 +52,27 @@ const CustomRangeForm: React.FC<{
       }}
     >
       <p className="text-xs font-medium text-muted-foreground">Custom range</p>
-      <label className="block space-y-1">
+      <Label className="font-normal leading-normal block space-y-1">
         <span className="text-xs text-muted-foreground">From</span>
         <Input
           value={from}
           onChange={(e) => setFrom(e.target.value)}
           aria-invalid={!fromOk}
           className={cn(
-            "h-8 font-mono text-xs",
+            "font-mono text-xs",
             !fromOk && "border-destructive",
           )}
         />
-      </label>
-      <label className="block space-y-1">
+      </Label>
+      <Label className="font-normal leading-normal block space-y-1">
         <span className="text-xs text-muted-foreground">To</span>
         <Input
           value={to}
           onChange={(e) => setTo(e.target.value)}
           aria-invalid={!toOk}
-          className={cn("h-8 font-mono text-xs", !toOk && "border-destructive")}
+          className={cn("font-mono text-xs", !toOk && "border-destructive")}
         />
-      </label>
+      </Label>
       <p className="text-[11px] leading-snug text-muted-foreground">
         Use <code className="font-mono">now</code>,{" "}
         <code className="font-mono">now-6h</code>,{" "}

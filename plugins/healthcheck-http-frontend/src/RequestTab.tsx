@@ -16,6 +16,8 @@ import {
   SelectTrigger,
   SelectValue,
   type StepVariableGroup,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import type { FieldIssue } from "@checkstack/frontend-api";
 import {
@@ -220,9 +222,25 @@ export const RequestTab: React.FC<{
         label="Advanced"
         defaultOpen={messagesAt(issues, "id").length > 0 || messagesAt(issues, "timeout").length > 0}
       >
-        <div className="mt-2 grid gap-3 rounded-md border border-border bg-surface-inset p-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <Label htmlFor={fieldIds.id}>Step id</Label>
+        <FormGrid className="mt-2 rounded-md border border-border bg-surface-inset p-3">
+          <FormRow
+            label="Step id"
+            htmlFor={fieldIds.id}
+            help={
+              <>
+                <span className="block">
+                  Names this step in <code className="font-mono">{variableReference({ stepId: step.id, variable: "<name>" })}</code> and in failure messages. Later steps that use it are updated when you change it.
+                </span>
+                {[idProblem, ...messagesAt(issues, "id")]
+                  .filter((message): message is string => message !== undefined)
+                  .map((message) => (
+                    <span key={message} className="block text-destructive" role="alert">
+                      {message}
+                    </span>
+                  ))}
+              </>
+            }
+          >
             <Input
               id={fieldIds.id}
               className="font-mono text-xs"
@@ -236,19 +254,21 @@ export const RequestTab: React.FC<{
               }}
               onBlur={() => setIdDraft(undefined)}
             />
-            <p className="text-xs text-muted-foreground">
-              Names this step in <code className="font-mono">{variableReference({ stepId: step.id, variable: "<name>" })}</code> and in failure messages. Later steps that use it are updated when you change it.
-            </p>
-            {[idProblem, ...messagesAt(issues, "id")]
-              .filter((message): message is string => message !== undefined)
-              .map((message) => (
-                <p key={message} className="text-xs text-destructive" role="alert">
-                  {message}
-                </p>
-              ))}
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor={fieldIds.timeout}>Request timeout</Label>
+          </FormRow>
+          <FormRow
+            label="Request timeout"
+            htmlFor={fieldIds.timeout}
+            help={
+              <>
+                <span className="block">Empty uses the rest of the flow timeout.</span>
+                {messagesAt(issues, "timeout").map((message) => (
+                  <span key={message} className="block text-destructive" role="alert">
+                    {message}
+                  </span>
+                ))}
+              </>
+            }
+          >
             <DurationInput
               id={fieldIds.timeout}
               storedAs="ms"
@@ -261,14 +281,8 @@ export const RequestTab: React.FC<{
                 onChange(value === undefined ? rest : { ...rest, timeout: value });
               }}
             />
-            <p className="text-xs text-muted-foreground">Empty uses the rest of the flow timeout.</p>
-            {messagesAt(issues, "timeout").map((message) => (
-              <p key={message} className="text-xs text-destructive" role="alert">
-                {message}
-              </p>
-            ))}
-          </div>
-        </div>
+          </FormRow>
+        </FormGrid>
       </Disclosure>
     </div>
   );

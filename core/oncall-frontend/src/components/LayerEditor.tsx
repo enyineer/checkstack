@@ -13,6 +13,8 @@ import {
   SelectValue,
   TimeOfDayInput,
   Toggle,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import {
   ROTATION_UNIT_LABELS,
@@ -126,30 +128,24 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="grid gap-2">
-          <Label htmlFor={`${prefix}-name`} required>
-            Layer name
-          </Label>
+      <FormGrid>
+        <FormRow label="Layer name" htmlFor={`${prefix}-name`} required>
           <Input
             id={`${prefix}-name`}
             value={layer.name}
             onChange={(event) => onChange({ name: event.target.value })}
             placeholder="Primary"
           />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor={`${prefix}-start`} required>
-            Rotation starts
-          </Label>
+        </FormRow>
+        <FormRow label="Rotation starts" htmlFor={`${prefix}-start`} required>
           <Input
             id={`${prefix}-start`}
             type="date"
             value={layer.startDate}
             onChange={(event) => onChange({ startDate: event.target.value })}
           />
-        </div>
-      </div>
+        </FormRow>
+      </FormGrid>
 
       <div className="flex items-start gap-3">
         <Toggle
@@ -168,9 +164,8 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
       </div>
 
       {!layer.simultaneous && (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div className="grid gap-2">
-            <Label htmlFor={`${prefix}-length`}>Rotate every</Label>
+        <FormGrid columns={3}>
+          <FormRow label="Rotate every" htmlFor={`${prefix}-length`}>
             <NumberInput
               id={`${prefix}-length`}
               value={layer.rotationLength}
@@ -179,9 +174,8 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
               max={1000}
               integer
             />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${prefix}-unit`}>Unit</Label>
+          </FormRow>
+          <FormRow label="Unit" htmlFor={`${prefix}-unit`}>
             <Select
               value={layer.rotationUnit}
               onValueChange={(unit) =>
@@ -201,9 +195,8 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
                 )}
               </SelectContent>
             </Select>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`${prefix}-handoff`}>Handoff at</Label>
+          </FormRow>
+          <FormRow label="Handoff at" htmlFor={`${prefix}-handoff`}>
             <TimeOfDayInput
               id={`${prefix}-handoff`}
               value={layer.handoffTime}
@@ -211,8 +204,8 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
                 onChange({ handoffTime: handoffTime ?? layer.handoffTime })
               }
             />
-          </div>
-        </div>
+          </FormRow>
+        </FormGrid>
       )}
 
       <div className="grid gap-2">

@@ -957,7 +957,7 @@ export function AssistantConversation({
         onValueChange={(id) => id && openConversation(id)}
       >
         <SelectTrigger
-          className="h-8 min-w-0 flex-1 text-xs"
+          className="min-w-0 flex-1 text-xs"
           aria-label="Conversation"
         >
           <SelectValue placeholder="New conversation" />

@@ -8,6 +8,8 @@ import {
   SelectValue,
   TimeOfDayInput,
   Toggle,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import type { DeliveryMode, TeamChannelSchedule } from "@checkstack/notification-common";
 import { listTimeZones, MODE_LABEL } from "../deliverySchedule.logic";
@@ -32,9 +34,8 @@ export function TeamScheduleFields({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <Label>Delivery</Label>
+      <FormGrid>
+        <FormRow label="Delivery">
           <Select
             value={schedule.mode}
             onValueChange={(mode) => onChange({ ...schedule, mode: mode as DeliveryMode })}
@@ -50,19 +51,18 @@ export function TeamScheduleFields({
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </FormRow>
         {schedule.mode === "daily" && (
-          <div className="space-y-1">
-            <Label>Send the daily digest at</Label>
+          <FormRow label="Send the daily digest at">
             <TimeOfDayInput
               value={schedule.dailyAt}
               onChange={(dailyAt) => {
                 if (dailyAt) onChange({ ...schedule, dailyAt });
               }}
             />
-          </div>
+          </FormRow>
         )}
-      </div>
+      </FormGrid>
       <div className="flex items-center justify-between gap-3">
         <Label>Quiet hours</Label>
         <Toggle
@@ -72,27 +72,24 @@ export function TeamScheduleFields({
         />
       </div>
       {quietHours.enabled && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <Label>From</Label>
+        <FormGrid>
+          <FormRow label="From">
             <TimeOfDayInput
               value={quietHours.start}
               onChange={(start) => {
                 if (start) setQuiet({ start });
               }}
             />
-          </div>
-          <div className="space-y-1">
-            <Label>Until</Label>
+          </FormRow>
+          <FormRow label="Until">
             <TimeOfDayInput
               value={quietHours.end}
               onChange={(end) => {
                 if (end) setQuiet({ end });
               }}
             />
-          </div>
-          <div className="space-y-1 sm:col-span-2">
-            <Label>Time zone</Label>
+          </FormRow>
+          <FormRow label="Time zone" className="sm:col-span-2">
             <Select value={quietHours.timeZone} onValueChange={(timeZone) => setQuiet({ timeZone })}>
               <SelectTrigger aria-label="Time zone">
                 <SelectValue />
@@ -105,16 +102,20 @@ export function TeamScheduleFields({
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className="flex items-center justify-between gap-3 sm:col-span-2">
-            <span className="text-sm">Always deliver critical alerts</span>
+          </FormRow>
+          <FormRow
+            inline
+            label="Always deliver critical alerts"
+            htmlFor="team-critical-bypass"
+            className="sm:col-span-2"
+          >
             <Toggle
+              id="team-critical-bypass"
               checked={quietHours.criticalBypass}
               onCheckedChange={(criticalBypass) => setQuiet({ criticalBypass })}
-              aria-label="Always deliver critical alerts"
             />
-          </div>
-        </div>
+          </FormRow>
+        </FormGrid>
       )}
     </div>
   );

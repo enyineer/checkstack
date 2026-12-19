@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
-  Label,
   NumberInput,
   Select,
   SelectContent,
@@ -9,6 +8,9 @@ import {
   SelectTrigger,
   SelectValue,
   Toggle,
+  FormGrid,
+  FormRow,
+  FormGridAction,
 } from "@checkstack/ui";
 import { TracestreamApi } from "@checkstack/tracestream-common";
 import type { TypedQueryEditorProps } from "@checkstack/dashboards-common";
@@ -86,9 +88,8 @@ export function TracesQueryEditor({
   }
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="space-y-1.5">
-        <Label>Trace stream</Label>
+    <FormGrid>
+      <FormRow label="Trace stream">
         <Select
           value={query.streamId || undefined}
           onValueChange={(streamId) =>
@@ -109,10 +110,8 @@ export function TracesQueryEditor({
             ))}
           </SelectContent>
         </Select>
-      </div>
-
-      <div className="space-y-1.5">
-        <Label>Mode</Label>
+      </FormRow>
+      <FormRow label="Mode">
         <Select
           value={query.mode}
           onValueChange={(v) => {
@@ -131,10 +130,8 @@ export function TracesQueryEditor({
             ))}
           </SelectContent>
         </Select>
-      </div>
-
-      <div className="space-y-1.5">
-        <Label>Service</Label>
+      </FormRow>
+      <FormRow label="Service">
         <Select
           value={query.serviceName || ALL}
           onValueChange={(v) =>
@@ -158,10 +155,8 @@ export function TracesQueryEditor({
             ))}
           </SelectContent>
         </Select>
-      </div>
-
-      <div className="space-y-1.5">
-        <Label>Operation</Label>
+      </FormRow>
+      <FormRow label="Operation">
         <Select
           value={query.spanName || ALL}
           onValueChange={(v) =>
@@ -181,11 +176,12 @@ export function TracesQueryEditor({
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </FormRow>
 
       {query.mode === "traces" && (
         <>
-          <div className="flex items-center gap-2">
+      <FormGridAction>
+        <div className="flex items-center gap-2">
             <Toggle
               checked={query.onlyErrors}
               onCheckedChange={(onlyErrors) => onChange({ ...query, onlyErrors })}
@@ -193,9 +189,9 @@ export function TracesQueryEditor({
             />
             <span className="text-sm">Only traces with errors</span>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="traces-query-limit">Max traces</Label>
-            <NumberInput
+      </FormGridAction>
+      <FormRow label="Max traces" htmlFor="traces-query-limit">
+        <NumberInput
               id="traces-query-limit"
               value={query.limit}
               onChange={(next) => {
@@ -206,9 +202,10 @@ export function TracesQueryEditor({
               integer
               unit="traces"
             />
-          </div>
+      </FormRow>
         </>
       )}
-    </div>
+
+    </FormGrid>
   );
 }

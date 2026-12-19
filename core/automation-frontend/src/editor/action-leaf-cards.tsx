@@ -591,7 +591,7 @@ export const DelayActionBody: React.FC<{
           }}
           disabled={disabled}
         >
-          <SelectTrigger id={`${baseId}-mode`} className="h-7 w-40 text-xs">
+          <SelectTrigger controlSize="sm" id={`${baseId}-mode`} className="w-40 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

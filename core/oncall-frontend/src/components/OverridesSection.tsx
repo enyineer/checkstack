@@ -1,13 +1,7 @@
 import React, { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { extractErrorMessage } from "@checkstack/common";
-import {
-  Button,
-  DateTimePicker,
-  FormError,
-  Label,
-  useConfirm,
-} from "@checkstack/ui";
+import { Button, DateTimePicker, FormError, Label, useConfirm, FormGrid, FormRow } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { OncallApi } from "../api";
 import type { ScheduleOverride } from "@checkstack/oncall-common";
@@ -184,16 +178,14 @@ export const OverridesSection: React.FC<{
               ))}
             </div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label>Or from</Label>
+          <FormGrid>
+            <FormRow label="Or from">
               <DateTimePicker value={start} onChange={setStart} />
-            </div>
-            <div className="grid gap-2">
-              <Label>until</Label>
+            </FormRow>
+            <FormRow label="until">
               <DateTimePicker value={end} onChange={setEnd} minDate={start} />
-            </div>
-          </div>
+            </FormRow>
+          </FormGrid>
           <FormError>
             {issue ??
               (add.error

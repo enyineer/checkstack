@@ -280,7 +280,7 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
               aria-activedescendant={
                 activeId ? optionDomId({ listId, id: activeId }) : undefined
               }
-              className="h-8 pl-9 text-xs"
+              className="pl-9 text-xs"
             />
           </div>
           <div

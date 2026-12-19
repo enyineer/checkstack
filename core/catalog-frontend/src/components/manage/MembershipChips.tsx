@@ -213,7 +213,7 @@ export function MembershipChips({
                       onChange={(e) => setQuery(e.target.value)}
                       placeholder={`Search ${noun.many}...`}
                       aria-label={`Search ${noun.many} to add`}
-                      className="h-8 pl-7 text-sm"
+                      className="pl-7 text-sm"
                     />
                   </div>
                 )}

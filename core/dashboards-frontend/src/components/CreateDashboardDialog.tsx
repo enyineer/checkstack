@@ -40,6 +40,8 @@ import {
   SelectValue,
   Textarea,
   cn,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import { useDataSources } from "../hooks/registries";
 import { instantiateTemplate, useDashboardTemplates } from "../lib/templates";
@@ -239,11 +241,18 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid content-start gap-2">
-              <Label htmlFor={`${ids}-system`} required>
-                System
-              </Label>
+          <FormGrid>
+            <FormRow
+              label="System"
+              htmlFor={`${ids}-system`}
+              required
+              error={
+                manageable.length === 0 && !allowGlobal
+                  ? "You don't manage any system yet, so you can't add a dashboard."
+                  : systemError
+              }
+              errorId={`${ids}-system-error`}
+            >
               <Select
                 value={systemId}
                 onValueChange={(next) => {
@@ -272,18 +281,14 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
                   ))}
                 </SelectContent>
               </Select>
-              {manageable.length === 0 && !allowGlobal ? (
-                <FormError className="text-xs">
-                  You don&apos;t manage any system yet, so you can&apos;t add a dashboard.
-                </FormError>
-              ) : (
-                <FormError id={`${ids}-system-error`}>{systemError}</FormError>
-              )}
-            </div>
-            <div className="grid content-start gap-2">
-              <Label htmlFor={`${ids}-title`} required>
-                Title
-              </Label>
+            </FormRow>
+            <FormRow
+              label="Title"
+              htmlFor={`${ids}-title`}
+              required
+              error={titleError}
+              errorId={`${ids}-title-error`}
+            >
               <Input
                 id={`${ids}-title`}
                 value={title}
@@ -294,9 +299,8 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
                 aria-invalid={titleError ? true : undefined}
                 aria-describedby={titleError ? `${ids}-title-error` : undefined}
               />
-              <FormError id={`${ids}-title-error`}>{titleError}</FormError>
-            </div>
-          </div>
+            </FormRow>
+          </FormGrid>
 
           <TeamOwnershipPicker
             value={teamId}

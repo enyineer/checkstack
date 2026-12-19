@@ -27,6 +27,8 @@ import {
   LoadingSpinner,
   PageLayout,
   QueryErrorState,
+  ResourcePicker,
+  useLocalResourceSource,
   useEditorSections,
   useSaveShortcut,
   useUnsavedChangesGuard,
@@ -84,6 +86,11 @@ const ALL_TIME_ZONES: string[] =
   typeof Intl.supportedValuesOf === "function"
     ? Intl.supportedValuesOf("timeZone")
     : ["UTC"];
+
+/** The zones offered by the time zone picker ("UTC" is not in every runtime's list). */
+const TIME_ZONE_ITEMS = (ALL_TIME_ZONES.includes("UTC") ? ALL_TIME_ZONES : ["UTC", ...ALL_TIME_ZONES]).map(
+  (zone) => ({ id: zone, name: zone }),
+);
 
 const listHref = resolveRoute(oncallRoutes.routes.schedules);
 
@@ -161,6 +168,7 @@ function ScheduleEditorForm({
 }) {
   const navigate = useNavigate();
   const client = usePluginClient(OncallApi);
+  const zoneSource = useLocalResourceSource({ items: TIME_ZONE_ITEMS });
   const accessApi = useApi(accessApiRef);
   // Where a NEW schedule's rotation lives (an existing one keeps its provider).
   const [baselineSource] = useState<ExternalSourceDraft>(() =>
@@ -467,19 +475,16 @@ function ScheduleEditorForm({
             <Label htmlFor={scheduleFieldAnchors.timeZone} required>
               Time zone
             </Label>
-            <Input
+            <ResourcePicker
               id={scheduleFieldAnchors.timeZone}
-              list="oc-time-zones"
-              value={draft.timeZone}
-              onChange={(event) => update({ timeZone: event.target.value })}
+              noun="time zone"
+              value={draft.timeZone === "" ? undefined : draft.timeZone}
+              onChange={(next) => update({ timeZone: typeof next === "string" ? next : "" })}
+              search={zoneSource.search}
+              resolveSelected={zoneSource.resolveSelected}
               onBlur={() => setTouched(true)}
-              aria-invalid={zoneError ? true : undefined}
+              invalid={zoneError ? true : undefined}
             />
-            <datalist id="oc-time-zones">
-              {ALL_TIME_ZONES.map((zone) => (
-                <option key={zone} value={zone} />
-              ))}
-            </datalist>
             <FormError>{zoneError}</FormError>
           </div>
           {mode === "create" && (

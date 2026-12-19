@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Input,
-  Label,
   NumberInput,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import { LogstreamApi } from "@checkstack/logstream-common";
 import type { TypedQueryEditorProps } from "@checkstack/dashboards-common";
@@ -68,15 +69,14 @@ export function LogsQueryEditor({
   };
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="space-y-1.5">
-        <Label>Log stream</Label>
+    <FormGrid>
+      <FormRow label="Log stream" htmlFor="logs-query-stream">
         <Select
           value={query.streamId || undefined}
           onValueChange={(streamId) => onChange({ ...query, streamId })}
           disabled={isLoading || streams.length === 0}
         >
-          <SelectTrigger aria-label="Log stream">
+          <SelectTrigger id="logs-query-stream">
             <SelectValue placeholder={streamsPlaceholder} />
           </SelectTrigger>
           <SelectContent>
@@ -87,10 +87,9 @@ export function LogsQueryEditor({
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </FormRow>
 
-      <div className="space-y-1.5">
-        <Label>Mode</Label>
+      <FormRow label="Mode" htmlFor="logs-query-mode">
         <Select
           value={query.mode}
           onValueChange={(v) => {
@@ -98,7 +97,7 @@ export function LogsQueryEditor({
             if (mode.success) onChange({ ...query, mode: mode.data });
           }}
         >
-          <SelectTrigger aria-label="Mode">
+          <SelectTrigger id="logs-query-mode">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -109,10 +108,19 @@ export function LogsQueryEditor({
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </FormRow>
 
-      <div className="space-y-1.5 sm:col-span-2">
-        <Label>Severity</Label>
+      <FormRow
+        label="Severity"
+        className="sm:col-span-2"
+        help={
+          query.severityBands.length === 0
+            ? "All severities."
+            : query.mode === "patterns"
+              ? "Only patterns whose worst severity is selected."
+              : "Only the selected severities."
+        }
+      >
         <SeverityBandPills
           value={query.severityBands}
           onToggle={(band) =>
@@ -122,19 +130,11 @@ export function LogsQueryEditor({
             })
           }
         />
-        <p className="text-xs text-muted-foreground">
-          {query.severityBands.length === 0
-            ? "All severities."
-            : query.mode === "patterns"
-              ? "Only patterns whose worst severity is selected."
-              : "Only the selected severities."}
-        </p>
-      </div>
+      </FormRow>
 
       {query.mode === "events" && (
         <>
-          <div className="space-y-1.5">
-            <Label htmlFor="logs-query-text">Text contains</Label>
+          <FormRow label="Text contains" htmlFor="logs-query-text">
             <Input
               id="logs-query-text"
               value={text}
@@ -145,9 +145,8 @@ export function LogsQueryEditor({
                 if (e.key === "Enter") commitText();
               }}
             />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="logs-query-limit">Max lines</Label>
+          </FormRow>
+          <FormRow label="Max lines" htmlFor="logs-query-limit">
             <NumberInput
               id="logs-query-limit"
               value={query.limit}
@@ -159,9 +158,9 @@ export function LogsQueryEditor({
               integer
               unit="lines"
             />
-          </div>
+          </FormRow>
         </>
       )}
-    </div>
+    </FormGrid>
   );
 }

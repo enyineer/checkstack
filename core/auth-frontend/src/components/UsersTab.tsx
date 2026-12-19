@@ -15,6 +15,7 @@ import {
   AlertDescription,
   useConfirm,
   useToast,
+  Label,
 } from "@checkstack/ui";
 import {
   BadgeCheck,
@@ -502,12 +503,12 @@ const RoleCheckboxes: React.FC<RoleCheckboxesProps> = ({
               onToggleRole(user.id, role.id, user.roles)
             }
           />
-          <label
+          <Label
             htmlFor={`role-${user.id}-${role.id}`}
             className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
           >
             {role.name}
-          </label>
+          </Label>
         </div>
       ))}
   </div>

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Checkbox, SegmentedControl } from "@checkstack/ui";
+import { Checkbox, SegmentedControl, Label } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   NotificationApi,
@@ -81,7 +81,7 @@ export function FollowEnvironmentsSection({
             const last = checked && (choice.environmentIds?.length ?? 0) === 1;
             return (
               <li key={environment.id}>
-                <label className="flex items-center gap-2 text-sm">
+                <Label className="font-normal leading-normal flex items-center gap-2 text-sm">
                   <Checkbox
                     checked={checked}
                     disabled={disabled || last}
@@ -90,19 +90,19 @@ export function FollowEnvironmentsSection({
                     }
                   />
                   <span className="truncate">{environment.label}</span>
-                </label>
+                </Label>
               </li>
             );
           })}
           <li className="pt-1">
-            <label className="flex items-center gap-2 text-sm">
+            <Label className="font-normal leading-normal flex items-center gap-2 text-sm">
               <Checkbox
                 checked={choice.includeUnscoped}
                 disabled={disabled}
                 onCheckedChange={(on: boolean) => set({ ...choice, includeUnscoped: on })}
               />
               <span>Also problems not tied to an environment</span>
-            </label>
+            </Label>
           </li>
         </ul>
       )}

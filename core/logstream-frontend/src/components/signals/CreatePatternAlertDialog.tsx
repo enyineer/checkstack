@@ -29,6 +29,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import { LogstreamApi } from "@checkstack/logstream-common";
 import { useManageableSystems } from "../../hooks/usePatternAlertAccess";
@@ -270,11 +272,8 @@ function PatternAlertForm({
 
         {step === "edit" ? (
           <>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="pattern-alert-threshold">
-                  Alert at this many lines
-                </Label>
+            <FormGrid>
+              <FormRow label="Alert at this many lines" htmlFor="pattern-alert-threshold" error={errors.threshold}>
                 <NumberInput
                   id="pattern-alert-threshold"
                   value={threshold}
@@ -284,10 +283,8 @@ function PatternAlertForm({
                   unit="lines"
                   invalid={errors.threshold !== undefined}
                 />
-                <FormError>{errors.threshold}</FormError>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="pattern-alert-window">Within</Label>
+              </FormRow>
+              <FormRow label="Within" htmlFor="pattern-alert-window" error={errors.windowMinutes}>
                 <DurationInput
                   id="pattern-alert-window"
                   storedAs="min"
@@ -298,9 +295,8 @@ function PatternAlertForm({
                   onChange={setWindowMinutes}
                   invalid={errors.windowMinutes !== undefined}
                 />
-                <FormError>{errors.windowMinutes}</FormError>
-              </div>
-            </div>
+              </FormRow>
+            </FormGrid>
             <div className="space-y-1.5">
               <Label htmlFor="pattern-alert-system">System</Label>
               <Select value={effectiveSystemId} onValueChange={setSystemId}>

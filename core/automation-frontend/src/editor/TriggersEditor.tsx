@@ -28,6 +28,8 @@ import {
   useStepPanelItem,
   useOpenStepHere,
   useStableKeys,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import {
   AUTOMATION_DURATION_FIELDS,
@@ -447,11 +449,8 @@ const WindowInput: React.FC<{
           disabled={disabled}
         />
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <div className="space-y-1">
-          <Label htmlFor={`${baseId}-count`} className="text-xs">
-            Occurrences
-          </Label>
+      <FormGrid>
+        <FormRow label="Occurrences" htmlFor={`${baseId}-count`} size="sm">
           <Input
             id={`${baseId}-count`}
             type="number"
@@ -465,11 +464,8 @@ const WindowInput: React.FC<{
             disabled={disabled}
             className="text-xs"
           />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor={`${baseId}-refire`} className="text-xs">
-            Fire
-          </Label>
+        </FormRow>
+        <FormRow label="Fire" htmlFor={`${baseId}-refire`} size="sm" help={<>{WINDOW_REFIRE_LABELS[value.refire].description}</>}>
           <Select
             value={value.refire}
             onValueChange={(next) =>
@@ -488,11 +484,8 @@ const WindowInput: React.FC<{
               ))}
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">
-            {WINDOW_REFIRE_LABELS[value.refire].description}
-          </p>
-        </div>
-      </div>
+        </FormRow>
+      </FormGrid>
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2">
           <HelpLabel helpId="trigger.partitionBy">Partition by</HelpLabel>

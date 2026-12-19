@@ -21,6 +21,7 @@ import {
   SelectValue,
   formatBytes,
   usePerformance,
+  Label,
 } from "@checkstack/ui";
 import {
   adaptersForClass,
@@ -123,9 +124,9 @@ export const ClassCard: React.FC<ClassCardProps> = ({
       )}
 
       <div className="space-y-1.5">
-        <label className="text-sm font-medium" htmlFor={`select-${sizeClass}`}>
+        <Label className="leading-normal text-sm font-medium" htmlFor={`select-${sizeClass}`}>
           Store new files of the {tier} class on
-        </label>
+        </Label>
         <Select
           value={selection.adapterId ?? NONE}
           disabled={!canChange || busy || running}

@@ -90,12 +90,12 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({
         <div className="border-b border-border p-2">
           <div className="relative">
             <Search className="absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
-            <Input
+            <Input controlSize="sm"
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Filter…"
-              className="h-7 pl-7 text-xs"
+              className="pl-7 text-xs"
             />
           </div>
         </div>

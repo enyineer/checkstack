@@ -1,6 +1,6 @@
 import React from "react";
 import { AlertTriangle, Lock } from "lucide-react";
-import { Badge, Button, Checkbox } from "@checkstack/ui";
+import { Badge, Button, Checkbox, Label } from "@checkstack/ui";
 import type { CapabilityLevel } from "@checkstack/common";
 import {
   describeLock,
@@ -114,12 +114,12 @@ const CapabilityRow: React.FC<{
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <label
+          <Label
             htmlFor={inputId}
-            className="text-sm font-medium text-foreground"
+            className="leading-normal text-sm font-medium text-foreground"
           >
             {row.capability.title}
-          </label>
+          </Label>
           <Badge variant="outline">{LEVEL_LABEL[row.capability.level]}</Badge>
           {row.adminLevel && (
             <span className="inline-flex items-center gap-1 text-xs font-medium text-status-degraded-text">

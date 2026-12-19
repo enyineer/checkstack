@@ -171,7 +171,7 @@ export function ExploreQueryPage(): React.ReactElement {
                 );
               }}
             >
-              <SelectTrigger className="h-8 w-56 text-sm" aria-label="Visualization">
+              <SelectTrigger className="w-56 text-sm" aria-label="Visualization">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

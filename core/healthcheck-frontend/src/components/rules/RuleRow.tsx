@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
   Toggle,
+  Label,
 } from "@checkstack/ui";
 import {
   RuleExpectedTypeSchema,
@@ -402,14 +403,14 @@ export function RuleRow({
               checked={rule.optional ?? false}
               onCheckedChange={(checked) => onChange({ ...rule, optional: checked })}
             />
-            <label htmlFor={`${frame.domId}-optional`} className="text-muted-foreground">
+            <Label htmlFor={`${frame.domId}-optional`} className="font-normal leading-normal text-muted-foreground">
               Optional: skip when the field is missing
-            </label>
+            </Label>
           </span>
           <span className="flex items-center gap-2">
-            <label htmlFor={typeA11y.id} className="text-muted-foreground">
+            <Label htmlFor={typeA11y.id} className="font-normal leading-normal text-muted-foreground">
               Compare as
-            </label>
+            </Label>
             <Select
               value={rule.expectedType ?? "any"}
               onValueChange={(value) => {

@@ -15,6 +15,8 @@ import {
   TimeOfDayInput,
   Toggle,
   useEditorForm,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -146,27 +148,24 @@ export function DeliveryScheduleSection() {
           </div>
 
           {quietHours.enabled && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>From</Label>
+            <FormGrid>
+              <FormRow label="From">
                 <TimeOfDayInput
                   value={quietHours.start}
                   onChange={(start) => {
                     if (start) setQuiet({ start });
                   }}
                 />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Until</Label>
+              </FormRow>
+              <FormRow label="Until">
                 <TimeOfDayInput
                   value={quietHours.end}
                   onChange={(end) => {
                     if (end) setQuiet({ end });
                   }}
                 />
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label>Time zone</Label>
+              </FormRow>
+              <FormRow label="Time zone" className="sm:col-span-2">
                 <Select
                   value={quietHours.timeZone}
                   onValueChange={(timeZone) => {
@@ -184,17 +183,8 @@ export function DeliveryScheduleSection() {
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="flex items-center justify-between gap-4 sm:col-span-2">
-                <div>
-                  <Label htmlFor="critical-bypass">
-                    Always deliver critical notifications
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    Critical notifications skip quiet hours and digests. Turn
-                    this off to hold them too.
-                  </p>
-                </div>
+              </FormRow>
+              <FormRow label="Always deliver critical notifications" htmlFor="critical-bypass" hint="Critical notifications skip quiet hours and digests. Turn this off to hold them too." inline className="sm:col-span-2">
                 <Toggle
                   id="critical-bypass"
                   checked={quietHours.criticalBypass}
@@ -202,8 +192,8 @@ export function DeliveryScheduleSection() {
                     setQuiet({ criticalBypass });
                   }}
                 />
-              </div>
-            </div>
+              </FormRow>
+            </FormGrid>
           )}
         </Card>
 

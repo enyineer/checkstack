@@ -2,12 +2,13 @@ import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import type { TypedQueryEditorProps } from "@checkstack/dashboards-common";
 import {
-  Label,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import { HealthCheckApi } from "../api";
 import {
@@ -51,9 +52,8 @@ export function HealthMetricsQueryEditor({
     ) ?? [];
 
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
-      <div className="grid gap-1.5">
-        <Label>Health check</Label>
+    <FormGrid columns={3}>
+      <FormRow label="Health check">
         <Select
           value={query.configurationId === "" ? ALL_CHECKS : query.configurationId}
           onValueChange={(value) =>
@@ -75,10 +75,8 @@ export function HealthMetricsQueryEditor({
             ))}
           </SelectContent>
         </Select>
-      </div>
-
-      <div className="grid gap-1.5">
-        <Label>Metric</Label>
+      </FormRow>
+      <FormRow label="Metric">
         <Select
           value={query.metric}
           onValueChange={(value) => {
@@ -97,10 +95,8 @@ export function HealthMetricsQueryEditor({
             ))}
           </SelectContent>
         </Select>
-      </div>
-
-      <div className="grid gap-1.5">
-        <Label>Environment</Label>
+      </FormRow>
+      <FormRow label="Environment">
         <Select
           value={query.environmentId ?? ANY_ENVIRONMENT}
           onValueChange={(value) => {
@@ -124,7 +120,7 @@ export function HealthMetricsQueryEditor({
             ))}
           </SelectContent>
         </Select>
-      </div>
-    </div>
+      </FormRow>
+    </FormGrid>
   );
 }

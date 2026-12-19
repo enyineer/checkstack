@@ -25,6 +25,7 @@ import {
   usePerformance,
   TableScroller,
   IdText,
+  Label,
 } from "@checkstack/ui";
 import { readyData, usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
 import {
@@ -396,9 +397,9 @@ export function ApiDocsPage() {
             <>
               <div className="flex flex-wrap items-end gap-3 rounded-md border border-border bg-card p-3">
                 <div className="min-w-56 flex-1">
-                  <label htmlFor="api-search" className="mb-1 block text-xs text-muted-foreground">
+                  <Label htmlFor="api-search" className="font-normal leading-normal mb-1 block text-xs text-muted-foreground">
                     Search endpoints
-                  </label>
+                  </Label>
                   <Input
                     id="api-search"
                     type="search"

@@ -5,7 +5,6 @@ import {
   Button,
   Card,
   Input,
-  Label,
   Toggle,
   Badge,
   LoadingSpinner,
@@ -31,6 +30,8 @@ import {
   formatDateTime,
   ColorPicker,
   type JsonSchema,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import {
   brandHexFromHsl,
@@ -985,25 +986,22 @@ export const StatusPageBuilderPage: React.FC = () => {
               )}
             </p>
             <Card className="space-y-3 p-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="status-page-title">Title</Label>
+              <FormGrid>
+                <FormRow label="Title" htmlFor="status-page-title">
                   <Input
                     id="status-page-title"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                   />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="status-page-slug">Slug</Label>
+                </FormRow>
+                <FormRow label="Slug" htmlFor="status-page-slug">
                   <Input
                     id="status-page-slug"
                     value={slug}
                     onChange={(e) => setSlug(e.target.value)}
                   />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Visibility</Label>
+                </FormRow>
+                <FormRow label="Visibility">
                   <Select
                     value={visibility}
                     onValueChange={(v) =>
@@ -1020,42 +1018,22 @@ export const StatusPageBuilderPage: React.FC = () => {
                       </SelectItem>
                     </SelectContent>
                   </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="status-page-brand-color">
-                    Link colour
-                  </Label>
+                </FormRow>
+                <FormRow label="Link colour" htmlFor="status-page-brand-color" help="Your brand colour, used for links and the focus ring. Status colours and buttons stay unchanged.">
                   <BrandColorField
                     id="status-page-brand-color"
                     hsl={brandColor}
                     onChange={setBrandColor}
                   />
-                  <p
-                    id="status-page-brand-color-help"
-                    className="text-xs text-muted-foreground"
-                  >
-                    Your brand colour, used for links and the focus ring. Status
-                    colours and buttons stay unchanged.
-                  </p>
-                </div>
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="status-page-logo-url">Logo URL</Label>
+                </FormRow>
+                <FormRow label="Logo URL" htmlFor="status-page-logo-url" className="sm:col-span-2">
                   <Input
                     id="status-page-logo-url"
                     value={logoUrl}
                     onChange={(e) => setLogoUrl(e.target.value)}
                   />
-                </div>
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="status-page-environments">
-                    Visible environments
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    Leave empty to show all environments. When set, the page
-                    shows status, incidents, maintenance and uptime only for
-                    systems in the selected environments (a system in several
-                    environments appears when any of them is shown).
-                  </p>
+                </FormRow>
+                <FormRow label="Visible environments" htmlFor="status-page-environments" help="Leave empty to show all environments. When set, the page shows status, incidents, maintenance and uptime only for systems in the selected environments (a system in several environments appears when any of them is shown)." className="sm:col-span-2">
                   <ResourcePicker
                     id="status-page-environments"
                     multiple
@@ -1069,8 +1047,8 @@ export const StatusPageBuilderPage: React.FC = () => {
                     search={environmentSource.search}
                     resolveSelected={environmentSource.resolveSelected}
                   />
-                </div>
-              </div>
+                </FormRow>
+              </FormGrid>
             </Card>
 
             {canPublish && (

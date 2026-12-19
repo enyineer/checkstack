@@ -14,6 +14,7 @@ import {
   StepPanelPortal,
   STEP_SELECTED_CLASS,
   useStepPanelItem,
+  Label,
 } from "@checkstack/ui";
 import type {
   ActionInput,
@@ -96,12 +97,12 @@ const MetaField: React.FC<{
 }> = ({ label, htmlFor, helpId, children }) => (
   <div className="space-y-1.5">
     <span className="flex items-center gap-1">
-      <label
+      <Label
         htmlFor={htmlFor}
-        className="block text-xs font-medium text-muted-foreground"
+        className="leading-normal block text-xs font-medium text-muted-foreground"
       >
         {label}
-      </label>
+      </Label>
       {helpId && <HelpButton helpId={helpId} subject={label} />}
     </span>
     {children}
@@ -304,7 +305,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                       }}
                       placeholder="Generated on blur"
                       disabled={disabled}
-                      className="h-8 text-xs"
+                      className="text-xs"
                     />
                   </MetaField>
 
@@ -320,14 +321,15 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                       }
                       placeholder="Optional note"
                       disabled={disabled}
-                      className="h-8 text-xs"
+                      className="text-xs"
                     />
                   </MetaField>
                 </div>
 
                 <MetaField label="On failure" helpId="action.continueOnError">
-                  <label
+                  <Label
                     className={cn(
+"font-normal leading-normal",
                       "flex h-8 items-center gap-2 select-none",
                       disabled ? "cursor-not-allowed" : "cursor-pointer",
                     )}
@@ -342,7 +344,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                     <span className="text-xs font-normal text-muted-foreground">
                       Continue on error
                     </span>
-                  </label>
+                  </Label>
                 </MetaField>
               </div>
             </AccordionContent>

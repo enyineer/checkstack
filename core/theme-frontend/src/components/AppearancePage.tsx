@@ -13,6 +13,7 @@ import {
   useToast,
   withToast,
   type Theme,
+  Label,
 } from "@checkstack/ui";
 import {
   SettingsContributedSections,
@@ -141,9 +142,9 @@ function MotionSection() {
           : "Turn off animations and blurs. Useful on slower devices."
       }
     >
-      <label
+      <Label
         id="field-reduce-motion"
-        className="flex items-center justify-between gap-3 text-sm"
+        className="font-normal leading-normal flex items-center justify-between gap-3 text-sm"
       >
         <span>Reduce motion</span>
         <Toggle
@@ -151,7 +152,7 @@ function MotionSection() {
           onCheckedChange={(checked) => setReduceMotion(checked)}
           aria-label="Reduce motion"
         />
-      </label>
+      </Label>
     </SettingsSection>
   );
 }

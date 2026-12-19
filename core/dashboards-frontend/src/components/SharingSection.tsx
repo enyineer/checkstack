@@ -9,7 +9,7 @@ import {
   dashboardsRoutes,
   type DashboardVisibility,
 } from "@checkstack/dashboards-common";
-import { Button, Checkbox, cn, toastSuccess, useToast } from "@checkstack/ui";
+import { Button, Checkbox, cn, toastSuccess, useToast, Label } from "@checkstack/ui";
 import { PublicAccessWarning } from "./PublicAccessWarning";
 
 const VISIBILITY_OPTIONS: Array<{
@@ -79,7 +79,7 @@ const RolePicker: React.FC<{
   return (
     <div className="grid gap-1.5 sm:grid-cols-2">
       {data.map((role) => (
-        <label key={role.id} className="flex items-center gap-2 text-sm">
+        <Label key={role.id} className="font-normal leading-normal flex items-center gap-2 text-sm">
           <Checkbox
             checked={value.includes(role.id)}
             onCheckedChange={(checked) =>
@@ -87,7 +87,7 @@ const RolePicker: React.FC<{
             }
           />
           {role.name}
-        </label>
+        </Label>
       ))}
     </div>
   );

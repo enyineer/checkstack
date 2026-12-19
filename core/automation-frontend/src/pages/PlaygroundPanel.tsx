@@ -116,7 +116,7 @@ const TemplatePlaygroundContent: React.FC = () => {
                   setMode(value as "template" | "condition")
                 }
               >
-                <SelectTrigger className="ml-auto h-7 w-36 text-xs">
+                <SelectTrigger controlSize="sm" className="ml-auto w-36 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

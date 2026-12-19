@@ -39,6 +39,9 @@ import {
   SelectValue,
   formatDate,
   useConfirm,
+  FormGrid,
+  FormRow,
+  FormGridAction,
 } from "@checkstack/ui";
 
 import { useSpeechUpload } from "./speech-upload";
@@ -345,9 +348,8 @@ export function ConnectionForm({
           />
         </div>
       )}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <Label htmlFor={id("model")}>Model</Label>
+      <FormGrid>
+        <FormRow label="Model" htmlFor={id("model")}>
           <Input
             id={id("model")}
             value={model}
@@ -358,9 +360,8 @@ export function ConnectionForm({
             }
             disabled={!canManage}
           />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor={id("voice")}>Voice</Label>
+        </FormRow>
+        <FormRow label="Voice" htmlFor={id("voice")}>
           <Input
             id={id("voice")}
             value={voice}
@@ -371,8 +372,8 @@ export function ConnectionForm({
             }
             disabled={!canManage}
           />
-        </div>
-      </div>
+        </FormRow>
+      </FormGrid>
       <div className="space-y-1">
         <Label htmlFor={id("secret")}>API key (name of a secret)</Label>
         <Input
@@ -471,7 +472,7 @@ export function VariantPicker({
                 checked={choice === variant.id}
                 onChange={() => onChoose(variant.id)}
               />
-              <label htmlFor={inputId} className="min-w-0 flex-1 text-sm">
+              <Label htmlFor={inputId} className="font-normal leading-normal min-w-0 flex-1 text-sm">
                 <span className="font-medium">{variant.label}</span> (
                 {megabytes(variant.sizeBytes)})
                 {variant.recommended && (
@@ -482,7 +483,7 @@ export function VariantPicker({
                 <span className="mt-0.5 block text-xs text-muted-foreground">
                   {variant.description}
                 </span>
-              </label>
+              </Label>
               {variant.selected && <Badge>In use</Badge>}
             </li>
           );
@@ -532,13 +533,13 @@ export function VoicePicker({
                 disabled={disabled}
                 onChange={() => onChoose(voice.id)}
               />
-              <label htmlFor={inputId} className="min-w-0 flex-1 text-sm">
+              <Label htmlFor={inputId} className="font-normal leading-normal min-w-0 flex-1 text-sm">
                 <span className="font-medium">{voice.label}</span>
                 {voice.selected && <Badge className="ml-2">In use</Badge>}
                 <span className="mt-0.5 block text-xs text-muted-foreground">
                   {voice.description}
                 </span>
-              </label>
+              </Label>
               <SpeechPreviewButton
                 size="sm"
                 label="Preview"
@@ -1027,18 +1028,16 @@ function DefaultPicker({
         </ul>
       )}
       {canManage && usable.length > 0 && (
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="w-24 space-y-1">
-            <Label htmlFor={`${idBase}-locale`}>Locale</Label>
+        <FormGrid columns={3}>
+          <FormRow label="Locale" htmlFor={`${idBase}-locale`} className="w-24">
             <Input
               id={`${idBase}-locale`}
               value={locale}
               onChange={(event) => setLocale(event.target.value)}
               placeholder="de"
             />
-          </div>
-          <div className="min-w-40 flex-1 space-y-1">
-            <Label id={`${idBase}-locale-engine-label`}>Engine</Label>
+          </FormRow>
+          <FormRow label="Engine">
             <Select value={localeEntry} onValueChange={setLocaleEntry}>
               <SelectTrigger aria-labelledby={`${idBase}-locale-engine-label`}>
                 <SelectValue />
@@ -1051,8 +1050,9 @@ function DefaultPicker({
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <Button
+          </FormRow>
+          <FormGridAction>
+            <Button
             variant="secondary"
             disabled={
               !/^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})?$/.test(locale.trim()) ||
@@ -1068,7 +1068,8 @@ function DefaultPicker({
           >
             Use for this locale
           </Button>
-        </div>
+          </FormGridAction>
+        </FormGrid>
       )}
     </div>
   );

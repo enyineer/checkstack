@@ -218,7 +218,7 @@ export function LocationsEditor({
   const source = useLocalResourceSource({ items });
   return (
     <div id={idPrefix} className="space-y-2">
-      <label className="flex items-center gap-2 text-sm">
+      <Label className="font-normal leading-normal flex items-center gap-2 text-sm">
         <Checkbox
           checked={includeLocal}
           disabled={disabled}
@@ -226,7 +226,7 @@ export function LocationsEditor({
         />
         <Server className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
         Local (the Checkstack server)
-      </label>
+      </Label>
       {satellites.length > 0 && (
         <ResourcePicker
           multiple

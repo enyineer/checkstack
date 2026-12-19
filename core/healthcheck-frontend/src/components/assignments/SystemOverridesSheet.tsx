@@ -19,6 +19,7 @@ import {
   SheetHeader,
   SheetTitle,
   Toggle,
+  Label,
 } from "@checkstack/ui";
 import {
   effectiveRow,
@@ -182,7 +183,7 @@ export function SystemOverridesSheet({
               </SheetDescription>
             </SheetHeader>
             <SheetBody className="space-y-4">
-              <label className="flex items-center gap-3 text-sm">
+              <Label className="font-normal leading-normal flex items-center gap-3 text-sm">
                 <Toggle
                   checked={row.enabled}
                   disabled={readOnly}
@@ -190,7 +191,7 @@ export function SystemOverridesSheet({
                   onCheckedChange={(enabled) => onChange({ ...row, enabled })}
                 />
                 {row.enabled ? "Runs on this system" : "Paused on this system"}
-              </label>
+              </Label>
               {setting(
                 "environments",
                 <EnvironmentsEditor
@@ -323,7 +324,7 @@ function SatelliteScopes({
             {scoped && (
               <div className="flex flex-wrap gap-x-4 gap-y-1">
                 {environments.map((environment) => (
-                  <label key={environment.id} className="flex items-center gap-2 text-xs">
+                  <Label key={environment.id} className="font-normal leading-normal flex items-center gap-2 text-xs">
                     <Checkbox
                       checked={selected.has(environment.id)}
                       disabled={disabled}
@@ -337,7 +338,7 @@ function SatelliteScopes({
                       }
                     />
                     {environment.name}
-                  </label>
+                  </Label>
                 ))}
               </div>
             )}

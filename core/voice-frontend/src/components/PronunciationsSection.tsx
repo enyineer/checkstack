@@ -13,7 +13,6 @@ import {
   Badge,
   Button,
   Input,
-  Label,
   LoadingSpinner,
   QueryErrorState,
   Select,
@@ -22,6 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
   useConfirm,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import {
   SpeechPreviewButton,
@@ -205,9 +206,8 @@ export function PronunciationsView({
           <h4 className="text-sm font-medium">
             {editing ? `Edit "${editing.word}"` : "Add a pronunciation"}
           </h4>
-          <div className="grid gap-3 sm:grid-cols-[1fr_9rem_2fr]">
-            <div className="space-y-1">
-              <Label htmlFor="vc-pron-word">Word</Label>
+          <FormGrid columns={3} className="sm:grid-cols-[1fr_9rem_2fr] lg:grid-cols-[1fr_9rem_2fr]">
+            <FormRow label="Word" htmlFor="vc-pron-word">
               <Input
                 id="vc-pron-word"
                 value={word}
@@ -215,9 +215,8 @@ export function PronunciationsView({
                 placeholder="Kubernetes"
                 autoComplete="off"
               />
-            </div>
-            <div className="space-y-1">
-              <Label id="vc-pron-kind-label">Written as</Label>
+            </FormRow>
+            <FormRow label="Written as" labelId="vc-pron-kind-label">
               <Select
                 value={kind}
                 onValueChange={(next) =>
@@ -238,9 +237,8 @@ export function PronunciationsView({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="vc-pron-value">How it sounds</Label>
+            </FormRow>
+            <FormRow label="How it sounds" htmlFor="vc-pron-value">
               <Input
                 id="vc-pron-value"
                 value={value}
@@ -248,8 +246,8 @@ export function PronunciationsView({
                 placeholder={KIND_HELP[kind].placeholder}
                 autoComplete="off"
               />
-            </div>
-          </div>
+            </FormRow>
+          </FormGrid>
           <p className="text-xs text-muted-foreground">
             {KIND_HELP[kind].help}
           </p>

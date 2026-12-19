@@ -4,7 +4,7 @@ import {
   TraceSamplingConfigSchema,
   type TraceSamplingConfig,
 } from "@checkstack/tracestream-common";
-import { Checkbox, DurationInput, FormRow, NumberInput } from "@checkstack/ui";
+import { Checkbox, DurationInput, FormRow, NumberInput, Label } from "@checkstack/ui";
 import { describeSamplingPolicy } from "../lib/sampling-copy";
 import { DEFAULT_SLOW_TRACE_THRESHOLD_MS, resolveSamplingPolicy } from "../lib/sampling-policy.logic";
 
@@ -33,17 +33,17 @@ export function SamplingPolicyField({
         ))}
       </ul>
 
-      <label className="flex items-center gap-2 text-sm">
+      <Label className="font-normal leading-normal flex items-center gap-2 text-sm">
         <Checkbox
           checked={policy.keepErrorTraces}
           disabled={disabled}
           onCheckedChange={(checked) => set({ keepErrorTraces: checked })}
         />
         Keep every trace with an error
-      </label>
+      </Label>
 
       <div className="space-y-2">
-        <label className="flex items-center gap-2 text-sm">
+        <Label className="font-normal leading-normal flex items-center gap-2 text-sm">
           <Checkbox
             checked={slowOn}
             disabled={disabled}
@@ -52,7 +52,7 @@ export function SamplingPolicyField({
             }
           />
           Keep slow traces
-        </label>
+        </Label>
         {slowOn && (
           <FormRow label="Slower than" htmlFor={`${id}-slow`} size="sm">
             <DurationInput
@@ -85,7 +85,7 @@ export function SamplingPolicyField({
       </FormRow>
 
       <div className="space-y-2">
-        <label className="flex items-center gap-2 text-sm">
+        <Label className="font-normal leading-normal flex items-center gap-2 text-sm">
           <Checkbox
             checked={capOn}
             disabled={disabled}
@@ -94,7 +94,7 @@ export function SamplingPolicyField({
             }
           />
           Cap retained traces per hour
-        </label>
+        </Label>
         {capOn && (
           <FormRow
             label="Max retained traces"

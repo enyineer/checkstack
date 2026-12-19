@@ -1,12 +1,13 @@
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import type { TypedQueryEditorProps } from "@checkstack/dashboards-common";
 import {
-  Label,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  FormGrid,
+  FormRow,
 } from "@checkstack/ui";
 import { SloApi } from "../api";
 import {
@@ -36,9 +37,8 @@ export function SloObjectivesQueryEditor({
     ) ?? [];
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="grid gap-1.5">
-        <Label>Show</Label>
+    <FormGrid>
+      <FormRow label="Show">
         <Select
           value={query.mode}
           onValueChange={(value) => {
@@ -57,10 +57,8 @@ export function SloObjectivesQueryEditor({
             ))}
           </SelectContent>
         </Select>
-      </div>
-
-      <div className="grid gap-1.5">
-        <Label>Objective</Label>
+      </FormRow>
+      <FormRow label="Objective">
         <Select
           value={query.objectiveId === "" ? ALL_OBJECTIVES : query.objectiveId}
           onValueChange={(value) =>
@@ -82,7 +80,7 @@ export function SloObjectivesQueryEditor({
             ))}
           </SelectContent>
         </Select>
-      </div>
-    </div>
+      </FormRow>
+    </FormGrid>
   );
 }

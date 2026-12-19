@@ -28,6 +28,7 @@ import {
   formatDate,
   QueryErrorState,
   IdText,
+  Label,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import { Plus, Trash, RotateCcw, Copy } from "lucide-react";
@@ -488,12 +489,12 @@ const ApplicationRoles: React.FC<{
             disabled={!canManageApplications}
             onCheckedChange={() => onToggleRole(app.id, role.id, app.roles)}
           />
-          <label
+          <Label
             htmlFor={`app-role-${app.id}-${role.id}`}
             className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
           >
             {role.name}
-          </label>
+          </Label>
         </div>
       ))}
   </div>
