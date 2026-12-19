@@ -389,6 +389,12 @@ export interface FormFieldProps {
    */
   siblingSecretEnv?: Record<string, string>;
   /**
+   * Writes several fields of the same form in ONE update (e.g. a step editor
+   * binding a secret changes its own field and the sibling `secretEnv`
+   * mapping together). Forwarded to contributed renderers.
+   */
+  onSiblingChange?: (patch: Readonly<Record<string, unknown>>) => void;
+  /**
    * Whether this field currently has an inline validation error. When true the
    * top-level Label/Input render their invalid affordance (`aria-invalid` +
    * destructive styling). Additive; defaults to no error.

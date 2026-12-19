@@ -149,10 +149,30 @@ The kind id is emitted as `x-field-kind` in the JSON Schema; this is the editor 
 - `issues`: every validation problem inside the value with a path relative to the field, for example `{ path: [2, "url"], message }`. Show each on the card at `path[0]`.
 - `hostValues`: values of the hosting page, for example the strategy config.
 
+- `onFormValuesChange`: changes several fields of the same form in ONE update. A step editor that binds a secret changes its own field and the sibling `secretEnv` mapping together; calling `onChange` and then writing the sibling separately would let the second write overwrite the first.
+
 If no renderer is registered (the frontend plugin is absent, or its renderer threw), `DynamicForm` shows a JSON/YAML text editor for the field. It validates syntax with line and column, validates against the field's JSON Schema, lists problems with their step position, and only saves valid values.
 
 > [!TIP]
 > Storybook has a runnable example under "Components / Forms / DynamicForm / Step list field kind". It uses a fake `demo.steps` kind with a small renderer built from the pieces above.
+
+## Reading the page's Test now
+
+A step editor rendered inside the health-check editor can read and run the page's Test now through the form host. `useFormHost().item` carries the check item's id, why this server cannot run the check type (`unavailableReason`, from the strategy's readiness) and `test`:
+
+```tsx
+import { useFormHost } from "@checkstack/ui";
+
+const { item } = useFormHost();
+// item.test.result: the last ResultEnvelope of the whole check
+// item.test.run({ configPatch: { upToStep: "sign_in", snapshot: true },
+//                 strategyConfigPatch: { screenshots: "all" } })
+```
+
+`run` merges the patches over the draft for that one run only (nothing is saved) and resolves with the result, or `undefined` when the run was not possible. The browser editor reads the per-step trace, screenshots and page snapshot out of the result's captured sections (`<itemId>:stepTrace`, `<itemId>:screenshots:<label>` and `<itemId>:snapshot`).
+
+> [!NOTE]
+> Captured pictures (a `x-capture-images` field) arrive as binary `image/*` body sections. `ResultViewer` draws consecutive pictures as one strip with labels and a lightbox, so a collector needs no custom viewer for screenshots.
 
 ## Testing
 

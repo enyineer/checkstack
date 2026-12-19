@@ -905,14 +905,29 @@ const FormError: React.ForwardRefExoticComponent<FormErrorProps & React.RefAttri
 interface FormErrorProps extends React.HTMLAttributes<HTMLParagraphElement> { children?: React.ReactNode; }
 ```
 
+### FormHostItem
+```ts
+interface FormHostItem { id: string; unavailableReason?: string; test?: FormHostItemTest; }
+```
+
+### FormHostItemTest
+```ts
+interface FormHostItemTest { result: ResultEnvelope | undefined; stale: boolean; running: boolean; canRun: boolean; disabledReason?: string; run: (args?: FormHostTestPatch) => Promise<ResultEnvelope | undefined>; }
+```
+
 ### FormHostProvider
 ```ts
 const FormHostProvider: React.FC<{ value: FormHostValue; children: React.ReactNode; }>
 ```
 
+### FormHostTestPatch
+```ts
+interface FormHostTestPatch { configPatch?: Readonly<Record<string, unknown>>; strategyConfigPatch?: Readonly<Record<string, unknown>>; }
+```
+
 ### FormHostValue
 ```ts
-interface FormHostValue { hostValues?: Readonly<Record<string, unknown>>; secretNames?: readonly string[]; }
+interface FormHostValue { hostValues?: Readonly<Record<string, unknown>>; secretNames?: readonly string[]; item?: FormHostItem; }
 ```
 
 ### FormPart

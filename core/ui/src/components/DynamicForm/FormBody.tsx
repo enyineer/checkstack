@@ -42,6 +42,12 @@ export interface FormBodyProps {
   value: Record<string, unknown>;
   /** Called with the changed top-level key and its new value. */
   onFieldChange: (args: { key: string; value: unknown }) => void;
+  /**
+   * Changes several top-level fields in ONE update. Without it, a multi-field
+   * edit falls back to one `onFieldChange` per key, where the last would
+   * overwrite the others in hosts that spread a stale value.
+   */
+  onFieldsChange?: (patch: Readonly<Record<string, unknown>>) => void;
   /** Called when a top-level field loses focus. */
   onFieldBlur?: (key: string) => void;
   /** Shown inline messages by field path. */
@@ -69,6 +75,7 @@ export const FormBody: React.FC<FormBodyProps> = ({
   schema,
   value,
   onFieldChange,
+  onFieldsChange,
   onFieldBlur,
   errors,
   keepExistingSecretFields,
@@ -110,6 +117,13 @@ export const FormBody: React.FC<FormBodyProps> = ({
       isRequired,
       formValues: value,
       siblingSecretEnv: rootSecretEnv,
+      onSiblingChange:
+        onFieldsChange ??
+        ((patch) => {
+          for (const [patchKey, patchValue] of Object.entries(patch)) {
+            onFieldChange({ key: patchKey, value: patchValue });
+          }
+        }),
       storedSecret,
       clearableSecret: storedSecret && !isRequired,
       onChange: (val) => onFieldChange({ key, value: val }),

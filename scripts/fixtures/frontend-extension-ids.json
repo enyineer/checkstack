@@ -282,6 +282,11 @@
       "healthcheck.tour"
     ]
   },
+  "healthcheck-browser": {
+    "core.forms.field-renderer": [
+      "healthcheck-browser.field-renderer.browser-steps"
+    ]
+  },
   "healthcheck#public": {
     "statuspage.widget-renderer": [
       "healthcheck.widget-renderer.banner",

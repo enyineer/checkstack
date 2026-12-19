@@ -1,6 +1,6 @@
 import "@checkstack/test-dom-setup";
 import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
-import { act, fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render, within } from "@testing-library/react";
 import type { ResultEnvelope } from "@checkstack/common";
 import { ResultViewer } from "./ResultViewer";
 import { ResultVerdictLine, TimingPanel } from "./Panels";
@@ -467,5 +467,50 @@ describe("several check items", () => {
     const summary = getByTestId("result-summary");
     expect(summary.className).not.toContain("truncate");
     expect(summary.className).toContain("line-clamp-3");
+  });
+});
+
+describe("captured screenshots", () => {
+  const shot = (id: string, label: string) => ({
+    kind: "body" as const,
+    id,
+    label,
+    text: "AAAA",
+    byteLength: 3,
+    contentType: "image/jpeg",
+    binary: true as const,
+  });
+  const withShots: ResultEnvelope = {
+    verdict: "failed",
+    summary: "Step 2 failed",
+    sections: [
+      { kind: "value", id: "e1", label: "Browser flow", value: { passed: false } },
+      shot("e1-shot-1", "Screenshots · 1. Open the page"),
+      shot("e1-shot-2", "Screenshots · 2. Click button 'Go'"),
+    ],
+  };
+
+  it("shows pictures as ONE strip tab with labels, not a hex dump per picture", () => {
+    const { getAllByRole, getByTestId, queryByLabelText } = render(<ResultViewer result={withShots} />);
+    expect(getAllByRole("tab")).toHaveLength(2);
+    expect(getAllByRole("tab")[1]?.textContent).toContain("Screenshots");
+    expect(queryByLabelText("Hex preview")).toBeNull();
+    fireEvent.click(getAllByRole("tab")[1]!);
+    const strip = getByTestId("image-strip");
+    expect(strip.textContent).toContain("1. Open the page");
+    expect(strip.textContent).toContain("2. Click button 'Go'");
+    expect(strip.querySelectorAll("img")).toHaveLength(2);
+    expect(strip.querySelector("img")?.getAttribute("loading")).toBe("lazy");
+  });
+
+  it("opens a picture in a lightbox with previous and next", () => {
+    const { getAllByRole, getByTestId, getByRole, getByText } = render(<ResultViewer result={withShots} />);
+    fireEvent.click(getAllByRole("tab")[1]!);
+    fireEvent.click(within(getByTestId("image-strip")).getByLabelText("Enlarge: 1. Open the page"));
+    expect(getByRole("dialog").textContent).toContain("Screenshot 1 of 2");
+    fireEvent.click(getByText("Next"));
+    expect(getByRole("dialog").textContent).toContain("Screenshot 2 of 2");
+    fireEvent.click(getByText("Next"));
+    expect(getByRole("dialog").textContent).toContain("Screenshot 1 of 2");
   });
 });

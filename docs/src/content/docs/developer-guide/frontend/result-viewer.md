@@ -190,6 +190,17 @@ In `@checkstack/healthcheck-frontend`, `useCollectorCustomView({ result, viewerK
 />
 ```
 
+## Pictures
+
+A binary body section with an `image/png`, `image/jpeg`, `image/webp` or `image/gif` content type (the bytes as base64 in `text`) is a picture. The viewer groups consecutive pictures into ONE tab named "Screenshots", with a labelled thumbnail per picture and a lightbox (Previous, Next and the arrow keys) instead of a hex dump per picture. The caption is the part of the section label after its last ` · `, so label each image section `<field> · <what it shows>`. Thumbnails have a fixed height and load lazily, so a dozen screenshots never stretch the page. A collector gets this by marking a result field `x-capture-images` (the browser check's per-step screenshots do); it needs no custom viewer.
+
+```ts
+const screenshots = healthResultString({
+  "x-ephemeral": true,
+  "x-capture-images": true, // the value is a JSON array of { label, mimeType, base64, width, height }
+});
+```
+
 ## Structured values without a verdict
 
 `ResultValue` is the value tree of the viewer without a verdict: typed colors, filter, copy, keyboard navigation, virtualization and a Raw toggle. Use it for data that is not a test result, such as artifact data, log attributes, AI payloads, example responses or a usage report. It carries its own `bg-card` surface.

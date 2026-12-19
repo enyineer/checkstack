@@ -55,6 +55,8 @@ import {
   EditorSection,
   EditorSectionIndex,
   FormHostProvider,
+  type FormHostTestPatch,
+  type FormHostValue,
   MarkdownBlock,
   PageLayout,
   QueryErrorState,
@@ -538,44 +540,71 @@ const HealthCheckEditorPageContent = () => {
     configValid: strategyConfigValid,
   });
   const canTest = testGate.canRun;
+  /**
+   * Run Test now. `patch` is applied to THIS run only (never saved): a step
+   * editor asks for `{ upToStep, snapshot }` on its item, or for every step's
+   * screenshot. Resolves with the result, or undefined when the run was not
+   * possible or failed (the error shows in the panel).
+   */
+  const runTestWith = React.useCallback(
+    async ({ itemId, patch }: { itemId?: string; patch?: FormHostTestPatch }): Promise<ResultEnvelope | undefined> => {
+      if (!draft.strategyId || !canTest) return;
+      setShowAllIssues(true);
+      setAttempts((count) => count + 1);
+      setTestError(undefined);
+      setPickMessage(undefined);
+      const context = testContext;
+      const runFingerprint = fingerprint;
+      const collectors = patch?.configPatch && itemId
+        ? draft.collectors.map((entry) =>
+            entry.id === itemId ? { ...entry, config: { ...entry.config, ...patch.configPatch } } : entry,
+          )
+        : draft.collectors;
+      const strategyConfig = patch?.strategyConfigPatch
+        ? { ...draft.strategyConfig, ...patch.strategyConfigPatch }
+        : draft.strategyConfig;
+      const noResult = undefined as ResultEnvelope | undefined;
+      return new Promise<ResultEnvelope | undefined>((resolve) => {
+        testNow.mutate(
+          {
+            strategyId: draft.strategyId ?? "",
+            config: strategyConfig,
+            collectors,
+            ...(configurationId ? { existingConfigurationId: configurationId } : {}),
+            ...(context.systemId ? { systemId: context.systemId } : {}),
+            ...(context.environmentId ? { environmentId: context.environmentId } : {}),
+            ...(context.satelliteId ? { satelliteId: context.satelliteId } : {}),
+          },
+          {
+            onSuccess: (result) => {
+              setTestRun({ result, testedAt: Date.now(), fingerprint: runFingerprint, context });
+              // The server ran without the rules the user has not finished yet
+              // (the same `draftForTest`): say which (UX re-check N4).
+              setPickMessage(
+                skippedRulesNote({
+                  skipped: draftForTest({
+                    collectors: draft.collectors,
+                    collectorLabel: (entry) =>
+                      availableCollectors.find((def) => def.id === entry.collectorId)?.displayName ??
+                      "Unknown check item",
+                  }).skipped,
+                }),
+              );
+              resolve(result);
+            },
+            onError: (error) => {
+              setTestError(error.message);
+              resolve(noResult);
+            },
+          },
+        );
+      });
+    },
+    [draft, canTest, testContext, fingerprint, testNow, configurationId, availableCollectors],
+  );
   const runTest = React.useCallback(() => {
-    if (!draft.strategyId || !canTest) return;
-    setShowAllIssues(true);
-    setAttempts((count) => count + 1);
-    setTestError(undefined);
-    setPickMessage(undefined);
-    const context = testContext;
-    const runFingerprint = fingerprint;
-    testNow.mutate(
-      {
-        strategyId: draft.strategyId,
-        config: draft.strategyConfig,
-        collectors: draft.collectors,
-        ...(configurationId ? { existingConfigurationId: configurationId } : {}),
-        ...(context.systemId ? { systemId: context.systemId } : {}),
-        ...(context.environmentId ? { environmentId: context.environmentId } : {}),
-        ...(context.satelliteId ? { satelliteId: context.satelliteId } : {}),
-      },
-      {
-        onSuccess: (result) => {
-          setTestRun({ result, testedAt: Date.now(), fingerprint: runFingerprint, context });
-          // The server ran without the rules the user has not finished yet
-          // (the same `draftForTest`): say which (UX re-check N4).
-          setPickMessage(
-            skippedRulesNote({
-              skipped: draftForTest({
-                collectors: draft.collectors,
-                collectorLabel: (entry) =>
-                  availableCollectors.find((def) => def.id === entry.collectorId)?.displayName ??
-                  "Unknown check item",
-              }).skipped,
-            }),
-          );
-        },
-        onError: (error) => setTestError(error.message),
-      },
-    );
-  }, [draft, canTest, testContext, fingerprint, testNow, configurationId, availableCollectors]);
+    void runTestWith({});
+  }, [runTestWith]);
 
   const assertableOf = React.useCallback(
     (entryId: string) => {
@@ -641,6 +670,29 @@ const HealthCheckEditorPageContent = () => {
   );
   const formHost = React.useMemo(() => ({ hostValues: draft.strategyConfig }), [draft.strategyConfig]);
   const strategyConfigKey = React.useMemo(() => JSON.stringify(draft.strategyConfig), [draft.strategyConfig]);
+
+  /** Per check item: what its field editors may do (read the last test, run a patched one). */
+  const itemHosts = React.useMemo(() => {
+    const hosts = new Map<string, FormHostValue>();
+    for (const entry of draft.collectors) {
+      hosts.set(entry.id, {
+        ...formHost,
+        item: {
+          id: entry.id,
+          ...(strategy?.unavailableReason ? { unavailableReason: strategy.unavailableReason } : {}),
+          test: {
+            result: testRun?.result,
+            stale: sampleStale,
+            running: testNow.isPending,
+            canRun: canTest,
+            ...(testGate.canRun ? {} : { disabledReason: testGate.reason }),
+            run: (patch) => runTestWith({ itemId: entry.id, ...(patch ? { patch } : {}) }),
+          },
+        },
+      });
+    }
+    return hosts;
+  }, [draft.collectors, formHost, strategy?.unavailableReason, testRun?.result, sampleStale, testNow.isPending, canTest, testGate, runTestWith]);
 
   // --- Issues --------------------------------------------------------------------------
   const writes = React.useMemo(
@@ -1052,6 +1104,7 @@ const HealthCheckEditorPageContent = () => {
       />
     ) : null;
   const renderItem = ({ entry, part }: { entry: CollectorConfigEntry; part: FormPart }) => (
+    <FormHostProvider value={itemHosts.get(entry.id) ?? formHost} key={`${entry.id}-${part}-${discardKey}-host`}>
     <CheckItemCard
       key={`${entry.id}-${part}-${discardKey}`}
       part={part}
@@ -1083,6 +1136,7 @@ const HealthCheckEditorPageContent = () => {
       templateCompletionProvider={templateCompletionProvider}
       resolversDependencyKey={strategyConfigKey}
     />
+    </FormHostProvider>
   );
 
   const testPanel = (

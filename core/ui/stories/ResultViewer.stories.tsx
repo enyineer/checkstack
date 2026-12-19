@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { useState, type ReactNode } from "react";
 import type { ResultEnvelope } from "@checkstack/common";
 import { ResultValue, ResultViewer, ResultVerdictLine, type ResultPick } from "../src/components/ResultViewer";
+import { ImageStrip } from "../src/components/ResultViewer/ImageStrip";
 
 const meta: Meta<typeof ResultViewer> = {
   title: "Components/Data/ResultViewer",
@@ -393,6 +394,72 @@ export const ValueOnly: Story = {
       <ResultValue
         label="Attributes"
         value={{ service: "checkout", http: { status: 502, route: "/pay" }, retries: [1, 2], traceId: null }}
+      />
+    </div>
+  ),
+};
+
+/** A drawn page (1280 x 720 PNG, base64) standing in for a real screenshot. Needs a browser canvas. */
+const pageShot = ({ title, accent }: { title: string; accent: string }): string => {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1280;
+  canvas.height = 720;
+  const context = canvas.getContext("2d");
+  if (!context) return "";
+  context.fillStyle = "#f5f5f4";
+  context.fillRect(0, 0, 1280, 720);
+  context.fillStyle = "#1c1917";
+  context.fillRect(0, 0, 1280, 64);
+  context.fillStyle = "#fafaf9";
+  context.font = "24px sans-serif";
+  context.fillText(title.slice(0, 60), 40, 42);
+  context.fillStyle = accent;
+  context.fillRect(440, 300, 400, 48);
+  return canvas.toDataURL("image/png").replace("data:image/png;base64,", "");
+};
+
+const screenshot = ({ id, label, accent }: { id: string; label: string; accent: string }) => ({
+  kind: "body" as const,
+  id,
+  label: `Screenshots · ${label}`,
+  text: pageShot({ title: label, accent }),
+  byteLength: 640,
+  contentType: "image/png",
+  binary: true as const,
+});
+
+/**
+ * A browser check's per-step screenshots (captured image sections) show as ONE
+ * strip of labelled thumbnails. Click a thumbnail for the lightbox.
+ */
+export const ScreenshotStrip: Story = {
+  render: () => (
+    <Frame>
+      <ResultViewer
+        result={{
+          verdict: "failed",
+          summary: "Step 3 failed: no element matched button 'Sign in'",
+          sections: [
+            { kind: "value", id: "e1", label: "Browser flow", value: { passed: false, failedStep: "sign_in" } },
+            screenshot({ id: "e1:screenshots:1", label: "1. Go to https://app.example.com/login", accent: "#57534e" }),
+            screenshot({ id: "e1:screenshots:2", label: "2. Type into field labeled 'Email address'", accent: "#78716c" }),
+            screenshot({ id: "e1:screenshots:3", label: "3. Click button 'Sign in'", accent: "#b91c1c" }),
+          ],
+        }}
+      />
+    </Frame>
+  ),
+};
+
+/** The strip on its own: labelled thumbnails of fixed height, a lightbox on click. */
+export const ImageStripOnly: Story = {
+  render: () => (
+    <div className="max-w-2xl">
+      <ImageStrip
+        images={[
+          { id: "a", label: "1. Go to https://app.example.com", src: `data:image/png;base64,${pageShot({ title: "Home", accent: "#57534e" })}`, byteLength: 4096 },
+          { id: "b", label: "2. Click button 'Pricing'", src: `data:image/png;base64,${pageShot({ title: "Pricing", accent: "#1d4ed8" })}`, byteLength: 4300 },
+        ]}
       />
     </div>
   ),

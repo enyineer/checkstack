@@ -87,9 +87,13 @@ With **Retry once before failing** on (the default), a failed flow runs again in
 
 ### Screenshots
 
+In a run's detail the screenshots show as one strip of labelled thumbnails (step number and sentence). Click a thumbnail to open it larger and use the arrow keys or **Previous** and **Next** to move between steps.
+
 Every step gets a screenshot (size-capped JPEG). The element the step matched, how many elements the locator matched, and up to three alternative locators when nothing matched are stored with the step. A failing run keeps all of them, a passing one keeps the last page (or every step with **Screenshots: Every step**). They are stored like other captures: for failing runs and the last healthy run per check, and removed with run retention.
 
 ### Test now and the element picker
+
+In the editor, **Test steps** runs the whole flow with a screenshot per step, and **Pick on page** on a step runs the steps before it and lets you click the element on the screenshot. See [Browser check steps](/checkstack/user-guide/reference/browser-check-model/) for how the editor uses them.
 
 **Test now** accepts `upToStep` and `snapshot` on the browser flow. It runs the steps up to that step and returns the final screenshot plus a list of the visible elements (role, accessible name, label, test id, text, box, the best locator and how many elements it matches), so an editor can turn a click on the screenshot into a locator. It runs on the core or the satellite you pick, through the normal Test now call. Leave both fields out of a saved check.
 

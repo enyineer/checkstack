@@ -11,6 +11,9 @@ export {
   useFormHost,
   useFormOptionsResolvers,
   type FormHostValue,
+  type FormHostItem,
+  type FormHostItemTest,
+  type FormHostTestPatch,
 } from "./FormHost";
 export {
   mergeOptionPages,

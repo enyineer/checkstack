@@ -6,6 +6,7 @@ import {
   useSlotExtensions,
 } from "@checkstack/frontend-api";
 
+import type { ResultEnvelope } from "@checkstack/common";
 import {
   createOptionsResolverProxy,
   indexContributedResolvers,
@@ -21,6 +22,40 @@ import type { OptionsResolver } from "./types";
 export interface FormHostValue {
   hostValues?: Readonly<Record<string, unknown>>;
   secretNames?: readonly string[];
+  /** The check item the form belongs to (set by the health-check editor). */
+  item?: FormHostItem;
+}
+
+/** Patch applied to ONE test run only (never saved). */
+export interface FormHostTestPatch {
+  /** Merged over this item's config for the run (e.g. `{ upToStep, snapshot }`). */
+  configPatch?: Readonly<Record<string, unknown>>;
+  /** Merged over the check's strategy config for the run (e.g. `{ screenshots: "all" }`). */
+  strategyConfigPatch?: Readonly<Record<string, unknown>>;
+}
+
+/** What an item's field editor may do with the page's Test now. */
+export interface FormHostItemTest {
+  /** The last test result of the whole check (undefined before the first run). */
+  result: ResultEnvelope | undefined;
+  /** The draft changed since `result`. */
+  stale: boolean;
+  running: boolean;
+  /** Test now is possible right now. */
+  canRun: boolean;
+  /** Why it is not (shown beside a disabled button). */
+  disabledReason?: string;
+  /** Run Test now with a one-off patch; resolves with the result, or undefined when the run failed or was not possible. */
+  run: (args?: FormHostTestPatch) => Promise<ResultEnvelope | undefined>;
+}
+
+/** The check item a form edits. */
+export interface FormHostItem {
+  /** Id of the item (collector entry) within the check. */
+  id: string;
+  /** Set when this server cannot run the item's check type (the strategy's readiness reason). */
+  unavailableReason?: string;
+  test?: FormHostItemTest;
 }
 
 const EMPTY_HOST: FormHostValue = {};

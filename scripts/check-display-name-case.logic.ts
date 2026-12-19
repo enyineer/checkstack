@@ -42,6 +42,10 @@ export const PROPER_NOUNS: ReadonlySet<string> = new Set([
   "Grafana",
   "Enterprise",
   "Markdown",
+  // Browsers the browser check records from and drives.
+  "Chrome",
+  "Chromium",
+  "Playwright",
   // A language name ("Whisper base, English only").
   "English",
   "I",

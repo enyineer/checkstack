@@ -46,4 +46,15 @@ describe("ActionCard step-editor features", () => {
     expect(getByText("badge")).toBeTruthy();
     expect(queryByLabelText("Move Card up")).toBeNull();
   });
+
+  it("lets a long title shrink instead of pushing the move, menu and delete buttons off a narrow card", () => {
+    const { getByText } = render(
+      <ActionCard id="a" title={"A very long step sentence ".repeat(8)} trailing={<span>Passed 812 ms</span>} onDelete={() => {}}>
+        body
+      </ActionCard>,
+    );
+    // A flex child only shrinks (and its text only truncates) with min-w-0.
+    const header = getByText(/A very long step sentence/).closest("button")!;
+    expect(header.className).toContain("min-w-0");
+  });
 });

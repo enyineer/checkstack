@@ -30,6 +30,14 @@ import {
 } from "./highlights.logic";
 import { resolveViewerShortcut, sectionItemId, sectionTabDomId, VIEWER_SHORTCUTS } from "./keyboard.logic";
 import { sectionTabLabel } from "./format.logic";
+import { ImageStrip } from "./ImageStrip";
+import {
+  entryHolds,
+  entryId,
+  groupImageSections,
+  stripTabLabel,
+  type DisplayEntry,
+} from "./image-strip.logic";
 import { diffResultEnvelopes } from "./diff.logic";
 import { useXmlCodecReady } from "./xml-codec";
 import type { RenderResultCustomView, ResultPick, ResultViewerMode } from "./types";
@@ -378,44 +386,55 @@ function StandardSections({
   describe: (sectionId: string, path: string) => { label?: string; unit?: string } | undefined;
 }) {
   if (result.sections.length === 0) return null;
-  const tabId = (section: ResultSection) => sectionItemId({ viewerId, sectionId: section.id });
-  const active = result.sections.find((section) => section.id === activeSection) ?? result.sections[0]!;
+  const entries = groupImageSections({ sections: result.sections });
+  const tabId = (entry: DisplayEntry) => sectionItemId({ viewerId, sectionId: entryId({ entry }) });
+  const active =
+    entries.find((entry) => entryHolds({ entry, sectionId: activeSection })) ?? (entries[0] as DisplayEntry);
   return (
     <div className="flex flex-col gap-2">
-      {result.sections.length > 1 && (
+      {entries.length > 1 && (
         <Tabs
-          items={result.sections.map((section) => {
-            const failingCount = [...(highlightIndex.get(section.id)?.values() ?? [])].filter(
+          items={entries.map((entry) => {
+            if (entry.kind === "strip") {
+              return { id: tabId(entry), label: stripTabLabel({ images: entry.images }) };
+            }
+            const failingCount = [...(highlightIndex.get(entry.section.id)?.values() ?? [])].filter(
               (highlight) => highlight.verdict !== "pass",
             ).length;
             return {
-              id: tabId(section),
-              label: sectionTabLabel(section),
+              id: tabId(entry),
+              label: sectionTabLabel(entry.section),
               ...(failingCount > 0 ? { count: { problems: failingCount } } : {}),
             };
           })}
           activeTab={tabId(active)}
           onTabChange={(id) => {
-            const section = result.sections.find((candidate) => tabId(candidate) === id);
-            if (section) setActiveSection(section.id);
+            const entry = entries.find((candidate) => tabId(candidate) === id);
+            if (entry) setActiveSection(entryId({ entry }));
           }}
         />
       )}
-      {result.sections.map((section) => (
-        <TabPanel key={section.id} id={tabId(section)} activeTab={tabId(active)}>
-          {result.sections.length === 1 && (
-            <h3 className="mb-2 text-xs font-medium text-muted-foreground">{sectionTabLabel(section)}</h3>
+      {entries.map((entry) => (
+        <TabPanel key={entryId({ entry })} id={tabId(entry)} activeTab={tabId(active)}>
+          {entry.kind === "strip" ? (
+            <ImageStrip images={entry.images} />
+          ) : (
+            <>
+              {entries.length === 1 && (
+                <h3 className="mb-2 text-xs font-medium text-muted-foreground">{sectionTabLabel(entry.section)}</h3>
+              )}
+              <SectionView
+                section={entry.section}
+                viewerId={viewerId}
+                mode={mode}
+                onPick={onPick}
+                raw={raw}
+                highlights={highlightIndex.get(entry.section.id)}
+                handleRef={(handle) => sectionRefs.set(entry.section.id, handle)}
+                describe={(path) => describe(entry.section.id, path)}
+              />
+            </>
           )}
-          <SectionView
-            section={section}
-            viewerId={viewerId}
-            mode={mode}
-            onPick={onPick}
-            raw={raw}
-            highlights={highlightIndex.get(section.id)}
-            handleRef={(handle) => sectionRefs.set(section.id, handle)}
-            describe={(path) => describe(section.id, path)}
-          />
         </TabPanel>
       ))}
     </div>

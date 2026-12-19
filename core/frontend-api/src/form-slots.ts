@@ -59,6 +59,13 @@ export interface FieldRendererProps<T = unknown> {
    */
   hostValues: Readonly<Record<string, unknown>>;
   /**
+   * Change several fields of the same form in ONE update (a step editor that
+   * binds a secret changes its own field and the sibling `secretEnv` mapping
+   * together). The patch is merged over the form's value. Not set by forms
+   * that cannot write siblings.
+   */
+  onFormValuesChange?: (patch: Readonly<Record<string, unknown>>) => void;
+  /**
    * Set when the form accepts `{{ ... }}` templates for this field (the
    * automation editor). A picker should then offer "pick or write a template",
    * using `renderTemplateInput` for the template side.

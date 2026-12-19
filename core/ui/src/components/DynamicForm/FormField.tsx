@@ -96,6 +96,7 @@ export const FormField: React.FC<FormFieldProps> = ({
   importablePackages,
   templatePreviewContext,
   siblingSecretEnv,
+  onSiblingChange,
   storedSecret,
   clearableSecret,
   invalid,
@@ -155,6 +156,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             options={propSchema["x-field-options"] ?? {}}
             formValues={formValues}
             hostValues={host.hostValues ?? {}}
+            {...(onSiblingChange ? { onFormValuesChange: onSiblingChange } : {})}
             templating={
               templateCompletionProvider &&
               (!templatableFieldsOnly || propSchema["x-templatable"] === true)

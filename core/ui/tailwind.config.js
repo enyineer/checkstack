@@ -15,6 +15,9 @@ export default {
     "./src/**/*.{js,ts,jsx,tsx,mdx}",
     "./stories/**/*.{js,ts,jsx,tsx,mdx}",
     "./.storybook/**/*.{js,ts,jsx,tsx,mdx,html}",
+    // Feature packages ship stories (see .storybook/main.ts); their classes must be generated too.
+    "../*-frontend/{src,stories}/**/*.{js,ts,jsx,tsx}",
+    "../../plugins/*-frontend/{src,stories}/**/*.{js,ts,jsx,tsx}",
   ],
   plugins: [tailwindcssAnimate, containerQueries],
 };

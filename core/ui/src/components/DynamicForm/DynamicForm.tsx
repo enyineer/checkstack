@@ -165,6 +165,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
         }
         onChange({ ...value, [key]: val });
       }}
+      onFieldsChange={(patch) => onChange({ ...value, ...patch })}
     />
   );
 };
