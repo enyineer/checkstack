@@ -120,6 +120,14 @@ jobs:
           tags: checkstack-prod:latest
           cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/checkstack:buildcache-linux-amd64
 
+      # The browser image variants are built by the release workflows; here the
+      # Dockerfiles are only checked for syntax and best-practice errors so a
+      # broken one fails the PR, not the release.
+      - name: Check the browser image Dockerfiles
+        run: |
+          docker build --check -f Dockerfile.browser .
+          docker build --check -f Dockerfile.satellite.browser .
+
       - name: Scan container packages
         uses: ./.github/actions/trivy-scan
         with:
@@ -762,14 +770,26 @@ jobs:
           fi
           exit "$missing"
 
+      # The browser check runs Chromium (Playwright's, installed above) inside
+      # this same sandbox. The tests reach their web app on the runner's own
+      # address; a second address on the loopback interface is the one the
+      # "blocked range" tests deny, so the same URL works with the range off and
+      # fails with it on.
+      - name: Add an extra host address for the browser egress tests
+        if: ${{ !cancelled() }}
+        run: sudo ip addr add 10.99.99.1/32 dev lo
+
       - name: Run script sandbox tests
         if: ${{ !cancelled() }}
         env:
           CHECKSTACK_IT_SANDBOX: "1"
+          CHECKSTACK_IT_DENIED_IP: "10.99.99.1"
         run: |
-          bun test \
+          bun test --timeout 180000 \
             core/backend-api/src/script-sandbox/rootless-egress.it.test.ts \
             core/backend-api/src/script-sandbox/forkbomb.it.test.ts \
+            plugins/healthcheck-browser-backend/src/worker.it.test.ts \
+            plugins/healthcheck-browser-backend/src/sandbox.it.test.ts \
             2>&1 | tee -a /tmp/integration-output.txt
 
       - name: Stop local registry
