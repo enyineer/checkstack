@@ -4524,6 +4524,20 @@
         "typescript": "^5.0.0",
       },
     },
+    "plugins/healthcheck-browser-common": {
+      "name": "@checkstack/healthcheck-browser-common",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "zod": "^4.0.0",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "plugins/healthcheck-container-backend": {
       "name": "@checkstack/healthcheck-container-backend",
       "version": "0.3.3",
@@ -5850,6 +5864,8 @@
     "@checkstack/healthcheck-backend": ["@checkstack/healthcheck-backend@workspace:core/healthcheck-backend"],
 
     "@checkstack/healthcheck-backend-api": ["@checkstack/healthcheck-backend-api@workspace:core/healthcheck-backend-api"],
+
+    "@checkstack/healthcheck-browser-common": ["@checkstack/healthcheck-browser-common@workspace:plugins/healthcheck-browser-common"],
 
     "@checkstack/healthcheck-common": ["@checkstack/healthcheck-common@workspace:core/healthcheck-common"],
 
