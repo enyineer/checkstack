@@ -157,9 +157,11 @@ If no renderer is registered (the frontend plugin is absent, or its renderer thr
 
 ## Inside the health check editor
 
-A step editor that lives in a collector's config form gets two more things from the health check editor, through `useCollectorEditorHost()` in `@checkstack/healthcheck-common` (a peer domain plugin may not import `@checkstack/healthcheck-frontend`):
+A step editor that lives in a collector's config form gets more from the health check editor, through `useCollectorEditorHost()` in `@checkstack/healthcheck-common` (a peer domain plugin may not import `@checkstack/healthcheck-frontend`):
 
-- `test`: Test now for this check item. `runTest({ upToStepId })` runs the draft cut after one step, `values` holds the item's result of the last test (read the collector's own fields, for example the HTTP flow's `trace`), and `stale` says the draft changed since.
+- `entryId`: the id of the check item the field belongs to (a run's captures are keyed by it).
+- `unavailableReason`: set when this server cannot run the item's check type (the strategy's readiness reason).
+- `test`: Test now for this check item. `run(args)` runs the draft and resolves with the result (see below), `result` is the last test's result of the whole check, `values` the item's own values of it (read the collector's own fields, for example the HTTP flow's `trace`), `stale` says the draft changed since, and `running`, `error`, `canRun` and `disabledReason` describe the run.
 - `RuleEditor`: the editor's rule rows. Pass `flat` for a list of plain rules (a step's assertions), `sample` to show each rule's verdict against the last run.
 
 The host is `undefined` outside the editor (a story, another form), so an editor must work without it.
@@ -174,7 +176,7 @@ React.useEffect(() => () => reportIssues?.([]), [reportIssues]);
 
 ```tsx
 const host = useCollectorEditorHost();
-host?.test.runTest({ upToStepId: step.id });
+void host?.test.run({ upToStepId: step.id });
 const RuleEditor = host?.RuleEditor;
 ```
 
@@ -184,6 +186,44 @@ The HTTP flow editor (`@checkstack/healthcheck-http-frontend`) is the reference:
 
 > [!TIP]
 > Storybook has a runnable example under "Components / Forms / DynamicForm / Step list field kind". It uses a fake `demo.steps` kind with a small renderer built from the pieces above. The real HTTP flow editor is under "Health checks / HTTP flow steps".
+
+## Picking a secret
+
+Use `SecretPicker` from `@checkstack/secrets-frontend` wherever a step editor lets the user choose a stored secret, not a native datalist or a hand-built popover. It searches the names you pass (`secretNames`), and ends with "New secret..." when the caller may create secrets: a global manager creates an un-owned secret, a caller who may create only through a team grant must pick the owning team (the shared `TeamOwnershipPicker`), and the name of the new secret is handed back like a picked one.
+
+```tsx
+import { SecretPicker } from "@checkstack/secrets-frontend";
+
+<SecretPicker
+  variant="field"
+  label="Secret"
+  value={binding.secretName}
+  secretNames={secretNames}
+  onPick={(secretName) => onChange({ ...binding, secretName })}
+/>
+```
+
+`variant="icon"` is the key button used to insert a reference into a field. Template completion for `${{ steps.<id>.<name> }}` and `${{ env.<NAME> }}` is shared too: `createFlowCompletionProvider` in `@checkstack/ui` merges the host form's completion (`completionProvider`) with the flow's own.
+
+## Running the page's Test now with a patch
+
+`host.test.run` takes one optional argument that shapes THAT run only (nothing is saved):
+
+```tsx
+const host = useCollectorEditorHost();
+// Cut a multi-step item after one step (the server stops there).
+await host?.test.run({ upToStepId: step.id });
+// Merge a patch over this item's config and over the strategy config for one run.
+const result = await host?.test.run({
+  configPatch: { upToStep: "sign_in", snapshot: true },
+  strategyConfigPatch: { screenshots: "all" },
+});
+```
+
+`run` resolves with the result, or `undefined` when the run was not possible or failed. The browser editor reads the per-step trace, screenshots and page snapshot out of the result's captured sections (`<itemId>:stepTrace`, `<itemId>:screenshots:<label>` and `<itemId>:snapshot`).
+
+> [!NOTE]
+> Captured pictures (a `x-capture-images` field) arrive as binary `image/*` body sections. `ResultViewer` draws consecutive pictures as one strip with labels and a lightbox, so a collector needs no custom viewer for screenshots.
 
 ## Testing
 

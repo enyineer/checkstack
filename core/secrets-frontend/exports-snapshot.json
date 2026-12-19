@@ -3,7 +3,12 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
+      "SecretCreate": "const",
+      "SecretPicker": "const",
+      "SecretPickerProps": "interface",
       "default": "const",
+      "matchSecretNames": "function",
+      "secretNameProblem": "function",
       "useSecretNames": "function"
     }
   },

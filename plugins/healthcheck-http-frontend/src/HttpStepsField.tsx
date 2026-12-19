@@ -8,6 +8,7 @@ import {
   StepPanelProvider,
   StepTestDrawer,
   StepVariablesPanel,
+  createFlowCompletionProvider,
   usePerformance,
   useOpenStepHere,
   useStepList,
@@ -20,7 +21,6 @@ import { SecretsAdvanced } from "./SecretsAdvanced";
 import { StepCard } from "./StepCard";
 import { StepTraceView } from "./StepTraceView";
 import { FlowEditorProvider, type FlowEditorContextValue } from "./flow-context";
-import { createFlowCompletionProvider } from "./completion.logic";
 import { applyCurlToStep } from "./curl.logic";
 import {
   clientIssues,
@@ -190,7 +190,7 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
               size="sm"
               disabled={disabled || running || !test.canRun || steps.length === 0}
               title={runDisabledReason}
-              onClick={() => test.runTest()}
+              onClick={() => void test.run()}
             >
               {running ? (
                 <Loader
@@ -265,7 +265,7 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
                 onImportCurl={(imported) =>
                   commit(applyCurlToStep({ steps, index: render.index, imported }))
                 }
-                onRunUpToHere={() => test?.runTest({ upToStepId: step.id })}
+                onRunUpToHere={() => void test?.run({ upToStepId: step.id })}
                 onOpenResult={() => setResultStepKey(render.stepKey)}
               />
             );
@@ -317,7 +317,7 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
               variant="secondary"
               size="sm"
               disabled={running || runDisabledReason !== undefined}
-              onClick={() => test.runTest({ upToStepId: resultStep.id })}
+              onClick={() => void test.run({ upToStepId: resultStep.id })}
             >
               <FlaskConical className="mr-1.5 h-3.5 w-3.5" aria-hidden />
               Run up to this step

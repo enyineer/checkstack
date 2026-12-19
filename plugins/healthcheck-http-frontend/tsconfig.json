@@ -15,7 +15,7 @@
       "path": "../../core/healthcheck-common"
     },
     {
-      "path": "../../core/secrets-common"
+      "path": "../../core/secrets-frontend"
     },
     {
       "path": "../../core/test-utils-frontend"

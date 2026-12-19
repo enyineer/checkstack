@@ -166,4 +166,32 @@ describe("runToResultEnvelope with image captures", () => {
       }),
     );
   });
+
+  it("stays a valid envelope for a long caption and a long entry id (ids are capped at 100)", () => {
+    const entryId = "4cb5fa7f-d8ed-41b8-bd23-5d830245fb4e";
+    const caption = `12. Type 'monitor@example.com' into field labeled '${"x".repeat(160)}'`;
+    const envelope = runToResultEnvelope({
+      run: {
+        status: "healthy",
+        metadata: { connected: true, collectors: { [entryId]: { _collectorId: "healthcheck-browser.flow", passed: true } } },
+      },
+      captures: {
+        [entryId]: {
+          sections: [1, 2].map(() => ({
+            kind: "image" as const,
+            field: "screenshots",
+            label: caption,
+            mimeType: "image/jpeg" as const,
+            base64: "QUJD",
+            byteLength: 3,
+            width: 10,
+            height: 10,
+          })),
+        },
+      },
+    });
+    expect(ResultEnvelopeSchema.safeParse(envelope).success).toBe(true);
+    const ids = envelope.sections.map((section) => section.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
 });

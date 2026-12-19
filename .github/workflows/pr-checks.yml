@@ -913,7 +913,7 @@ jobs:
             if grep -Eq "$1" <<< "${changed}"; then echo "true"; else echo "false"; fi
           }
           kubernetes=$(lane '^(plugins/healthcheck-kubernetes-backend/|test-fixtures/it/k3s/|core/test-utils-backend/src/it/|docker-compose-it\.yml$|scripts/run-protocol-it\.ts$|\.github/workflows/pr-checks\.yml$)')
-          browser_image=$(lane '^(plugins/healthcheck-browser-|core/satellite/|core/satellite-common/|core/e2e/satellite-browser-image|core/backend-api/src/script-sandbox/|deploy/seccomp/|docker-entrypoint-satellite\.sh$|Dockerfile\.(satellite\.)?browser$|\.github/workflows/pr-checks\.yml$)')
+          browser_image=$(lane '^(plugins/healthcheck-browser-|core/satellite/|core/satellite-common/|core/e2e/(satellite-)?browser(-editor)?-image|core/backend-api/src/script-sandbox/|deploy/seccomp/|docker-entrypoint-satellite\.sh$|Dockerfile\.(satellite\.)?browser$|\.github/workflows/pr-checks\.yml$)')
           echo "kubernetes=${kubernetes}" >> "$GITHUB_OUTPUT"
           echo "browser_image=${browser_image}" >> "$GITHUB_OUTPUT"
           echo "kubernetes lane: ${kubernetes}; browser image lane: ${browser_image}"
@@ -1021,6 +1021,24 @@ jobs:
           ENCRYPTION_MASTER_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
           BETTER_AUTH_SECRET: checkstack-it-ci-deterministic-secret
         run: bun test core/e2e/satellite-browser-image.e2e.it.test.ts 2>&1 | tee -a /tmp/browser-image-output.txt
+
+      # The browser check EDITOR against the core `checkstack-browser` image:
+      # paste a recording, Test steps in the real sandboxed Chromium, open the
+      # step drawer, pick on the page. The spec starts its own Postgres and app
+      # container and drives the editor with Playwright's Chromium on the runner.
+      - name: Build the core browser image
+        run: |
+          docker build -f Dockerfile.browser \
+            --build-arg "APK_UPGRADE_DATE=$(date -u +%F)" \
+            -t checkstack-browser:ci . 2>&1 | tee -a /tmp/browser-image-output.txt
+
+      - name: Install Playwright browsers
+        run: bun run playwright:install --with-deps
+
+      - name: Drive the browser check editor on the image
+        env:
+          CHECKSTACK_BROWSER_IMAGE_E2E: checkstack-browser:ci
+        run: bun test --timeout 900000 core/e2e/browser-editor-image.e2e.it.test.ts 2>&1 | tee -a /tmp/browser-image-output.txt
 
       - name: Upload output
         if: always()

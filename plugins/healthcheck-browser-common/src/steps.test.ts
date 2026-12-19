@@ -319,3 +319,12 @@ describe("browserStepsJsonSchema", () => {
     expect(text).toContain('"x-editor-types":["javascript"]');
   });
 });
+
+import { DEVICE_VIEWPORTS, viewportOfDevice } from "./devices";
+describe("device presets", () => {
+  it("looks a preset up and refuses unknown names", () => {
+    expect(viewportOfDevice({ device: "tablet" })).toBe(DEVICE_VIEWPORTS.tablet);
+    expect(viewportOfDevice({ device: "toString" })).toBeUndefined();
+    expect(viewportOfDevice({ device: 3 })).toBeUndefined();
+  });
+});

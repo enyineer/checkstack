@@ -3145,6 +3145,11 @@ function countPillText({ problems, total, variant, }: Pick<CountPillProps, "prob
 function createFieldCompletionProvider(args: { fields: CompletionFieldSource; }): TemplateCompletionProvider
 ```
 
+### createFlowCompletionProvider
+```ts
+function createFlowCompletionProvider({ read, host, }: { read: () => { groups: readonly StepVariableGroup[]; values?: StepVariableValues; envNames: readonly string[]; }; host?: FieldCompletionProvider; }): TemplateCompletionProvider
+```
+
 ### createReferenceCompletionProvider
 ```ts
 function createReferenceCompletionProvider(properties: TemplateProperty[]): TemplateCompletionProvider
@@ -3258,6 +3263,11 @@ function editorSaveState({ mode, dirty, failedCount, createLabel, saveLabel, }: 
 ### editorSectionAnchor
 ```ts
 function editorSectionAnchor({ prefix, section, }: { prefix: string; section: string; }): string
+```
+
+### envCompletionFields
+```ts
+function envCompletionFields({ envNames, }: { envNames: readonly string[]; }): CompletionField[]
 ```
 
 ### extentOf

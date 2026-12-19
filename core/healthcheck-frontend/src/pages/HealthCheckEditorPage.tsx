@@ -170,6 +170,17 @@ import { resolveCreatePrefill, resolvePersistedConfigId } from "./configEditing.
 
 const nameSchema = healthCheckNameForm.toJsonSchema() as JsonSchema;
 
+const NO_RESULT = undefined as ResultEnvelope | undefined;
+
+/** What shapes one Test now run (see `runTest`). */
+interface TestRunOptions {
+  upToStep?: { collectorEntryId: string; stepId: string };
+  /** The item `configPatch` applies to. */
+  itemId?: string;
+  configPatch?: Readonly<Record<string, unknown>>;
+  strategyConfigPatch?: Readonly<Record<string, unknown>>;
+}
+
 interface TestRun {
   result: ResultEnvelope;
   testedAt: number;
@@ -540,52 +551,78 @@ const HealthCheckEditorPageContent = () => {
     configValid: strategyConfigValid,
   });
   const canTest = testGate.canRun;
-  const runTest = React.useCallback((options?: { upToStep?: { collectorEntryId: string; stepId: string } }) => {
-    if (!draft.strategyId || !canTest) return;
-    const upToStep = options?.upToStep;
-    setShowAllIssues(true);
-    setAttempts((count) => count + 1);
-    setTestError(undefined);
-    setPickMessage(undefined);
-    const context = testContext;
-    const runFingerprint = fingerprint;
-    testNow.mutate(
-      {
-        strategyId: draft.strategyId,
-        config: draft.strategyConfig,
-        collectors: draft.collectors,
-        ...(configurationId ? { existingConfigurationId: configurationId } : {}),
-        ...(context.systemId ? { systemId: context.systemId } : {}),
-        ...(context.environmentId ? { environmentId: context.environmentId } : {}),
-        ...(context.satelliteId ? { satelliteId: context.satelliteId } : {}),
-        ...(upToStep ? { upToStep } : {}),
-      },
-      {
-        onSuccess: (result) => {
-          setTestRun({
-            result,
-            testedAt: Date.now(),
-            fingerprint: runFingerprint,
-            context,
+  /**
+   * Run Test now. The optional arguments shape THIS run only (never saved):
+   * `upToStep` cuts a multi-step item after one step, `configPatch` is merged
+   * over one item's config and `strategyConfigPatch` over the check's strategy
+   * config (a step editor asks for `{ upToStep, snapshot }` or for every
+   * step's screenshot). Resolves with the result, or undefined when the run
+   * was not possible or failed (the error shows in the panel).
+   */
+  const runTest = React.useCallback(
+    async (options?: TestRunOptions): Promise<ResultEnvelope | undefined> => {
+      if (!draft.strategyId || !canTest) return undefined;
+      const { upToStep, itemId, configPatch, strategyConfigPatch } = options ?? {};
+      setShowAllIssues(true);
+      setAttempts((count) => count + 1);
+      setTestError(undefined);
+      setPickMessage(undefined);
+      const context = testContext;
+      const runFingerprint = fingerprint;
+      const collectors =
+        configPatch && itemId
+          ? draft.collectors.map((entry) =>
+              entry.id === itemId ? { ...entry, config: { ...entry.config, ...configPatch } } : entry,
+            )
+          : draft.collectors;
+      const strategyConfig = strategyConfigPatch
+        ? { ...draft.strategyConfig, ...strategyConfigPatch }
+        : draft.strategyConfig;
+      return new Promise<ResultEnvelope | undefined>((resolve) => {
+        testNow.mutate(
+          {
+            strategyId: draft.strategyId ?? "",
+            config: strategyConfig,
+            collectors,
+            ...(configurationId ? { existingConfigurationId: configurationId } : {}),
+            ...(context.systemId ? { systemId: context.systemId } : {}),
+            ...(context.environmentId ? { environmentId: context.environmentId } : {}),
+            ...(context.satelliteId ? { satelliteId: context.satelliteId } : {}),
             ...(upToStep ? { upToStep } : {}),
-          });
-          // The server ran without the rules the user has not finished yet
-          // (the same `draftForTest`): say which (UX re-check N4).
-          setPickMessage(
-            skippedRulesNote({
-              skipped: draftForTest({
-                collectors: draft.collectors,
-                collectorLabel: (entry) =>
-                  availableCollectors.find((def) => def.id === entry.collectorId)?.displayName ??
-                  "Unknown check item",
-              }).skipped,
-            }),
-          );
-        },
-        onError: (error) => setTestError(error.message),
-      },
-    );
-  }, [draft, canTest, testContext, fingerprint, testNow, configurationId, availableCollectors]);
+          },
+          {
+            onSuccess: (result) => {
+              setTestRun({
+                result,
+                testedAt: Date.now(),
+                fingerprint: runFingerprint,
+                context,
+                ...(upToStep ? { upToStep } : {}),
+              });
+              // The server ran without the rules the user has not finished yet
+              // (the same `draftForTest`): say which (UX re-check N4).
+              setPickMessage(
+                skippedRulesNote({
+                  skipped: draftForTest({
+                    collectors: draft.collectors,
+                    collectorLabel: (entry) =>
+                      availableCollectors.find((def) => def.id === entry.collectorId)?.displayName ??
+                      "Unknown check item",
+                  }).skipped,
+                }),
+              );
+              resolve(result);
+            },
+            onError: (error) => {
+              setTestError(error.message);
+              resolve(NO_RESULT);
+            },
+          },
+        );
+      });
+    },
+    [draft, canTest, testContext, fingerprint, testNow, configurationId, availableCollectors],
+  );
 
   const assertableOf = React.useCallback(
     (entryId: string) => {
@@ -885,7 +922,7 @@ const HealthCheckEditorPageContent = () => {
       // modifiers, so Cmd+Enter in the Test drawer used to pop its picker).
       event.preventDefault();
       event.stopPropagation();
-      runTestRef.current();
+      void runTestRef.current();
     };
     globalThis.addEventListener("keydown", onKey, { capture: true });
     return () => globalThis.removeEventListener("keydown", onKey, { capture: true });
@@ -1066,8 +1103,14 @@ const HealthCheckEditorPageContent = () => {
     const values = sampleValuesFor({ result: testRun?.result, entryId: entry.id });
     const upTo = testRun?.upToStep?.collectorEntryId === entry.id ? testRun.upToStep.stepId : undefined;
     return {
-      runTest: (args) =>
-        runTest(args?.upToStepId ? { upToStep: { collectorEntryId: entry.id, stepId: args.upToStepId } } : undefined),
+      run: ({ upToStepId, configPatch, strategyConfigPatch } = {}) =>
+        runTest({
+          itemId: entry.id,
+          ...(upToStepId ? { upToStep: { collectorEntryId: entry.id, stepId: upToStepId } } : {}),
+          ...(configPatch ? { configPatch } : {}),
+          ...(strategyConfigPatch ? { strategyConfigPatch } : {}),
+        }),
+      result: testRun?.result,
       running: testNow.isPending,
       canRun: canTest,
       ...(testGate.canRun ? {} : { disabledReason: testGate.reason }),
@@ -1110,6 +1153,7 @@ const HealthCheckEditorPageContent = () => {
       templatePreviewContext={templatePreviewContext}
       templateCompletionProvider={templateCompletionProvider}
       resolversDependencyKey={strategyConfigKey}
+      {...(strategy?.unavailableReason ? { unavailableReason: strategy.unavailableReason } : {})}
     />
   );
 
@@ -1135,7 +1179,7 @@ const HealthCheckEditorPageContent = () => {
       error={testError}
       canRun={canTest}
       {...(testGate.canRun ? {} : { disabledReason: testGate.reason })}
-      onRun={() => runTest()}
+      onRun={() => void runTest()}
       onPick={onPick}
       describePick={describePick}
       pickMessage={pickMessage}

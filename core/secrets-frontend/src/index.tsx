@@ -52,3 +52,6 @@ export default createFrontendPlugin({
 });
 
 export { useSecretNames } from "./useSecretNames";
+export { SecretPicker, matchSecretNames, secretPickerReads } from "./components/SecretPicker";
+export type { SecretPickerProps } from "./components/SecretPicker";
+export { SecretCreate, secretNameProblem } from "./components/SecretCreate";

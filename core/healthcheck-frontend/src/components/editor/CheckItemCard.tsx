@@ -50,6 +50,8 @@ export interface CheckItemCardProps {
    * no test panel.
    */
   test?: CollectorTestState;
+  /** Why this server cannot run the item's check type, if it cannot. */
+  unavailableReason?: string;
 }
 
 /**
@@ -72,6 +74,7 @@ export function CheckItemCard({
   templateCompletionProvider,
   resolversDependencyKey,
   test,
+  unavailableReason,
 }: CheckItemCardProps): React.ReactElement {
   const { acquireTypes, acquireResetKey, importablePackages } = useScriptPackageTypeAcquisition();
   const { sdkTypes, sdkTypesResetKey } = useSdkTypeInjection();
@@ -97,9 +100,15 @@ export function CheckItemCard({
   const editorHost = React.useMemo(
     () =>
       test
-        ? { entryId: entry.id, test, RuleEditor, showAllIssues: showInlineErrors }
+        ? {
+            entryId: entry.id,
+            test,
+            RuleEditor,
+            showAllIssues: showInlineErrors,
+            ...(unavailableReason ? { unavailableReason } : {}),
+          }
         : undefined,
-    [entry.id, test, showInlineErrors],
+    [entry.id, test, showInlineErrors, unavailableReason],
   );
 
   const form =

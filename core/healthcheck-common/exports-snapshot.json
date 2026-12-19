@@ -43,6 +43,7 @@
       "CollectorEditorHostValue": "interface",
       "CollectorScriptTestInputSchema": "const",
       "CollectorScriptTestResultSchema": "const",
+      "CollectorTestRequest": "interface",
       "CollectorTestRunContextDto": "type",
       "CollectorTestRunContextSchema": "const",
       "CollectorTestState": "interface",

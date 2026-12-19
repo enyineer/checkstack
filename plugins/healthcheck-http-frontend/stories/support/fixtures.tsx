@@ -119,9 +119,12 @@ export const StandInRuleEditor: React.FC<HostRuleEditorProps> = ({ value, idPref
   </div>
 );
 
+const NO_RESULT = undefined as CollectorTestState["result"];
+
 export function testState(patch: Partial<CollectorTestState> = {}): CollectorTestState {
   return {
-    runTest: () => {},
+    run: async () => NO_RESULT,
+    result: NO_RESULT,
     running: false,
     canRun: true,
     stale: false,

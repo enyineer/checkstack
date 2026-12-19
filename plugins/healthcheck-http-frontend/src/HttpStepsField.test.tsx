@@ -252,7 +252,7 @@ describe("HttpStepsField: test results", () => {
   it("Test flow runs the whole flow and Run up to this step cuts it", async () => {
     const calls: Array<{ upToStepId?: string } | undefined> = [];
     const { container, getByRole } = render(
-      <FieldHarness test={testState({ runTest: (args) => calls.push(args) })} />,
+      <FieldHarness test={testState({ run: async (args) => { calls.push(args); return undefined; } })} />,
     );
     await act(async () => getByRole("button", { name: "Test flow" }).click());
     expect(calls.at(-1)).toBeUndefined();

@@ -17,9 +17,21 @@ You do not need an extension. Chrome DevTools has a built-in Recorder.
 4. Click through the flow you want to monitor (sign in, search, add to cart).
 5. Click **End recording**.
 6. Click **Export** and choose **JSON**. Save the file.
-7. In Checkstack, create a browser check and drop the JSON file onto the step editor, or paste its contents into the import box.
+7. In Checkstack, create a **Browser flow** check. The step editor opens with a drop zone: drop the JSON file on it, click **Choose a file**, or click **Paste recording** and paste the text. You can also click the drop zone and press `Ctrl+V` (`Cmd+V` on a Mac).
 
 The Recorder format is documented at [developer.chrome.com/docs/devtools/recorder/reference](https://developer.chrome.com/docs/devtools/recorder/reference).
+
+### Review the import
+
+Nothing is added right away. A review sheet shows what the import made of the recording:
+
+- **Bind a secret (required).** Every typed password or token-like value shows a row where you choose the stored secret that holds it and the name the steps read it by (`PASSWORD` by default). The **Add steps** button stays off until every row is bound. Choosing a secret writes `${{ env.PASSWORD }}` into the step and the matching entry into the check's **Secrets used by the steps**.
+- **Steps.** The cleaned-up steps as sentences, in order.
+- **Things to know.** Chrome steps that were skipped (for example `customStep`) and steps inside an iframe.
+- **Add checks for the last page.** Tick the suggested checks (the URL the recording ended on, its title, the last element you waited for) you want to keep.
+- **Your current steps.** When the check already has steps you choose between replacing them and adding the recording after them.
+
+Click **Add steps** and the steps land in the editor. To bring in another recording later, use **Import recording** above the steps.
 
 ### What the import cleans up
 
@@ -38,7 +50,52 @@ The import also suggests final-page checks (the URL the recording ended on, its 
 
 ### Export back to Chrome
 
-You can export a check to Chrome Recorder JSON to open it in Chrome again. Steps Chrome cannot express (checks, extracts, screenshots, scripts) are skipped with a warning.
+**Export as a Chrome recording** above the steps downloads or copies the check as Chrome Recorder JSON, so you can open it in Chrome (DevTools, Recorder, Import) to replay or re-record it. Steps Chrome cannot express (checks, saved values, screenshots, scripts) are left out, and the dialog lists them before you download. Fallback locators are exported as alternative selectors, and secrets are never written to the file.
+
+## The step editor
+
+Every step is a card with a sentence ("Click button 'Sign in'"), an icon for its type and, after a test, a badge with its result. Use the arrows on a card to move it, the menu to duplicate it, and the bin to delete it. Open a card to edit it. **Add step** opens a picker with every step type grouped as Navigate, Interact, Check, Data and Advanced.
+
+### Element targets
+
+A step that acts on an element shows a small form instead of selector text:
+
+- **Find by** chooses how the element is found: role and name (the default and most robust), label, text, test ID or placeholder. CSS selector and XPath are marked advanced.
+- **Match the whole text exactly** switches from a case-insensitive substring match to an exact one.
+- **Narrow the match** picks the nth match or requires nested text.
+- **Fallbacks** lists the other ways to find the same element in the order they are tried. Reorder them with the arrows, promote one with **Make first**, or add your own. The run reports when a fallback was needed.
+
+### Check steps in Playwright syntax
+
+A **Check** step has two views. **Form** edits the matcher (is visible, has the text, page URL is, and so on), the element and the expected value. **Playwright** shows the same check as one `expect(...)` line you can edit. The text is parsed, never run, and the two views always show the same step. When the line cannot be read, the field shows the column of the problem and keeps the last valid step.
+
+### Script steps
+
+A **Run a script** step opens the same code editor script checks use, with `page`, `expect`, `vars` and `secrets` typed for completion.
+
+### Per-step timeout and retries
+
+Open **Advanced** on a step to set its id, a display name, its own timeout and how often it is retried. The device, language, time zone and blocked domains of the whole check are in **Check settings** under **More options**.
+
+### Test the steps
+
+**Test steps** runs the check once with a screenshot for every step (nothing is saved). Each card then shows a badge: Passed, Failed or Skipped with the time it took. Click a badge to open that step:
+
+- the screenshot with the matched element outlined,
+- how many elements matched ("2 elements match"),
+- why it failed (element not found, check failed, page did not load in time, script error),
+- up to three locators the browser found instead, each with **Use suggested target**,
+- the values the step saved.
+
+**Run up to this step** (in the card menu and in that drawer) runs only the steps up to there.
+
+### Pick an element on the page
+
+There is no live browser. To fill a target from the real page, open the step and click **Pick on page**. Checkstack runs the steps before it and shows the screenshot of that page. Move over the screenshot to see which element you would pick, then click (or tap) it. The best locator becomes the target and the other ways to find the element become its fallbacks. The list beside the screenshot lists every element with a search box, so it works with a keyboard too. The first step cannot pick, because no page is open yet.
+
+### When this server has no browser
+
+If the server (or the satellite you test from) cannot run browsers, a notice at the top of the editor says so, explains the `checkstack-browser` and `checkstack-satellite-browser` images and links to [Run browser checks](/checkstack/user-guide/guides/run-browser-checks/). You can still edit the steps, but **Test steps** is off and a scheduled run fails with the same message.
 
 ## Steps
 

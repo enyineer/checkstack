@@ -5,6 +5,7 @@ import {
   defineFieldRenderer,
 } from "@checkstack/frontend-api";
 import { httpStepsKind, pluginMetadata } from "@checkstack/healthcheck-http-common";
+import { secretPickerReads } from "@checkstack/secrets-frontend";
 import { HttpStepsField } from "./HttpStepsField";
 
 /**
@@ -16,6 +17,8 @@ export default createFrontendPlugin({
   extensions: [
     createSlotExtension(FieldRendererSlot, {
       id: "healthcheck-http.field-renderer.steps",
+      // The secret picker's "New secret..." asks for the owning team.
+      optionalReads: [...secretPickerReads],
       ...defineFieldRenderer({ kind: httpStepsKind, component: HttpStepsField }),
     }),
   ],

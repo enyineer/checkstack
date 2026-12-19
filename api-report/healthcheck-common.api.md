@@ -192,7 +192,7 @@ const CollectorEditorHostProvider: React.FC<{ value: CollectorEditorHostValue; c
 
 ### CollectorEditorHostValue
 ```ts
-interface CollectorEditorHostValue { entryId: string; test: CollectorTestState; RuleEditor: React.ComponentType<HostRuleEditorProps>; showAllIssues: boolean; }
+interface CollectorEditorHostValue { entryId: string; test: CollectorTestState; unavailableReason?: string; RuleEditor: React.ComponentType<HostRuleEditorProps>; showAllIssues: boolean; }
 ```
 
 ### CollectorScriptTestInputSchema
@@ -203,6 +203,11 @@ const CollectorScriptTestInputSchema: z.ZodObject<{ kind: z.ZodEnum<{ typescript
 ### CollectorScriptTestResultSchema
 ```ts
 const CollectorScriptTestResultSchema: z.ZodObject<{ result: z.ZodOptional<z.ZodUnknown>; stdout: z.ZodString; stderr: z.ZodString; exitCode: z.ZodOptional<z.ZodNumber>; durationMs: z.ZodNumber; timedOut: z.ZodBoolean; error: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+```
+
+### CollectorTestRequest
+```ts
+interface CollectorTestRequest { upToStepId?: string; configPatch?: Readonly<Record<string, unknown>>; strategyConfigPatch?: Readonly<Record<string, unknown>>; }
 ```
 
 ### CollectorTestRunContextDto
@@ -217,7 +222,7 @@ const CollectorTestRunContextSchema: z.ZodObject<{ check: z.ZodOptional<z.ZodObj
 
 ### CollectorTestState
 ```ts
-interface CollectorTestState { runTest: (args?: { upToStepId?: string; }) => void; running: boolean; canRun: boolean; disabledReason?: string; error?: string; values?: Record<string, unknown>; stale: boolean; testedAt?: number; lastUpToStepId?: string; }
+interface CollectorTestState { run: (args?: CollectorTestRequest) => Promise<ResultEnvelope | undefined>; running: boolean; canRun: boolean; disabledReason?: string; error?: string; result: ResultEnvelope | undefined; values?: Record<string, unknown>; stale: boolean; testedAt?: number; lastUpToStepId?: string; }
 ```
 
 ### CollectorVerdictRecord

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createFlowCompletionProvider, envCompletionFields } from "./completion.logic";
+import { createFlowCompletionProvider, envCompletionFields } from "./flow-completion";
 
 const provider = createFlowCompletionProvider({
   read: () => ({

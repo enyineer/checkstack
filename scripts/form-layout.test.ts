@@ -28,13 +28,6 @@ const IMPLEMENTATIONS = new Set([
   "core/ui/src/components/FormRow.tsx",
 ]);
 
-/**
- * TEMPORARY exclusion: migrated after WP9 merges. The browser check editor is
- * being built in another worktree; remove this entry (and fix its findings)
- * once that branch has merged.
- */
-const TEMPORARY_EXCLUDED_PREFIXES = ["plugins/healthcheck-browser-frontend/"];
-
 describe("frontend form layout", () => {
   test("no raw label, native datalist, control height override or hand-rolled form row", async () => {
     const findings: string[] = [];
@@ -42,7 +35,6 @@ describe("frontend form layout", () => {
       for await (const file of new Glob(pattern).scan(ROOT)) {
         if (/\.(?:test|stories)\.tsx$/.test(file)) continue;
         if (IMPLEMENTATIONS.has(file)) continue;
-        if (TEMPORARY_EXCLUDED_PREFIXES.some((prefix) => file.startsWith(prefix))) continue;
         for (const finding of auditFormLayout({ source: readFileSync(join(ROOT, file), "utf8") })) {
           findings.push(`${file}:${finding.line} ${finding.rule}`);
         }

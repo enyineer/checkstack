@@ -12,6 +12,10 @@
       "BrowserStepsConfig": "type",
       "CheckStep": "type",
       "ChromeRecording": "interface",
+      "DEVICE_PRESET_IDS": "const",
+      "DEVICE_VIEWPORTS": "const",
+      "DevicePresetId": "type",
+      "DeviceViewport": "interface",
       "ELEMENT_MATCHERS": "const",
       "ENV_REFERENCE_REGEX": "const",
       "EXTRACT_SOURCES": "const",
@@ -95,6 +99,7 @@
       "targetSchema": "const",
       "tokenizeExpect": "function",
       "validateStepReferences": "function",
+      "viewportOfDevice": "function",
       "waitForStepSchema": "const"
     }
   },

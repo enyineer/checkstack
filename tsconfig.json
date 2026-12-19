@@ -583,6 +583,9 @@
       "path": "./plugins/healthcheck-browser-common"
     },
     {
+      "path": "./plugins/healthcheck-browser-frontend"
+    },
+    {
       "path": "./plugins/healthcheck-container-backend"
     },
     {

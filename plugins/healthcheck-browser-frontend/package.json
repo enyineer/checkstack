@@ -1,0 +1,46 @@
+{
+  "name": "@checkstack/healthcheck-browser-frontend",
+  "version": "0.0.0",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "main": "src/index.tsx",
+  "checkstack": {
+    "type": "frontend",
+    "pluginId": "healthcheck-browser"
+  },
+  "exports": {
+    ".": "./src/index.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0"
+  },
+  "dependencies": {
+    "@checkstack/common": "workspace:*",
+    "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/healthcheck-browser-common": "workspace:*",
+    "@checkstack/healthcheck-common": "workspace:*",
+    "@checkstack/secrets-frontend": "workspace:*",
+    "@checkstack/ui": "workspace:*",
+    "lucide-react": "^1.91.0",
+    "react": "19.2.7",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-frontend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@storybook/react": "^10.5.9",
+    "@testing-library/react": "^16.3.2",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.0.0"
+  },
+  "description": "Checkstack browser check editor: recorder import, step cards, element picker and screenshots",
+  "author": {
+    "name": "Checkstack contributors"
+  }
+}

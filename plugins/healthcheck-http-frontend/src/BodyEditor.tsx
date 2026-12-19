@@ -19,7 +19,7 @@ import {
   withBody,
   type BodyKind,
 } from "./body.logic";
-import { SecretCreate } from "./SecretCreate";
+import { SecretCreate } from "@checkstack/secrets-frontend";
 import { useFlowEditor } from "./flow-context";
 import { insertAtCaret } from "./secrets.logic";
 

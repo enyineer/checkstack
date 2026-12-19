@@ -1,21 +1,24 @@
 /**
- * Completion of `${{ steps.<id>.<name> }}` and `${{ env.<NAME> }}` in a step's
- * URL, header or body. Wraps the shared template completion so a reference is
+ * Completion of `${{ steps.<id>.<name> }}` and `${{ env.<NAME> }}` in a step
+ * flow's templated fields (an HTTP flow's URL, header or body, a browser step's
+ * text). Wraps the shared template completion so a reference is
  * always written with its `$` (a bare `{{ steps.x.y }}` is an environment
- * template and would not resolve). See `completion.logic.test.ts`.
+ * template and would not resolve). See `flow-completion.test.ts`.
  */
 import type { FieldCompletionProvider } from "@checkstack/frontend-api";
 import {
   createTemplateCompletionProvider,
+  type CompletionField,
+} from "./template-completion";
+import type { TemplateCompletionProvider } from "../TemplateValueInput";
+import {
   mergeCompletionFields,
   stepVariableCompletionFields,
-  type CompletionField,
   type StepVariableGroup,
   type StepVariableValues,
-  type TemplateCompletionProvider,
-} from "@checkstack/ui";
+} from "./step-variables";
 
-/** Completion fields for the flow's secrets (`env.API_PASSWORD`). */
+/** Completion fields for the secrets a flow can read (`env.API_PASSWORD`). */
 export function envCompletionFields({
   envNames,
 }: {

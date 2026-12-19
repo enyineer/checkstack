@@ -34,7 +34,7 @@ To import a request, choose **Paste cURL** in the step picker, or paste a `curl 
 
 ### Secrets
 
-Use the key button next to a URL or header value (or **Insert variable** in the body) to pick a stored secret. It is written at the caret, or over the selected text. The list ends with **New secret...** (only if you may create secrets): enter a name and a value and the secret is created through the secrets settings, then inserted. The editor writes `${{ env.NAME }}` for you and keeps the flow's secret mapping in step: it adds the secret when you pick it and removes it when no step uses it any more. You never edit that mapping by hand. **Advanced** lists the secrets the flow can read (read only, never the values).
+Use the key button next to a URL or header value (or **Insert variable** in the body) to pick a stored secret. It is written at the caret, or over the selected text. The list ends with **New secret...** (only if you may create secrets): enter a name and a value and the secret is created through the secrets settings, then inserted. If you may create secrets only through a team grant, pick the team that owns the new secret. The editor writes `${{ env.NAME }}` for you and keeps the flow's secret mapping in step: it adds the secret when you pick it and removes it when no step uses it any more. You never edit that mapping by hand. **Advanced** lists the secrets the flow can read (read only, never the values).
 
 A header such as `Authorization` with a plain-text value gets a hint to use a secret instead.
 
