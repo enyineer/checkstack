@@ -22,6 +22,18 @@ class FakeRawSession extends EventEmitter implements RawSnmpSession {
       { oid: "1.3.6.1.2.1.1.3.0", type: SnmpType.Integer, value: 7 },
     ]);
   }
+
+  subtree(
+    _oid: string,
+    _maxRepetitions: number,
+    feedCallback: (varbinds: Varbind[]) => boolean | void,
+    doneCallback: (error: Error | null) => void,
+  ): void {
+    feedCallback([
+      { oid: "1.3.6.1.2.1.1.3.0", type: SnmpType.Integer, value: 7 },
+    ]);
+    doneCallback(null);
+  }
 }
 
 const config = snmpConfigSchema.parse({ host: "127.0.0.1" });

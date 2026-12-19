@@ -50,6 +50,10 @@ describe("DnsHealthCheckStrategy", () => {
             ? Promise.reject(config.resolveNs)
             : Promise.resolve(config.resolveNs ?? []),
         ),
+        resolveSoa: mock(() => Promise.reject(new Error("unused"))),
+        resolveSrv: mock(() => Promise.resolve([])),
+        resolveCaa: mock(() => Promise.resolve([])),
+        resolvePtr: mock(() => Promise.resolve([])),
       }) as DnsResolver;
   };
 
@@ -80,6 +84,10 @@ describe("DnsHealthCheckStrategy", () => {
         resolveMx: mock(() => Promise.resolve([])),
         resolveTxt: mock(() => Promise.resolve([])),
         resolveNs: mock(() => Promise.resolve([])),
+        resolveSoa: mock(() => Promise.reject(new Error("unused"))),
+        resolveSrv: mock(() => Promise.resolve([])),
+        resolveCaa: mock(() => Promise.resolve([])),
+        resolvePtr: mock(() => Promise.resolve([])),
       }));
 
       const connectedClient = await strategy.createClient({ config: {

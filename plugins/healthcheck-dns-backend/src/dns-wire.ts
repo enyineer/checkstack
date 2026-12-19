@@ -1,6 +1,7 @@
 import * as dgram from "node:dgram";
 import * as net from "node:net";
-import dnsPacket, { type Answer, type Packet } from "dns-packet";
+import dnsPacket, { type Answer } from "dns-packet";
+import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
 
 /**
@@ -13,6 +14,9 @@ import { extractErrorMessage } from "@checkstack/common";
  * caller can expose them as metrics. It only throws when no answer arrived
  * (timeout, connection refused), the transport-failure case.
  */
+
+/** dns-packet adds the response code at runtime; its typings omit it. */
+const rcodeSchema = z.object({ rcode: z.string() });
 
 export type RawRecordType =
   | "A"
@@ -91,7 +95,8 @@ export function formatAnswerData({ answer }: { answer: Answer }): string | undef
       return `${answer.data.preference} ${answer.data.exchange}`;
     }
     case "TXT": {
-      return answer.data
+      const chunks = Array.isArray(answer.data) ? answer.data : [answer.data];
+      return chunks
         .map((chunk) => (typeof chunk === "string" ? chunk : chunk.toString("utf8")))
         .join("");
     }
@@ -138,7 +143,11 @@ function buildQuery({
         type: "OPT",
         name: ".",
         udpPayloadSize: 1232,
+        extendedRcode: 0,
+        ednsVersion: 0,
         flags: dnssec ? dnsPacket.DNSSEC_OK : 0,
+        flag_do: dnssec,
+        options: [],
       },
     ],
   });
@@ -230,22 +239,21 @@ function decodeAnswer({
   type: RawRecordType;
   responseMs: number;
 }): { answer: RawDnsAnswer; truncated: boolean } {
-  const response: Packet = dnsPacket.decode(message);
+  const response = dnsPacket.decode(message);
   if (response.id !== id) {
     throw new Error("DNS response id did not match the query");
   }
-  const flags = response.flags ?? 0;
   const values = (response.answers ?? [])
     .filter((entry) => entry.type === type)
     .map((entry) => formatAnswerData({ answer: entry }))
     .filter((value): value is string => value !== undefined);
   return {
-    truncated: (flags & dnsPacket.TRUNCATED_RESPONSE) !== 0,
+    truncated: response.flag_tc,
     answer: {
       values,
-      rcode: response.rcode ?? "NOERROR",
-      authoritative: (flags & dnsPacket.AUTHORITATIVE_ANSWER) !== 0,
-      authenticatedData: (flags & dnsPacket.AUTHENTIC_DATA) !== 0,
+      rcode: rcodeSchema.safeParse(response).data?.rcode ?? "NOERROR",
+      authoritative: response.flag_aa,
+      authenticatedData: response.flag_ad,
       responseMs,
     },
   };

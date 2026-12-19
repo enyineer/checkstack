@@ -51,9 +51,9 @@ const pingConfigSchema = z.object({
     .meta({ title: "Packets" }),
   ipVersion: z
     .enum(["auto", "4", "6"])
-    .default("auto")
+    .optional()
     .describe(
-      "Address family. Auto pings IPv6 literals over IPv6 and lets the system choose for hostnames; force 4 or 6 to pin it.",
+      "Address family (default auto). Auto pings IPv6 literals over IPv6 and lets the system choose for hostnames; force 4 or 6 to pin it.",
     )
     .meta({ title: "IP version" }),
   timeout: z

@@ -20,6 +20,7 @@ import {
 } from "./schemas";
 import {
   defaultSnmpSessionFactory,
+  type RawSnmpVarbindWithOid,
   type SnmpSessionFactory,
 } from "./snmp-session";
 import { normalizeVarbind } from "./snmp-varbind";
@@ -27,12 +28,26 @@ import {
   snmpTransportPlugin,
   type SnmpTransportClient,
   type SnmpRequest,
+  type SnmpVarbindResult,
   type SnmpResult as SnmpTransportResult,
 } from "./transport-client";
 
 // ============================================================================
 // STRATEGY
 // ============================================================================
+
+/** Normalize a raw varbind into the assertable per-OID shape. */
+function toVarbindResult(raw: RawSnmpVarbindWithOid): SnmpVarbindResult {
+  const normalized = normalizeVarbind(raw);
+  return {
+    oid: raw.oid,
+    valueType: normalized.typeName,
+    ...(normalized.numericValue === undefined
+      ? {}
+      : { value: normalized.numericValue }),
+    valueString: normalized.stringValue,
+  };
+}
 
 export class SnmpHealthCheckStrategy extends HealthCheckStrategyBase<
   SnmpConfig,
@@ -53,6 +68,13 @@ export class SnmpHealthCheckStrategy extends HealthCheckStrategyBase<
       description: "Read an SNMP OID and check the value.",
       icon: "Router",
       collectors: [{ collectorId: "healthcheck-snmp.snmp" }],
+    },
+    {
+      id: "snmp-interfaces",
+      label: "Interface traffic and errors",
+      description: "Status, traffic and errors of a device's network interfaces.",
+      icon: "Network",
+      collectors: [{ collectorId: "healthcheck-snmp.snmp-interfaces" }],
     },
   ];
 
@@ -114,6 +136,26 @@ export class SnmpHealthCheckStrategy extends HealthCheckStrategyBase<
           Math.max(0, Math.round(performance.now() - start));
 
         try {
+          if (request.operation === "getMany") {
+            const raws = await session.getMany(request.oids);
+            return {
+              valueType: "Multiple",
+              responseTimeMs: elapsed(),
+              varbinds: raws.map(toVarbindResult),
+            };
+          }
+          if (request.operation === "walk") {
+            const { varbinds, truncated } = await session.walk({
+              oid: request.oid,
+              maxEntries: request.maxEntries,
+            });
+            return {
+              valueType: "Walk",
+              responseTimeMs: elapsed(),
+              varbinds: varbinds.map(toVarbindResult),
+              truncated,
+            };
+          }
           const raw = await session.get(request.oid);
           // An exception varbind (noSuchObject / noSuchInstance / endOfMibView)
           // and any returned value are COMPLETED responses: expose them as

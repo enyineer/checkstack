@@ -6,6 +6,8 @@ import {
 import { SnmpHealthCheckStrategy } from "./strategy";
 import { pluginMetadata } from "./plugin-metadata";
 import { SnmpCollector } from "./snmp-collector";
+import { SnmpMultiCollector, SnmpWalkCollector } from "./snmp-table-collectors";
+import { SnmpInterfacesCollector } from "./snmp-interfaces-collector";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -21,6 +23,9 @@ export default createBackendPlugin({
         const strategy = new SnmpHealthCheckStrategy();
         strategies.register(strategy);
         collectors.register(new SnmpCollector());
+        collectors.register(new SnmpMultiCollector());
+        collectors.register(new SnmpWalkCollector());
+        collectors.register(new SnmpInterfacesCollector());
       },
     });
   },

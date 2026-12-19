@@ -1,7 +1,9 @@
 import { expect, it } from "bun:test";
 import { evaluateAssertionSet, normalizeAssertionSet } from "@checkstack/common";
-import { describeItService, freePort, itServices } from "@checkstack/test-utils-backend";
+import { describeItService, freePort, itServices, runProbe } from "@checkstack/test-utils-backend";
 import { SnmpCollector, snmpResultContract } from "./snmp-collector";
+import { SnmpMultiCollector, SnmpWalkCollector } from "./snmp-table-collectors";
+import { SnmpInterfacesCollector } from "./snmp-interfaces-collector";
 import { SnmpHealthCheckStrategy } from "./strategy";
 
 // Real Net-SNMP agent (v2c community `public`, v3 user itv3 authPriv SHA/AES)
@@ -162,5 +164,142 @@ describeItService("snmp", "snmp strategy + collector", () => {
     expect(out.error).toBeDefined();
     expect(out.result.valueType).toBe("error");
     expect(Date.now() - started).toBeLessThan(5000);
+  });
+});
+
+// -- multi-OID, walk and interfaces ------------------------------------------
+
+const strategy = new SnmpHealthCheckStrategy();
+
+function probeMulti({ config, collectorConfig, rules }: { config: Record<string, unknown>; collectorConfig: unknown; rules?: unknown }) {
+  return runProbe({ strategy, strategyConfig: config, collector: new SnmpMultiCollector(), collectorConfig, rules });
+}
+function probeWalk({ config, collectorConfig, rules }: { config: Record<string, unknown>; collectorConfig: unknown; rules?: unknown }) {
+  return runProbe({ strategy, strategyConfig: config, collector: new SnmpWalkCollector(), collectorConfig, rules });
+}
+function probeInterfaces({ config, collectorConfig, rules }: { config: Record<string, unknown>; collectorConfig: unknown; rules?: unknown }) {
+  return runProbe({ strategy, strategyConfig: config, collector: new SnmpInterfacesCollector(), collectorConfig, rules });
+}
+
+describeItService("snmp", "snmp multi-OID, walk and interfaces collectors", () => {
+  it("multi-OID GET returns every OID, with a summary and per-OID entries", async () => {
+    const outcome = await probeMulti({
+      config: v2cConfig,
+      collectorConfig: { oids: [SYS_DESCR, SYS_UPTIME, "1.3.6.1.2.1.1.5.0", "1.3.6.1.2.1.99.99.0"] },
+      // Assert on ONE OID of the answer with a JSONPath over the OID map.
+      rules: [
+        { field: "entries", jsonPath: `$['${SYS_DESCR}'].text`, operator: "equals", value: sysDescr },
+        { field: "missingCount", operator: "equals", value: 1 },
+      ],
+    });
+    expect(outcome.transportFailure).toBeUndefined();
+    expect(outcome.verdict).toBe("healthy");
+    const out = { result: outcome.result! };
+    expect(out.result.entryCount).toBe(4);
+    // The last OID does not exist: an answered noSuch* is a metric.
+    expect(out.result.missingCount).toBe(1);
+    const entries = JSON.parse(out.result.entries) as Record<string, { type: string; text: string; value?: number }>;
+    expect(entries[SYS_DESCR]?.text).toBe(sysDescr);
+    expect(entries[SYS_UPTIME]?.type).toBe("TimeTicks");
+    expect(entries[SYS_UPTIME]?.value).toBeGreaterThan(0);
+    expect(out.result.numericCount).toBe(1);
+  });
+
+  it("walk of the system group returns its rows, capped when asked", async () => {
+    const all = await probeWalk({
+      config: v2cConfig,
+      collectorConfig: { oid: "1.3.6.1.2.1.1", maxEntries: 100 },
+    });
+    expect(all.transportFailure).toBeUndefined();
+    expect(all.result?.entryCount).toBeGreaterThanOrEqual(5);
+    expect(all.result?.truncated).toBe(false);
+
+    const capped = await probeWalk({
+      config: v2cConfig,
+      collectorConfig: { oid: "1.3.6.1.2.1.1", maxEntries: 2 },
+      rules: [{ field: "truncated", operator: "isFalse" }],
+    });
+    expect(capped.result?.entryCount).toBe(2);
+    expect(capped.result?.truncated).toBe(true);
+    // A capped walk is an answer; the rule on it, not the probe, fails.
+    expect(capped.transportFailure).toBeUndefined();
+    expect(capped.verdict).not.toBe("healthy");
+  });
+
+  it("walk of an empty subtree is a completed probe with zero rows", async () => {
+    const out = await probeWalk({
+      config: v2cConfig,
+      collectorConfig: { oid: "1.3.6.1.4.1.99999", maxEntries: 10 },
+    });
+    expect(out.transportFailure).toBeUndefined();
+    expect(out.result?.entryCount).toBe(0);
+  });
+
+  it("v1 walks with GETNEXT as well", async () => {
+    const out = await probeWalk({
+      config: { ...v2cConfig, version: "1" },
+      collectorConfig: { oid: "1.3.6.1.2.1.1", maxEntries: 100 },
+    });
+    expect(out.transportFailure).toBeUndefined();
+    expect(out.result?.entryCount).toBeGreaterThanOrEqual(5);
+  });
+
+  it("v3 walk works over authPriv", async () => {
+    const out = await probeWalk({
+      config: v3Config,
+      collectorConfig: { oid: "1.3.6.1.2.1.1", maxEntries: 100 },
+    });
+    expect(out.transportFailure).toBeUndefined();
+    expect(out.result?.entryCount).toBeGreaterThanOrEqual(5);
+  });
+
+  it("interfaces preset lists the agent's interfaces with status, counters and rates", async () => {
+    const out = await probeInterfaces({
+      config: v2cConfig,
+      collectorConfig: { sampleMs: 1000 },
+      rules: [
+        { field: "interfaceCount", operator: "greaterThanOrEqual", value: 1 },
+        { field: "interfaceDetails", jsonPath: "$.lo.inBitsPerSecond", operator: "greaterThanOrEqual", value: 0 },
+        { field: "interfaceDetails", jsonPath: "$.lo.operStatus", operator: "equals", value: "up" },
+      ],
+    });
+    expect(out.transportFailure).toBeUndefined();
+    expect(out.verdict).toBe("healthy");
+    // The container also has tunnel interfaces that are down: a down
+    // interface is a counted metric, never a failed probe.
+    const filtered = await probeInterfaces({
+      config: v2cConfig,
+      collectorConfig: { sampleMs: 0, interfaces: ["lo"] },
+      rules: [{ field: "downCount", operator: "equals", value: 0 }],
+    });
+    expect(filtered.verdict).toBe("healthy");
+    const result = out.result!;
+    expect(result.interfaceCount).toBeGreaterThanOrEqual(1);
+    const details = JSON.parse(result.interfaceDetails) as Record<
+      string,
+      { operStatus: string; inOctets?: string; inBitsPerSecond?: number }
+    >;
+    const names = Object.keys(details);
+    expect(names).toContain("lo");
+    expect(details["lo"]?.operStatus).toBe("up");
+    expect(details["lo"]?.inOctets).toBeDefined();
+    expect(typeof details["lo"]?.inBitsPerSecond).toBe("number");
+    expect(result.totalInBitsPerSecond).toBeGreaterThanOrEqual(0);
+  }, 20_000);
+
+  it("interfaces can be limited to named interfaces", async () => {
+    const out = await probeInterfaces({
+      config: v2cConfig,
+      collectorConfig: { sampleMs: 0, interfaces: ["lo"] },
+    });
+    expect(out.result?.interfaceCount).toBe(1);
+  });
+
+  it("an unreachable agent is a transport failure for the table collectors", async () => {
+    const out = await probeWalk({
+      config: { ...v2cConfig, port: await freePort(), timeout: 500 },
+      collectorConfig: { oid: "1.3.6.1.2.1.1", maxEntries: 10 },
+    });
+    expect(out.transportFailure).toBeTruthy();
   });
 });
