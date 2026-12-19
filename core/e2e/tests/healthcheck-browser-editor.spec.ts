@@ -60,7 +60,8 @@ test.describe("browser check editor", () => {
     await expect(apply).toBeDisabled();
     await expect(review.getByText("Choose the secret that holds this value.")).toBeVisible();
 
-    await review.getByLabel("Secret", { exact: true }).fill(SECRET_NAME);
+    await review.getByRole("button", { name: /^Secret:/ }).click();
+    await page.getByRole("button", { name: SECRET_NAME, exact: true }).click();
     await review.getByLabel(/Add check: Check that the page URL/).check();
     await expect(apply).toBeEnabled();
     await apply.click();
@@ -95,7 +96,7 @@ test.describe("browser check editor", () => {
 
     // Open the password step: it reads a secret, never a typed value.
     await editor.getByText("Type a secret value into field labeled 'Password'").click();
-    await expect(editor.getByLabel("Secret", { exact: true })).toHaveValue(SECRET_NAME);
+    await expect(editor.getByRole("button", { name: `Secret: ${SECRET_NAME}` })).toBeVisible();
     await expect(editor.getByLabel("Name in the steps")).toHaveValue("PASSWORD");
   });
 });

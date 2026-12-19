@@ -192,7 +192,8 @@ describe.skipIf(!IMAGE)("browser check editor in the browser image", () => {
       await page.getByLabel("Recording JSON").fill(recordingFor(target));
       await page.getByRole("dialog").getByRole("button", { name: "Import" }).click();
       const review = page.getByTestId("import-review");
-      await review.getByLabel("Secret", { exact: true }).fill("test_app_password");
+      await review.getByRole("button", { name: /^Secret:/ }).click();
+      await page.getByRole("button", { name: "test_app_password", exact: true }).click();
       await review.getByTestId("import-apply").click();
       const editor = page.getByTestId("browser-steps-editor");
       await editor.waitFor();
