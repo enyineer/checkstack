@@ -1,12 +1,11 @@
 import React from "react";
-import { FlaskConical } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   AutomationApi,
   type ProviderAction,
   type StepTestResult,
 } from "@checkstack/automation-common";
-import { Button, Label, ResultViewer, Textarea } from "@checkstack/ui";
+import { Button, Label, ResultViewer, StepTestDrawer, Textarea } from "@checkstack/ui";
 import { useAutomationRegistry, useExampleScope } from "./registry-context";
 import {
   initialStepTestContextText,
@@ -65,83 +64,91 @@ export const StepTestPanel: React.FC<{
     });
   };
 
+  const actions = (
+    <>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={!parsed.ok || mutation.isPending}
+        onClick={() => {
+          setConfirming(false);
+          run({ mode: "preview", confirm: false });
+        }}
+      >
+        Preview inputs
+      </Button>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={!parsed.ok || mutation.isPending || !supportsDryRun}
+        title={supportsDryRun ? undefined : "This action cannot simulate itself"}
+        onClick={() => {
+          setConfirming(false);
+          run({ mode: "dryRun", confirm: false });
+        }}
+      >
+        Dry run
+      </Button>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={!parsed.ok || mutation.isPending}
+        onClick={() => {
+          // Show exactly what would be sent before offering the real run.
+          setConfirming(true);
+          run({ mode: "execute", confirm: false });
+        }}
+      >
+        Run for real...
+      </Button>
+    </>
+  );
+
   return (
-    <div className="space-y-2 rounded border border-border bg-surface p-3" data-testid="step-test-panel">
-      <div className="flex items-center gap-1.5 text-xs font-medium">
-        <FlaskConical className="h-3.5 w-3.5" aria-hidden />
-        Test this step
-      </div>
-      <Label htmlFor="step-test-context" className="text-xs text-muted-foreground">
-        Fake data the step sees (trigger payload and earlier step outputs)
-      </Label>
-      <Textarea
-        id="step-test-context"
-        value={text}
-        onChange={(event) => setEdited({ key: seedKey, text: event.target.value })}
-        className="min-h-28 font-mono text-xs"
-        spellCheck={false}
-      />
-      {!parsed.ok && <p className="text-xs text-destructive">{parsed.error}</p>}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={!parsed.ok || mutation.isPending}
-          onClick={() => {
-            setConfirming(false);
-            run({ mode: "preview", confirm: false });
-          }}
-        >
-          Preview inputs
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={!parsed.ok || mutation.isPending || !supportsDryRun}
-          title={supportsDryRun ? undefined : "This action cannot simulate itself"}
-          onClick={() => {
-            setConfirming(false);
-            run({ mode: "dryRun", confirm: false });
-          }}
-        >
-          Dry run
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={!parsed.ok || mutation.isPending}
-          onClick={() => {
-            // Show exactly what would be sent before offering the real run.
-            setConfirming(true);
-            run({ mode: "execute", confirm: false });
-          }}
-        >
-          Run for real...
-        </Button>
-      </div>
-      {result && (
-        <div data-testid="step-test-result">
-          <ResultViewer result={stepTestEnvelope({ result })} density="compact" />
-        </div>
-      )}
-      {confirming && result?.needsConfirmation && (
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="destructive"
-            disabled={mutation.isPending}
-            onClick={() => {
-              run({ mode: "execute", confirm: true });
-              setConfirming(false);
-            }}
-          >
-            Yes, run it for real
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
-            Cancel
-          </Button>
-        </div>
-      )}
-    </div>
+    <StepTestDrawer
+      title="Test this step"
+      testId="step-test"
+      inputs={
+        <>
+          <Label htmlFor="step-test-context" className="text-xs text-muted-foreground">
+            Fake data the step sees (trigger payload and earlier step outputs)
+          </Label>
+          <Textarea
+            id="step-test-context"
+            value={text}
+            onChange={(event) => setEdited({ key: seedKey, text: event.target.value })}
+            className="min-h-28 font-mono text-xs"
+            spellCheck={false}
+          />
+          {!parsed.ok && <p className="text-xs text-destructive">{parsed.error}</p>}
+        </>
+      }
+      actions={actions}
+      result={
+        result && (
+          <>
+            <ResultViewer result={stepTestEnvelope({ result })} density="compact" />
+            {confirming && result.needsConfirmation && (
+            <div className="mt-2 flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={mutation.isPending}
+                onClick={() => {
+                  run({ mode: "execute", confirm: true });
+                  setConfirming(false);
+                }}
+              >
+                Yes, run it for real
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+                Cancel
+              </Button>
+            </div>
+            )}
+          </>
+        )
+      }
+    />
   );
 };
