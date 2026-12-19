@@ -79,6 +79,7 @@
       "describeIt": "function",
       "describeItInProcess": "function",
       "describeItService": "function",
+      "dropTestDatabase": "function",
       "encodeRconPacket": "function",
       "fakeAuthFor": "function",
       "freePort": "function",
