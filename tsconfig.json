@@ -607,6 +607,9 @@
       "path": "./plugins/healthcheck-postgres-backend"
     },
     {
+      "path": "./plugins/healthcheck-presets-backend"
+    },
+    {
       "path": "./plugins/healthcheck-rcon-backend"
     },
     {

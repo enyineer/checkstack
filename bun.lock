@@ -4722,6 +4722,23 @@
         "typescript": "^5.0.0",
       },
     },
+    "plugins/healthcheck-presets-backend": {
+      "name": "@checkstack/healthcheck-presets-backend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/healthcheck-backend-api": "workspace:*",
+      },
+      "devDependencies": {
+        "@checkstack/healthcheck-http-backend": "workspace:*",
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.0.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "plugins/healthcheck-rcon-backend": {
       "name": "@checkstack/healthcheck-rcon-backend",
       "version": "0.6.14",
@@ -5915,6 +5932,8 @@
     "@checkstack/healthcheck-ping-backend": ["@checkstack/healthcheck-ping-backend@workspace:plugins/healthcheck-ping-backend"],
 
     "@checkstack/healthcheck-postgres-backend": ["@checkstack/healthcheck-postgres-backend@workspace:plugins/healthcheck-postgres-backend"],
+
+    "@checkstack/healthcheck-presets-backend": ["@checkstack/healthcheck-presets-backend@workspace:plugins/healthcheck-presets-backend"],
 
     "@checkstack/healthcheck-rcon-backend": ["@checkstack/healthcheck-rcon-backend@workspace:plugins/healthcheck-rcon-backend"],
 

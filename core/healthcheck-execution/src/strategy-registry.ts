@@ -9,6 +9,7 @@ import type {
   HealthCheckRegistry,
   HealthCheckStrategy,
   RegisteredStrategy,
+  StrategyTemplate,
 } from "@checkstack/healthcheck-backend-api";
 
 /**
@@ -90,5 +91,71 @@ export class StrategyRegistry implements HealthCheckRegistry {
       ownerPluginId: entry.ownerPluginId,
       qualifiedId: entry.id,
     }));
+  }
+}
+
+/** One contribution of templates to a strategy. */
+interface TemplateContribution {
+  /** Qualified id of the strategy the templates are offered for. */
+  strategyId: string;
+  /** Distinguishes two contributions of one plugin to one strategy. */
+  slot: number;
+  templates: ReadonlyArray<StrategyTemplate>;
+}
+
+/**
+ * Templates plugins contribute to strategies they do not own (an Elasticsearch
+ * preset for the HTTP strategy). An owned registry, so uninstalling the
+ * contributing plugin withdraws its templates through the host's generic
+ * roster with no health-check special case.
+ */
+export class StrategyTemplateStore {
+  private nextSlot = 0;
+  private readonly registry = createOwnedRegistry<TemplateContribution>({
+    name: "healthcheck.template",
+    idMode: "prefix",
+    idOf: (contribution) => `${contribution.strategyId}#${contribution.slot}`,
+  });
+
+  /** Offer templates for a strategy on behalf of `owner`. */
+  register({
+    strategyId,
+    templates,
+    owner,
+  }: {
+    strategyId: string;
+    templates: ReadonlyArray<StrategyTemplate>;
+    owner: PluginMetadata;
+  }): { dispose(): void } {
+    const entry = this.registry.register({
+      owner,
+      definition: { strategyId, slot: this.nextSlot++, templates },
+    });
+    return { dispose: () => void this.registry.unregister({ id: entry.id }) };
+  }
+
+  /**
+   * The templates contributed for a strategy, in registration order. A
+   * template whose id the strategy already has (or an earlier contribution
+   * used) is skipped, so ids stay unique within the strategy.
+   */
+  templatesFor({
+    strategyId,
+    takenIds = [],
+  }: {
+    strategyId: string;
+    takenIds?: ReadonlyArray<string>;
+  }): StrategyTemplate[] {
+    const seen = new Set(takenIds);
+    const contributed: StrategyTemplate[] = [];
+    for (const contribution of this.registry.list()) {
+      if (contribution.strategyId !== strategyId) continue;
+      for (const template of contribution.templates) {
+        if (seen.has(template.id)) continue;
+        seen.add(template.id);
+        contributed.push(template);
+      }
+    }
+    return contributed;
   }
 }

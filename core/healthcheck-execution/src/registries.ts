@@ -2,8 +2,9 @@ import type { PluginMetadata } from "@checkstack/common";
 import type {
   HealthCheckCollectorExtensionPoint,
   HealthCheckStrategyExtensionPoint,
+  HealthCheckTemplateExtensionPoint,
 } from "@checkstack/healthcheck-backend-api";
-import { StrategyRegistry } from "./strategy-registry";
+import { StrategyRegistry, StrategyTemplateStore } from "./strategy-registry";
 import { CollectorRegistryStore } from "./collector-registry";
 
 /**
@@ -16,6 +17,12 @@ import { CollectorRegistryStore } from "./collector-registry";
 export function createHealthCheckRegistries(): {
   strategies: StrategyRegistry;
   collectors: CollectorRegistryStore;
+  /** Templates contributed to strategies owned by other plugins. */
+  templates: StrategyTemplateStore;
+  /** The `healthcheck.template` handle for ONE contributing plugin. */
+  templatePoint: (args: {
+    plugin: PluginMetadata;
+  }) => HealthCheckTemplateExtensionPoint;
   /** The `healthcheck.strategy` handle for ONE contributing plugin. */
   strategyPoint: (args: {
     plugin: PluginMetadata;
@@ -27,9 +34,15 @@ export function createHealthCheckRegistries(): {
 } {
   const strategies = new StrategyRegistry();
   const collectors = new CollectorRegistryStore();
+  const templates = new StrategyTemplateStore();
   return {
     strategies,
     collectors,
+    templates,
+    templatePoint: ({ plugin }) => ({
+      registerTemplates: ({ strategyId, templates: contributed }) =>
+        templates.register({ strategyId, templates: contributed, owner: plugin }),
+    }),
     strategyPoint: ({ plugin }) => ({
       register: (strategy) => strategies.register({ strategy, owner: plugin }),
     }),

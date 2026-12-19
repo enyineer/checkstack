@@ -70,15 +70,20 @@ export function persistedDraft(draft: EditorDraft): Omit<EditorDraft, "nameEdite
   };
 }
 
-/** A check item seeded with its collector's declared default rules. */
+/**
+ * A check item seeded with the rules its template names, or else its
+ * collector's declared default rules.
+ */
 export function seedEntry({
   collectorId,
   config,
+  assertions,
   collectorDefs,
   newId,
 }: {
   collectorId: string;
   config?: Record<string, unknown>;
+  assertions?: CollectorConfigEntry["assertions"];
   collectorDefs: ReadonlyArray<CollectorDto>;
   newId: () => string;
 }): CollectorConfigEntry {
@@ -87,7 +92,12 @@ export function seedEntry({
     id: newId(),
     collectorId,
     config: { ...config },
-    assertions: def ? structuredClone(def.result.defaults) : [],
+    assertions:
+      assertions === undefined
+        ? def
+          ? structuredClone(def.result.defaults)
+          : []
+        : structuredClone(assertions),
   };
 }
 
@@ -145,7 +155,13 @@ export function applyType({
     const existing = kept.find((entry) => entry.collectorId === item.collectorId);
     if (existing) continue;
     added.push(
-      seedEntry({ collectorId: item.collectorId, config: item.config, collectorDefs, newId }),
+      seedEntry({
+        collectorId: item.collectorId,
+        config: item.config,
+        assertions: item.assertions,
+        collectorDefs,
+        newId,
+      }),
     );
   }
   const baseConfig = strategyChanged ? {} : draft.strategyConfig;
