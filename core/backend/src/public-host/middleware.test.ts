@@ -54,6 +54,22 @@ describe("createHostRoutingMiddleware", () => {
     });
   });
 
+  it("never serves a top-level push-check mount on a public custom-domain host", async () => {
+    // Push pings live at /api/push/<token>. A status-page domain exposes only
+    // its allow-listed API paths, so the token endpoint is unreachable there;
+    // on the primary host the request passes through to the handler.
+    for (const path of ["/api/push/abc", "/api/push/abc/start", "/api/push/abc/fail"]) {
+      expect(await run("status.acme.com", path)).toEqual({
+        passed: false,
+        blocked: true,
+      });
+      expect(await run("app.acme.com", path)).toEqual({
+        passed: true,
+        blocked: false,
+      });
+    }
+  });
+
   it("404s a disallowed /api path on a matched public host", async () => {
     expect(await run("status.acme.com", "/api/statuspage/listStatusPages")).toEqual(
       { passed: false, blocked: true },

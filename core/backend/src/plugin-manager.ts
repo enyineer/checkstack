@@ -1,6 +1,7 @@
 import { hostServices } from "@checkstack/backend-api/host";
 import type { VerificationServiceImpl } from "./services/verification-service";
 import { bodyLimitFor } from "./plugin-manager/http-body-limits";
+import { topLevelBodyLimit } from "./plugin-manager/top-level-handlers";
 import type { Hono } from "hono";
 import { matchWellKnownHandler } from "./plugin-manager/well-known";
 import path from "node:path";
@@ -429,7 +430,12 @@ export class PluginManager {
 
   /** The largest request body `pathname` accepts (a plugin handler may opt into more than the default). */
   getRequestBodyLimit(pathname: string): number {
-    return bodyLimitFor({ handlers: this.pluginHttpHandlers, pathname });
+    return (
+      topLevelBodyLimit({
+        pathname,
+        isPluginId: (id) => this.pluginMetadataRegistry.has(id),
+      }) ?? bodyLimitFor({ handlers: this.pluginHttpHandlers, pathname })
+    );
   }
 
   /** Whether the plugin package was skipped as incompatible with this host. */
