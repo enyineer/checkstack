@@ -180,10 +180,11 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
               </div>
             </div>
 
-            <div className="grid gap-2 mt-2">
-              <div className="grid gap-2">
+            <div className="grid min-w-0 gap-2 mt-2">
+              <div className="grid min-w-0 gap-2">
                 <Label id="sat-image-label">Image</Label>
                 <SegmentedControl
+                  className="justify-self-start"
                   ariaLabel="Satellite image"
                   size="sm"
                   value={imageVariant}
@@ -224,7 +225,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
               </div>
               <pre
                 aria-labelledby="sat-deploy-command-label"
-                className="rounded-md bg-surface-inset p-3 text-xs font-mono overflow-x-auto whitespace-pre"
+                className="min-w-0 max-w-full rounded-md bg-surface-inset p-3 text-xs font-mono overflow-x-auto whitespace-pre"
               >
                 {deployCommand}
               </pre>
