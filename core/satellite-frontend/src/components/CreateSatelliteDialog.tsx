@@ -13,6 +13,7 @@ import {
   FormRow,
   Input,
   Label,
+  SegmentedControl,
   useToast,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
@@ -20,6 +21,11 @@ import {
   deriveSatelliteFormErrors,
   hasSatelliteFormErrors,
 } from "./offline-threshold.logic";
+import {
+  buildSatelliteDeployCommand,
+  SATELLITE_IMAGE_CHOICES,
+  type SatelliteImageVariant,
+} from "../lib/deploy-command";
 import { Copy, AlertTriangle } from "lucide-react";
 
 interface Props {
@@ -48,6 +54,8 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
   >();
   // Inline errors after the first submit; a failed create is shown in the form.
   const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [imageVariant, setImageVariant] =
+    useState<SatelliteImageVariant>("standard");
 
   const createMutation = satelliteClient.createSatellite.useMutation({
     toast: { ok: "Satellite created successfully" },
@@ -83,6 +91,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
     setName("");
     setRegion("");
     setCredentials(undefined);
+    setImageVariant("standard");
     setSubmitAttempted(false);
     createMutation.reset();
     onOpenChange(false);
@@ -99,27 +108,14 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
 
   // After creation, show credentials + a ready-to-run deploy command.
   if (credentials) {
-    // A satellite executes script checks in a FAIL-CLOSED sandbox, so its
-    // container needs the same two relaxations as the core (`--security-opt`);
-    // without them script checks are refused. The tuned seccomp profile is read
-    // by the Docker daemon from a host file at start, so we extract it from the
-    // image first (works offline / air-gapped - it ships inside the image).
-    const deployCommand = [
-      "# 1. Extract the sandbox seccomp profile from the image (one-time, works offline):",
-      "docker run --rm ghcr.io/enyineer/checkstack-satellite:latest \\",
-      "  print-seccomp > checkstack-userns.json",
-      "",
-      "# 2. Start the satellite:",
-      "docker run -d \\",
-      "  --name checkstack-satellite \\",
-      "  --restart unless-stopped \\",
-      "  --security-opt seccomp=checkstack-userns.json \\",
-      "  --security-opt systempaths=unconfined \\",
-      "  -e CHECKSTACK_CORE_URL=<your-core-url> \\",
-      `  -e CHECKSTACK_SATELLITE_CLIENT_ID=${credentials.clientId} \\`,
-      `  -e CHECKSTACK_SATELLITE_TOKEN=${credentials.token} \\`,
-      "  ghcr.io/enyineer/checkstack-satellite:latest",
-    ].join("\n");
+    const deployCommand = buildSatelliteDeployCommand({
+      variant: imageVariant,
+      clientId: credentials.clientId,
+      token: credentials.token,
+    });
+    const imageChoice = SATELLITE_IMAGE_CHOICES.find(
+      (choice) => choice.value === imageVariant,
+    );
     return (
       <Dialog open={open} onOpenChange={handleClose}>
         {/* Wide: the deploy command is long and must stay readable. */}
@@ -185,6 +181,33 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
             </div>
 
             <div className="grid gap-2 mt-2">
+              <div className="grid gap-2">
+                <Label id="sat-image-label">Image</Label>
+                <SegmentedControl
+                  ariaLabel="Satellite image"
+                  size="sm"
+                  value={imageVariant}
+                  options={SATELLITE_IMAGE_CHOICES.map(({ value, label }) => ({
+                    value,
+                    label,
+                  }))}
+                  onValueChange={setImageVariant}
+                />
+                <p
+                  className="text-xs text-muted-foreground"
+                  data-testid="sat-image-description"
+                >
+                  {imageChoice?.description}{" "}
+                  <a
+                    href="/checkstack/user-guide/installation/images/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  >
+                    Which image do I need?
+                  </a>
+                </p>
+              </div>
               <div className="flex items-center justify-between">
                 <Label id="sat-deploy-command-label">Deploy command</Label>
                 <Button
