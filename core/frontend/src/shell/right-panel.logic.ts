@@ -118,3 +118,40 @@ export function matchesShortcut({
  */
 export const DOCKED_PANEL_CLASS =
   "flex w-[380px] max-w-full shrink-0 flex-col border-l border-border bg-surface max-lg:sticky max-lg:top-[var(--shell-top-offset)] max-lg:h-[calc(100dvh-var(--shell-top-offset))] max-lg:self-start max-sm:fixed max-sm:inset-0 max-sm:z-40 max-sm:w-full";
+
+/** What the shell renders for an open panel. */
+export type PanelPresentation = "docked" | "sheet" | "bottom-dock";
+
+/**
+ * How an open panel is shown at the current width. `isMobile` is below `md`
+ * (768px), `isNarrow` below `lg` (1024px). A `bottom-dock` panel docks to the
+ * bottom edge across the whole narrow range: at tablet widths a 380px column
+ * beside the sidebar would leave the page a sliver. A `sheet` panel keeps the
+ * historic behaviour: modal below `md`, a docked column above.
+ */
+export function resolvePanelPresentation({
+  mobilePresentation,
+  isMobile,
+  isNarrow,
+}: {
+  mobilePresentation: "sheet" | "bottom-dock";
+  isMobile: boolean;
+  isNarrow: boolean;
+}): PanelPresentation {
+  if (mobilePresentation === "bottom-dock" && isNarrow) return "bottom-dock";
+  return isMobile ? "sheet" : "docked";
+}
+
+/** Share of the viewport height an expanded bottom dock may cover. */
+export const BOTTOM_DOCK_MAX_HEIGHT = "45dvh";
+
+/** CSS variable the dock publishes: its height, so the page can pad for it. */
+export const BOTTOM_DOCK_HEIGHT_VAR = "--shell-bottom-dock";
+
+/**
+ * Classes of the bottom dock: a NON-modal, OPAQUE card fixed to the bottom
+ * edge (no backdrop), clear of the home indicator, never taller than 45% of
+ * the viewport. Below the sidebar drawer (z-50) and the tour ring (z-60).
+ */
+export const BOTTOM_DOCK_CLASS =
+  "fixed inset-x-0 bottom-0 z-40 flex flex-col rounded-t-lg border-t border-border bg-card shadow-float pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] max-h-[45dvh]";

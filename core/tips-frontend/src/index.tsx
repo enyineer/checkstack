@@ -134,6 +134,9 @@ export const tipsPlugin = createFrontendPlugin({
         label: "Tour",
         hideToggle: true,
         keepParams: [TOUR_CHAPTER_PARAM],
+        // On a phone or tablet the tour must not cover the page it talks
+        // about: a non-modal card at the bottom edge, foldable to one row.
+        mobilePresentation: "bottom-dock",
       },
       load: () =>
         import("./tour/TourPanel").then((m) => ({

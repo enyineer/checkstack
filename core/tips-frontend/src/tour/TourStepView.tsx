@@ -12,6 +12,7 @@ export function TourStepView({
   index,
   active,
   onSelect,
+  onShow,
   onOpen,
   onAction,
 }: {
@@ -19,6 +20,8 @@ export function TourStepView({
   index: number;
   active: boolean;
   onSelect: () => void;
+  /** "Show me where": select the step and ring (reveal) its anchor. */
+  onShow: () => void;
   onOpen: () => void;
   onAction: () => void;
 }): React.ReactElement {
@@ -58,10 +61,20 @@ export function TourStepView({
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             {step.text}
           </p>
+          {step.anchorMissing && (
+            <p
+              role="status"
+              data-testid="tour-anchor-missing"
+              className="mt-2 rounded border border-border bg-surface-inset px-2 py-1.5 text-sm text-foreground"
+            >
+              This is on another page.
+              {step.canOpen && " Open it to see it there."}
+            </p>
+          )}
           {(step.canOpen || step.hasAnchor || step.action) && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {step.hasAnchor && (
-                <Button size="sm" variant="secondary" onClick={onSelect}>
+                <Button size="sm" variant="secondary" onClick={onShow}>
                   <Crosshair className="size-3.5" aria-hidden />
                   Show me where
                 </Button>

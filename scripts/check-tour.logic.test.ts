@@ -18,7 +18,7 @@ import {
   type FrontendPlugin,
 } from "../core/frontend-api/src/plugin.ts";
 import { defineTourChapters } from "../core/tips-common/src/tour-slot.ts";
-import { auditTour, extractSourceAnchors } from "./check-tour.logic.ts";
+import { anchorRevealProblem, auditTour, extractSourceAnchors } from "./check-tour.logic.ts";
 import { z } from "zod";
 import { proc } from "../core/common/src/index.ts";
 
@@ -152,6 +152,15 @@ describe("auditTour", () => {
     expect(audit("nav:route:demo.list")).toEqual([]);
     expect(audit("nav:route:demo.hidden")).toEqual(["unknown-anchor"]);
     expect(audit("nav:settings:missing")).toEqual(["unknown-anchor"]);
+  });
+
+  it("every sidebar anchor can be revealed on a narrow screen; Settings pages cannot", () => {
+    expect(anchorRevealProblem({ anchor: "nav:node:systems" })).toBeUndefined();
+    expect(anchorRevealProblem({ anchor: "nav:route:demo.list" })).toBeUndefined();
+    expect(anchorRevealProblem({ anchor: "nav:settings:auth.users" })).toContain(
+      "Settings navigation",
+    );
+    expect(anchorRevealProblem({ anchor: "nav:bogus:x" })).toContain("no way to reveal");
   });
 
   it("requires component anchors to exist and be used", () => {

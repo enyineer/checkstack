@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import {
   ExtensionComponent,
@@ -20,6 +20,8 @@ import {
   effectiveSidebarMode,
   isGroupCollapsed,
   parseGroupCollapseOverrides,
+  revealGroupOf,
+  revealNeedsDockedList,
   selectActiveNavRouteId,
   selectActiveRoot,
   selectNavGroups,
@@ -46,6 +48,7 @@ import { ChevronDown, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react
 import { IaNodeIcon } from "../shell/IaNodeIcon";
 import { useActiveSidebarMode } from "./useActiveSidebarMode";
 import { useAppRoutes } from "../shell/current-route";
+import { useShellNavigation } from "@checkstack/frontend-api";
 
 /** Tag a click on a sidebar link, for opt-in usage reporting. */
 const markSidebarClick = (event: React.MouseEvent): void =>
@@ -293,6 +296,26 @@ export function DockedNavList({
     [roots],
   );
 
+  // A reveal request (the tour's "Show me where") unfolds the group that holds
+  // the entry. Transient: never persisted, the person's own folds are theirs.
+  const { reveal } = useShellNavigation();
+  const handledNonce = useRef(0);
+  useEffect(() => {
+    // Once per request: a later change of `roots` must not undo the person's
+    // own fold while the request is still active.
+    if (!reveal || handledNonce.current === reveal.nonce) return;
+    handledNonce.current = reveal.nonce;
+    const group = revealGroupOf({ roots, anchor: reveal.anchor });
+    if (group === undefined) return;
+    if (group === activeRoot) {
+      setActiveFold(undefined);
+      return;
+    }
+    setOverrides((previous) =>
+      previous[group] === false ? previous : { ...previous, [group]: false },
+    );
+  }, [reveal, roots, activeRoot]);
+
   const collapsed = (node: IaNodeId): boolean => {
     if (node === activeRoot) {
       return activeFold?.root === node && activeFold.folded;
@@ -504,8 +527,12 @@ export function Sidebar({
   const { extension: modeExtension, backTo } = useActiveSidebarMode();
   // A sidebar mode (Settings) always renders docked; the stored docked / rail
   // preference is untouched, so the app sidebar returns as the user left it.
+  const { reveal } = useShellNavigation();
   const mode = effectiveSidebarMode({
-    preference: preferredMode,
+    // The rail keeps children in hover flyouts: revealing one shows the list.
+    preference: revealNeedsDockedList({ anchor: reveal?.anchor })
+      ? "docked"
+      : preferredMode,
     modeActive: modeExtension !== undefined,
   });
   const rail = mode === "rail";

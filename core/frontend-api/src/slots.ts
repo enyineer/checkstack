@@ -400,12 +400,52 @@ export interface ShellRightPanelMetadata extends SlotOrdering {
    * nobody gets a button that opens a "no access" screen.
    */
   gate?: Gate;
+  /**
+   * How the panel presents itself on a narrow screen. `"sheet"` (default)
+   * is a modal sheet below `md` that covers the page: right for a panel that
+   * is a full task of its own (the Assistant). `"bottom-dock"` is a NON-modal
+   * card docked to the bottom edge below `lg` with no backdrop, so the page
+   * stays visible and usable while the panel is open: right for a panel that
+   * talks ABOUT the page (the tour). A bottom-dock panel can be collapsed to
+   * one compact row (see {@link ShellRightPanelContext.collapsed}).
+   */
+  mobilePresentation?: ShellPanelMobilePresentation;
+}
+
+/** See {@link ShellRightPanelMetadata.mobilePresentation}. */
+export type ShellPanelMobilePresentation = "sheet" | "bottom-dock";
+
+/** The presentation a panel gets when it declares none. */
+export const DEFAULT_PANEL_MOBILE_PRESENTATION: ShellPanelMobilePresentation =
+  "sheet";
+
+/** The effective narrow-screen presentation of a panel's metadata. */
+export function resolveMobilePresentation({
+  metadata,
+}: {
+  metadata: Pick<ShellRightPanelMetadata, "mobilePresentation"> | undefined;
+}): ShellPanelMobilePresentation {
+  return metadata?.mobilePresentation ?? DEFAULT_PANEL_MOBILE_PRESENTATION;
 }
 
 /** Context of a {@link ShellRightPanelSlot} extension. */
 export interface ShellRightPanelContext {
   /** Close the panel. */
   onClose: () => void;
+  /**
+   * How the shell currently shows the panel: `"docked"` (a column beside the
+   * page), `"sheet"` (modal, over the page) or `"bottom-dock"` (non-modal, at
+   * the bottom edge).
+   */
+  presentation: "docked" | "sheet" | "bottom-dock";
+  /**
+   * Whether a `"bottom-dock"` panel is collapsed to one compact row. The panel
+   * stays mounted either way (its state survives); while collapsed it should
+   * render only a one-line summary. Always false for the other presentations.
+   */
+  collapsed: boolean;
+  /** Collapse or expand a `"bottom-dock"` panel (no-op elsewhere). */
+  setCollapsed: (collapsed: boolean) => void;
 }
 
 /**

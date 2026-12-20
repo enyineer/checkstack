@@ -1,8 +1,13 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
-import { act, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import * as realUi from "@checkstack/ui";
+import {
+  ShellNavigationContext,
+  type NavRevealRequest,
+  type ShellNavigation,
+} from "@checkstack/frontend-api";
 
 const realUiModule = { ...realUi };
 let lowPower = false;
@@ -86,5 +91,142 @@ describe("TourHighlight", () => {
     });
     expect(ring()?.className).toContain("pointer-events-none");
     expect(ring()?.getAttribute("aria-hidden")).toBe("true");
+  });
+});
+
+function shellNav({
+  reveal,
+  revealNavEntry = mock(),
+  clearReveal = mock(),
+}: {
+  reveal?: NavRevealRequest;
+  revealNavEntry?: ReturnType<typeof mock>;
+  clearReveal?: ReturnType<typeof mock>;
+}): ShellNavigation {
+  return {
+    mobileNavOpen: reveal !== undefined,
+    reveal,
+    revealNavEntry: revealNavEntry as unknown as ShellNavigation["revealNavEntry"],
+    clearReveal: clearReveal as unknown as ShellNavigation["clearReveal"],
+  };
+}
+
+function tree({
+  shell,
+  anchor = "nav:route:incident.list",
+  showNonce,
+  onStatus,
+}: {
+  shell: ShellNavigation;
+  anchor?: string;
+  showNonce: number;
+  onStatus?: (props: { status: "found" | "missing"; nonce: number }) => void;
+}) {
+  return (
+    <MemoryRouter>
+      <ShellNavigationContext.Provider value={shell}>
+        <TourHighlight anchor={anchor} showNonce={showNonce} onStatus={onStatus} />
+      </ShellNavigationContext.Provider>
+    </MemoryRouter>
+  );
+}
+
+describe("TourHighlight reveal (Show me where on a narrow screen)", () => {
+  beforeEach(() => {
+    lowPower = false;
+    for (const el of document.querySelectorAll("[data-tour]")) el.remove();
+  });
+
+  it("asks the shell to reveal a hidden nav entry, once, then rings it when it appears", async () => {
+    const revealNavEntry = mock();
+    const onStatus = mock();
+    const shell = shellNav({ revealNavEntry });
+    await act(async () => {
+      render(tree({ shell, showNonce: 1, onStatus }));
+    });
+    expect(revealNavEntry).toHaveBeenCalledTimes(1);
+    expect(revealNavEntry).toHaveBeenCalledWith({ anchor: "nav:route:incident.list" });
+    expect(ring()).toBeNull();
+    // The drawer rendered the entry.
+    await act(async () => {
+      addAnchor({ anchor: "nav:route:incident.list" });
+      await Promise.resolve();
+    });
+    expect(ring()).not.toBeNull();
+    expect(onStatus).toHaveBeenCalledWith({ status: "found", nonce: 1 });
+    expect(revealNavEntry).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not open anything for a passive look (a step merely became active)", async () => {
+    const revealNavEntry = mock();
+    await act(async () => {
+      render(tree({ shell: shellNav({ revealNavEntry }), showNonce: 0 }));
+    });
+    expect(revealNavEntry).not.toHaveBeenCalled();
+  });
+
+  it("does not reveal what is already visible", async () => {
+    addAnchor({ anchor: "nav:route:incident.list" });
+    const revealNavEntry = mock();
+    await act(async () => {
+      render(tree({ shell: shellNav({ revealNavEntry }), showNonce: 1 }));
+    });
+    expect(revealNavEntry).not.toHaveBeenCalled();
+    expect(ring()).not.toBeNull();
+  });
+
+  it("reports missing (and hands the sidebar back) when the entry never appears", async () => {
+    const onStatus = mock();
+    const clearReveal = mock();
+    const shell = shellNav({ clearReveal });
+    await act(async () => {
+      render(tree({ shell, showNonce: 1, onStatus }));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2100));
+    });
+    expect(onStatus).toHaveBeenCalledWith({ status: "missing", nonce: 1 });
+    expect(clearReveal).toHaveBeenCalled();
+    expect(ring()).toBeNull();
+  });
+
+  it("reports missing for a page anchor that is not on this page", async () => {
+    const onStatus = mock();
+    await act(async () => {
+      render(tree({ shell: shellNav({}), anchor: "incident.create", showNonce: 1, onStatus }));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2100));
+    });
+    expect(onStatus).toHaveBeenCalledWith({ status: "missing", nonce: 1 });
+  });
+
+  it("drops the ring when the shell ends the reveal (the drawer was closed)", async () => {
+    addAnchor({ anchor: "nav:route:incident.list" });
+    const open = shellNav({ reveal: { anchor: "nav:route:incident.list", nonce: 1 } });
+    let view: ReturnType<typeof render>;
+    await act(async () => {
+      view = render(tree({ shell: open, showNonce: 1 }));
+    });
+    expect(ring()).not.toBeNull();
+    // The press that revealed it marked the reveal active; closing ends it.
+    await act(async () => {
+      view.rerender(tree({ shell: shellNav({}), showNonce: 1 }));
+    });
+    expect(ring()).toBeNull();
+  });
+
+  it("ends the highlight and the reveal when the ringed element is pressed", async () => {
+    const element = addAnchor({ anchor: "nav:route:incident.list" });
+    const clearReveal = mock();
+    await act(async () => {
+      render(tree({ shell: shellNav({ clearReveal }), showNonce: 1 }));
+    });
+    expect(ring()).not.toBeNull();
+    await act(async () => {
+      fireEvent.click(element);
+    });
+    expect(ring()).toBeNull();
+    expect(clearReveal).toHaveBeenCalled();
   });
 });

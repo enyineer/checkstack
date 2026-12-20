@@ -19,6 +19,7 @@ import {
   iaRootOf,
   listedAncestorOf,
   matchRouteId,
+  revealTarget,
   type IaTree,
 } from "@checkstack/frontend-api";
 
@@ -395,4 +396,36 @@ export function nextBackTo({
 }): string {
   if (resolveSidebarMode({ pathname, modes }) === undefined) return current;
   return previous ?? BACK_TO_APP_FALLBACK;
+}
+
+/**
+ * The level-1 group a reveal request must unfold: the one whose children hold
+ * the anchored `nav:route:<id>` entry. Level-1 (`nav:node:`) and settings
+ * entries sit in no foldable group, so they name none. Pure.
+ */
+export function revealGroupOf<R extends { id: string }>({
+  roots,
+  anchor,
+}: {
+  roots: readonly SidebarRoot<R>[];
+  anchor: string;
+}): IaNodeId | undefined {
+  const target = revealTarget({ anchor });
+  if (target?.kind !== "route") return undefined;
+  return roots.find((root) =>
+    root.children.some((child) => child.id === target.id),
+  )?.id;
+}
+
+/**
+ * Whether the anchored entry exists only in the docked LIST (a child entry),
+ * not in the 88px rail (whose children live in hover flyouts). A reveal of
+ * such an entry shows the list for its duration. Pure.
+ */
+export function revealNeedsDockedList({
+  anchor,
+}: {
+  anchor: string | undefined;
+}): boolean {
+  return anchor !== undefined && revealTarget({ anchor })?.kind === "route";
 }

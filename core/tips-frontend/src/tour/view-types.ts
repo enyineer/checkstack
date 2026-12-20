@@ -33,6 +33,11 @@ export interface StepViewData {
   canOpen: boolean;
   /** The step names a real element ("Show me where"). */
   hasAnchor: boolean;
+  /**
+   * "Show me where" looked for the element and it is neither on this page nor
+   * in the navigation: the step says so instead of showing nothing.
+   */
+  anchorMissing?: boolean;
   /** The step's action, present only when the person may do it. */
   action?: { label: string };
   /** True / false when done detection exists, undefined otherwise. */

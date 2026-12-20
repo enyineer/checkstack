@@ -1,40 +1,106 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router";
+import { useShellNavigation } from "@checkstack/frontend-api";
 import { cn, usePerformance } from "@checkstack/ui";
 import { findAnchorElement } from "./anchor";
+import {
+  MAX_SETTLE_FRAMES,
+  SETTLED_FRAMES,
+  giveUpDelay,
+  sameBox,
+  shouldRequestReveal,
+  type AnchorStatus,
+} from "./highlight.logic";
 
 const RING_PADDING = 4;
-const GIVE_UP_AFTER_MS = 5000;
 
 /**
  * A ring on the real element a step names (a `data-tour` anchor). The ring is a
  * fixed overlay: it never touches the element's own styles and never blocks
  * clicks. Under `isLowPower` (reduce motion, OS preference) it is a static
- * ring with an instant scroll; otherwise it pulses gently. When the element is
- * not on the page the ring simply is not drawn (the step stays readable).
+ * ring with an instant scroll; otherwise it pulses gently.
+ *
+ * `showNonce` counts "Show me where" presses (0: none yet). An explicit
+ * request that cannot find a sidebar entry asks the shell to reveal it (open
+ * the drawer, unfold the group), then waits for it. Whatever the outcome,
+ * `onStatus` reports it, so the step can say "this is on another page"
+ * instead of showing nothing. Closing the drawer, or pressing the ringed
+ * element, ends the highlight.
  */
 export function TourHighlight({
   anchor,
+  showNonce = 0,
+  onStatus,
 }: {
   anchor: string | undefined;
+  showNonce?: number;
+  onStatus?: (props: { status: AnchorStatus; nonce: number }) => void;
 }): React.ReactPortal | null {
   const { isLowPower } = usePerformance();
   const { pathname } = useLocation();
+  const { reveal, revealNavEntry, clearReveal } = useShellNavigation();
   const [rect, setRect] = useState<DOMRect | undefined>();
+  const [dismissedKey, setDismissedKey] = useState<string | undefined>();
+  const key = `${anchor ?? ""}:${showNonce}`;
+  const dismissed = dismissedKey === key;
+
+  // The shell hooks change identity with its state; the effect below must not
+  // re-run (and re-reveal) because of that.
+  const shell = useRef({ revealNavEntry, clearReveal, onStatus });
+  shell.current = { revealNavEntry, clearReveal, onStatus };
+  const requestedNonceRef = useRef(0);
+  const revealActiveRef = useRef(false);
+
+  // The shell ended the reveal (the person closed the drawer): the entry is
+  // out of view, so the ring goes with it.
+  useEffect(() => {
+    if (reveal === undefined && revealActiveRef.current) {
+      revealActiveRef.current = false;
+      setDismissedKey(key);
+    } else if (reveal !== undefined) {
+      revealActiveRef.current = true;
+    }
+  }, [reveal, key]);
 
   useEffect(() => {
-    if (!anchor) {
+    if (!anchor || dismissed) {
       setRect(undefined);
       return;
     }
+    const explicit = showNonce > 0;
     let element: HTMLElement | undefined;
     let observer: MutationObserver | undefined;
     let giveUp: ReturnType<typeof setTimeout> | undefined;
+    let frame: number | undefined;
     let revealed = false;
+    let reported = false;
 
+    const report = (status: AnchorStatus): void => {
+      if (!explicit || reported) return;
+      reported = true;
+      shell.current.onStatus?.({ status, nonce: showNonce });
+    };
     const measure = (): void => {
       setRect(element ? element.getBoundingClientRect() : undefined);
+    };
+    // A drawer slides in: follow the entry until it stops moving.
+    const settle = (): void => {
+      let last = element?.getBoundingClientRect();
+      let still = 0;
+      let frames = 0;
+      const step = (): void => {
+        frames += 1;
+        if (!element || !last) return;
+        const now = element.getBoundingClientRect();
+        still = sameBox({ a: now, b: last }) ? still + 1 : 0;
+        last = now;
+        measure();
+        if (still < SETTLED_FRAMES && frames < MAX_SETTLE_FRAMES) {
+          frame = requestAnimationFrame(step);
+        }
+      };
+      frame = requestAnimationFrame(step);
     };
     const locate = (): boolean => {
       element = findAnchorElement({ anchor, root: document });
@@ -48,31 +114,79 @@ export function TourHighlight({
           block: "nearest",
           behavior: isLowPower ? "auto" : "smooth",
         });
+        if (!isLowPower || revealActiveRef.current) settle();
+        // Pressing the ringed element is the answer: the highlight is done.
+        element.addEventListener(
+          "click",
+          () => {
+            setDismissedKey(key);
+            revealActiveRef.current = false;
+            shell.current.clearReveal();
+          },
+          { once: true },
+        );
       }
       measure();
+      report("found");
       return true;
     };
 
-    if (!locate()) {
-      // The page may still be rendering: watch for the element, but only for a
-      // moment (no polling, nothing left running afterwards).
+    const found = locate();
+    if (
+      shouldRequestReveal({
+        anchor,
+        found,
+        explicit,
+        alreadyRequested: requestedNonceRef.current === showNonce,
+      })
+    ) {
+      requestedNonceRef.current = showNonce;
+      revealActiveRef.current = true;
+      shell.current.revealNavEntry({ anchor });
+    }
+    if (!found) {
+      // The page may still be rendering (or the drawer opening): watch for
+      // the element, but only for a moment (no polling, nothing left running
+      // afterwards).
       observer = new MutationObserver(() => {
         if (locate()) observer?.disconnect();
       });
       observer.observe(document.body, { childList: true, subtree: true });
-      giveUp = setTimeout(() => observer?.disconnect(), GIVE_UP_AFTER_MS);
+      giveUp = setTimeout(() => {
+        observer?.disconnect();
+        if (!element) {
+          report("missing");
+          // Nothing was found: do not leave the drawer open on an empty list.
+          if (revealActiveRef.current) {
+            revealActiveRef.current = false;
+            shell.current.clearReveal();
+          }
+        }
+      }, giveUpDelay({ explicit }));
     }
     globalThis.addEventListener("resize", measure);
     globalThis.addEventListener("scroll", measure, true);
     return () => {
       observer?.disconnect();
       if (giveUp) clearTimeout(giveUp);
+      if (frame !== undefined) cancelAnimationFrame(frame);
       globalThis.removeEventListener("resize", measure);
       globalThis.removeEventListener("scroll", measure, true);
     };
-  }, [anchor, pathname, isLowPower]);
+  }, [anchor, pathname, isLowPower, showNonce, dismissed, key]);
 
-  if (!rect || typeof document === "undefined") return null;
+  // Leaving the step (or the tour) hands the sidebar back.
+  useEffect(
+    () => () => {
+      if (revealActiveRef.current) {
+        revealActiveRef.current = false;
+        shell.current.clearReveal();
+      }
+    },
+    [anchor],
+  );
+
+  if (!rect || dismissed || typeof document === "undefined") return null;
   return createPortal(
     <div
       aria-hidden

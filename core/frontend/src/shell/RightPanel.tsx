@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigationType, useSearchParams } from "react-router";
-import { X } from "lucide-react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { PUBLIC_GATE } from "@checkstack/common";
 import {
   ExtensionComponent,
   ShellRightPanelSlot,
   accessApiRef,
+  resolveMobilePresentation,
   useApi,
   useSlotExtensions,
   useText,
@@ -20,6 +21,7 @@ import {
   cn,
   focusRing,
   useIsMobile,
+  useMediaQuery,
 } from "@checkstack/ui";
 import {
   PANEL_PARAM,
@@ -29,7 +31,10 @@ import {
   pickPanelParams,
   togglePanelParams,
   withPanelParams,
+  BOTTOM_DOCK_CLASS,
+  BOTTOM_DOCK_HEIGHT_VAR,
   DOCKED_PANEL_CLASS,
+  resolvePanelPresentation,
 } from "./right-panel.logic";
 
 type PanelEntry = SlotExtensionEntry<typeof ShellRightPanelSlot>;
@@ -165,6 +170,120 @@ export function RightPanel({
   return <OpenPanel key={panel.id} panel={panel} close={close} />;
 }
 
+/** Below Tailwind's `lg` (1024px): where the sidebar is no longer beside a wide page. */
+const NARROW_QUERY = "(max-width: 1023px)";
+
+/**
+ * Publishes the dock's height as `--shell-bottom-dock` on the document root
+ * (the shell root pads its bottom by it), so the end of the page is never
+ * hidden behind the dock. Removed again when the dock goes away.
+ */
+function useDockHeightVariable({
+  element,
+}: {
+  element: HTMLElement | null;
+}): void {
+  useEffect(() => {
+    if (!element) return;
+    const root = document.documentElement;
+    const publish = (): void => {
+      root.style.setProperty(
+        BOTTOM_DOCK_HEIGHT_VAR,
+        `${element.getBoundingClientRect().height}px`,
+      );
+    };
+    publish();
+    if (typeof ResizeObserver === "undefined") {
+      return () => root.style.removeProperty(BOTTOM_DOCK_HEIGHT_VAR);
+    }
+    const observer = new ResizeObserver(publish);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty(BOTTOM_DOCK_HEIGHT_VAR);
+    };
+  }, [element]);
+}
+
+/**
+ * A panel docked to the bottom edge on a narrow screen: non-modal (no
+ * backdrop, no focus trap, the page above keeps scrolling and clicking), an
+ * opaque card, a landmark rather than a dialog. The header collapses it to one
+ * compact row the panel fills itself (it stays mounted, its state survives).
+ */
+function BottomDock({
+  label,
+  collapsed,
+  onCollapsedChange,
+  close,
+  children,
+}: {
+  label: string | undefined;
+  collapsed: boolean;
+  onCollapsedChange: (collapsed: boolean) => void;
+  close: () => void;
+  children: React.ReactNode;
+}): React.ReactElement {
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  useDockHeightVariable({ element });
+  const name = label ?? "panel";
+  const bodyId = React.useId();
+  return (
+    <aside
+      ref={setElement}
+      aria-label={label}
+      data-testid="right-panel-dock"
+      data-collapsed={collapsed ? "true" : "false"}
+      data-nav-ok="right-hand tool panel, not navigation"
+      className={BOTTOM_DOCK_CLASS}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.defaultPrevented) {
+          event.stopPropagation();
+          close();
+        }
+      }}
+    >
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+        <h2 className="truncate text-sm font-bold text-foreground">{label}</h2>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onCollapsedChange(!collapsed)}
+            aria-expanded={!collapsed}
+            aria-controls={bodyId}
+            aria-label={`${collapsed ? "Expand" : "Collapse"} ${name}`}
+            data-testid="right-panel-dock-toggle"
+            className={cn(
+              "flex size-8 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground",
+              focusRing,
+            )}
+          >
+            {collapsed ? (
+              <ChevronUp className="size-4" aria-hidden />
+            ) : (
+              <ChevronDown className="size-4" aria-hidden />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={close}
+            aria-label={`Close ${name}`}
+            className={cn(
+              "flex size-8 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground",
+              focusRing,
+            )}
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+      </div>
+      <div id={bodyId} className="min-h-0 flex-1 overflow-y-auto">
+        {children}
+      </div>
+    </aside>
+  );
+}
+
 function OpenPanel({
   panel,
   close,
@@ -174,15 +293,44 @@ function OpenPanel({
 }): React.ReactElement | null {
   const allowed = usePanelAllowed({ panel });
   const isMobile = useIsMobile();
+  const isNarrow = useMediaQuery({ query: NARROW_QUERY, fallback: false });
+  const [dockCollapsed, setDockCollapsed] = useState(false);
   const t = useText();
   if (!allowed) return null;
   const label =
     panel.metadata?.label === undefined ? undefined : t(panel.metadata.label);
+  const presentation = resolvePanelPresentation({
+    mobilePresentation: resolveMobilePresentation({ metadata: panel.metadata }),
+    isMobile,
+    isNarrow,
+  });
+  const collapsed = presentation === "bottom-dock" && dockCollapsed;
   const body = (
-    <ExtensionComponent extension={panel} context={{ onClose: close }} />
+    <ExtensionComponent
+      extension={panel}
+      context={{
+        onClose: close,
+        presentation,
+        collapsed,
+        setCollapsed: setDockCollapsed,
+      }}
+    />
   );
 
-  if (isMobile) {
+  if (presentation === "bottom-dock") {
+    return (
+      <BottomDock
+        label={label}
+        collapsed={collapsed}
+        onCollapsedChange={setDockCollapsed}
+        close={close}
+      >
+        {body}
+      </BottomDock>
+    );
+  }
+
+  if (presentation === "sheet") {
     return (
       <Sheet
         open

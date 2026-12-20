@@ -31,6 +31,7 @@ export * from "./home-state";
 export * from "./environment-directory";
 export * from "./page-context";
 export * from "./kiosk";
+export * from "./shell-navigation";
 export * from "./settings";
 export * from "./findability";
 export * from "./navigation-source";

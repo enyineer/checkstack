@@ -64,10 +64,21 @@ const { TourPanel } = await import("./TourPanel");
 
 const MANAGE = `${widgetsAccess.widget.manage.pluginId}.${widgetsAccess.widget.manage.id}`;
 
-function renderPanel({ onClose = () => {}, entry = "/?panel=tour&chapter=widgets.widgets" } = {}) {
+function renderPanel({
+  onClose = () => {},
+  entry = "/?panel=tour&chapter=widgets.widgets",
+  presentation = "docked" as "docked" | "sheet" | "bottom-dock",
+  collapsed = false,
+  setCollapsed = (_collapsed: boolean) => {},
+} = {}) {
   return render(
     <MemoryRouter initialEntries={[entry]}>
-      <TourPanel onClose={onClose} />
+      <TourPanel
+        onClose={onClose}
+        presentation={presentation}
+        collapsed={collapsed}
+        setCollapsed={setCollapsed}
+      />
     </MemoryRouter>,
   );
 }
@@ -109,6 +120,42 @@ describe("TourPanel", () => {
     view.unmount();
     expect(document.activeElement).toBe(opener);
     opener.remove();
+  });
+
+  describe("on a narrow screen (bottom dock)", () => {
+    it("folds the dock when 'Show me where' is pressed, so the page is visible", () => {
+      const setCollapsed = mock();
+      const { getAllByText } = renderPanel({ presentation: "bottom-dock", setCollapsed });
+      fireEvent.click(getAllByText("Show me where")[0]);
+      expect(setCollapsed).toHaveBeenCalledWith(true);
+    });
+
+    it("leaves a docked column alone", () => {
+      const setCollapsed = mock();
+      const { getAllByText } = renderPanel({ presentation: "docked", setCollapsed });
+      fireEvent.click(getAllByText("Show me where")[0]);
+      expect(setCollapsed).toHaveBeenCalledWith(false);
+    });
+
+    it("collapsed: one row with the current step, the steps kept mounted but hidden", () => {
+      const setCollapsed = mock();
+      const view = renderPanel({ presentation: "bottom-dock", collapsed: true, setCollapsed });
+      const row = view.getByTestId("tour-collapsed-row");
+      expect(row.textContent).toContain("1/");
+      expect(row.textContent).toContain("Show steps");
+      expect(view.container.querySelector("[hidden]")).not.toBeNull();
+      fireEvent.click(row);
+      expect(setCollapsed).toHaveBeenCalledWith(false);
+    });
+
+    it("collapsed on the chapter list: a one-row prompt", () => {
+      const view = renderPanel({
+        entry: "/?panel=tour",
+        presentation: "bottom-dock",
+        collapsed: true,
+      });
+      expect(view.getByTestId("tour-collapsed-row").textContent).toContain("Pick a chapter");
+    });
   });
 
   it("marks the chapter done from the footer", () => {

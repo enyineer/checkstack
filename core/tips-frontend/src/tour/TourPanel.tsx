@@ -21,6 +21,9 @@ import {
 import { TourChapterListView } from "./TourChapterListView";
 import { TourChapterShell } from "./TourChapterShell";
 import { TourHighlight } from "./TourHighlight";
+import { TourCollapsedRow } from "./TourCollapsedRow";
+import { dockAfterShow, dockAfterStatus } from "./dock.logic";
+import type { AnchorStatus } from "./highlight.logic";
 import { TourStepView } from "./TourStepView";
 import type { ChapterCardData, StepViewData } from "./view-types";
 import { useTourActions } from "./useTourActions";
@@ -30,6 +33,13 @@ import { useVerdicts, visibleSteps } from "./verdict-store";
 import { hasDistinctOpenTarget, withTourPanel } from "./tour-links";
 
 const useNoDone = (): boolean | undefined => undefined;
+
+/** What a chapter needs of the shell's bottom dock (narrow screens). */
+interface DockControl {
+  presentation: ShellRightPanelContext["presentation"];
+  collapsed: boolean;
+  setCollapsed: (collapsed: boolean) => void;
+}
 
 function toCard({
   model,
@@ -73,16 +83,20 @@ function StepConnector({
   step,
   index,
   active,
+  anchorMissing,
   doneHook,
   onSelect,
+  onShow,
   onDoneChange,
 }: {
   chapterId: string;
   step: TourStepDef;
   index: number;
   active: boolean;
+  anchorMissing: boolean;
   doneHook: (() => boolean | undefined) | undefined;
   onSelect: () => void;
+  onShow: () => void;
   onDoneChange: (props: { stepId: string; done: boolean | undefined }) => void;
 }): React.ReactElement {
   const navigate = useNavigate();
@@ -102,6 +116,7 @@ function StepConnector({
     // "Open it" would only repeat an action that goes to the same page.
     canOpen: hasDistinctOpenTarget({ step }),
     hasAnchor: step.anchor !== undefined,
+    anchorMissing: active && anchorMissing,
     action: allowed && step.action ? { label: resolveText(step.action.label) } : undefined,
     done,
   });
@@ -111,6 +126,7 @@ function StepConnector({
       index={index}
       active={active}
       onSelect={onSelect}
+      onShow={onShow}
       onOpen={() => {
         if (step.route) go(resolveRoute(step.route));
       }}
@@ -131,6 +147,7 @@ function ChapterView({
   chapter,
   level,
   stepDone,
+  dock,
   onBack,
   onMarkDone,
 }: {
@@ -138,6 +155,7 @@ function ChapterView({
   chapter: TourChapterDef;
   level: ChapterCardData["level"];
   stepDone: Record<string, (() => boolean | undefined) | undefined>;
+  dock: DockControl;
   onBack: () => void;
   onMarkDone: () => void;
 }): React.ReactElement {
@@ -147,6 +165,9 @@ function ChapterView({
     [chapter, level, verdicts],
   );
   const [activeId, setActiveId] = useState<string | undefined>(steps[0]?.id);
+  // "Show me where" presses (0: none) and whether the last one found nothing.
+  const [showNonce, setShowNonce] = useState(0);
+  const [missingNonce, setMissingNonce] = useState<number | undefined>();
   const [doneMap, setDoneMap] = useState<Record<string, boolean | undefined>>(
     {},
   );
@@ -170,29 +191,73 @@ function ChapterView({
   }, [allDone, onMarkDone]);
 
   const activeStep = steps.find((step) => step.id === activeId);
+  const activeIndex = activeStep ? steps.indexOf(activeStep) : -1;
+  const { collapsed, setCollapsed } = dock;
+
+  const onShow = useCallback(
+    (stepId: string) => {
+      setActiveId(stepId);
+      setMissingNonce(undefined);
+      setShowNonce((previous) => previous + 1);
+      // The page (and the sidebar entry) must be visible, not the tour.
+      setCollapsed(dockAfterShow({ presentation: dock.presentation }));
+    },
+    [setCollapsed, dock.presentation],
+  );
+  const onStatus = useCallback(
+    ({ status, nonce }: { status: AnchorStatus; nonce: number }) => {
+      if (status === "missing") setMissingNonce(nonce);
+      const next = dockAfterStatus({ presentation: dock.presentation, status });
+      if (next !== undefined) setCollapsed(next);
+    },
+    [setCollapsed, dock.presentation],
+  );
   return (
     <>
-      <TourChapterShell
-        chapter={toCard({ model, chapter, level })}
-        doneCount={detected.length > 0 ? detectedDone.length : undefined}
-        total={steps.length}
-        onBack={onBack}
-        onMarkDone={onMarkDone}
-      >
-        {steps.map((step, index) => (
-          <StepConnector
-            key={`${level}:${step.id}`}
-            chapterId={chapter.id}
-            step={step}
-            index={index}
-            active={step.id === activeId}
-            doneHook={stepDone[`${chapter.id}/${step.id}`]}
-            onSelect={() => setActiveId(step.id)}
-            onDoneChange={onDoneChange}
-          />
-        ))}
-      </TourChapterShell>
-      <TourHighlight anchor={activeStep?.anchor} />
+      {/* Hidden, not unmounted, while collapsed: the active step, the done
+          marks and the highlight survive the dock folding away. */}
+      <div hidden={collapsed}>
+        <TourChapterShell
+          chapter={toCard({ model, chapter, level })}
+          doneCount={detected.length > 0 ? detectedDone.length : undefined}
+          total={steps.length}
+          onBack={onBack}
+          onMarkDone={onMarkDone}
+        >
+          {steps.map((step, index) => (
+            <StepConnector
+              key={`${level}:${step.id}`}
+              chapterId={chapter.id}
+              step={step}
+              index={index}
+              active={step.id === activeId}
+              anchorMissing={
+                missingNonce !== undefined && missingNonce === showNonce
+              }
+              doneHook={stepDone[`${chapter.id}/${step.id}`]}
+              onSelect={() => setActiveId(step.id)}
+              onShow={() => onShow(step.id)}
+              onDoneChange={onDoneChange}
+            />
+          ))}
+        </TourChapterShell>
+      </div>
+      {collapsed && (
+        <TourCollapsedRow
+          title={activeStep ? resolveText(activeStep.title) : "Tour"}
+          position={
+            activeIndex >= 0
+              ? { index: activeIndex, total: steps.length }
+              : undefined
+          }
+          onExpand={() => setCollapsed(false)}
+        />
+      )}
+      <TourHighlight
+        anchor={activeStep?.anchor}
+        showNonce={showNonce}
+        onStatus={onStatus}
+      />
     </>
   );
 }
@@ -203,7 +268,16 @@ function ChapterView({
  * while the person clicks around. Esc closes it and focus returns to whatever
  * opened it.
  */
-export function TourPanel({ onClose }: ShellRightPanelContext): React.ReactElement {
+export function TourPanel({
+  onClose,
+  presentation,
+  collapsed,
+  setCollapsed,
+}: ShellRightPanelContext): React.ReactElement {
+  const dock = useMemo<DockControl>(
+    () => ({ presentation, collapsed, setCollapsed }),
+    [presentation, collapsed, setCollapsed],
+  );
   const model = useTourModel();
   const actions = useTourActions({ model });
   const { stepDone } = useTourContributions();
@@ -281,8 +355,17 @@ export function TourPanel({ onClose }: ShellRightPanelContext): React.ReactEleme
         chapter={entry.chapter}
         level={entry.level}
         stepDone={stepDone}
+        dock={dock}
         onBack={back}
         onMarkDone={markDone}
+      />
+    );
+  } else if (collapsed) {
+    body = (
+      <TourCollapsedRow
+        title="Pick a chapter"
+        position={undefined}
+        onExpand={() => setCollapsed(false)}
       />
     );
   } else {

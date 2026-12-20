@@ -14,6 +14,7 @@ import {
   type TourContribution,
 } from "../core/tips-common/src/tour.ts";
 import type { FrontendPlugin } from "../core/frontend-api/src/plugin.ts";
+import { revealTarget } from "../core/frontend-api/src/shell-navigation.ts";
 import { resolveAppRoute } from "../core/frontend-api/src/plugin-registry.ts";
 import { resolvePluginRoutes } from "../core/frontend-api/src/resolve-plugin-routes.ts";
 
@@ -24,6 +25,7 @@ export type TourGapKind =
   | "stale-exemption"
   | "duplicate-chapter"
   | "orphan-step"
+  | "unrevealable-anchor"
   | "empty-contributed-chapter";
 
 export interface TourGap {
@@ -129,6 +131,27 @@ function navAnchorProblem({
       : `no settings page "${value}"`;
   }
   return `unknown nav anchor kind "${kind}"`;
+}
+
+/**
+ * Whether the shell can bring a navigation anchor into view for "Show me
+ * where" on a phone or tablet (open the drawer, unfold the group). The main
+ * sidebar's entries (`nav:node:*`, `nav:route:*`) can be; a Settings page entry
+ * (`nav:settings:*`) lives in the Settings sidebar mode, which the reveal
+ * cannot open from another page, so a step anchored there would show nothing
+ * off the Settings pages. Pure.
+ */
+export function anchorRevealProblem({
+  anchor,
+}: {
+  anchor: string;
+}): string | undefined {
+  const target = revealTarget({ anchor });
+  if (!target) return "the shell has no way to reveal it";
+  if (target.kind === "settings") {
+    return "it is in the Settings navigation, which the shell cannot reveal from another page (anchor the Settings entry, navAnchor(IaNodes.settings), or an element on the page instead)";
+  }
+  return undefined;
 }
 
 export function auditTour({
@@ -247,6 +270,14 @@ export function auditTour({
               kind: "unknown-anchor",
               message: `${chapter.id}/${step.id}: anchor "${step.anchor}": ${problem}`,
             });
+          } else {
+            const revealProblem = anchorRevealProblem({ anchor: step.anchor });
+            if (revealProblem) {
+              gaps.push({
+                kind: "unrevealable-anchor",
+                message: `${chapter.id}/${step.id}: anchor "${step.anchor}" cannot be shown on a narrow screen: ${revealProblem}`,
+              });
+            }
           }
         } else if (!sourceAnchors.includes(step.anchor)) {
           gaps.push({

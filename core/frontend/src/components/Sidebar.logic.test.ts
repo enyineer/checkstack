@@ -26,6 +26,8 @@ import {
   resolveSidebarMode,
   effectiveSidebarMode,
   nextBackTo,
+  revealGroupOf,
+  revealNeedsDockedList,
   type NavLike,
 } from "./Sidebar.logic";
 
@@ -551,5 +553,36 @@ describe("sidebar modes", () => {
     expect(
       nextBackTo({ pathname: "/settings", current: "/settings", previous: undefined, modes }),
     ).toBe("/");
+  });
+});
+
+describe("revealGroupOf / revealNeedsDockedList", () => {
+  const roots = [
+    {
+      id: IaNodes.incidents,
+      label: "Incidents",
+      landing: "/incidents",
+      children: [{ id: "incident.list" }, { id: "maintenance.list" }],
+    },
+    { id: IaNodes.systems, label: "Systems", landing: "/systems", children: [] },
+  ] as unknown as Parameters<typeof revealGroupOf>[0]["roots"];
+
+  test("a child entry names the group that holds it", () => {
+    expect(
+      revealGroupOf({ roots, anchor: "nav:route:maintenance.list" }),
+    ).toBe(IaNodes.incidents);
+  });
+  test("level-1, settings and unknown entries name no group", () => {
+    expect(revealGroupOf({ roots, anchor: "nav:node:systems" })).toBeUndefined();
+    expect(
+      revealGroupOf({ roots, anchor: "nav:settings:auth.users" }),
+    ).toBeUndefined();
+    expect(revealGroupOf({ roots, anchor: "nav:route:nope" })).toBeUndefined();
+    expect(revealGroupOf({ roots, anchor: "incident.create" })).toBeUndefined();
+  });
+  test("only a child entry needs the docked list", () => {
+    expect(revealNeedsDockedList({ anchor: "nav:route:incident.list" })).toBe(true);
+    expect(revealNeedsDockedList({ anchor: "nav:node:systems" })).toBe(false);
+    expect(revealNeedsDockedList({ anchor: undefined })).toBe(false);
   });
 });

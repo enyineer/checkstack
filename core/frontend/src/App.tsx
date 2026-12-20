@@ -42,6 +42,9 @@ import {
   reportCaughtError,
   KioskContext,
   KIOSK_PARAM,
+  ShellNavigationContext,
+  type NavRevealRequest,
+  type ShellNavigation,
   isKioskActive,
   RuntimeConfigProvider,
   useRuntimeConfigLoading,
@@ -93,6 +96,11 @@ import { PageContextProvider } from "./shell/page-context/PageContextProvider";
 import { KioskLayout } from "./shell/KioskLayout";
 import { TopBar } from "./shell/TopBar";
 import { ShellScrollRestoration } from "./shell/ShellScrollRestoration";
+import {
+  NAV_DRAWER_QUERY,
+  planReveal,
+  revealEndsOnDrawerChange,
+} from "./shell/shell-navigation.logic";
 import { ShellBreadcrumbs } from "./shell/ShellBreadcrumbs";
 import {
   RightPanel,
@@ -433,12 +441,72 @@ function AppShellLayout() {
 /** Target of the "Skip to content" link. */
 const MAIN_CONTENT_ID = SHELL_MAIN_ID;
 
+/**
+ * The shell's navigation reveal (`useShellNavigation`): lets a feature ask for
+ * a sidebar entry to be shown. Owns the mobile drawer's open state.
+ */
+function useShellNavigationState(): {
+  value: ShellNavigation;
+  mobileNavOpen: boolean;
+  setMobileNavOpen: (open: boolean) => void;
+} {
+  const [mobileNavOpen, setMobileNavOpenState] = useState(false);
+  const [reveal, setReveal] = useState<NavRevealRequest | undefined>();
+  // Whether the active reveal opened the drawer (so clearing it closes it).
+  const openedDrawerRef = useRef(false);
+  const nonceRef = useRef(0);
+  const openRef = useRef(false);
+  openRef.current = mobileNavOpen;
+
+  const setMobileNavOpen = useCallback((open: boolean) => {
+    setMobileNavOpenState(open);
+    if (revealEndsOnDrawerChange({ open })) {
+      openedDrawerRef.current = false;
+      setReveal(undefined);
+    }
+  }, []);
+
+  const revealNavEntry = useCallback(({ anchor }: { anchor: string }) => {
+    const plan = planReveal({
+      anchor,
+      drawerLayout: globalThis.matchMedia(NAV_DRAWER_QUERY).matches,
+      drawerOpen: openRef.current,
+    });
+    if (!plan.request) return;
+    nonceRef.current += 1;
+    setReveal({ anchor, nonce: nonceRef.current });
+    if (plan.openDrawer) {
+      openedDrawerRef.current = true;
+      setMobileNavOpenState(true);
+    }
+  }, []);
+
+  const clearReveal = useCallback(() => {
+    setReveal(undefined);
+    if (openedDrawerRef.current) {
+      openedDrawerRef.current = false;
+      setMobileNavOpenState(false);
+    }
+  }, []);
+
+  const value = useMemo<ShellNavigation>(
+    () => ({ mobileNavOpen, reveal, revealNavEntry, clearReveal }),
+    [mobileNavOpen, reveal, revealNavEntry, clearReveal],
+  );
+  return { value, mobileNavOpen, setMobileNavOpen };
+}
+
 function AppChrome({ current }: { current: CurrentRoute }) {
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const {
+    value: shellNavigation,
+    mobileNavOpen,
+    setMobileNavOpen,
+  } = useShellNavigationState();
   const [sidebarMode, setSidebarMode] = useSidebarMode();
   const rightPanels = useRightPanels();
 
   return (
+    <ShellNavigationContext.Provider value={shellNavigation}>
     <div className="bg-background text-foreground font-sans">
       {/* First focusable element: keyboard users jump past the sidebar and
           top bar straight to the page (skip-link.test.ts). */}
@@ -459,7 +527,7 @@ function AppChrome({ current }: { current: CurrentRoute }) {
           safe-area inset exactly ONCE, whether or not a banner renders above
           the top bar; the pinned bar then sticks at `top: inset` and the
           fixed backdrop below fills the notch strip above it. */}
-      <div className="relative flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+      <div className="relative flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden pt-[env(safe-area-inset-top)] pb-[var(--shell-bottom-dock,0px)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
         <div
           aria-hidden
           data-testid="shell-inset-backdrop"
@@ -539,6 +607,7 @@ function AppChrome({ current }: { current: CurrentRoute }) {
         </div>
       </div>
     </div>
+    </ShellNavigationContext.Provider>
   );
 }
 

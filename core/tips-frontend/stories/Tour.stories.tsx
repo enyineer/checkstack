@@ -129,6 +129,7 @@ export const PanelChapterSteps: Story = {
             index={index}
             active={index === 1}
             onSelect={noop}
+            onShow={noop}
             onOpen={noop}
             onAction={noop}
           />
@@ -186,6 +187,7 @@ export const PanelFirstSteps: Story = {
             index={index}
             active={index === 1}
             onSelect={noop}
+            onShow={noop}
             onOpen={noop}
             onAction={noop}
           />
@@ -215,6 +217,7 @@ export const PanelChapterStepsReadOnly: Story = {
             index={index}
             active={index === 0}
             onSelect={noop}
+            onShow={noop}
             onOpen={noop}
             onAction={noop}
           />

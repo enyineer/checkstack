@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import {
+  BOTTOM_DOCK_CLASS,
   DOCKED_PANEL_CLASS,
+  resolvePanelPresentation,
   PANEL_PARAM,
   closePanelParams,
   matchesShortcut,
@@ -142,5 +144,35 @@ describe("keeping a panel open across navigation", () => {
         open,
       }),
     ).toBeUndefined();
+  });
+});
+
+describe("resolvePanelPresentation", () => {
+  const cases = [
+    // [declared, isMobile, isNarrow, expected]
+    ["sheet", true, true, "sheet"],
+    ["sheet", false, true, "docked"],
+    ["sheet", false, false, "docked"],
+    ["bottom-dock", true, true, "bottom-dock"],
+    ["bottom-dock", false, true, "bottom-dock"],
+    ["bottom-dock", false, false, "docked"],
+  ] as const;
+  for (const [declared, isMobile, isNarrow, expected] of cases) {
+    it(`${declared} at mobile=${isMobile} narrow=${isNarrow} is ${expected}`, () => {
+      expect(
+        resolvePanelPresentation({
+          mobilePresentation: declared,
+          isMobile,
+          isNarrow,
+        }),
+      ).toBe(expected);
+    });
+  }
+
+  it("the dock is opaque, non-modal and bounded to 45% of the viewport", () => {
+    expect(BOTTOM_DOCK_CLASS).toContain("bg-card");
+    expect(BOTTOM_DOCK_CLASS).toContain("max-h-[45dvh]");
+    expect(BOTTOM_DOCK_CLASS).toContain("env(safe-area-inset-bottom)");
+    expect(BOTTOM_DOCK_CLASS).not.toContain("inset-0");
   });
 });

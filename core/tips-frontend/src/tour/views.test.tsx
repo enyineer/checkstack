@@ -1,6 +1,6 @@
 import "@checkstack/test-utils-frontend/setup";
 import { describe, expect, it, mock } from "bun:test";
-import { fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { TourChapterListView } from "./TourChapterListView";
 import { TourChapterShell } from "./TourChapterShell";
 import { TourHelpMenuSectionView } from "./TourHelpMenuSectionView";
@@ -151,7 +151,7 @@ describe("TourStepView", () => {
     const onAction = mock();
     const { queryByText, rerender, getByText } = render(
       <ol>
-        <TourStepView step={step} index={0} active onSelect={() => {}} onOpen={onOpen} onAction={onAction} />
+        <TourStepView step={step} index={0} active onSelect={() => {}} onShow={() => {}} onOpen={onOpen} onAction={onAction} />
       </ol>,
     );
     expect(queryByText("Show me where")).not.toBeNull();
@@ -165,6 +165,7 @@ describe("TourStepView", () => {
           index={0}
           active
           onSelect={() => {}}
+          onShow={() => {}}
           onOpen={onOpen}
           onAction={onAction}
         />
@@ -172,5 +173,35 @@ describe("TourStepView", () => {
     );
     fireEvent.click(getByText("Report incident"));
     expect(onAction).toHaveBeenCalled();
+  });
+
+  it("Show me where is its own action, not a plain selection", () => {
+    const onSelect = mock();
+    const onShow = mock();
+    const { getByText } = render(
+      <ol>
+        <TourStepView step={step} index={0} active onSelect={onSelect} onShow={onShow} onOpen={() => {}} onAction={() => {}} />
+      </ol>,
+    );
+    fireEvent.click(getByText("Show me where"));
+    expect(onShow).toHaveBeenCalledTimes(1);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("says so when the element is nowhere, and still offers Open it", () => {
+    const { getByTestId, getByText, queryByTestId } = render(
+      <ol>
+        <TourStepView step={{ ...step, anchorMissing: true }} index={0} active onSelect={() => {}} onShow={() => {}} onOpen={() => {}} onAction={() => {}} />
+      </ol>,
+    );
+    expect(getByTestId("tour-anchor-missing").textContent).toContain("This is on another page.");
+    expect(getByText("Open it")).not.toBeNull();
+    cleanup();
+    render(
+      <ol>
+        <TourStepView step={step} index={0} active onSelect={() => {}} onShow={() => {}} onOpen={() => {}} onAction={() => {}} />
+      </ol>,
+    );
+    expect(queryByTestId("tour-anchor-missing")).toBeNull();
   });
 });
