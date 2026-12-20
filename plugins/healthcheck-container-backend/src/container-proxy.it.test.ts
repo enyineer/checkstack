@@ -81,7 +81,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         );
       }
       // Clean any leftovers from a previous interrupted run.
-      docker(["rm", "-f", TARGET, PROXY]);
+      docker(["rm", "-fv", TARGET, PROXY]);
 
       // A long-lived target container to inspect.
       const target = docker([
@@ -133,7 +133,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
     }, 180_000);
 
     afterAll(() => {
-      docker(["rm", "-f", TARGET, PROXY]);
+      docker(["rm", "-fv", TARGET, PROXY]);
     });
 
     it("reads a real container's status THROUGH the proxy", async () => {

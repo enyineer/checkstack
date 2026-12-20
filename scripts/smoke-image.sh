@@ -18,7 +18,7 @@ pg="smoke-pg-${suffix}"
 app="smoke-app-${suffix}"
 
 cleanup() {
-  docker rm -f "${app}" "${pg}" >/dev/null 2>&1 || true
+  docker rm -fv "${app}" "${pg}" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 

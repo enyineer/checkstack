@@ -331,7 +331,7 @@ describe.skipIf(!IMAGE)("satellite-browser image runs a browser check (real core
           throw new Error(`browser run was ${run.status}: ${JSON.stringify(run.result)}\nSatellite log tail:\n${logs.out}`);
         }
       } finally {
-        await docker({ args: ["rm", "-f", containerName] });
+        await docker({ args: ["rm", "-fv", containerName] });
         app.stop();
         await backend?.kill();
         await seedSql?.end();

@@ -90,7 +90,7 @@ describe.skipIf(!IMAGE)("browser check editor in the browser image", () => {
   afterAll(async () => {
     await browser?.close().catch(() => {});
     app?.stop();
-    await docker("rm", "-f", APP, POSTGRES).catch(() => {});
+    await docker("rm", "-fv", APP, POSTGRES).catch(() => {});
   });
 
   const shot = async (page: Page, name: string) => {
