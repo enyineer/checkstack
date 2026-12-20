@@ -776,6 +776,7 @@
       "searchesOnServer": "function",
       "sectionOfAnchor": "function",
       "sectionOfFieldPath": "function",
+      "segmentedFits": "function",
       "selectKeptPrevious": "const",
       "selectVisibleToasts": "const",
       "selectedFacetValue": "function",

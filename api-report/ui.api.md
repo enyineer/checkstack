@@ -3870,6 +3870,11 @@ function sectionOfAnchor<Id extends string>({ anchor, prefix, sections, issues, 
 function sectionOfFieldPath({ sections, path, }: { sections: readonly SchemaFormSection[]; path: string; }): string | undefined
 ```
 
+### segmentedFits
+```ts
+function segmentedFits({ contentWidth, containerWidth, hysteresis, wasFitting, }: { contentWidth: number; containerWidth: number; hysteresis?: number; wasFitting?: boolean; }): boolean
+```
+
 ### selectKeptPrevious
 ```ts
 const selectKeptPrevious: <T>({ data, previous, isFetching, }: { data: T[]; previous: T[]; isFetching: boolean; }) => { data: T[]; isStale: boolean; }

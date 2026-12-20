@@ -124,3 +124,35 @@ const HeaderSwitch = () => {
 export const InSectionHeader: Story = {
   render: () => <HeaderSwitch />,
 };
+
+type Agent = "claude-code" | "opencode" | "codex" | "vscode" | "claude-app";
+
+const NarrowSwitch = () => {
+  const [agent, setAgent] = useState<Agent>("claude-code");
+  return (
+    <div className="w-[280px] rounded border border-border bg-card p-3">
+      <SegmentedControl<Agent>
+        ariaLabel="Agent"
+        value={agent}
+        onValueChange={setAgent}
+        options={[
+          { value: "claude-code", label: "Claude Code" },
+          { value: "opencode", label: "opencode" },
+          { value: "codex", label: "Codex" },
+          { value: "vscode", label: "VS Code" },
+          { value: "claude-app", label: "Claude app" },
+        ]}
+      />
+    </div>
+  );
+};
+
+/**
+ * A narrow container (280px, a phone-width card). The segments do not fit, so
+ * the control never overflows: it renders the same choice as a dropdown with
+ * the same options and accessible name, and returns to segments once the
+ * container is wide enough again.
+ */
+export const NarrowContainer: Story = {
+  render: () => <NarrowSwitch />,
+};
