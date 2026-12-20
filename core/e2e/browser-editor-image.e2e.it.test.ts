@@ -229,10 +229,13 @@ describe.skipIf(!IMAGE)("browser check editor in the browser image", () => {
       await page.getByRole("button", { name: "Maximise the test panel" }).click();
       await panel.getByRole("tab", { name: /Screenshots/ }).first().click();
       await panel.getByTestId("image-strip").waitFor();
-      // The strip fills in as the captures load: wait for all five, don't count once.
-      await pw
-        .poll(() => panel.getByTestId("image-strip").locator("img").count(), { timeout: 20_000 })
-        .toBeGreaterThanOrEqual(5);
+      // The strip fills in as the captures load: wait for it, don't count once.
+      // One tile per step, and on this flow every tile is a real picture (a
+      // screenshot that cannot be kept would show a "No screenshot: ..." tile).
+      const strip = panel.getByTestId("image-strip");
+      await pw(strip.getByRole("listitem")).toHaveCount(5, { timeout: 20_000 });
+      await pw(strip.locator("img")).toHaveCount(5, { timeout: 20_000 });
+      await pw(strip.getByTestId("image-omitted")).toHaveCount(0);
       await shot(page, "run-viewer-strip");
       await page.getByRole("button", { name: "Close the test panel" }).click();
 
