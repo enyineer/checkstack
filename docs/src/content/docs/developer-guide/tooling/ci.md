@@ -3,7 +3,7 @@ title: "CI workflows"
 description: "What each GitHub Actions workflow does, how the PR Checks report works, and how every action and image is pinned to a hash."
 ---
 
-Checkstack's CI lives in `.github/workflows/` and shares three composite
+Checkstack's CI lives in `.github/workflows/` and shares four composite
 actions in `.github/actions/`. This page is the reference for what runs when,
 which job to read when a PR fails, and the pinning rules every workflow change
 must follow.
@@ -13,8 +13,9 @@ must follow.
 | Workflow | Trigger | What it does |
 |----------|---------|--------------|
 | `pr-checks.yml` | Pull request into `main` | Every gate a PR must pass, aggregated into one `Report` check |
-| `release.yml` | Push to `main` | The `version` job opens or updates the Version Packages PR without an approval. Once that PR is merged and a package version is missing from npm, the `release` job (in the `npm-publish` environment) publishes to npm, then the Docker images and the GitHub release are built |
-| `release-candidate.yml` | Push of a `v<major>.<minor>.<patch>-rc.<n>` tag | Versions the tagged commit as a release candidate, builds both Docker images tagged with the candidate version only (never `latest`), publishes the npm packages under the `rc` dist-tag and creates a GitHub pre-release, so a branch can be deployed and tried before it is merged. The npm job runs in the `npm-publish` environment |
+| `release-preflight.yml` | Called first by `release.yml` and `release-candidate.yml`, or manual (`gh workflow run release-preflight.yml --ref <branch>`) | Builds all four images on both platforms, pushes them untagged by digest, then boots and tests the amd64 images (core ready, satellite start, Chromium launch, the browser image end-to-end specs). Releases nothing |
+| `release.yml` | Push to `main` | The `version` job opens or updates the Version Packages PR without an approval. Once that PR is merged and a package version is missing from npm, the `preflight` job tests the images of that exact commit. Only when it is green does the `release` job (in the `npm-publish` environment) publish to npm and push the git tags, then the tested images are tagged and the GitHub release is created |
+| `release-candidate.yml` | Manual (`workflow_dispatch`) | Picks the next `v<version>-rc.<n>`, runs the preflight on the commit, tags the tested images with the candidate version only (never `latest`), creates the git tag, publishes the npm packages under the `rc` dist-tag and creates a GitHub pre-release, so a branch can be deployed and tried before it is merged. The npm job runs in the `npm-publish` environment |
 | `deploy-docs.yml` | Push to `main` touching `docs/` or `core/ui/` | Builds the docs and Storybook, then deploys them to GitHub Pages |
 | `deploy-usage-ingest.yml` | Called by `release.yml` when a stable release was published (never for a release candidate), or manual | Tests the usage-reporting ingest Worker, applies its D1 migrations and deploys it to Cloudflare (environment `usage-ingest`, secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`), then applies the rate-limiting rules from `core/usage-ingest/edge/rate-limits.ts` |
 | `security-maintenance.yml` | Daily, 06:00 UTC | Scans the published image and the dependency graph, runs zizmor's online workflow audits, prunes redundant overrides, opens remediation PRs (see [Security maintenance](/checkstack/developer-guide/tooling/security-maintenance/)) |
@@ -22,7 +23,7 @@ must follow.
 | `issue-labeler.yml` | Issue opened | Adds the `criticality-*` label chosen in the bug form |
 
 > [!NOTE]
-> `NPM_TOKEN` is a secret of the `npm-publish` environment, which only `main` and `v*` tags may use. A workflow running on any other branch cannot read it. Add a required reviewer to that environment to approve each publish, release candidates included.
+> `NPM_TOKEN` is a secret of the `npm-publish` environment, which only the refs in its deployment policy may use (`main` and `v*` tags). Add a required reviewer to that environment to approve each publish, release candidates included. A candidate cut from another branch only publishes to npm when that branch is allowed by the environment's deployment policy.
 
 ## PR Checks
 
@@ -67,16 +68,48 @@ The workflows set `defaults.run.shell: bash`, which runs with `pipefail`, so the
 step fails when the command fails and the output is still uploaded for the
 report.
 
-## Release candidates
+## Release preflight
 
-To try a change on a real deployment before it is released, tag the commit and push the tag:
+A release must never burn a git tag, an npm publish or an image tag on an image that does not work. `release-preflight.yml` therefore builds and tests every image **before** anything irreversible happens, and both release workflows need it:
 
-```bash
-git tag v1.0.0-rc.1
-git push origin v1.0.0-rc.1
+```text
+release-candidate.yml                 release.yml (push to main)
+  plan (next rc number)                 version (Version Packages PR)
+    preflight                             preflight   (only when a release is due)
+      publish-images (tag the digests)      release     (npm publish, git tags)
+        tag (git tag on the tested sha)       docker-merge (tag the digests)
+          npm (rc dist-tag, approval)           deploy-usage-ingest, create-github-release
+            github-prerelease
 ```
 
-A tag push runs the workflow file of the tagged commit, so this works on a branch that is not merged yet. Each job runs `bun run version-release-candidate 1.0.0-rc.1` in its own checkout: changesets in snapshot mode give every bumped package `<next version>-rc.1`, and nothing is committed. The version in the tag must be the Checkstack version the pending changesets produce, or the run fails and names the right tag.
+The preflight runs these jobs:
+
+1. `guards`: the Dockerfile guard tests and `docker build --check` for all four Dockerfiles.
+2. `build`: eight native builds (four images, amd64 on `ubuntu-latest`, arm64 on `ubuntu-24.04-arm`), each pushed **untagged by digest**.
+3. `test-images`: pulls the amd64 digests, boots `checkstack` against Postgres and waits for `/.checkstack/ready`, starts `checkstack-satellite`, and launches the Chromium of both `-browser` images (the installed version goes into the job summary).
+4. `test-browser-images`: runs `core/e2e/satellite-browser-image.e2e.it.test.ts` and `core/e2e/browser-editor-image.e2e.it.test.ts` against the pushed `-browser` digests.
+
+The shipped bytes are the tested bytes: the publish stage (the `publish-image-tags` composite action) only assembles those same digests into a manifest and tags it, it never rebuilds. An untagged digest is not a release.
+
+`scripts/release-preflight-order.test.ts` parses both workflows and fails when a job that publishes npm, pushes a git tag, tags a release image, creates a GitHub release or deploys the usage worker does not transitively `needs:` the preflight, or when `release-candidate.yml` is triggered by a tag push. Run the same preflight on any branch without releasing:
+
+```bash
+gh workflow run release-preflight.yml --ref my-branch
+```
+
+## Release candidates
+
+To try a change on a real deployment before it is released, start the workflow on the branch. You do not create a tag yourself: the workflow creates `v<version>-rc.<n>` on the tested commit once the images are published.
+
+```bash
+# The next candidate of the newest rc line (v1.0.0-rc.17 after v1.0.0-rc.16)
+gh workflow run release-candidate.yml --ref my-branch
+
+# A new version line, or an explicit candidate number
+gh workflow run release-candidate.yml --ref my-branch -f version=1.1.0 -f rc=1
+```
+
+The number is chosen inside the run, and a workflow-wide concurrency group makes a second dispatch wait, so two runs cannot race for the same candidate. A run that fails in the preflight leaves no tag behind, so the number is reused. Each build runs `bun run version-release-candidate 1.0.0-rc.17` in its own checkout: changesets in snapshot mode give every bumped package `<next version>-rc.17`, and nothing is committed. The version must be the Checkstack version the pending changesets produce, or the preflight fails and names the right one.
 
 When it finishes:
 
@@ -97,6 +130,7 @@ When it finishes:
   the package store cached.
   Pass `cache: "false"` in a job that publishes or pushes, so a cache entry
   written by a PR run never reaches a privileged job.
+- `publish-image-tags` assembles the tested per-platform digests of one image into a multi-arch manifest and applies the given tags.
 - `lfs-cache` restores the Git LFS store and pulls only missing objects.
 - `trivy-scan` runs a Trivy scan, normalizes the findings to
   `[{ id, pkg, installed, fixed, sev }]`, annotates unfixed ones as warnings
