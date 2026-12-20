@@ -167,6 +167,10 @@ If you cannot install the profile, `seccompProfile: { type: Unconfined }` works 
 
 See [Script sandbox](/checkstack/developer-guide/security/script-sandbox/) for the full model.
 
+## Browser checks
+
+To run Browser checks on the server, use `ghcr.io/enyineer/checkstack-browser:<version>` as the Deployment's `image:` instead of `ghcr.io/enyineer/checkstack:<version>`. Everything else in the manifest stays the same; the pod also needs `/dev/net/tun`, see [Container settings](/checkstack/user-guide/guides/run-browser-checks/#container-settings). A satellite Deployment that should run Browser checks uses `ghcr.io/enyineer/checkstack-satellite-browser:<version>`. For all four images and which you need, see [Container images](/checkstack/user-guide/installation/images/).
+
 ## Service
 
 ```yaml

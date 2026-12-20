@@ -48,6 +48,8 @@ The satellite ships as a lean Docker image, built from `Dockerfile.satellite` in
 docker pull ghcr.io/enyineer/checkstack-satellite:latest
 ```
 
+There are two satellite images. Use `checkstack-satellite` unless this satellite should run Browser checks from its network. In that case use `checkstack-satellite-browser` everywhere this guide says `checkstack-satellite`: it is the same agent plus a Chromium, and a much larger image. The **Add satellite** dialog offers the choice (**Standard** or **With browser**) and writes the right image into the command it generates. See [Container images](/checkstack/user-guide/installation/images/) for all four Checkstack images.
+
 > [!TIP]
 > Pin the image tag to the same release as your core server in production. Running mismatched versions works in the short term but is not a supported configuration.
 
@@ -131,6 +133,8 @@ The point of the satellite is to run checks from its location. Execution is a pe
 4. Click **Save**.
 
 Only network strategies can run remotely (HTTP, TCP, ping, DNS, and similar). A check that must run on the core server does not offer a satellite.
+
+For a Browser check, **Locations** also shows which locations cannot run it. A satellite on the standard image (or the Checkstack server without a browser) is listed with the reason and is not offered for new selections, so you only pick locations that can run the check. A location that was already selected stays visible with a warning.
 
 A satellite tells Checkstack which check types its host cannot run, for example Browser checks on a satellite that runs from the normal image. Checkstack then refuses to assign a check of that type to it: saving fails with a message naming the satellite and why (for example "Satellite "Paris": Browser unavailable ... run the satellite from the checkstack-satellite-browser image"). The satellite's **Edit** dialog lists the check types it cannot run. A satellite that has not reported yet (an older agent, or one that never connected) is not refused.
 

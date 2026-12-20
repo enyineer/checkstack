@@ -115,6 +115,20 @@ The satellite image bundles the same file: `docker run --rm ghcr.io/enyineer/che
 
 If you cannot ship the profile file, use `seccomp=unconfined` instead (scripts stay non-root and namespaced, with a looser syscall filter). If your platform allows neither line, set the sandbox policy to `degrade` in **Settings > Platform > Script packages > Sandbox**; scripts then run with only a timeout and output limits, which is not a security boundary. See [Script sandbox](/checkstack/developer-guide/security/script-sandbox/) for the full model.
 
+## Browser checks
+
+To run Browser checks on the server, change the `image:` line to the browser variant. The settings, ports and volumes stay the same, and the container also needs `/dev/net/tun`:
+
+```yaml
+services:
+  checkstack:
+    image: ghcr.io/enyineer/checkstack-browser:<version>
+    devices:
+      - /dev/net/tun
+```
+
+For the full container settings see [Run browser checks](/checkstack/user-guide/guides/run-browser-checks/#container-settings), and for all four images see [Container images](/checkstack/user-guide/installation/images/). A satellite that should run Browser checks uses `checkstack-satellite-browser` the same way.
+
 ## The `.env` file
 
 Create a `.env` file next to `docker-compose.yml`. The values below combine Postgres credentials with Checkstack's required environment variables.
