@@ -27,7 +27,12 @@ case "${kind}" in
     # Postgres is published on a host port and the app reaches it through
     # host.docker.internal (as the browser image e2e does): the image's own
     # network setup does not resolve a user-defined network's container names.
-    docker run -d --name "${pg}" -p 127.0.0.1::5432 \
+    # On Linux the app reaches the host through the docker bridge gateway, which
+    # cannot see a port published on 127.0.0.1 (Docker Desktop can), so publish
+    # on every interface there. CI runners are throwaway; macOS keeps loopback.
+    pg_bind="127.0.0.1"
+    if [ "$(uname -s)" = "Linux" ]; then pg_bind="0.0.0.0"; fi
+    docker run -d --name "${pg}" -p "${pg_bind}::5432" \
       -e POSTGRES_USER=checkstack -e POSTGRES_PASSWORD=checkstack -e POSTGRES_DB=checkstack \
       postgres:16-alpine >/dev/null
     pg_port="$(docker port "${pg}" 5432/tcp | head -1 | sed 's/.*://')"
