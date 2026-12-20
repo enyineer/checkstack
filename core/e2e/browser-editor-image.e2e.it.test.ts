@@ -197,7 +197,7 @@ describe.skipIf(!IMAGE)("browser check editor in the browser image", () => {
       await page.getByRole("radio", { name: /Browser flow/ }).click();
       // This image has a browser: no "cannot run" notice.
       await page.getByTestId("recording-onramp").waitFor();
-      expect(await page.getByTestId("browser-unavailable").count()).toBe(0);
+      await pw(page.getByTestId("browser-unavailable")).toHaveCount(0);
       await page.getByRole("button", { name: "Paste recording" }).click();
       await page.getByLabel("Recording JSON").fill(recordingFor(target));
       await page.getByRole("dialog").getByRole("button", { name: "Import" }).click();
@@ -213,7 +213,7 @@ describe.skipIf(!IMAGE)("browser check editor in the browser image", () => {
       await editor.getByRole("button", { name: "Test steps" }).click();
       await page.locator("[data-step-badge='passed']").first().waitFor({ timeout: 120_000 });
       await pw(page.locator("[data-step-badge='passed']")).toHaveCount(5);
-      expect(await page.locator("[data-step-badge='failed']").count()).toBe(0);
+      await pw(page.locator("[data-step-badge='failed']")).toHaveCount(0);
 
       // A step drawer: the screenshot and the outlined element.
       await page.locator("[data-step-badge='passed']").nth(3).click();
@@ -229,7 +229,10 @@ describe.skipIf(!IMAGE)("browser check editor in the browser image", () => {
       await page.getByRole("button", { name: "Maximise the test panel" }).click();
       await panel.getByRole("tab", { name: /Screenshots/ }).first().click();
       await panel.getByTestId("image-strip").waitFor();
-      expect(await panel.getByTestId("image-strip").locator("img").count()).toBeGreaterThanOrEqual(5);
+      // The strip fills in as the captures load: wait for all five, don't count once.
+      await pw
+        .poll(() => panel.getByTestId("image-strip").locator("img").count(), { timeout: 20_000 })
+        .toBeGreaterThanOrEqual(5);
       await shot(page, "run-viewer-strip");
       await page.getByRole("button", { name: "Close the test panel" }).click();
 

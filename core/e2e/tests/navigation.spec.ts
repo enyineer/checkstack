@@ -152,7 +152,7 @@ test.describe("navigation, sidebar & access", () => {
       }),
     ).toHaveCount(0);
     // And the menu is not empty by accident: it has several account entries.
-    expect(await items.count()).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => items.count()).toBeGreaterThanOrEqual(2);
   });
 
   test("the Automations sidebar entry navigates to the automation list", async ({

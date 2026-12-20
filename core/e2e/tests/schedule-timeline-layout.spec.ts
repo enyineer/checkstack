@@ -80,7 +80,7 @@ test.describe("schedule timeline layout", () => {
       await page.goto(`/oncall/schedules/${scheduleId}`, { timeout: NAV });
       await assertHeaderInsideTimeline({ page });
       const blocks = page.getByTestId("schedule-timeline-content").first().getByRole("listitem");
-      expect(await blocks.count()).toBeGreaterThan(0);
+      await expect.poll(() => blocks.count()).toBeGreaterThan(0);
       const block = blocks.first();
       const name = await block.getAttribute("aria-label");
       expect(name).toMatch(/, .+ to .+/);

@@ -148,7 +148,7 @@ test.describe("satellites", () => {
     // The generic id-leak scan exempts <IdText>, so check the row's text
     // directly: a UUID here is the id shown as a subtitle under the name.
     expect(findUuids({ text: (await row.textContent()) ?? "" })).toEqual([]);
-    expect(await row.locator("[data-id-display]").count()).toBe(0);
+    await expect(row.locator("[data-id-display]")).toHaveCount(0);
     // The region is one line: its cell is no taller than a one-line cell.
     const region = row.getByText(SATELLITE_REGION, { exact: true });
     const box = (await region.boundingBox())!;
