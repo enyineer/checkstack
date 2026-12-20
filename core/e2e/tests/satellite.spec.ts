@@ -128,6 +128,22 @@ test.describe("satellites", () => {
     await expect(
       dialog.getByRole("heading", { name: "Satellite created" }),
     ).toBeVisible({ timeout: 30_000 });
+
+    // The deploy command defaults to the standard image; picking "With browser"
+    // switches both the seccomp extraction line and the run line to the
+    // -browser image, and "Standard" switches back.
+    const command = dialog.locator("pre");
+    await expect(command).toContainText("checkstack-satellite:latest");
+    await expect(command).not.toContainText("checkstack-satellite-browser");
+    await dialog.getByRole("button", { name: "With browser" }).click();
+    await expect(command).toContainText("checkstack-satellite-browser:latest");
+    await expect(command).not.toContainText("checkstack-satellite:latest");
+    expect(
+      (await command.textContent())?.match(/checkstack-satellite-browser:latest/g),
+    ).toHaveLength(2);
+    await dialog.getByRole("button", { name: "Standard" }).click();
+    await expect(command).not.toContainText("checkstack-satellite-browser");
+
     await dialog.getByRole("button", { name: "Done" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
