@@ -33,6 +33,8 @@ export interface WhereItRunsSectionProps {
   showInlineErrors: boolean;
   environments: ReadonlyArray<{ id: string; name: string; systemIds: ReadonlyArray<string> }>;
   satellites: ReadonlyArray<SatelliteOption>;
+  /** Set when the Checkstack server cannot run this check type (a Browser check without a browser). */
+  localUnavailableReason?: string;
   /**
    * The check is push-driven (a job calls Checkstack): nothing probes it, so
    * there are no locations (satellites) to pick and no check interval.
@@ -75,6 +77,7 @@ export function WhereItRunsSection({
   showInlineErrors,
   environments,
   satellites,
+  localUnavailableReason,
   push = false,
   platformNotificationPolicy,
   checkReadOnly,
@@ -178,6 +181,7 @@ export function WhereItRunsSection({
                 includeLocal={defaults.includeLocal ?? true}
                 satelliteIds={defaults.satelliteIds ?? []}
                 satellites={satellites}
+                {...(localUnavailableReason ? { localUnavailableReason } : {})}
                 disabled={checkReadOnly}
                 onChange={({ includeLocal, satelliteIds }) => onDefaultsChange({ ...defaults, includeLocal, satelliteIds })}
               />
@@ -225,6 +229,7 @@ export function WhereItRunsSection({
         defaults={defaults}
         intervalSeconds={intervalSeconds}
         satellites={satellites}
+        {...(localUnavailableReason ? { localUnavailableReason } : {})}
         push={push}
         environments={openView ? environments.filter((environment) => environment.systemIds.includes(openView.row.systemId)) : []}
         platformNotificationPolicy={platformNotificationPolicy}

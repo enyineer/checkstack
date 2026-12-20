@@ -26,8 +26,9 @@ import {
   describeRunCount,
   pickedIds,
   retentionBounds,
-  satellitePickerName,
+  splitLocationOptions,
   runCountError,
+  type SatelliteOption,
   type RetentionTierField,
 } from "./assignment-editor.logic";
 import { modeFromEnvironmentIds, type EnvironmentSelectorMode } from "./environment-selector.logic";
@@ -188,45 +189,54 @@ export function RecoveryEditor({
 
 // --- Locations ----------------------------------------------------------------------
 
-export interface SatelliteOption {
-  id: string;
-  name: string;
-  region?: string;
-  status?: "online" | "offline";
-}
+export type { SatelliteOption } from "./assignment-editor.logic";
 
 export function LocationsEditor({
   includeLocal,
   satelliteIds,
   satellites,
+  localUnavailableReason,
   onChange,
   disabled,
   idPrefix,
 }: {
   includeLocal: boolean;
   satelliteIds: ReadonlyArray<string>;
-  /** Satellites the caller can see. */
+  /** Satellites the caller can see; one with `unavailableReason` cannot run this check. */
   satellites: ReadonlyArray<SatelliteOption>;
+  /** Set when the Checkstack server itself cannot run this check type (why, in words). */
+  localUnavailableReason?: string;
   onChange: (next: { includeLocal: boolean; satelliteIds: string[] }) => void;
   disabled?: boolean;
   idPrefix: string;
 }): React.ReactElement {
-  const items = React.useMemo(
-    () => satellites.map((satellite) => ({ id: satellite.id, name: satellitePickerName(satellite) })),
-    [satellites],
+  const { offered, unavailable } = React.useMemo(
+    () => splitLocationOptions({ satellites, selectedIds: satelliteIds }),
+    [satellites, satelliteIds],
   );
-  const source = useLocalResourceSource({ items });
+  const source = useLocalResourceSource({ items: offered });
+  const localBlocked = localUnavailableReason !== undefined;
   return (
     <div id={idPrefix} className="space-y-2">
       <Label className="font-normal leading-normal flex items-center gap-2 text-sm">
         <Checkbox
           checked={includeLocal}
-          disabled={disabled}
+          // An unavailable location can be removed but not newly chosen.
+          disabled={disabled || (localBlocked && !includeLocal)}
           onCheckedChange={(checked) => onChange({ includeLocal: checked, satelliteIds: [...satelliteIds] })}
         />
         <Server className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
         Local (the Checkstack server)
       </Label>
+      {localBlocked && (
+        <p
+          className={`text-xs ${includeLocal ? "text-warning" : "text-muted-foreground"}`}
+          data-testid="location-unavailable-local"
+        >
+          {includeLocal ? "Cannot run this check, so it will fail here: " : "Not available for this check: "}
+          {localUnavailableReason}
+        </p>
+      )}
       {satellites.length > 0 && (
         <ResourcePicker
           multiple
@@ -239,6 +249,20 @@ export function LocationsEditor({
           search={source.search}
           resolveSelected={source.resolveSelected}
         />
+      )}
+      {unavailable.length > 0 && (
+        <ul className="space-y-1" data-testid="location-unavailable-satellites">
+          {unavailable.map((satellite) => (
+            <li
+              key={satellite.id}
+              className={`text-xs ${satellite.selected ? "text-warning" : "text-muted-foreground"}`}
+            >
+              <span className="font-medium">{satellite.name}</span>
+              {satellite.selected ? " is selected but cannot run this check: " : " is not offered for this check: "}
+              {satellite.reason}
+            </li>
+          ))}
+        </ul>
       )}
       {!includeLocal && satelliteIds.length === 0 && (
         <p className="text-xs text-destructive">Choose at least one location.</p>
