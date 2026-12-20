@@ -12,7 +12,7 @@ A browser check opens a real Chromium, runs your steps (open a page, click, type
 | The core | `ghcr.io/enyineer/checkstack-browser` |
 | A satellite | `ghcr.io/enyineer/checkstack-satellite-browser` |
 
-See [Container images](/checkstack/user-guide/installation/images/) for all four Checkstack images and a short "Which do I need?" list. Both are the normal image plus a pinned Chromium on a Debian runtime. A node that runs the normal image has no browser. Its Browser check type shows why it is unavailable, and a run fails with the same message instead of failing silently:
+See [Container images](/checkstack/user-guide/installation/images/) for all four Checkstack images and a short "Which do I need?" list. Both are the normal image plus Debian's current Chromium on a Debian runtime. A node that runs the normal image has no browser. Its Browser check type shows why it is unavailable, and a run fails with the same message instead of failing silently:
 
 ```text
 Browser unavailable: this node has no browser. Run Checkstack from the checkstack-browser image
@@ -110,13 +110,12 @@ Per run the sandbox allows up to 4096 processes and threads, 16384 open files an
 | `CHECKSTACK_BROWSER_MAX_CONCURRENCY` | Browsers per node (1 to 32, default 2) |
 | `CHECKSTACK_BROWSER_EXECUTABLE` | Chromium binary (set by the images) |
 
-## Keeping the Chromium pin current
+## Chromium version
 
-The `-browser` images pin the Debian `chromium` package (`CHROMIUM_VERSION` in `Dockerfile.browser` and `Dockerfile.satellite.browser`). Debian removes superseded builds, so a stale pin both ships an unpatched browser and eventually breaks the image build. The daily **Chromium Pin** workflow compares the pin with Debian's archive (the `trixie`, `trixie-updates` and `trixie-security` suites, `amd64` and `arm64`) and opens a pull request with the new pin and a changeset. Run the same check yourself:
+The `-browser` images do not pin Chromium. Every build installs Debian's current, security-patched `chromium` package, so a new image always carries the newest browser Debian ships. The version that was installed is written to `/etc/checkstack/chromium-version` inside the image:
 
 ```bash
-bun run scripts/check-chromium-pin.ts          # exits 1 when the pin is stale
-bun run scripts/check-chromium-pin.ts --write  # updates both Dockerfiles and adds the changeset
+docker run --rm --entrypoint cat ghcr.io/enyineer/checkstack-browser:latest /etc/checkstack/chromium-version
 ```
 
-The pull request runs the **Browser image** CI job, which builds the satellite image and runs a browser check on it before the new pin can merge.
+The release preflight launches Chromium in every `-browser` image before anything is published and prints this version in the job summary.

@@ -1,0 +1,359 @@
+name: Release preflight
+
+# Builds and TESTS every container image of a release BEFORE anything
+# irreversible happens (a git tag, an npm publish, a release image tag, a GitHub
+# release). release.yml and release-candidate.yml call this first and only
+# continue when it is green; a broken image (rc.16 lost its tag to a Chromium
+# build Debian had removed) now fails here, with nothing burned.
+#
+# Why push-by-digest and not "build again later": each platform of each image is
+# built once, on its own native runner, and pushed UNTAGGED by digest. The tests
+# pull exactly that digest, and the publish stage (composite action
+# publish-image-tags) only assembles those same digests into a manifest and
+# tags it. The bytes that ship are the bytes that were tested; nothing is
+# rebuilt between the test and the release. An untagged digest is not a release:
+# nobody can pull it without knowing the digest.
+#
+# Can also be run by hand on any branch to check a release would pass:
+#   gh workflow run release-preflight.yml --ref <branch>
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build and test (the commit that will be released).
+        type: string
+        required: true
+      rc-version:
+        description: >-
+          Release candidate version (1.0.0-rc.1) to stamp into the images. Empty
+          for a real release, whose commit is already versioned.
+        type: string
+        default: ""
+      write-cache:
+        description: Write the registry build cache (real releases only).
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit to build and test. Default - the commit of the selected branch.
+        type: string
+        default: ""
+      rc-version:
+        description: Release candidate version to stamp into the images (optional).
+        type: string
+        default: ""
+
+# Nothing by default: every job names exactly the scopes it needs.
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # The two Chromium-carrying images must have a Chromium that launches; this is
+  # cheap and runs in the test stage, but the Dockerfile guards run first here.
+  guards:
+    name: Dockerfile guards
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
+
+      # Fails when a Dockerfile pins Chromium again, or the images' package and
+      # license rules are broken: seconds, before 8 image builds start.
+      - name: Check the image Dockerfiles
+        run: |
+          bun test scripts/dockerfile-no-chromium-pin.test.ts scripts/browser-images-license.test.ts scripts/ci-image-builds-pull-lfs.test.ts
+          docker build --check -f Dockerfile .
+          docker build --check -f Dockerfile.satellite .
+          docker build --check -f Dockerfile.browser .
+          docker build --check -f Dockerfile.satellite.browser .
+
+  # Native multi-arch build by DIGEST: each platform builds on its OWN NATIVE
+  # runner (amd64 on ubuntu-latest, arm64 on ubuntu-24.04-arm). A single
+  # emulated build ran arm64 under QEMU next to both heavy frontend builds and
+  # OOM-thrashed the amd64 one; native runners remove emulation and contention.
+  build:
+    name: Build ${{ matrix.image }} (${{ matrix.platform }})
+    needs: guards
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        # `pair` is the slash-free form of `platform`, used in cache scopes and
+        # artifact names (which cannot contain "/").
+        include:
+          - image: checkstack
+            dockerfile: Dockerfile
+            platform: linux/amd64
+            pair: linux-amd64
+            runner: ubuntu-latest
+          - image: checkstack
+            dockerfile: Dockerfile
+            platform: linux/arm64
+            pair: linux-arm64
+            runner: ubuntu-24.04-arm
+          - image: checkstack-satellite
+            dockerfile: Dockerfile.satellite
+            platform: linux/amd64
+            pair: linux-amd64
+            runner: ubuntu-latest
+          - image: checkstack-satellite
+            dockerfile: Dockerfile.satellite
+            platform: linux/arm64
+            pair: linux-arm64
+            runner: ubuntu-24.04-arm
+          # Browser variants: Debian runtime with Debian's current Chromium
+          # (Dockerfile.browser / Dockerfile.satellite.browser).
+          - image: checkstack-browser
+            dockerfile: Dockerfile.browser
+            platform: linux/amd64
+            pair: linux-amd64
+            runner: ubuntu-latest
+          - image: checkstack-browser
+            dockerfile: Dockerfile.browser
+            platform: linux/arm64
+            pair: linux-arm64
+            runner: ubuntu-24.04-arm
+          - image: checkstack-satellite-browser
+            dockerfile: Dockerfile.satellite.browser
+            platform: linux/amd64
+            pair: linux-amd64
+            runner: ubuntu-latest
+          - image: checkstack-satellite-browser
+            dockerfile: Dockerfile.satellite.browser
+            platform: linux/arm64
+            pair: linux-arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] lfs-cache pulls with these credentials
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          # The images build the Astro docs, whose images live in Git LFS; the
+          # cached lfs-cache step pulls them with the checkout's credentials.
+          lfs: false
+
+      - name: Cache & pull Git LFS
+        uses: ./.github/actions/lfs-cache
+
+      # A candidate is versioned before the build, so the image reports the
+      # candidate version and bundles the candidate lockfile. No dependency
+      # cache: this job holds a registry token.
+      - name: Setup Bun and install dependencies
+        if: inputs.rc-version != ''
+        uses: ./.github/actions/bun-install
+        with:
+          cache: "false"
+
+      - name: Version the packages as the candidate
+        if: inputs.rc-version != ''
+        env:
+          VERSION: ${{ inputs.rc-version }}
+        run: bun run version-release-candidate "${VERSION}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The runtime stage's `apk`/`apt upgrade` layer is keyed on this date, so
+      # the registry build cache cannot hand back OS packages (or a Chromium)
+      # older than a day.
+      - name: Date for the OS package upgrade layer
+        id: apkdate
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          build-args: |
+            APK_UPGRADE_DATE=${{ steps.apkdate.outputs.date }}
+          file: ${{ matrix.dockerfile }}
+          platforms: ${{ matrix.platform }}
+          # Push by digest only (untagged); the publish stage tags the manifest.
+          outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
+          # The cache lives in the GHCR registry (a `buildcache-<platform>` tag
+          # per image+platform), not the GitHub Actions cache: `type=gha` blew
+          # its 10 GB cap and evicted useful entries. Only a real release
+          # writes it, so a candidate or a manual run never replaces the layers
+          # the next release starts from.
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:buildcache-${{ matrix.pair }}
+          cache-to: ${{ inputs.write-cache && format('type=registry,ref=ghcr.io/{0}/{1}:buildcache-{2},mode=max', github.repository_owner, matrix.image, matrix.pair) || '' }}
+
+      - name: Export digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p /tmp/digests
+          touch "/tmp/digests/${DIGEST#sha256:}"
+
+      - name: Upload digest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # `__` separates image from platform: "checkstack" is a hyphen-prefix
+          # of "checkstack-satellite", `__` never appears in an image name.
+          name: digests-${{ matrix.image }}__${{ matrix.pair }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          # Long enough to outlive an npm-publish approval that waits for days.
+          retention-days: 7
+
+  # Boot the core image and the satellite image (amd64) and wait for ready.
+  test-images:
+    name: Smoke test core and satellite
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download the tested digests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: /tmp/digests
+          pattern: digests-*__linux-amd64
+
+      - name: Pull the exact built images
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          for image in checkstack checkstack-satellite checkstack-browser checkstack-satellite-browser; do
+            digest="$(ls "/tmp/digests/digests-${image}__linux-amd64")"
+            docker pull "ghcr.io/${OWNER}/${image}@sha256:${digest}"
+            docker tag "ghcr.io/${OWNER}/${image}@sha256:${digest}" "preflight/${image}:amd64"
+          done
+
+      - name: Core boots and reports ready
+        run: scripts/smoke-image.sh core preflight/checkstack:amd64
+
+      - name: Satellite starts
+        run: scripts/smoke-image.sh satellite preflight/checkstack-satellite:amd64
+
+      # An explicit early launch of the Chromium each -browser image installed
+      # (Debian's current build): the version lands in the job summary.
+      - name: Chromium launches in the browser images
+        run: |
+          for image in checkstack-browser checkstack-satellite-browser; do
+            out="$(mktemp)"
+            GITHUB_OUTPUT="${out}" scripts/smoke-image.sh chromium "preflight/${image}:amd64"
+            echo "- \`${image}\`: Chromium $(sed -n 's/^chromium=//p' "${out}")" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  # The two image e2e lanes of pr-checks.yml's `browser_image` job, run against
+  # the images the build stage pushed instead of images built here.
+  test-browser-images:
+    name: Browser image e2e
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
+        env:
+          POSTGRES_USER: checkstack
+          POSTGRES_PASSWORD: checkstack
+          POSTGRES_DB: checkstack
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U checkstack"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
+        with:
+          cache: "false"
+
+      # The satellite container shares this host's kernel. Ubuntu 24.04 blocks
+      # unprivileged user namespaces through AppArmor, which would stop bwrap and
+      # Chromium inside the container: lift that for this throwaway runner.
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download the tested digests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: /tmp/digests
+          pattern: digests-checkstack*browser__linux-amd64
+
+      - name: Pull the exact built images
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          for image in checkstack-browser checkstack-satellite-browser; do
+            digest="$(ls "/tmp/digests/digests-${image}__linux-amd64")"
+            docker pull "ghcr.io/${OWNER}/${image}@sha256:${digest}"
+            docker tag "ghcr.io/${OWNER}/${image}@sha256:${digest}" "preflight/${image}:amd64"
+          done
+
+      # Deterministic, NON-SECRET values: the backend only needs some key.
+      - name: Run a browser check on the satellite image
+        env:
+          CHECKSTACK_BROWSER_IMAGE_E2E: preflight/checkstack-satellite-browser:amd64
+          DATABASE_URL: postgres://checkstack:checkstack@localhost:5432/checkstack
+          ENCRYPTION_MASTER_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+          BETTER_AUTH_SECRET: checkstack-it-ci-deterministic-secret
+        run: bun test core/e2e/satellite-browser-image.e2e.it.test.ts
+
+      - name: Install Playwright browsers
+        run: bun run playwright:install --with-deps
+
+      - name: Drive the browser check editor on the core browser image
+        env:
+          CHECKSTACK_BROWSER_IMAGE_E2E: preflight/checkstack-browser:amd64
+        run: bun test --timeout 900000 core/e2e/browser-editor-image.e2e.it.test.ts

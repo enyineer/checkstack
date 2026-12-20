@@ -1,7 +1,7 @@
 # Dockerfile.browser - Checkstack WITH browser checks (Chromium).
 #
 # Same application as `Dockerfile`, on a Debian (glibc) runtime that carries a
-# pinned Chromium so browser checks can run. The normal `Dockerfile` image is
+# Chromium so browser checks can run. The normal `Dockerfile` image is
 # unchanged and ships no browser.
 #
 # WHY DEBIAN, NOT ALPINE: Alpine's Chromium (musl) crashes its GPU process under
@@ -27,9 +27,9 @@
 # Checkstack, and ships unmodified from Debian. libnss3-tools (certutil) is
 # MPL-2.0. Guarded by scripts/browser-images-license.test.ts.
 #
-# The pinned Chromium: bump CHROMIUM_VERSION to the current Debian security
-# build (apt-cache policy chromium) - Debian drops superseded builds, so a stale
-# pin fails the build loudly instead of shipping an unpatched browser.
+# Chromium is NOT pinned: every build installs Debian's current (security
+# patched) build, and the version that got installed is recorded in
+# /etc/checkstack/chromium-version (the release preflight prints it).
 
 # Stage 1: Install Dependencies and Build Frontend
 FROM oven/bun:1-alpine AS builder
@@ -208,7 +208,7 @@ WORKDIR /app
 # explicit request (see scripts/dockerfile-no-gpl-speech.test.ts).
 # Runtime packages (apt): the sandbox primitives of the normal image (tini,
 # wget, bubblewrap, slirp4netns, util-linux, nftables) plus the browser:
-#  - chromium (pinned): BSD-3-Clause + bundled MPL/Apache/MIT/LGPL parts, a
+#  - chromium (Debian's current build, version recorded): BSD-3-Clause + bundled MPL/Apache/MIT/LGPL parts, a
 #    separate subprocess.
 #  - libnss3-tools: certutil, to trust the operator's extra CA certificates in
 #    Chromium's certificate store (MPL-2.0).
@@ -219,13 +219,15 @@ WORKDIR /app
 # in the whisper-build stage; no GPL speech engine is installed here
 # (scripts/dockerfile-no-gpl-speech.test.ts, scripts/browser-images-license.test.ts).
 ARG APK_UPGRADE_DATE=unset
-ARG CHROMIUM_VERSION=156.0.8078.159-1~deb13u1
 RUN echo "OS packages upgraded on ${APK_UPGRADE_DATE}" && \
   apt-get update && apt-get -y upgrade && \
   apt-get install -y --no-install-recommends \
   tini wget bubblewrap slirp4netns util-linux nftables ca-certificates \
-  chromium=${CHROMIUM_VERSION} libnss3-tools fonts-liberation && \
-  rm -rf /var/lib/apt/lists/*
+  chromium libnss3-tools fonts-liberation && \
+  rm -rf /var/lib/apt/lists/* && \
+  mkdir -p /etc/checkstack && \
+  dpkg-query -W -f='${Version}\n' chromium | tee /etc/checkstack/chromium-version && \
+  echo "Installed Chromium $(cat /etc/checkstack/chromium-version)"
 
 COPY --from=whisper-build /whisper /usr/local/lib/whisper
 RUN ln -s /usr/local/lib/whisper/whisper-cli /usr/local/bin/whisper-cli

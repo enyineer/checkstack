@@ -3,16 +3,16 @@ title: Container images
 description: The four Checkstack container images, what each one runs, and which ones you need for Browser checks.
 ---
 
-Checkstack publishes four container images. Two run the Checkstack server and two run a satellite, and each pair has a standard image and a `-browser` image. The `-browser` images add a pinned Chromium so they can run Browser checks. Everything else is identical, so pick the standard image unless you need Browser checks.
+Checkstack publishes four container images. Two run the Checkstack server and two run a satellite, and each pair has a standard image and a `-browser` image. The `-browser` images add Chromium (Debian's current build, its version recorded in the image) so they can run Browser checks. Everything else is identical, so pick the standard image unless you need Browser checks.
 
 ## The four images
 
 | Image | What runs | Browser checks | Use it when |
 | --- | --- | --- | --- |
 | `ghcr.io/enyineer/checkstack` | The full Checkstack server: UI, API, migrations and the scheduler. | No | You run Checkstack and do not need Browser checks on the server itself. |
-| `ghcr.io/enyineer/checkstack-browser` | The same server plus a pinned Chromium, on a Debian runtime. | Yes | Browser checks should run on the Checkstack server. |
+| `ghcr.io/enyineer/checkstack-browser` | The same server plus Chromium, on a Debian runtime. | Yes | Browser checks should run on the Checkstack server. |
 | `ghcr.io/enyineer/checkstack-satellite` | The satellite agent: no UI and no database. You install it inside another network, and it runs checks from there and reports back. | No | You want checks to run from another network or location. |
-| `ghcr.io/enyineer/checkstack-satellite-browser` | The satellite agent plus a pinned Chromium. | Yes | Browser checks should run from that satellite's network. |
+| `ghcr.io/enyineer/checkstack-satellite-browser` | The satellite agent plus Chromium. | Yes | Browser checks should run from that satellite's network. |
 
 The `-browser` images are much larger than the standard ones: Chromium and a Debian runtime replace the small Alpine base. The images are published as multi-arch manifests, so `docker pull` picks the right architecture for your host.
 

@@ -5,7 +5,7 @@
  * speech engine or codec pack. Chromium's LGPL-licensed parts (FFmpeg built
  * LGPL-only, a few shared libraries) ship as part of the separate Chromium
  * subprocess: they are not linked into Checkstack and are not modified. Also
- * pins the browser rules: the pinned Chromium, a non-root user, and never
+ * pins the browser rules: Chromium (unpinned, version recorded), a non-root user, and never
  * `--no-sandbox`. The normal images must carry no browser at all.
  */
 import { describe, expect, it } from "bun:test";
@@ -102,9 +102,9 @@ describe.each(BROWSER_IMAGES)("%s", (file) => {
     ]);
   });
 
-  it("pins Chromium to an exact version", () => {
-    expect(final).toMatch(/ARG CHROMIUM_VERSION=\d+\.\d+\.\d+\.\d+-\S+/);
-    expect(final).toContain("chromium=${CHROMIUM_VERSION}");
+  it("installs Debian's current Chromium and records the installed version", () => {
+    expect(final).not.toContain("CHROMIUM_VERSION");
+    expect(final).toContain("/etc/checkstack/chromium-version");
   });
 
   it("points the app at the browser and runs as the non-root uid", () => {
