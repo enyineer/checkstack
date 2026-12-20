@@ -1558,7 +1558,7 @@ type ResultBodySection = z.infer<typeof ResultBodySectionSchema>;
 
 ### ResultBodySectionSchema
 ```ts
-const ResultBodySectionSchema: z.ZodObject<{ kind: z.ZodLiteral<"body">; id: z.ZodString; label: z.ZodString; contentType: z.ZodOptional<z.ZodString>; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; binary: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>
+const ResultBodySectionSchema: z.ZodObject<{ kind: z.ZodLiteral<"body">; id: z.ZodString; label: z.ZodString; contentType: z.ZodOptional<z.ZodString>; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; binary: z.ZodOptional<z.ZodBoolean>; omitted: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### ResultEnvelope
@@ -1568,7 +1568,7 @@ type ResultEnvelope = z.infer<typeof ResultEnvelopeSchema>;
 
 ### ResultEnvelopeSchema
 ```ts
-const ResultEnvelopeSchema: z.ZodObject<{ verdict: z.ZodEnum<{ failed: "failed"; error: "error"; degraded: "degraded"; passed: "passed"; transportFailure: "transportFailure"; }>; summary: z.ZodString; durationMs: z.ZodOptional<z.ZodNumber>; at: z.ZodOptional<z.ZodString>; location: z.ZodOptional<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; label: z.ZodString; }, z.core.$strip>>; environment: z.Zo ...[len=4784 sha1=f06d2dc53c66]
+const ResultEnvelopeSchema: z.ZodObject<{ verdict: z.ZodEnum<{ failed: "failed"; error: "error"; degraded: "degraded"; passed: "passed"; transportFailure: "transportFailure"; }>; summary: z.ZodString; durationMs: z.ZodOptional<z.ZodNumber>; at: z.ZodOptional<z.ZodString>; location: z.ZodOptional<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; label: z.ZodString; }, z.core.$strip>>; environment: z.Zo ...[len=4821 sha1=28808e0429e8]
 ```
 
 ### ResultGroupOutcome
@@ -1608,7 +1608,7 @@ type ResultSection = z.infer<typeof ResultSectionSchema>;
 
 ### ResultSectionSchema
 ```ts
-const ResultSectionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"body">; id: z.ZodString; label: z.ZodString; contentType: z.ZodOptional<z.ZodString>; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; binary: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"headers">; id: z.ZodString; label: z.ZodString; entries: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>; masked: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"value">; id: z.ZodString; label: z.ZodString; value: z.ZodUnknown; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"stream">; id: z.ZodString; label: z.ZodString; stream: z.ZodEnum<{ stdout: "stdout"; stderr: "stderr"; log: "log"; }>; text: z.ZodString; truncatedAt: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>], "kind">
+const ResultSectionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"body">; id: z.ZodString; label: z.ZodString; contentType: z.ZodOptional<z.ZodString>; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; binary: z.ZodOptional<z.ZodBoolean>; omitted: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"headers">; id: z.ZodString; label: z.ZodString; entries: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>; masked: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"value">; id: z.ZodString; label: z.ZodString; value: z.ZodUnknown; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"stream">; id: z.ZodString; label: z.ZodString; stream: z.ZodEnum<{ stdout: "stdout"; stderr: "stderr"; log: "log"; }>; text: z.ZodString; truncatedAt: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>], "kind">
 ```
 
 ### ResultStage

@@ -115,6 +115,16 @@ const BucketAssertionStatsSchema: z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodStri
 interface BuiltInDefaultLine { id: "thresholds" | "retention"; label: string; value: string; whereToChange: string; }
 ```
 
+### CAPTURE_IMAGES_MAX_BYTES
+```ts
+const CAPTURE_IMAGES_MAX_BYTES: number
+```
+
+### CAPTURE_IMAGES_MAX_COUNT
+```ts
+const CAPTURE_IMAGES_MAX_COUNT: 40
+```
+
 ### COLLECTOR_ERROR_KEY
 ```ts
 const COLLECTOR_ERROR_KEY: "_collectorError"
@@ -127,7 +137,7 @@ type CaptureSection = z.infer<typeof CaptureSectionSchema>;
 
 ### CaptureSectionSchema
 ```ts
-const CaptureSectionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"body">; field: z.ZodString; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; contentType: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"headers">; field: z.ZodString; entries: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>; masked: z.ZodArray<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"image">; field: z.ZodString; label: z.ZodString; mimeType: z.ZodEnum<{ "image/jpeg": "image/jpeg"; "image/png": "image/png"; }>; base64: z.ZodString; byteLength: z.ZodNumber; width: z.ZodNumber; height: z.ZodNumber; }, z.core.$strip>], "kind">
+const CaptureSectionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"body">; field: z.ZodString; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; contentType: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"headers">; field: z.ZodString; entries: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>; masked: z.ZodArray<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"image">; field: z.ZodString; label: z.ZodString; mimeType: z.ZodEnum<{ "image/jpeg": "image/jpeg"; "image/png": "image/png"; }>; base64: z.ZodString; byteLength: z.ZodNumber; width: z.ZodNumber; height: z.ZodNumber; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"imageOmitted">; field: z.ZodString; label: z.ZodString; reason: z.ZodEnum<{ "too-large": "too-large"; "capture-failed": "capture-failed"; "over-run-budget": "over-run-budget"; "page-closed": "page-closed"; "over-storage-limit": "over-storage-limit"; unreadable: "unreadable"; }>; message: z.ZodString; }, z.core.$strip>], "kind">
 ```
 
 ### CheckBuckets
@@ -162,7 +172,7 @@ type CollectorCapture = z.infer<typeof CollectorCaptureSchema>;
 
 ### CollectorCaptureSchema
 ```ts
-const CollectorCaptureSchema: z.ZodObject<{ sections: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"body">; field: z.ZodString; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; contentType: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"headers">; field: z.ZodString; entries: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>; masked: z.ZodArray<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"image">; field: z.ZodString; label: z.ZodString; mimeType: z.ZodEnum<{ "image/jpeg": "image/jpeg"; "image/png": "image/png"; }>; base64: z.ZodString; byteLength: z.ZodNumber; width: z.ZodNumber; height: z.ZodNumber; }, z.core.$strip>], "kind">>; }, z.core.$strip>
+const CollectorCaptureSchema: z.ZodObject<{ sections: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"body">; field: z.ZodString; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; contentType: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"headers">; field: z.ZodString; entries: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>; masked: z.ZodArray<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"image">; field: z.ZodString; label: z.ZodString; mimeType: z.ZodEnum<{ "image/jpeg": "image/jpeg"; "image/png": "image/png"; }>; base64: z.ZodString; byteLength: z.ZodNumber; width: z.ZodNumber; height: z.ZodNumber; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"imageOmitted">; field: z.ZodString; label: z.ZodString; reason: z.ZodEnum<{ "too-large": "too-large"; "capture-failed": "capture-failed"; "over-run-budget": "over-run-budget"; "page-closed": "page-closed"; "over-storage-limit": "over-storage-limit"; unreadable: "unreadable"; }>; message: z.ZodString; }, z.core.$strip>], "kind">>; }, z.core.$strip>
 ```
 
 ### CollectorConfigEntry
@@ -372,7 +382,7 @@ const HEALTH_STATUS_COLUMNS: TableColumn[]
 
 ### HealthCheckApi
 ```ts
-const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; descripti ...[len=102072 sha1=3e63663ec759]
+const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; descripti ...[len=102464 sha1=bc61b72b1c18]
 ```
 
 ### HealthCheckConfigDetailsSlot
@@ -590,6 +600,16 @@ type HostAssertionItem = z.infer<typeof AssertionSetInputSchema>[number];
 interface HostRuleEditorProps { assertable: ReadonlyArray<AssertableFieldDto>; value: HostAssertionItem[]; onChange: (next: HostAssertionItem[]) => void; showAllIssues: boolean; sample?: { values: Record<string, unknown>; stale: boolean; }; readOnly?: boolean; idPrefix: string; flat?: boolean; }
 ```
 
+### IMAGE_OMISSION_MESSAGE_MAX
+```ts
+const IMAGE_OMISSION_MESSAGE_MAX: 300
+```
+
+### IMAGE_OMISSION_REASONS
+```ts
+const IMAGE_OMISSION_REASONS: readonly ["too-large", "capture-failed", "over-run-budget", "page-closed", "over-storage-limit", "unreadable"]
+```
+
 ### INHERITABLE_ASSIGNMENT_FIELDS
 ```ts
 const INHERITABLE_ASSIGNMENT_FIELDS: readonly ["thresholds", "recovery", "locations", "environments", "notifications", "retention"]
@@ -598,6 +618,26 @@ const INHERITABLE_ASSIGNMENT_FIELDS: readonly ["thresholds", "recovery", "locati
 ### INHERITABLE_FIELD_LABELS
 ```ts
 const INHERITABLE_FIELD_LABELS: Record<"environments" | "retention" | "locations" | "thresholds" | "notifications" | "recovery", string>
+```
+
+### ImageOmission
+```ts
+type ImageOmission = z.infer<typeof ImageOmissionSchema>;
+```
+
+### ImageOmissionReason
+```ts
+type ImageOmissionReason = z.infer<typeof ImageOmissionReasonSchema>;
+```
+
+### ImageOmissionReasonSchema
+```ts
+const ImageOmissionReasonSchema: z.ZodEnum<{ "too-large": "too-large"; "capture-failed": "capture-failed"; "over-run-budget": "over-run-budget"; "page-closed": "page-closed"; "over-storage-limit": "over-storage-limit"; unreadable: "unreadable"; }>
+```
+
+### ImageOmissionSchema
+```ts
+const ImageOmissionSchema: z.ZodObject<{ reason: z.ZodEnum<{ "too-large": "too-large"; "capture-failed": "capture-failed"; "over-run-budget": "over-run-budget"; "page-closed": "page-closed"; "over-storage-limit": "over-storage-limit"; unreadable: "unreadable"; }>; message: z.ZodString; }, z.core.$strip>
 ```
 
 ### InheritableAssignmentField
@@ -737,7 +777,7 @@ type RunCaptures = z.infer<typeof RunCapturesSchema>;
 
 ### RunCapturesSchema
 ```ts
-const RunCapturesSchema: z.ZodRecord<z.ZodString, z.ZodObject<{ sections: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"body">; field: z.ZodString; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; contentType: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"headers">; field: z.ZodString; entries: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>; masked: z.ZodArray<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"image">; field: z.ZodString; label: z.ZodString; mimeType: z.ZodEnum<{ "image/jpeg": "image/jpeg"; "image/png": "image/png"; }>; base64: z.ZodString; byteLength: z.ZodNumber; width: z.ZodNumber; height: z.ZodNumber; }, z.core.$strip>], "kind">>; }, z.core.$strip>>
+const RunCapturesSchema: z.ZodRecord<z.ZodString, z.ZodObject<{ sections: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"body">; field: z.ZodString; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; contentType: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"headers">; field: z.ZodString; entries: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>; masked: z.ZodArray<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"image">; field: z.ZodString; label: z.ZodString; mimeType: z.ZodEnum<{ "image/jpeg": "image/jpeg"; "image/png": "image/png"; }>; base64: z.ZodString; byteLength: z.ZodNumber; width: z.ZodNumber; height: z.ZodNumber; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"imageOmitted">; field: z.ZodString; label: z.ZodString; reason: z.ZodEnum<{ "too-large": "too-large"; "capture-failed": "capture-failed"; "over-run-budget": "over-run-budget"; "page-closed": "page-closed"; "over-storage-limit": "over-storage-limit"; unreadable: "unreadable"; }>; message: z.ZodString; }, z.core.$strip>], "kind">>; }, z.core.$strip>>
 ```
 
 ### RunDetailExtrasSlot
@@ -1158,7 +1198,7 @@ const healthCheckAccess: { status: AccessRule; configuration: ResourceRules<{ re
 
 ### healthCheckContract
 ```ts
-const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; description: string;  ...[len=102059 sha1=cb4e7bfd3034]
+const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; description: string;  ...[len=102451 sha1=8e359b531809]
 ```
 
 ### healthCheckEditorSectionAnchor
@@ -1364,6 +1404,11 @@ function metricUnit({ metric }: { metric: HealthMetric; }): DashboardUnit
 ### notificationDefaultsSettings
 ```ts
 const notificationDefaultsSettings: SettingsDefinition<ZodObject<{ suppressDeEscalations: ZodDefault<ZodBoolean>; }, $strip>, "getPlatformNotificationDefaults", "setPlatformNotificationDefaults">
+```
+
+### omissionTileText
+```ts
+function omissionTileText({ message }: { message: string; }): string
 ```
 
 ### orderedCollectorEntries

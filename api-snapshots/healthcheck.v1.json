@@ -6084,6 +6084,45 @@
                           "height"
                         ],
                         "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "imageOmitted",
+                            "type": "string"
+                          },
+                          "label": {
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "message": {
+                            "maxLength": 300,
+                            "type": "string"
+                          },
+                          "reason": {
+                            "enum": [
+                              "too-large",
+                              "capture-failed",
+                              "over-run-budget",
+                              "page-closed",
+                              "over-storage-limit",
+                              "unreadable"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "field",
+                          "label",
+                          "reason",
+                          "message"
+                        ],
+                        "type": "object"
                       }
                     ]
                   },
@@ -9231,6 +9270,10 @@
                     },
                     "label": {
                       "maxLength": 100,
+                      "type": "string"
+                    },
+                    "omitted": {
+                      "maxLength": 400,
                       "type": "string"
                     },
                     "text": {
