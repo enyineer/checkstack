@@ -201,6 +201,8 @@ const screenshots = healthResultString({
 });
 ```
 
+A picture that could not be taken or kept is never left out. Put `{ label, omitted: { reason, message } }` in the array in its place (`reason` is one of `IMAGE_OMISSION_REASONS` from `@checkstack/healthcheck-common`, `message` a sentence such as "larger than the 180 KB limit"). The run store keeps it as an `imageOmitted` capture section, the envelope carries it as a binary body section with `omitted: "No screenshot: <message>"` and an empty `text`, and the strip draws a dashed placeholder tile of the same size as a picture, so the strip never silently shows fewer tiles than there were steps. The store caps a field at `CAPTURE_IMAGES_MAX_COUNT` images and `CAPTURE_IMAGES_MAX_BYTES` bytes (also exported from `@checkstack/healthcheck-common`); a producer keeps its own budgets under them, and what goes over the cap is recorded as an `over-storage-limit` omission.
+
 ## Structured values without a verdict
 
 `ResultValue` is the value tree of the viewer without a verdict: typed colors, filter, copy, keyboard navigation, virtualization and a Raw toggle. Use it for data that is not a test result, such as artifact data, log attributes, AI payloads, example responses or a usage report. It carries its own `bg-card` surface.

@@ -91,7 +91,22 @@ With **Retry once before failing** on (the default), a failed flow runs again in
 
 In a run's detail the screenshots show as one strip of labelled thumbnails (step number and sentence). Click a thumbnail to open it larger and use the arrow keys or **Previous** and **Next** to move between steps.
 
-Every step gets a screenshot (size-capped JPEG). The element the step matched, how many elements the locator matched, and up to three alternative locators when nothing matched are stored with the step. A failing run keeps all of them, a passing one keeps the last page (or every step with **Screenshots: Every step**). They are stored like other captures: for failing runs and the last healthy run per check, and removed with run retention.
+Every step gets a screenshot (a JPEG whose quality drops until it fits the size limit). The element the step matched, how many elements the locator matched, and up to three alternative locators when nothing matched are stored with the step. A failing run keeps all of them, a passing one keeps the last page (or every step with **Screenshots: Every step**). They are stored like other captures: for failing runs and the last healthy run per check, and removed with run retention.
+
+#### Limits and missing screenshots
+
+A screenshot is never dropped silently. Each run keeps up to 40 screenshots, at most 180 KB each and 1.8 MB together, which holds a typical desktop flow of ten steps in full. Before each shot the browser waits briefly for the page to settle (a click that navigates leaves the page unreadable for a moment) and retries a failed shot once. A full-page or element shot that is too large falls back to the visible viewport.
+
+When a screenshot still cannot be kept, its tile in the strip (and the step's result drawer) is a dashed placeholder of the same size that says why:
+
+```text
+No screenshot: larger than the 180 KB limit
+No screenshot: the page was navigating
+No screenshot: the run's screenshots already use the 1800 KB budget
+No screenshot: the page was closed before it could be taken
+```
+
+A failing run spends the budget on the failed step first, then the explicit screenshot steps and the last page. The run store applies its own cap of 40 images and 2 MB per run; the browser's limits sit under it, so the store only reports `over-storage-limit` for a run produced by something else.
 
 ### Test now and the element picker
 
