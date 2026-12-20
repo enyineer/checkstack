@@ -157,3 +157,77 @@ export function satellitePickerName({
   );
   return details.length > 0 ? `${name} (${details.join(", ")})` : name;
 }
+
+/** A satellite as the locations picker offers it. */
+export interface SatelliteOption {
+  id: string;
+  name: string;
+  region?: string;
+  status?: "online" | "offline";
+  /** Why this satellite cannot run the check being edited (absent: it can, or it never said). */
+  unavailableReason?: string;
+}
+
+/**
+ * Marks each satellite that REPORTED it cannot run the check type. Only an
+ * explicit `ready: false` counts: a satellite that never reported (an older
+ * agent) or whose type declares no readiness is unknown, and stays available,
+ * exactly as the backend's save-time refusal treats it.
+ */
+export function withSatelliteAvailability({
+  satellites,
+  strategyId,
+}: {
+  satellites: ReadonlyArray<
+    Omit<SatelliteOption, "unavailableReason"> & {
+      strategyReadiness?: Readonly<
+        Record<string, { ready: true } | { ready: false; reason: string }>
+      >;
+    }
+  >;
+  strategyId: string | undefined;
+}): SatelliteOption[] {
+  return satellites.map(({ strategyReadiness, ...satellite }) => {
+    const verdict = strategyId ? strategyReadiness?.[strategyId] : undefined;
+    return verdict?.ready === false
+      ? { ...satellite, unavailableReason: verdict.reason }
+      : satellite;
+  });
+}
+
+/**
+ * What the locations picker offers: every satellite that can run the check
+ * plus any unavailable one that is ALREADY selected (an existing config stays
+ * visible, flagged). The remaining unavailable satellites are listed with their
+ * reason instead of being offered.
+ */
+export function splitLocationOptions({
+  satellites,
+  selectedIds,
+}: {
+  satellites: ReadonlyArray<SatelliteOption>;
+  selectedIds: ReadonlyArray<string>;
+}): {
+  offered: Array<{ id: string; name: string }>;
+  unavailable: Array<{ id: string; name: string; reason: string; selected: boolean }>;
+} {
+  const offered: Array<{ id: string; name: string }> = [];
+  const unavailable: Array<{ id: string; name: string; reason: string; selected: boolean }> = [];
+  for (const satellite of satellites) {
+    const selected = selectedIds.includes(satellite.id);
+    if (satellite.unavailableReason === undefined) {
+      offered.push({ id: satellite.id, name: satellitePickerName(satellite) });
+      continue;
+    }
+    unavailable.push({
+      id: satellite.id,
+      name: satellite.name,
+      reason: satellite.unavailableReason,
+      selected,
+    });
+    if (selected) {
+      offered.push({ id: satellite.id, name: `${satellitePickerName(satellite)}, cannot run this check` });
+    }
+  }
+  return { offered, unavailable };
+}

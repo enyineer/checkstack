@@ -103,6 +103,7 @@ import { describeLastTest, liveTestOutcome } from "../components/editor/live-tes
 import { TypeChips } from "../components/editor/TypeChips";
 import { useEditorParts } from "../components/editor/editor-parts";
 import { WhereItRunsSection } from "../components/assignments/WhereItRunsSection";
+import { withSatelliteAvailability } from "../components/assignments/assignment-editor.logic";
 import { CheckStatusPanel } from "../components/CheckStatusPanel";
 import {
   buildHealthCheckTemplateProperties,
@@ -310,6 +311,11 @@ const HealthCheckEditorPageContent = () => {
   const environmentList = React.useMemo(() => environmentData ?? [], [environmentData]);
   const satellitesData = readyData(satelliteClient.listSatellites.useGatedQuery({}));
   const satellites = React.useMemo(() => satellitesData?.satellites ?? [], [satellitesData]);
+  // The locations picker marks the satellites that reported they cannot run this check type.
+  const locationSatellites = React.useMemo(
+    () => withSatelliteAvailability({ satellites, strategyId: draft.strategyId }),
+    [satellites, draft.strategyId],
+  );
   const platformNotificationPolicy = readyData(
     healthCheckClient.getPlatformNotificationDefaults.useGatedQuery({}),
   );
@@ -1484,7 +1490,8 @@ const HealthCheckEditorPageContent = () => {
                     onIntervalValidChange={() => {}}
                     showInlineErrors={showAllIssues}
                     environments={environmentList}
-                    satellites={satellites}
+                    satellites={locationSatellites}
+                    {...(strategy?.unavailableReason ? { localUnavailableReason: strategy.unavailableReason } : {})}
                     push={strategy?.capabilities?.execution === "push"}
                     platformNotificationPolicy={platformNotificationPolicy}
                     checkReadOnly={checkReadOnly}

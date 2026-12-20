@@ -82,4 +82,41 @@ describe("CreateSatelliteDialog", () => {
     // Still the form, not the credentials view.
     expect(view.getByRole("heading", { name: "Add satellite" })).toBeTruthy();
   });
+
+  it("switches the generated command between the standard and the browser image", async () => {
+    const view = await renderPlugin({
+      ui: <CreateSatelliteDialog open onOpenChange={() => {}} onCreated={() => {}} />,
+      apis: [
+        mockApi(SatelliteApi, {
+          createSatellite: async () => ({
+            satellite: {
+              id: "11111111-1111-4111-8111-111111111111",
+              name: "EU West",
+              region: "eu-west-1",
+              tags: {},
+              capabilities: [],
+              strategyReadiness: {},
+              createdAt: new Date(),
+              status: "offline" as const,
+            },
+            token: "secret-token",
+          }),
+        }),
+      ],
+    });
+    typeInto(field("sat-name"), "EU West");
+    typeInto(field("sat-region"), "eu-west-1");
+    submitFormOf(field("sat-region"));
+    const command = () => document.querySelector("pre")?.textContent ?? "";
+    await waitFor(() => expect(command()).toContain("checkstack-satellite:latest"));
+    expect(command()).not.toContain("checkstack-satellite-browser");
+
+    act(() => view.getByRole("button", { name: "With browser" }).click());
+    await waitFor(() => expect(command()).toContain("checkstack-satellite-browser:latest"));
+    expect(command()).not.toContain("checkstack-satellite:latest");
+    expect(view.getByTestId("sat-image-description").textContent).toContain("Chromium");
+
+    act(() => view.getByRole("button", { name: "Standard" }).click());
+    await waitFor(() => expect(command()).not.toContain("-browser"));
+  });
 });

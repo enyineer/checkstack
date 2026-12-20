@@ -43,6 +43,8 @@ export interface SystemOverridesSheetProps {
   defaults: AssignmentDefaults;
   intervalSeconds: number;
   satellites: ReadonlyArray<SatelliteOption>;
+  /** Set when the Checkstack server cannot run this check type. */
+  localUnavailableReason?: string;
   /** The check is push-driven: no locations (satellites) apply. */
   push?: boolean;
   /** Environments the system belongs to (that the caller can see). */
@@ -120,6 +122,7 @@ export function SystemOverridesSheet({
   defaults,
   intervalSeconds,
   satellites,
+  localUnavailableReason,
   push = false,
   environments,
   platformNotificationPolicy,
@@ -210,6 +213,7 @@ export function SystemOverridesSheet({
                   includeLocal={row.includeLocal}
                   satelliteIds={row.satelliteIds}
                   satellites={satellites}
+                  {...(localUnavailableReason ? { localUnavailableReason } : {})}
                   disabled={readOnly}
                   onChange={({ includeLocal, satelliteIds }) => onChange({ ...row, includeLocal, satelliteIds })}
                 />,

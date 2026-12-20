@@ -12,7 +12,7 @@ A browser check opens a real Chromium, runs your steps (open a page, click, type
 | The core | `ghcr.io/enyineer/checkstack-browser` |
 | A satellite | `ghcr.io/enyineer/checkstack-satellite-browser` |
 
-Both are the normal image plus a pinned Chromium on a Debian runtime. A node that runs the normal image has no browser. Its Browser check type shows why it is unavailable, and a run fails with the same message instead of failing silently:
+See [Container images](/checkstack/user-guide/installation/images/) for all four Checkstack images and a short "Which do I need?" list. Both are the normal image plus a pinned Chromium on a Debian runtime. A node that runs the normal image has no browser. Its Browser check type shows why it is unavailable, and a run fails with the same message instead of failing silently:
 
 ```text
 Browser unavailable: this node has no browser. Run Checkstack from the checkstack-browser image

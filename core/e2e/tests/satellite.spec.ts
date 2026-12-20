@@ -128,6 +128,28 @@ test.describe("satellites", () => {
     await expect(
       dialog.getByRole("heading", { name: "Satellite created" }),
     ).toBeVisible({ timeout: 30_000 });
+
+    // The deploy command defaults to the standard image; picking "With browser"
+    // switches both the seccomp extraction line and the run line to the
+    // -browser image, and "Standard" switches back.
+    const command = dialog.locator("pre");
+    await expect(command).toContainText("checkstack-satellite:latest");
+    await expect(command).not.toContainText("checkstack-satellite-browser");
+    await dialog.getByRole("button", { name: "With browser" }).click();
+    await expect(dialog.getByRole("button", { name: "With browser" })).toHaveAttribute("aria-pressed", "true");
+    const browserWidth = (await dialog.boundingBox())!.width;
+    if (process.env.SHOT_DIR) await dialog.screenshot({ path: `${process.env.SHOT_DIR}/sat-browser.png` });
+    await expect(dialog.getByRole("button", { name: "Standard" })).toHaveAttribute("aria-pressed", "false");
+    await expect(command).toContainText("checkstack-satellite-browser:latest");
+    await expect(command).not.toContainText("checkstack-satellite:latest");
+    const browserCommand = await command.textContent();
+    expect(browserCommand?.match(/checkstack-satellite-browser:latest/g)).toHaveLength(2);
+    await dialog.getByRole("button", { name: "Standard" }).click();
+    await expect(command).not.toContainText("checkstack-satellite-browser");
+    // The dialog keeps its width when the image (and so the command) changes.
+    expect((await dialog.boundingBox())!.width).toBe(browserWidth);
+    if (process.env.SHOT_DIR) await dialog.screenshot({ path: `${process.env.SHOT_DIR}/sat-standard.png` });
+
     await dialog.getByRole("button", { name: "Done" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
 

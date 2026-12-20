@@ -89,6 +89,16 @@ docker run -d \
   ghcr.io/enyineer/checkstack:latest
 ```
 
+## Browser checks
+
+Browser checks need a Chromium, which the standard image does not ship. To run them on this server, use the `-browser` image in place of `checkstack`:
+
+```bash
+docker pull ghcr.io/enyineer/checkstack-browser:latest
+```
+
+It needs the same flags as above plus `--device /dev/net/tun`: see [Container settings](/checkstack/user-guide/guides/run-browser-checks/#container-settings). To compare all four images (including the satellite ones), see [Container images](/checkstack/user-guide/installation/images/).
+
 ## Docker Compose (recommended)
 
 The Checkstack repository includes a ready-to-use `docker-compose.yml` in the project root that runs both Checkstack and PostgreSQL:

@@ -5,6 +5,8 @@ import {
   pickedIds,
   runCountError,
   satellitePickerName,
+  splitLocationOptions,
+  withSatelliteAvailability,
   thresholdCountsValid,
 } from "./assignment-editor.logic";
 
@@ -71,5 +73,36 @@ describe("satellitePickerName", () => {
     expect(satellitePickerName({ name: "eu-1", region: "Frankfurt", status: "offline" })).toBe(
       "eu-1 (Frankfurt, offline)",
     );
+  });
+});
+
+describe("location availability", () => {
+  const BROWSER = "healthcheck-browser.browser";
+  const satellites = [
+    { id: "a", name: "Has browser", strategyReadiness: { [BROWSER]: { ready: true as const } } },
+    { id: "b", name: "No browser", strategyReadiness: { [BROWSER]: { ready: false as const, reason: "no browser" } } },
+    { id: "c", name: "Old agent" },
+  ];
+
+  test("only a satellite that reported not ready is unavailable", () => {
+    const result = withSatelliteAvailability({ satellites, strategyId: BROWSER });
+    expect(result.map((s) => s.unavailableReason)).toEqual([undefined, "no browser", undefined]);
+  });
+
+  test("nothing is unavailable before a type is picked or for another type", () => {
+    expect(withSatelliteAvailability({ satellites, strategyId: undefined }).every((s) => !s.unavailableReason)).toBe(true);
+    expect(withSatelliteAvailability({ satellites, strategyId: "http.http" }).every((s) => !s.unavailableReason)).toBe(true);
+  });
+
+  test("an unavailable satellite is listed, not offered, unless already selected", () => {
+    const options = withSatelliteAvailability({ satellites, strategyId: BROWSER });
+    const fresh = splitLocationOptions({ satellites: options, selectedIds: [] });
+    expect(fresh.offered.map((o) => o.id)).toEqual(["a", "c"]);
+    expect(fresh.unavailable).toEqual([{ id: "b", name: "No browser", reason: "no browser", selected: false }]);
+
+    const kept = splitLocationOptions({ satellites: options, selectedIds: ["b"] });
+    expect(kept.offered.map((o) => o.id)).toEqual(["a", "b", "c"]);
+    expect(kept.offered.find((o) => o.id === "b")?.name).toContain("cannot run this check");
+    expect(kept.unavailable[0]?.selected).toBe(true);
   });
 });
