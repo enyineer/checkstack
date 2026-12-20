@@ -4,6 +4,7 @@ import path from "node:path";
 import type {
   FinalEvent,
   Screenshot,
+  ScreenshotOmission,
   StepResult,
   WorkerEvent,
   WorkerJob,
@@ -11,6 +12,7 @@ import type {
 import { EVENT_PREFIX, messageOf } from "./constants";
 import { isBlockedHost, normalizeBlockEntry } from "./domain-block";
 import { takeScreenshot } from "./capture";
+import { selectScreenshots } from "./select-screenshots";
 import { withTimeout } from "./timeout";
 import { loadPlaywright } from "./playwright";
 import { MissingSecretError, secretNamesIn } from "./interpolate";
@@ -110,47 +112,6 @@ function hostOf({ url }: { url: string }): string | undefined {
   }
 }
 
-/** Pick which screenshots go into the final event, within the byte budget. */
-function selectScreenshots({
-  captured,
-  results,
-  mode,
-  maxBytesTotal,
-  explicit,
-}: {
-  captured: Map<string, Screenshot>;
-  results: StepResult[];
-  mode: WorkerJob["options"]["screenshots"]["mode"];
-  maxBytesTotal: number;
-  explicit: Set<string>;
-}): Screenshot[] {
-  if (mode === "off") return [];
-  const failed = results.find((result) => result.status === "failed");
-  const last = results.toReversed().find((result) => captured.has(result.id));
-  const wanted: string[] = [];
-  const add = (id: string | undefined) => {
-    if (id !== undefined && captured.has(id) && !wanted.includes(id)) wanted.push(id);
-  };
-  // Priority: what failed, the explicit screenshot steps, the last page, the rest.
-  add(failed?.id);
-  for (const id of explicit) add(id);
-  add(last?.id);
-  if (mode === "all" || failed !== undefined) {
-    for (const result of results) add(result.id);
-  }
-  const chosen: Screenshot[] = [];
-  let used = 0;
-  for (const id of wanted) {
-    const shot = captured.get(id)!;
-    if (used + shot.byteLength > maxBytesTotal) continue;
-    used += shot.byteLength;
-    chosen.push(shot);
-  }
-  // Keep the flow order, not the priority order.
-  const order = new Map(results.map((result, index) => [result.id, index]));
-  return chosen.toSorted((a, b) => (order.get(a.stepId) ?? 0) - (order.get(b.stepId) ?? 0));
-}
-
 async function main(): Promise<void> {
   const job = await readJob();
   const { options } = job;
@@ -160,6 +121,7 @@ async function main(): Promise<void> {
   const secretValues = Object.values(job.secrets).filter((value) => value.length > 0);
   const stepResults: StepResult[] = [];
   const captured = new Map<string, Screenshot>();
+  const omissions = new Map<string, ScreenshotOmission>();
   const explicitShots = new Set<string>();
   const counters = { fallbacksUsed: 0, consoleErrors: 0, failedRequests: 0, blocked: 0 };
   let lastStatus: number | undefined;
@@ -290,15 +252,23 @@ async function main(): Promise<void> {
 
       // A screenshot of every step (kept in memory; which ones leave the worker
       // is decided at the end, by the mode and whether the flow failed).
-      if (options.screenshots.mode !== "off" && !isGone({ page: currentPage() })) {
-        await capture({
-          state,
-          outcome,
-          result,
-          step,
-          explicit: explicitShots,
-          captured,
-        });
+      if (options.screenshots.mode !== "off") {
+        if (isGone({ page: currentPage() })) {
+          omissions.set(step.id, {
+            reason: "page-closed",
+            message: "the page was closed before it could be taken",
+          });
+        } else {
+          await capture({
+            state,
+            outcome,
+            result,
+            step,
+            explicit: explicitShots,
+            captured,
+            omissions,
+          });
+        }
       }
       stepResults.push(result);
       emit({ t: "step", result });
@@ -355,17 +325,21 @@ async function main(): Promise<void> {
       : await withTimeout<string | undefined>({ run: () => page.title(), ms: 1500, fallback: undefined });
 
     const passed = failure === undefined;
-    const screenshots = selectScreenshots({
+    const { screenshots, omitted } = selectScreenshots({
       captured,
+      omissions,
       results: stepResults,
       mode: options.screenshots.mode,
       maxBytesTotal: options.screenshots.maxBytesTotal,
+      maxCount: options.screenshots.maxCount,
       explicit: explicitShots,
     });
     const indexOf = new Map(screenshots.map((shot, index) => [shot.stepId, index]));
     for (const result of stepResults) {
       const at = indexOf.get(result.id);
       if (at !== undefined) result.screenshot = at;
+      const missing = omitted.get(result.id);
+      if (missing !== undefined) result.screenshotOmitted = missing;
     }
     emit({
       t: "final",
@@ -426,6 +400,7 @@ async function capture({
   step,
   explicit,
   captured,
+  omissions,
 }: {
   state: RunState;
   outcome: StepOutcome;
@@ -433,21 +408,26 @@ async function capture({
   step: RunnableStep;
   explicit: Set<string>;
   captured: Map<string, Screenshot>;
+  omissions: Map<string, ScreenshotOmission>;
 }): Promise<void> {
   const page = state.currentPage();
   const element =
     step.type === "screenshot" && step.target !== undefined
       ? toPlaywrightLocator({ page, spec: step.target })
       : undefined;
-  const shot = await takeScreenshot({
+  const taken = await takeScreenshot({
     page,
     maskTargets: state.maskTargets,
     secretValues: state.secretValues,
     maxBytes: state.maxScreenshotBytes,
     ...(step.type === "screenshot" ? { fullPage: step.fullPage === true, element } : {}),
   });
-  if (!shot) return;
   if (step.type === "screenshot") explicit.add(step.id);
+  if ("omitted" in taken) {
+    omissions.set(step.id, taken.omitted);
+    return;
+  }
+  const { shot } = taken;
   void outcome;
   captured.set(step.id, {
     stepId: step.id,

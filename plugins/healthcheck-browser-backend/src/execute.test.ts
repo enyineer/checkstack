@@ -13,7 +13,7 @@ const steps: BrowserStep[] = [
 const options = {
   viewport: { width: 1280, height: 720 },
   stepTimeoutMs: 5000,
-  screenshots: { mode: "failure" as const, maxBytesEach: 100_000, maxBytesTotal: 1_000_000 },
+  screenshots: { mode: "failure" as const, maxBytesEach: 100_000, maxBytesTotal: 1_000_000, maxCount: 40 },
 };
 
 function run({

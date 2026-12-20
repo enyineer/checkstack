@@ -31,6 +31,25 @@ export type FailureClass = (typeof FAILURE_CLASSES)[number];
 export const SCREENSHOT_MODES = ["off", "failure", "all"] as const;
 export type ScreenshotMode = (typeof SCREENSHOT_MODES)[number];
 
+/**
+ * Why a step has no screenshot. A missing screenshot is never silent: the
+ * worker records the reason and the run viewer shows "No screenshot: <message>".
+ */
+export const SCREENSHOT_OMISSION_REASONS = [
+  "too-large",
+  "capture-failed",
+  "over-run-budget",
+  "page-closed",
+] as const;
+export type ScreenshotOmissionReason = (typeof SCREENSHOT_OMISSION_REASONS)[number];
+
+export const screenshotOmissionSchema = z.object({
+  reason: z.enum(SCREENSHOT_OMISSION_REASONS),
+  /** A sentence for the viewer, e.g. "larger than the 180 KB limit". */
+  message: z.string().max(300),
+});
+export type ScreenshotOmission = z.infer<typeof screenshotOmissionSchema>;
+
 export const viewportSchema = z.object({
   width: z.number().int().min(200).max(3840),
   height: z.number().int().min(200).max(2160),
@@ -64,6 +83,8 @@ export const workerOptionsSchema = z.object({
     maxBytesEach: z.number().int().min(10_000).max(2_000_000),
     /** Largest total of emitted screenshots, in bytes. */
     maxBytesTotal: z.number().int().min(10_000).max(10_000_000),
+    /** Most screenshots a run emits; steps beyond it are recorded as omitted. */
+    maxCount: z.number().int().min(1).max(100),
   }),
   /** Stop after this step and take an element snapshot (editor picker). */
   upToStep: z.string().max(64).optional(),
@@ -129,6 +150,8 @@ export const stepResultSchema = z.object({
   console: z.array(z.string()).max(100).optional(),
   /** Index into the run's screenshots, when one was kept. */
   screenshot: z.number().int().min(0).optional(),
+  /** Why this step has no screenshot, when the run was meant to keep one. */
+  screenshotOmitted: screenshotOmissionSchema.optional(),
 });
 export type StepResult = z.infer<typeof stepResultSchema>;
 

@@ -229,6 +229,49 @@ describe("BrowserFlowCollector execute", () => {
     expect(trace.map((entry) => entry.id)).toEqual(["open", "pw", "done"]);
   });
 
+  it("keeps a placeholder entry, in flow order, for a step whose screenshot was omitted", async () => {
+    const base = passingFinal({ steps });
+    const final = {
+      ...base,
+      steps: base.steps.map((step, index) =>
+        index === 1
+          ? { ...step, screenshotOmitted: { reason: "too-large" as const, message: "larger than the 180 KB limit" } }
+          : { ...step, screenshot: index === 0 ? 0 : 1 },
+      ),
+      screenshots: [
+        { stepId: "open", mimeType: "image/jpeg" as const, base64: "AAAA", byteLength: 3, width: 10, height: 10, maskedElements: 0 },
+        { stepId: "done", mimeType: "image/jpeg" as const, base64: "BBBB", byteLength: 3, width: 10, height: 10, maskedElements: 0 },
+      ],
+    };
+    const { client } = clientReturning({ final });
+    const { result } = await execute({ client });
+    const entries = JSON.parse(result.screenshots ?? "[]") as Array<Record<string, unknown>>;
+    expect(entries).toHaveLength(3);
+    expect(entries[0]).toMatchObject({ base64: "AAAA" });
+    expect(entries[1]).toEqual({
+      label: expect.stringContaining("2."),
+      omitted: { reason: "too-large", message: "larger than the 180 KB limit" },
+    });
+    expect(entries[2]).toMatchObject({ base64: "BBBB" });
+  });
+
+  it("emits the screenshots list even when EVERY screenshot was omitted", async () => {
+    const base = passingFinal({ steps });
+    const final = {
+      ...base,
+      steps: base.steps.map((step) => ({
+        ...step,
+        screenshotOmitted: { reason: "capture-failed" as const, message: "the page was navigating" },
+      })),
+      screenshots: [],
+    };
+    const { client } = clientReturning({ final });
+    const { result } = await execute({ client });
+    const entries = JSON.parse(result.screenshots ?? "[]") as Array<Record<string, unknown>>;
+    expect(entries).toHaveLength(base.steps.length);
+    expect(entries.every((entry) => "omitted" in entry)).toBe(true);
+  });
+
   it("the contract defaults to passed is true and declares every metric the plan names", () => {
     const fields = browserFlowResultContract.toDto().assertable.map((entry) => entry.field);
     for (const name of [

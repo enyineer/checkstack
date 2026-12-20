@@ -407,29 +407,52 @@ function fitJson({
   return text;
 }
 
-/** The screenshots as the capture reads them: label, type, bytes, size. */
+/**
+ * The screenshots as the capture reads them, one entry PER STEP that was meant
+ * to have one, in flow order: a picture (label, type, bytes, size) or, when the
+ * worker could not keep it, an omission with the reason - so the run viewer
+ * shows a placeholder tile instead of a silently shorter strip.
+ */
 export function screenshotsToCapture({
   screenshots,
+  results,
   steps,
 }: {
   screenshots: readonly Screenshot[];
+  results: readonly StepResult[];
   steps: readonly BrowserStep[];
 }): string {
   const byId = new Map(steps.map((step, index) => [step.id, { step, index }]));
-  return JSON.stringify(
-    screenshots.map((shot) => {
-      const entry = byId.get(shot.stepId);
-      return {
-        label: entry
-          ? `${entry.index + 1}. ${stepLabel({ step: entry.step })}`.slice(0, 200)
-          : shot.stepId,
-        mimeType: shot.mimeType,
-        base64: shot.base64,
-        width: shot.width,
-        height: shot.height,
-      };
-    }),
-  );
+  const labelOf = ({ stepId }: { stepId: string }): string => {
+    const entry = byId.get(stepId);
+    return entry ? `${entry.index + 1}. ${stepLabel({ step: entry.step })}`.slice(0, 200) : stepId;
+  };
+  const entries: Array<Record<string, unknown>> = [];
+  const placed = new Set<number>();
+  for (const result of results) {
+    const shot = result.screenshot === undefined ? undefined : screenshots[result.screenshot];
+    if (shot !== undefined && result.screenshot !== undefined) {
+      placed.add(result.screenshot);
+      entries.push(pictureEntry({ shot, label: labelOf({ stepId: shot.stepId }) }));
+    } else if (result.screenshotOmitted !== undefined) {
+      entries.push({ label: labelOf({ stepId: result.id }), omitted: result.screenshotOmitted });
+    }
+  }
+  // A picture no step result points at still belongs in the strip.
+  for (const [index, shot] of screenshots.entries()) {
+    if (!placed.has(index)) entries.push(pictureEntry({ shot, label: labelOf({ stepId: shot.stepId }) }));
+  }
+  return JSON.stringify(entries);
+}
+
+function pictureEntry({ shot, label }: { shot: Screenshot; label: string }): Record<string, unknown> {
+  return {
+    label,
+    mimeType: shot.mimeType,
+    base64: shot.base64,
+    width: shot.width,
+    height: shot.height,
+  };
 }
 
 function snapshotToJson({ snapshot }: { snapshot: Snapshot }): string {
@@ -486,8 +509,14 @@ export function resultFromRun({
     ...(final.finalTitle ? { finalTitle: mask(final.finalTitle) } : {}),
     queuedMs,
     stepTrace: mask(fitJson({ items: trace, maxBytes: MAX_TRACE_BYTES })),
-    ...(final.screenshots.length > 0
-      ? { screenshots: screenshotsToCapture({ screenshots: final.screenshots, steps }) }
+    ...(final.screenshots.length > 0 || final.steps.some((step) => step.screenshotOmitted !== undefined)
+      ? {
+          screenshots: screenshotsToCapture({
+            screenshots: final.screenshots,
+            results: final.steps,
+            steps,
+          }),
+        }
       : {}),
     ...(final.snapshot ? { snapshot: mask(snapshotToJson({ snapshot: final.snapshot })) } : {}),
   };

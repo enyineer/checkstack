@@ -1,3 +1,8 @@
+import {
+  SCREENSHOT_MAX_BYTES_EACH,
+  SCREENSHOT_MAX_BYTES_TOTAL,
+  SCREENSHOT_MAX_COUNT,
+} from "./screenshot-limits";
 import tls from "node:tls";
 import { z } from "zod";
 import {
@@ -205,8 +210,9 @@ export class BrowserHealthCheckStrategy extends HealthCheckStrategyBase<
       ...workerOptionsFor({ config, blocklist: TRACKER_BLOCKLIST }),
       screenshots: {
         mode: config.screenshots,
-        maxBytesEach: 150_000,
-        maxBytesTotal: 1_200_000,
+        maxBytesEach: SCREENSHOT_MAX_BYTES_EACH,
+        maxBytesTotal: SCREENSHOT_MAX_BYTES_TOTAL,
+        maxCount: SCREENSHOT_MAX_COUNT,
       },
       ...(config.proxyUrl && config.proxyUrl.trim().length > 0
         ? {

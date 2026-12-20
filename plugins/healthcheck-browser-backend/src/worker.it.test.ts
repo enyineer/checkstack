@@ -22,7 +22,7 @@ const options = {
   hasTouch: false,
   blockedDomains: [],
   stepTimeoutMs: 4000,
-  screenshots: { mode: "failure" as const, maxBytesEach: 200_000, maxBytesTotal: 2_000_000 },
+  screenshots: { mode: "failure" as const, maxBytesEach: 200_000, maxBytesTotal: 2_000_000, maxCount: 40 },
 };
 
 describe.skipIf(!lane)("browser worker against a real browser", () => {
@@ -38,17 +38,23 @@ describe.skipIf(!lane)("browser worker against a real browser", () => {
     retry = false,
     extra = {},
     blockedDomains = [],
+    screenshotMode,
   }: {
     steps: BrowserStep[];
     secrets?: Record<string, string>;
     retry?: boolean;
     extra?: Partial<BrowserRunRequest>;
     blockedDomains?: string[];
+    screenshotMode?: "off" | "failure" | "all";
   }): Promise<{ final: FinalEvent; retriesUsed: number }> {
     const outcome = await executeBrowserRun({
       request: { steps, secrets, ...extra },
       timeoutMs: 45_000,
-      options: { ...options, blockedDomains },
+      options: {
+        ...options,
+        blockedDomains,
+        ...(screenshotMode ? { screenshots: { ...options.screenshots, mode: screenshotMode } } : {}),
+      },
       executablePath: testBrowserExecutable(),
       caCertificates: [],
       createRunner: createDirectAttemptRunner,
@@ -73,6 +79,22 @@ describe.skipIf(!lane)("browser worker against a real browser", () => {
     { id: "order", type: "check", target: { text: "Order #1002" }, matcher: "toBeVisible" },
     { id: "count", type: "extract", target: { role: "listitem" }, from: "count", variable: "n" },
   ];
+
+  it("keeps a screenshot for EVERY step of a login flow whose click navigates, or says why", async () => {
+    const { final } = await run({
+      steps: loginSteps(),
+      secrets: { APP_PASSWORD: TEST_APP_PASSWORD },
+      extra: {},
+      screenshotMode: "all",
+    });
+    expect(final.passed).toBe(true);
+    for (const step of final.steps) {
+      expect(step.screenshot !== undefined || step.screenshotOmitted !== undefined).toBe(true);
+    }
+    // On this small app nothing is too large to keep: every step has a real picture.
+    expect(final.steps.every((step) => step.screenshot !== undefined)).toBe(true);
+    expect(final.screenshots).toHaveLength(final.steps.length);
+  });
 
   it("logs in with a secret, waits for dynamic content and extracts a value", async () => {
     const { final } = await run({ steps: loginSteps(), secrets: { APP_PASSWORD: TEST_APP_PASSWORD } });

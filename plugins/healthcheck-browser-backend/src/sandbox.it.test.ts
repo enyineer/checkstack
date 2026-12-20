@@ -41,7 +41,7 @@ const options = {
   hasTouch: false,
   blockedDomains: [],
   stepTimeoutMs: 6000,
-  screenshots: { mode: "failure" as const, maxBytesEach: 200_000, maxBytesTotal: 2_000_000 },
+  screenshots: { mode: "failure" as const, maxBytesEach: 200_000, maxBytesTotal: 2_000_000, maxCount: 40 },
 };
 
 describe.skipIf(!lane)("browser worker inside the kernel sandbox", () => {
