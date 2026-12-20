@@ -514,6 +514,39 @@ describe("captured screenshots", () => {
     expect(getByRole("dialog").textContent).toContain("Screenshot 1 of 2");
   });
 
+  it("draws a placeholder tile with the reason for an omitted screenshot, one tile per step", () => {
+    const withGap: ResultEnvelope = {
+      ...withShots,
+      sections: [
+        withShots.sections[0]!,
+        withShots.sections[1]!,
+        {
+          kind: "body",
+          id: "e1-shot-2",
+          label: "Screenshots · 2. Click button 'Go'",
+          text: "",
+          byteLength: 0,
+          contentType: "image/jpeg",
+          binary: true,
+          omitted: "No screenshot: larger than the 180 KB limit",
+        },
+      ],
+    };
+    const { getAllByRole, getByTestId } = render(<ResultViewer result={withGap} />);
+    fireEvent.click(getAllByRole("tab")[1]!);
+    const strip = getByTestId("image-strip");
+    expect(strip.querySelectorAll("li")).toHaveLength(2);
+    expect(strip.querySelectorAll("img")).toHaveLength(1);
+    expect(within(strip).getByTestId("image-omitted").textContent).toContain(
+      "No screenshot: larger than the 180 KB limit",
+    );
+    expect(strip.textContent).toContain("2. Click button 'Go'");
+    // The placeholder has the picture tile's box, so the strip does not jump.
+    const classes = within(strip).getByTestId("image-omitted").className;
+    expect(classes).toContain("h-24");
+    expect(classes).toContain("w-full");
+  });
+
   it("number keys select display entries: the strip is one tab", () => {
     const more: ResultEnvelope = {
       ...withShots,

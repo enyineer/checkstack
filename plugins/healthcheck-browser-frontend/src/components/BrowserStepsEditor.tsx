@@ -31,6 +31,7 @@ import { FileDown, FlaskConical, Plus, Upload } from "lucide-react";
 import {
   cardStatus,
   parseBrowserRun,
+  pictureOf,
   screenshotOf,
   traceById,
   variableValues,
@@ -194,7 +195,8 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
       return;
     }
     const parsed = parseBrowserRun({ envelope, itemId, steps });
-    const screenshot = screenshotOf({ screenshots: parsed.screenshots, stepId: previous.id }) ?? parsed.screenshots.at(-1);
+    const pictures = parsed.screenshots.filter((candidate) => pictureOf({ screenshot: candidate }) !== undefined);
+    const screenshot = screenshotOf({ screenshots: pictures, stepId: previous.id }) ?? pictures.at(-1);
     setPicker({
       index,
       loading: false,
@@ -420,7 +422,12 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
           screenshot={screenshotOf({ screenshots: run.screenshots, stepId: drawerStep.id })}
           beforeScreenshot={
             drawerIndex > 0
-              ? screenshotOf({ screenshots: run.screenshots, stepId: (steps[drawerIndex - 1] as BrowserStep).id })
+              ? pictureOf({
+                  screenshot: screenshotOf({
+                    screenshots: run.screenshots,
+                    stepId: (steps[drawerIndex - 1] as BrowserStep).id,
+                  }),
+                })
               : undefined
           }
           stale={test?.stale ?? false}

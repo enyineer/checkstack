@@ -15,6 +15,12 @@ export interface StripImage {
   /** `data:` URL. */
   src: string;
   byteLength: number;
+  /**
+   * Set when there is no picture: why ("No screenshot: larger than the 150 KB
+   * limit"). The strip draws a placeholder tile of the picture's size, so a
+   * missing screenshot is visible and the strip does not jump.
+   */
+  omitted?: string;
 }
 
 export type DisplayEntry =
@@ -57,6 +63,7 @@ export function groupImageSections({
       label: imageCaption({ label: section.label }),
       src: `data:${section.contentType};base64,${section.text}`,
       byteLength: section.byteLength,
+      ...(section.omitted === undefined ? {} : { omitted: section.omitted }),
     };
     const last = entries.at(-1);
     if (last?.kind === "strip") last.images.push(image);
@@ -100,4 +107,31 @@ export function stepIndex({
 }): number {
   if (count <= 0) return 0;
   return (index + direction + count) % count;
+}
+
+/**
+ * Index of the next real picture in a direction, wrapping and skipping the
+ * placeholder tiles (they have nothing to enlarge). Stays put when no other
+ * picture exists.
+ */
+export function stepPicture({
+  images,
+  index,
+  direction,
+}: {
+  images: readonly StripImage[];
+  index: number;
+  direction: -1 | 1;
+}): number {
+  let next = index;
+  for (let tries = 0; tries < images.length; tries += 1) {
+    next = stepIndex({ index: next, count: images.length, direction });
+    if (images[next]?.omitted === undefined) return next;
+  }
+  return index;
+}
+
+/** Number of tiles that hold a real picture. */
+export function pictureCount({ images }: { images: readonly StripImage[] }): number {
+  return images.filter((image) => image.omitted === undefined).length;
 }

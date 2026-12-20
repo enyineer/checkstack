@@ -5,6 +5,7 @@ import {
   cardStatus,
   describeMatchCount,
   parseBrowserRun,
+  pictureOf,
   screenshotOf,
   stepIndexOfLabel,
   variableValues,
@@ -21,6 +22,20 @@ describe("parseBrowserRun", () => {
     expect(run.screenshots[0]?.src.startsWith("data:image/svg+xml;base64,")).toBe(true);
     expect(screenshotOf({ screenshots: run.screenshots, stepId: "sign_in" })?.label).toContain("Sign in");
     expect(screenshotOf({ screenshots: run.screenshots, stepId: "open_login" })).toBeUndefined();
+  });
+
+  it("keeps an omitted screenshot as a placeholder with its reason, not as a broken picture", () => {
+    const envelope = failingEnvelope({ itemId: "e1" });
+    const sections = envelope.sections.map((section) =>
+      section.kind === "body" && section.binary === true
+        ? { ...section, text: "", byteLength: 0, omitted: "No screenshot: larger than the 180 KB limit" }
+        : section,
+    );
+    const run = parseBrowserRun({ envelope: { ...envelope, sections }, itemId: "e1", steps: SAMPLE_STEPS });
+    const shot = screenshotOf({ screenshots: run.screenshots, stepId: "sign_in" });
+    expect(shot?.omitted).toBe("No screenshot: larger than the 180 KB limit");
+    expect(pictureOf({ screenshot: shot })).toBeUndefined();
+    expect(pictureOf({ screenshot: run.screenshots[0] })).toBeUndefined();
   });
 
   it("reads the page snapshot", () => {

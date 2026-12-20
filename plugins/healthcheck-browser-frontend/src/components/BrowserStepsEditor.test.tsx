@@ -260,6 +260,38 @@ describe("outline of an acting step", () => {
   });
 });
 
+describe("a step whose screenshot was omitted", () => {
+  it("says why in the step drawer and still outlines the element on the page before", () => {
+    const body = (id: string, step: number, extra: { omitted?: string }) => ({
+      kind: "body" as const,
+      id,
+      label: `Screenshots \u00b7 ${step}. step`,
+      text: extra.omitted === undefined ? "AAAA" : "",
+      byteLength: extra.omitted === undefined ? 3 : 0,
+      contentType: "image/png",
+      binary: true as const,
+      ...extra,
+    });
+    const trace = SAMPLE_STEPS.map((step) => ({ id: step.id, type: step.type, status: "passed", durationMs: 5 }));
+    trace[3] = { ...trace[3]!, box: { x: 10, y: 10, width: 50, height: 20 } } as (typeof trace)[number];
+    const result = {
+      verdict: "passed" as const,
+      summary: "ok",
+      sections: [
+        { kind: "body" as const, id: `${ITEM}:stepTrace`, label: "t", text: JSON.stringify(trace), byteLength: 9 },
+        body(`${ITEM}:screenshots:0`, 3, {}),
+        body(`${ITEM}:screenshots:1`, 4, { omitted: "No screenshot: the page was navigating" }),
+      ],
+    };
+    mount({ initial: SAMPLE_STEPS, secretEnv: { PASSWORD: "x" }, test: { result } });
+    fireEvent.click(document.querySelectorAll("[data-step-badge]")[3] as HTMLElement);
+    const drawer = within(document.body).getByTestId("browser-step-result");
+    expect(within(drawer).getByTestId("screenshot-omitted").textContent).toBe("No screenshot: the page was navigating");
+    expect(drawer.textContent).not.toContain("No screenshot was kept");
+    expect(within(drawer).getAllByTestId("element-outline")).toHaveLength(1);
+  });
+});
+
 describe("a test that could not run", () => {
   it("says why next to the buttons, since the Test panel may be closed", () => {
     mount({

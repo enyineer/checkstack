@@ -86,6 +86,8 @@ export interface StepScreenshot {
   /** `data:` URL of the image. */
   src: string;
   byteLength: number;
+  /** Set when the run kept no picture for the step: why ("No screenshot: ..."). `src` is empty then. */
+  omitted?: string;
 }
 
 export interface ParsedBrowserRun {
@@ -181,6 +183,7 @@ export function parseBrowserRun({
       label,
       src: `data:${section.contentType};base64,${section.text}`,
       byteLength: section.byteLength,
+      ...(section.omitted === undefined ? {} : { omitted: section.omitted }),
     });
   }
 
@@ -208,6 +211,15 @@ export function cardStatus({
 /** The trace entry of each step id. */
 export function traceById({ trace }: { trace: readonly StepTraceEntry[] }): Map<string, StepTraceEntry> {
   return new Map(trace.map((entry) => [entry.id, entry]));
+}
+
+/** The picture of a screenshot, or undefined for a placeholder (a step whose screenshot was omitted). */
+export function pictureOf({
+  screenshot,
+}: {
+  screenshot: StepScreenshot | undefined;
+}): StepScreenshot | undefined {
+  return screenshot !== undefined && screenshot.omitted === undefined ? screenshot : undefined;
 }
 
 /** The screenshot taken after a step (the last one when several). */

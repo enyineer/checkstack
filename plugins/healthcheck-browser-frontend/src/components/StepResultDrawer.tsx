@@ -139,7 +139,15 @@ export const StepResultDrawer: React.FC<{
               />
             </figure>
           )}
-          {screenshot ? (
+          {screenshot?.omitted === undefined ? null : (
+            <p
+              data-testid="screenshot-omitted"
+              className="rounded-md border border-dashed border-border bg-surface-inset p-2 text-xs text-muted-foreground"
+            >
+              {screenshot.omitted}
+            </p>
+          )}
+          {screenshot && screenshot.omitted === undefined ? (
             <figure className="space-y-1">
               {frame === "before" && beforeScreenshot && (
                 <figcaption className="text-xs font-medium text-muted-foreground">After this step</figcaption>
@@ -152,7 +160,8 @@ export const StepResultDrawer: React.FC<{
               />
             </figure>
           ) : (
-            entry && (
+            entry &&
+            screenshot === undefined && (
               <p className="text-xs text-muted-foreground">
                 No screenshot was kept for this step. Set Screenshots to &quot;Every step&quot; in the check settings, or run
                 the test from here, which keeps one for every step.
