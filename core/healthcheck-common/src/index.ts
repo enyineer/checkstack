@@ -13,6 +13,7 @@ export * from "./tls-session-fields";
 export * from "./check-item-grade";
 export * from "./sensitive-headers";
 export * from "./check-type-label";
+export * from "./capture-images";
 export * from "./run-envelope";
 export * from "./run-explanation";
 export * from "./result-viewers";

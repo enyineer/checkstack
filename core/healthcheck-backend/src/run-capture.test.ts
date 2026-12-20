@@ -33,25 +33,57 @@ describe("captureImages (x-capture-images fields)", () => {
     ]);
   });
 
-  it("drops malformed entries and not-JSON values, never throws", () => {
-    expect(captureImages({ field: "s", value: "not json" })).toEqual([]);
-    expect(captureImages({ field: "s", value: JSON.stringify({ a: 1 }) })).toEqual([]);
-    expect(
-      captureImages({ field: "s", value: JSON.stringify([{ label: "x" }, image("ok")]) }),
-    ).toHaveLength(1);
+  const kindsOf = (sections: ReturnType<typeof captureImages>) => sections.map((section) => section.kind);
+
+  it("records an unreadable value as one omission instead of returning nothing", () => {
+    for (const value of ["not json", JSON.stringify({ a: 1 })]) {
+      expect(captureImages({ field: "s", value })).toEqual([
+        expect.objectContaining({ kind: "imageOmitted", field: "s", reason: "unreadable" }),
+      ]);
+    }
   });
 
-  it("caps the count and the total encoded size", () => {
+  it("keeps a malformed entry as an omission in its place, never throws", () => {
+    const sections = captureImages({ field: "s", value: JSON.stringify([{ label: "x" }, image("ok")]) });
+    expect(kindsOf(sections)).toEqual(["imageOmitted", "image"]);
+    expect(sections[0]).toMatchObject({ label: "x", reason: "unreadable" });
+  });
+
+  it("passes the producer's omissions through with their reason and sentence", () => {
+    const sections = captureImages({
+      field: "s",
+      value: JSON.stringify([
+        image("1. Open"),
+        { label: "2. Click", omitted: { reason: "too-large", message: "larger than the 180 KB limit" } },
+        { label: "3. Wait", omitted: { reason: "capture-failed", message: "the page was navigating" } },
+      ]),
+    });
+    expect(sections).toEqual([
+      expect.objectContaining({ kind: "image", label: "1. Open" }),
+      { kind: "imageOmitted", field: "s", label: "2. Click", reason: "too-large", message: "larger than the 180 KB limit" },
+      { kind: "imageOmitted", field: "s", label: "3. Wait", reason: "capture-failed", message: "the page was navigating" },
+    ]);
+  });
+
+  it("records every image past the count cap as an omission: one section per entry", () => {
     const many = Array.from({ length: CAPTURE_IMAGES_MAX_COUNT + 10 }, (_, i) => image(`s${i}`));
-    expect(captureImages({ field: "s", value: JSON.stringify(many) })).toHaveLength(
-      CAPTURE_IMAGES_MAX_COUNT,
-    );
+    const sections = captureImages({ field: "s", value: JSON.stringify(many) });
+    expect(sections).toHaveLength(many.length);
+    expect(sections.filter((section) => section.kind === "image")).toHaveLength(CAPTURE_IMAGES_MAX_COUNT);
+    const overflow = sections.filter((section) => section.kind === "imageOmitted");
+    expect(overflow).toHaveLength(10);
+    expect(overflow.every((section) => section.kind === "imageOmitted" && section.reason === "over-storage-limit")).toBe(true);
+  });
+
+  it("records every image past the byte cap as an omission: one section per entry", () => {
     const big = "A".repeat(Math.ceil((CAPTURE_IMAGES_MAX_BYTES * 4) / 3) / 2);
     const sections = captureImages({
       field: "s",
       value: JSON.stringify([image("a", big), image("b", big), image("c", big)]),
     });
-    expect(sections.length).toBeLessThan(3);
+    expect(sections).toHaveLength(3);
+    expect(sections.filter((section) => section.kind === "image").length).toBeLessThan(3);
+    expect(sections.at(-1)).toMatchObject({ kind: "imageOmitted", label: "c", reason: "over-storage-limit" });
   });
 });
 

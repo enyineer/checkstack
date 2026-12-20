@@ -21,6 +21,7 @@ import {
   AssertionOutcomeSchema,
   CollectorVerdictRecordSchema,
 } from "./assertion-analytics";
+import { ImageOmissionReasonSchema, IMAGE_OMISSION_MESSAGE_MAX, omissionTileText } from "./capture-images";
 import { collectorErrorOf } from "./check-item-grade";
 import {
   collectorItemLabels,
@@ -62,6 +63,15 @@ export const CaptureSectionSchema = z.discriminatedUnion("kind", [
     byteLength: z.number().int().nonnegative(),
     width: z.number().int().positive(),
     height: z.number().int().positive(),
+  }),
+  z.object({
+    kind: z.literal("imageOmitted"),
+    field: z.string(),
+    /** What the missing picture would have shown (e.g. the step it follows). */
+    label: z.string().max(200),
+    reason: ImageOmissionReasonSchema,
+    /** Why, as a sentence ("larger than the 150 KB limit"). */
+    message: z.string().max(IMAGE_OMISSION_MESSAGE_MAX),
   }),
 ]);
 export type CaptureSection = z.infer<typeof CaptureSectionSchema>;
@@ -234,38 +244,60 @@ export function runToResultEnvelope({
         info?.contract?.assertable.find((field) => field.field === section.field)?.label ??
         section.field;
       const fieldLabel = clipLabel(severalItems ? `${label} · ${ownLabel}` : ownLabel);
-      if (section.kind === "body") {
-        sections.push({
-          kind: "body",
-          id,
-          label: fieldLabel,
-          text: section.text,
-          byteLength: section.byteLength,
-          ...(section.truncatedAt === undefined ? {} : { truncatedAt: section.truncatedAt }),
-          ...(section.contentType ? { contentType: section.contentType } : {}),
-        });
-      } else if (section.kind === "image") {
-        // The result viewer shows binary bodies as a download-sized placeholder;
-        // the bytes ride in `text` as base64 with the image content type.
-        sections.push({
-          kind: "body",
-          // A short id (the schema caps it at 100): the picture's caption can be
-          // 200 characters, so it rides in the label, never in the id.
-          id: `${id}:${imageCount++}`,
-          label: clipLabel(`${fieldLabel} · ${section.label}`),
-          text: section.base64,
-          byteLength: section.byteLength,
-          contentType: section.mimeType,
-          binary: true,
-        });
-      } else {
-        sections.push({
-          kind: "headers",
-          id,
-          label: fieldLabel,
-          entries: section.entries,
-          masked: section.masked,
-        });
+      switch (section.kind) {
+        case "body": {
+          sections.push({
+            kind: "body",
+            id,
+            label: fieldLabel,
+            text: section.text,
+            byteLength: section.byteLength,
+            ...(section.truncatedAt === undefined ? {} : { truncatedAt: section.truncatedAt }),
+            ...(section.contentType ? { contentType: section.contentType } : {}),
+          });
+          break;
+        }
+        case "image": {
+          // The result viewer shows binary bodies as a download-sized placeholder;
+          // the bytes ride in `text` as base64 with the image content type.
+          sections.push({
+            kind: "body",
+            // A short id (the schema caps it at 100): the picture's caption can be
+            // 200 characters, so it rides in the label, never in the id.
+            id: `${id}:${imageCount++}`,
+            label: clipLabel(`${fieldLabel} · ${section.label}`),
+            text: section.base64,
+            byteLength: section.byteLength,
+            contentType: section.mimeType,
+            binary: true,
+          });
+          break;
+        }
+        case "imageOmitted": {
+          // A placeholder in the strip: same slot as the picture, an explanation
+          // instead of bytes, so a missing screenshot is never silent.
+          sections.push({
+            kind: "body",
+            id: `${id}:${imageCount++}`,
+            label: clipLabel(`${fieldLabel} · ${section.label}`),
+            text: "",
+            byteLength: 0,
+            contentType: "image/jpeg",
+            binary: true,
+            omitted: omissionTileText({ message: section.message }),
+          });
+          break;
+        }
+        case "headers": {
+          sections.push({
+            kind: "headers",
+            id,
+            label: fieldLabel,
+            entries: section.entries,
+            masked: section.masked,
+          });
+          break;
+        }
       }
     }
 

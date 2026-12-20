@@ -1,5 +1,9 @@
 import {
+  CAPTURE_IMAGES_MAX_BYTES,
+  CAPTURE_IMAGES_MAX_COUNT,
+  ImageOmissionSchema,
   getHealthResultMeta,
+  type ImageOmissionReason,
   isSensitiveHeaderName,
   MASKED_HEADER_VALUE,
   type CaptureSection,
@@ -12,9 +16,10 @@ export const CAPTURE_BODY_LIMIT_BYTES = 64 * 1024;
 
 export { isSensitiveHeaderName, MASKED_HEADER_VALUE } from "@checkstack/healthcheck-common";
 
-/** Most images one field may capture, and the most encoded bytes they may total. */
-export const CAPTURE_IMAGES_MAX_COUNT = 40;
-export const CAPTURE_IMAGES_MAX_BYTES = 2 * 1024 * 1024;
+export {
+  CAPTURE_IMAGES_MAX_BYTES,
+  CAPTURE_IMAGES_MAX_COUNT,
+} from "@checkstack/healthcheck-common";
 
 const CapturedImageSchema = z.object({
   label: z.string().max(200),
@@ -24,10 +29,31 @@ const CapturedImageSchema = z.object({
   height: z.number().int().positive(),
 });
 
+/** A picture the producer could not deliver: its label and why. */
+const OmittedImageSchema = z.object({
+  label: z.string().max(200),
+  omitted: ImageOmissionSchema,
+});
+
+function labelOfCandidate({ candidate, index }: { candidate: unknown; index: number }): string {
+  if (typeof candidate === "object" && candidate !== null && "label" in candidate) {
+    const { label } = candidate;
+    if (typeof label === "string" && label.length > 0) return label.slice(0, 200);
+  }
+  return `Screenshot ${index + 1}`;
+}
+
+function formatMegabytes({ bytes }: { bytes: number }): string {
+  return `${(bytes / (1024 * 1024)).toFixed(0)} MB`;
+}
+
 /**
  * The image sections of a field that carries `x-capture-images`: its value is a
- * JSON array of images. Malformed entries are dropped, and the count and the
- * total encoded size are capped so one run can never store an unbounded blob.
+ * JSON array of images (or of omissions, for pictures the producer could not
+ * take). The count and the total encoded size are capped so one run can never
+ * store an unbounded blob, but NOTHING disappears silently: every entry that
+ * is not stored as a picture becomes an `imageOmitted` section with the reason
+ * (guarded by `scripts/screenshot-omission-guard.test.ts`).
  */
 export function captureImages({
   field,
@@ -36,28 +62,67 @@ export function captureImages({
   field: string;
   value: string;
 }): CaptureSection[] {
+  const sections: CaptureSection[] = [];
+  const omit = ({
+    label,
+    reason,
+    message,
+  }: {
+    label: string;
+    reason: ImageOmissionReason;
+    message: string;
+  }): void => {
+    sections.push({ kind: "imageOmitted", field, label, reason, message });
+  };
   let parsed: unknown;
   try {
     parsed = JSON.parse(value);
   } catch {
-    return [];
+    omit({ label: "Screenshots", reason: "unreadable", message: "the captured images could not be read" });
+    return sections;
   }
-  if (!Array.isArray(parsed)) return [];
-  const sections: CaptureSection[] = [];
+  if (!Array.isArray(parsed)) {
+    omit({ label: "Screenshots", reason: "unreadable", message: "the captured images could not be read" });
+    return sections;
+  }
+  let stored = 0;
   let total = 0;
-  for (const candidate of parsed) {
-    if (sections.length >= CAPTURE_IMAGES_MAX_COUNT) break;
+  for (const [index, candidate] of parsed.entries()) {
+    const label = labelOfCandidate({ candidate, index });
+    const omitted = OmittedImageSchema.safeParse(candidate);
+    if (omitted.success) {
+      omit({ label, ...omitted.data.omitted });
+      continue;
+    }
     const image = CapturedImageSchema.safeParse(candidate);
-    if (!image.success) continue;
+    if (!image.success) {
+      omit({ label, reason: "unreadable", message: "the stored picture was not a valid image" });
+      continue;
+    }
     // Base64 encodes 3 bytes in 4 characters.
     const byteLength = Math.floor((image.data.base64.length * 3) / 4);
-    if (total + byteLength > CAPTURE_IMAGES_MAX_BYTES) continue;
+    if (stored >= CAPTURE_IMAGES_MAX_COUNT) {
+      omit({
+        label,
+        reason: "over-storage-limit",
+        message: `a run keeps at most ${CAPTURE_IMAGES_MAX_COUNT} screenshots`,
+      });
+      continue;
+    }
+    if (total + byteLength > CAPTURE_IMAGES_MAX_BYTES) {
+      omit({
+        label,
+        reason: "over-storage-limit",
+        message: `the run's screenshots already use the ${formatMegabytes({ bytes: CAPTURE_IMAGES_MAX_BYTES })} storage limit`,
+      });
+      continue;
+    }
     total += byteLength;
+    stored += 1;
     sections.push({ kind: "image", field, byteLength, ...image.data });
   }
   return sections;
 }
-
 
 /** Cut a string to at most `limit` UTF-8 bytes without splitting a code point. */
 export function capUtf8({

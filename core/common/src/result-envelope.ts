@@ -94,6 +94,12 @@ export const ResultBodySectionSchema = z.object({
   truncatedAt: z.number().int().min(0).optional(),
   /** Binary content: `text` is base64 of the first bytes; never rendered as text. */
   binary: z.boolean().optional(),
+  /**
+   * Set when the content could not be captured: the sentence that says why
+   * ("No screenshot: larger than the 150 KB limit"). `text` is empty and the
+   * viewer shows a placeholder where the content would have been.
+   */
+  omitted: z.string().max(400).optional(),
 });
 export type ResultBodySection = z.infer<typeof ResultBodySectionSchema>;
 

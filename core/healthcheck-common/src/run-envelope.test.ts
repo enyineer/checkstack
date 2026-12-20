@@ -167,6 +167,35 @@ describe("runToResultEnvelope with image captures", () => {
     );
   });
 
+  it("carries an omitted screenshot as a placeholder body section that says why", () => {
+    const envelope = runToResultEnvelope({
+      run: {
+        status: "healthy",
+        metadata: { connected: true, collectors: { e1: { _collectorId: "healthcheck-browser.flow", passed: true } } },
+      },
+      captures: {
+        e1: {
+          sections: [
+            { kind: "image", field: "screenshots", label: "1. Open", mimeType: "image/jpeg", base64: "QUJD", byteLength: 3, width: 10, height: 10 },
+            { kind: "imageOmitted", field: "screenshots", label: "2. Click", reason: "too-large", message: "larger than the 180 KB limit" },
+          ],
+        },
+      },
+    });
+    expect(ResultEnvelopeSchema.safeParse(envelope).success).toBe(true);
+    const bodies = envelope.sections.filter((section) => section.kind === "body");
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]).toMatchObject({
+      binary: true,
+      contentType: "image/jpeg",
+      text: "",
+      byteLength: 0,
+      omitted: "No screenshot: larger than the 180 KB limit",
+      label: expect.stringContaining("2. Click"),
+    });
+    expect(new Set(bodies.map((section) => section.id)).size).toBe(2);
+  });
+
   it("stays a valid envelope for a long caption and a long entry id (ids are capped at 100)", () => {
     const entryId = "4cb5fa7f-d8ed-41b8-bd23-5d830245fb4e";
     const caption = `12. Type 'monitor@example.com' into field labeled '${"x".repeat(160)}'`;
