@@ -15,8 +15,10 @@ The welcome tour shows you what you can do in Checkstack, in a few short chapter
 
 A chapter opens in a panel beside the page, not over it, so it stays open while you click around. It also stays open when you go to another page, until you close it.
 
+On a phone or tablet there is no room beside the page, so the panel sits at the bottom of the screen as a card that never covers the whole page. Nothing is dimmed and the page above it keeps scrolling and responding to taps. Use the arrow in its header to fold it down to a single row showing your current step, and the same arrow (or **Show steps**) to open it again.
+
 1. Each **step** explains one thing in plain words.
-2. **Show me where** puts a ring around the real button or menu entry. The ring is a still outline if your device or system setting prefers reduced motion.
+2. **Show me where** puts a ring around the real button or menu entry. On a phone it folds the tour down and opens the navigation menu for you when the entry lives there; on a tablet or desktop it unfolds the menu group that holds it. Closing the menu, or tapping the ringed entry, clears the ring. If the thing is not on this page or in the menu, the step says "This is on another page." and **Open it** takes you there. The ring is a still outline if your device or system setting prefers reduced motion.
 3. **Open it** takes you to the page. The panel stays open on arrival. It is left out when the step's own button already goes to the same page.
 4. When you are allowed to do the step, a button lets you try it right away, such as **Add a system**. If you are not allowed, the button is not shown.
 5. Some steps know when you have done them (for example, the catalog has its first system), so progress is real. The counter always counts every step in the chapter and ticks only the ones it can detect.

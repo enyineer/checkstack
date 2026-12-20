@@ -123,6 +123,8 @@ Pick the procedure that matches the level: a list or read procedure for `view`, 
 
 `navAnchor` (from `@checkstack/common`) returns the string the shell stamps on the element (`nav:node:<iaNode>`, `nav:route:<routeId>`, `nav:settings:<pageId>`), so a step cannot point at a name that does not exist. Do not write those strings by hand.
 
+"Show me where" always has an answer. A sidebar entry that has no layout box (the phone's navigation drawer is closed, or its group is folded) is revealed through the shell's `useShellNavigation()` capability from `@checkstack/frontend-api`: `revealNavEntry({ anchor })` opens the drawer on a phone and unfolds the group that holds the entry, the highlight rings it above the drawer, and closing the drawer or pressing the ringed entry ends it. An anchor that is nowhere reports back to the step, which shows "This is on another page." (with **Open it** when the step has a route). Only the main sidebar can be revealed: `check:tour` fails a step anchored on a Settings navigation entry (`nav:settings:*`, `unrevealable-anchor`), because that navigation only exists on the Settings pages. Anchor the Settings entry (`navAnchor(IaNodes.settings)`) or an element on the page instead.
+
 For a button or panel on your own page, spread `tourAnchor` on the element and name the same id in a step:
 
 ```tsx
