@@ -45,7 +45,7 @@ export function LocaleTabs({
       role="tablist"
       aria-label={label}
       className={cn(
-        "inline-flex gap-1 rounded-md border border-border bg-card p-0.5",
+        "inline-flex max-w-full min-w-0 gap-1 overflow-x-auto rounded-md border border-border bg-card p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         className,
       )}
     >
@@ -70,7 +70,7 @@ export function LocaleTabs({
             }}
             className={cn(
               focusRing,
-              "rounded px-3 py-1 text-sm",
+              "shrink-0 whitespace-nowrap rounded px-3 py-1 text-sm",
               selected
                 ? "bg-hover font-medium text-foreground"
                 : "text-muted-foreground hover:text-foreground",
