@@ -147,7 +147,11 @@ jobs:
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
           set -euo pipefail
-          existing="$(gh api "repos/${REPO}/git/ref/tags/${TAG}" --jq '.object.sha' 2>/dev/null || true)"
+          # `gh api` prints the error body on a 404, so trust only its exit
+          # status: a missing tag is an empty value, never the error text.
+          if ! existing="$(gh api "repos/${REPO}/git/ref/tags/${TAG}" --jq '.object.sha' 2>/dev/null)"; then
+            existing=""
+          fi
           if [ "${existing}" = "${RELEASE_SHA}" ]; then
             echo "${TAG} already points at ${RELEASE_SHA}"
           elif [ -n "${existing}" ]; then
