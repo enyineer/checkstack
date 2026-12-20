@@ -138,9 +138,8 @@ test.describe("satellites", () => {
     await dialog.getByRole("button", { name: "With browser" }).click();
     await expect(command).toContainText("checkstack-satellite-browser:latest");
     await expect(command).not.toContainText("checkstack-satellite:latest");
-    expect(
-      (await command.textContent())?.match(/checkstack-satellite-browser:latest/g),
-    ).toHaveLength(2);
+    const browserCommand = await command.textContent();
+    expect(browserCommand?.match(/checkstack-satellite-browser:latest/g)).toHaveLength(2);
     await dialog.getByRole("button", { name: "Standard" }).click();
     await expect(command).not.toContainText("checkstack-satellite-browser");
 
