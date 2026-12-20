@@ -110,6 +110,11 @@ type CreateSlotArgs<TContext, TMetadata> = true extends CarriesBareAccessRule<TM
 interface CreateSlotOptions<TContext> { contextKey?: (context: TContext) => readonly unknown[]; }
 ```
 
+### DEFAULT_PANEL_MOBILE_PRESENTATION
+```ts
+const DEFAULT_PANEL_MOBILE_PRESENTATION: ShellPanelMobilePresentation
+```
+
 ### DEFAULT_REFRESH_SECONDS
 ```ts
 const DEFAULT_REFRESH_SECONDS: 30
@@ -495,6 +500,11 @@ interface MutationToast<TData, TVariables> { ok?: string | ((data: TData, variab
 const NAVIGATION_SOURCE_MAX_AGE_MS: 3000
 ```
 
+### NAV_ANCHOR_PREFIX
+```ts
+const NAV_ANCHOR_PREFIX: "nav:"
+```
+
 ### NavItemDecoratorContext
 ```ts
 interface NavItemDecoratorContext { resourceType: string; resourceId: string; siblingIds: readonly string[]; }
@@ -508,6 +518,11 @@ interface NavItemDecoratorMetadata extends SlotOrdering { resourceType: string; 
 ### NavItemDecoratorSlot
 ```ts
 const NavItemDecoratorSlot: SlotDefinition<NavItemDecoratorContext, NavItemDecoratorMetadata>
+```
+
+### NavRevealRequest
+```ts
+interface NavRevealRequest { anchor: string; nonce: number; }
 ```
 
 ### NavigationOrigin
@@ -775,14 +790,29 @@ interface SettingsTreeRouteGap { pluginId: string; routeId: string; path: string
 const ShellHeadlessSlot: SlotDefinition<undefined, SlotOrdering>
 ```
 
+### ShellNavigation
+```ts
+interface ShellNavigation { mobileNavOpen: boolean; reveal: NavRevealRequest | undefined; revealNavEntry: (props: { anchor: string; }) => void; clearReveal: () => void; }
+```
+
+### ShellNavigationContext
+```ts
+const ShellNavigationContext: Context<ShellNavigation>
+```
+
+### ShellPanelMobilePresentation
+```ts
+type ShellPanelMobilePresentation = "sheet" | "bottom-dock";
+```
+
 ### ShellRightPanelContext
 ```ts
-interface ShellRightPanelContext { onClose: () => void; }
+interface ShellRightPanelContext { onClose: () => void; presentation: "docked" | "sheet" | "bottom-dock"; collapsed: boolean; setCollapsed: (collapsed: boolean) => void; }
 ```
 
 ### ShellRightPanelMetadata
 ```ts
-interface ShellRightPanelMetadata extends SlotOrdering { id: string; label: Text; shortcut?: string; hideToggle?: boolean; keepParams?: readonly string[]; gate?: Gate; }
+interface ShellRightPanelMetadata extends SlotOrdering { id: string; label: Text; shortcut?: string; hideToggle?: boolean; keepParams?: readonly string[]; gate?: Gate; mobilePresentation?: ShellPanelMobilePresentation; }
 ```
 
 ### ShellRightPanelSlot
@@ -1150,6 +1180,11 @@ function iaTrail({ tree, routeId, }: { tree: IaTree; routeId: string; }): IaTrai
 function isKioskActive({ routeSupportsKiosk, params, }: { routeSupportsKiosk: boolean; params: URLSearchParams; }): boolean
 ```
 
+### isNavAnchor
+```ts
+function isNavAnchor({ anchor }: { anchor: string; }): boolean
+```
+
 ### isPlaceholderApi
 ```ts
 function isPlaceholderApi(impl: unknown): boolean
@@ -1315,6 +1350,11 @@ function resolveDefaultEnvironment({ user, organization, }: { user: string | und
 function resolveMentionRoute(ref: MentionRef): string | undefined
 ```
 
+### resolveMobilePresentation
+```ts
+function resolveMobilePresentation({ metadata, }: { metadata: Pick<ShellRightPanelMetadata, "mobilePresentation"> | undefined; }): ShellPanelMobilePresentation
+```
+
 ### resolvePluginRoutes
 ```ts
 function resolvePluginRoutes({ plugin, plugins, }: { plugin: FrontendPlugin; plugins: readonly FrontendPlugin[]; }): PluginRoute[]
@@ -1338,6 +1378,11 @@ function resolveViewableMentions({ refs, }: { refs: MentionRef[]; }): Promise<Se
 ### resolveViewableRoute
 ```ts
 function resolveViewableRoute({ ref, viewable, toRoute, }: { ref: MentionRef; viewable: Set<string> | undefined; toRoute: (ref: MentionRef) => string | undefined; }): string | undefined
+```
+
+### revealTarget
+```ts
+function revealTarget({ anchor, }: { anchor: string; }): { kind: "route" | "node" | "settings"; id: string; } | undefined
 ```
 
 ### rpcApiRef
@@ -1588,6 +1633,11 @@ function useSettingsPage(): SettingsPageView | undefined
 ### useSettingsSectionShown
 ```ts
 function useSettingsSectionShown(sectionId: string): boolean
+```
+
+### useShellNavigation
+```ts
+function useShellNavigation(): ShellNavigation
 ```
 
 ### useSlotExtensions

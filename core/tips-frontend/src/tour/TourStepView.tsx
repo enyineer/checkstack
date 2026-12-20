@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { ArrowRight, Check, Crosshair } from "lucide-react";
 import { Button, cn, focusRing } from "@checkstack/ui";
 import type { StepViewData } from "./view-types";
@@ -25,6 +26,13 @@ export function TourStepView({
   onOpen: () => void;
   onAction: () => void;
 }): React.ReactElement {
+  // The explanation can sit below the fold of a short dock: bring it into view.
+  const missingRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (step.anchorMissing) {
+      missingRef.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [step.anchorMissing]);
   return (
     <li
       className={cn(
@@ -61,16 +69,6 @@ export function TourStepView({
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             {step.text}
           </p>
-          {step.anchorMissing && (
-            <p
-              role="status"
-              data-testid="tour-anchor-missing"
-              className="mt-2 rounded border border-border bg-surface-inset px-2 py-1.5 text-sm text-foreground"
-            >
-              This is on another page.
-              {step.canOpen && " Open it to see it there."}
-            </p>
-          )}
           {(step.canOpen || step.hasAnchor || step.action) && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {step.hasAnchor && (
@@ -91,6 +89,17 @@ export function TourStepView({
                 </Button>
               )}
             </div>
+          )}
+          {step.anchorMissing && (
+            <p
+              ref={missingRef}
+              role="status"
+              data-testid="tour-anchor-missing"
+              className="mt-3 rounded border border-border bg-surface-inset px-2 py-1.5 text-sm text-foreground"
+            >
+              This is on another page.
+              {step.canOpen && " Open it to see it there."}
+            </p>
           )}
         </div>
       </div>
