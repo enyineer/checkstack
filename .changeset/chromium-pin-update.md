@@ -2,4 +2,4 @@
 "@checkstack/healthcheck-browser-backend": patch
 ---
 
-Update the Chromium pinned in the `-browser` image variants to Debian build 156.0.8078.159-1~deb13u1.
+The `-browser` images no longer pin a Chromium build. They install Debian's current Chromium at build time and record the installed version in `/etc/checkstack/chromium-version`.
