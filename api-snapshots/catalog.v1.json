@@ -1211,6 +1211,9 @@
                     },
                     "status": {
                       "type": "string"
+                    },
+                    "statusLabel": {
+                      "type": "string"
                     }
                   },
                   "required": [

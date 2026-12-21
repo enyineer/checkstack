@@ -21,7 +21,7 @@ export const MAINTENANCE_STATUS_LABELS: Record<
   scheduled: { label: "Scheduled" },
   in_progress: { label: "In progress", description: "Starts the window now." },
   completed: { label: "Completed", description: "Ends the window early." },
-  cancelled: { label: "Cancelled", description: "Calls the window off." },
+  cancelled: { label: "Canceled", description: "Calls the window off." },
 };
 
 /**

@@ -168,7 +168,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
             <SelectItem value="scheduled">Scheduled</SelectItem>
             <SelectItem value="in_progress">In progress</SelectItem>
             <SelectItem value="completed">Completed</SelectItem>
-            <SelectItem value="cancelled">Cancelled</SelectItem>
+            <SelectItem value="cancelled">Canceled</SelectItem>
           </SelectContent>
         </Select>
       </div>

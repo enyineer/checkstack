@@ -35,7 +35,7 @@ export function presentMaintenanceStatus(status: MaintenanceStatus): {
     case "cancelled": {
       // `nodata` (grey) is correct here: a cancelled window is a voided no-op,
       // genuinely inert - it carries no good/bad/informational signal.
-      return { status: "nodata", label: "Cancelled" };
+      return { status: "nodata", label: "Canceled" };
     }
     default: {
       return { status: "nodata", label: status };

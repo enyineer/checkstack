@@ -143,6 +143,7 @@ function DependencyMapContent() {
   // layout and no Save button.
   const accessApi = useApi(accessApiRef);
   const { isAuthenticated } = accessApi.useIsAuthenticated();
+  // false-all-clear-safe: saved positions are optional; a failed read falls back to the automatic layout, never an empty map.
   const positionsRead = depClient.getNodePositions.useGatedQuery(undefined, {
     enabled: isAuthenticated,
   });
@@ -167,6 +168,7 @@ function DependencyMapContent() {
 
   // Node warnings and statuses are enrichment: without them a box shows no
   // warning and "no data", never "healthy".
+  // false-all-clear-safe: warnings only decorate boxes; a failed read shows no warning and "No data" status, never an empty map.
   const warningsRead = depClient.getBulkWarnings.useGatedQuery(
     { systemIds },
     { enabled: systemIds.length > 0 },

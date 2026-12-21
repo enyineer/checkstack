@@ -32,7 +32,7 @@ export const StatusPageThemeSchema = z.object({
     .max(32)
     .regex(/^\d{1,3} \d{1,3}% \d{1,3}%$/)
     .describe(
-      'Brand colour as an HSL triple, e.g. "226 63% 38%". Used as the page link colour (links and focus ring) only; buttons and status colours are unchanged.',
+      'Brand color as an HSL triple, e.g. "226 63% 38%". Used as the page link color (links and focus ring) only; buttons and status colors are unchanged.',
     )
     .optional(),
   logoUrl: HttpUrlSchema.optional(),

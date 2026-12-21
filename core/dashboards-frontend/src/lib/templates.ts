@@ -30,7 +30,7 @@ export const DASHBOARD_TEMPLATE_SHELLS: readonly Omit<DashboardTemplate, "panels
     id: "overview",
     label: "Service overview",
     description:
-      "Starter panels from the installed plugins: health status, success rate, failures, SLOs and latency.",
+      "Starter panels: health status, success rate, failures, SLOs and latency.",
   },
 ];
 

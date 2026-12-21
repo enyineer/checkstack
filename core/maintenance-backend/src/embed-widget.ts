@@ -23,7 +23,7 @@ const STATUS_WORD: Readonly<Record<string, string>> = {
   scheduled: "Scheduled",
   in_progress: "In progress",
   completed: "Completed",
-  cancelled: "Cancelled",
+  cancelled: "Canceled",
 };
 
 /**

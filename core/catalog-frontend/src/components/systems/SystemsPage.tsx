@@ -184,7 +184,7 @@ const SystemsBrowse: React.FC<{
   // Every system's own status for the grouped rows, the same value the table
   // shows. Undefined while no health source reported (rows show no status).
   const statusBySystemId = useMemo(() => {
-    if (!healthStatuses) return undefined;
+    if (!healthStatuses) return;
     return new Map(
       buildSystemsTableRows({
         systems,

@@ -220,7 +220,6 @@ export function scopeSentence({
   return environmentName ? `${subject} · ${environmentName}` : subject;
 }
 
-const noun = (count: number) => (count === 1 ? "system" : "systems");
 
 /** "2 more Down systems outside My teams": the hint under the table, or null. */
 export function outsideScopeHint({
