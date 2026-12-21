@@ -45,12 +45,13 @@ export function useText(): (text: Text | StoredText) => string {
   return useCallback(
     (text: Text | StoredText): string => {
       if (typeof text === "string") return resolver(text);
-      if (text.params === undefined) return resolver(text as MessageRef);
+      const params = (text as StoredText).params;
+      if (params === undefined) return resolver(text as MessageRef);
       // A stored text: the key goes through the translation provider, then
       // the stored parameters are filled into whatever it returned.
       return fillTextParams({
         template: resolver({ key: text.key, default: text.default } as MessageRef),
-        params: text.params,
+        params,
       });
     },
     [resolver],

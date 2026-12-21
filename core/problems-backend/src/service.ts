@@ -21,6 +21,7 @@ import {
   type ProblemPage,
   type ProblemSummary,
   type SetProblemResponderOutput,
+  normalizeStory,
   plainProblemSummary,
   summarizeSystemResponders,
 } from "@checkstack/problems-common";
@@ -38,6 +39,8 @@ import { muteLabel, type MuteRef } from "./lifecycle";
 import type { ProblemsRegistry } from "./registry";
 import {
   problemHref,
+  effectiveStory,
+  effectiveStoryOrNull,
   rowToSummary,
   rowWindows,
   type ApplyResult,
@@ -298,6 +301,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
           const runtime = await runtimeReady;
           const key = kind.key.validate(input.key);
           const evidence = kind.evidence.validate(input.evidence);
+          const story = input.story ? normalizeStory({ story: input.story }) : undefined;
           const identity = {
             kindId: kind.kindId,
             dedupeKey: kind.dedupeKey(key),
@@ -324,6 +328,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
               summary: plainProblemSummary({ summary: input.summary }),
               evidence,
               evidenceVersion: kind.evidence.version,
+              ...(story ? { story } : {}),
               observedAt: input.observedAt,
               recoveryMs: clampRecoveryMs({
                 recoveryMs: input.recoveryMs ?? kind.recovery.defaultMs,
@@ -585,6 +590,9 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
       return {
         ...summary!,
         ...stored,
+        story: effectiveStory({ row }),
+        storyAtOpen: row.storyAtOpen,
+        hasStory: effectiveStoryOrNull({ row }) !== null,
         recoveryMs: windows.recoveryMs,
         flapLookbackMs: windows.flapLookbackMs,
         stableMs: windows.stableMs,

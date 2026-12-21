@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type {
   ProblemEventType,
+  ProblemStory,
   ProblemMessage,
   ProblemSeverity,
   ProblemState,
@@ -72,6 +73,16 @@ export const problems = pgTable(
      * A report at a newer version migrates the stored evidence forward first.
      */
     evidenceVersion: integer("evidence_version").notNull().default(1),
+    /**
+     * The plain-language story of the problem (see `ProblemStory`), written by
+     * the owning kind and frozen like the evidence: at open, as latest (every
+     * report) and at close. NULL for rows written before stories existed or by
+     * a kind that sends none: the read side then builds a default story.
+     * `story_latest.trend` is set by the platform (diffStories) on every write.
+     */
+    storyAtOpen: jsonb("story_at_open").$type<ProblemStory>(),
+    storyLatest: jsonb("story_latest").$type<ProblemStory>(),
+    storyAtClose: jsonb("story_at_close").$type<ProblemStory>(),
     /** observedAt of the newest applied report (last writer wins). */
     observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
     /** Set when the opening was silenced: nothing is sent for this problem until the mute ends. */

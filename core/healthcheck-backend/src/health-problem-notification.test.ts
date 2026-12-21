@@ -53,6 +53,7 @@ function context({
       id: "p1",
       kindId: "healthcheck.check-failing",
       key,
+      story: { headline: { key: "problems.story.default-headline", default: "API failing" }, findings: [], links: [] },
       title: "API failing on Payments (prod)",
       summary: null,
       severity,

@@ -138,6 +138,7 @@ export {
 
 import {
   clampRecoveryMs,
+  defaultProblemStory,
   plainProblemSummary,
   type ProblemEvidence,
   type ProblemKey,
@@ -229,6 +230,11 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
     evidenceAtClose: row.record.evidenceAtClose
       ? kind.evidence.validate(row.record.evidenceAtClose)
       : null,
+    story:
+      (row.record.state === "closed"
+        ? (row.record.storyAtClose ?? row.record.storyLatest)
+        : row.record.storyLatest) ??
+      defaultProblemStory({ title: row.record.title, summary: row.record.summary }),
     href: `/problems/${row.record.id}`,
   });
 

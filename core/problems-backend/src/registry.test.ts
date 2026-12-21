@@ -168,6 +168,7 @@ describe("problems registry", () => {
         key: { systemId: "s1" },
         keyVersion: 1,
         evidenceVersion: 1,
+        story: { headline: { key: "problems.story.default-headline", default: "x" }, findings: [], links: [] },
         title: "t",
         summary: null,
         severity: "error",

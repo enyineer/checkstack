@@ -9,6 +9,8 @@ import type {
   ProblemMessage,
   ProblemSeverity,
   ProblemState,
+  ProblemStory,
+  ProblemStoryInput,
   ProblemSummary,
 } from "@checkstack/problems-common";
 
@@ -34,6 +36,12 @@ export interface ProblemSnapshot<
   evidenceAtOpen: TEvidence;
   evidenceLatest: TEvidence;
   evidenceAtClose: TEvidence | null;
+  /**
+   * The plain-language story to show now (the newest while open, the closing
+   * one afterwards; a default built from title and summary when the kind sends
+   * none), with the platform's `trend`. Use its `headline` in notifications.
+   */
+  story: ProblemStory;
   /** The permalink page path (`/problems/<id>`). */
   href: string;
 }
@@ -84,6 +92,14 @@ export interface ProblemReportInput<
   summary?: string;
   /** What the source knows now; frozen at open and at close. */
   evidence: TEvidence;
+  /**
+   * The plain-language story of the problem, written by the owning kind at
+   * report time: a headline, grouped findings (stable ids), and links. The
+   * platform validates and size-caps it, stores it at open, as latest and at
+   * close, and computes the trend. A report without a story keeps the stored
+   * one. Build texts with `defineMessages` + `toStoredText`.
+   */
+  story?: ProblemStoryInput;
   /** When the source observed it. Older observations than the last applied one are ignored. */
   observedAt: Date;
   /** Dedupe for redelivered jobs: the same id for the same key is applied once. */

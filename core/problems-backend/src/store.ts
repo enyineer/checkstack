@@ -19,6 +19,7 @@ import { readScopeSql, type SafeDatabase } from "@checkstack/backend-api";
 import { resolveRoute, type PluginIcon } from "@checkstack/common";
 import {
   ACTIVE_PROBLEM_STATES,
+  defaultProblemStory,
   deriveProblemWindows,
   nextResponder,
   plainProblemSummary,
@@ -26,6 +27,7 @@ import {
   type ProblemEventType,
   type ProblemScopeClause,
   type ProblemState,
+  type ProblemStory,
   type ProblemSummary,
   type ResponderRow,
 } from "@checkstack/problems-common";
@@ -112,6 +114,9 @@ export function rowToRecord(row: ProblemRow): ProblemRecord {
     evidenceAtClose: row.evidenceAtClose,
     evidenceLatest: row.evidenceLatest,
     evidenceVersion: row.evidenceVersion,
+    storyAtOpen: row.storyAtOpen,
+    storyLatest: row.storyLatest,
+    storyAtClose: row.storyAtClose,
   };
 }
 
@@ -141,6 +146,9 @@ function recordColumns(record: Omit<ProblemRecord, "id">) {
     evidenceAtClose: record.evidenceAtClose,
     evidenceLatest: record.evidenceLatest,
     evidenceVersion: record.evidenceVersion,
+    storyAtOpen: record.storyAtOpen,
+    storyLatest: record.storyLatest,
+    storyAtClose: record.storyAtClose,
     updatedAt: new Date(),
   };
 }
@@ -311,7 +319,9 @@ export function rowToSummary({ row, labels }: { row: ProblemRow; labels: Summary
   return {
     id: row.id,
     kindId: row.kindId,
-    kindLabel: kind?.label ?? row.kindId,
+    // A kind that is no longer registered (its plugin was removed) is named
+    // generically; the kind id is plugin-defined and never shown to people.
+    kindLabel: kind?.label ?? "Unknown problem type",
     icon: kind?.icon ?? "CircleExclamationPoint",
     title: row.title,
     // Rows written before summaries were stored plain may still hold markdown.
@@ -331,6 +341,7 @@ export function rowToSummary({ row, labels }: { row: ProblemRow; labels: Summary
     occurrence: row.occurrence,
     responderUserId: row.responderUserId,
     responderName: null,
+    trend: effectiveStoryOrNull({ row })?.trend ?? null,
     href: problemHref({ problemId: row.id }),
   };
 }
@@ -996,10 +1007,29 @@ export function rowToSnapshot(row: ProblemRow): RawProblemSnapshot {
     evidenceAtOpen: row.evidenceAtOpen,
     evidenceLatest: row.evidenceLatest,
     evidenceAtClose: row.evidenceAtClose,
+    story: effectiveStory({ row }),
     href: problemHref({ problemId: row.id }),
     keyVersion: row.keyVersion,
     evidenceVersion: row.evidenceVersion,
   };
+}
+
+/**
+ * The story readers see: the newest while the problem is not closed, the one
+ * frozen at close afterwards. A row with no stored story (written before
+ * stories, or by a kind that sends none) gets the default story built from its
+ * title and summary, which never contains an id.
+ */
+export function effectiveStory({ row }: { row: ProblemRow }): ProblemStory {
+  return (
+    effectiveStoryOrNull({ row }) ??
+    defaultProblemStory({ title: row.title, summary: plainProblemSummary({ summary: row.summary }) })
+  );
+}
+
+/** The stored story readers see (see {@link effectiveStory}), or null when the row has none. */
+export function effectiveStoryOrNull({ row }: { row: ProblemRow }): ProblemStory | null {
+  return row.state === "closed" ? (row.storyAtClose ?? row.storyLatest) : row.storyLatest;
 }
 
 /** W and S of a stored problem (for the detail page). */
