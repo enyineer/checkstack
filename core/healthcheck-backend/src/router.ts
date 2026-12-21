@@ -107,7 +107,7 @@ import {
   applySystemHealthOverrides,
   type SystemHealthOverrideReader,
 } from "./system-health-override";
-import type { SystemHealthStatusResponse } from "@checkstack/healthcheck-common";
+import type { DefinitionNames, SystemHealthStatusResponse } from "@checkstack/healthcheck-common";
 
 /**
  * Creates the healthcheck router using contract-based implementation.
@@ -479,6 +479,28 @@ export const createHealthCheckRouter = (opts: {
         allowMultiple: collector.allowMultiple ?? false,
         result: collector.resultContract.toDto(),
       }));
+    }),
+
+    getDefinitionNames: os.getDefinitionNames.handler(async ({ input }) => {
+      const collectors: DefinitionNames["collectors"] = {};
+      for (const id of new Set(input.collectorIds)) {
+        const registered = opts.collectorRegistry.getCollector(id);
+        if (!registered) continue;
+        collectors[id] = {
+          displayName: resolveText(registered.collector.label),
+          fields: Object.fromEntries(
+            registered.collector.resultContract
+              .toDto()
+              .assertable.map((field) => [field.field, field.label]),
+          ),
+        };
+      }
+      const strategies: DefinitionNames["strategies"] = {};
+      for (const id of new Set(input.strategyIds)) {
+        const strategy = opts.registry.getStrategy(id);
+        if (strategy) strategies[id] = resolveText(strategy.label);
+      }
+      return { collectors, strategies };
     }),
 
     testCollectorScript: os.testCollectorScript.handler(async ({ input }) => {

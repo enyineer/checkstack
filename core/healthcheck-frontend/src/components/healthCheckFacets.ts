@@ -76,7 +76,7 @@ export function strategyFilterOptions({
 }): DataTableFacetOption[] {
   return strategies.map((strategy) => ({
     value: strategy.id,
-    label: checkTypeLabel({ strategy, collectorIds: [] }) ?? strategy.id,
+    label: checkTypeLabel({ strategy, collectorIds: [] }) ?? strategy.displayName,
   }));
 }
 

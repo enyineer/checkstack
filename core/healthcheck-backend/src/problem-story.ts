@@ -23,8 +23,12 @@ import {
   type Text,
 } from "@checkstack/common";
 import {
+  HEALTH_RUN_LINK_RESOURCE_TYPE,
+  HEALTH_STORY_LINK_KINDS,
+  HEALTH_STORY_LINK_NAMESPACE,
   explainRun,
   healthCheckResourceTypes,
+  healthRunLinkId,
   pluginMetadata,
   type EnvelopeCollectorInfo,
   type RunExplanationItem,
@@ -37,15 +41,6 @@ import type {
   StoryFact,
   StoryLinkInput,
 } from "@checkstack/problems-common";
-
-/** The link namespace the health-check frontend resolves. */
-export const HEALTH_STORY_LINK_NAMESPACE = "healthcheck";
-
-/** Link kinds within {@link HEALTH_STORY_LINK_NAMESPACE}. */
-export const HEALTH_STORY_LINK_KINDS = { check: "check", run: "run" } as const;
-
-/** The resource type of a run link (the run id is part of the resource id). */
-export const HEALTH_RUN_LINK_RESOURCE_TYPE = "healthcheck.run";
 
 /** Longest text kept in a fact value. */
 const FACT_VALUE_MAX = 200;
@@ -425,7 +420,7 @@ export function linksOf({
       namespace: HEALTH_STORY_LINK_NAMESPACE,
       kindId: HEALTH_STORY_LINK_KINDS.run,
       resourceType: HEALTH_RUN_LINK_RESOURCE_TYPE,
-      resourceId: `${configurationId}/${systemId}/${runId}`,
+      resourceId: healthRunLinkId({ configurationId, systemId, runId }),
       label: say({ key: "problemStoryOpenRun" }),
       role: "related",
     });

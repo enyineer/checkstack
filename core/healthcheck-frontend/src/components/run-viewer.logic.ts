@@ -16,6 +16,7 @@ import {
   type EnvelopeCollectorInfo,
   type HealthCheckStatus,
   type RunExplanation,
+  UNKNOWN_ITEM_LABEL,
 } from "@checkstack/healthcheck-common";
 import type { ResultVerdict } from "@checkstack/common";
 
@@ -78,7 +79,7 @@ export function collectorInfosForRun({
     const item = named.get(entryId);
     return {
       entryId,
-      label: collector?.displayName ?? collectorId?.split(".").pop() ?? entryId,
+      label: collector?.displayName ?? UNKNOWN_ITEM_LABEL,
       ...(collectorId ? { collectorId } : {}),
       ...(item ? { instanceLabel: item.label, order: item.order } : {}),
       ...(collector?.result ? { contract: collector.result } : {}),

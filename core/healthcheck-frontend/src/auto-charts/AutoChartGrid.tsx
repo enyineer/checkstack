@@ -15,12 +15,14 @@ import {
   GraduatedScale,
   HeartbeatStrip,
   KpiValue,
+  DefinitionName,
   QueryErrorState,
   Skeleton,
   StackedTimeline,
   StatTile,
   TimeSeriesChart,
   cn,
+  useDefinitionName,
   type SparklineTone,
 } from "@checkstack/ui";
 import { AnomalyApi } from "@checkstack/anomaly-common";
@@ -177,7 +179,6 @@ export function AutoChartGrid({ context }: AutoChartGridProps) {
 interface CollectorGroupData {
   instanceKey: string;
   collectorId: string;
-  displayName: string;
   instanceLabel?: string;
   fields: ChartField[];
 }
@@ -201,14 +202,12 @@ function buildCollectorGroups(
 
     // Create a group for each instance
     for (const [index, instanceKey] of instanceKeys.entries()) {
-      const displayName = collectorId.split(".").pop() || collectorId;
       const instanceLabel =
         instanceKeys.length > 1 ? `#${index + 1}` : undefined;
 
       groups.push({
         instanceKey,
         collectorId,
-        displayName,
         instanceLabel,
         fields: collectorFields,
       });
@@ -219,8 +218,7 @@ function buildCollectorGroups(
 }
 
 /**
- * A collector-instance section: a soft header (qualified collector id demoted
- * to a hover title) over the instance's tile grid.
+ * A collector-instance section: a soft header (the collector's display name) over the instance's tile grid.
  */
 function CollectorGroup({
   group,
@@ -237,6 +235,11 @@ function CollectorGroup({
   configEntry?: CollectorConfigEntry;
   configLoaded: boolean;
 }) {
+  // The collector's display name (never its id), also for the tile hover titles.
+  const collectorName = useDefinitionName({
+    namespace: "collector",
+    id: group.collectorId,
+  });
   const tiles = buildTileModels({
     fields: group.fields,
     buckets: context.buckets,
@@ -260,11 +263,10 @@ function CollectorGroup({
 
   return (
     <div className="space-y-3">
-      <div
-        className="flex flex-wrap items-baseline gap-2 border-b border-border/60 pb-2"
-        title={group.displayName}
-      >
-        <h3 className="text-sm font-medium capitalize">{group.displayName}</h3>
+      <div className="flex flex-wrap items-baseline gap-2 border-b border-border/60 pb-2">
+        <h3 className="text-sm font-medium">
+          <DefinitionName namespace="collector" id={group.collectorId} />
+        </h3>
         {group.instanceLabel && (
           <span className="text-xs text-muted-foreground">
             {group.instanceLabel}
@@ -274,7 +276,11 @@ function CollectorGroup({
       <TileGrid
         tiles={tiles}
         assertionTiles={assertionTiles}
-        hoverTitlePrefix={`${group.collectorId} · ${group.instanceKey}`}
+        hoverTitlePrefix={
+          collectorName.loading
+            ? undefined
+            : `${collectorName.label}${group.instanceLabel ? ` ${group.instanceLabel}` : ""}`
+        }
       />
     </div>
   );

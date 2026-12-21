@@ -119,7 +119,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
     checkTypeLabel({
       strategy: strategies.find((s) => s.id === config.strategyId),
       collectorIds: (config.collectors ?? []).map((entry) => entry.collectorId),
-    }) ?? config.strategyId;
+    }) ?? "Unknown check type";
 
   const rowKind = (config: HealthCheckConfiguration) =>
     checkRowKind({ paused: config.paused, rollup: rollups?.get(config.id) });

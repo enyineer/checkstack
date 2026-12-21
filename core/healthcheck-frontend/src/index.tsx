@@ -27,6 +27,8 @@ import {
 import { healthcheckOverviewTemplatePanels } from "./dashboards/template-panels";
 import { healthCheckSystemHubExtensions } from "./system-hub";
 import { healthCheckProblemEvidence } from "./problems/HealthCheckProblemEvidence";
+import { healthStoryLinkResolver } from "./problems/story-links";
+import { healthcheckDisplayNames } from "./definition-names";
 import { healthStatusPageExtensions } from "./status-page/extensions";
 
 import {
@@ -83,6 +85,8 @@ const loadHistoryDetailPage = () =>
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
+  // Names for the ids this plugin owns: collectors, check types, result fields.
+  displayNames: healthcheckDisplayNames,
   // `/healthcheck/config?tab=configure` -> Settings > Platform > Health checks.
   redirects: [...healthcheckLegacyRedirects],
   settings: {
@@ -173,6 +177,8 @@ export default createFrontendPlugin({
     defineTourChapters({ scope: ext, contribution: healthcheckTourContribution, stepDone: { [`${FIRST_STEPS_CHAPTER_ID}/attach-check`]: useHasAssignedCheck, } }),
     // The problem page renders health-check problem evidence (then vs now).
     healthCheckProblemEvidence,
+    // Where a health-check problem story points (the check, the stored run).
+    healthStoryLinkResolver,
     // The status-page widgets healthcheck owns, drawn in the builder preview.
     // The public page loads the same list from the lean public remote.
     ...healthStatusPageExtensions,

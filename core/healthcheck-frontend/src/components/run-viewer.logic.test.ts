@@ -245,6 +245,6 @@ describe("collector info", () => {
     const result = failingResult();
     expect(collectorInfosForRun({ result, collectors })[0]).toMatchObject({ entryId: "e1", label: "HTTP request" });
     expect(viewerKindsForRun({ result, collectors }).get("e1")).toBe("sqlResultGrid");
-    expect(collectorInfosForRun({ result, collectors: [] })[0]?.label).toBe("request");
+    expect(collectorInfosForRun({ result, collectors: [] })[0]?.label).toBe("Unknown check item");
   });
 });
