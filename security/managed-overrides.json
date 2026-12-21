@@ -10,12 +10,12 @@
       "removeWhen": "No dependency resolves ws below 8.23.0 without this override."
     },
     "minimatch": {
-      "safeFloor": "11.0.8",
+      "safeFloor": "11.0.10",
       "severity": "HIGH",
-      "advisory": "Trivy fs scan 2026-12: minimatch 10.2.6 (MEDIUM, fixed in 11.0.1 / 11.0.8); earlier 2026-06 finding on 5.1.9",
+      "advisory": "bun audit 2026-12: minimatch 11.0.9 (LOW, GHSA-3924-r96c-gp9w, fixed in 11.0.10); Trivy fs scan 2026-12: minimatch 10.2.6 (MEDIUM, fixed in 11.0.1 / 11.0.8); earlier 2026-06 finding on 5.1.9",
       "reason": "Many transitive consumers (eslint, readdir-glob, vscode-languageclient) pin older minimatch lines. 11.x is the fixed line; the minimatch(path, pattern) API used is unchanged.",
       "addedAt": "2026-06-15",
-      "removeWhen": "No dependency resolves minimatch below 11.0.8 without this override."
+      "removeWhen": "No dependency resolves minimatch below 11.0.10 without this override."
     },
     "postcss-selector-parser": {
       "safeFloor": "7.1.4",
