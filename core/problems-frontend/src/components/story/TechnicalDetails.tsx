@@ -112,6 +112,7 @@ export const TechnicalDetails: React.FC<{
             <pre
               className="mt-2 max-h-80 overflow-auto rounded bg-inset p-3 text-xs"
               data-testid="problem-raw-json"
+              data-id-display
             >
               {JSON.stringify(
                 { key: problem.key, atOpen: problem.evidenceAtOpen, latest: later },
