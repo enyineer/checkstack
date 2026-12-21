@@ -1,4 +1,7 @@
 import { metricAnomalyEvidence } from "./problem-evidence";
+import { defineStoryLinkResolver } from "@checkstack/problems-common";
+import { ANOMALY_STORY_NAMESPACE } from "@checkstack/anomaly-common";
+import { resolveAnomalyLinks } from "./story-links";
 import { defineTourChapters } from "@checkstack/tips-common";
 import {
   createFrontendPlugin,
@@ -57,6 +60,7 @@ export const plugin = createFrontendPlugin({
   extensions: [
     defineTourChapters({ scope: ext, contribution: anomalyTourContribution }),
     metricAnomalyEvidence,
+    defineStoryLinkResolver({ scope: ext, namespace: ANOMALY_STORY_NAMESPACE, resolve: resolveAnomalyLinks }),
     ext.slot(IaLandingStatSlot, {
       id: "landing.open-count",
       component: AnomalyLandingStat,
