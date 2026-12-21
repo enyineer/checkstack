@@ -118,7 +118,7 @@ const WEBEX_API_BASE = "https://webexapis.com/v1";
 const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
   id: "webex",
   label: "Webex",
-  description: "Send notifications via Webex direct messages",
+  description: "Get notifications in Webex chat",
   icon: "MessageSquare",
 
   config: new Versioned({

@@ -1,4 +1,4 @@
-import { setOutboundTrustProvider } from "@checkstack/backend-api/host";
+import { encrypt, setOutboundTrustProvider } from "@checkstack/backend-api/host";
 import { afterEach, describe, expect, it } from "bun:test";
 import tls from "node:tls";
 
@@ -42,17 +42,42 @@ describe("SMTP Trust Checkstack's certificates", () => {
   });
 
   it("migrates v1 configs to trust, keeping an explicit choice", async () => {
-    expect(smtpStrategy.config.version).toBe(2);
+    expect(smtpStrategy.config.version).toBe(3);
     const migrated = await smtpStrategy.config.migrateRecord({
       version: 1,
       data: { host: "h", port: 587, secure: false },
     });
-    expect(migrated.version).toBe(2);
+    expect(migrated.version).toBe(3);
     expect(migrated.data).toMatchObject({ trustCheckstackCertificates: true });
     const kept = await smtpStrategy.config.migrateRecord({
       version: 1,
       data: { trustCheckstackCertificates: false },
     });
     expect(kept.data).toMatchObject({ trustCheckstackCertificates: false });
+  });
+
+  it("v3 migration decrypts the stored username so it is a readable field, and is idempotent", async () => {
+    process.env.ENCRYPTION_MASTER_KEY ??= "a".repeat(64);
+    const migrated = await smtpStrategy.config.migrateRecord({
+      version: 2,
+      data: {
+        host: "h",
+        port: 587,
+        secure: false,
+        trustCheckstackCertificates: true,
+        username: encrypt("mailer@acme.example"),
+        password: encrypt("hunter2"),
+      },
+    });
+    expect(migrated.version).toBe(3);
+    const data = migrated.data as Record<string, unknown>;
+    expect(data.username).toBe("mailer@acme.example");
+    // The password stays secret: still ciphertext until the config service decrypts it.
+    expect(data.password).not.toBe("hunter2");
+    const again = await smtpStrategy.config.migrateRecord({
+      version: 2,
+      data: { username: "already-plain", trustCheckstackCertificates: true },
+    });
+    expect((again.data as Record<string, unknown>).username).toBe("already-plain");
   });
 });

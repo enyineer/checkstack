@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   LinkHorizontal,
   LinkHorizontalOff,
-  Check,
   X,
   ChevronDown,
   ChevronUp,
@@ -15,6 +14,7 @@ import {
   DynamicIcon,
   MarkdownBlock,
   Spinner,
+  Toggle,
   CopyableValue,
   ResultVerdictLine,
   StatusBadge,
@@ -177,17 +177,15 @@ export function UserChannelCard({
             : "Not connected";
       return <StatusBadge size="sm" status="degraded" label={label} />;
     }
-    if (localEnabled) {
-      return <StatusBadge size="sm" status="up" label="Active" />;
-    }
-    return <StatusBadge size="sm" status="neutral" label="Disabled" />;
+    // Ready to use: the switch beside it says whether it is on, so no badge.
+    return undefined;
   };
 
   return (
     <Card className="relative overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between p-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="rounded-lg bg-surface-inset p-2">
             <DynamicIcon
               name={channel.icon}
@@ -222,7 +220,7 @@ export function UserChannelCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           {/* OAuth Connect/Disconnect */}
           {requiresOAuth &&
             (isLinked ? (
@@ -256,27 +254,22 @@ export function UserChannelCard({
               </Button>
             ))}
 
-          {/* Enable/Disable toggle */}
+          {/* On/off switch */}
           {canEnable() && (
-            <Button
-              variant={localEnabled ? "primary" : "secondary"}
-              size="sm"
-              onClick={() => void handleToggle()}
-              disabled={saving}
-              className="min-w-[90px]"
-            >
-              {localEnabled ? (
-                <>
-                  <Check className="h-4 w-4 mr-1" />
-                  Enabled
-                </>
-              ) : (
-                <>
-                  <X className="h-4 w-4 mr-1" />
-                  Disabled
-                </>
-              )}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Toggle
+                id={`channel-enabled-${channel.strategyId}`}
+                checked={localEnabled}
+                onCheckedChange={() => void handleToggle()}
+                disabled={saving}
+              />
+              <label
+                htmlFor={`channel-enabled-${channel.strategyId}`}
+                className="text-sm font-medium"
+              >
+                {localEnabled ? "On" : "Off"}
+              </label>
+            </div>
           )}
 
           {/* Test notification button - only show when channel is configured */}
@@ -287,12 +280,14 @@ export function UserChannelCard({
               onClick={() => void handleTest()}
               disabled={testing || saving}
               title="Send test notification"
+              aria-label="Send test notification"
             >
               {testing ? (
                 <Spinner size="sm" />
               ) : (
                 <Send className="h-4 w-4" />
               )}
+              <span className="hidden sm:inline">Send test</span>
             </Button>
           )}
 
@@ -309,6 +304,10 @@ export function UserChannelCard({
               ) : (
                 <ChevronDown className="h-4 w-4" />
               )}
+          {/* Keep the column aligned on rows without settings. */}
+          {!hasUserConfigSchema && (
+            <span aria-hidden="true" className="hidden w-9 sm:block" />
+          )}
             </Button>
           )}
         </div>

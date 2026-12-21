@@ -1,5 +1,5 @@
-import { htmlMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
-import { createBackendPlugin, Versioned, configString, configNumber, configBoolean, secret, migrationChain, resolveOutboundCaIf, withTrustCheckstackCertificates } from "@checkstack/backend-api";
+import { describeDeliveryError, htmlMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
+import { createBackendPlugin, Versioned, configString, configNumber, configBoolean, secret, migrationChain, resolveOutboundCaIf, withDecryptedField, withTrustCheckstackCertificates } from "@checkstack/backend-api";
 import { z } from "zod";
 import { createTransport, type Transporter } from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
@@ -12,7 +12,7 @@ import {
   buildThreadHeaders,
   generateMessageId,
 } from "./message";
-import { extractErrorMessage, defineForm, field } from "@checkstack/common";
+import { defineForm, field } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // SMTP Configuration Schema
@@ -35,44 +35,39 @@ const SMTP_FORM_SECTIONS = [
 const smtpConfigSchemaV1 = defineForm(
   z.object({
     host: field.ui(configString({}).max(253).optional(), {
-      label: "Server host",
-      description: "SMTP server hostname",
+      label: "Mail server",
+      description: "The address of your mail server, for example smtp.example.com.",
       placeholder: "smtp.example.com",
       section: "connection",
     }),
     port: field.ui(configNumber({}).int().min(1).max(65_535).default(587), {
       label: "Port",
-      description: "SMTP server port. Usually 587 (STARTTLS) or 465 (TLS).",
+      description: "587 (the secure upgrade most servers use) or 465 (secure from the first byte).",
       section: "connection",
     }),
     secure: field.ui(configBoolean({}).default(false), {
       label: "Use TLS from the start",
-      description: "Use TLS/SSL (port 465)",
-      help: {
-        summary: "Turn on for port 465. Leave off for port 587, which upgrades to TLS after connecting.",
-      },
+      description: "Turn on for port 465. Leave off for port 587, which upgrades to a secure connection after connecting.",
       section: "connection",
     }),
     username: field.ui(secret().max(512).optional(), {
       label: "Username",
-      description: "SMTP username",
-      help: { summary: "Leave empty when your server accepts mail without signing in." },
+      description: "Leave empty when your server accepts mail without signing in.",
       section: "auth",
     }),
     password: field.ui(secret().max(4096).optional(), {
       label: "Password",
-      description: "SMTP password",
       section: "auth",
     }),
     fromAddress: field.ui(configString({}).email().max(320).optional(), {
       label: "From address",
-      description: "Sender email address",
+      description: "The address emails come from. It must be valid for your mail server.",
       placeholder: "checkstack@example.com",
       section: "sender",
     }),
     fromName: field.ui(configString({}).max(256).optional(), {
       label: "From name",
-      description: "Sender display name",
+      description: "The name shown next to the address.",
       placeholder: "Checkstack",
       section: "sender",
     }),
@@ -119,7 +114,22 @@ const smtpConfigSchemaV2 = defineForm(
   { sections: SMTP_FORM_SECTIONS },
 ).schema;
 
-type SmtpConfig = z.infer<typeof smtpConfigSchemaV2>;
+/**
+ * SMTP configuration V3: the username is a plain field (an admin can read back
+ * which account is configured); only the password stays secret.
+ */
+const smtpConfigSchemaV3 = defineForm(
+  smtpConfigSchemaV2.extend({
+    username: field.ui(configString({}).max(512).optional(), {
+      label: "Username",
+      description: "Leave empty when your server accepts mail without signing in.",
+      section: "auth",
+    }),
+  }),
+  { sections: SMTP_FORM_SECTIONS },
+).schema;
+
+type SmtpConfig = z.infer<typeof smtpConfigSchemaV3>;
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Email Layout Configuration Schema (Admin-Customizable)
@@ -133,7 +143,7 @@ const smtpLayoutConfigSchemaV1 = defineForm(
   z.object({
     logoUrl: field.ui(configString({}).url().max(2048).optional(), {
       label: "Logo URL",
-      description: "Logo URL (max 200px wide)",
+      description: "A picture shown at the top of emails. It is shown up to 200 pixels wide.",
       placeholder: "https://example.com/logo.png",
       section: "branding",
     }),
@@ -141,7 +151,7 @@ const smtpLayoutConfigSchemaV1 = defineForm(
       configString({ "x-color": true }).max(64).default(DEFAULT_PRIMARY_COLOR),
       {
         label: "Button color",
-        description: "Button color (hex). Defaults to ink; links are always cobalt.",
+        description: "Color of the buttons, as a hex code. Defaults to near-black; links are always blue.",
         section: "branding",
       },
     ),
@@ -262,7 +272,7 @@ async function deliverMail({
   if (!strategyConfig.host || !strategyConfig.fromAddress) {
     return {
       success: false,
-      error: "SMTP is not configured. Please configure host and fromAddress.",
+      error: "Email is not set up yet. An admin needs to enter the mail server and the from address.",
     };
   }
   const transporter = await createTransportFor(strategyConfig);
@@ -300,7 +310,7 @@ async function deliverMail({
   } catch (error) {
     return {
       success: false,
-      error: extractErrorMessage(error),
+      error: describeDeliveryError({ error, host: strategyConfig.host }),
     };
   }
 }
@@ -316,21 +326,30 @@ function createSmtpStrategy({
 } = {}): NotificationStrategy<SmtpConfig, undefined, SmtpLayoutConfig, SmtpTeamAddress> {
   return {
     id: "smtp",
-    label: "Email (SMTP)",
-    description: "Send notifications via email using SMTP",
+    label: "Email",
+    description: "Get notifications by email",
     icon: "Mail",
 
     config: new Versioned({
-      version: 2,
-      schema: smtpConfigSchemaV2,
-      migrations: migrationChain<z.infer<typeof smtpConfigSchemaV1>>().step({
-        fromVersion: 1,
-        toVersion: 2,
-        description:
-          "Add trustCheckstackCertificates (enabled for existing configs)",
-        // IDEMPOTENT: an explicit choice is kept; only a missing field is set.
-        migrate: (data) => withTrustCheckstackCertificates(data),
-      }),
+      version: 3,
+      schema: smtpConfigSchemaV3,
+      migrations: migrationChain<z.infer<typeof smtpConfigSchemaV1>>()
+        .step({
+          fromVersion: 1,
+          toVersion: 2,
+          description:
+            "Add trustCheckstackCertificates (enabled for existing configs)",
+          // IDEMPOTENT: an explicit choice is kept; only a missing field is set.
+          migrate: (data) => withTrustCheckstackCertificates(data),
+        })
+        .step({
+          fromVersion: 2,
+          toVersion: 3,
+          description:
+            "The username is a plain field: decrypt the stored value so the admin can read it back",
+          // IDEMPOTENT: only ciphertext is decrypted; plain text stays as is.
+          migrate: (data) => withDecryptedField({ data, key: "username" }),
+        }),
     }),
 
     layoutConfig: new Versioned({
@@ -360,14 +379,14 @@ function createSmtpStrategy({
 
 Configure your SMTP server to enable email notifications:
 
-1. Enter your SMTP server **hostname** and **port** (587 for TLS, 465 for SSL)
+1. Enter your mail server's **address** and **port** (587 for most servers, 465 if it is secure from the first byte)
 2. If authentication is required, provide **username** and **password**
 3. Set the **sender email address** (must be valid for your mail server)
 4. Optionally configure a **display name** for the sender
 
 > **Tip**: For Gmail, use \`smtp.gmail.com\` port 587 with an App Password.
 
-Every message gets its own \`Message-ID\`. Updates of an incident or maintenance are sent with \`In-Reply-To\` and \`References\` pointing at the first message (same subject), so mail clients show them as one conversation. Digests arrive as a single email listing the held notifications.
+Updates of an incident or maintenance arrive as replies to the first email (same subject), so mail clients show them as one conversation. Digests arrive as a single email listing the held notifications.
 `.trim(),
 
     async send({ contact, notification, strategyConfig, layoutConfig }) {
@@ -433,6 +452,7 @@ export default createBackendPlugin({
 export {
   smtpConfigSchemaV1,
   smtpConfigSchemaV2,
+  smtpConfigSchemaV3,
   smtpLayoutConfigSchemaV1,
   createSmtpStrategy,
   smtpStrategy,

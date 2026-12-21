@@ -166,7 +166,7 @@ describe("sentences", () => {
         names,
       }),
     ).toBe(
-      "When group payments → System becomes unhealthy · trigger when: all · if trigger.payload.a == 1",
+      "When group payments: System becomes unhealthy · when all of them match · with a condition",
     );
     expect(
       summarizeOutcomeCondition({

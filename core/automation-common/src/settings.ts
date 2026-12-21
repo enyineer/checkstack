@@ -26,8 +26,8 @@ export const automationSettingsPage = defineSettingsPage({
       keywords: ["retention", "cleanup", "history", "artifacts"],
       gate: { procedure: automationContract.setRunRetentionSettings },
       fields: [
-        { id: "enabled", label: "Delete old runs" },
-        { id: "retentionDays", label: "Retention days" },
+        { id: "enabled", label: "Delete finished runs automatically" },
+        { id: "retentionDays", label: "Keep runs for" },
       ],
       aiTools: [
         "automation.getRunRetentionSettings",

@@ -46,9 +46,9 @@ export const RunExplanationCard: React.FC<{
   if (query.state === "denied") return null;
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b">
         <CardTitle className="text-base">What happened</CardTitle>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" onClick={() => setCheckOpen(true)}>
             Check this event
           </Button>

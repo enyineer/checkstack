@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { notificationRoutes } from "@checkstack/notification-common";
-import { DynamicIcon, StatusBadge } from "@checkstack/ui";
+import { Button, DynamicIcon, StatusBadge } from "@checkstack/ui";
 import { channelRows, type DeliveryStrategy } from "./deliveryChannels.logic";
 
 /**
@@ -23,31 +23,37 @@ export function DeliveryChannelList({
           strategyId: row.strategyId,
         });
         return (
-          <li key={row.strategyId} className="flex items-center gap-3 p-3">
+          <li
+            key={row.strategyId}
+            className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3"
+          >
             {row.icon && (
               <DynamicIcon
                 name={row.icon}
                 className="size-5 shrink-0 text-muted-foreground"
               />
             )}
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-48">
               <p className="font-medium">{row.name}</p>
-              <p className="truncate text-sm text-muted-foreground">
-                {row.description}
-              </p>
+              <p className="text-sm text-muted-foreground">{row.description}</p>
             </div>
-            <StatusBadge
-              size="sm"
-              status={row.badge.status}
-              label={row.badge.label}
-            />
-            <Link
-              to={href}
-              className="shrink-0 text-sm font-medium text-primary hover:underline"
-              aria-label={`${row.actionLabel} ${row.name}`}
-            >
-              {row.actionLabel}
-            </Link>
+            <div className="flex shrink-0 items-center gap-3">
+              <StatusBadge
+                size="sm"
+                status={row.badge.status}
+                label={row.badge.label}
+              />
+              <Button
+                asChild
+                size="sm"
+                variant="secondary"
+                className="min-h-9"
+              >
+                <Link to={href} aria-label={`${row.actionLabel} ${row.name}`}>
+                  {row.actionLabel}
+                </Link>
+              </Button>
+            </div>
           </li>
         );
       })}

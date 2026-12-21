@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { authRoutes } from "@checkstack/auth-common";
+import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { extractErrorMessage, lucideIconSchema, resolveRoute } from "@checkstack/common";
-import { useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
 import {
   applySchemaDefaults,
   ConnectorSetupLayout,
@@ -210,6 +210,11 @@ export function TeamChannelSetupForm({
   });
   const { editor } = setup;
   useBreadcrumbLabel({ routeId: "notification.teamChannelEdit", label: channel?.name });
+  // Name the team the channel belongs to (the page never says which one otherwise).
+  const teamRead = usePluginClient(AuthApi).getTeam.useGatedQuery({ teamId });
+  const teamName = readyData(teamRead)?.name;
+  const createTitle = teamName ? `Add channel for ${teamName}` : "Add team channel";
+  useBreadcrumbLabel({ routeId: "notification.teamChannelNew", label: createTitle });
 
   // --- Leaving -------------------------------------------------------------
   const dirty =
@@ -395,7 +400,7 @@ export function TeamChannelSetupForm({
 
   return (
     <ConnectorSetupLayout
-      title={mode === "create" ? "Add team channel" : (channel?.name ?? "Edit team channel")}
+      title={mode === "create" ? createTitle : (channel?.name ?? "Edit team channel")}
       subtitle={
         mode === "create"
           ? "Send the team's alerts to a shared place: a chat channel, a webhook or a shared mailbox."

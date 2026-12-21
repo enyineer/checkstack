@@ -15,6 +15,7 @@ import {
 } from "@checkstack/notification-common";
 import {
   ConnectorSetupLayout,
+  CopyableValue,
   DynamicForm,
   EditorSection,
   type ConnectionTestResult,
@@ -260,6 +261,15 @@ const ChannelSetupForm: React.FC<{
             summary="Setup guide"
           >
             <MarkdownBlock size="sm">{guide}</MarkdownBlock>
+            {strategy.interactionsUrl && (
+              <div className="mt-4 space-y-1">
+                <p className="text-sm font-medium">Acknowledge button address</p>
+                <p className="text-sm text-muted-foreground">
+                  Give this address to {strategy.displayName} where the guide asks for it.
+                </p>
+                <CopyableValue label="Address" value={strategy.interactionsUrl} />
+              </div>
+            )}
           </EditorSection>
         )
       }

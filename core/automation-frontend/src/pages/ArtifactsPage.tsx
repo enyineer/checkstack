@@ -260,9 +260,9 @@ const ArtifactsPageContent: React.FC = () => {
                     <>
                       Artifacts are the records this automation&apos;s steps
                       produce, such as an incident it opened or a Jira issue it
-                      filed. Each is about a key, usually a system, and stays
-                      open until it is resolved or a Close artifact step closes
-                      it.{" "}
+                      filed. Each belongs to a system (or another item) and
+                      stays open until it is resolved or a Close artifact step
+                      closes it.{" "}
                       <a
                         href={ARTIFACTS_DOCS_HREF}
                         target="_blank"

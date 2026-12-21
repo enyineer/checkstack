@@ -54,9 +54,11 @@ describe("sectionHint", () => {
     expect(hint("destination", progress())).toBe("Choose a type first");
     expect(hint("verify", progress())).toBe("Send the code first");
     expect(hint("verify", progress({ typeChosen: true }))).toBe("Send the code first");
-    expect(hint("delivery", progress({ typeChosen: true }))).toBe("Send the code first");
+    expect(hint("delivery", progress({ typeChosen: true }))).toBe(
+      "Available after the channel is verified",
+    );
     expect(hint("delivery", progress({ typeChosen: true, created: true }))).toBe(
-      "Confirm the channel first",
+      "Available after the channel is verified",
     );
   });
 

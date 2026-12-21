@@ -502,14 +502,14 @@ export function describeTarget({
 }
 
 const BEHAVIOR_PHRASE: Record<TriggerBehavior, string> = {
-  each: "each",
-  first: "first",
-  all: "all",
+  each: "every time",
+  first: "first time only",
+  all: "when all of them match",
 };
 
 /**
  * Sentence summary of an outcome trigger's row:
- * "When group payments -> System becomes unhealthy · each".
+ * "When group payments: System becomes unhealthy · every time".
  */
 export function summarizeOutcomeTrigger({
   trigger,
@@ -520,16 +520,15 @@ export function summarizeOutcomeTrigger({
   label: string;
   names?: TargetNameLookup;
 }): string {
-  const target = hasInclude(trigger.target)
-    ? describeTarget({ target: trigger.target, names })
-    : "(no systems picked)";
   const parts = [
-    `When ${target} → ${label}`,
-    `trigger when: ${BEHAVIOR_PHRASE[trigger.behavior ?? "each"]}`,
+    hasInclude(trigger.target)
+      ? `When ${describeTarget({ target: trigger.target, names })}: ${label}`
+      : `No systems picked yet: ${label}`,
+    BEHAVIOR_PHRASE[trigger.behavior ?? "each"],
   ];
-  if (trigger.filter) parts.push(`if ${trigger.filter}`);
-  if (trigger.for) parts.push("with dwell");
-  if (trigger.window) parts.push(`${trigger.window.count}× / ${trigger.window.minutes}m`);
+  if (trigger.filter) parts.push("with a condition");
+  if (trigger.for) parts.push("after a wait");
+  if (trigger.window) parts.push(`${trigger.window.count} times within ${trigger.window.minutes} min`);
   return parts.join(" · ");
 }
 

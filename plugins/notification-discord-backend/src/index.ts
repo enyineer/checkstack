@@ -28,7 +28,7 @@ const discordConfigSchemaV1 = defineForm(
       {
         label: "Application public key",
         description:
-          "Public key of your Discord application (Developer Portal > General Information). Enables the Acknowledge button; set the application's Interactions Endpoint URL to <BASE_URL>/api/notification/interactions/notification-discord.discord.",
+          "Public key of your Discord application (Developer Portal > General Information). Turns on the Acknowledge button.",
         placeholder: "64 hex characters",
         section: "app",
       },
@@ -239,8 +239,8 @@ No admin configuration is required to receive notifications.
 
 Optional: **Acknowledge button.** Create a Discord application, copy its
 **Public Key** (General Information) into the field above and set its
-**Interactions Endpoint URL** to
-\`<BASE_URL>/api/notification/interactions/notification-discord.discord\`. Buttons
+**Interactions Endpoint URL** to the
+**Acknowledge button address** shown at the end of this guide. Buttons
 only work on webhooks owned by that application (users create them through the
 application's OAuth2 \`webhook.incoming\` scope); plain channel webhooks can only
 show link buttons, so the Acknowledge button is not shown for them.
@@ -715,7 +715,7 @@ function createDiscordStrategy({
   return {
     id: "discord",
     label: "Discord",
-    description: "Send notifications via Discord webhooks",
+    description: "Get notifications in Discord",
     icon: "MessageCircle",
 
     config: new Versioned({

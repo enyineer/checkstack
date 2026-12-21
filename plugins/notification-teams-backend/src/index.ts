@@ -358,7 +358,7 @@ function idTokenClaims({ idToken }: { idToken: unknown }): { oid?: string; name?
 const teamsStrategy: NotificationStrategy<TeamsConfig> = {
   id: "teams",
   label: "Microsoft Teams",
-  description: "Send notifications via Microsoft Teams personal chat",
+  description: "Get notifications in Microsoft Teams chat",
   icon: "MessageSquareMore",
 
   config: new Versioned({

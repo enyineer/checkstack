@@ -29,7 +29,7 @@ const slackConfigSchemaV1 = defineForm(
     signingSecret: field.ui(secret().max(256).optional(), {
       label: "Signing secret",
       description:
-        "Signing secret of your Slack app. Enables the Acknowledge button (set the app's Interactivity Request URL to <BASE_URL>/api/notification/interactions/notification-slack.slack).",
+        "Signing secret of your Slack app. Turns on the Acknowledge button.",
       help: {
         summary: "Find it in your Slack app under Basic Information > App Credentials > Signing Secret.",
       },
@@ -176,7 +176,7 @@ settings unlock more:
 
 - **Signing secret** (Slack app > Basic Information > Signing Secret): turns on the
   **Acknowledge** button. In the app, enable **Interactivity & Shortcuts** and set the
-  Request URL to \`<BASE_URL>/api/notification/interactions/notification-slack.slack\`.
+  Request URL to the **Acknowledge button address** shown at the end of this guide.
   The webhook must belong to this app.
 - **Bot token** (OAuth & Permissions, scope \`chat:write\`, plus \`reactions:write\` to
   mark resolved threads): lets incident updates arrive as replies in one thread for
@@ -572,7 +572,7 @@ function createSlackStrategy({
   return {
     id: "slack",
     label: "Slack",
-    description: "Send notifications via Slack incoming webhooks",
+    description: "Get notifications in Slack",
     icon: "Hash",
 
     config: new Versioned({

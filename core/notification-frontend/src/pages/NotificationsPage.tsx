@@ -180,7 +180,9 @@ export const NotificationsPage = () => {
   return (
     <PageLayout title="Notifications">
       <div className="space-y-4">
-        {/* Number-led summary header: the page's one hero moment. */}
+        {/* Number-led summary header: the page's one hero moment. Nothing to
+            summarize on an empty inbox, so the empty state speaks alone. */}
+        {!(notificationsData && total === 0 && filter === "all") && (
         <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-border bg-card p-[var(--d-pad)]">
           <div>
             <p className="leading-none">
@@ -239,6 +241,7 @@ export const NotificationsPage = () => {
             </Button>
           </div>
         </div>
+        )}
 
         {/* Notifications list */}
         <QueryBoundary
@@ -274,7 +277,7 @@ export const NotificationsPage = () => {
             description={
               filter === "unread"
                 ? "No unread notifications. Switch the filter to All to see earlier ones."
-                : "You're all caught up. New notifications about systems you're subscribed to will show up here."
+                : "No notifications yet. Follow a system, group or incident and what happens to it shows up here."
             }
             icon={<Bell className="h-10 w-10" />}
           />

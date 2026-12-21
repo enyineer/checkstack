@@ -41,7 +41,7 @@ function RunRetentionSection() {
     <SettingsSection
       id="retention"
       title="Run retention"
-      description="How long finished runs, their steps and their artifacts are kept. Waiting and running runs are never deleted, and the newest artifact per context key is kept so later runs for the same entity can still read it."
+      description="How long finished runs, their steps and their artifacts are kept. Waiting and running runs are never deleted. The newest saved result for each system is always kept, so later runs can still read it."
     >
       {/* The shell shows this section only to callers of the same
           procedure, so `allowed` is the normal case; it still guards the

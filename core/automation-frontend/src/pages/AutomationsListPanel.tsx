@@ -209,10 +209,11 @@ const AutomationListContent: React.FC = () => {
     toast: { ok: "Automation deleted", fail: "Failed to delete automation" },
   });
   const requestDelete = async (id: string) => {
+    const name = automations.find((automation) => automation.id === id)?.name;
     const confirmed = await confirm({
-      title: "Delete automation?",
+      title: name ? `Delete "${name}"?` : "Delete automation?",
       description:
-        "This will stop the automation from triggering. Existing run history is preserved.",
+        "It stops running right away. Its run history is kept.",
       confirmLabel: "Delete",
       variant: "danger",
     });
@@ -364,18 +365,6 @@ const AutomationListContent: React.FC = () => {
       sortValue: (automation) =>
         automation.lastRun ? new Date(automation.lastRun.startedAt).getTime() : 0,
       cell: (automation) => <LastRunCell lastRun={automation.lastRun} />,
-    },
-    {
-      id: "mode",
-      width: "6rem",
-      desktopOnly: true,
-      header: "Mode",
-      sortValue: (automation) => automation.definition.mode,
-      cell: (automation) => (
-        <Badge variant="secondary" className="text-[10px]">
-          {automation.definition.mode}
-        </Badge>
-      ),
     },
     {
       id: "updated",

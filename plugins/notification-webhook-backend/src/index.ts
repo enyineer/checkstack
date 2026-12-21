@@ -16,7 +16,7 @@ const webhookConfigSchemaV1 = defineForm(
     timeoutSeconds: field
       .duration({
         label: "Request timeout",
-        description: "How long to wait for the receiver (stored in seconds)",
+        description: "How long to wait for the receiver before giving up",
         storedAs: "s",
         integer: true,
         presets: ["5s", "10s", "30s", "1m"],
@@ -119,7 +119,7 @@ function createWebhookStrategy({
   return {
     id: "webhook",
     label: "Webhook",
-    description: "POST notifications as JSON to a user-supplied URL",
+    description: "Send notifications to a URL you choose",
     icon: "Webhook",
 
     config: new Versioned({

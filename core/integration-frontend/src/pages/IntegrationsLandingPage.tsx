@@ -8,10 +8,37 @@ import {
   QueryErrorState,
 } from "@checkstack/ui";
 import { Webhook } from "lucide-react";
+import type { PluginIcon } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { IntegrationApi, integrationRoutes } from "@checkstack/integration-common";
 import { ProviderCard } from "../components/ProviderCard";
+
+/** One provider tile; it counts the provider's connections so a new admin sees what is set up. */
+const ConnectedProviderCard = ({
+  provider,
+}: {
+  provider: { qualifiedId: string; icon?: PluginIcon; displayName: string; description?: string };
+}) => {
+  const client = usePluginClient(IntegrationApi);
+  const summaries = client.listConnectionSummaries.useGatedQuery({
+    providerId: provider.qualifiedId,
+  });
+  return (
+    <ProviderCard
+      icon={provider.icon}
+      displayName={provider.displayName}
+      description={provider.description}
+      connectionCount={summaries.state === "ready" ? summaries.data.length : undefined}
+    />
+  );
+};
+
+/** "Jira, GoAlert and Webex" from a list of names. */
+function joinNames({ names }: { names: string[] }): string {
+  if (names.length <= 1) return names[0] ?? "other tools";
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
 
 /**
  * Integrations landing page — lists every registered integration provider
@@ -55,7 +82,10 @@ export const IntegrationsLandingPage = () => {
       </SettingsPageLayout>
     );
   }
-  const providers = providersRead.data;
+  // Alphabetical, so the order does not depend on which plugin loaded first.
+  const providers = [...providersRead.data].sort((a, b) =>
+    a.displayName.localeCompare(b.displayName),
+  );
 
   if (providers.length === 0) {
     return (
@@ -72,12 +102,14 @@ export const IntegrationsLandingPage = () => {
   return (
     <SettingsPageLayout
       title="Integrations"
-      description="Manage site-wide connections for your integration providers"
+      description={`Accounts Checkstack uses to talk to ${joinNames({
+        names: providers.map((provider) => provider.displayName),
+      })}.`}
     >
       <SettingsSection
         id="providers"
         title="Providers"
-        description="Integration providers installed on this instance. Open a provider to manage its connections."
+        description="Open a provider to add or change its connections. To send people notifications by Slack, Teams, Webex or email, set up a channel under Notification routing instead."
       >
         <div className="grid gap-[var(--d-gap)] sm:grid-cols-2 lg:grid-cols-3">
           {providers.map((provider) => (
@@ -88,11 +120,7 @@ export const IntegrationsLandingPage = () => {
                 providerId: provider.qualifiedId,
               })}
             >
-              <ProviderCard
-                icon={provider.icon}
-                displayName={provider.displayName}
-                description={provider.description}
-              />
+              <ConnectedProviderCard provider={provider} />
             </Link>
           ))}
         </div>

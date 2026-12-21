@@ -946,6 +946,8 @@ export const notificationContract = {
         config: z.record(z.string(), z.unknown()).optional(),
         layoutConfig: z.record(z.string(), z.unknown()).optional(),
         adminInstructions: z.string().optional(),
+        /** The address the service sends button clicks to, for channels with an Acknowledge button. */
+        interactionsUrl: z.string().optional(),
       })
     )
   ),

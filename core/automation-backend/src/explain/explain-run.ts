@@ -1,4 +1,5 @@
 import type { FilterRegistry } from "@checkstack/template-engine";
+import { formatInstant } from "./format-instant";
 import { countLabel } from "@checkstack/common";
 import type {
   AutomationDefinition,
@@ -140,7 +141,7 @@ export function explainRun(args: ExplainRunArgs): RunExplanation {
     kind: "trigger",
     tone: "info",
     title: `Started by "${triggerName}"`,
-    detail: `The trigger fired at ${run.startedAt.toISOString()}. Its data is available to every step as trigger.payload.`,
+    detail: `The trigger fired at ${formatInstant({ date: run.startedAt })}. Every step can use its data.`,
   });
   const subject = subjectItem(run);
   if (subject) items.push(subject);
@@ -284,7 +285,7 @@ function explainStep({
       title: `${title} stopped the run`,
       detail: step.resultPayload.stopped,
       suggestion:
-        "Add a set_subject step before it, use a trigger that is about a system, or change \"If the run has no system\" on the condition.",
+        "Add a step that sets the run's systems before it, use a trigger that is about a system, or change \"If the run has no system\" on the condition.",
     };
   }
   switch (step.status) {
@@ -345,7 +346,7 @@ function subjectItem(run: AutomationRun): ExplanationItem | undefined {
       tone: "info",
       title: "This run has no system",
       detail:
-        "The trigger is not about a system, so conditions on this run's system use their \"If the run has no system\" setting. A set_subject step can make the run about systems.",
+        "The trigger is not about a system, so conditions on this run's system use their \"If the run has no system\" setting. A step that sets the run's systems can make the run about systems.",
     };
   }
   return {
@@ -353,11 +354,11 @@ function subjectItem(run: AutomationRun): ExplanationItem | undefined {
     tone: "info",
     title: `This run's ${run.subject.systems.length === 1 ? "system" : "systems"}: ${describeSubject(run.subject)}`,
     detail:
-      "Resolved when the run started (or changed by a set_subject step). Conditions on this run's system read these systems; templates read them as subject.systems and subject.system.",
+      "Resolved when the run started, or changed by a step that sets the run's systems. Conditions on this run's system read these systems.",
   };
 }
 
-/** A set_subject step: what the run was about before and after. */
+/** A step that sets the run's systems: what the run was about before and after. */
 function subjectChangeItem({
   step,
   title,

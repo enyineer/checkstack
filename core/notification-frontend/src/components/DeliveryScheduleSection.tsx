@@ -242,7 +242,7 @@ export function DeliveryScheduleSection() {
 
                   {channel.mode === "daily" && (
                     <div className="space-y-1.5">
-                      <Label>Send the daily digest at</Label>
+                      <Label className="block">Send the daily digest at</Label>
                       <TimeOfDayInput
                         value={channel.dailyAt}
                         onChange={(dailyAt) => {

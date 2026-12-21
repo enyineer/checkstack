@@ -15,7 +15,7 @@ describe("summarizeTrigger", () => {
     expect(summarizeTrigger({ event: "incident.created" })).toBeUndefined();
     expect(
       summarizeTrigger({ id: "automation_interval", event: "automation.interval" }),
-    ).toBe("id: automation_interval");
+    ).toBe("named \"automation_interval\"");
   });
 
   it("appends the filter and dwell hints", () => {
@@ -25,7 +25,7 @@ describe("summarizeTrigger", () => {
         filter: "{{ trigger.payload.sev == 'high' }}",
         for: { minutes: 5 },
       }),
-    ).toBe("if {{ trigger.payload.sev == 'high' }} · with dwell");
+    ).toBe("with a condition · after a wait");
   });
 
   it("appends the windowed-count rate hint", () => {
@@ -34,7 +34,7 @@ describe("summarizeTrigger", () => {
         event: "healthcheck.check_failed",
         window: { count: 3, minutes: 60, refire: "once" },
       }),
-    ).toBe("3× / 60m");
+    ).toBe("3 times within 60 min");
   });
 
   it("includes the partition expression in the rate hint when set", () => {
@@ -48,7 +48,7 @@ describe("summarizeTrigger", () => {
           partitionBy: "trigger.payload.severity",
         },
       }),
-    ).toBe("3× / 60m by trigger.payload.severity");
+    ).toBe("3 times within 60 min, counted per value");
   });
 
   it("returns undefined for an event-less trigger", () => {
@@ -176,11 +176,11 @@ describe("withArtifactReference", () => {
   it("appends the artifacts reference for a producing step with an id", () => {
     expect(
       withArtifactReference({ summary: "create", id: "open_incident", produces: "incident.incident" }),
-    ).toBe("create → artifacts.open_incident");
+    ).toBe("create, saves its result as \"open_incident\"");
   });
   it("uses bracket notation for ids that are not plain identifiers", () => {
     expect(withArtifactReference({ summary: undefined, id: "open-incident", produces: "x.y" })).toBe(
-      '→ artifacts["open-incident"]',
+      'Saves its result as "open-incident"',
     );
   });
   it("leaves non-producers and id-less steps alone", () => {
@@ -192,7 +192,7 @@ describe("withArtifactReference", () => {
 describe("summarizeTrigger id", () => {
   it("leads with the trigger id that choose branches test", () => {
     expect(summarizeTrigger({ id: "jira", event: "integration-jira.issue_lifecycle" })).toBe(
-      "id: jira",
+      'named "jira"',
     );
   });
 });
@@ -239,7 +239,7 @@ describe("summarizeTrigger outcome", () => {
         { outcomeLabel: "System becomes unhealthy" },
       ),
     ).toBe(
-      "When 1 group in 1 environment → System becomes unhealthy · trigger when: first",
+      "When 1 group in 1 environment: System becomes unhealthy · first time only",
     );
   });
 
@@ -249,9 +249,9 @@ describe("summarizeTrigger outcome", () => {
         { event: "healthcheck.system_unhealthy", target: { systems: ["a", "b"] } },
         { outcomeLabel: "System becomes unhealthy" },
       ),
-    ).toBe("When 2 systems → System becomes unhealthy · trigger when: each");
+    ).toBe("When 2 systems: System becomes unhealthy · every time");
     expect(summarizeTrigger({ event: "incident.created", id: "opened" })).toBe(
-      "id: opened",
+      "named \"opened\"",
     );
   });
 });

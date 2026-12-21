@@ -56,7 +56,7 @@ export const FollowingSection = () => {
       <SettingsSection
         id="subscriptions"
         title="Everything"
-        description="Follow every alert of some kinds, wherever it happens (you only hear about what you can see)."
+        description="Follow all alerts of the types you choose, wherever they happen. You only hear about what you can see."
       >
         <FollowButton everything />
       </SettingsSection>
@@ -82,7 +82,9 @@ export const FollowingSection = () => {
             <div className="space-y-6">
               {groups.map(({ heading, follows: list }) => (
                 <div key={heading}>
-                  <h3 className="mb-2 text-xs font-medium text-muted-foreground">{heading}</h3>
+                  {groups.length > 1 && (
+                    <h3 className="mb-2 text-xs font-medium text-muted-foreground">{heading}</h3>
+                  )}
                   <ul className="divide-y divide-border rounded-md border border-border bg-card">
                     {list.map((follow) => (
                       <FollowRow key={`${follow.targetTypeId}/${follow.resourceKey}`} follow={follow} titleOf={titleOf} />

@@ -142,13 +142,13 @@ test.describe("notifications & subscriptions", () => {
     // registered in this install, so each is a compact row with its
     // description, a status and a link to its own setup page (no inline form).
     await expect(
-      page.getByText("Send notifications via Slack incoming webhooks"),
+      page.getByText("Get notifications in Slack"),
     ).toBeVisible();
     await expect(
-      page.getByText("Send notifications via Discord webhooks"),
+      page.getByText("Get notifications in Discord"),
     ).toBeVisible();
     const discordRow = page.getByRole("listitem").filter({
-      hasText: "Send notifications via Discord webhooks",
+      hasText: "Get notifications in Discord",
     });
     await expect(discordRow.getByText("Disabled")).toBeVisible();
 

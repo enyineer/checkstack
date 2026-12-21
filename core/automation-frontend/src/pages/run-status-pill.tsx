@@ -32,6 +32,6 @@ export const RunStatusPill: React.FC<{
     status={RUN_STATUS_KIND[status]}
     className={cn("capitalize", className)}
   >
-    {status}
+    {status === "cancelled" ? "canceled" : status}
   </StatusPill>
 );

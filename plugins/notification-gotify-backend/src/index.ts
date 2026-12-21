@@ -127,7 +127,7 @@ function createGotifyStrategy({
   return {
     id: "gotify",
     label: "Gotify",
-    description: "Send notifications via Gotify self-hosted server",
+    description: "Get notifications on your Gotify server",
     icon: "Bell",
 
     config: new Versioned({

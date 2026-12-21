@@ -807,7 +807,7 @@ const AutomationEditContent: React.FC = () => {
                 }}
               >
                 <Sparkles className="mr-1 h-4 w-4" />
-                Ask the assistant to change this
+                {isNew ? "Ask the assistant to build this" : "Ask the assistant to change this"}
               </Button>
               <SaveBlockersSummary
                 blockers={blockers}
@@ -886,7 +886,7 @@ const AutomationEditContent: React.FC = () => {
                         disabled={!canManage}
                       />
                       <p className="text-xs text-muted-foreground">
-                        Optional. Organises the automations list into sections.
+                        Optional. Organizes the automations list into sections.
                       </p>
                     </div>
                 </MetadataRow>

@@ -1761,6 +1761,11 @@ export const createNotificationRouter = ({
               instructions: strategy.adminInstructions,
               publicBaseUrl: publicBaseUrl({ env: process.env }),
             }),
+            ...(strategy.capabilities.interactions
+              ? {
+                  interactionsUrl: `${publicBaseUrl({ env: process.env })}/api/notification/interactions/${strategy.qualifiedId}`,
+                }
+              : {}),
           };
         })
       );

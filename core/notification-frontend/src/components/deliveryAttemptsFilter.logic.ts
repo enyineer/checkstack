@@ -106,3 +106,9 @@ export function buildChannelNameLookup({
   return (qualifiedId) =>
     names.get(qualifiedId) ?? unknownDefinitionLabel({ noun: "channel" });
 }
+
+/** How long a delivery took: milliseconds under a second, seconds above ("5.0 s"). */
+export function formatAttemptDuration({ durationMs }: { durationMs: number }): string {
+  if (durationMs < 1000) return `${Math.round(durationMs)} ms`;
+  return `${(durationMs / 1000).toFixed(1)} s`;
+}

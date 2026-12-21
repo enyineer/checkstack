@@ -106,7 +106,7 @@ function createBackstageStrategy({
   return {
     id: "backstage",
     label: "Backstage",
-    description: "Send notifications to your Backstage developer portal",
+    description: "Get notifications in your Backstage portal",
     icon: "LayoutDashboard",
 
     config: backstageConfig,

@@ -9,13 +9,11 @@ import {
 } from "@checkstack/automation-common";
 import {
   Button,
-  Badge,
   DynamicIcon,
   LoadingSpinner,
   cn,
   focusRing,
   QueryBoundary,
-  DefinitionName,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { groupTemplatesByCategory, needsLabel } from "./templates.logic";
@@ -150,9 +148,7 @@ const TemplateCard: React.FC<{
           </p>
         )}
         <div className="mt-3 flex items-center justify-between">
-          <Badge variant="secondary" className="font-normal">
-            <DefinitionName namespace="plugin" id={template.ownerPluginId} />
-          </Badge>
+          <span aria-hidden />
           <span className="flex items-center text-sm font-medium text-link group-hover:underline">
             Use template
             <ArrowRight className="ml-1 h-4 w-4" />

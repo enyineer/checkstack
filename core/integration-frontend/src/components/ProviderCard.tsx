@@ -11,6 +11,8 @@ export interface ProviderCardProps {
   icon: PluginIcon | undefined;
   displayName: string;
   description?: string;
+  /** How many connections are set up; undefined while it loads or when unreadable. */
+  connectionCount?: number;
 }
 
 /**
@@ -22,6 +24,7 @@ export const ProviderCard = ({
   icon,
   displayName,
   description,
+  connectionCount,
 }: ProviderCardProps) => {
   const { isLowPower } = usePerformance();
   const iconName: PluginIcon = icon ?? "Webhook";
@@ -51,7 +54,13 @@ export const ProviderCard = ({
       </div>
 
       <div className="mt-auto flex items-center justify-between gap-2 pt-4 text-xs">
-        <span className="font-medium text-link">Manage connections</span>
+        <span className="font-medium text-link">
+          {connectionCount === 0
+            ? "Not connected yet - set up"
+            : connectionCount === undefined
+              ? "Manage connections"
+              : `${connectionCount} ${connectionCount === 1 ? "connection" : "connections"} - manage`}
+        </span>
         <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
       </div>
     </div>

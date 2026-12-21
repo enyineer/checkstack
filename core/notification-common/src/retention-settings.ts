@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineSettings } from "@checkstack/common";
+import { defineSettings, field } from "@checkstack/common";
 import { notificationAccess } from "./access";
 
 /**
@@ -9,16 +9,22 @@ import { notificationAccess } from "./access";
  * (`plugin_configs` row `notification` / `notification.retention`).
  */
 export const RetentionSettingsSchema = z.object({
-  enabled: z
-    .boolean()
-    .default(false)
-    .describe("Enable auto-purging of old notifications"),
-  retentionDays: z
-    .number()
-    .min(1)
-    .max(365)
-    .default(30)
-    .describe("Number of days to retain notifications before purging"),
+  enabled: field
+    .boolean({
+      label: "Delete old notifications automatically",
+      description: "Turn off to keep every notification.",
+    })
+    .default(false),
+  retentionDays: field
+    .number({
+      label: "Keep notifications for",
+      description: "Older notifications are deleted.",
+      unit: "days",
+      integer: true,
+      min: 1,
+      max: 365,
+    })
+    .default(30),
 });
 
 export const retentionSettings = defineSettings({
