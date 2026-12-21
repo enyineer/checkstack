@@ -16,12 +16,7 @@
  *
  * Pure: no IO. The reporter resolves the collector infos.
  */
-import {
-  defineMessages,
-  isMessageRef,
-  type StoredText,
-  type Text,
-} from "@checkstack/common";
+import { defineMessages, type StoredText } from "@checkstack/common";
 import {
   HEALTH_RUN_LINK_RESOURCE_TYPE,
   HEALTH_STORY_LINK_KINDS,
@@ -83,13 +78,6 @@ function say({
   };
 }
 
-/** A definition label as stored text: its message key when it has one. */
-function storedLabel({ label, fallbackKey }: { label: Text; fallbackKey: string }): StoredText {
-  return isMessageRef(label)
-    ? { key: label.key, default: label.default }
-    : { key: fallbackKey, default: label };
-}
-
 function clip({ text, max }: { text: string; max: number }): string {
   const flat = text.replaceAll(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
@@ -97,9 +85,9 @@ function clip({ text, max }: { text: string; max: number }): string {
 
 /** FNV-1a, enough to keep an over-long id short and stable. */
 function shortHash({ text }: { text: string }): string {
-  let hash = 0x81_1c_9d_c5;
+  let hash = 0x81_1C_9D_C5;
   for (let index = 0; index < text.length; index++) {
-    hash ^= text.charCodeAt(index);
+    hash ^= text.codePointAt(index)!;
     hash = Math.imul(hash, 0x01_00_01_93);
   }
   return (hash >>> 0).toString(36);
