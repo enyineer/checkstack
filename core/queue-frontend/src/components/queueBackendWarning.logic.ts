@@ -24,8 +24,7 @@ export function queueBackendWarning({
   return {
     title: "Single-instance queue",
     description:
-      "This queue keeps its jobs inside one instance. It is suitable for development " +
-      `and single-instance deployments only: it will not scale across multiple instances. ${lost} ` +
-      "For production environments with multiple instances, select a distributed backend.",
+      `Each instance keeps its own jobs, so this suits development or one instance. ${lost} ` +
+      "Choose a shared backend for production with several instances.",
   };
 }

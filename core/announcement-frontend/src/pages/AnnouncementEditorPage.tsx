@@ -228,7 +228,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
   return (
     <PageLayout
       title={title}
-      subtitle="A message at the top of the portal, for news that is not about one system."
+      subtitle="A message shown to everyone, for news that is not about one system."
       maxWidth="full"
       loading={gate.accessLoading}
       allowed={gate.allowed}
@@ -355,7 +355,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
           {showsCard && (
             <div className="space-y-1.5">
               <p className="text-xs font-medium text-muted-foreground">Card on Home</p>
-              <AnnouncementCard announcement={preview} />
+              <ul className="list-none"><AnnouncementCard announcement={preview} /></ul>
             </div>
           )}
         </EditorSection>

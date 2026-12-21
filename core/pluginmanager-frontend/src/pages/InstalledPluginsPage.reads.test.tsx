@@ -112,9 +112,9 @@ describe("InstalledPluginsPage reads", () => {
         }),
       ],
     });
-    expect(await view.findByText("AI assistant")).toBeTruthy();
-    // One feature row for the backend and frontend packages, "Built in".
-    expect(view.getAllByText("AI assistant")).toHaveLength(1);
+    expect((await view.findAllByText("AI assistant")).length).toBeGreaterThan(0);
+    // One feature (shown in the table and the phone card) for both packages.
+    expect(view.getAllByText("AI assistant")).toHaveLength(2);
     expect(view.getAllByText("Built in").length).toBeGreaterThan(0);
     // Guard: outside the closed Details disclosure, no package name, no
     // "monorepo", no "v0.0.0" leaks into the list.

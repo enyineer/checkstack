@@ -422,7 +422,7 @@ const AnnouncementManageContent: React.FC = () => {
       id="create"
       gate={{ procedure: announcementContract.createAnnouncement }}
       title="Broadcast portal-wide"
-      description="An announcement is a top-of-portal banner - different from incidents (which are about specific systems) and notifications (which target subscribers). Use them for planned maintenance windows users should know about, new feature rollouts, or important policy changes."
+      description="An announcement is a banner everyone sees, unlike an incident (about one system) or a notification (sent to followers). Use it for planned downtime, new features, or policy changes."
       side="bottom"
       align="end"
     >
@@ -459,10 +459,10 @@ const AnnouncementManageContent: React.FC = () => {
           empty={<EmptyState
             icon={<Megaphone className="size-10" />}
             title="No announcements yet"
-            description="Announcements appear at the top of the portal and let you broadcast information to anyone using Checkstack - planned downtime, new features, or status updates that don't fit the incident model."
+            description="Announcements show a message to everyone who uses Checkstack, such as planned downtime, new features, or news that is not about one system."
             steps={[
               "Click “New announcement” and write a short, clear title.",
-              "Pick a severity (info, warning, critical) - this controls colour and prominence.",
+              "Pick a severity (info, warning, critical) - this controls color and prominence.",
               "Choose visibility (everyone, or signed-in users only) and where it shows (banner, dashboard or both).",
             ]}
             actions={createAction}

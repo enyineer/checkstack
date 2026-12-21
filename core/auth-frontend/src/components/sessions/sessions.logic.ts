@@ -28,7 +28,7 @@ export function visibleSessions({
   expanded: boolean;
   limit?: number;
 }): { shown: AccountSession[]; hiddenCount: number } {
-  const ordered = [...sessions].sort(
+  const ordered = sessions.toSorted(
     (a, b) =>
       Number(b.current) - Number(a.current) ||
       b.lastActiveAt.getTime() - a.lastActiveAt.getTime(),

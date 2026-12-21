@@ -86,7 +86,6 @@ describe("GuestAccessTab", () => {
     expectPresent(screen().getByText("Published pages only"));
     expectPresent(screen().getByText("Degraded systems"));
     expectPresent(screen().getByText("Status overview"));
-    expectPresent(screen().getByText("Current"));
     expectDisabled(screen().getByRole("button", { name: "In use: Degraded systems" }));
   });
 

@@ -65,6 +65,7 @@ const InstalledPluginsPageContent: React.FC = () => {
     ],
     [loadedPlugins],
   );
+  // false-all-clear-safe: titles only decorate rows; the page's own empty state is driven by `pluginsRead`, which is error-handled below.
   const titlesRead = client.getPluginTitles.useGatedQuery(
     { pluginIds },
     { enabled: pluginIds.length > 0 },
