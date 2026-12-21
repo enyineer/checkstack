@@ -15,7 +15,7 @@ async function setup({ referenced }: { referenced?: () => Promise<string[]> }) {
   const pg = createMemoryAdapter({ id: "postgres", defaultFor: ["small"] });
   const h = createHarness({ adapters: [pg.adapter] });
   h.service.registerNamespace({
-    id: "storage-things",
+    id: "storage-things", title: "Test title",
     sizeClass: "small",
     description: "storage-things",
     ...(referenced ? { listReferenced: referenced } : {}),

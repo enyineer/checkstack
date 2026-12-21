@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { describeIdLeaks, findIdLeaks, findUuids } from "./id-leak";
+import {
+  definitionIdPattern,
+  describeIdLeaks,
+  findIdLeaks,
+  findUuids,
+} from "./id-leak";
+import { shippedPluginIds } from "./plugin-ids";
 
 describe("findUuids", () => {
   it("finds UUIDs of any case and ignores other ids", () => {
@@ -33,5 +39,62 @@ describe("describeIdLeaks", () => {
     });
     expect(message).toContain("u-1 in text of main > p");
     expect(message).toContain("IdText");
+  });
+});
+
+describe("definitionIdPattern", () => {
+  const source = definitionIdPattern({
+    pluginIds: ["metricstream", "healthcheck-http", "catalog"],
+  });
+  const matches = (text: string) => text.match(new RegExp(source ?? "", "g")) ?? [];
+
+  it("is undefined without plugin ids", () => {
+    expect(definitionIdPattern({ pluginIds: [] })).toBeUndefined();
+  });
+
+  it("matches a leaked plugin-defined id", () => {
+    expect(matches("Kind metricstream.metric-window opened")).toEqual([
+      "metricstream.metric-window",
+    ]);
+    expect(matches("Collector healthcheck-http.http failed")).toEqual([
+      "healthcheck-http.http",
+    ]);
+    expect(matches("catalog.system")).toEqual(["catalog.system"]);
+  });
+
+  it("ignores prose, domains, files, paths and unrelated dotted words", () => {
+    expect(matches("See catalog.example.com for details")).toEqual([]);
+    expect(matches("Open catalog.json")).toEqual([]);
+    expect(matches("https://host/catalog.system")).toEqual([]);
+    expect(matches("user@catalog.system")).toEqual([]);
+    expect(matches("Catalog. Systems are listed")).toEqual([]);
+    expect(matches("other.thing and v1.2")).toEqual([]);
+  });
+});
+
+describe("shippedPluginIds", () => {
+  it("reads the ids of the plugins in this checkout", () => {
+    const ids = shippedPluginIds({ root: new URL("../../..", import.meta.url).pathname });
+    expect(ids).toContain("catalog");
+    expect(ids).toContain("metricstream");
+    expect(ids.length).toBeGreaterThan(30);
+  });
+});
+
+describe("findIdLeaks with plugin ids", () => {
+  it("passes the plugin-defined pattern to the page scan", async () => {
+    let received: { pattern: string; definitionPattern?: string } | undefined;
+    const page = {
+      isClosed: () => false,
+      url: () => "http://x",
+      evaluate: async (_fn: unknown, arg: { pattern: string; definitionPattern?: string }) => {
+        received = arg;
+        return [];
+      },
+    };
+    await findIdLeaks({ page: page as never, pluginIds: ["metricstream"] });
+    expect(received?.definitionPattern).toContain("metricstream");
+    await findIdLeaks({ page: page as never });
+    expect(received?.definitionPattern).toBeUndefined();
   });
 });

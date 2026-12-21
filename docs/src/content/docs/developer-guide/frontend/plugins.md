@@ -448,3 +448,4 @@ Pack and publish the plugin so operators can install it from the Plugin Manager.
 - [Backend plugin development](/checkstack/developer-guide/backend/plugins/) and [Common plugin guidelines](/checkstack/developer-guide/common/plugins/)
 - [How to contribute to each extension point](/checkstack/developer-guide/reference/how-to-contribute/) and the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/)
 - [Plugin doctor](/checkstack/developer-guide/tooling/plugin-doctor/)
+- [Display names for ids](/checkstack/developer-guide/frontend/display-names/): every plugin-defined id needs a required name and a registered display-name namespace

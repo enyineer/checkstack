@@ -3,6 +3,7 @@ import { definePluginMetadata, qualifyId } from "@checkstack/common";
 /** Plugin metadata of the local-folder storage adapter. */
 export const pluginMetadata = definePluginMetadata({
   pluginId: "storage-local",
+  title: "Local disk storage",
 });
 
 /**

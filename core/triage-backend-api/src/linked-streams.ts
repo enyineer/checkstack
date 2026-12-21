@@ -94,7 +94,7 @@ export function createLinkedStreamTriageSource({
 }: {
   sourceId: string;
   /** Human title of the source, shown when the caller cannot read it. */
-  title?: Text;
+  title: Text;
   kind: TriageIssueKindDefinition;
   /** The stream read rule; also the link rule. */
   accessRule: AccessRule;

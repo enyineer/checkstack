@@ -23,7 +23,11 @@ export const SatelliteStrategyReadinessSchema = z.discriminatedUnion("ready", [
   z.object({
     ready: z.literal(false),
     reason: z.string().max(1000),
-    /** The strategy's display name ("Browser"), so a UI never shows its raw id. */
+    /**
+     * The strategy's display name ("Browser"), so a UI never shows its raw id.
+     * Optional on the wire ONLY because stored rows from older agents lack it;
+     * every current agent sends it and the UI says "Unknown check type" without.
+     */
     label: z.string().max(200).optional(),
   }),
 ]);

@@ -307,7 +307,7 @@ interface FilterArgument { name: string; description?: Text; optional?: boolean;
 
 ### FilterDefinition
 ```ts
-interface FilterDefinition { id: string; label?: Text; filter(args: { value: unknown; args: readonly unknown[]; }): unknown; description?: Text; args?: readonly FilterArgument[]; returns?: string; example?: string; category?: string; aliases?: readonly string[]; }
+interface FilterDefinition { id: string; label: Text; filter(args: { value: unknown; args: readonly unknown[]; }): unknown; description?: Text; args?: readonly FilterArgument[]; returns?: string; example?: string; category?: string; aliases?: readonly string[]; }
 ```
 
 ### MaybePromise

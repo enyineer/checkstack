@@ -96,7 +96,7 @@ describe("extensionScope", () => {
       metadata: { run: () => {} },
     });
     const headless = scope.headless({ id: "mention-registrar", component: Noop });
-    const widget = scope.dashboardWidget({ id: "upcoming", component: Noop });
+    const widget = scope.dashboardWidget({ id: "upcoming", title: "Upcoming", component: Noop });
     expect([slotExt, metaExt, headless, widget].map((e) => e.id)).toEqual([
       "incident.system-tab.incidents",
       "incident.system-action.declare",

@@ -44,7 +44,7 @@ let base: string;
 beforeAll(() => {
   const registry = createPublicHostRegistry();
   registry.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register(
-    { id: "custom-domains", resolve: async ({ host }) => (host === PUBLIC ? MATCH : null) });
+    { id: "custom-domains", label: "Test resolver", resolve: async ({ host }) => (host === PUBLIC ? MATCH : null) });
 
   // Mirror index.ts: static allow-list (admin BASE_URL + Vite dev origin).
   const resolveCorsOrigin = createCorsOriginResolver({

@@ -45,9 +45,12 @@ export interface PluginMetadata {
    * The product name people see for this plugin, in sentence case ("Health
    * checks", "Status pages", "GitOps"). The ONE place the display name lives:
    * capability groups, the role matrix, the access checker and AI tool output
-   * all read it (served by `auth.getCapabilities`). Required for every plugin
-   * that defines capabilities (`bun run check:capabilities` enforces it); never
-   * derive a label from `pluginId`.
+   * all read it (served by `auth.getCapabilities`), and every owner badge in
+   * the UI shows it. REQUIRED for every shipped plugin: the repo-wide guard
+   * `scripts/display-name-required.test.ts` fails on a `plugin-metadata.ts`
+   * without it. (The interface keeps it optional only because the host also
+   * passes bare `{ pluginId }` identities around internally.) Never derive a
+   * label from `pluginId`.
    */
   title?: string;
 

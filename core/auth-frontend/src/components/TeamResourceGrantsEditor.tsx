@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from "@checkstack/ui";
 import { ShieldCheck, AlertCircle, Trash} from "lucide-react";
-import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, unknownDefinitionLabel, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { extractErrorMessage, type TeamRole } from "@checkstack/common";
 import { Badge } from "@checkstack/ui";
@@ -24,11 +24,6 @@ interface Grant {
   resourceType: string;
   resourceId: string;
   role: string;
-}
-
-function humanizeType({ resourceType }: { resourceType: string }): string {
-  const noun = (resourceType.split(".").at(-1) ?? resourceType).replaceAll(/[-_]/g, " ");
-  return noun.charAt(0).toUpperCase() + noun.slice(1);
 }
 
 export interface TeamResourceGrantsEditorProps {
@@ -214,11 +209,11 @@ export const TeamResourceGrantsEditor: React.FC<
     }));
   const kinds = kindsData?.kinds ?? [];
   const labelByType = new Map(kinds.map((k) => [k.resourceType, k.label]));
-  // Never a raw type id: a type no plugin declares a kind for is named by its
-  // last segment ("widget-thing" -> "Widget thing").
+  // Never a raw type id: a type no plugin declares a kind for is "Unknown
+  // resource type" (and a neutral "Resources" while the kinds still load).
   const labelFor = (t: string) =>
     labelByType.get(t) ??
-    humanizeType({ resourceType: t });
+    (kindsData ? unknownDefinitionLabel({ noun: "resource type" }) : "Resources");
 
   const groups = new Map<string, Grant[]>();
   for (const g of grants) {

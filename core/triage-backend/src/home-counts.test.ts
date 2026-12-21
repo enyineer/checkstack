@@ -147,7 +147,7 @@ function setup({
 } = {}) {
   const registry = createTriageRegistry();
   registry.addSource({ source: {
-      sourceId: "test.healthcheck",
+      sourceId: "test.healthcheck", title: "Test title",
       kinds: [testKind("test.check")],
       accessRule: hcRule,
       readAll: async () => [
@@ -159,7 +159,7 @@ function setup({
     }, owner: meta });
   if (early) {
     registry.addSource({ source: {
-        sourceId: "test.anomaly",
+        sourceId: "test.anomaly", title: "Test title",
         kinds: [testKind("test.anomaly")],
         accessRule: anomalyRule,
         readAll: async () => [],
@@ -234,7 +234,7 @@ describe("getIssues.outsideScope never counts a system the caller cannot read", 
   it("follows the environment filter like the listed groups", async () => {
     const registry = createTriageRegistry();
     registry.addSource({ source: {
-        sourceId: "test.healthcheck",
+        sourceId: "test.healthcheck", title: "Test title",
         kinds: [testKind("test.check")],
         accessRule: hcRule,
         readAll: async () => [

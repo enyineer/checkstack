@@ -121,7 +121,7 @@ describe("the host's fallback while a lazy contribution loads", () => {
     );
     const extension = createSlotExtension(HomeSectionSlot, {
       id: "fallback-host.section",
-      metadata: { id: "section", order: 0 },
+      metadata: { id: "section", title: "Test title", order: 0 },
       load: () => chunk,
     });
     const view = render(

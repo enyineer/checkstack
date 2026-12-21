@@ -28,7 +28,6 @@ import {
   Tooltip,
   cn,
   formatDateTime,
-  IdText,
 } from "@checkstack/ui";
 import { DASHBOARD_MAX_QUERIES_PER_PANEL, type Panel, type PanelQuery } from "@checkstack/dashboards-common";
 import type {
@@ -244,7 +243,7 @@ export const QueryRow: React.FC<{
             </Suspense>
           ) : (
             <p className="text-sm text-destructive">
-              Data source <IdText value={query.dataSourceId} /> is not installed.
+              The plugin that provides this data source is not installed.
             </p>
           )}
           <FormRow

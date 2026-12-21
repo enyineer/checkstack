@@ -118,6 +118,7 @@ export function buildSloKind(
   return {
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "SLO",
+    label: "Service level objective",
     specSchema: sloSpec.specSchema,
     readAccess: sloAccess.slo.read,
     docs: sloKindDocs,

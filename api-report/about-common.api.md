@@ -17,6 +17,6 @@ const aboutRoutes: PluginRoutes<{ readonly page: RouteDefinition<never>; }>
 
 ### pluginMetadata
 ```ts
-const pluginMetadata: { pluginId: string; }
+const pluginMetadata: { pluginId: string; title: string; }
 ```
 

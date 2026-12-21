@@ -1,4 +1,4 @@
-import { StatusBadge, CopyableValue, Button, ResultValue, cn, formatDateTime, IdText} from "@checkstack/ui";
+import { StatusBadge, CopyableValue, Button, ResultValue, cn, formatDateTime } from "@checkstack/ui";
 import { ChevronRight, Tag, Wand2 } from "lucide-react";
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import {
@@ -108,7 +108,7 @@ export function LogEventRow({
               {patternTemplate ? (
                 <PatternTemplate template={patternTemplate} />
               ) : (
-                <IdText value={event.patternId} className="text-muted-foreground" />
+                <span className="text-xs text-muted-foreground">Pattern no longer available</span>
               )}
               {onFilterPattern && (
                 <button

@@ -68,6 +68,7 @@ describe("createLinkedStreamTriageSource", () => {
     let called = false;
     const source = createLinkedStreamTriageSource({
       sourceId: "logstream.issues",
+      title: "Log streams",
       kind: testKind("logstream.log_pattern"),
       accessRule: rule,
       resourceType: "logstream.stream",
@@ -88,6 +89,7 @@ describe("createLinkedStreamTriageSource", () => {
     const asked: string[][] = [];
     const source = createLinkedStreamTriageSource({
       sourceId: "logstream.issues",
+      title: "Log streams",
       kind: testKind("logstream.log_pattern"),
       accessRule: rule,
       resourceType: "logstream.stream",

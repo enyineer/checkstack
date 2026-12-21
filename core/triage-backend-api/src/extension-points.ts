@@ -41,9 +41,8 @@ export interface TriageIssueSource {
   /**
    * Human title of the source ("Health checks", "Dependency problems"), shown
    * when the caller cannot read it ("Not checked: Dependency problems").
-   * Defaults to a readable form of `sourceId`.
    */
-  title?: Text;
+  title: Text;
   /**
    * The kinds this source reports (from `defineTriageIssueKind`): their words
    * and how they interact with other kinds on a system (`demotes`, `absorbs`).
@@ -357,6 +356,8 @@ export interface TriageTimeline {
 export interface TriageTimelineProvider {
   /** Qualified id (`healthcheck.timeline`), verified against the contributing plugin. */
   sourceId: string;
+  /** Human title of the strip source ("Health checks"), shown when a caller cannot read it. */
+  title: Text;
   accessRule: AccessRule;
   /** Team-scoped type the gate checks system ids against (default: from `accessRule`). */
   resourceType?: string;
@@ -424,8 +425,8 @@ export interface TriageTaskDraft {
 export interface TriageTaskSource {
   /** Qualified id (`maintenance.tasks`), verified against the contributing plugin. */
   sourceId: string;
-  /** Human title of the task source; defaults to a readable form of `sourceId`. */
-  title?: Text;
+  /** Human title of the task source. */
+  title: Text;
   /** The task kinds this source reports; a draft naming any other kind is dropped. */
   kinds: readonly [TriageTaskKindDefinition, ...TriageTaskKindDefinition[]];
   readForPrincipal(args: {

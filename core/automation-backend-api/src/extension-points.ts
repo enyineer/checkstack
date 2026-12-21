@@ -96,7 +96,7 @@ export interface FilterDefinition {
   /** Local id, e.g. `older_than`; the registry qualifies it with the plugin id. */
   id: string;
   /** Sentence-case name for the editor's catalogue. */
-  label?: Text;
+  label: Text;
   /** The pure transform. */
   filter(args: { value: unknown; args: readonly unknown[] }): unknown;
   /** One-line description for the autocomplete catalogue. */

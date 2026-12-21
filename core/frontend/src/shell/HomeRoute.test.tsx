@@ -93,14 +93,14 @@ function registerHome({ withTitleSection }: { withTitleSection: boolean }) {
           ? [
               createSlotExtension(HomeSectionSlot, {
                 id: "home-test.title",
-                metadata: { id: "title", order: 0, pageTitle: true },
+                metadata: { id: "title", title: "Test title", order: 0, pageTitle: true },
                 component: TitleSection,
               }),
             ]
           : []),
         createSlotExtension(HomeSectionSlot, {
           id: "home-test.pinned",
-          metadata: { id: "pinned", order: 100 },
+          metadata: { id: "pinned", title: "Test title", order: 100 },
           component: PinnedSection,
         }),
       ],
@@ -238,7 +238,7 @@ function registerBands() {
       extensions: [
         createSlotExtension(HomeSectionSlot, {
           id: "home-bands.triage",
-          metadata: { id: "triage", order: 0, pageTitle: true },
+          metadata: { id: "triage", title: "Test title", order: 0, pageTitle: true },
           component: TriageStandIn,
         }),
         createSlotExtension(HomeSectionSlot, {
@@ -379,7 +379,7 @@ describe("Home does not shift while the title section's chunk loads", () => {
         extensions: [
           createSlotExtension(HomeSectionSlot, {
             id: "home-lazy.title",
-            metadata: { id: "title", order: 0, pageTitle: true, fallback },
+            metadata: { id: "title", title: "Test title", order: 0, pageTitle: true, fallback },
             load,
           }),
           createSlotExtension(HomeSectionSlot, {
@@ -484,7 +484,7 @@ describe("Home's lower band waits for the top band's data", () => {
         extensions: [
           createSlotExtension(HomeSectionSlot, {
             id: "home-settle.title",
-            metadata: { id: "title", order: 0, pageTitle: true },
+            metadata: { id: "title", title: "Test title", order: 0, pageTitle: true },
             // Code-split like the real section, so the shell tracks its chunk.
             load: () => Promise.resolve({ default: SettlingTitle }),
           }),

@@ -82,7 +82,7 @@ const appearanceSettingsPage: { readonly pluginId: string; readonly id: "appeara
 
 ### pluginMetadata
 ```ts
-const pluginMetadata: { pluginId: string; }
+const pluginMetadata: { pluginId: string; title: string; }
 ```
 
 ### resolveStoredUiPreferences

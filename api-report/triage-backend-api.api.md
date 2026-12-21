@@ -62,7 +62,7 @@ interface TriageEarlySignals { readAll(): Promise<TriageIssueDraft[]>; href(args
 
 ### TriageIssueSource
 ```ts
-interface TriageIssueSource { sourceId: string; title?: Text; kinds: readonly [ TriageIssueKindDefinition, ...TriageIssueKindDefinition[] ]; accessRule: AccessRule; resourceType?: string; readAll(): Promise<TriageIssueDraft[]>; readForSystems?(args: { systemIds: readonly string[]; }): Promise<TriageIssueDraft[]>; subscribe?(listener: TriageChangeListener): TriageUnsubscribe; cacheTtlMs?: number; earlySignals?: TriageEarlySignals; }
+interface TriageIssueSource { sourceId: string; title: Text; kinds: readonly [ TriageIssueKindDefinition, ...TriageIssueKindDefinition[] ]; accessRule: AccessRule; resourceType?: string; readAll(): Promise<TriageIssueDraft[]>; readForSystems?(args: { systemIds: readonly string[]; }): Promise<TriageIssueDraft[]>; subscribe?(listener: TriageChangeListener): TriageUnsubscribe; cacheTtlMs?: number; earlySignals?: TriageEarlySignals; }
 ```
 
 ### TriageIssuesExtensionPoint
@@ -127,7 +127,7 @@ interface TriageTaskKindDefinition { id: string; label: Text; actionLabel?: Text
 
 ### TriageTaskSource
 ```ts
-interface TriageTaskSource { sourceId: string; title?: Text; kinds: readonly [ TriageTaskKindDefinition, ...TriageTaskKindDefinition[] ]; readForPrincipal(args: { principal: AuthUser; systemIds: string[] | null; environmentId?: string | null; }): Promise<{ accessible: boolean; tasks: TriageTaskDraft[]; }>; }
+interface TriageTaskSource { sourceId: string; title: Text; kinds: readonly [ TriageTaskKindDefinition, ...TriageTaskKindDefinition[] ]; readForPrincipal(args: { principal: AuthUser; systemIds: string[] | null; environmentId?: string | null; }): Promise<{ accessible: boolean; tasks: TriageTaskDraft[]; }>; }
 ```
 
 ### TriageTasksExtensionPoint
@@ -152,7 +152,7 @@ interface TriageTimelineExtensionPoint { register(provider: TriageTimelineProvid
 
 ### TriageTimelineProvider
 ```ts
-interface TriageTimelineProvider { sourceId: string; accessRule: AccessRule; resourceType?: string; readTimelines(args: { systemIds: string[]; window: TriageTimelineWindow; environmentId: string | null; now: Date; }): Promise<Record<string, TriageTimeline>>; }
+interface TriageTimelineProvider { sourceId: string; title: Text; accessRule: AccessRule; resourceType?: string; readTimelines(args: { systemIds: string[]; window: TriageTimelineWindow; environmentId: string | null; now: Date; }): Promise<Record<string, TriageTimeline>>; }
 ```
 
 ### TriageTimelineWindow
@@ -192,7 +192,7 @@ function createGuestPrincipal({ accessRules, }: { accessRules: readonly string[]
 
 ### createLinkedStreamTriageSource
 ```ts
-function createLinkedStreamTriageSource({ sourceId, title, kind, accessRule, resourceType, listLinkedSystemIds, listLinkedStreamStatuses, events, href, notifier, }: { sourceId: string; title?: Text; kind: TriageIssueKindDefinition; accessRule: AccessRule; resourceType: string; listLinkedSystemIds: () => Promise<string[]>; listLinkedStreamStatuses: (args: { systemIds: string[]; }) => Promise<readonly LinkedStreamStatusLike[]>; events: Readonly<Record<string, LinkedStreamEventMapping>>; href: (args: { streamId: string; }) => string; notifier?: TriageChangeNotifier; }): TriageIssueSource
+function createLinkedStreamTriageSource({ sourceId, title, kind, accessRule, resourceType, listLinkedSystemIds, listLinkedStreamStatuses, events, href, notifier, }: { sourceId: string; title: Text; kind: TriageIssueKindDefinition; accessRule: AccessRule; resourceType: string; listLinkedSystemIds: () => Promise<string[]>; listLinkedStreamStatuses: (args: { systemIds: string[]; }) => Promise<readonly LinkedStreamStatusLike[]>; events: Readonly<Record<string, LinkedStreamEventMapping>>; href: (args: { streamId: string; }) => string; notifier?: TriageChangeNotifier; }): TriageIssueSource
 ```
 
 ### createSystemAccessResolver

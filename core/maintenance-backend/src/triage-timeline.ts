@@ -87,6 +87,7 @@ export function createMaintenanceTimelineProvider({
 }): TriageTimelineProvider {
   return {
     sourceId: "maintenance.timeline",
+    title: "Maintenance windows",
     accessRule: maintenanceAccess.maintenance.read,
     resourceType: "catalog.system",
     readTimelines: async ({ systemIds, window, now }) =>

@@ -45,11 +45,11 @@ describe("CoreReadinessRegistry", () => {
 
   it("aggregates passing probes", async () => {
     add({
-      name: "db",
+      name: "db", label: "Test probe",
       check: async () => ({ ok: true }),
     });
     add({
-      name: "queue",
+      name: "queue", label: "Test probe",
       check: async () => ({ ok: true }),
     });
     const snapshot = await registry.evaluate();
@@ -60,7 +60,7 @@ describe("CoreReadinessRegistry", () => {
 
   it("ready=false when a critical probe fails", async () => {
     add({
-      name: "db",
+      name: "db", label: "Test probe",
       check: async () => ({ ok: false, message: "down" }),
     });
     const snapshot = await registry.evaluate();
@@ -70,12 +70,12 @@ describe("CoreReadinessRegistry", () => {
 
   it("ready=true when only a non-critical probe fails", async () => {
     add({
-      name: "warmup",
+      name: "warmup", label: "Test probe",
       critical: false,
       check: async () => ({ ok: false }),
     });
     add({
-      name: "db",
+      name: "db", label: "Test probe",
       check: async () => ({ ok: true }),
     });
     const snapshot = await registry.evaluate();
@@ -84,7 +84,7 @@ describe("CoreReadinessRegistry", () => {
 
   it("treats thrown probes as failed and surfaces the error", async () => {
     add({
-      name: "boom",
+      name: "boom", label: "Test probe",
       check: async () => {
         throw new Error("kaboom");
       },
@@ -98,12 +98,12 @@ describe("CoreReadinessRegistry", () => {
   it("throws on a duplicate name, naming both plugins, and keeps the first probe", async () => {
     registry.register({
       owner: { pluginId: "first-plugin" },
-      check: { name: "db", check: async () => ({ ok: false }) },
+      check: { name: "db", label: "Test probe", check: async () => ({ ok: false }) },
     });
     expect(() =>
       registry.register({
         owner: { pluginId: "second-plugin" },
-        check: { name: "db", check: async () => ({ ok: true }) },
+        check: { name: "db", label: "Test probe", check: async () => ({ ok: true }) },
       }),
     ).toThrow(/first-plugin.*second-plugin|second-plugin.*first-plugin/);
     const snapshot = await registry.evaluate();
@@ -114,11 +114,11 @@ describe("CoreReadinessRegistry", () => {
   it("removes an uninstalled plugin's probes from /ready", async () => {
     registry.register({
       owner: { pluginId: "gone" },
-      check: { name: "gone-probe", check: async () => ({ ok: false }) },
+      check: { name: "gone-probe", label: "Test probe", check: async () => ({ ok: false }) },
     });
     registry.register({
       owner: { pluginId: "kept" },
-      check: { name: "kept-probe", check: async () => ({ ok: true }) },
+      check: { name: "kept-probe", label: "Test probe", check: async () => ({ ok: true }) },
     });
     unregisterAllRegistriesByOwner({ pluginId: "gone" });
     const snapshot = await registry.evaluate();
@@ -143,8 +143,8 @@ describe("CoreReadinessRegistry", () => {
       inFlight--;
       return { ok: true };
     };
-    add({ name: "slow-1", check: probe });
-    add({ name: "slow-2", check: probe });
+    add({ name: "slow-1", label: "Test probe", check: probe });
+    add({ name: "slow-2", label: "Test probe", check: probe });
     await registry.evaluate();
     expect(maxInFlight).toBe(2);
   });
@@ -154,7 +154,7 @@ describe("CoreReadinessRegistry", () => {
       global: registry,
       owner: { pluginId: "test" },
     });
-    scoped.register({ name: "x", check: async () => ({ ok: true }) });
+    scoped.register({ name: "x", label: "Test probe", check: async () => ({ ok: true }) });
     expect(registry.isEmpty()).toBe(false);
   });
 });
@@ -167,7 +167,7 @@ describe("registerPluginReadinessCheck", () => {
       registry,
       pluginId: "pool",
       check: {
-        name: "connected",
+        name: "connected", label: "Test probe",
         critical: true,
         check: async ({ signal }) => {
           seenSignal = signal;
@@ -201,13 +201,13 @@ describe("registerPluginReadinessCheck", () => {
     registerPluginReadinessCheck({
       registry,
       pluginId: "pool",
-      check: { name: "plain", check: async () => ({ ok: true }) },
+      check: { name: "plain", label: "Test probe", check: async () => ({ ok: true }) },
     });
     const snapshot = await registry.evaluate();
     expect(snapshot.checks.map(({ name, label }) => ({ name, label }))).toEqual(
       [
         { name: "pool.connected", label: "Connection pool is connected" },
-        { name: "pool.plain", label: undefined },
+        { name: "pool.plain", label: "Test probe" },
       ],
     );
     unregisterAllRegistriesByOwner({ pluginId: "pool" });
@@ -215,7 +215,7 @@ describe("registerPluginReadinessCheck", () => {
 
   it("rejects a second probe with the same name from the same plugin", () => {
     const registry = new CoreReadinessRegistry();
-    const check = { name: "dup", check: async () => ({ ok: true }) };
+    const check = { name: "dup", label: "Test probe", check: async () => ({ ok: true }) };
     registerPluginReadinessCheck({ registry, pluginId: "pool", check });
     expect(() =>
       registerPluginReadinessCheck({ registry, pluginId: "pool", check }),

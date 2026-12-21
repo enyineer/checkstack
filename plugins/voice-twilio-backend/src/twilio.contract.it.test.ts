@@ -159,7 +159,7 @@ let assistantReply: () => ReturnType<
   CallConversationEngine["respond"]
 > = async () => ({ kind: "none" });
 const fakeAssistant: CallConversationEngine = {
-  id: "fake-ai",
+  id: "fake-ai", displayName: "Test displayName",
   isAvailable: async ({ connectionId }) => connectionId === "conn-1",
   listConnections: async () => [{ id: "conn-1", label: "Support model" }],
   compose: async () => ({ text: "" }),

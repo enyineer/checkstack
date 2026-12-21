@@ -38,7 +38,7 @@ describe("GitOps reconciler: kind warnings", () => {
     const kindRegistry = createEntityKindRegistry();
     kindRegistry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "TestKind",
+      kind: "TestKind", label: "TestKind",
       specSchema: z.object({}),
       reconcile: async ({ context }) => {
         context.addWarning?.("Move the literal token to a secret reference.");

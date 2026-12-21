@@ -75,6 +75,7 @@ export const triagePlugin = createFrontendPlugin({
       ],
       metadata: {
         id: "triage",
+        title: "Home",
         order: 0,
         // Renders Home's title ("Home"), the verdict, "Needs attention" and the
         // top cards under it. Top band: it never collapses or hides.
@@ -119,7 +120,7 @@ export const triagePlugin = createFrontendPlugin({
       reads: [problemsContract.listProblems],
       // Renders Home's title ("Home") and the top cards under it when the
       // queue is hidden; the two never render together.
-      metadata: { id: "open-problems", order: 1, pageTitle: true },
+      metadata: { id: "open-problems", title: "Open problems", order: 1, pageTitle: true },
       load: () =>
         import("./components/HomeOpenProblems").then((m) => ({
           default: m.HomeOpenProblemsSection,

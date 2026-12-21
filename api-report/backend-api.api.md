@@ -582,7 +582,7 @@ interface PluginInstallerExtensionPoint { register(installer: PluginInstaller): 
 
 ### PluginReadinessCheck
 ```ts
-type PluginReadinessCheck = { name: string; label?: Text; critical?: boolean; check: (context: { signal: AbortSignal; }) => Promise<{ ok: boolean; message?: string; }>; };
+type PluginReadinessCheck = { name: string; label: Text; critical?: boolean; check: (context: { signal: AbortSignal; }) => Promise<{ ok: boolean; message?: string; }>; };
 ```
 
 ### ProcedureMetadata
@@ -602,7 +602,7 @@ type PublicHostResolution = Omit<PublicHostMatch, "pluginId">;
 
 ### PublicHostResolver
 ```ts
-interface PublicHostResolver { id: string; resolve(args: { host: string; }): Promise<PublicHostResolution | null>; }
+interface PublicHostResolver { id: string; label: Text; resolve(args: { host: string; }): Promise<PublicHostResolution | null>; }
 ```
 
 ### PublicHostResolverExtensionPoint
@@ -1656,7 +1656,7 @@ const RATE_LIMIT_MAX_WINDOW_MS: 3600000
 
 ### ReadinessCheck
 ```ts
-interface ReadinessCheck { name: string; label?: Text; critical?: boolean; check: () => Promise<ReadinessCheckResult>; }
+interface ReadinessCheck { name: string; label: Text; critical?: boolean; check: () => Promise<ReadinessCheckResult>; }
 ```
 
 ### ReadinessCheckResult

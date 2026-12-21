@@ -40,10 +40,13 @@ export function withinParentIdsOf({
   return [];
 }
 
-/** A readable noun for a qualified type: `catalog.system` -> "system". */
-export function resourceNoun(resourceType: string): string {
-  const noun = resourceType.split(".").at(-1) ?? resourceType;
-  return noun.replaceAll(/[-_]/g, " ").replaceAll(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+/**
+ * The lowercase noun a resource picker says ("Search systems"), from the type's
+ * display name (`resourceType` namespace). A type id is never parsed for a noun:
+ * until the name resolves (or when none is declared) the noun is "resource".
+ */
+export function resourceNoun({ label }: { label: string | undefined }): string {
+  return label ? label.toLowerCase() : "resource";
 }
 
 /** Whether a templatable single pick shows the picker or the template input. */

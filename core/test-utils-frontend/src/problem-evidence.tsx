@@ -3,6 +3,9 @@ import type { ComponentType } from "react";
 import { MemoryRouter } from "react-router";
 import { render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import path from "node:path";
+import { definitionIdPattern } from "./id-leak";
+import { shippedPluginIds } from "./plugin-ids";
 
 /** Props a problem evidence slot filler receives (`ProblemEvidenceContext`). */
 interface EvidenceFillerProps {
@@ -18,6 +21,47 @@ interface EvidenceFillerProps {
 export interface ProblemEvidenceRendererLike {
   id: string;
   component?: ComponentType<EvidenceFillerProps>;
+}
+
+let cachedPattern: RegExp | undefined | null = null;
+
+/** The `<pluginId>.<slug>` matcher for this checkout's plugins (cached). */
+function definitionIdMatcher(): RegExp | undefined {
+  if (cachedPattern === null) {
+    const source = definitionIdPattern({
+      pluginIds: shippedPluginIds({ root: path.join(import.meta.dir, "..", "..", "..") }),
+    });
+    cachedPattern = source ? new RegExp(source, "g") : undefined;
+  }
+  return cachedPattern;
+}
+
+/**
+ * Throw when rendered text shows a plugin-defined id (`metricstream.metric-window`).
+ * A user reads the definition's display name, never its id (DESIGN.md R6); the
+ * renderer must resolve names through `<DefinitionName/>` or a payload field.
+ * Ids inside `[data-id-display]` (shown on purpose) are ignored.
+ */
+export function assertNoDefinitionIdLeak({
+  container,
+  label,
+}: {
+  container: HTMLElement;
+  label: string;
+}): void {
+  const matcher = definitionIdMatcher();
+  if (!matcher) return;
+  const clone = container.cloneNode(true) as HTMLElement;
+  for (const exempt of clone.querySelectorAll("[data-id-display]:not([data-id-display='key'])")) {
+    exempt.remove();
+  }
+  const text = clone.textContent ?? "";
+  const leaks = [...new Set(text.match(matcher))];
+  if (leaks.length > 0) {
+    throw new Error(
+      `${label} rendered plugin-defined id(s) as text: ${leaks.join(", ")}. Show the display name (<DefinitionName/>) instead.`,
+    );
+  }
 }
 
 /**
@@ -55,6 +99,8 @@ export function renderProblemEvidence({
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  // id-display: names the renderer in a test failure message, not UI
+  assertNoDefinitionIdLeak({ container, label: `Evidence renderer ${renderer.id}` });
   return {
     text: container.textContent ?? "",
     empty: container.innerHTML === "",

@@ -54,6 +54,24 @@ export const pluginManagerContract = {
     .output(z.object({ extensionPoints: z.array(extensionPointListingSchema) })),
 
   /**
+   * The product names of plugins by plugin id, for every "owned by" badge in
+   * the UI. A plugin's title is public product copy (like the API reference),
+   * so any signed-in user may read it; nothing about the install state leaks.
+   */
+  getPluginTitles: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Look up the display names of plugins by plugin id (for example `integration-jira` is shown as \"Jira integration\"). Ids that are not loaded are omitted.",
+    },
+    userType: "user",
+    // Public product names: no capability to grant, nothing to scope.
+    access: [],
+  })
+    .input(z.object({ pluginIds: z.array(z.string().min(1).max(100)).max(200) }))
+    .output(z.object({ titles: z.record(z.string(), z.string()) })),
+
+  /**
    * The install sources this instance offers (npm, tarball upload, GitHub
    * release, plus any a plugin contributed). Drives the install page's tabs.
    */

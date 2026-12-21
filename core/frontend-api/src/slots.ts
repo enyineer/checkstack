@@ -203,10 +203,10 @@ export const DashboardSlot = createSlot<undefined, DashboardSectionMetadata>(
  * (home) dashboards: `title` and `description` label it in the widget picker,
  * `icon` decorates the picker tile, and `defaultSize` is its initial grid size
  * (24 columns wide, 30px rows). Every field is optional; a section without a
- * title is still placeable, labelled by its extension id.
+ * title is not placeable: a name is required.
  */
 export interface DashboardSectionMetadata extends SlotOrdering {
-  title?: Text;
+  title: Text;
   description?: Text;
   icon?: React.ComponentType<{ className?: string }>;
   defaultSize?: { w: number; h: number };
@@ -227,8 +227,8 @@ export interface HomeSectionMetadata extends SlotOrdering {
   pageTitle?: boolean;
   /** `"top"` (default, fixed) or `"lower"` (collapsible, hideable). */
   band?: "top" | "lower";
-  /** Label of the collapsed row and the Customize menu. Default: the id. */
-  title?: Text;
+  /** Label of the collapsed row and the Customize menu. */
+  title: Text;
   /** Lower band only: may the user hide it. Default `true`. */
   hideable?: boolean;
   /** pageTitle: eager loading frame. */

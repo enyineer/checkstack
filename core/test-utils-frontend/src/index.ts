@@ -86,7 +86,10 @@ export {
   type RecordedRpcCall,
 } from "./mock-rpc-api";
 
+export { TestQueryProvider } from "./query-provider";
+
 export {
+  assertNoDefinitionIdLeak,
   renderProblemEvidence,
   type ProblemEvidenceRendererLike,
 } from "./problem-evidence";

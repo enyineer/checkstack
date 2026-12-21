@@ -355,6 +355,8 @@ links: [automationRunStoryLink({ automationId, runId, role: "primary" })];
 
 ### Display names for ids
 
+See [Display names for ids](/checkstack/developer-guide/frontend/display-names/) for the full rule and every namespace.
+
 Anywhere a page would show a plugin-defined id (a collector, a strategy, a problem kind), show `<DefinitionName namespace id />` from `@checkstack/ui` instead. The owning plugin registers a namespace once; lookups are batched per namespace and deduplicated by react-query.
 
 ```ts

@@ -451,7 +451,8 @@ export interface CallConversationConnection {
  */
 export interface CallConversationEngine {
   id: string;
-  displayName?: Text;
+  /** Name people read for the assistant engine. */
+  displayName: Text;
   /**
    * False when the engine cannot run right now: no connection chosen, or the
    * chosen one is gone. `connectionId` is the voice setting; the engine never

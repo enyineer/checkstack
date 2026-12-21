@@ -44,7 +44,7 @@ const flow = await compileCallFlow({
 const engine = (
   compose: CallConversationEngine["compose"],
 ): CallConversationEngine => ({
-  id: "test",
+  id: "test", displayName: "Test displayName",
   isAvailable: async () => true,
   listConnections: async () => [{ id: "conn-1", label: "Connection one" }],
   compose,

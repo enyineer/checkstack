@@ -37,7 +37,7 @@ interface PinnedArtifactExtensionPoint { register(provider: PinnedArtifactProvid
 
 ### PinnedArtifactProvider
 ```ts
-interface PinnedArtifactProvider { id: string; list(args: { signal: AbortSignal; }): readonly PinnedArtifactInput[] | Promise<readonly PinnedArtifactInput[]>; }
+interface PinnedArtifactProvider { id: string; label: Text; list(args: { signal: AbortSignal; }): readonly PinnedArtifactInput[] | Promise<readonly PinnedArtifactInput[]>; }
 ```
 
 ### outboundNetworkRef

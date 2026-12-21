@@ -17,7 +17,7 @@ type EntityKindDefinition<TSpec = unknown> = EntityKindDefinitionBase<TSpec> & K
 
 ### EntityKindDefinitionBase
 ```ts
-interface EntityKindDefinitionBase<TSpec = unknown> { apiVersion: string; kind: string; label?: Text; description?: Text; icon?: PluginIcon; specSchema: z.ZodType<unknown, TSpec>; docs?: KindDocsInput; readAccess?: AccessRule; validate?: (params: { entity: EntityEnvelope; existingEntityId?: string; }) => KindSpecIssue[] | Promise<KindSpecIssue[]>; reconcile: (params: { entity: EntityEnvelope & { spec: TSpec; }; existingEntityId?: string; context: ReconcileContext; }) => Promise<{ entityId: string; }>; }
+interface EntityKindDefinitionBase<TSpec = unknown> { apiVersion: string; kind: string; label: Text; description?: Text; icon?: PluginIcon; specSchema: z.ZodType<unknown, TSpec>; docs?: KindDocsInput; readAccess?: AccessRule; validate?: (params: { entity: EntityEnvelope; existingEntityId?: string; }) => KindSpecIssue[] | Promise<KindSpecIssue[]>; reconcile: (params: { entity: EntityEnvelope & { spec: TSpec; }; existingEntityId?: string; context: ReconcileContext; }) => Promise<{ entityId: string; }>; }
 ```
 
 ### EntityKindExtensionDefinition

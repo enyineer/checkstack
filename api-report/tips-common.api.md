@@ -302,7 +302,7 @@ function pickWelcomeChapters({ usable, }: { usable: readonly UsableChapter[]; })
 
 ### pluginMetadata
 ```ts
-const pluginMetadata: { pluginId: string; }
+const pluginMetadata: { pluginId: string; title: string; }
 ```
 
 ### qualifyTipId

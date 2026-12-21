@@ -9,6 +9,7 @@ import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
 const plugin = (pluginId: string) => ({ pluginId }) as PluginMetadata;
 const action = (id: string): NotificationAcknowledgeAction => ({
   id,
+  label: "Acknowledge",
   params: new Versioned({ version: 1, schema: z.object({}) }),
   execute: async () => ({ status: "done", message: "ok" }),
 });

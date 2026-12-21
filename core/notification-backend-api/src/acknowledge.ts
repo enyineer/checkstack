@@ -23,8 +23,8 @@ export interface NotificationAcknowledgeAction<TParams = unknown> {
    * migrations, never rejected.
    */
   params: Versioned<TParams>;
-  /** Button text; defaults to "Acknowledge". */
-  label?: Text;
+  /** Button text ("Acknowledge"). */
+  label: Text;
   /**
    * Apply the action as the clicking user. Throw an `ORPCError` (FORBIDDEN,
    * NOT_FOUND, ...) to report a refusal; the platform maps it to a reply. Must

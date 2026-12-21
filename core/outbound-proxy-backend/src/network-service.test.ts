@@ -756,7 +756,7 @@ describe("offline artifacts", () => {
           id: "voice.speech-models",
           owner: "voice",
           provider: {
-            id: "speech-models",
+            id: "speech-models", label: "Test label",
             list: () => [
               {
                 id: "whisper-small",
@@ -807,7 +807,7 @@ describe("offline artifacts: translatable titles", () => {
           id: "voice.models",
           owner: "voice",
           provider: {
-            id: "models",
+            id: "models", label: "Test label",
             list: () => [
               {
                 id: "a",

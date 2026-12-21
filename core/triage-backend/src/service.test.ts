@@ -119,8 +119,8 @@ function setup({
 } = {}) {
   const registry = createTriageRegistry();
   const hcRead = mock(async () => hcDrafts);
-  registry.addSource({ source: { sourceId: "test.healthcheck", kinds: [testKind("test.check")], accessRule: hcRule, readAll: hcRead }, owner: meta });
-  registry.addSource({ source: { sourceId: "test.incident", kinds: [testKind("test.incident")], accessRule: incRule, readAll: incidentRead }, owner: meta });
+  registry.addSource({ source: { sourceId: "test.healthcheck", title: "Test title", kinds: [testKind("test.check")], accessRule: hcRule, readAll: hcRead }, owner: meta });
+  registry.addSource({ source: { sourceId: "test.incident", title: "Test title", kinds: [testKind("test.incident")], accessRule: incRule, readAll: incidentRead }, owner: meta });
   registry.setDirectory({ directory: {
       describeSystems: async ({ systemIds }) =>
         systemIds.map((id) => ({ id, name: `name-${id}`, href: `/s/${id}`, ownerTeam: null })),
@@ -370,8 +370,8 @@ describe("TriageService.getIssues: private systems and honest coverage", () => {
     const out = await service.getIssues({ principal: admin, input: {} });
     expect(out.inaccessibleSources).toEqual(["test.dependency"]);
     expect(out.sourceLabels?.["test.dependency"]).toBe("Dependency problems");
-    // No title: a readable form of the id.
-    expect(out.sourceLabels?.["test.healthcheck"]).toBe("Test healthcheck");
+    // Every source declares its title (required): the label is that title, never the id.
+    expect(out.sourceLabels?.["test.healthcheck"]).toBe("Test title");
   });
 
   it("getMyTasks drops tasks of unreadable systems and labels its sources", async () => {
@@ -491,7 +491,7 @@ describe("getMyTasks", () => {
   it("collects tasks per source, soonest first, with per-source coverage", async () => {
     const { service, registry } = setup();
     registry.addTaskSource({ source: {
-        sourceId: "test.maintenance",
+        sourceId: "test.maintenance", title: "Test title",
         kinds: [{ id: "test.task", label: "Task" }],
         readForPrincipal: async () => ({
           accessible: true,
@@ -501,10 +501,10 @@ describe("getMyTasks", () => {
           ],
         }),
       }, owner: meta });
-    registry.addTaskSource({ source: { sourceId: "test.automation",
+    registry.addTaskSource({ source: { sourceId: "test.automation", title: "Test title",
         kinds: [{ id: "test.task", label: "Task" }], readForPrincipal: async () => ({ accessible: false, tasks: [] }) }, owner: meta });
     registry.addTaskSource({ source: {
-        sourceId: "test.incident",
+        sourceId: "test.incident", title: "Test title",
         kinds: [{ id: "test.task", label: "Task" }],
         readForPrincipal: async () => {
           throw new Error("x");
@@ -577,7 +577,7 @@ describe("getMyTasks follow-ups", () => {
 describe("registry", () => {
   it("rejects duplicate sources, scopes and directories", () => {
     const registry = createTriageRegistry();
-    const source: TriageIssueSource = { sourceId: "test.x", kinds: [testKind("test.other")], accessRule: hcRule, readAll: async () => [] };
+    const source: TriageIssueSource = { sourceId: "test.x", title: "Test title", kinds: [testKind("test.other")], accessRule: hcRule, readAll: async () => [] };
     registry.addSource({ source: source, owner: meta });
     expect(() => registry.addSource({ source: source, owner: meta })).toThrow(/Duplicate triage\.issueSource "test.x"/);
     expect(() => registry.addSource({ source: source, owner: { pluginId: "rival" } })).toThrow(/test.*rival/);
@@ -805,7 +805,7 @@ describe("getMyTasks environment and recovery", () => {
     });
     registry.addScope({ provider: testScope({ scope: "test.starred", resolveSystemIds: async () => resolution(["s1", "s2"]) }), owner: meta });
     registry.addTaskSource({ source: {
-        sourceId: "test.probe",
+        sourceId: "test.probe", title: "Test title",
         kinds: [{ id: "test.task", label: "Task" }],
         readForPrincipal: async ({ systemIds, environmentId }) => {
           seen.push(systemIds);
@@ -988,6 +988,7 @@ describe("TriageService.getIssues for an anonymous visitor (guest principal)", (
 describe("getMyTasks and getWall: team-scoped personal triage", () => {
   const taskSource = {
     sourceId: "test.maintenance",
+    title: "Maintenance tasks",
     kinds: [{ id: "test.task", label: "Task" }] as const,
     readForPrincipal: async () => ({
       accessible: true,

@@ -2449,6 +2449,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
+        "@checkstack/common": "workspace:*",
         "@checkstack/outbound-proxy-common": "workspace:*",
       },
       "devDependencies": {

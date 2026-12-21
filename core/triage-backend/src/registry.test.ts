@@ -12,12 +12,14 @@ const kindOf = (pluginId: string) =>
   defineTriageIssueKind({ id: `${pluginId}.thing`, label: "T", reason: "T" });
 const source = (pluginId: string) => ({
   sourceId: `${pluginId}.issues`,
+  title: "Test issues",
   kinds: [kindOf(pluginId)] as const,
   accessRule: rule,
   readAll: async () => [],
 });
 const taskSource = (pluginId: string) => ({
   sourceId: `${pluginId}.tasks`,
+  title: "Test tasks",
   kinds: [{ id: `${pluginId}.task`, label: "Task" }] as const,
   readForPrincipal: async () => ({ accessible: true, tasks: [] }),
 });
@@ -40,6 +42,7 @@ describe("triage registry ownership", () => {
 
     const timeline = {
       sourceId: "first.tl",
+      title: "Test timeline",
       accessRule: rule,
       readTimelines: async () => ({}),
     };

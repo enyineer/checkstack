@@ -203,6 +203,7 @@ export function createBackstageEntityLinkProvider({
 }): EntityLinkProvider {
   return {
     id: "backstage",
+    label: "Backstage",
     async openUrl({ subject }) {
       const url =
         subject?.type === SYSTEM_SUBJECT_TYPE

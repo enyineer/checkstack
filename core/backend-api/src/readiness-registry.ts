@@ -21,7 +21,7 @@ export interface ReadinessCheck {
   /** Probe id (e.g. "database", "queue", "auth-strategy-loaded"). Stable. */
   name: string;
   /** Sentence-case description of what the probe checks, shown next to it. */
-  label?: Text;
+  label: Text;
   /** True if this probe should block startup. False = informational only. */
   critical?: boolean;
   check: () => Promise<ReadinessCheckResult>;

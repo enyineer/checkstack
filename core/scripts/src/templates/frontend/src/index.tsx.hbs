@@ -4,6 +4,28 @@ import { {{pluginNameCamel}}Routes, pluginMetadata, {{pluginNameCamel}}Access } 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
 
+  // Show NAMES, never ids. If this plugin OWNS a kind of definition that other
+  // pages list by id (a thing other plugins reference as `{{pluginBaseName}}.<id>`),
+  // register ONE display-name namespace here and render it with
+  // `<DefinitionName namespace="..." id={id} />` from `@checkstack/ui`:
+  //
+  //   displayNames: [
+  //     {
+  //       namespace: "{{pluginNameCamel}}Item",
+  //       noun: "item", // "Unknown item" when the id is gone
+  //       resolve: async ({ ids, client }) => {
+  //         const items = await client({{pluginNamePascal}}Api).listItems.call({});
+  //         return Object.fromEntries(
+  //           items.filter((i) => ids.includes(i.id)).map((i) => [i.id, i.name]),
+  //         );
+  //       },
+  //     },
+  //   ],
+  //
+  // The definition itself must declare its name (`label` / `title` /
+  // `displayName`, required by its interface) and `pluginMetadata.title` names
+  // this plugin. See the developer guide: "Display names for ids".
+
   // Register routes using typed route definitions. Each route declares a `load`
   // thunk: the framework code-splits the page and wraps it in Suspense + a
   // per-plugin error boundary, so the page chunk is fetched on navigation

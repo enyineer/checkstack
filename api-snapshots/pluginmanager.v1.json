@@ -1,6 +1,44 @@
 {
   "pluginId": "pluginmanager",
   "procedures": {
+    "getPluginTitles": {
+      "input": {
+        "properties": {
+          "pluginIds": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "pluginIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "titles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "titles"
+        ],
+        "type": "object"
+      }
+    },
     "install": {
       "input": {
         "properties": {

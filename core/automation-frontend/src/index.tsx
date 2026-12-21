@@ -6,6 +6,7 @@ import {
   pluginMetadata,
   automationAccess,
   automationContract,
+  AutomationApi,
 } from "@checkstack/automation-common";
 import { automationTourContribution } from "@checkstack/automation-common";
 import {
@@ -79,6 +80,49 @@ const loadAutomationEditPage = () =>
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
+  // The names of every plugin-defined trigger, action and artifact type, for
+  // `DefinitionName` (run pages, badges, the event checker).
+  displayNames: [
+    {
+      namespace: "automationTrigger",
+      noun: "trigger",
+      resolve: async ({ ids, client }) => {
+        const { items } = await client(AutomationApi).listTriggers.call({});
+        const wanted = new Set(ids);
+        return Object.fromEntries(
+          items
+            .filter((item) => wanted.has(item.qualifiedId))
+            .map((item) => [item.qualifiedId, item.displayName]),
+        );
+      },
+    },
+    {
+      namespace: "automationAction",
+      noun: "action",
+      resolve: async ({ ids, client }) => {
+        const { items } = await client(AutomationApi).listActions.call({});
+        const wanted = new Set(ids);
+        return Object.fromEntries(
+          items
+            .filter((item) => wanted.has(item.qualifiedId))
+            .map((item) => [item.qualifiedId, item.displayName]),
+        );
+      },
+    },
+    {
+      namespace: "artifactType",
+      noun: "record type",
+      resolve: async ({ ids, client }) => {
+        const { items } = await client(AutomationApi).listArtifactTypes.call({});
+        const wanted = new Set(ids);
+        return Object.fromEntries(
+          items
+            .filter((item) => wanted.has(item.qualifiedId))
+            .map((item) => [item.qualifiedId, item.displayName]),
+        );
+      },
+    },
+  ],
   // Evidence of the "Automation failing" and "Automation problem" kinds.
   extensions: [
     defineTourChapters({ scope: ext, contribution: automationTourContribution }),

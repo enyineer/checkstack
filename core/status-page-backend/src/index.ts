@@ -229,6 +229,7 @@ export default createBackendPlugin({
         });
         env.getExtensionPoint(publicHostResolverExtensionPoint).register({
           id: "custom-domains",
+          label: "Custom domains",
           resolve: async ({ host }) => {
             const found = await service.resolveByHost(host);
             if (found) {

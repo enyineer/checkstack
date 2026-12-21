@@ -53,7 +53,7 @@ function buildRegistry({ badDocs = false }: { badDocs?: boolean } = {}) {
   registry.register(
     {
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Owner",
+      kind: "Owner", label: "Owner",
       specSchema: z.object({}),
       reconcile: noop,
       delete: async () => {},
@@ -75,7 +75,7 @@ function buildRegistry({ badDocs = false }: { badDocs?: boolean } = {}) {
   registry.register(
     {
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Widget",
+      kind: "Widget", label: "Widget",
       specSchema: z.object({
         size: z.number().int().min(1),
         color: z.enum(["red", "blue"]).optional(),
@@ -325,7 +325,7 @@ describe("runKindValidation", () => {
     const registry = createEntityKindRegistry();
     registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Boom",
+      kind: "Boom", label: "Boom",
       specSchema: z.object({}),
       reconcile: async () => ({ entityId: "x" }),
       delete: async () => {},
@@ -402,7 +402,7 @@ describe("validateManifest completeness and lines", () => {
     const registry = createEntityKindRegistry();
     registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Probe",
+      kind: "Probe", label: "Probe",
       specSchema: z.object({
         strategy: z.string(),
         interval: z.number().int(),

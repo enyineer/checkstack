@@ -192,7 +192,7 @@ describe("Catalog GitOps Kind: System", () => {
   ): EntityKindDefinition<SystemSpec> {
     return {
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "System",
+      kind: "System", label: "System",
       specSchema: systemSpecSchema,
       reconcile: async ({ entity, existingEntityId, context }) => {
         const displayName = entity.metadata.title ?? entity.metadata.name;
@@ -494,7 +494,7 @@ describe("Catalog GitOps Kind: Group", () => {
   ): EntityKindDefinition<GroupSpec> {
     return {
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Group",
+      kind: "Group", label: "Group",
       specSchema: groupSpecSchema,
       reconcile: async ({ entity, existingEntityId, context }) => {
         const displayName = entity.metadata.title ?? entity.metadata.name;
@@ -606,7 +606,7 @@ describe("Catalog GitOps Kind: Environment", () => {
   ): EntityKindDefinition<EnvironmentSpec> {
     return {
       apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Environment",
+      kind: "Environment", label: "Environment",
       specSchema: environmentSpecSchema,
       reconcile: async ({ entity, existingEntityId, context }) => {
         const displayName = entity.metadata.title ?? entity.metadata.name;

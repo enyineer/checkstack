@@ -6,7 +6,12 @@ import {
   useGatedCustomQuery,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { ResourcePicker, type ResourcePage, type SelectedResource } from "@checkstack/ui";
+import {
+  ResourcePicker,
+  useDefinitionName,
+  type ResourcePage,
+  type SelectedResource,
+} from "@checkstack/ui";
 
 import { resourceNoun } from "./ResourceField.logic";
 
@@ -130,9 +135,10 @@ export type ScopedResourcePickerProps =
 export const ScopedResourcePicker: React.FC<ScopedResourcePickerProps> = (props) => {
   const { resourceType, action, excludeIds, withinParentIds, noun, ...rest } = props;
   const source = usePickResourcesSource({ resourceType, action, excludeIds, withinParentIds });
+  const typeName = useDefinitionName({ namespace: "resourceType", id: resourceType });
   const common = {
     id: rest.id,
-    noun: noun ?? resourceNoun(resourceType),
+    noun: noun ?? resourceNoun({ label: typeName.loading || !typeName.known ? undefined : typeName.label }),
     placeholder: rest.placeholder,
     disabled: rest.disabled,
     invalid: rest.invalid,
