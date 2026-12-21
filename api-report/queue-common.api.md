@@ -205,6 +205,11 @@ const queueLagThresholds: SettingsDefinition<ZodObject<{ warningThreshold: ZodDe
 const queueLegacyRedirects: readonly { from: string; to: (context: { search: URLSearchParams; }) => string; }[]
 ```
 
+### queueProblemMessages
+```ts
+const queueProblemMessages: { readonly lagHeadline: MessageRef; readonly lagHeadlineCritical: MessageRef; readonly lagHeadlineCaughtUp: MessageRef; readonly lagSymptom: MessageRef; readonly lagItemQueue: MessageRef; readonly lagContext: MessageRef; readonly factJobsWaiting: MessageRef; readonly factWarning: MessageRef; readonly factCritical: MessageRef; readonly linkSettings: MessageRef; readonly linkOpenSettings: MessageRef; }
+```
+
 ### queueRoutes
 ```ts
 const queueRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "queue-and-cache"; readonly group: "platform"; readonly label: "Queue and cache"; readonly description: "Background job queue and shared cache: live state, provider and tuning."; readonly icon: "Server"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; }; readonly keywords: readonly ["infrastructure", "redis", "bullmq", "workers"]; readonly order: 0; readonly sections: readonly [{ readonly id: "queue"; readonly label: "Queue"; readonly description: "Live job counts and lag, the queue provider and its concurrency."; readonly keywords: readonly ["jobs", "pending", "failed", "lag", "concurrency"]; readonly gate: { readonly anyRule: readonly [AccessRule]; }; readonly fields: readonly [{ readonly id: "queue-provider"; readonly label: "Queue provider"; }, { readonly id: "lag-thresholds"; readonly label: "Lag thresholds"; }]; readonly aiTools: readonly ["queue.getStats", "queue.getLagStatus", "queue.listJobs", "queue.getConfiguration", "queue.updateConfiguration", "queue.updateLagThresholds"]; }]; }>>

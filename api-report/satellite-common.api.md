@@ -325,6 +325,11 @@ const satelliteHooks: { readonly satelliteRemoved: Hook<{ satelliteId: string; }
 const satelliteOfflineProblem: ProblemKind<{ satelliteId: string; }, { satelliteName: string; region: string; lastHeartbeatAt: string | null; }>
 ```
 
+### satelliteProblemMessages
+```ts
+const satelliteProblemMessages: { readonly offlineHeadline: MessageRef; readonly offlineHeadlineNever: MessageRef; readonly backOnlineHeadline: MessageRef; readonly symptom: MessageRef; readonly symptomBack: MessageRef; readonly context: MessageRef; readonly factLastHeartbeat: MessageRef; readonly factSilentFor: MessageRef; readonly factRegion: MessageRef; readonly never: MessageRef; readonly itemName: MessageRef; readonly linkSatellite: MessageRef; readonly linkOpen: MessageRef; }
+```
+
 ### satelliteRoutes
 ```ts
 const satelliteRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "satellites"; readonly group: "platform"; readonly label: "Satellites"; readonly description: "Remote agents that run health checks from other networks."; readonly icon: "Satellite"; readonly routes: { readonly page: "list"; readonly legacy: readonly ["/satellite"]; }; readonly keywords: readonly ["agents", "remote probes", "regions", "token"]; readonly order: 2; readonly sections: readonly [{ readonly id: "satellites"; readonly label: "Registered satellites"; readonly description: "Registered satellites with their status and region."; readonly keywords: readonly ["online", "rotate token", "register"]; readonly gate: { readonly anyRule: readonly [AccessRule]; }; readonly aiTools: readonly ["satellite.listSatellites", "satellite.createSatellite", "satellite.updateSatellite", "satellite.deleteSatellite"]; }]; }>>

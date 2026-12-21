@@ -59,6 +59,7 @@
       "gitopsKindSchemaPath": "function",
       "gitopsLegacyRedirect": "function",
       "gitopsLegacyRedirects": "const",
+      "gitopsProblemMessages": "const",
       "gitopsProviderCollapseKey": "const",
       "gitopsProviderTarget": "const",
       "gitopsProviderTypeRegistry": "const",

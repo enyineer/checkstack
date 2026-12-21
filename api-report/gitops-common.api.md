@@ -285,6 +285,11 @@ function gitopsLegacyRedirect({ tab, search, }: { tab: string | undefined; searc
 const gitopsLegacyRedirects: readonly { from: string; to: (context: { search: URLSearchParams; }) => string; }[]
 ```
 
+### gitopsProblemMessages
+```ts
+const gitopsProblemMessages: { readonly headline: MessageRef; readonly headlineRecovered: MessageRef; readonly symptom: MessageRef; readonly symptomRecovered: MessageRef; readonly itemRepository: MessageRef; readonly itemContext: MessageRef; readonly factError: MessageRef; readonly factHost: MessageRef; readonly factSyncEvery: MessageRef; readonly linkProvider: MessageRef; readonly linkOpenProvider: MessageRef; }
+```
+
 ### gitopsProviderCollapseKey
 ```ts
 const gitopsProviderCollapseKey: (entityIds_0: string, ...entityIds: string[]) => string
@@ -317,7 +322,7 @@ const gitopsSettingsPage: { readonly pluginId: string; readonly id: "gitops"; re
 
 ### gitopsSyncFailingProblem
 ```ts
-const gitopsSyncFailingProblem: ProblemKind<{ providerId: string; }, { providerType: string; target: string; syncIntervalSeconds: number; lastSyncError: string | null; }>
+const gitopsSyncFailingProblem: ProblemKind<{ providerId: string; }, { providerType: string; target: string; syncIntervalSeconds: number; lastSyncError: string | null; typeLabel?: string | undefined; }>
 ```
 
 ### gitopsSyncHealthAlertType

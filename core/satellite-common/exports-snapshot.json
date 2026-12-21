@@ -67,6 +67,7 @@
       "satelliteContract": "const",
       "satelliteHooks": "const",
       "satelliteOfflineProblem": "const",
+      "satelliteProblemMessages": "const",
       "satelliteRoutes": "const",
       "satelliteSettingsPage": "const",
       "satelliteStatusToKind": "function",
