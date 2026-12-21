@@ -100,7 +100,7 @@ export const INTEGRATIONS_GUIDANCE: AiGuidanceSection = {
     "working connection rather than creating a duplicate. 2) Try the config " +
     "with {{tool:integration.testProviderConnection}} (nothing is saved) and fix " +
     "it until it passes. 3) Create it with {{tool:integration.createConnection}} " +
-    "(providerId, a name people recognise, config); the config is validated " +
+    "(providerId, a name people recognize, config); the config is validated " +
     "against the provider schema and every field issue comes back with its " +
     "path. Credentials are never returned: reads show a redacted configPreview. " +
     "Ask the operator to type passwords and API tokens into the connection form " +

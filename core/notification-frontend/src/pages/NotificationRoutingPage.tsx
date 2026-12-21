@@ -43,7 +43,7 @@ function DeliveryChannelsSection() {
     <SettingsSection
       id="channels"
       title="Delivery channels"
-      description="The channels people can connect (email, Slack, Telegram, ...). Open one to set it up, test it and turn it on."
+      description="The ways people can get notifications (email, Slack, Telegram, ...). Open one to set it up, test it and turn it on. Sending automation messages to a Teams or Webex channel? Those accounts are set up under Integrations."
     >
       <QueryBoundary
         query={strategiesRead}
@@ -51,8 +51,8 @@ function DeliveryChannelsSection() {
         loading={<LoadingSpinner />}
         empty={
           <p className="text-sm text-muted-foreground">
-            No delivery channels are installed. Plugins register delivery
-            channels.
+            No notification channels are installed yet. Install a notification
+            plugin (for example email or Slack) to offer one.
           </p>
         }
       >

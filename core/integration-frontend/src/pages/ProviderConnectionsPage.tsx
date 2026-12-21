@@ -7,10 +7,11 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import {
+  Pencil,
+  Plug,
   Plus,
   Settings2,
   Trash,
-  TestTube2,
 } from "lucide-react";
 import {
   AccessDenied,
@@ -427,7 +428,7 @@ const ConnectionActions = ({
     <RowActions>
       {can.test && (
         <RowAction
-          icon={isTesting ? Spinner : TestTube2}
+          icon={isTesting ? Spinner : Plug}
           label={`Test ${connection.name}`}
           disabled={isTesting}
           onClick={() => onTest(connection.id)}
@@ -435,7 +436,7 @@ const ConnectionActions = ({
       )}
       {can.edit && (
         <RowAction
-          icon={Settings2}
+          icon={Pencil}
           label={`Edit ${connection.name}`}
           onClick={() => onEdit(connection)}
         />

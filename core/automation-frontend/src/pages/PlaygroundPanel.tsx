@@ -103,13 +103,13 @@ const TemplatePlaygroundContent: React.FC = () => {
   return (
     <>
       <p className="mb-4 text-sm text-muted-foreground">
-        Test templates and conditions against a sample trigger payload.
+        Test templates and conditions against sample event data.
       </p>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="border-b">
             <CardTitle className="text-base flex items-center gap-2">
-              Template
+              What to test
               <Select
                 value={mode}
                 onValueChange={(value) =>

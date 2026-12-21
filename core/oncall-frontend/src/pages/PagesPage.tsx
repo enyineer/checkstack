@@ -2,7 +2,9 @@ import React, { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { BellRing } from "lucide-react";
 import {
+  accessApiRef,
   readyData,
+  useApi,
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
@@ -10,6 +12,7 @@ import { resolveRoute } from "@checkstack/common";
 import { catalogRoutes } from "@checkstack/catalog-common";
 import { oncallRoutes, type Page } from "@checkstack/oncall-common";
 import {
+  Button,
   DataTable,
   EmptyState,
   ListEmptyState,
@@ -46,6 +49,15 @@ const PagesPageContent: React.FC = () => {
     { refetchInterval: REFRESH_MS, placeholderData: (previous) => previous },
   );
   const pages = useMemo(() => readyData(read) ?? [], [read]);
+  // The next step on a fresh instance: a page only opens for a system that
+  // has an escalation policy, so offer to set one up when none exists.
+  // false-all-clear-safe: only decides whether the empty state also offers a policy link; a failed read just omits it.
+  const policiesRead = client.listPolicies.useGatedQuery();
+  const noPolicies = readyData(policiesRead)?.length === 0;
+  const accessApi = useApi(accessApiRef);
+  const { allowed: canCreatePolicy } = accessApi.useProcedureAccess(
+    OncallApi.contract.createPolicy,
+  );
 
   const columns: DataTableColumn<Page>[] = [
     {
@@ -83,7 +95,7 @@ const PagesPageContent: React.FC = () => {
         <div className="space-y-0.5">
           <PageStatusBadge status={p.status} />
           {p.status === "open" && (
-            <div className="text-xs text-muted-foreground">
+            <div className="whitespace-nowrap text-xs text-muted-foreground">
               {positionLabel({ page: p })}
               {escalationCountdown({ page: p, now })
                 ? `. ${escalationCountdown({ page: p, now })}`
@@ -107,7 +119,7 @@ const PagesPageContent: React.FC = () => {
       header: "Opened",
       sortValue: (p) => p.openedAt.getTime(),
       cell: (p) => (
-        <span className="text-sm">
+        <span className="whitespace-nowrap text-sm">
           {formatRelativeTime(p.openedAt)}
           {p.openedBy && (
             <span className="text-muted-foreground">
@@ -128,7 +140,7 @@ const PagesPageContent: React.FC = () => {
 
   return (
     <PageLayout
-      title="Pages"
+      title="On-call pages"
       subtitle="On-call alerts that must be acknowledged, and who was reached"
       actions={
         <SegmentedControl
@@ -151,6 +163,7 @@ const PagesPageContent: React.FC = () => {
         {() => (
           <DataTable
             data={pages}
+            searchable={pages.length > 0}
             columns={columns}
             getRowId={(p) => p.id}
             searchPlaceholder="Search pages..."
@@ -164,9 +177,22 @@ const PagesPageContent: React.FC = () => {
                 }
                 description={
                   view === "active"
-                    ? "A page opens when a problem hits a system with an escalation policy, or when someone presses Page on-call. It escalates until somebody acknowledges."
+                    ? noPolicies
+                      ? "A page alerts the person on call and escalates until somebody acknowledges. Pages open when a problem hits a system that has an escalation policy, so set one up first."
+                      : "A page opens when a problem hits a system with an escalation policy, or when someone uses the Page on-call button. It escalates until somebody acknowledges."
                     : "Pages stay here after they are resolved or nobody answered."
                 }
+                {...(view === "active" && noPolicies && canCreatePolicy
+                  ? {
+                      actions: (
+                        <Button asChild size="sm">
+                          <Link to={resolveRoute(oncallRoutes.routes.policyCreate)}>
+                            Set up an escalation policy
+                          </Link>
+                        </Button>
+                      ),
+                    }
+                  : {})}
               />
             }
             noResultsState={

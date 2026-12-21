@@ -39,7 +39,7 @@ import {
 
 const TARGETS: { value: AiSkillTarget; label: string }[] = [
   { value: "chat", label: "Chat assistant" },
-  { value: "ai_analyze", label: "AI Analyze action" },
+  { value: "ai_analyze", label: "AI analyze step" },
 ];
 
 interface SkillFormState {
@@ -186,8 +186,8 @@ const SkillsContent: React.FC = () => {
 
   return (
     <PageLayout
-      title="AI skills"
-      subtitle="Reusable prompt templates for the chat assistant and the AI Analyze action. Builtin skills ship with the platform; you can publish your own for everyone to use."
+      title="Assistant skills"
+      subtitle="Reusable prompt templates for the chat assistant and the AI analyze step. Built-in skills ship with the platform; you can publish your own for everyone to use."
       loading={accessLoading}
       allowed={canRead}
       actions={
@@ -208,7 +208,7 @@ const SkillsContent: React.FC = () => {
           empty={<EmptyState
             icon={<Lightbulb className="h-8 w-8 text-muted-foreground" />}
             title="No skills yet"
-            description="Publish a reusable prompt so you and your teammates can start from it in chat or the AI Analyze action."
+            description="Publish a reusable prompt so you and your teammates can start from it in chat or the AI analyze step."
           />}
           isEmpty={(data) => data.skills.length === 0}
         >
@@ -239,7 +239,7 @@ const SkillsContent: React.FC = () => {
                             : "border-border bg-surface text-foreground",
                         )}
                       >
-                        {builtin ? "Builtin" : "User"}
+                        {builtin ? "Built-in" : "Yours"}
                       </span>
                     </div>
                     <p className="line-clamp-2 text-sm text-muted-foreground">
@@ -251,7 +251,7 @@ const SkillsContent: React.FC = () => {
                           key={t}
                           className="inline-flex items-center rounded bg-surface-inset px-2 py-0.5 text-xs text-muted-foreground"
                         >
-                          {t === "chat" ? "Chat" : "Analyze"}
+                          {t === "chat" ? "Used in chat" : "Used by the AI analyze step"}
                         </span>
                       ))}
                     </div>
@@ -278,7 +278,7 @@ const SkillsContent: React.FC = () => {
                 <DialogTitle>{editingId ? "Edit skill" : "New skill"}</DialogTitle>
                 <DialogDescription>
                   A reusable prompt that you and your teammates can start from in
-                  chat or the AI Analyze action.
+                  chat or the AI analyze step.
                 </DialogDescription>
               </DialogHeader>
               <form
@@ -416,7 +416,7 @@ const SkillsContent: React.FC = () => {
                   <Badge
                     variant={viewing.source === "builtin" ? "outline" : "secondary"}
                   >
-                    {viewing.source === "builtin" ? "Builtin" : "User"}
+                    {viewing.source === "builtin" ? "Built-in" : "Yours"}
                   </Badge>
                 </div>
                 <DialogDescription>{viewing.description}</DialogDescription>
@@ -427,7 +427,7 @@ const SkillsContent: React.FC = () => {
                   <div className="flex gap-1">
                     {viewing.targets.map((t) => (
                       <Badge key={t} variant="outline" className="font-normal">
-                        {t === "chat" ? "Chat assistant" : "AI Analyze action"}
+                        {t === "chat" ? "Chat assistant" : "AI analyze step"}
                       </Badge>
                     ))}
                   </div>
@@ -451,7 +451,7 @@ const SkillsContent: React.FC = () => {
                 {viewing.suggestedOutputFields &&
                   viewing.suggestedOutputFields.length > 0 && (
                     <div className="space-y-1">
-                      <Label>Suggested output fields (AI Analyze)</Label>
+                      <Label>Suggested output fields (AI analyze step)</Label>
                       <ul className="space-y-1">
                         {viewing.suggestedOutputFields.map((f) => (
                           <li

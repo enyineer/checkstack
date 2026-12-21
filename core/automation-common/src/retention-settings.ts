@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineSettings } from "@checkstack/common";
+import { defineSettings, field } from "@checkstack/common";
 import { automationSettingsAccess } from "./access";
 
 /** Default retention of finished automation runs, in days. */
@@ -14,17 +14,22 @@ export const DEFAULT_RUN_RETENTION_DAYS = 90;
  * `automation.retention`).
  */
 export const RunRetentionSettingsSchema = z.object({
-  enabled: z
-    .boolean()
-    .default(true)
-    .describe("Delete finished runs and their artifacts after the retention period"),
-  retentionDays: z
-    .number()
-    .int()
-    .min(1)
-    .max(3650)
-    .default(DEFAULT_RUN_RETENTION_DAYS)
-    .describe("Number of days to keep a finished run before it is deleted"),
+  enabled: field
+    .boolean({
+      label: "Delete finished runs automatically",
+      description: "Turn off to keep every run and its artifacts.",
+    })
+    .default(true),
+  retentionDays: field
+    .number({
+      label: "Keep runs for",
+      description: "Finished runs and their artifacts older than this are deleted.",
+      unit: "days",
+      integer: true,
+      min: 1,
+      max: 3650,
+    })
+    .default(DEFAULT_RUN_RETENTION_DAYS),
 });
 
 export const runRetentionSettings = defineSettings({

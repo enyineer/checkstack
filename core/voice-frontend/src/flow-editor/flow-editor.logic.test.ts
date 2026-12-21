@@ -218,7 +218,7 @@ describe("output rows and issues", () => {
       ["2", "Escalate"],
       ["9", "Not connected"],
       ["no-answer", "Hang up"],
-      ["invalid", "Ask for a key"],
+      ["invalid", "Repeats this step"],
     ]);
     expect(rows.find((r) => r.port === "9")?.issue?.code).toBe(
       "unconnected-output",
@@ -242,7 +242,8 @@ describe("canvas elements", () => {
       ["hangup", false],
     ]);
     const edges = toCanvasEdges({ graph, selectedId: undefined });
-    expect(edges).toHaveLength(5);
+    // The two loops back to the question itself are not drawn.
+    expect(edges).toHaveLength(3);
     expect(edges.find((e) => e.id === "alert#1")).toMatchObject({
       source: "alert",
       sourceHandle: "1",
@@ -254,7 +255,7 @@ describe("canvas elements", () => {
     const graph = flow();
     const all = toCanvasEdges({ graph, selectedId: "alert" });
     expect(all.every((e) => e.type === "routed")).toBe(true);
-    expect(all.filter((e) => e.data.related)).toHaveLength(5);
+    expect(all.filter((e) => e.data.related)).toHaveLength(3);
     expect(
       toCanvasEdges({ graph, selectedId: "escalate" }).filter(
         (e) => e.data.related,

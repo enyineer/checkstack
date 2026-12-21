@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@checkstack/common";
 import {
   createGuardedFetch,
   DEFAULT_EGRESS_DENY_CIDRS,
@@ -164,4 +165,61 @@ export function createWebhookFetch({
   };
   // Callers only ever invoke it; see createGuardedFetch for the same cast.
   return webhookFetch as unknown as typeof fetch;
+}
+
+function errorCodeOf({ error }: { error: unknown }): string | undefined {
+  for (let current = error, depth = 0; current && depth < 4; depth++) {
+    if (typeof current !== "object") return undefined;
+    const record = current as { code?: unknown; cause?: unknown };
+    if (typeof record.code === "string") return record.code;
+    current = record.cause;
+  }
+  return undefined;
+}
+
+/**
+ * Turn a transport error (a mail server, a chat API) into the plain wording
+ * every delivery channel shows, so a failed email reads like a failed webhook
+ * ("Could not resolve host ...") instead of the raw `getaddrinfo ENOTFOUND`.
+ * `host` is the server the channel tried to reach, when it knows it. Anything
+ * unrecognized keeps its own message.
+ */
+export function describeDeliveryError({
+  error,
+  host,
+}: {
+  error: unknown;
+  host?: string;
+}): string {
+  const raw = extractErrorMessage(error);
+  const code = errorCodeOf({ error });
+  const where = host ? ` "${host}"` : "";
+  if (
+    (code !== undefined && ["ENOTFOUND", "EAI_AGAIN", "EDNS", "ENODATA"].includes(code)) ||
+    /getaddrinfo|ENOTFOUND|EAI_AGAIN/.test(raw)
+  ) {
+    const fromMessage = /(?:ENOTFOUND|EAI_AGAIN)\s+(\S+)/.exec(raw)?.[1];
+    const name = host ?? fromMessage;
+    return `Could not resolve host${name ? ` "${name}"` : ""}.`;
+  }
+  if (code === "ECONNREFUSED" || /ECONNREFUSED|connection refused/i.test(raw)) {
+    return `Connection refused${host ? ` by "${host}"` : ""}.`;
+  }
+  if (
+    code === "ETIMEDOUT" ||
+    code === "ESOCKETTIMEDOUT" ||
+    /ETIMEDOUT|timed out|timeout/i.test(raw)
+  ) {
+    return `Timed out waiting for${where || " the server"}.`;
+  }
+  if (code === "EAUTH" || /invalid login|authentication failed|auth(entication)? (failed|unsuccessful)/i.test(raw)) {
+    return "The server rejected the username or password.";
+  }
+  if (
+    (code !== undefined && /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|HOSTNAME_MISMATCH/i.test(code)) ||
+    /certificate/i.test(raw)
+  ) {
+    return `Could not verify the security certificate of${where || " the server"}.`;
+  }
+  return raw;
 }

@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the built-in `time.cron` and `time.interval` triggers.
+ * Behavior tests for the built-in `time.cron` and `time.interval` triggers.
  *
  * Each test exercises one factory, fakes out the queue, runs setup() to
  * register a fire-callback in the module-scoped tick map, and then either

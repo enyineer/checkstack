@@ -1047,6 +1047,9 @@
                 }
               ]
             },
+            "interactionsUrl": {
+              "type": "string"
+            },
             "layoutConfig": {
               "additionalProperties": {},
               "propertyNames": {

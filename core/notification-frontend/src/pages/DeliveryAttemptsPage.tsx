@@ -35,6 +35,7 @@ import {
   buildChannelNameLookup,
   DEFAULT_ATTEMPT_FILTERS,
   emptyStateCopy,
+  formatAttemptDuration,
   hasActiveFilters,
   RANGE_LABEL,
   type AttemptFilters,
@@ -142,7 +143,7 @@ export const DeliveryAttemptsSection = () => {
       header: "Duration",
       sortValue: (attempt) => attempt.durationMs,
       cellClassName: "whitespace-nowrap text-muted-foreground",
-      cell: (attempt) => `${attempt.durationMs}ms`,
+      cell: (attempt) => formatAttemptDuration({ durationMs: attempt.durationMs }),
     },
     {
       id: "error",
@@ -169,10 +170,8 @@ export const DeliveryAttemptsSection = () => {
   return (
     <div id="section-attempts" className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Per-channel outcomes from the external notification dispatch loop.
-        Filter by channel, outcome and time to find silent delivery breakage
-        (misconfigured webhooks, dead channels). Retries are not implemented
-        yet - this is visibility only.
+        Every attempt to deliver a notification to an outside channel. Filter
+        by channel, outcome and time to find channels that are failing.
       </p>
 
       <FormGrid columns={4} className="rounded-lg border border-border bg-card p-[var(--d-pad)]">
@@ -290,7 +289,7 @@ export const DeliveryAttemptsSection = () => {
         <>
           {/* Number-led summary: this page exists to surface failures, so
                 lead with the failure/success counts on the current page. */}
-          <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-card p-[var(--d-pad)] sm:max-w-md">
+          <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-card p-[var(--d-pad)]">
             <div>
               <KpiValue
                 value={failures}
@@ -336,7 +335,7 @@ export const DeliveryAttemptsSection = () => {
                     </div>
                     <div className="mt-1 text-xs text-muted-foreground">
                       {formatAttemptedAt(attempt.attemptedAt)} -{" "}
-                      {attempt.durationMs}ms
+                      {formatAttemptDuration({ durationMs: attempt.durationMs })}
                     </div>
                     {attempt.errorMessage && (
                       <div

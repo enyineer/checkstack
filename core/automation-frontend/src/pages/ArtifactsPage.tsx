@@ -29,13 +29,13 @@ import {
   LoadingSpinner,
   PageLayout,
   QueryErrorState,
-  SegmentedControl,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@checkstack/ui";
+import { StateFilterGroup } from "../components/StateFilterGroup";
 import { ArtifactsTable } from "../components/ArtifactsTable";
 import {
   ARTIFACT_STATE_OPTIONS,
@@ -174,9 +174,8 @@ const ArtifactsPageContent: React.FC = () => {
               <span aria-hidden="true" className="text-xs text-muted-foreground">
                 State
               </span>
-              <SegmentedControl<ArtifactStateFilter>
+              <StateFilterGroup<ArtifactStateFilter>
                 ariaLabel="State"
-                size="sm"
                 options={ARTIFACT_STATE_OPTIONS}
                 value={filters.state}
                 onValueChange={(state) => setFilters({ ...filters, state })}
@@ -260,9 +259,9 @@ const ArtifactsPageContent: React.FC = () => {
                     <>
                       Artifacts are the records this automation&apos;s steps
                       produce, such as an incident it opened or a Jira issue it
-                      filed. Each is about a key, usually a system, and stays
-                      open until it is resolved or a Close artifact step closes
-                      it.{" "}
+                      filed. Each belongs to a system (or another item) and
+                      stays open until it is resolved or a Close artifact step
+                      closes it.{" "}
                       <a
                         href={ARTIFACTS_DOCS_HREF}
                         target="_blank"

@@ -133,6 +133,8 @@ export interface FlowNodePreviewLine {
   text: string;
   /** True when `text` is the fallback of an assistant-written node. */
   fallback?: boolean;
+  /** True when `text` is words the call speaks aloud (shown in quotes); false for a description. */
+  spoken?: boolean;
 }
 
 /**

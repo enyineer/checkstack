@@ -1,5 +1,6 @@
 import React from "react";
 import { describeRunSubject, describeStepPath } from "./run-labels";
+import { useAutomationCrumbLabel } from "./automation-crumb";
 import { useRunNames } from "./use-run-names";
 import { Link, useParams } from "react-router";
 import {
@@ -132,6 +133,16 @@ const RunDetailContent: React.FC = () => {
     },
   );
 
+  // The crumb and title name the automation instead of the generic "Automation".
+  const automation = readyData(
+    client.getAutomation.useGatedQuery(
+      { id: automationId ?? "" },
+      // Dropped on unmount: the editor seeds its form from this same cache key once.
+      { enabled: Boolean(automationId), gcTime: 0 },
+    ),
+  );
+  useAutomationCrumbLabel({ name: automation?.name });
+
   // Header and actions only; the body renders inside the QueryBoundary.
   const loaded = readyData(query);
   const isLive =
@@ -168,7 +179,7 @@ const RunDetailContent: React.FC = () => {
 
   return (
     <PageLayout
-      title="Run"
+      title={automation?.name ? `Run of ${automation.name}` : "Run"}
       subtitle={
         loaded
           ? describeRunHeadline({
@@ -226,7 +237,10 @@ const RunDetailContent: React.FC = () => {
           {data.run.errorMessage && (
             <Alert variant="error">
               <AlertTitle>Run failed</AlertTitle>
-              <AlertDescription className="whitespace-pre-wrap font-mono text-xs">
+              <AlertDescription
+                className="line-clamp-3 whitespace-pre-wrap font-mono text-xs"
+                title={data.run.errorMessage}
+              >
                 {data.run.errorMessage}
               </AlertDescription>
             </Alert>
@@ -255,13 +269,13 @@ const RunDetailContent: React.FC = () => {
             </CardContent>
           </Card>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid items-start gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader className="border-b">
-                <CardTitle className="text-base">Trigger payload</CardTitle>
+                <CardTitle className="text-base">Event data</CardTitle>
               </CardHeader>
-              <CardContent className="p-3">
-                <ResultValue value={data.run.triggerPayload} label="Trigger payload" hideLabel />
+              <CardContent className="min-w-0 overflow-x-auto p-3">
+                <ResultValue value={data.run.triggerPayload} label="Event data" hideLabel />
               </CardContent>
             </Card>
             <Card>
@@ -381,12 +395,6 @@ const StepRow: React.FC<{
             <span className="text-[10px] text-muted-foreground">
               {describeStepPath(step.actionPath)}
             </span>
-            {step.actionId && (
-              <Badge variant="secondary" className="text-[10px]">
-                {/* id-display: the author-chosen step id (user-authored), not a plugin definition id */}
-                id: <IdText value={step.actionId} />
-              </Badge>
-            )}
             {step.attempts > 1 && (
               <span className="text-[10px] text-muted-foreground">
                 {step.attempts} attempts

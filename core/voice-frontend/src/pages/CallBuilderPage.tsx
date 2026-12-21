@@ -340,7 +340,7 @@ function CallBuilderForm({
       <EditorBody index={editor.indexProps}>
         <EditorSection
           {...editor.sectionProps("basics")}
-          description="A name people recognise, and whether this is the flow used when nothing more specific applies."
+          description="A name people recognize, and whether this is the flow used when nothing more specific applies."
           summary={draft.name.trim() || "No name yet"}
         >
           <div className="grid gap-2">
@@ -378,16 +378,19 @@ function CallBuilderForm({
         <EditorSection
           {...editor.sectionProps("flow")}
           description="What the call says, and where each key, answer or silence leads. Connect every output; the call can loop back to a question a few times."
-          summary={`${draft.graph.nodes.length} node${draft.graph.nodes.length === 1 ? "" : "s"}${validation.valid ? "" : `, ${validation.errors.length} to fix`}`}
+          summary={`${draft.graph.nodes.length} step${draft.graph.nodes.length === 1 ? "" : "s"}${validation.valid ? "" : `, ${validation.errors.length} to fix`}`}
           actions={
-            <LocaleTabs
-              locales={SUPPORTED_LOCALES.map((l) => ({
-                code: l.code,
-                label: l.label,
-              }))}
-              active={locale}
-              onChange={setLocale}
-            />
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">Language</span>
+              <LocaleTabs
+                locales={SUPPORTED_LOCALES.map((l) => ({
+                  code: l.code,
+                  label: l.label,
+                }))}
+                active={locale}
+                onChange={setLocale}
+              />
+            </div>
           }
         >
           <FlowEditor
@@ -402,7 +405,7 @@ function CallBuilderForm({
         {mode === "create" && (
           <EditorSection
             {...editor.sectionProps("ownership")}
-            description="A team's flow is used for that team's calls and is managed by that team. Leave it global to use it for everyone."
+            description="A flow owned by a team is managed by that team. Choose No team (access by role) to use it for everyone."
             summary={draft.ownerTeamId ? "Owned by a team" : "Global"}
           >
             <TeamOwnershipPicker
@@ -441,7 +444,7 @@ function CallBuilderForm({
           createLabel="Create call flow"
           saveLabel="Save changes"
           summary={[
-            `${draft.graph.nodes.length} node${draft.graph.nodes.length === 1 ? "" : "s"}${draft.isDefault ? ", the default flow" : ""}`,
+            `${draft.graph.nodes.length} step${draft.graph.nodes.length === 1 ? "" : "s"}${draft.isDefault ? ", the default flow" : ""}`,
           ]}
           issues={issues}
           dirty={dirty}

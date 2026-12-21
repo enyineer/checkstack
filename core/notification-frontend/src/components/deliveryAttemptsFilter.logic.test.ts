@@ -4,6 +4,7 @@ import {
   buildChannelNameLookup,
   DEFAULT_ATTEMPT_FILTERS,
   emptyStateCopy,
+  formatAttemptDuration,
   hasActiveFilters,
 } from "./deliveryAttemptsFilter.logic";
 
@@ -64,5 +65,13 @@ describe("buildChannelNameLookup", () => {
   });
   it("says Unknown channel, never the raw id, for an unknown strategy", () => {
     expect(lookup("notification-gone.gone")).toBe("Unknown channel");
+  });
+});
+
+describe("formatAttemptDuration", () => {
+  it("shows milliseconds under a second and seconds above", () => {
+    expect(formatAttemptDuration({ durationMs: 420 })).toBe("420 ms");
+    expect(formatAttemptDuration({ durationMs: 5007 })).toBe("5.0 s");
+    expect(formatAttemptDuration({ durationMs: 1500 })).toBe("1.5 s");
   });
 });

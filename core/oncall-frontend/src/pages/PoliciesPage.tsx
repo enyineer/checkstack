@@ -8,7 +8,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import {
   oncallAccess,
   oncallResourceTypes,
@@ -53,7 +53,7 @@ const PoliciesPageContent: React.FC = () => {
   const requestDelete = async (policy: EscalationPolicy) => {
     const ok = await confirm({
       title: "Delete escalation policy",
-      description: `Delete ${policy.name}? Systems, groups and teams that use it keep their schedule and fall back to one level. This cannot be undone.`,
+      description: `Delete "${policy.name}"? Systems, groups and teams that use it keep their schedule and fall back to one level. This cannot be undone.`,
       confirmLabel: "Delete",
       variant: "danger",
     });
@@ -100,7 +100,9 @@ const PoliciesPageContent: React.FC = () => {
       cell: (p) => (
         <span className="text-sm">
           {p.levels.length} {p.levels.length === 1 ? "level" : "levels"}
-          {p.repeatCount > 0 ? `, repeated ${p.repeatCount}x` : ""}
+          {p.repeatCount > 0
+            ? `, repeated ${p.repeatCount === 1 ? "once" : countLabel({ count: p.repeatCount, singular: "time" })}`
+            : ""}
         </span>
       ),
     },
@@ -134,6 +136,7 @@ const PoliciesPageContent: React.FC = () => {
         {() => (
           <DataTable
             data={policies}
+            searchable={policies.length > 0}
             columns={columns}
             getRowId={(p) => p.id}
             searchPlaceholder="Search policies..."
@@ -145,7 +148,6 @@ const PoliciesPageContent: React.FC = () => {
                 actions={
                   canCreate ? (
                     <Button
-                      variant="secondary"
                       onClick={() => void navigate(createHref)}
                     >
                       <Plus className="mr-2 h-4 w-4" />

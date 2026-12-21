@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { validateWebhookUrl } from "./egress";
+import { describeDeliveryError, validateWebhookUrl } from "./egress";
 
 /** A lookup stub that always resolves a host to the given IP. */
 function lookupTo(address: string, family = 4) {
@@ -92,5 +92,47 @@ describe("validateWebhookUrl", () => {
   it("allows a public IPv4 literal", async () => {
     const result = await validateWebhookUrl({ url: "https://8.8.8.8/hook" });
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("describeDeliveryError", () => {
+  it("words a DNS failure the same for every channel, never the raw getaddrinfo text", () => {
+    const error = Object.assign(new Error("getaddrinfo ENOTFOUND smtp.acme.invalid"), {
+      code: "ENOTFOUND",
+    });
+    expect(describeDeliveryError({ error, host: "smtp.acme.invalid" })).toBe(
+      'Could not resolve host "smtp.acme.invalid".',
+    );
+    expect(describeDeliveryError({ error })).toBe('Could not resolve host "smtp.acme.invalid".');
+  });
+
+  it("maps refused connections, timeouts, rejected logins and certificate problems", () => {
+    expect(
+      describeDeliveryError({
+        error: Object.assign(new Error("connect ECONNREFUSED 10.0.0.1:587"), { code: "ECONNREFUSED" }),
+        host: "mail.acme.test",
+      }),
+    ).toBe('Connection refused by "mail.acme.test".');
+    expect(
+      describeDeliveryError({
+        error: Object.assign(new Error("Connection timeout"), { code: "ETIMEDOUT" }),
+        host: "mail.acme.test",
+      }),
+    ).toBe('Timed out waiting for "mail.acme.test".');
+    expect(
+      describeDeliveryError({
+        error: Object.assign(new Error("Invalid login: 535 5.7.8"), { code: "EAUTH" }),
+      }),
+    ).toBe("The server rejected the username or password.");
+    expect(
+      describeDeliveryError({
+        error: Object.assign(new Error("self-signed certificate"), { code: "DEPTH_ZERO_SELF_SIGNED_CERT" }),
+        host: "mail.acme.test",
+      }),
+    ).toBe('Could not verify the security certificate of "mail.acme.test".');
+  });
+
+  it("keeps the message of an unrecognized error", () => {
+    expect(describeDeliveryError({ error: new Error("550 mailbox full") })).toBe("550 mailbox full");
   });
 });

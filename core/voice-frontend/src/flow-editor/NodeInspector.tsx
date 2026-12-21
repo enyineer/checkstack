@@ -125,7 +125,7 @@ export function NodeInspector({
       )}
 
       <div className="grid gap-1">
-        <Label htmlFor={`${idPrefix}-id`}>Node name</Label>
+        <Label htmlFor={`${idPrefix}-id`}>Step name</Label>
         <Input
           id={`${idPrefix}-id`}
           value={draftId}
@@ -144,7 +144,7 @@ export function NodeInspector({
           }}
         />
         <p className="text-xs text-muted-foreground">
-          Only used to tell nodes apart in this editor.
+          Only used to tell steps apart in this editor.
         </p>
       </div>
       {!isEntry && (

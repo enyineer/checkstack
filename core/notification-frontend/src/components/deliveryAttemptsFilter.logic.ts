@@ -1,5 +1,6 @@
 import { unknownDefinitionLabel } from "@checkstack/frontend-api";
 import type { ListDeliveryAttemptsInput } from "@checkstack/notification-common";
+import { formatDuration } from "@checkstack/common";
 
 export const ATTEMPT_PAGE_SIZE = 25;
 
@@ -105,4 +106,9 @@ export function buildChannelNameLookup({
   );
   return (qualifiedId) =>
     names.get(qualifiedId) ?? unknownDefinitionLabel({ noun: "channel" });
+}
+
+/** How long a delivery took: milliseconds under a second, seconds above ("5.0 s"). */
+export function formatAttemptDuration({ durationMs }: { durationMs: number }): string {
+  return formatDuration({ ms: durationMs, fractional: true });
 }

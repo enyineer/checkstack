@@ -349,10 +349,10 @@ export class PagingService {
         {
           kind: SYSTEM_SUBJECT_KIND,
           id: page.systemId,
-          name: systemName ?? page.systemId,
+          name: systemName ?? "A system",
         },
       ],
-      action: { label: "Open page", url },
+      action: { label: "View on-call page", url },
       acknowledge: {
         actionId: ACKNOWLEDGE_PAGE_ACTION_ID,
         params: { systemId: page.systemId, pageId: page.id },
@@ -940,11 +940,11 @@ export class PagingService {
           {
             kind: SYSTEM_SUBJECT_KIND,
             id: page.systemId,
-            name: systemName ?? page.systemId,
+            name: systemName ?? "A system",
           },
         ],
         action: {
-          label: "Open page",
+          label: "View on-call page",
           url: resolveRoute(oncallRoutes.routes.pageDetail, {
             pageId: page.id,
           }),
@@ -1022,15 +1022,14 @@ export class PagingService {
 }
 
 export function pageBody({
-  page,
   systemName,
 }: {
-  page: PageRow;
+  page?: PageRow;
   systemName: string | null;
 }): string {
   const lines = [
-    `System: ${systemName ?? page.systemId}`,
-    "Acknowledge it to stop the escalation.",
+    `System: ${systemName ?? "unknown system"}.`,
+    "Acknowledge the page to stop the escalation.",
   ];
   return lines.join("\n\n");
 }

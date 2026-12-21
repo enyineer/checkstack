@@ -12,7 +12,7 @@ export const RUN_STATUS_OPTIONS: readonly DataTableFacetOption[] = [
   { value: "running", label: "Running" },
   { value: "success", label: "Success" },
   { value: "failed", label: "Failed" },
-  { value: "cancelled", label: "Cancelled" },
+  { value: "cancelled", label: "Canceled" },
   { value: "waiting", label: "Waiting" },
 ];
 

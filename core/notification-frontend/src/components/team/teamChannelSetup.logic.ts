@@ -101,7 +101,7 @@ export function sectionHint({
     }
     case "delivery": {
       if (progress.mode === "create" && !progress.verified) {
-        return progress.created ? "Confirm the channel first" : "Send the code first";
+        return "Available after the channel is verified";
       }
       return undefined;
     }
@@ -186,7 +186,9 @@ export function setupIssues({
   const issues: TeamChannelIssue[] = [];
   const describing = action.kind === "create" || (progress.mode === "edit" && action.kind === "save");
   if (describing) {
-    if (name.trim() === "") {
+    // Until a type is chosen the name field is not on the page yet; the type
+    // comes first, so do not ask for a field the person cannot see.
+    if (progress.typeChosen && name.trim() === "") {
       issues.push({
         section: "destination",
         anchor: TEAM_CHANNEL_NAME_ANCHOR,

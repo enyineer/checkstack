@@ -1005,7 +1005,7 @@ export function createAutomationRouter(deps: RouterDeps) {
           .update(schema.automationRuns)
           .set({
             status: "cancelled",
-            errorMessage: "Cancelled by operator",
+            errorMessage: "Canceled by an operator",
             finishedAt: now,
           })
           .where(eq(schema.automationRuns.id, input.id));

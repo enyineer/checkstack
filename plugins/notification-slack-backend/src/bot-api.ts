@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseRetryAfter, type Logger } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { describeDeliveryError } from "@checkstack/notification-backend-api";
 
 const slackApiResponseSchema = z.object({
   ok: z.boolean(),
@@ -66,7 +66,7 @@ export async function callSlackApi({
             : {}),
         };
   } catch (error) {
-    const message = extractErrorMessage(error, `Unknown Slack ${method} error`);
+    const message = describeDeliveryError({ error });
     logger.error(`Slack API ${method} request error`, { error: message });
     return { ok: false, error: `Slack API ${method} failed: ${message}` };
   }

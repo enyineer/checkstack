@@ -25,7 +25,7 @@ describe("on-call notification bodies", () => {
     });
     for (const claim of STATE_CLAIMS) expect(body).not.toMatch(claim);
     expect(body).toContain("Payments");
-    expect(body).toContain("Acknowledge it to stop the escalation.");
+    expect(body).toContain("Acknowledge the page to stop the escalation.");
   });
 
   it("no oncall source builds a notification body that asserts a state", () => {

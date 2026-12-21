@@ -30,8 +30,9 @@ describe("sipConfigSchema", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.message).toStartWith("Invalid SIP configuration:");
-      expect(result.message).toContain("host:");
-      expect(result.message).toContain("fromNumber:");
+      expect(result.message).toContain("without sip: or a port number");
+      expect(result.message).toContain("phone number to call from");
+      expect(result.message).not.toContain("fromNumber");
     }
     expect(resolveSipConfig({ input: undefined }).ok).toBe(false);
     expect(resolveSipConfig({ input: "x" }).ok).toBe(false);

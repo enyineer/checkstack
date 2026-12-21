@@ -100,6 +100,8 @@ export function routeFlowEdges({
     height: box.height,
   }));
   const edges: RoutingEdge[] = graph.edges.flatMap((edge) => {
+    // A loop to the same step is not drawn (the output row says so).
+    if (edge.from.nodeId === edge.to) return [];
     const source = geometry.get(edge.from.nodeId);
     const target = geometry.get(edge.to);
     const rowY = source?.portY[edge.from.port];

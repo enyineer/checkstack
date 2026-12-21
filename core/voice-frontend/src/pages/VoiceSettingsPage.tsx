@@ -10,12 +10,12 @@ import {
   wrapInSuspense,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
+import { AuthApi } from "@checkstack/auth-common";
 import {
   VoiceApi,
   voiceAccess,
   voiceResourceTypes,
   voiceRoutes,
-  type CallFlowSummary,
 } from "@checkstack/voice-common";
 import {
   Badge,
@@ -26,13 +26,11 @@ import {
   SettingsSection,
   useConfirm,
 } from "@checkstack/ui";
+import { flowDefaultLabel, flowScopeLabel } from "../flow-scope.logic";
 import { AssistantSection } from "../components/AssistantSection";
 import { PronunciationsSection } from "../components/PronunciationsSection";
 import { ProviderSection } from "../components/ProviderSection";
 import { SpeechLibrarySection } from "../components/SpeechLibrarySection";
-
-const scopeLabel = (flow: CallFlowSummary) =>
-  flow.scope.kind === "global" ? "Global" : "Team";
 
 const SettingsContent: React.FC = () => {
   const client = usePluginClient(VoiceApi);
@@ -43,6 +41,14 @@ const SettingsContent: React.FC = () => {
   const showSpeech = useSettingsSectionShown("speech");
   const showPronunciations = useSettingsSectionShown("pronunciations");
   const showAssistant = useSettingsSectionShown("assistant");
+
+  // Names only label the badges: an unreadable team list falls back to "A team".
+  const authClient = usePluginClient(AuthApi);
+  const teams = readyData(authClient.getTeams.useGatedQuery());
+  const teamNames = React.useMemo(
+    () => new Map((teams ?? []).map((team) => [team.id, team.name])),
+    [teams],
+  );
 
   const flowsRead = client.listCallFlows.useGatedQuery({});
   const readFlows = readyData(flowsRead)?.flows;
@@ -118,15 +124,19 @@ const SettingsContent: React.FC = () => {
                       className="flex flex-wrap items-center gap-3 px-4 py-3"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">
+                        <p className="break-words text-sm font-medium">
                           {flow.name}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {flow.nodeCount} node{flow.nodeCount === 1 ? "" : "s"}
+                          {flow.nodeCount} step{flow.nodeCount === 1 ? "" : "s"}
                         </p>
                       </div>
-                      <Badge variant="outline">{scopeLabel(flow)}</Badge>
-                      {flow.isDefault && <Badge>Default</Badge>}
+                      <Badge variant="outline">
+                        {flowScopeLabel({ flow, teamNames })}
+                      </Badge>
+                      {flow.isDefault && (
+                        <Badge>{flowDefaultLabel({ flow, teamNames })}</Badge>
+                      )}
                       <div className="flex gap-2">
                         {manage && !flow.isDefault && (
                           <Button
@@ -185,9 +195,7 @@ const SettingsContent: React.FC = () => {
             title="Voice provider"
             description="Which provider places the calls. Credentials are stored encrypted."
           >
-            <div className="p-4">
-              <ProviderSection />
-            </div>
+            <ProviderSection />
           </SettingsSection>
         )}
 
@@ -197,9 +205,7 @@ const SettingsContent: React.FC = () => {
             title="Speech providers"
             description="The speech library: how calls speak and listen. Install an engine, connect your own server or choose a cloud option."
           >
-            <div className="p-4">
-              <SpeechLibrarySection />
-            </div>
+            <SpeechLibrarySection />
           </SettingsSection>
         )}
 
@@ -209,9 +215,7 @@ const SettingsContent: React.FC = () => {
             title="Pronunciations"
             description="How calls say words of your own, such as product and team names."
           >
-            <div className="p-4">
-              <PronunciationsSection />
-            </div>
+            <PronunciationsSection />
           </SettingsSection>
         )}
 
@@ -221,9 +225,7 @@ const SettingsContent: React.FC = () => {
             title="Assistant"
             description="Which AI connection calls use to write speech and understand spoken answers."
           >
-            <div className="p-4">
-              <AssistantSection />
-            </div>
+            <AssistantSection />
           </SettingsSection>
         )}
       </div>

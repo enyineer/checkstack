@@ -38,6 +38,8 @@ export interface DeliveryStrategy {
   layoutConfig?: Record<string, unknown>;
   /** Markdown instructions for admins (setup guides, etc.) */
   adminInstructions?: string;
+  /** Where the service sends button clicks (channels with an Acknowledge button). */
+  interactionsUrl?: string;
 }
 
 /** How a channel finds each person, in plain words (no transport jargon). */

@@ -3,6 +3,7 @@ import type {
   EscalationPolicy,
   EscalationTarget,
 } from "@checkstack/oncall-common";
+import { countLabel } from "@checkstack/common";
 
 export type PolicySectionId = "general" | "levels";
 
@@ -187,7 +188,7 @@ export function describeChain({ draft }: { draft: PolicyDraft }): string {
   const repeat =
     draft.repeatCount === 0
       ? ""
-      : `, repeated ${draft.repeatCount} ${draft.repeatCount === 1 ? "time" : "times"}`;
+      : `, repeated ${draft.repeatCount === 1 ? "once" : countLabel({ count: draft.repeatCount, singular: "time" })}`;
   return `${levels} ${levels === 1 ? "level" : "levels"}${repeat}, up to ${minutes} minutes`;
 }
 

@@ -6,172 +6,236 @@
  * is never logged (see `describeConfig`).
  */
 import { configNumber, configString, secret } from "@checkstack/backend-api";
-import { field } from "@checkstack/common";
+import { defineForm, field } from "@checkstack/common";
 import { z } from "zod";
 
-export const sipConfigSchema = z
-  .object({
-    host: configString({})
-      .trim()
-      .min(1, "Trunk host is required")
-      .max(253)
-      .regex(
-        /^[A-Za-z0-9._:-]+$/,
-        "Trunk host must be a hostname or IP address, without scheme or port",
-      )
-      .describe("SIP trunk hostname or IP address"),
-    port: configNumber({})
-      .int()
-      .min(1)
-      .max(65_535)
-      .default(5060)
-      .describe("SIP trunk port"),
-    transport: field
-      .enum(["udp", "tcp"], {
-        label: "Transport",
+export const sipConfigSchema = defineForm(
+  z
+    .object({
+      host: field.ui(
+        configString({})
+          .trim()
+          .min(1, "Enter the server address of your phone provider")
+          .max(253)
+          .regex(
+            /^[A-Za-z0-9._:-]+$/,
+            "Enter just the address, without sip: or a port number",
+          ),
+        {
+          label: "Provider address",
+          description:
+            "The server address your phone provider gave you, for example sip.example.com.",
+          section: "provider",
+        },
+      ),
+      port: field.ui(
+        configNumber({}).int().min(1).max(65_535).default(5060),
+        {
+          label: "Provider port",
+          description: "Leave at 5060 unless your provider gave you another port.",
+          section: "provider",
+          advanced: true,
+        },
+      ),
+      transport: field.enum(["udp", "tcp"], {
+        label: "Connection type",
+        description: "How Checkstack connects to your provider.",
         labels: {
           udp: {
             label: "UDP",
-            description: "The usual choice for trunks and PBXes.",
+            description: "The usual choice for phone providers and PBXes.",
           },
           tcp: { label: "TCP", description: "For providers that require it." },
         },
         style: "segmented",
-      })
-      .default("udp")
-      .describe("Transport used to reach the SIP trunk"),
-    domain: configString({})
-      .trim()
-      .max(253)
-      .optional()
-      .describe("SIP domain for From and Request-URI (defaults to the host)"),
-    username: configString({})
-      .trim()
-      .max(128)
-      .optional()
-      .describe("Digest username (leave empty for IP-authenticated trunks)"),
-    password: secret({}).max(256).optional().describe("Digest password"),
-    fromNumber: configString({})
-      .trim()
-      .min(1, "A caller number is required")
-      .max(64)
-      .describe("Caller number (user part of From)"),
-    fromDisplayName: configString({})
-      .trim()
-      .max(64)
-      .optional()
-      .describe("Caller display name"),
-    stripPlus: z
-      .boolean()
-      .default(false)
-      .describe("Remove the leading + from dialled numbers"),
-    register: z
-      .boolean()
-      .default(false)
-      .describe("Register with the trunk before placing calls"),
-    registerExpiresSeconds: field
-      .duration({
-        label: "Registration lifetime",
-        description: "How long a registration lasts before it is renewed",
-        storedAs: "s",
-        integer: true,
-        min: "30s",
-        max: "1h",
-        presets: ["1m", "5m", "15m"],
-      })
-      .default(300),
-    publicAddress: configString({})
-      .trim()
-      .max(253)
-      .optional()
-      .describe(
-        "Address advertised in Contact and SDP. Defaults to the local interface address.",
+        section: "provider",
+        advanced: true,
+      }).default("udp"),
+      username: field.ui(configString({}).trim().max(128).optional(), {
+        label: "Username",
+        description:
+          "The account name your phone provider gave you. Leave empty if your provider recognizes your server by its IP address.",
+        section: "account",
+      }),
+      password: field.ui(secret({}).max(256).optional(), {
+        label: "Password",
+        description: "The password your phone provider gave you.",
+        section: "account",
+      }),
+      register: field.ui(z.boolean().default(false), {
+        label: "Sign in to the provider before calling",
+        description: "Turn on if your provider requires your server to sign in first.",
+        section: "account",
+      }),
+      fromNumber: field.ui(
+        configString({})
+          .trim()
+          .min(1, "Enter the phone number to call from")
+          .max(64),
+        {
+          label: "Caller number",
+          description: "The phone number people see when Checkstack calls them.",
+          section: "calls",
+        },
       ),
-    localSipPort: configNumber({})
-      .int()
-      .min(0)
-      .max(65_535)
-      .default(0)
-      .describe("Local SIP port; 0 picks any free port"),
-    rtpPortMin: configNumber({})
-      .int()
-      .min(1024)
-      .max(65_534)
-      .default(20_000)
-      .describe("First local UDP port used for RTP audio"),
-    rtpPortMax: configNumber({})
-      .int()
-      .min(1024)
-      .max(65_535)
-      .default(20_099)
-      .describe("Last local UDP port used for RTP audio"),
-    preferredCodec: field
-      .enum(["ulaw", "alaw"], {
-        label: "Preferred codec",
+      fromDisplayName: field.ui(configString({}).trim().max(64).optional(), {
+        label: "Caller name",
+        description: "The name shown next to the number, if your provider allows it.",
+        section: "calls",
+      }),
+      stripPlus: field.ui(z.boolean().default(false), {
+        label: "Dial numbers without the leading +",
+        description: "Turn on if your provider rejects numbers that start with +.",
+        section: "calls",
+      }),
+      ringTimeoutSeconds: field
+        .duration({
+          label: "Stop ringing after",
+          description: "Hang up when nobody answers within this time.",
+          storedAs: "s",
+          integer: true,
+          min: "5s",
+          max: "2m",
+          presets: ["15s", "30s", "1m"],
+          section: "calls",
+        })
+        .default(30),
+      maxCallSeconds: field
+        .duration({
+          label: "Maximum call length",
+          description: "Hang up calls running longer than this.",
+          storedAs: "s",
+          integer: true,
+          min: "10s",
+          max: "1h",
+          presets: ["5m", "10m", "30m"],
+          section: "calls",
+        })
+        .default(600),
+      domain: field.ui(configString({}).trim().max(253).optional(), {
+        label: "Provider domain",
+        description:
+          "Usually leave empty. Only needed if your provider gave you a separate domain from the address above.",
+        section: "network",
+        advanced: true,
+      }),
+      publicAddress: field.ui(configString({}).trim().max(253).optional(), {
+        label: "Public address of this server",
+        description:
+          "The address your provider should send audio to. Leave empty to use this server's own address; set it when Checkstack runs behind a router (NAT).",
+        section: "network",
+        advanced: true,
+      }),
+      localSipPort: field.ui(
+        configNumber({}).int().min(0).max(65_535).default(0),
+        {
+          label: "Local SIP port",
+          description: "The port Checkstack listens on for call signals. 0 picks any free port.",
+          section: "network",
+          advanced: true,
+        },
+      ),
+      rtpPortMin: field.ui(
+        configNumber({}).int().min(1024).max(65_534).default(20_000),
+        {
+          label: "Lowest audio port",
+          description: "The first UDP port Checkstack may use for call audio.",
+          section: "network",
+          advanced: true,
+        },
+      ),
+      rtpPortMax: field.ui(
+        configNumber({}).int().min(1024).max(65_535).default(20_099),
+        {
+          label: "Highest audio port",
+          description: "The last UDP port Checkstack may use for call audio.",
+          section: "network",
+          advanced: true,
+        },
+      ),
+      preferredCodec: field.enum(["ulaw", "alaw"], {
+        label: "Audio format",
+        description: "Which audio format to prefer. Most providers accept either.",
         labels: {
           ulaw: {
-            label: "G.711 u-law (PCMU)",
-            description: "North America and Japan.",
+            label: "u-law (North America and Japan)",
+            description: "The usual choice in North America and Japan.",
           },
           alaw: {
-            label: "G.711 A-law (PCMA)",
-            description: "Europe and most of the world.",
+            label: "A-law (Europe and most of the world)",
+            description: "The usual choice in Europe and most of the world.",
           },
         },
         style: "segmented",
-      })
-      .default("ulaw")
-      .describe("Audio codec offered first in the SDP"),
-    ringTimeoutSeconds: field
-      .duration({
-        label: "Ring timeout",
-        description: "Give up (CANCEL) when nobody answers within this time",
-        storedAs: "s",
-        integer: true,
-        min: "5s",
-        max: "2m",
-        presets: ["15s", "30s", "1m"],
-      })
-      .default(30),
-    maxCallSeconds: field
-      .duration({
-        label: "Maximum call length",
-        description: "Hang up calls running longer than this",
-        storedAs: "s",
-        integer: true,
-        min: "10s",
-        max: "1h",
-        presets: ["5m", "10m", "30m"],
-      })
-      .default(600),
-  })
-  .superRefine((value, context) => {
-    if (value.rtpPortMin > value.rtpPortMax) {
-      context.addIssue({
-        code: "custom",
-        path: ["rtpPortMax"],
-        message: "rtpPortMax must be greater than or equal to rtpPortMin",
-      });
-    }
-    if (
-      value.password !== undefined &&
-      value.password.length > 0 &&
-      !value.username
-    ) {
-      context.addIssue({
-        code: "custom",
-        path: ["username"],
-        message: "A username is required when a password is set",
-      });
-    }
-    if (value.register && !value.username) {
-      context.addIssue({
-        code: "custom",
-        path: ["register"],
-        message: "Registration needs a username (and usually a password)",
-      });
-    }
-  });
+        section: "network",
+        advanced: true,
+      }).default("ulaw"),
+      registerExpiresSeconds: field
+        .duration({
+          label: "Renew sign-in every",
+          description: "How often Checkstack signs in to the provider again.",
+          storedAs: "s",
+          integer: true,
+          min: "30s",
+          max: "1h",
+          presets: ["1m", "5m", "15m"],
+          section: "network",
+          advanced: true,
+        })
+        .default(300),
+    })
+    .superRefine((value, context) => {
+      if (value.rtpPortMin > value.rtpPortMax) {
+        context.addIssue({
+          code: "custom",
+          path: ["rtpPortMax"],
+          message: "The highest audio port must not be lower than the lowest",
+        });
+      }
+      if (
+        value.password !== undefined &&
+        value.password.length > 0 &&
+        !value.username
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["username"],
+          message: "Enter a username, or clear the password",
+        });
+      }
+      if (value.register && !value.username) {
+        context.addIssue({
+          code: "custom",
+          path: ["register"],
+          message: "Signing in needs a username (and usually a password)",
+        });
+      }
+    }),
+  {
+    sections: [
+      {
+        id: "provider",
+        title: "Phone provider",
+        description: "Where Checkstack places calls.",
+      },
+      {
+        id: "account",
+        title: "Account",
+        description: "How Checkstack signs in to your provider.",
+      },
+      {
+        id: "calls",
+        title: "Calls",
+        description: "What the person who answers sees and how long calls last.",
+      },
+      {
+        id: "network",
+        title: "Advanced settings",
+        description: "Only change these if your provider or network team asks you to.",
+      },
+    ],
+  },
+).schema;
 
 export type SipConfig = z.infer<typeof sipConfigSchema>;
 
@@ -182,12 +246,8 @@ export type ConfigResult =
 export function resolveSipConfig({ input }: { input: unknown }): ConfigResult {
   const parsed = sipConfigSchema.safeParse(input);
   if (parsed.success) return { ok: true, config: parsed.data };
-  const message = parsed.error.issues
-    .map((issue) => {
-      const path = issue.path.join(".");
-      return path.length > 0 ? `${path}: ${issue.message}` : issue.message;
-    })
-    .join("; ");
+  // The issue messages are plain sentences; the raw field key is not shown.
+  const message = parsed.error.issues.map((issue) => issue.message).join("; ");
   return { ok: false, message: `Invalid SIP configuration: ${message}` };
 }
 

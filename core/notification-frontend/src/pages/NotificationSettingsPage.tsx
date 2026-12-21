@@ -46,13 +46,13 @@ export const NotificationSettingsPage = () => {
   return (
     <SettingsPageLayout title="Notifications">
       <div className="space-y-6">
-        <TipBanner
+        {showChannels && <TipBanner
           plugin={notificationPluginMetadata}
           id="settings.intro"
           gate={{ open: "Personal settings: every signed-in user may do what it explains." }}
           title="Two pieces fit together: channels and follows"
           description="A channel is how you'd like to be reached (Slack DM, email, Telegram, etc.). What you follow decides what you hear about: a system, a group, an incident, or everything of one kind. Connect at least one channel, then use the Follow button wherever something is shown."
-        />
+        />}
         {showChannels && <UserChannelsSection />}
         {showSchedule && <DeliveryScheduleSection />}
         {showChatAccounts && <ChatAccountsSection />}

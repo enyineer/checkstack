@@ -1342,7 +1342,7 @@ const automationSettingsAccess: AccessRule
 
 ### automationSettingsPage
 ```ts
-const automationSettingsPage: { readonly pluginId: string; readonly id: "automations"; readonly group: "organization"; readonly label: "Automations"; readonly description: "How long finished automation runs and their artifacts are kept."; readonly icon: "Workflow"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; }; readonly keywords: readonly ["automation", "runs ...[len=1791 sha1=061b202ba3af]
+const automationSettingsPage: { readonly pluginId: string; readonly id: "automations"; readonly group: "organization"; readonly label: "Automations"; readonly description: "How long finished automation runs and their artifacts are kept."; readonly icon: "Workflow"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; }; readonly keywords: readonly ["automation", "runs ...[len=1809 sha1=982231d804a6]
 ```
 
 ### automationStoryLink

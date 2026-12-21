@@ -22,7 +22,7 @@ export const notificationRoutes = mergeRoutes(
         path: "/",
         ia: {
           parent: IaNodes.settingsPersonal,
-          label: "Notifications inbox",
+          label: "Notifications",
           listed: false,
           keywords: ["inbox", "unread"],
         },

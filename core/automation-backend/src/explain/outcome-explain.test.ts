@@ -46,7 +46,7 @@ describe("explainOutcomeTrigger", () => {
     const all = titles(result.items).join("\n");
     expect(all).toContain("Target:");
     expect(all).toContain("Outcome edge:");
-    expect(all).toContain("Behaviour");
+    expect(all).toContain("Behavior");
     expect(JSON.stringify(result.items)).toContain("Payments");
     expect(result.outcome.edge?.verdict).toBeDefined();
   });
@@ -130,6 +130,6 @@ describe("explainOutcomeFiring", () => {
     } as Parameters<typeof explainOutcomeFiring>[0]);
     const all = titles(items).join("\n");
     expect(all).toContain("Target");
-    expect(all).toContain("Behaviour");
+    expect(all).toContain("Behavior");
   });
 });

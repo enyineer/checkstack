@@ -81,7 +81,7 @@ const AutomationsIndexContent: React.FC<{ routeTab: AutomationTab }> = ({
   return (
     <PageLayout
       title="Automations"
-      subtitle="Trigger-driven workflows that react to platform events"
+      subtitle="Do things automatically when something happens, like opening an incident or posting to Slack"
       loading={surfaceLoading || readLoading || createLoading}
       allowed={canAccessSurface}
       createAction={

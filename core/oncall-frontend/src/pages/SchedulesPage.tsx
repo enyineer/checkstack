@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { formatTimeZone } from "../time-zone-label";
 import { Link, useNavigate } from "react-router";
 import { Edit2, PhoneCall, Plus, Trash } from "lucide-react";
 import {
@@ -56,7 +57,7 @@ const SchedulesPageContent: React.FC = () => {
   const requestDelete = async (schedule: ScheduleSummary) => {
     const ok = await confirm({
       title: "Delete schedule",
-      description: `Delete ${schedule.name}? Systems, groups and teams attached to it have nobody on call afterwards, and escalation levels that name it lose that target. This cannot be undone.`,
+      description: `Delete "${schedule.name}"? Systems, groups and teams attached to it have nobody on call afterwards, and escalation levels that name it lose that target. This cannot be undone.`,
       confirmLabel: "Delete",
       variant: "danger",
     });
@@ -100,11 +101,11 @@ const SchedulesPageContent: React.FC = () => {
       id: "zone",
       header: "Time zone",
       sortValue: (s) => s.timeZone,
-      cell: (s) => <span className="font-mono text-sm">{s.timeZone}</span>,
+      cell: (s) => <span className="text-sm">{formatTimeZone({ timeZone: s.timeZone })}</span>,
     },
     {
       id: "source",
-      header: "Source",
+      header: "Rotation",
       cell: (s) =>
         s.providerId === NATIVE_PROVIDER ? (
           <span className="text-sm">
@@ -146,6 +147,7 @@ const SchedulesPageContent: React.FC = () => {
         {() => (
           <DataTable
             data={schedules}
+            searchable={schedules.length > 0}
             columns={columns}
             getRowId={(s) => s.id}
             searchPlaceholder="Search schedules..."
@@ -157,7 +159,6 @@ const SchedulesPageContent: React.FC = () => {
                 actions={
                   canCreate ? (
                     <Button
-                      variant="secondary"
                       onClick={() => void navigate(createHref)}
                     >
                       <Plus className="mr-2 h-4 w-4" />
@@ -182,7 +183,11 @@ const SchedulesPageContent: React.FC = () => {
                   {s.name}
                 </Link>
                 <div className="mt-1 text-xs text-muted-foreground">
-                  {s.timeZone}
+                  {formatTimeZone({ timeZone: s.timeZone })}
+                  {" - "}
+                  {s.providerId === NATIVE_PROVIDER
+                    ? `${s.layerCount} ${s.layerCount === 1 ? "layer" : "layers"}`
+                    : `Mirrors ${providerLabel({ providerId: s.providerId, providers })}`}
                 </div>
                 <div className="mt-2">{rowActions(s)}</div>
               </div>

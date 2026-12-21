@@ -1,9 +1,9 @@
-import { markdownMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
+import { describeDeliveryError, markdownMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
 import { z } from "zod";
 import { createBackendPlugin, Versioned, parseRetryAfter, secret } from "@checkstack/backend-api";
 import { buildWebexMarkdown, WEBEX_MAX_MARKDOWN_BYTES } from "./message";
 import { pluginMetadata } from "./plugin-metadata";
-import { extractErrorMessage, defineForm, field } from "@checkstack/common";
+import { defineForm, field } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Configuration Schemas
@@ -118,7 +118,7 @@ const WEBEX_API_BASE = "https://webexapis.com/v1";
 const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
   id: "webex",
   label: "Webex",
-  description: "Send notifications via Webex direct messages",
+  description: "Get notifications in Webex chat",
   icon: "MessageSquare",
 
   config: new Versioned({
@@ -206,7 +206,7 @@ const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
         externalId: result.id,
       };
     } catch (error) {
-      const message = extractErrorMessage(error, "Unknown Webex API error");
+      const message = describeDeliveryError({ error });
       return {
         success: false,
         error: `Failed to send Webex message: ${message}`,

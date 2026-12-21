@@ -13,7 +13,7 @@ const providers = [{ id: "oncall-pagerduty.pagerduty", label: "PagerDuty" }];
 describe("paging-sync target draft", () => {
   test("asks for the provider, then the connection, then a name", () => {
     expect(targetDraftIssues({ draft: emptyTargetDraft() })).toEqual([
-      "Pick the incident system to mirror pages to.",
+      "Pick the incident tool to mirror pages to.",
       "Give the target a name.",
     ]);
     const withProvider = changeDraftProvider({

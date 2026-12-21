@@ -218,7 +218,7 @@ describe("FlowNodeCard", () => {
     const view = renderCard({ id: "alert" });
     expect(view.getByLabelText("Input of Ask for a key")).toBeTruthy();
     expect(
-      view.getByLabelText("Drag from Press 1 of Ask for a key to a node"),
+      view.getByLabelText("Drag from Press 1 of Ask for a key to a step"),
     ).toBeTruthy();
     // An outcome card ends the call: an input and no outputs.
     const ack = renderCard({ id: "acknowledge" });
@@ -419,7 +419,7 @@ describe("NodeInspector", () => {
         onSetEntry={() => calls.push("entry")}
       />,
     );
-    const name = view.getByLabelText("Node name");
+    const name = view.getByLabelText("Step name");
     type(name, "no thanks");
     fireEvent.blur(name);
     fireEvent.click(view.getByRole("button", { name: /^Delete/ }));
@@ -437,7 +437,7 @@ describe("NodeInspector", () => {
         onRename={(to) => calls.push(to)}
       />,
     );
-    const name = view.getByLabelText("Node name") as HTMLInputElement;
+    const name = view.getByLabelText("Step name") as HTMLInputElement;
     type(name, "alert");
     fireEvent.blur(name);
     expect(calls).toEqual([]);
@@ -606,7 +606,7 @@ describe("FlowEditor", () => {
     expect(view.getByTestId("flow-node-alert")).toBeTruthy();
     expect(view.getByTestId("node-inspector")).toBeTruthy();
     expect(
-      view.getByRole("button", { name: "Add node: Ask for a key" }),
+      view.getByRole("button", { name: "Add step: Ask for a key" }),
     ).toBeTruthy();
     expect(view.getByRole("button", { name: "Tidy up" })).toBeTruthy();
     expect(view.getByRole("button", { name: "Fit view" })).toBeTruthy();
@@ -690,7 +690,7 @@ describe("FlowEditor", () => {
   it("adding a node while an output is selected connects it", async () => {
     const view = await renderEditor();
     fireEvent.click(port(view, "alert-9"));
-    fireEvent.click(view.getByRole("button", { name: "Add node: Say" }));
+    fireEvent.click(view.getByRole("button", { name: "Add step: Say" }));
     expect(edgesOf(view).find((edge) => edge.startsWith("alert#9"))).toBe(
       "alert#9>say",
     );
@@ -857,19 +857,19 @@ describe("a plugin's node type, rendered generically", () => {
 
   it("offers it in the palette beside the built-in types, with its label and description", async () => {
     const view = await mount();
-    const button = view.getByRole("button", { name: "Add node: Spoken menu" });
+    const button = view.getByRole("button", { name: "Add step: Spoken menu" });
     expect(button.getAttribute("title")).toBe(
       "Ask a question; each choice has its own output.",
     );
     // Registry order: the built-in "Ask for a key" (20) comes before the plugin's menu (25), "Listen" (30) after.
     const labels = view
-      .getAllByRole("button", { name: /^Add node:/ })
+      .getAllByRole("button", { name: /^Add step:/ })
       .map((candidate) => candidate.getAttribute("aria-label"));
-    expect(labels.indexOf("Add node: Spoken menu")).toBeGreaterThan(
-      labels.indexOf("Add node: Ask for a key"),
+    expect(labels.indexOf("Add step: Spoken menu")).toBeGreaterThan(
+      labels.indexOf("Add step: Ask for a key"),
     );
-    expect(labels.indexOf("Add node: Spoken menu")).toBeLessThan(
-      labels.indexOf("Add node: Listen"),
+    expect(labels.indexOf("Add step: Spoken menu")).toBeLessThan(
+      labels.indexOf("Add step: Listen"),
     );
   });
 
@@ -877,7 +877,7 @@ describe("a plugin's node type, rendered generically", () => {
     const changes: FlowGraph[] = [];
     const view = await mount({ onGraph: (graph) => changes.push(graph) });
     fireEvent.click(
-      view.getByRole("button", { name: "Add node: Spoken menu" }),
+      view.getByRole("button", { name: "Add step: Spoken menu" }),
     );
     const added = changes
       .at(-1)!
@@ -1061,7 +1061,7 @@ describe("FlowCanvas outputs follow the configured keys", () => {
     rerender(added);
     expect(view.getByTestId("port-alert-3")).toBeTruthy();
     expect(
-      view.getByLabelText("Drag from Press 3 of Ask for a key to a node"),
+      view.getByLabelText("Drag from Press 3 of Ask for a key to a step"),
     ).toBeTruthy();
     const connected = connect({
       graph: added,
@@ -1079,7 +1079,7 @@ describe("FlowCanvas outputs follow the configured keys", () => {
     rerender(removed);
     expect(view.queryByTestId("port-alert-2")).toBeNull();
     expect(
-      view.queryByLabelText("Drag from Press 2 of Ask for a key to a node"),
+      view.queryByLabelText("Drag from Press 2 of Ask for a key to a step"),
     ).toBeNull();
     expect(view.getByTestId("port-alert-3")).toBeTruthy();
   });

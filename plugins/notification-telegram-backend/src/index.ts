@@ -1,4 +1,4 @@
-import { notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
+import { describeDeliveryError, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
 import { z } from "zod";
 import { Bot } from "grammy";
 import { createBackendPlugin, Versioned, parseRetryAfter, secret } from "@checkstack/backend-api";
@@ -99,7 +99,12 @@ type TelegramUserConfig = z.infer<typeof telegramUserConfigSchema>;
 // Instructions
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-const adminInstructions = `
+const adminInstructions = ({
+  publicBaseUrl,
+}: {
+  publicBaseUrl: string | undefined;
+}): string =>
+  `
 ## Setup a Telegram Bot
 
 1. Open [@BotFather](https://t.me/BotFather) in Telegram
@@ -118,7 +123,7 @@ Incident notifications can carry an **Acknowledge** button. Telegram sends the c
 
 \`\`\`bash
 curl "https://api.telegram.org/bot<TOKEN>/setWebhook" \\
-  -d url=<BASE_URL>/api/notification/interactions/notification-telegram.telegram \\
+  -d url=${publicBaseUrl ?? "https://your-checkstack-address"}/api/notification/interactions/notification-telegram.telegram \\
   -d secret_token=<SECRET> \\
   -d allowed_updates='["callback_query"]'
 \`\`\`
@@ -264,7 +269,7 @@ function createTelegramStrategy({
   return {
     id: "telegram",
     label: "Telegram",
-    description: "Send notifications via Telegram bot messages",
+    description: "Get notifications in Telegram",
     icon: "Send",
 
     config: new Versioned({
@@ -356,7 +361,7 @@ function createTelegramStrategy({
           thread: notification.thread,
         });
       } catch (error) {
-        const message = extractErrorMessage(error, "Unknown Telegram API error");
+        const message = describeDeliveryError({ error });
         return {
           success: false,
           error: `Failed to send Telegram message: ${message}`,
@@ -387,7 +392,7 @@ function createTelegramStrategy({
           thread: undefined,
         });
       } catch (error) {
-        const message = extractErrorMessage(error, "Unknown Telegram API error");
+        const message = describeDeliveryError({ error });
         return {
           success: false,
           error: `Failed to send Telegram digest: ${message}`,

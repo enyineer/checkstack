@@ -56,8 +56,8 @@ describe("ScriptPreview", () => {
     },
     {
       stepId: "acknowledge",
-      kind: "Records",
-      text: 'acknowledge. Says "Acknowledged."',
+      kind: "Ends the call",
+      text: 'Acknowledges the page and says "Acknowledged."',
       outputs: [{ port: "done", label: "Then", goesTo: "hangs up" }],
     },
   ];
@@ -70,7 +70,7 @@ describe("ScriptPreview", () => {
     expect(getAllByText(/to acknowledge/).length).toBeGreaterThan(0);
     expect(getByText("Press 1")).toBeTruthy();
     expect(getAllByText(/goes to acknowledge/).length).toBe(1);
-    expect(getByText("Records:")).toBeTruthy();
+    expect(getByText("Ends the call:")).toBeTruthy();
   });
 
   it("shows the verb a node type chose, so a plugin's node reads like a built-in one", () => {
@@ -243,7 +243,7 @@ describe("AssistantView", () => {
         canChange
       />,
     );
-    expect(getByText("Assistant off")).toBeTruthy();
+    expect(getByText("AI wording is off")).toBeTruthy();
     expect(getByText(/No connection is chosen/)).toBeTruthy();
   });
 
@@ -260,7 +260,7 @@ describe("AssistantView", () => {
         canChange
       />,
     );
-    expect(getByText("Assistant on")).toBeTruthy();
+    expect(getByText("AI wording is on")).toBeTruthy();
   });
 
   it("explains a missing AI plugin instead of offering a picker", () => {

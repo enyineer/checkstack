@@ -113,6 +113,7 @@ export {
   resolveOutboundCaIf,
   withTrustCheckstackCertificates,
 } from "./outbound-tls-trust";
+export { withDecryptedField } from "./config-secret-migration";
 export type {
   InternalSecretsService,
   SecretMaskingContext,

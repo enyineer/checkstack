@@ -103,6 +103,15 @@ export const NotificationsPage = () => {
   const notificationsData = readyData(notificationsQuery);
   const threads = notificationsData?.items ?? [];
   const total = notificationsData?.total ?? 0;
+  // How many conversations still have something unread: the same unit as
+  // `total` (a "+3 updates" card counts once), so the two read together.
+  // false-all-clear-safe: only decides whether "Mark all read" is enabled and what the count line says; a failed read leaves both as if unknown.
+  const unreadQuery = notificationClient.getNotificationThreads.useGatedQuery({
+    limit: 1,
+    offset: 0,
+    unreadOnly: true,
+  });
+  const unreadTotal = readyData(unreadQuery)?.total;
 
   // Deleting or reading the last card of a page can leave it empty while
   // earlier pages still exist: step back instead of showing an empty state.
@@ -180,14 +189,20 @@ export const NotificationsPage = () => {
   return (
     <PageLayout title="Notifications">
       <div className="space-y-4">
-        {/* Number-led summary header: the page's one hero moment. */}
+        {/* Number-led summary header: the page's one hero moment. Nothing to
+            summarize on an empty inbox, so the empty state speaks alone. */}
+        {!(notificationsData && total === 0 && filter === "all") && (
         <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-border bg-card p-[var(--d-pad)]">
           <div>
             <p className="leading-none">
               {/* No "0" for a count that could not be read. */}
               {notificationsData ? <KpiValue value={total} /> : <span aria-hidden>-</span>}{" "}
               <span className="text-xs text-muted-foreground">
-                {filter === "unread" ? "unread" : "notifications"}
+                {filter === "unread"
+                  ? "unread"
+                  : unreadTotal === undefined
+                    ? "notifications"
+                    : `notifications, ${unreadTotal} unread`}
               </span>
             </p>
           </div>
@@ -233,12 +248,13 @@ export const NotificationsPage = () => {
               variant="secondary"
               size="sm"
               onClick={handleMarkAllAsRead}
-              disabled={markAllAsReadMutation.isPending}
+              disabled={markAllAsReadMutation.isPending || unreadTotal === 0}
             >
               <Check className="h-4 w-4 mr-1" /> Mark all read
             </Button>
           </div>
         </div>
+        )}
 
         {/* Notifications list */}
         <QueryBoundary
@@ -274,7 +290,7 @@ export const NotificationsPage = () => {
             description={
               filter === "unread"
                 ? "No unread notifications. Switch the filter to All to see earlier ones."
-                : "You're all caught up. New notifications about systems you're subscribed to will show up here."
+                : "No notifications yet. Follow a system, group or incident and what happens to it shows up here."
             }
             icon={<Bell className="h-10 w-10" />}
           />
@@ -360,7 +376,7 @@ export const NotificationsPage = () => {
                           <div className="flex gap-2 mt-2">
                             <Link
                               to={notification.action.url}
-                              className="text-sm text-primary hover:text-primary/80"
+                              className="text-sm font-medium text-link underline-offset-2 hover:underline"
                               onClick={() => {
                                 if (group.unreadCount > 0) {
                                   handleMarkThreadAsRead(group.key);
@@ -409,8 +425,9 @@ export const NotificationsPage = () => {
                           disabled={deleteMutation.isPending}
                           title="Delete"
                           aria-label="Delete"
+                          className="group/delete"
                         >
-                          <Trash className="h-4 w-4 text-destructive" />
+                          <Trash className="h-4 w-4 text-muted-foreground group-hover/delete:text-destructive" />
                         </Button>
                       </div>
                     </div>

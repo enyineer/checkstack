@@ -136,7 +136,7 @@ export function nodeLabelOf({
   nodeTypes: FlowNodeTypes;
 }): string {
   const node = graph.nodes.find((candidate) => candidate.id === id);
-  if (!node) return "Unknown node";
+  if (!node) return "Unknown step";
   const titleOf = (candidate: FlowNode) =>
     nodeTitle({ node: candidate, catalog: nodeTypes.catalog });
   const title = titleOf(node);
@@ -185,14 +185,18 @@ export function nodeOptions({
   graph,
   locale,
   nodeTypes,
+  fromNodeId,
 }: {
   graph: FlowGraph;
   locale: string;
   nodeTypes: FlowNodeTypes;
+  /** The step whose output is being wired: its own option reads "Repeat this step". */
+  fromNodeId?: string;
 }): NodeOption[] {
   return outlineOrder({ graph, catalog: nodeTypes.catalog }).flatMap((id) => {
     const node = graph.nodes.find((candidate) => candidate.id === id);
     if (!node) return [];
+    if (id === fromNodeId) return [{ id, label: "Repeat this step" }];
     const label = nodeLabelOf({ graph, id, locale, nodeTypes });
     // A label that already quotes the card says enough; a plain title gets a hint.
     const summary =
@@ -293,6 +297,9 @@ export function createNode({
   };
 }
 
+/** What an output that leads back to its own step says. */
+export const SELF_LOOP_LABEL = "Repeats this step";
+
 /** Where an output goes in words: the target node's label or "Not connected". */
 export function destinationLabelOf({
   graph,
@@ -308,9 +315,10 @@ export function destinationLabelOf({
   nodeTypes: FlowNodeTypes;
 }): string {
   const destination = currentChoice({ graph, nodeId, port });
-  return destination.kind === "node"
-    ? nodeLabelOf({ graph, id: destination.id, locale, nodeTypes })
-    : "Not connected";
+  if (destination.kind !== "node") return "Not connected";
+  // A loop back to the same step reads as a repeat, not as a second question.
+  if (destination.id === nodeId) return SELF_LOOP_LABEL;
+  return nodeLabelOf({ graph, id: destination.id, locale, nodeTypes });
 }
 
 /** One output row of a node as the editors show it. */
@@ -529,7 +537,11 @@ export function toCanvasEdges({
   graph: FlowGraph;
   selectedId: string | undefined;
 }): FlowCanvasEdge[] {
-  return graph.edges.map((edge) => ({
+  // A loop back to its own step is not drawn (it would wrap the whole card in
+  // a dashed box): the output row says "Repeats this step" instead.
+  return graph.edges
+    .filter((edge) => edge.from.nodeId !== edge.to)
+    .map((edge) => ({
     id: edgeIdOf({ nodeId: edge.from.nodeId, port: edge.from.port }),
     source: edge.from.nodeId,
     sourceHandle: edge.from.port,

@@ -118,7 +118,7 @@ describe("postJson", () => {
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.error).toBe(
-          "Failed to send Slack notification: ECONNREFUSED",
+          "Failed to send Slack notification: Connection refused.",
         );
       }
       expect(logger.error).toHaveBeenCalledTimes(1);

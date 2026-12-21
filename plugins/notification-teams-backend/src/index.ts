@@ -1,10 +1,10 @@
-import { SUBJECT_STATUS_EMOJI, markdownMessageFormat, type NotificationThreadEvent, notificationStrategyExtensionPoint, omittedSubjectCount, stripUnsafeMarkdownLinks, toRichNotification, truncateText, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy, type RichNotification, type StrategyOAuthConfig } from "@checkstack/notification-backend-api";
+import { describeDeliveryError, SUBJECT_STATUS_EMOJI, markdownMessageFormat, type NotificationThreadEvent, notificationStrategyExtensionPoint, omittedSubjectCount, stripUnsafeMarkdownLinks, toRichNotification, truncateText, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy, type RichNotification, type StrategyOAuthConfig } from "@checkstack/notification-backend-api";
 import { z } from "zod";
 import { createBackendPlugin, configString, Versioned, parseRetryAfter, secret } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import { escapeTeamsMarkdown } from "./markdown";
 import { buildDigestCard } from "./digest";
-import { extractErrorMessage, defineForm, field } from "@checkstack/common";
+import { defineForm, field } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Configuration Schemas
@@ -358,7 +358,7 @@ function idTokenClaims({ idToken }: { idToken: unknown }): { oid?: string; name?
 const teamsStrategy: NotificationStrategy<TeamsConfig> = {
   id: "teams",
   label: "Microsoft Teams",
-  description: "Send notifications via Microsoft Teams personal chat",
+  description: "Get notifications in Microsoft Teams chat",
   icon: "MessageSquareMore",
 
   config: new Versioned({
@@ -573,7 +573,7 @@ async function postCard({
         externalId: messageData.id,
       };
     } catch (error) {
-      const message = extractErrorMessage(error, "Unknown Graph API error");
+      const message = describeDeliveryError({ error });
       logger.error("Teams notification error", { error: message });
       return {
         success: false,

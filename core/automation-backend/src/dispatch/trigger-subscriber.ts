@@ -806,7 +806,7 @@ async function respectConcurrencyModeInner(
     case "queued": {
       // v1: queued behaves like parallel within max_runs. Real FIFO
       // queueing requires its own coordination queue, which we add in a
-      // follow-up. Behaviour stays correct (no double-fire) under the
+      // follow-up. Behavior stays correct (no double-fire) under the
       // existing work-queue mode.
       const count = await args.deps.runStore.countActiveRuns(
         args.automationId,

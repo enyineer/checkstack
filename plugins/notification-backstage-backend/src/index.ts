@@ -1,6 +1,5 @@
-import { buildPlainTextMessage, createWebhookFetch, notificationStrategyExtensionPoint, plainTextMessageFormat, toRichNotification, type NotificationPayload, type NotificationStrategy, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
+import { describeDeliveryError, buildPlainTextMessage, createWebhookFetch, notificationStrategyExtensionPoint, plainTextMessageFormat, toRichNotification, type NotificationPayload, type NotificationStrategy, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { Versioned, createBackendPlugin } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   backstageConfig,
@@ -106,7 +105,7 @@ function createBackstageStrategy({
   return {
     id: "backstage",
     label: "Backstage",
-    description: "Send notifications to your Backstage developer portal",
+    description: "Get notifications in your Backstage portal",
     icon: "LayoutDashboard",
 
     config: backstageConfig,
@@ -277,9 +276,9 @@ function createBackstageStrategy({
         };
       } catch (error) {
         logger?.error?.("Failed to send notification to Backstage", {
-          error: extractErrorMessage(error),
+          error: describeDeliveryError({ error }),
         });
-        return { success: false, error: extractErrorMessage(error) };
+        return { success: false, error: describeDeliveryError({ error }) };
       }
     },
   };

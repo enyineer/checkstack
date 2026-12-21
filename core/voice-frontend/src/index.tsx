@@ -20,7 +20,7 @@ export default createFrontendPlugin({
     pages: [
       {
         descriptor: voiceSettingsPage,
-        sectionLayout: "stack",
+        sectionLayout: "tabs",
         load: () =>
           import("./pages/VoiceSettingsPage").then((m) => ({
             default: m.VoiceSettingsPage,

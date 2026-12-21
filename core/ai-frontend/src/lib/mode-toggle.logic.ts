@@ -17,8 +17,8 @@ export const PERMISSION_MODE_OPTIONS: ReadonlyArray<{
   value: AiPermissionMode;
   label: string;
 }> = [
-  { value: "approve", label: "Approve" },
-  { value: "auto", label: "Auto" },
+  { value: "approve", label: "Ask before changes" },
+  { value: "auto", label: "Apply changes automatically" },
 ];
 
 /**

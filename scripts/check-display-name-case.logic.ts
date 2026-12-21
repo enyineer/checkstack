@@ -48,6 +48,11 @@ export const PROPER_NOUNS: ReadonlySet<string> = new Set([
   "Playwright",
   // A language name ("Whisper base, English only").
   "English",
+  // Regions ("North America and Japan (u-law)").
+  "North",
+  "America",
+  "Japan",
+  "Europe",
   "I",
 ]);
 

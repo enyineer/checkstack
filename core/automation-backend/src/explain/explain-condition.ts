@@ -22,6 +22,7 @@ import {
   inspectTimeCondition,
 } from "../dispatch/structured-conditions";
 import { describeValue, explainFilter } from "./explain-filter";
+import { formatInstant } from "./format-instant";
 
 /**
  * The clock a `time` condition is explained against. `label` says in words
@@ -359,7 +360,7 @@ function explainTime({
         passed: outcome.passed,
         actual,
         expected,
-        detail: `Checked against ${ctx.clock.label} (${ctx.clock.now.toISOString()}), read in the ${outcome.timezone} timezone.${reason}${edgeNote({ condition, clock: ctx.clock, passed: outcome.passed })}`,
+        detail: `Checked against ${ctx.clock.label} (${formatInstant({ date: ctx.clock.now })}), read in the ${outcome.timezone} timezone.${reason}${edgeNote({ condition, clock: ctx.clock, passed: outcome.passed })}`,
         depth,
       },
     ],
@@ -383,7 +384,7 @@ function edgeNote({
   if (!clock.until) return "";
   const later = inspectTimeCondition(condition, clock.until);
   if (later.passed === passed) return "";
-  return ` A window edge fell while the step ran: at ${clock.until.toISOString()} (${WEEKDAYS[later.weekday]} ${formatHhmm(later.minutes)}) it ${later.passed ? "holds" : "does not hold"}, so the recorded verdict may come from either side of it.`;
+  return ` A window edge fell while the step ran: at ${formatInstant({ date: clock.until })} (${WEEKDAYS[later.weekday]} ${formatHhmm(later.minutes)}) it ${later.passed ? "holds" : "does not hold"}, so the recorded verdict may come from either side of it.`;
 }
 
 function explainState({
@@ -494,7 +495,7 @@ function explainOutcome({
           passed: inspection.passed,
           actual: "This run has no system",
           expected: "the run is about at least one system",
-          detail: `${outcomeText} A run gets its system from an outcome trigger, a trigger about a system, or a set_subject step.`,
+          detail: `${outcomeText} A run gets its system from an outcome trigger, a trigger about a system, or a step that sets the run's systems.`,
           depth,
         },
       ],

@@ -117,7 +117,7 @@ const pushoverStrategy: NotificationStrategy<
 > = {
   id: "pushover",
   label: "Pushover",
-  description: "Send notifications via Pushover mobile app",
+  description: "Get notifications in the Pushover app",
   icon: "Smartphone",
 
   config: new Versioned({

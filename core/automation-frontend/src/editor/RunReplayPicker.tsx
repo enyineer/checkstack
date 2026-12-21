@@ -115,7 +115,7 @@ export const ExampleDataBar: React.FC = () => {
       <p
         role="status"
         className={cn(
-          "min-w-0 flex-1 text-xs",
+          "min-w-0 basis-full flex-1 text-xs sm:basis-auto",
           source.tone === "warning" ? "text-status-warn" : "text-muted-foreground",
         )}
       >

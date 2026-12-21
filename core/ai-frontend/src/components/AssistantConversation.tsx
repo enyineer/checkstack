@@ -30,7 +30,9 @@ import {
   Spinner,
   cn,
 } from "@checkstack/ui";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { resolveRoute } from "@checkstack/common";
+import { integrationRoutes } from "@checkstack/integration-common";
 import { inAppQueryLink } from "../in-app-link";
 import {
   readyData,
@@ -39,6 +41,7 @@ import {
 } from "@checkstack/frontend-api";
 import {
   AiApi,
+  OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID,
   pluginMetadata,
   type AiPermissionMode,
   type ChatPageContext,
@@ -687,9 +690,9 @@ export function AssistantConversation({
       <Select value={connectionId} onValueChange={setConnectionId}>
         <SelectTrigger
           className={triggerClass ?? "w-48"}
-          aria-label="Integration"
+          aria-label="AI connection"
         >
-          <SelectValue placeholder="Integration" />
+          <SelectValue placeholder="AI connection" />
         </SelectTrigger>
         <SelectContent>
           {integrations.map((i) => (
@@ -711,6 +714,7 @@ export function AssistantConversation({
           ))}
         </SelectContent>
       </Select>
+      <span className="text-xs text-muted-foreground">Changes:</span>
       {/* Approve surfaces a confirm card for changes; Auto applies
           non-destructive changes immediately. Destructive actions always
           require confirmation regardless of this setting. */}
@@ -722,8 +726,8 @@ export function AssistantConversation({
       >
         <SelectTrigger
           className={triggerClass ?? "w-36"}
-          aria-label="Permission mode"
-          title="Approve: confirm each change. Auto: apply non-destructive changes immediately. Destructive actions always need confirmation."
+          aria-label="How changes are applied"
+          title="Ask before changes: confirm each change. Apply changes automatically: apply non-destructive changes immediately. Deleting always needs confirmation."
         >
           <SelectValue placeholder="Mode" />
         </SelectTrigger>
@@ -742,7 +746,9 @@ export function AssistantConversation({
 
   const chat = (
     <>
-      {settingsRow}
+      {integrations.length > 0 || integrationsQuery.state !== "ready"
+        ? settingsRow
+        : undefined}
       <div className="flex-1 space-y-3 overflow-y-auto p-3">
         {integrationsQuery.state === "loading" ? (
           <LoadingSpinner />
@@ -761,8 +767,19 @@ export function AssistantConversation({
         ) : integrations.length === 0 ? (
           <EmptyState
             icon={<Sparkles className="h-8 w-8" />}
-            title="No AI integration configured"
-            description="Add an OpenAI-compatible connection in Settings to start chatting."
+            title="The assistant needs an AI provider"
+            description="Connect an AI provider such as OpenAI, Azure or a model running on your own server, and the assistant is ready to use."
+            actions={
+              <Button asChild size="sm">
+                <Link
+                  to={resolveRoute(integrationRoutes.routes.connections, {
+                    providerId: `ai.${OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID}`,
+                  })}
+                >
+                  Connect an AI provider
+                </Link>
+              </Button>
+            }
           />
         ) : messages.length === 0 ? (
           <EmptyState
@@ -780,6 +797,7 @@ export function AssistantConversation({
                     key={prompt}
                     size="sm"
                     variant="secondary"
+                    className="h-auto max-w-full whitespace-normal py-1.5 text-left"
                     onClick={() => setInput(prompt)}
                   >
                     {prompt}
@@ -944,7 +962,6 @@ export function AssistantConversation({
             {chatSkills.length > 0 && (
               <Button
                 variant="secondary"
-                size="icon"
                 className={activeSkill ? "border-link text-link" : ""}
                 onClick={() => setSkillBrowserOpen(true)}
                 title={
@@ -954,7 +971,8 @@ export function AssistantConversation({
                 }
                 aria-label="Browse skills"
               >
-                <Sparkles className="h-4 w-4" />
+                <Sparkles className="mr-1.5 h-4 w-4" />
+                Skills
               </Button>
             )}
           </div>

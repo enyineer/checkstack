@@ -444,7 +444,7 @@ function ScheduleEditorForm({
       <EditorBody index={editor.indexProps}>
         <EditorSection
           {...editor.sectionProps("general")}
-          description="A name people recognise, and the time zone the handoffs and windows are read in."
+          description="A name people recognize, and the time zone the handoffs and windows are read in."
           summary={`${draft.name.trim() || "No name yet"} - ${draft.timeZone}`}
         >
           <div className="grid gap-2">

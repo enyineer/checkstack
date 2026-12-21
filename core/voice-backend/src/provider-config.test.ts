@@ -13,6 +13,7 @@ import { z } from "zod";
 import {
   createProviderConfigService,
   mergeProviderInput,
+  storedSecretFieldsOf,
 } from "./provider-config";
 import { createProviderRegistry } from "./provider-registry";
 
@@ -73,6 +74,24 @@ const sipProvider: VoiceProvider = {
   }),
   placeCall: async () => {},
 };
+
+describe("storedSecretFieldsOf", () => {
+  const schema = {
+    properties: {
+      host: { type: "string" },
+      password: { "x-secret": true },
+      token: { "x-secret": true },
+    },
+  };
+  it("lists only the secrets that hold a value", () => {
+    expect(
+      storedSecretFieldsOf({ schema, stored: { host: "h", password: "x", token: "" } }),
+    ).toEqual(["password"]);
+  });
+  it("is empty for a provider that was never saved", () => {
+    expect(storedSecretFieldsOf({ schema, stored: undefined })).toEqual([]);
+  });
+});
 
 describe("mergeProviderInput", () => {
   it("keeps the stored value for a blank or missing field (a secret is never re-sent)", () => {

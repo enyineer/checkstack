@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { TestTube2 } from "lucide-react";
+import { Plug } from "lucide-react";
 import {
   extractErrorMessage,
   resolveRoute,
@@ -368,7 +368,7 @@ const ConnectionEditorForm: React.FC<{
                 {testMutation.isPending ? (
                   <Spinner size="sm" className="mr-2" />
                 ) : (
-                  <TestTube2 className="mr-2 h-4 w-4" aria-hidden />
+                  <Plug className="mr-2 h-4 w-4" aria-hidden />
                 )}
                 Test connection
               </Button>

@@ -1,5 +1,5 @@
 import { parseRetryAfter, type Logger } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { describeDeliveryError } from "./egress";
 
 /**
  * Outcome of a [[postJson]] call. Discriminated on `ok`:
@@ -113,7 +113,7 @@ export async function postJson(
 
     return { ok: true, response };
   } catch (error) {
-    const message = extractErrorMessage(error, `Unknown ${serviceName} error`);
+    const message = describeDeliveryError({ error });
     logger.error(`${serviceName} request error`, { error: message });
     return {
       ok: false,

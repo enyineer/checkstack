@@ -52,7 +52,7 @@ export function DestinationPicker({
     choice: currentChoice({ graph, nodeId, port }),
   });
   const nodeTypes = useFlowNodeTypes();
-  const options = nodeOptions({ graph, locale, nodeTypes });
+  const options = nodeOptions({ graph, locale, nodeTypes, fromNodeId: nodeId });
   return (
     <Select
       value={value}
@@ -68,7 +68,7 @@ export function DestinationPicker({
       <SelectContent>
         <SelectItem value="none">Not connected</SelectItem>
         {hangupItemOf({ nodeTypes }) && (
-          <SelectItem value="hangup">Add hang up node here</SelectItem>
+          <SelectItem value="hangup">Add a hang up step here</SelectItem>
         )}
         <SelectSeparator />
         <SelectGroup>

@@ -326,7 +326,7 @@ function PolicyEditorForm({
       <EditorBody index={editor.indexProps}>
         <EditorSection
           {...editor.sectionProps("general")}
-          description="A name people recognise, and whether the whole chain runs again when nobody answers."
+          description="A name people recognize, and whether the whole chain runs again when nobody answers."
           summary={`${draft.name.trim() || "No name yet"} - ${describeChain({ draft })}`}
         >
           <div className="grid gap-2">
@@ -361,7 +361,7 @@ function PolicyEditorForm({
               min={0}
               max={10}
               integer
-              unit="times"
+              unit={draft.repeatCount === 1 ? "time" : "times"}
             />
           </div>
           {mode === "create" && (
@@ -402,6 +402,8 @@ function PolicyEditorForm({
                 key={level.key}
                 level={level}
                 index={index}
+                isLast={index === draft.levels.length - 1}
+                repeatCount={draft.repeatCount}
                 error={show(errors.level[level.key])}
                 schedules={schedules ?? []}
                 teams={teams ?? []}
@@ -486,6 +488,9 @@ const DEFAULT_FLOW = "default";
 const LevelCard: React.FC<{
   level: LevelDraft;
   index: number;
+  /** The last level has no next level: it repeats the chain or gives up. */
+  isLast: boolean;
+  repeatCount: number;
   error?: string;
   schedules: ReadonlyArray<{ id: string; name: string }>;
   teams: ReadonlyArray<{ id: string; name: string }>;
@@ -499,6 +504,8 @@ const LevelCard: React.FC<{
 }> = ({
   level,
   index,
+  isLast,
+  repeatCount,
   error,
   schedules,
   teams,
@@ -536,9 +543,11 @@ const LevelCard: React.FC<{
       </div>
       <div className="grid gap-2 sm:max-w-xs">
         <Label htmlFor={`${prefix}-timeout`}>
-          {index === 0
-            ? "Wait this long before level 2"
-            : "Wait this long before the next level"}
+          {isLast
+            ? repeatCount > 0
+              ? "Wait this long before starting over"
+              : "Wait this long before giving up"
+            : `Wait this long before level ${index + 2}`}
         </Label>
         <NumberInput
           id={`${prefix}-timeout`}
@@ -555,7 +564,7 @@ const LevelCard: React.FC<{
           <Label htmlFor={`${prefix}-flow`}>Phone call script</Label>
           {flows === null ? (
             <p className="text-sm text-muted-foreground">
-              The call flows could not be loaded. The default flow is used.
+              The phone call scripts could not be loaded. The default script is used.
             </p>
           ) : (
             <Select
@@ -571,7 +580,7 @@ const LevelCard: React.FC<{
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={DEFAULT_FLOW}>Default flow</SelectItem>
+                <SelectItem value={DEFAULT_FLOW}>Whichever script is the default</SelectItem>
                 {flows.map((flow) => (
                   <SelectItem key={flow.id} value={flow.id}>
                     {flow.name}
@@ -581,7 +590,7 @@ const LevelCard: React.FC<{
                 {level.callFlowId &&
                   !flows.some((flow) => flow.id === level.callFlowId) && (
                     <SelectItem value={level.callFlowId}>
-                      A flow you cannot see
+                      A script you cannot see
                     </SelectItem>
                   )}
               </SelectContent>
@@ -600,9 +609,9 @@ const LevelCard: React.FC<{
             {level.targets.map((target) => (
               <li
                 key={`${target.kind}:${target.id}`}
-                className="flex items-center gap-2 px-3 py-1.5 text-sm"
+                className="flex min-w-0 items-center gap-2 px-3 py-1.5 text-sm"
               >
-                <span className="w-16 text-xs text-muted-foreground">
+                <span className="w-16 shrink-0 text-xs text-muted-foreground">
                   {TARGET_KIND_LABELS[target.kind]}
                 </span>
                 <span className="flex-1 truncate">
@@ -612,6 +621,7 @@ const LevelCard: React.FC<{
                   type="button"
                   variant="ghost"
                   size="sm"
+                  className="shrink-0"
                   aria-label={`Remove ${nameOf(target.kind, target.id)}`}
                   onClick={() =>
                     onChange({

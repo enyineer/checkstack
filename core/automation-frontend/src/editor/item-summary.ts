@@ -26,7 +26,6 @@ import type {
   WaitForTriggerInput,
   WaitUntilInput,
 } from "@checkstack/automation-common";
-import { appendTemplateSegment } from "@checkstack/automation-common";
 import { actionKindOf } from "./action-helpers";
 import { kindOf } from "./condition-kind";
 import {
@@ -36,6 +35,7 @@ import {
   type TargetNameLookup,
 } from "./outcomes.logic";
 import type { OutcomeCondition } from "@checkstack/automation-common";
+import { countLabel } from "@checkstack/common";
 
 /** Collapse internal whitespace and clip to `max` chars with an ellipsis. */
 function clip(text: string, max = 80): string {
@@ -59,7 +59,7 @@ function localName(qualified: string): string {
  *
  * An outcome trigger (its registry entry is an outcome, or it carries a
  * target) reads as a sentence: "When group payments -> System becomes
- * unhealthy · trigger when: each".
+ * unhealthy · every time".
  */
 export function summarizeTrigger(
   trigger: Trigger,
@@ -81,18 +81,14 @@ export function summarizeTrigger(
   const parts: string[] = [];
   // The id is what `choose` branches test (`trigger.id == 'opened'`), so show
   // it up front - otherwise that string has no visible anchor in the editor.
-  if (trigger.id) parts.push(`id: ${trigger.id}`);
+  if (trigger.id) parts.push(`named "${trigger.id}"`);
   // The event id (`automation.interval`) is plugin-defined and never shown:
   // the card title already carries the event's display name.
-  if (trigger.filter) parts.push(`if ${trigger.filter}`);
-  if (trigger.for) parts.push("with dwell");
+  if (trigger.filter) parts.push("with a condition");
+  if (trigger.for) parts.push("after a wait");
   if (trigger.window) {
-    const rate = `${trigger.window.count}× / ${trigger.window.minutes}m`;
-    parts.push(
-      trigger.window.partitionBy
-        ? `${rate} by ${trigger.window.partitionBy}`
-        : rate,
-    );
+    const rate = `${countLabel({ count: trigger.window.count, singular: "time" })} within ${trigger.window.minutes} min`;
+    parts.push(trigger.window.partitionBy ? `${rate}, counted per value` : rate);
   }
   if (parts.length === 0) return undefined;
   return clip(parts.join(" · "));
@@ -342,6 +338,8 @@ export function withArtifactReference({
   produces: string | undefined;
 }): string | undefined {
   if (!produces || !id) return summary;
-  const ref = `→ ${appendTemplateSegment({ base: "artifacts", segment: id })}`;
-  return summary ? `${summary} ${ref}` : ref;
+  // Plain words; the `artifacts.<id>` path an author types elsewhere is shown
+  // in the step's expanded view, not in the one-line summary.
+  const ref = `saves its result as "${id}"`;
+  return summary ? `${summary}, ${ref}` : `Saves its result as "${id}"`;
 }

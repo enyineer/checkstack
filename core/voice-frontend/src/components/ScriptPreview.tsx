@@ -35,8 +35,10 @@ export function ScriptPreview({
               <span className="font-medium">{line.kind}: </span>
               {line.text === "" ? (
                 <span className="text-muted-foreground">(nothing)</span>
-              ) : (
+              ) : line.spoken ? (
                 `"${line.text}"`
+              ) : (
+                line.text
               )}
               {line.fallback && (
                 <span className="ml-2 rounded border border-border bg-card px-1.5 py-0.5 text-xs text-muted-foreground">

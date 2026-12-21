@@ -9,6 +9,7 @@ import {
   type TeamChannel,
   type TeamChannelStrategy,
 } from "@checkstack/notification-common";
+import { AuthApi } from "@checkstack/auth-common";
 import { notificationPlugin } from "../../index";
 
 afterEach(() => cleanup());
@@ -88,12 +89,17 @@ function api({ canManage = true, list = [], confirmOk = true }: {
   });
 }
 
+const teamApi = () =>
+  mockApi(AuthApi, {
+    getTeam: async () => ({ id: TEAM, name: "Payments", members: [], managers: [] }),
+  });
+
 const addPage = ({ apis }: { apis: ReturnType<typeof api>[] }) =>
   renderPlugin({
     plugin: notificationPlugin,
     route: notificationRoutes.routes.teamChannelNew,
     routeParams: { teamId: TEAM },
-    apis,
+    apis: [...apis, teamApi()],
   });
 
 describe("Add team channel", () => {
@@ -101,7 +107,8 @@ describe("Add team channel", () => {
     const view = await addPage({ apis: [api()] });
     expect(await view.findByRole("radio", { name: /Slack/ })).toBeTruthy();
     expect(view.getByText("Choose a type first")).toBeTruthy();
-    expect(view.getAllByText("Send the code first").length).toBe(2);
+    expect(view.getAllByText("Send the code first").length).toBe(1);
+    expect(view.getByText("Available after the channel is verified")).toBeTruthy();
     expect(view.getByRole("button", { name: "Send code" })).toBeTruthy();
     expect(view.getByText("Step 1 of 4: Type")).toBeTruthy();
   });

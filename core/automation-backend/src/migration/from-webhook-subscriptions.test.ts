@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the per-provider translation rules.
+ * Behavior tests for the per-provider translation rules.
  *
  * The full `runWebhookSubscriptionMigration` path needs a database and
  * an RPC client, so it's covered by the existing dispatch-engine

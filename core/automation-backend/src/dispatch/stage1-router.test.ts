@@ -220,7 +220,7 @@ describe("Stage-1 routeEntityChange — single enabled-automations read", () => 
     // Batched: exactly one enabled-automations read, zero per-event scans.
     expect(counts.listEnabled).toBe(1);
     expect(counts.findByEvent).toBe(0);
-    // Behaviour unchanged: still fans out only to the matching automation.
+    // Behavior unchanged: still fans out only to the matching automation.
     const triggerJobs = jobs.filter((j) => j.reason === "trigger");
     expect(triggerJobs).toHaveLength(1);
     expect(triggerJobs[0]?.reason === "trigger" && triggerJobs[0].automationId).toBe(

@@ -125,7 +125,7 @@ export const notificationRoutingSettingsPage = defineSettingsPage({
       description: "How long notifications are kept.",
       keywords: ["cleanup", "delete old"],
       gate: { procedure: notificationContract.setRetentionSettings },
-      fields: [{ id: "retentionDays", label: "Retention days" }],
+      fields: [{ id: "retentionDays", label: "Keep notifications for" }],
       aiTools: [
         "notification.getRetentionSettings",
         "notification.setRetentionSettings",

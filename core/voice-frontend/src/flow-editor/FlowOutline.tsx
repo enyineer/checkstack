@@ -17,7 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
   cn,
-  IdText,
 } from "@checkstack/ui";
 import { OutputRows } from "./OutputRows";
 import { nodeLabelOf, type DestinationChoice } from "./flow-editor.logic";
@@ -83,9 +82,6 @@ export function FlowOutline({
                       {index + 1}.{" "}
                       {nodeTitle({ node, catalog: nodeTypes.catalog })}
                     </span>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      <IdText value={id} kind="key" />
-                    </span>
                     {graph.entryNodeId === id && (
                       <span className="inline-flex items-center gap-0.5 rounded border border-border bg-surface-inset px-1 text-xs">
                         <Flag className="h-3 w-3" aria-hidden />
@@ -133,8 +129,8 @@ export function FlowOutline({
       </ol>
       <div className="flex items-center gap-2">
         <Select value="" onValueChange={(item) => onAdd({ item })}>
-          <SelectTrigger aria-label="Add a node" className="flex-1">
-            <SelectValue placeholder="+ Add a node" />
+          <SelectTrigger aria-label="Add a step" className="flex-1">
+            <SelectValue placeholder="+ Add a step" />
           </SelectTrigger>
           <SelectContent>
             {paletteItemsOf({ catalog: nodeTypes.catalog }).map((item) => (

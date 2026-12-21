@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the built-in `log` and `notify_user` actions.
+ * Behavior tests for the built-in `log` and `notify_user` actions.
  */
 import { describe, expect, it, mock } from "bun:test";
 import { toJsonSchema } from "@checkstack/backend-api";
