@@ -19,6 +19,7 @@ import {
 } from "@checkstack/ui";
 import {
   type GatedRead,
+  readyData,
   usePluginClient,
   accessApiRef,
   useApi,
@@ -30,13 +31,19 @@ import {
   pluginManagerAccess,
   pluginManagerRoutes,
   pluginMetadata as pluginManagerMetadata,
+  groupPackagesByFeature,
+  pluginIdFromPackageName,
   type InstalledPlugin,
+  type PluginFeature,
 } from "@checkstack/pluginmanager-common";
 import { Tip } from "@checkstack/tips-frontend";
 import {
-  presentPluginSource,
-  presentPluginStatus,
+  anyAction,
+  isInstalledByYou,
+  originOf,
+  removablePackage,
 } from "../components/pluginDisplay.logic";
+import { FeatureName } from "../components/FeatureName";
 import { PluginStatusPill } from "../components/PluginStatusPill";
 import { pluginManagerContract } from "@checkstack/pluginmanager-common";
 import { initialUninstallChoices } from "../components/uninstallChoices.logic";
@@ -49,6 +56,25 @@ const InstalledPluginsPageContent: React.FC = () => {
   const manageAccess = accessApi.useAccess(pluginManagerAccess.manage);
 
   const pluginsRead = client.list.useGatedQuery();
+  const loadedPlugins = readyData(pluginsRead)?.plugins;
+  const pluginIds = React.useMemo(
+    () => [
+      ...new Set(
+        (loadedPlugins ?? []).map((p) => pluginIdFromPackageName({ name: p.name })),
+      ),
+    ],
+    [loadedPlugins],
+  );
+  // false-all-clear-safe: titles only decorate rows; the page's own empty state is driven by `pluginsRead`, which is error-handled below.
+  const titlesRead = client.getPluginTitles.useGatedQuery(
+    { pluginIds },
+    { enabled: pluginIds.length > 0 },
+  );
+  const titles = readyData(titlesRead)?.titles;
+  const features = React.useMemo(
+    () => groupPackagesByFeature({ packages: loadedPlugins ?? [], titles: titles ?? {} }),
+    [loadedPlugins, titles],
+  );
 
   const [target, setTarget] = useState<InstalledPlugin | undefined>();
   const [choices, setChoices] = useState(initialUninstallChoices);
@@ -126,73 +152,54 @@ const InstalledPluginsPageContent: React.FC = () => {
     );
   }
 
-  const columns: DataTableColumn<InstalledPlugin>[] = [
+  const columns: DataTableColumn<PluginFeature<InstalledPlugin>>[] = [
     {
       id: "name",
       header: "Name",
-      sortValue: (p) => p.name,
-      searchValue: (p) => p.name,
-      cell: (p) => (
-        <span className="font-mono text-sm font-semibold text-foreground break-all">
-          {p.name}
-        </span>
-      ),
+      sortValue: (f) => f.title,
+      searchValue: (f) => f.title,
+      cell: (f) => <FeatureName feature={f} />,
     },
     {
       id: "version",
       header: "Version",
-      sortValue: (p) => p.version,
-      searchValue: (p) => p.version,
-      cell: (p) => (
-        <span className="font-mono text-xs text-muted-foreground tabular-nums">
-          v{p.version || "—"}
-        </span>
-      ),
-    },
-    {
-      id: "type",
-      header: "Type",
-      sortValue: (p) => p.type,
-      searchValue: (p) => p.type,
-      cell: (p) => (
-        <span className="text-xs text-muted-foreground">{p.type}</span>
-      ),
-    },
-    {
-      id: "source",
-      header: "Source",
-      sortValue: (p) => presentPluginSource({ source: p.source }),
-      searchValue: (p) => presentPluginSource({ source: p.source }),
-      cell: (p) => (
-        <span className="text-xs text-muted-foreground">
-          {presentPluginSource({ source: p.source })}
+      sortValue: (f) => f.version,
+      searchValue: (f) => f.version,
+      cell: (f) => (
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {f.version ? `v${f.version}` : "-"}
         </span>
       ),
     },
     {
       id: "status",
-      header: "Status",
-      sortValue: (p) =>
-        presentPluginStatus({ isUninstallable: p.isUninstallable }).label,
-      cell: (p) => <PluginStatusPill isUninstallable={p.isUninstallable} />,
+      header: "Origin",
+      sortValue: (f) => originOf(f),
+      cell: (f) => <PluginStatusPill isUninstallable={isInstalledByYou(f)} />,
     },
-    {
-      id: "actions",
-      header: "Actions",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (p) =>
-        p.isUninstallable && manageAccess.allowed ? (
-          <RowActions>
-            <RowAction
-              icon={Trash}
-              tone="destructive"
-              label={`Uninstall ${p.name}`}
-              onClick={() => openUninstall(p)}
-            />
-          </RowActions>
-        ) : null,
-    },
+    ...(anyAction(features)
+      ? [
+          {
+            id: "actions",
+            header: "Actions",
+            headClassName: "text-right",
+            cellClassName: "text-right",
+            cell: (f: PluginFeature<InstalledPlugin>) => {
+              const removable = removablePackage(f);
+              return removable && manageAccess.allowed ? (
+                <RowActions>
+                  <RowAction
+                    icon={Trash}
+                    tone="destructive"
+                    label={`Uninstall ${f.title}`}
+                    onClick={() => openUninstall(removable)}
+                  />
+                </RowActions>
+              ) : null;
+            },
+          } satisfies DataTableColumn<PluginFeature<InstalledPlugin>>,
+        ]
+      : []),
   ];
 
   return (
@@ -205,7 +212,7 @@ const InstalledPluginsPageContent: React.FC = () => {
       <SettingsSection
         id="installed"
         title="Installed plugins"
-        description="Plugins running on this Checkstack instance. Runtime-installed plugins (npm, GitHub release, tarball upload) can be uninstalled here; bundled platform plugins are read-only."
+        description="What is running on this Checkstack instance. Plugins you installed can be removed here. Built-in ones are part of the release."
       >
         <QueryBoundary
           query={pluginsRead}
@@ -240,11 +247,11 @@ const InstalledPluginsPageContent: React.FC = () => {
           />
           }
         >
-          {(data) => (
+          {() => (
           <DataTable
-            data={data.plugins}
+            data={features}
             columns={columns}
-            getRowId={(p) => p.name}
+            getRowId={(f) => f.pluginId}
             defaultSort={{ columnId: "name", direction: "asc" }}
             searchPlaceholder="Search plugins..."
             // Inside the opaque SettingsSection: no second panel surface.
@@ -255,33 +262,29 @@ const InstalledPluginsPageContent: React.FC = () => {
                 description="No plugins match the current search."
               />
             }
-            renderMobileCard={(p) => (
-              <div className="flex flex-col rounded-lg border border-border bg-card p-[var(--d-pad)]">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-mono text-sm font-semibold text-foreground break-all">
-                    {p.name}
-                  </span>
-                  <PluginStatusPill isUninstallable={p.isUninstallable} />
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  <span className="tabular-nums">v{p.version || "—"}</span>{" "}
-                  &middot; {p.type} &middot;{" "}
-                  {presentPluginSource({ source: p.source })}
-                </div>
-                {p.isUninstallable && manageAccess.allowed && (
-                  <div className="mt-3 border-t border-border pt-3">
-                    <RowActions>
-                      <RowAction
-                        icon={Trash}
-                        tone="destructive"
-                        label={`Uninstall ${p.name}`}
-                        onClick={() => openUninstall(p)}
-                      />
-                    </RowActions>
+            renderMobileCard={(f) => {
+              const removable = removablePackage(f);
+              return (
+                <div className="flex flex-col rounded-lg border border-border bg-card p-[var(--d-pad)]">
+                  <div className="flex items-start justify-between gap-2">
+                    <FeatureName feature={f} />
+                    <PluginStatusPill isUninstallable={isInstalledByYou(f)} />
                   </div>
-                )}
-              </div>
-            )}
+                  {removable && manageAccess.allowed && (
+                    <div className="mt-3 border-t border-border pt-3">
+                      <RowActions>
+                        <RowAction
+                          icon={Trash}
+                          tone="destructive"
+                          label={`Uninstall ${f.title}`}
+                          onClick={() => openUninstall(removable)}
+                        />
+                      </RowActions>
+                    </div>
+                  )}
+                </div>
+              );
+            }}
           />
           )}
         </QueryBoundary>

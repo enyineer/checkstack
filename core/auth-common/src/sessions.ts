@@ -13,7 +13,7 @@ import { ResourceIdSchema } from "@checkstack/common";
 export const accountSessionKindSchema = z.enum(["browser", "oauth-client"]);
 export type AccountSessionKind = z.infer<typeof accountSessionKindSchema>;
 
-/** One sign-in of an account, as listed on "Sessions & connected apps". */
+/** One sign-in of an account, as listed on "Sessions and connected apps". */
 export const accountSessionSchema = z.object({
   kind: accountSessionKindSchema,
   /** Session id (`browser`) or OAuth `client_id` (`oauth-client`). */

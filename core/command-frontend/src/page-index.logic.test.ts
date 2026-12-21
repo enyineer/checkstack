@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { defineMessages } from "@checkstack/common";
 import {
   buildPageIndex,
+  cleanContext,
   searchPageIndex,
   sectionRoute,
   type IndexableRoute,
@@ -135,5 +136,13 @@ describe("page index with message refs", () => {
     expect(
       searchPageIndex({ entries: refIndex, query: "collection" })[0]?.route,
     ).toBe("/settings/findability/collection");
+  });
+});
+
+describe("cleanContext", () => {
+  it("collapses repeats and drops a context that only repeats the title", () => {
+    expect(cleanContext({ context: "Systems > Systems", title: "New system" })).toBe("Systems");
+    expect(cleanContext({ context: "Systems", title: "Systems" })).toBeUndefined();
+    expect(cleanContext({ context: undefined, title: "X" })).toBeUndefined();
   });
 });

@@ -38,7 +38,7 @@ export function AboutUsageReporting(): React.ReactElement | null {
           Usage reporting:{" "}
           <strong>{describeLevel({ level })}</strong>
           {status.source === "environment" && (
-            <span className="text-muted-foreground"> (set by the environment)</span>
+            <span className="text-muted-foreground"> (set by your server administrator)</span>
           )}
         </span>
         {canOpenSettings && (

@@ -10,9 +10,6 @@ import {
   Input,
   Label,
   Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
   CardContent,
   CardFooter,
   Alert,
@@ -29,6 +26,8 @@ import { useEnabledStrategies } from "../hooks/useEnabledStrategies";
 import { SocialProviderButton } from "./SocialProviderButton";
 import { getAuthClientLazy } from "../lib/auth-client";
 import { oauthStrategies, splitStrategies } from "./sign-in-flow.logic";
+import { PasswordField } from "./PasswordField";
+import { AuthCardHeader } from "./AuthCardHeader";
 
 export const RegisterPage = () => {
   const [name, setName] = useState("");
@@ -142,9 +141,9 @@ export const RegisterPage = () => {
     return (
       <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
-          <CardHeader className="flex flex-col space-y-1 items-center">
-            <CardTitle as="h1">Registration disabled</CardTitle>
-          </CardHeader>
+          <AuthCardHeader
+            title="Registration disabled"
+          />
           <CardContent>
             <Alert variant="warning">
               <AlertIcon>
@@ -182,9 +181,9 @@ export const RegisterPage = () => {
     return (
       <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
-          <CardHeader className="flex flex-col space-y-1 items-center">
-            <CardTitle as="h1">Sign up</CardTitle>
-          </CardHeader>
+          <AuthCardHeader
+            title="Sign up"
+          />
           <CardContent>
             <Alert variant="error">
               <AlertIcon>
@@ -206,9 +205,9 @@ export const RegisterPage = () => {
     return (
       <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
-          <CardHeader className="flex flex-col space-y-1 items-center">
-            <CardTitle as="h1">Registration unavailable</CardTitle>
-          </CardHeader>
+          <AuthCardHeader
+            title="Registration unavailable"
+          />
           <CardContent>
             <Alert variant="warning">
               <AlertIcon>
@@ -240,9 +239,9 @@ export const RegisterPage = () => {
     return (
       <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
-          <CardHeader className="flex flex-col space-y-1 items-center">
-            <CardTitle as="h1">Registration not required</CardTitle>
-          </CardHeader>
+          <AuthCardHeader
+            title="Registration not required"
+          />
           <CardContent>
             <Alert>
               <AlertIcon>
@@ -272,16 +271,16 @@ export const RegisterPage = () => {
   return (
     <div className="min-h-[80dvh] flex items-center justify-center">
       <Card className="w-full max-w-md">
-        <CardHeader className="flex flex-col space-y-1 items-center">
-          <CardTitle as="h1">Sign up</CardTitle>
-          <CardDescription>
-            {hasCredential && hasSocial
-              ? "Choose your preferred registration method"
-              : hasCredential
-              ? "Enter your details to get started"
-              : "Continue to create your account"}
-          </CardDescription>
-        </CardHeader>
+        <AuthCardHeader
+          title="Sign up"
+          description={
+            hasCredential && hasSocial
+            ? "Choose your preferred registration method"
+            : hasCredential
+            ? "Enter your details to get started"
+            : "Continue to create your account"
+          }
+        />
         <CardContent>
           <div className="space-y-4">
             {/* Credential Registration Form */}
@@ -291,7 +290,7 @@ export const RegisterPage = () => {
                   <Label htmlFor="name">Name</Label>
                   <Input
                     id="name"
-                    placeholder="John Doe"
+                    placeholder="Your name"
                     type="text"
                     required
                     value={name}
@@ -311,10 +310,9 @@ export const RegisterPage = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password">Password</Label>
-                  <Input
+                  <PasswordField
                     id="password"
                     required
-                    type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />

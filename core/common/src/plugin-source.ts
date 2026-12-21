@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ResourceIdSchema } from "./ids";
+import { field } from "./field";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PluginSource — describes where a plugin came from (an open `type` plus the
@@ -13,22 +14,30 @@ import { ResourceIdSchema } from "./ids";
 
 export const npmPluginSourceSchema = z.object({
   type: z.literal("npm"),
-  packageName: z
-    .string()
+  packageName: field
+    .text({
+      label: "Package name",
+      placeholder: "@scope/my-plugin-backend",
+    })
     .min(1)
-    .max(214)
-    .describe("Package name, e.g. @scope/my-plugin-backend"),
-  version: z
-    .string()
+    .max(214),
+  version: field
+    .text({
+      label: "Version",
+      description: "Leave empty to install the latest version.",
+      placeholder: "1.2.3",
+    })
     .max(100)
-    .optional()
-    .describe("Version (optional, defaults to latest)"),
-  registry: z
-    .string()
+    .optional(),
+  registry: field
+    .text({
+      label: "Registry URL",
+      description: "Leave empty to use the public npm registry.",
+      placeholder: "https://registry.npmjs.org",
+    })
     .max(2000)
     .url()
-    .optional()
-    .describe("Registry URL (optional, defaults to registry.npmjs.org)"),
+    .optional(),
 });
 export type NpmPluginSource = z.infer<typeof npmPluginSourceSchema>;
 

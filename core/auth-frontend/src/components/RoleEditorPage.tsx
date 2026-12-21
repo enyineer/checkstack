@@ -80,7 +80,7 @@ import {
 
 
 const PRESET_OPTIONS = [
-  { value: "none", label: "Nothing" },
+  { value: "none", label: "No starting point" },
   { value: "viewer", label: "Viewer" },
   { value: "responder", label: "Responder" },
   { value: "editor", label: "Editor" },
@@ -416,7 +416,7 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
           summary={
             basePreset
               ? `${basePreset.title}, ${plural({ count: basePreset.capabilityIds.length, word: "capability", pluralWord: "capabilities" })}`
-              : "Nothing, every capability ticked by hand"
+              : "No starting point, every capability ticked by hand"
           }
         >
           <div className="grid gap-2">
@@ -436,7 +436,7 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
             <p className="text-sm text-muted-foreground">
               {basePreset
                 ? `${basePreset.title}: ${basePreset.description} Includes ${plural({ count: basePreset.capabilityIds.length, word: "capability", pluralWord: "capabilities" })}.`
-                : "Nothing: the role starts empty and you tick each capability below."}
+                : "No starting point: the role starts empty and you tick each capability below."}
             </p>
           </div>
         </EditorSection>

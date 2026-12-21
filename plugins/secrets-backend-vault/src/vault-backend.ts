@@ -158,8 +158,8 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
     id: VAULT_SECRET_BACKEND_ID,
     label: "HashiCorp Vault",
     description:
-      "Read-through: values live in Vault (KV v2) and are indexed here by name. Create and rotate them in Vault.",
-    icon: "Vault",
+      "Values stay in HashiCorp Vault. Checkstack only keeps their names. Create and rotate them in Vault.",
+    icon: "ShieldCheck",
     config: vaultStoredConfig,
     // Read-through: Checkstack never writes to Vault.
     capabilities: {

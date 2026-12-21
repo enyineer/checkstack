@@ -1,28 +1,44 @@
-import type { InstalledPlugin } from "@checkstack/pluginmanager-common";
+import {
+  packageKindLabel,
+  pluginOriginLabel,
+  type InstalledPlugin,
+  type PluginFeature,
+} from "@checkstack/pluginmanager-common";
 
-/**
- * Classify an installed plugin by where it comes from, with the existing
- * user-visible label ("runtime" / "core"). This is a KIND, not a health
- * state, so the badge renders the word alone (Porcelain neutral, no glyph).
- * Pure logic so it can be unit tested.
- */
-export function presentPluginStatus({
-  isUninstallable,
-}: {
-  isUninstallable: boolean;
-}): { label: "runtime" | "core" } {
-  return isUninstallable ? { label: "runtime" } : { label: "core" };
+type Feature = PluginFeature<InstalledPlugin>;
+
+/** A feature the admin installed at runtime (any of its packages can be removed). */
+export function isInstalledByYou(feature: Feature): boolean {
+  return feature.packages.some((p) => p.isUninstallable);
+}
+
+/** "Built in" or "Installed by you": a kind, not a health state. */
+export function originOf(feature: Feature): "Built in" | "Installed by you" {
+  return pluginOriginLabel({ installedByYou: isInstalledByYou(feature) });
 }
 
 /**
- * Resolve the user-visible source label for a plugin. Runtime plugins carry a
- * source type (npm / github / tarball); bundled plugins report "monorepo".
- * Label text is unchanged from the prior implementation.
+ * The package whose removal uninstalls the feature (the primary package of a
+ * runtime-installed bundle). A built-in feature has none: it ships with the
+ * release.
  */
-export function presentPluginSource({
-  source,
-}: {
-  source: InstalledPlugin["source"];
-}): string {
-  return source ? source.type : "monorepo";
+export function removablePackage(feature: Feature): InstalledPlugin | undefined {
+  const removable = feature.packages.filter((p) => p.isUninstallable);
+  return removable.find((p) => p.isPrimary) ?? removable[0];
+}
+
+/** Whether any row offers an action, so an all-empty Actions column is not drawn. */
+export function anyAction(features: readonly Feature[]): boolean {
+  return features.some((f) => removablePackage(f) !== undefined);
+}
+
+/** One line per package for the details disclosure: "Server package, v1.2.0". */
+export function packageDetailLines(
+  feature: Feature,
+): Array<{ name: string; kind: string; version: string }> {
+  return feature.packages.map((p) => ({
+    name: p.name,
+    kind: packageKindLabel({ type: p.type }),
+    version: p.version,
+  }));
 }

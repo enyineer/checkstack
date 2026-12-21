@@ -392,7 +392,7 @@ const MAX_PERSONAL_ACCESS_TOKEN_DAYS: 365
 
 ### MCP_OAUTH_SETTING_DESCRIPTIONS
 ```ts
-const MCP_OAUTH_SETTING_DESCRIPTIONS: { readonly enabled: "When enabled, Checkstack acts as an OAuth Authorization Server and serves the MCP endpoint."; readonly allowDynamicClientRegistration: "When enabled, MCP clients may self-register via Dynamic Client Registration."; readonly dcrRateLimitMax: "Maximum DCR registrations per IP per window."; readonly dcrRateLimitWindowSeconds: "Length of the f ...[len=1214 sha1=c1726e49cd2a]
+const MCP_OAUTH_SETTING_DESCRIPTIONS: { readonly enabled: "Lets AI tools such as Claude connect to Checkstack. Each person still signs in and approves every connection."; readonly allowDynamicClientRegistration: "Lets AI tools add themselves as apps, so you do not set each one up first. Each person still has to sign in and approve."; readonly dcrRateLimitMax: "How many apps one network address may add in each counting window."; readonly dcrRateLimitWindowSeconds: "How long the count runs before it starts again."; readonly writeTools: "The most an AI tool may change, whatever it asks for. When people approve a connection they pick a level, and it can never go above this limit. None: read-only. Non-destructive: create and update, never delete or revoke. All: everything that person is allowed to do. The AI tool still asks for approval of each change."; readonly accessTokenTtlSeconds: "How long a connection works before the AI tool has to renew it. Renewal happens silently."; readonly refreshTokenTtlSeconds: "How long a connection stays alive without being used. Every renewal starts the time again."; }
 ```
 
 ### MCP_TOOLSETS
@@ -972,7 +972,7 @@ function signInPathReturningTo({ returnPath, }: { returnPath: string; }): string
 
 ### signInSettingsPage
 ```ts
-const signInSettingsPage: { readonly pluginId: string; readonly id: "sign-in"; readonly group: "organization"; readonly label: "Sign-in"; readonly description: "How people sign in (password, single sign-on, directory or social accounts), whether they may register, and the MCP server for AI clients."; readonly icon: "LogIn"; readonly routes: { readonly page: "signIn"; readonly section: "signInSecti ...[len=5329 sha1=3301b7976724]
+const signInSettingsPage: { readonly pluginId: string; readonly id: "sign-in"; readonly group: "organization"; readonly label: "Sign-in"; readonly description: "How people sign in (password, single sign-on, directory or social accounts), whether they may register, and the MCP server for AI clients."; readonly icon: "LogIn"; readonly routes: { readonly page: "signIn"; readonly section: "signInSecti ...[len=5354 sha1=d97b6f8148bf]
 ```
 
 ### validateGuestPresets

@@ -34,7 +34,7 @@ export const CapabilityBadges: React.FC<CapabilityBadgesProps> = ({
     if (!showEmpty) return null;
     return (
       <span className={cn("text-xs text-muted-foreground", className)}>
-        None advertised
+        No extra features reported
       </span>
     );
   }

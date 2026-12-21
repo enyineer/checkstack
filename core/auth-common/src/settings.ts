@@ -377,12 +377,12 @@ export const signInSettingsPage = defineSettingsPage({
       id: "mcp",
       label: "MCP server",
       description:
-        "The OAuth authorization server AI clients use to connect over MCP.",
-      keywords: ["oauth", "dynamic client registration", "dcr", "ai"],
+        "Let AI tools such as Claude connect to Checkstack, and set what they may change.",
+      keywords: ["oauth", "mcp", "dynamic client registration", "dcr", "ai"],
       gate: { procedure: authContract.setMcpOAuthSettings },
       fields: [
-        { id: "allowDynamicClientRegistration", label: "Client registration (DCR)" },
-        { id: "writeTools", label: "Maximum write tools (ceiling)" },
+        { id: "allowDynamicClientRegistration", label: "Let AI tools register themselves" },
+        { id: "writeTools", label: "Most an AI tool may change" },
       ],
       order: 2,
       aiTools: ["auth.getMcpOAuthSettings", "auth.setMcpOAuthSettings"],

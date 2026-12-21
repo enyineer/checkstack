@@ -25,15 +25,13 @@ export function ProxySection({
     <SettingsSection
       id="proxy"
       title="Proxy"
-      description="Applies to every outbound download and call to the public internet: downloads, update checks and usage reports."
+      description="Sent through this proxy: downloads, update checks, usage reports and every other call to the public internet. Calls to internal services are not affected."
     >
       <div className="space-y-4" id="field-proxy">
         <p className="text-sm text-muted-foreground">
-          It does not affect calls to internal services. The standard
-          HTTPS_PROXY and NO_PROXY environment variables also work and are used
-          when no proxy is set here. Software that bypasses the platform (for
-          example a package installer you run yourself) needs its own proxy
-          settings.
+          If you leave this empty, the standard HTTPS_PROXY and NO_PROXY
+          environment variables are used. Software you run yourself, such as a
+          package installer, needs its own proxy settings.
         </p>
         <SettingsForm
           settings={outboundProxySettings}

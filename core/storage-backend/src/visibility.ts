@@ -84,7 +84,7 @@ export function evaluateVisibility({
       : {
           warning:
             `${blind.length} of ${pods.length} running instance(s) cannot see the files of the others through this folder. ` +
-            "Mount the same shared volume on every instance (ReadWriteMany in Kubernetes), or use S3-compatible storage; " +
+            "Mount the same shared folder on every instance (it must allow writes from several servers), or use S3-compatible storage; " +
             "otherwise an object written by one instance is missing for the rest.",
         }),
   };

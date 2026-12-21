@@ -133,7 +133,7 @@ describe("linkWaitingPage", () => {
       chrome: waitingChrome,
       pending: { status: "none", denied: true },
     });
-    expect(view.title).toBe("This request was declined");
+    expect(view.title).toBe("Sign-in declined");
     expect(view.message).toContain("start again from the sign-in page");
     // No code panel, no "connect" hint: the only way on is to start over.
     expect(view.linkPending).toBe(false);

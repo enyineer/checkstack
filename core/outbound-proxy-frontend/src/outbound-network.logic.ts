@@ -227,3 +227,18 @@ export function downloadTextFile({
   link.remove();
   URL.revokeObjectURL(url);
 }
+
+/** A file size people read: "412 KB", "18.2 MB". Never rounds a small file down to "0 MB". */
+export function formatFileSize({ bytes }: { bytes: number }): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB"] as const;
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  const rounded = value >= 100 ? Math.round(value) : Math.round(value * 10) / 10;
+  return `${rounded} ${units[unit]}`;
+}

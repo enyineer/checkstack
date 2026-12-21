@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { chapterPromise, pickWelcomeChapters } from "@checkstack/tips-common";
 import type { HomeSectionContext } from "@checkstack/frontend-api";
 import { useAnyModalOpen } from "@checkstack/ui";
+import { useGetStartedState } from "../home/HomeGetStartedSection";
 import { TourWelcomeCardView } from "./TourWelcomeCardView";
 import { useTourActions } from "./useTourActions";
 import { useTourModel } from "./useTourModel";
@@ -38,8 +39,12 @@ export function TourWelcomeCard({
   // First-run prompts come one at a time: the card waits while a modal (the
   // usage-sharing consent on a first sign-in) is open.
   const modalOpen = useAnyModalOpen();
+  // One onboarding block on Home: the checklist wins and carries a tour link.
+  const getStarted = useGetStartedState();
   if (
     modalOpen ||
+    !getStarted.ready ||
+    getStarted.view.visible ||
     !model.ready ||
     model.baselineTaken ||
     model.welcomeDismissed ||

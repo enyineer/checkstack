@@ -81,7 +81,7 @@ function CreateTokenDialog({
           <DialogDescription>
             {created
               ? "This is the only time the token is shown. Store it somewhere safe, such as your CI secret store."
-              : "The token acts as you, with your permissions. Use it as a bearer token on the API or the MCP endpoint."}
+              : "The token acts as you, with your permissions. Use it like a password in scripts and AI tools."}
           </DialogDescription>
         </DialogHeader>
         {created ? (

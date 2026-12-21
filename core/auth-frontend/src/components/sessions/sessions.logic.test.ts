@@ -5,6 +5,7 @@ import {
   formatRelativeTime,
   groupAccountSessions,
   revokeConfirmationMessage,
+  visibleSessions,
 } from "./sessions.logic";
 
 const now = new Date("2026-12-05T12:00:00Z");
@@ -84,5 +85,28 @@ describe("revokeConfirmationMessage", () => {
     expect(revokeConfirmationMessage({ session: client })).toContain(
       "must ask for permission again",
     );
+  });
+});
+
+describe("visibleSessions", () => {
+  const make = (id: number, over: Partial<AccountSession> = {}): AccountSession =>
+    ({
+      kind: "browser",
+      id: String(id),
+      label: "Chrome on macOS",
+      current: false,
+      lastActiveAt: new Date(2026, 0, 1, 0, id),
+      ...over,
+    }) as AccountSession;
+
+  it("lists this browser first and cuts a long list until expanded", () => {
+    const sessions = Array.from({ length: 70 }, (_unused, i) =>
+      make(i, i === 3 ? { current: true } : {}),
+    );
+    const { shown, hiddenCount } = visibleSessions({ sessions, expanded: false });
+    expect(shown).toHaveLength(5);
+    expect(shown[0]?.current).toBe(true);
+    expect(hiddenCount).toBe(65);
+    expect(visibleSessions({ sessions, expanded: true }).shown).toHaveLength(70);
   });
 });

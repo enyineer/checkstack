@@ -19,7 +19,7 @@ export const localConfigForm = defineForm(
       .text({
         label: "Folder",
         description:
-          "Absolute path of the folder that holds the files. Leave empty to use the data folder of this instance (CHECKSTACK_DATA_DIR/storage). With more than one instance it must be the SAME shared volume on every one of them.",
+          "Absolute path of the folder that holds the files. Leave empty to use this server's data folder. With more than one server, every server must use the same shared folder.",
         placeholder: "/var/lib/checkstack/storage",
         section: "location",
         destination: true,

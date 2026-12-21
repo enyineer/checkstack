@@ -12,6 +12,33 @@ export function groupAccountSessions({
   };
 }
 
+/** How many sign-ins a group lists before "Show all". */
+export const SESSION_PREVIEW_LIMIT = 5;
+
+/**
+ * The sign-ins a group shows: this browser first, then the most recently
+ * active, cut to {@link SESSION_PREVIEW_LIMIT} until the person expands it.
+ */
+export function visibleSessions({
+  sessions,
+  expanded,
+  limit = SESSION_PREVIEW_LIMIT,
+}: {
+  sessions: AccountSession[];
+  expanded: boolean;
+  limit?: number;
+}): { shown: AccountSession[]; hiddenCount: number } {
+  const ordered = sessions.toSorted(
+    (a, b) =>
+      Number(b.current) - Number(a.current) ||
+      b.lastActiveAt.getTime() - a.lastActiveAt.getTime(),
+  );
+  if (expanded || ordered.length <= limit) {
+    return { shown: ordered, hiddenCount: 0 };
+  }
+  return { shown: ordered.slice(0, limit), hiddenCount: ordered.length - limit };
+}
+
 const UNITS: ReadonlyArray<[Intl.RelativeTimeFormatUnit, number]> = [
   ["year", 365 * 24 * 60 * 60 * 1000],
   ["month", 30 * 24 * 60 * 60 * 1000],

@@ -13,17 +13,21 @@ interface GitOpsLockBannerProps {
 export const GitOpsLockBanner: React.FC<GitOpsLockBannerProps> = ({
   provenance,
 }) => {
+  const fromBackstage = /^backstage/i.test(provenance.repository);
+  const location = fromBackstage
+    ? undefined
+    : `${provenance.repository}/${provenance.filePath}`;
   return (
     <div className="flex items-center gap-3 p-3 rounded-lg border border-border-strong bg-surface text-sm">
       <GitBranch className="w-5 h-5 text-primary shrink-0" />
       <div className="min-w-0 flex-1">
         <span className="font-medium text-foreground">
-          Managed by GitOps
+          {fromBackstage ? "Imported from Backstage" : "Managed in Git"}
         </span>
         <span className="text-muted-foreground ml-1">
-          - edits are disabled. Changes must be made in Git.
+          {fromBackstage ? "- edits here are disabled. Change it in Backstage." : "- edits here are disabled. Change it in the Git repository."}
         </span>
-        {provenance.sourceUrl ? (
+        {location === undefined ? undefined : provenance.sourceUrl ? (
           <a
             href={provenance.sourceUrl}
             target="_blank"
@@ -31,13 +35,13 @@ export const GitOpsLockBanner: React.FC<GitOpsLockBannerProps> = ({
             className="text-xs text-primary hover:underline mt-0.5 flex items-center gap-1"
           >
             <span className="truncate">
-              {provenance.repository}/{provenance.filePath}
+              {location}
             </span>
             <ExternalLink className="w-3 h-3 shrink-0" />
           </a>
         ) : (
           <div className="text-xs text-muted-foreground mt-0.5 truncate">
-            {provenance.repository}/{provenance.filePath}
+            {location}
           </div>
         )}
       </div>

@@ -44,7 +44,7 @@ export interface InheritedLine {
   teamId: string;
   teamName: string;
   role: string;
-  /** "via System Checkout (Payments, Responder)". */
+  /** "Payments (Responder), through Checkout". */
   text: string;
 }
 
@@ -65,19 +65,19 @@ export function toParentRefs({
   }));
 }
 
-/** The text of one inherited line: `via System X (Team Y, Responder)`. */
+/** The text of one inherited line: `Payments (Responder), through Checkout`. */
 export function inheritedLineText({
-  parentLabel,
   parentName,
   teamName,
   role,
 }: {
-  parentLabel: string;
+  /** The parent's noun (kept for callers; the line reads best without it). */
+  parentLabel?: string;
   parentName: string;
   teamName: string;
   role: string;
 }): string {
-  return `via ${parentLabel} ${parentName} (${teamName}, ${teamRoleLabel({ role })})`;
+  return `${teamName} (${teamRoleLabel({ role })}), through ${parentName}`;
 }
 
 /**

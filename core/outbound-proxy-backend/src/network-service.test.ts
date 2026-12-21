@@ -836,6 +836,37 @@ describe("offline artifacts: translatable titles", () => {
   });
 });
 
+describe("offline artifacts: shared files", () => {
+  it("lists a file pinned by several entries once, with its owner label", async () => {
+    const item = (id: string) => ({
+      id,
+      url: "https://h.example/shared.onnx",
+      sha256: SHA,
+      size: 1,
+      license: "MIT",
+    });
+    const service = createNetworkService({
+      loadConfig: createConfigStore({}).load,
+      secrets: { resolveSecret: async () => "x" },
+      listArtifacts: () => [
+        {
+          id: "voice.models",
+          owner: "voice",
+          provider: {
+            id: "models",
+            label: "Speech library",
+            list: () => [item("entry-a"), item("entry-b")],
+          },
+        },
+      ],
+      userAgent: () => "t",
+    });
+    const list = await service.listOfflineArtifacts();
+    expect(list).toHaveLength(1);
+    expect(list[0]?.ownerLabel).toBe("Speech library");
+  });
+});
+
 describe("proxy failures", () => {
   it("types a 407 from the proxy as proxy-auth with the credentials hint (plain HTTP)", async () => {
     const proxy = serve({

@@ -380,6 +380,9 @@
             "owner": {
               "type": "string"
             },
+            "ownerLabel": {
+              "type": "string"
+            },
             "platform": {
               "maxLength": 64,
               "type": "string"

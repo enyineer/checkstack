@@ -5,7 +5,6 @@ import {
   AlertContent,
   AlertDescription,
   AlertIcon,
-  Badge,
   Button,
   Card,
   CardContent,
@@ -388,7 +387,6 @@ const GuestChoiceCard: React.FC<{
   >
     <div className="flex items-center gap-2">
       <p className="text-sm font-semibold text-foreground">{title}</p>
-      {current && <Badge variant="outline">Current</Badge>}
     </div>
     <p className="text-xs text-muted-foreground">{description}</p>
     <div className="mt-auto flex justify-end">

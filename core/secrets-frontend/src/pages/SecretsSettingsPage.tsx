@@ -20,6 +20,7 @@ import {
   AlertDescription,
   AlertTitle,
   Button,
+  EmptyState,
   Input,
   LoadingSpinner,
   QueryErrorState,
@@ -201,11 +202,11 @@ const SettingsContent: React.FC = () => {
           <SettingsSection
             id="list"
             title="All secrets"
-            description="Every secret with where it is used, its owner team and its rotation state. Values are never shown."
+            description="Every secret with where it is used, its owner team and its rotation state."
           >
             {!writable && (
               <Alert className="mb-4">
-                <AlertTitle>This backend is read-through</AlertTitle>
+                <AlertTitle>Values are managed outside Checkstack</AlertTitle>
                 <AlertDescription>
                   Manage secret values in the external store. Record a
                   rotation here with Mark rotated so the
@@ -213,6 +214,7 @@ const SettingsContent: React.FC = () => {
                 </AlertDescription>
               </Alert>
             )}
+            {secrets.length > 0 && (
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <Input
                 aria-label="Filter secrets by name"
@@ -247,6 +249,7 @@ const SettingsContent: React.FC = () => {
                 ))}
               </div>
             </div>
+            )}
             {usageQuery.state === "error" && (
               <p className="mb-3 text-sm text-muted-foreground">
                 Usage could not be loaded, so Used by is incomplete.{" "}
@@ -275,13 +278,36 @@ const SettingsContent: React.FC = () => {
               secretsQuery.state === "idle" ? (
               <LoadingSpinner />
             ) : visible.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {secrets.length === 0
-                  ? writable
-                    ? "No secrets yet. Add one to reference it as ${{ secrets.NAME }}."
-                    : "No indexed secrets yet."
-                  : "No secrets match this filter."}
-              </p>
+              secrets.length === 0 ? (
+                <EmptyState
+                  title={writable ? "No secrets yet" : "No secrets indexed yet"}
+                  description={
+                    writable
+                      ? "Store passwords and API keys once, then pick them in health checks, automations and integrations. Values are never shown again."
+                      : "Secrets kept in the external store show up here once something uses them."
+                  }
+                  actions={
+                    addButton ? (
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          setAddError(null);
+                          setOwnerError(null);
+                          setAddOpen(true);
+                        }}
+                      >
+                        <Plus className="h-4 w-4" />
+                        Add secret
+                      </Button>
+                    ) : undefined
+                  }
+                  ownsCreateAction
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No secrets match this filter.
+                </p>
+              )
             ) : (
               <SecretsTable
                 secrets={visible}
@@ -303,10 +329,12 @@ const SettingsContent: React.FC = () => {
                 }}
               />
             )}
-            <p className="mt-3 text-sm text-muted-foreground">
-              Values are never shown here. Rotating a secret updates every place
-              listed under Used by.
-            </p>
+            {secrets.length > 0 && (
+              <p className="mt-3 text-sm text-muted-foreground">
+                Values are never shown. Setting a new value updates every place
+                that uses the secret.
+              </p>
+            )}
           </SettingsSection>
         )}
       </div>

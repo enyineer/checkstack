@@ -7,6 +7,8 @@ import {
   describeSessionExpiry,
   formatRelativeTime,
   groupAccountSessions,
+  SESSION_PREVIEW_LIMIT,
+  visibleSessions,
 } from "./sessions.logic";
 
 export interface SessionListProps {
@@ -81,25 +83,46 @@ const SessionGroup: React.FC<{
   sessions: AccountSession[];
   onRevoke: (session: AccountSession) => void;
   revokingId?: string;
-}> = ({ title, empty, sessions, onRevoke, revokingId }) => (
-  <section className="space-y-2">
-    <h3 className="text-sm font-semibold">{title}</h3>
-    {sessions.length === 0 ? (
-      <p className="text-sm text-muted-foreground">{empty}</p>
-    ) : (
-      <ul className="divide-y divide-border/60 rounded-md border border-border/70 bg-card">
-        {sessions.map((session) => (
-          <SessionRow
-            key={`${session.kind}:${session.id}`}
-            session={session}
-            onRevoke={onRevoke}
-            revoking={revokingId === session.id}
-          />
-        ))}
-      </ul>
-    )}
-  </section>
-);
+}> = ({ title, empty, sessions, onRevoke, revokingId }) => {
+  const [expanded, setExpanded] = React.useState(false);
+  const { shown, hiddenCount } = visibleSessions({ sessions, expanded });
+  return (
+    <section className="space-y-2">
+      <h3 className="text-sm font-semibold">
+        {title}{" "}
+        <span className="font-normal text-muted-foreground">
+          ({sessions.length})
+        </span>
+      </h3>
+      {sessions.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <>
+          <ul className="divide-y divide-border/60 rounded-md border border-border/70 bg-card">
+            {shown.map((session) => (
+              <SessionRow
+                key={`${session.kind}:${session.id}`}
+                session={session}
+                onRevoke={onRevoke}
+                revoking={revokingId === session.id}
+              />
+            ))}
+          </ul>
+          {(hiddenCount > 0 || expanded) && sessions.length > SESSION_PREVIEW_LIMIT && (
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto px-0"
+              onClick={() => setExpanded((open) => !open)}
+            >
+              {expanded ? "Show fewer" : `Show all (${sessions.length})`}
+            </Button>
+          )}
+        </>
+      )}
+    </section>
+  );
+};
 
 /**
  * Browser sessions and connected OAuth / MCP apps of one account, each with a
@@ -147,7 +170,7 @@ const SessionGroups: React.FC<
       />
       <SessionGroup
         title="Connected apps"
-        empty="No OAuth or MCP clients are connected."
+        empty="No apps are connected."
         sessions={oauthClients}
         onRevoke={onRevoke}
         revokingId={revokingId}

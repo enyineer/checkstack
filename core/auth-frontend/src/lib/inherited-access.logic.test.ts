@@ -30,7 +30,7 @@ const relations = [
 ];
 
 describe("inherited access lines", () => {
-  it("formats the badge text as: via System X (Team Y, Role)", () => {
+  it("formats the badge text as: Team (Role), through System", () => {
     expect(
       inheritedLineText({
         parentLabel: "System",
@@ -38,15 +38,15 @@ describe("inherited access lines", () => {
         teamName: "Payments",
         role: "responder",
       }),
-    ).toBe("via System Checkout (Payments, Responder)");
+    ).toBe("Payments (Responder), through Checkout");
   });
 
   it("lists one line per parent and team, sorted by parent then highest role", () => {
     const lines = buildInheritedLines({ parents, parentRelations: relations });
     expect(lines.map((l) => l.text)).toEqual([
-      "via System Checkout (SRE, Owner)",
-      "via System Checkout (Payments, Responder)",
-      "via System Search (Payments, Viewer)",
+      "SRE (Owner), through Checkout",
+      "Payments (Responder), through Checkout",
+      "Payments (Viewer), through Search",
     ]);
   });
 
@@ -56,7 +56,7 @@ describe("inherited access lines", () => {
       parentRelations: relations,
       directTeamIds: ["t-pay"],
     });
-    expect(lines.map((l) => l.text)).toEqual(["via System Checkout (SRE, Owner)"]);
+    expect(lines.map((l) => l.text)).toEqual(["SRE (Owner), through Checkout"]);
   });
 
   it("returns nothing when the parents' grants were not visible", () => {

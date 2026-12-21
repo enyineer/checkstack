@@ -463,6 +463,7 @@ export function createNetworkService({
         result.push({
           ...parsed.data,
           owner,
+          ownerLabel: resolveText(provider.label),
           filename: artifactFilename({
             id: parsed.data.id,
             url: parsed.data.url,
@@ -471,7 +472,15 @@ export function createNetworkService({
         });
       }
     }
-    return result.toSorted((a, b) =>
+    // Several entries can pin the same file (a shared model): list it once.
+    const seen = new Set<string>();
+    const unique = result.filter((artifact) => {
+      const key = `${artifact.sha256}:${artifact.url}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return unique.toSorted((a, b) =>
       `${a.owner}/${a.id}`.localeCompare(`${b.owner}/${b.id}`),
     );
   }

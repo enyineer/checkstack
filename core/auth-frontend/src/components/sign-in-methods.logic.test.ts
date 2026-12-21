@@ -135,7 +135,7 @@ describe("authErrorChrome", () => {
       view: describeAuthError({ error: "access_denied" }),
     });
     expect(chrome.alertVariant).toBe("error");
-    expect(chrome.heading).toBe("Authentication error");
+    expect(chrome.heading).toBe("Sign-in failed");
   });
 });
 

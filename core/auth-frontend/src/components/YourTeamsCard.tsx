@@ -115,7 +115,7 @@ export const YourTeamsCard: React.FC = () => {
           plugins add to it (the team's channels and follows) are shown here,
           read-only; each gates itself and renders nothing it may not show. */}
       {memberOnlyTeams({ teams }).map((team) => (
-        <div key={team.id} className="space-y-3" data-testid={`your-team-sections-${team.id}`}>
+        <div key={team.id} className="mt-4 space-y-4" data-testid={`your-team-sections-${team.id}`}>
           <ExtensionSlot
             slot={TeamDetailSectionsSlot}
             context={{ teamId: team.id, teamName: team.name, canManageThisTeam: false }}

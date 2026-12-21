@@ -20,9 +20,9 @@ const credentialConfigV1 = z.object({});
 export const credentialStrategy: AuthStrategy<z.infer<typeof credentialConfigV1>> = {
   id: "credential",
   kind: "local-credential",
-  label: "Email & password",
+  label: "Email and password",
   description: "Traditional email and password authentication",
-  icon: "KeyRound",
+  icon: "Mail",
   category: "password",
   order: 0,
   keywords: ["password", "credentials", "email"],

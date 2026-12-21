@@ -9,6 +9,7 @@ import {
   DataTable,
   type DataTableColumn,
   Button,
+  EmptyState,
   RowActions,
   RowAction,
   useConfirm,
@@ -305,7 +306,19 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
                   className: "hover:bg-surface-inset transition-colors",
                 })}
                 emptyState={
-                  <p className="text-muted-foreground">No teams found.</p>
+                  <EmptyState
+                    title="No teams yet"
+                    description="Teams own systems and decide who can change them. Create a team to give people access."
+                    actions={
+                      canManageTeams ? (
+                        <Button onClick={handleCreateTeam}>
+                          <Plus className="h-4 w-4 mr-2" />
+                          New team
+                        </Button>
+                      ) : undefined
+                    }
+                    ownsCreateAction
+                  />
                 }
                 noResultsState={
                   <p className="text-muted-foreground">
@@ -317,18 +330,12 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
                     <div className="relative overflow-hidden rounded-lg border border-border bg-card p-[var(--d-pad)] transition-colors group-hover:border-border-strong">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-3xl font-bold leading-none tabular-nums text-foreground">
-                              {team.memberCount}
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              member{team.memberCount === 1 ? "" : "s"}
-                            </span>
-                          </div>
-                          <p className="mt-2 truncate text-sm font-semibold text-foreground">
+                          <p className="truncate text-base font-semibold text-foreground">
                             {team.name}
                           </p>
                           <p className="text-xs text-muted-foreground">
+                            {team.memberCount} member
+                            {team.memberCount === 1 ? "" : "s"} &middot;{" "}
                             {team.systemCount} system
                             {team.systemCount === 1 ? "" : "s"}
                           </p>
@@ -470,7 +477,7 @@ const TeamActions: React.FC<TeamActionsProps> = ({
       title={
         !team.isManager && !canManageTeams
           ? "You can only edit teams you manage"
-          : "Edit team name & description"
+          : "Edit team name and description"
       }
     />
     <RowAction

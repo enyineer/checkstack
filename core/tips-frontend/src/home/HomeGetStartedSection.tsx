@@ -19,6 +19,7 @@ import {
   type GetStartedStep,
 } from "./get-started.logic";
 import { HomeGetStartedView } from "./HomeGetStartedView";
+import { useTourActions } from "../tour/useTourActions";
 
 /** The "Not now" dismissal, an ordinary tip dismissal (server side, per user). */
 const DISMISS_TIP_ID = "home-get-started";
@@ -31,10 +32,16 @@ const DISMISS_TIP_ID = "home-get-started";
  * team and cannot add systems (then it says to ask an admin). "Not now"
  * dismisses it for good. Renders nothing while the tour is loading.
  */
-export const HomeGetStartedSection: React.FC<HomeSectionContext> = ({
-  collapsed,
-  setCollapsed,
-}) => {
+/**
+ * Whether Home's Get started checklist is showing, and what it shows. Shared
+ * with the welcome card, which steps aside while the checklist is up so Home
+ * carries ONE onboarding block with ONE dismiss.
+ */
+export function useGetStartedState(): {
+  ready: boolean;
+  view: ReturnType<typeof getStartedView>;
+  dismiss: () => void;
+} {
   const model = useTourModel();
   const verdicts = useVerdicts();
   const tip = useTipState({ plugin: pluginMetadata, id: DISMISS_TIP_ID });
@@ -87,16 +94,27 @@ export const HomeGetStartedSection: React.FC<HomeSectionContext> = ({
 
   // Not signed in, still loading or failed (no answer is no checklist): never
   // a checklist that may be wrong. A guest has no tour.
-  if (!model.ready || tip.isLoading || teams === undefined || !view.visible) {
-    return null;
-  }
+  const ready = model.ready && !tip.isLoading && teams !== undefined;
+
+  return { ready, view, dismiss: tip.dismiss };
+}
+
+export const HomeGetStartedSection: React.FC<HomeSectionContext> = ({
+  collapsed,
+  setCollapsed,
+}) => {
+  const { ready, view, dismiss } = useGetStartedState();
+  const model = useTourModel();
+  const actions = useTourActions({ model });
+  if (!ready || !view.visible) return null;
 
   return (
     <HomeGetStartedView
       view={view}
       collapsed={collapsed}
       onCollapsedChange={setCollapsed}
-      onDismiss={tip.dismiss}
+      onDismiss={dismiss}
+      onTakeTour={() => actions.open()}
     />
   );
 };

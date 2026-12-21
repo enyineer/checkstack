@@ -5,7 +5,7 @@ import type {
   OfflineArtifact,
   OfflineBundleExport,
 } from "@checkstack/outbound-proxy-common";
-import { downloadTextFile } from "../outbound-network.logic";
+import { downloadTextFile, formatFileSize } from "../outbound-network.logic";
 
 /**
  * The offline bundle: the pinned files the platform's features download, as a
@@ -74,23 +74,24 @@ export function OfflineSection({
               className="rounded-md border border-border bg-card p-3 text-sm"
             >
               <p className="font-medium">
-                {artifact.title ?? "Untitled artifact"}{" "}
+                {artifact.title ?? artifact.filename}{" "}
                 <span className="font-normal text-muted-foreground">
-                  ({artifact.owner}, {artifact.license},{" "}
-                  {Math.round(artifact.size / 1024 / 1024)} MB)
+                  ({artifact.ownerLabel ?? "Built-in feature"}, {artifact.license},{" "}
+                  {formatFileSize({ bytes: artifact.size })})
                 </span>
               </p>
-              <p className="break-all font-mono text-xs text-muted-foreground">
-                {artifact.url}
-              </p>
-              {artifact.effectiveUrl !== artifact.url && (
-                <p className="break-all font-mono text-xs">
-                  Mirror path: {artifact.effectiveUrl}
-                </p>
-              )}
-              <p className="break-all font-mono text-xs text-muted-foreground">
-                sha256 {artifact.sha256}
-              </p>
+              <details className="text-xs text-muted-foreground">
+                <summary className="w-fit cursor-pointer select-none hover:text-foreground">
+                  Source and checksum
+                </summary>
+                <p className="mt-1 break-all font-mono">{artifact.url}</p>
+                {artifact.effectiveUrl !== artifact.url && (
+                  <p className="break-all font-mono">
+                    Mirror path: {artifact.effectiveUrl}
+                  </p>
+                )}
+                <p className="break-all font-mono">sha256 {artifact.sha256}</p>
+              </details>
             </li>
           ))}
         </ul>

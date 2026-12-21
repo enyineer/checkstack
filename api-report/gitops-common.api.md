@@ -72,7 +72,7 @@ const GITOPS_SYNC_DEFAULT_RECOVERY_MS: number
 
 ### GitOpsApi
 ```ts
-const GitOpsApi: ClientDefinition<{ getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityId: z.ZodString; providerId: z.ZodString; repository: z.Zod ...[len=16789 sha1=4b83e51e170e]
+const GitOpsApi: ClientDefinition<{ getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: ...[len=16957 sha1=9ef520befc7c]
 ```
 
 ### GitOpsFormValue
@@ -262,7 +262,7 @@ const gitopsCapabilities: Record<"view" | "manage" | "sync" | "viewProvenance", 
 
 ### gitopsContract
 ```ts
-const gitopsContract: { getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityId: z.ZodString; providerId: z.ZodString; repository: z.ZodString; file ...[len=16776 sha1=716b961bde36]
+const gitopsContract: { getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: z.ZodString ...[len=16944 sha1=158acc896e4e]
 ```
 
 ### gitopsKindRegistrySection
@@ -447,7 +447,7 @@ const provenanceEventSchema: z.ZodObject<{ id: z.ZodString; kind: z.ZodString; e
 
 ### provenanceSchema
 ```ts
-const provenanceSchema: z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityId: z.ZodString; providerId: z.ZodString; repository: z.ZodString; filePath: z.ZodString; sourceUrl: z.ZodNullable<z.ZodString>; lastSyncHash: z.ZodString; status: z.ZodEnum<{ error: "error"; synced: "synced"; orphaned: "orphaned"; }>; errorMessage: z.ZodNullable<z.ZodString>; warnings: z.ZodArray<z.ZodString>; lastSyncedAt: z.ZodDate; createdAt: z.ZodDate; }, z.core.$strip>
+const provenanceSchema: z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: z.ZodString; providerId: z.ZodString; repository: z.ZodString; filePath: z.ZodString; sourceUrl: z.ZodNullable<z.ZodString>; lastSyncHash: z.ZodString; status: z.ZodEnum<{ error: "error"; synced: "synced"; orphaned: "orphaned"; }>; errorMessage: z.ZodNullable<z.ZodString>; warnings: z.ZodArray<z.ZodString>; lastSyncedAt: z.ZodDate; createdAt: z.ZodDate; }, z.core.$strip>
 ```
 
 ### provenanceStatusSchema

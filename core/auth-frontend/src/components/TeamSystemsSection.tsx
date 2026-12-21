@@ -220,7 +220,7 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
               shareableOnly
               excludeIds={systemIds}
               disabled={addSystem.isPending}
-              placeholder="Search systems by name"
+              placeholder="Search systems"
               onSelect={(resource) =>
                 addSystem.mutate({
                   objectType: parentType,

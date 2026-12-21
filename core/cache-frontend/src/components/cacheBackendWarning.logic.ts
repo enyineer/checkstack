@@ -20,12 +20,8 @@ export function cacheBackendWarning({
   return {
     title: "Per-instance cache: single instance only",
     description:
-      "This cache is per instance: each instance keeps its own copy, so it is only safe for " +
-      "development and single-instance deployments. If you run more than one instance, platform " +
-      "caches that sit on the hot path - system health status and the authenticated read path " +
-      "(user roles, role access rules, anonymous access) - can go stale on other instances until " +
-      "their short TTL expires, because a change on one instance cannot evict another instance's " +
-      "copy. For any horizontally-scaled deployment, select a distributed backend such as Redis " +
-      "so every instance shares one coherent cache.",
+      "Each instance keeps its own copy of the cache. That is fine for development or one instance. " +
+      "With several instances, one can show stale health status or access until its entries expire. " +
+      "Choose a shared backend such as Redis for production.",
   };
 }

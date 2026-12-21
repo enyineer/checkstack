@@ -56,12 +56,13 @@ function CertificateFacts({
         <span>
           {info.notBefore.slice(0, 10)} to {info.notAfter.slice(0, 10)}
         </span>
-        <Badge variant={validity.tone === "ok" ? "outline" : "destructive"}>
-          {validity.tone !== "ok" && (
+        {/* The dates above already say it; the badge only warns. */}
+        {validity.tone !== "ok" && (
+          <Badge variant="destructive">
             <AlertTriangle className="mr-1 h-3 w-3" aria-hidden />
-          )}
-          {validity.text}
-        </Badge>
+            {validity.text}
+          </Badge>
+        )}
       </dd>
     </dl>
   );

@@ -204,7 +204,8 @@ export function buildCapabilityMatrix({
       checkedCount: rows.filter((row) => row.checked).length,
     });
   }
-  return sections;
+  // Ordered by the title people read, not by the owning plugin's id.
+  return sections.toSorted((a, b) => a.title.localeCompare(b.title));
 }
 
 /**

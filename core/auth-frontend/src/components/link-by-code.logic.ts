@@ -80,7 +80,7 @@ export function linkWaitingPage({
   if (pending?.status === "none" && pending.denied === true) {
     return {
       view: {
-        title: "This request was declined",
+        title: "Sign-in declined",
         message:
           "The owner of the existing account or an administrator blocked this sign-in, so it was not connected. If that was a mistake, start again from the sign-in page.",
         suggestConnect: false,
@@ -88,7 +88,6 @@ export function linkWaitingPage({
       },
       chrome: {
         heading: "Sign-in declined",
-        description: "This sign-in was not connected to the existing account",
         alertVariant: "error",
       },
     };

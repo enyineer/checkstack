@@ -55,7 +55,7 @@ export const notificationTourContribution = defineTourContribution({
       order: 29,
       step: {
         id: "enable-channel",
-        title: "Turn on a delivery channel",
+        title: "Set up how Checkstack sends alerts (admin)",
         text: "Channels such as email or chat ship switched off. Turn one on for everyone under Settings, Notification routing, so people can connect it.",
         anchor: navAnchor(IaNodes.settings),
         route: notificationRoutes.routes.routing,
@@ -67,7 +67,7 @@ export const notificationTourContribution = defineTourContribution({
       order: 30,
       step: {
         id: "connect-channel",
-        title: "Connect a notification channel",
+        title: "Choose how you get alerts",
         text: "Link a channel such as email or chat in your notification settings so you hear about problems without watching Home.",
         anchor: navAnchor(IaNodes.settings),
         route: notificationRoutes.routes.settings,

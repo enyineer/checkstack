@@ -27,14 +27,15 @@ import {
   useToast,
   formatDate,
   QueryErrorState,
-  IdText,
   Label,
+  EmptyState,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import { Plus, Trash, RotateCcw, Copy } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import type { Role } from "../api";
+import { sortRolesForAssignment } from "./access/role-order.logic";
 
 export interface Application {
   id: string;
@@ -241,7 +242,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
           <Alert variant="info" className="mb-4">
             <AlertDescription>
               External applications use API keys to authenticate with the
-              Checkstack API. The secret is only shown once when created—store
+              Checkstack API. The secret is only shown once when created. Store
               it securely.
             </AlertDescription>
           </Alert>
@@ -264,9 +265,10 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
               searchPlaceholder="Search applications..."
               defaultSort={{ columnId: "application", direction: "asc" }}
               emptyState={
-                <p className="text-muted-foreground">
-                  No external applications configured yet.
-                </p>
+                <EmptyState
+                  title="No applications yet"
+                  description="Applications let scripts and other tools use the Checkstack API with their own secret."
+                />
               }
               noResultsState={
                 <p className="text-muted-foreground">
@@ -332,7 +334,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
           <div className="space-y-4">
             <Alert variant="warning">
               <AlertDescription>
-                Copy this secret now—it will never be shown again!
+                Copy this secret now. It will never be shown again.
               </AlertDescription>
             </Alert>
             <div className="flex items-center gap-2">
@@ -455,9 +457,6 @@ const ApplicationIdentity: React.FC<{ app: Application }> = ({ app }) => (
         {app.description}
       </span>
     )}
-    <span className="text-xs text-muted-foreground font-mono truncate">
-      ID: <IdText value={app.id} />
-    </span>
   </div>
 );
 
@@ -479,9 +478,9 @@ const ApplicationRoles: React.FC<{
   onToggleRole: (appId: string, roleId: string, currentRoles: string[]) => void;
 }> = ({ app, roles, canManageApplications, onToggleRole }) => (
   <div className="flex flex-wrap flex-col gap-2">
-    {roles
-      .filter((role) => role.isAssignable !== false)
-      .map((role) => (
+    {sortRolesForAssignment({
+      roles: roles.filter((role) => role.isAssignable !== false),
+    }).map((role) => (
         <div key={role.id} className="flex items-center space-x-2">
           <Checkbox
             id={`app-role-${app.id}-${role.id}`}

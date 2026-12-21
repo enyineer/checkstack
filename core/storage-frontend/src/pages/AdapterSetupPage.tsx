@@ -97,6 +97,7 @@ export const AdapterSetup: React.FC<{ adapterId: string | undefined }> = ({
   adapterId,
 }) => {
   const client = usePluginClient(StorageApi);
+  const navigate = useNavigate();
   // `gcTime: 0`: the form seeds from this read once, so a cached pre-save copy
   // must never race that seed when the page is reopened.
   const overviewRead = client.getOverview.useGatedQuery({}, { gcTime: 0 });
@@ -126,9 +127,14 @@ export const AdapterSetup: React.FC<{ adapterId: string | undefined }> = ({
   if (!adapter) {
     return (
       <PageLayout title="Adapter not found" allowed={mayManage.allowed}>
-        <p className="py-12 text-center text-muted-foreground">
-          This adapter is not installed on this instance.
-        </p>
+        <div className="space-y-4 py-12 text-center">
+          <p className="text-muted-foreground">
+            This storage adapter is not installed on this server.
+          </p>
+          <Button variant="secondary" onClick={() => void navigate(storageHome())}>
+            Back to the storage page
+          </Button>
+        </div>
       </PageLayout>
     );
   }

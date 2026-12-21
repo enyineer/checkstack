@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router";
-import { User, Lock, Mail, CheckCircle, AlertCircle, Check } from "lucide-react";
+import { User, Lock, Mail, CheckCircle, AlertCircle, Circle } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   AuthApi,
@@ -14,9 +14,6 @@ import {
   Input,
   Label,
   Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
   CardContent,
   CardFooter,
   Alert,
@@ -28,6 +25,8 @@ import {
   cn,
 } from "@checkstack/ui";
 import { getAuthClientLazy } from "../lib/auth-client";
+import { PasswordField } from "./PasswordField";
+import { AuthCardHeader } from "./AuthCardHeader";
 
 export const OnboardingPage = () => {
   const navigate = useNavigate();
@@ -159,17 +158,11 @@ export const OnboardingPage = () => {
     return (
       <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
-          <CardHeader className="space-y-1 text-center">
-            <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
-              <CheckCircle className="h-6 w-6 text-primary" />
-            </div>
-            <CardTitle as="h1" className="text-2xl font-bold">
-              Setup Complete!
-            </CardTitle>
-            <CardDescription>
-              Your admin account has been created. Redirecting to dashboard...
-            </CardDescription>
-          </CardHeader>
+          <AuthCardHeader
+            icon={<CheckCircle className="h-5 w-5 text-primary" />}
+            title="Setup complete"
+            description="Your admin account has been created. Redirecting to the dashboard..."
+          />
         </Card>
       </div>
     );
@@ -178,14 +171,10 @@ export const OnboardingPage = () => {
   return (
     <div className="min-h-[80dvh] flex items-center justify-center">
       <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1 text-center">
-          <CardTitle as="h1" className="text-2xl font-bold">
-            Welcome to Checkstack
-          </CardTitle>
-          <CardDescription>
-            Create your administrator account to get started
-          </CardDescription>
-        </CardHeader>
+        <AuthCardHeader
+          title="Welcome to Checkstack"
+          description="Create your administrator account to get started"
+        />
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
             {error && (
@@ -237,9 +226,8 @@ export const OnboardingPage = () => {
               <Label htmlFor="password">Password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
+                <PasswordField
                   id="password"
-                  type="password"
                   placeholder="Create a strong password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -258,17 +246,11 @@ export const OnboardingPage = () => {
                         : "text-muted-foreground",
                     )}
                   >
-                    <span
-                      className={cn(
-                        "flex h-4 w-4 shrink-0 items-center justify-center rounded border bg-card",
-                        criterion.met
-                          ? "border-status-up"
-                          : "border-muted-foreground/40",
-                      )}
-                      aria-hidden="true"
-                    >
-                      {criterion.met ? <Check className="h-3 w-3" /> : null}
-                    </span>
+                    {criterion.met ? (
+                      <CheckCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Circle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    )}
                     <span>{criterion.label}</span>
                   </li>
                 ))}
@@ -279,9 +261,8 @@ export const OnboardingPage = () => {
               <Label htmlFor="confirmPassword">Confirm password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
+                <PasswordField
                   id="confirmPassword"
-                  type="password"
                   placeholder="Confirm your password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
@@ -297,7 +278,7 @@ export const OnboardingPage = () => {
             </div>
 
           </CardContent>
-          <CardFooter>
+          <CardFooter className="flex-col gap-2">
             <Button
               type="submit"
               className="w-full"
@@ -311,6 +292,15 @@ export const OnboardingPage = () => {
             >
               {loading ? "Creating Account..." : "Complete setup"}
             </Button>
+            {!loading &&
+              (!passwordValid ||
+                password !== confirmPassword ||
+                !name ||
+                !email) && (
+                <p className="text-center text-xs text-muted-foreground">
+                  Fill in every field and meet each password rule to continue.
+                </p>
+              )}
           </CardFooter>
         </form>
       </Card>

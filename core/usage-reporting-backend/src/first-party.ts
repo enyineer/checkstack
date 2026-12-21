@@ -1,7 +1,7 @@
 /**
  * First-party plugin identification. Only plugins that ship with this
  * repository may appear in a report by id; a third-party plugin's name (or any
- * id derived from it) could identify an organisation, so third parties are a
+ * id derived from it) could identify an organization, so third parties are a
  * count only.
  */
 

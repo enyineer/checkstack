@@ -63,7 +63,7 @@ describe("inherited access on a child object", () => {
       />,
     );
     expect(document.body.textContent).toContain(
-      "via System Checkout (Payments, Responder)",
+      "Payments (Responder), through Checkout",
     );
   });
 

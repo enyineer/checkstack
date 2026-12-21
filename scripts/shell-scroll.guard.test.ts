@@ -26,7 +26,7 @@ import { Glob } from "bun";
 const ROOT = join(import.meta.dir, "..");
 const PATTERNS = ["core/*/src/**/*.{ts,tsx}", "plugins/*/src/**/*.{ts,tsx}"];
 const SKIP =
-  /\.(test|stories)\.tsx?$|\/generated\/|core\/ui\/src\/shell-scroll\/|node_modules/;
+  /\.(test|stories)\.tsx?$|\/generated\/|core\/ui\/src\/shell-scroll\/|core\/screenshots\/|node_modules/;
 
 export const SHELL_SCROLL_OFFENDERS: ReadonlyArray<{ name: string; pattern: RegExp }> = [
   {

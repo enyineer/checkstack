@@ -15,6 +15,7 @@ import {
   secretsAccess,
   secretsResourceTypes,
   secretsRoutes,
+  secretNameSchema,
   type SecretListItem,
 } from "@checkstack/secrets-common";
 import {
@@ -78,8 +79,7 @@ function DateFact({ date }: { date: Date | null }): React.ReactElement {
   );
 }
 
-const DetailContent: React.FC = () => {
-  const { name = "" } = useParams<{ name: string }>();
+const DetailContent: React.FC<{ name: string }> = ({ name }) => {
   const client = usePluginClient(SecretsApi);
   const accessApi = useApi(accessApiRef);
   const navigate = useNavigate();
@@ -274,7 +274,11 @@ const DetailContent: React.FC = () => {
                 </Fact>
                 {owners.canReadTeams && (
                   <Fact label="Owner team">
-                    <ResourceOwnerBadge ownership={owners.getOwnership(name)} />
+                    {owners.getOwnership(name) ? (
+                      <ResourceOwnerBadge ownership={owners.getOwnership(name)} />
+                    ) : (
+                      <span className="text-muted-foreground">No owner team</span>
+                    )}
                   </Fact>
                 )}
                 <Fact label="Created">
@@ -293,9 +297,11 @@ const DetailContent: React.FC = () => {
                         rotateEveryDays: secret.rotateEveryDays,
                       })}
                     </span>
-                    <StatusPill status={rotation.status}>
-                      {rotation.label}
-                    </StatusPill>
+                    {secret.rotateEveryDays !== null && (
+                      <StatusPill status={rotation.status}>
+                        {rotation.label}
+                      </StatusPill>
+                    )}
                   </span>
                 </Fact>
                 {secret.nextRotationAt && (
@@ -424,4 +430,21 @@ const DetailContent: React.FC = () => {
  * policy and due state, and every object that uses it. Values are write-only
  * and never displayed. Gated like the list.
  */
-export const SecretDetailPage = wrapInSuspense(DetailContent);
+const DetailRoute: React.FC = () => {
+  const { name = "" } = useParams<{ name: string }>();
+  // A name that cannot be a secret (a typo, an internal marker, a stale link)
+  // is "not found". It never reaches the API, which would answer 400.
+  if (!secretNameSchema.safeParse(name).success) {
+    return (
+      <PageLayout title="Secret not found">
+        <EmptyState
+          title="Secret not found"
+          description="There is no secret with that name, or you cannot see it."
+        />
+      </PageLayout>
+    );
+  }
+  return <DetailContent name={name} />;
+};
+
+export const SecretDetailPage = wrapInSuspense(DetailRoute);

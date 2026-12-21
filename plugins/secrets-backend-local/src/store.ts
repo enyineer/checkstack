@@ -50,7 +50,7 @@ export function createLocalSecretBackend({ db }: { db: Db }): SecretBackend {
     id: LOCAL_SECRET_BACKEND_ID,
     label: "Local encrypted store",
     description:
-      "Secret values are encrypted with the platform master key and kept in the Checkstack database.",
+      "Secret values are encrypted and kept in the Checkstack database.",
     icon: "KeyRound",
     // Nothing to configure: the local store has no connection settings.
     config: new Versioned({ version: 1, schema: z.object({}) }),

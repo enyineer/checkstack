@@ -26,9 +26,6 @@ import {
   Button,
   Input,
   Label,
-  CardHeader,
-  CardTitle,
-  CardDescription,
   CardContent,
   CardFooter,
   UserMenu,
@@ -54,6 +51,8 @@ import {
 import { SignInMethodSlot } from "@checkstack/auth-common";
 import { AuthLandingCard } from "./AuthLandingCard";
 import { safeReturnPath } from "./return-to.logic";
+import { PasswordField } from "./PasswordField";
+import { AuthCardHeader } from "./AuthCardHeader";
 
 export const LoginPage = () => {
   const [activeStrategy, setActiveStrategy] = useState<
@@ -235,12 +234,10 @@ export const LoginPage = () => {
     return (
       <div className="min-h-[80dvh] flex items-center justify-center">
         <AuthLandingCard>
-          <CardHeader className="flex flex-col space-y-1 items-center">
-            <div className="grid size-12 place-items-center rounded-lg bg-surface-inset">
-              <Lock className="h-5 w-5 text-muted-foreground" />
-            </div>
-            <CardTitle as="h1">Sign in to your account</CardTitle>
-          </CardHeader>
+          <AuthCardHeader
+            icon={<Lock className="h-5 w-5 text-muted-foreground" />}
+            title="Sign in to your account"
+          />
           <CardContent>
             <Alert variant="error">
               <AlertIcon>
@@ -262,12 +259,10 @@ export const LoginPage = () => {
     return (
       <div className="min-h-[80dvh] flex items-center justify-center">
         <AuthLandingCard>
-          <CardHeader className="flex flex-col space-y-1 items-center">
-            <div className="grid size-12 place-items-center rounded-lg bg-surface-inset">
-              <Lock className="h-5 w-5 text-muted-foreground" />
-            </div>
-            <CardTitle as="h1">Authentication unavailable</CardTitle>
-          </CardHeader>
+          <AuthCardHeader
+            icon={<Lock className="h-5 w-5 text-muted-foreground" />}
+            title="Authentication unavailable"
+          />
           <CardContent>
             <Alert variant="warning">
               <AlertIcon>
@@ -290,19 +285,17 @@ export const LoginPage = () => {
   return (
     <div className="min-h-[80dvh] flex items-center justify-center">
       <AuthLandingCard>
-        <CardHeader className="flex flex-col space-y-1 items-center">
-          <div className="grid size-12 place-items-center rounded-lg bg-surface-inset">
-            <Lock className="h-5 w-5 text-muted-foreground" />
-          </div>
-          <CardTitle as="h1">Sign in to your account</CardTitle>
-          <CardDescription>
-            {hasCredential && hasProviders
+        <AuthCardHeader
+          icon={<Lock className="h-5 w-5 text-muted-foreground" />}
+          title="Sign in to your account"
+          description={
+            hasCredential && hasProviders
               ? "Choose your preferred sign-in method"
               : hasCredential
                 ? "Enter your credentials to access the dashboard"
-                : "Continue with your account"}
-          </CardDescription>
-        </CardHeader>
+                : "Continue with your account"
+          }
+        />
         <CardContent>
           <div className="space-y-4">
             {/* Registration Disabled Banner */}
@@ -352,10 +345,9 @@ export const LoginPage = () => {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="password">Password</Label>
-                      <Input
+                      <PasswordField
                         id="password"
                         required
-                        type="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                       />

@@ -12,6 +12,7 @@ import {
 } from "@checkstack/announcement-common";
 import {
   Button,
+  DateTimePicker,
   EditorBody,
   EditorSaveBar,
   EditorSection,
@@ -42,8 +43,10 @@ import {
   announcementUpdatePayload,
   draftStatus,
   messageSummary,
+  parseLocalTime,
   placementSummary,
   scheduleSummary,
+  toLocalInput,
   type AnnouncementDraft,
 } from "./announcementEditor.logic";
 
@@ -54,13 +57,13 @@ const SEVERITY_OPTIONS: ReadonlyArray<{ value: AnnouncementSeverity; label: stri
 ];
 
 const STATUS_WORDS: Record<ReturnType<typeof draftStatus>, string> = {
-  active: "Active: people see it now",
-  scheduled: "Scheduled: it shows once its start time arrives",
-  expired: "Expired: its end time has passed",
-  inactive: "Inactive: turned off",
+  active: "people see it now",
+  scheduled: "it shows once its start time arrives",
+  expired: "its end time has passed",
+  inactive: "turned off",
 };
 
-/** One labelled `datetime-local` input with a Clear button. */
+/** One labelled date and time field (the shared picker) with a Clear button. */
 function TimeField({
   id,
   label,
@@ -75,15 +78,12 @@ function TimeField({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <div className="flex items-center gap-2">
-        <Input
-          id={id}
-          type="datetime-local"
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className="w-64"
+    <div className="space-y-1.5" id={id} tabIndex={-1}>
+      <Label>{label}</Label>
+      <div className="flex min-h-9 items-center gap-2">
+        <DateTimePicker
+          value={parseLocalTime(value)}
+          onChange={(date) => onChange(toLocalInput(date))}
         />
         {value !== "" && (
           <Button variant="ghost" size="sm" onClick={() => onChange("")}>
@@ -228,7 +228,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
   return (
     <PageLayout
       title={title}
-      subtitle="A message at the top of the portal, for news that is not about one system."
+      subtitle="A message shown to everyone, for news that is not about one system."
       maxWidth="full"
       loading={gate.accessLoading}
       allowed={gate.allowed}
@@ -335,7 +335,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
             />
           </div>
           <p className="rounded-md border border-border bg-surface-inset px-3 py-2 text-sm text-muted-foreground" aria-live="polite">
-            {schedule}. Status once saved: {STATUS_WORDS[draftStatus({ draft, now })]}.
+            {schedule}. Once saved, {STATUS_WORDS[draftStatus({ draft, now })]}.
           </p>
         </EditorSection>
 
@@ -355,7 +355,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
           {showsCard && (
             <div className="space-y-1.5">
               <p className="text-xs font-medium text-muted-foreground">Card on Home</p>
-              <AnnouncementCard announcement={preview} />
+              <ul className="list-none"><AnnouncementCard announcement={preview} /></ul>
             </div>
           )}
         </EditorSection>

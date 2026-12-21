@@ -7,8 +7,12 @@ import {
   CardContent,
   DataTable,
   type DataTableColumn,
+  Badge,
   Button,
   Checkbox,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   RowActions,
   RowAction,
   Alert,
@@ -20,6 +24,7 @@ import {
 import {
   BadgeCheck,
   MonitorSmartphone,
+  Pencil,
   Plus,
   ShieldCheck,
   Trash,
@@ -40,7 +45,7 @@ import { UserAccessSheet } from "./access/UserAccessSheet";
 import {
   newUserNeedsRoleUpdate,
 } from "./access/new-user-roles.logic";
-import { sortRolesForAssignment } from "./access/role-order.logic";
+import { rolesForPeople, sortRolesForAssignment } from "./access/role-order.logic";
 
 type UserRow = AuthUser & { roles: string[] };
 
@@ -394,7 +399,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
       <CreateUserDialog
         open={createUserDialogOpen}
         onOpenChange={setCreateUserDialogOpen}
-        assignableRoles={roles.filter((role) => role.isAssignable !== false)}
+        assignableRoles={rolesForPeople({ roles })}
         onSubmit={handleCreateUser}
       />
     </>
@@ -484,32 +489,56 @@ const RoleCheckboxes: React.FC<RoleCheckboxesProps> = ({
   canManageRoles,
   isSelf,
   onToggleRole,
-}) => (
-  <div className="flex flex-wrap flex-col gap-2">
-    {user.roles.length === 0 && (
-      <p className="text-xs text-muted-foreground">
-        No roles: guest access plus team roles only.
-      </p>
-    )}
-    {sortRolesForAssignment({
-      roles: roles.filter((role) => role.isAssignable !== false),
-    }).map((role) => (
-        <div key={role.id} className="flex items-center space-x-2">
-          <Checkbox
-            id={`role-${user.id}-${role.id}`}
-            checked={user.roles.includes(role.id)}
-            disabled={!canManageRoles || isSelf}
-            onCheckedChange={() =>
-              onToggleRole(user.id, role.id, user.roles)
-            }
-          />
-          <Label
-            htmlFor={`role-${user.id}-${role.id}`}
-            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-          >
-            {role.name}
-          </Label>
-        </div>
+}) => {
+  const assignable = sortRolesForAssignment({ roles: rolesForPeople({ roles }) });
+  const assigned = assignable.filter((role) => user.roles.includes(role.id));
+  const editable = canManageRoles && !isSelf;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {assigned.length === 0 && (
+        <span className="text-xs text-muted-foreground">
+          No roles: guest access plus team roles only.
+        </span>
+      )}
+      {assigned.map((role) => (
+        <Badge key={role.id} variant="secondary">
+          {role.name}
+        </Badge>
       ))}
-  </div>
-);
+      {editable && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={`Edit roles of ${user.name || user.email}`}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit roles
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-60 space-y-2 p-3">
+            {assignable.map((role) => (
+              <div key={role.id} className="flex items-center space-x-2">
+                <Checkbox
+                  id={`role-${user.id}-${role.id}`}
+                  checked={user.roles.includes(role.id)}
+                  onCheckedChange={() =>
+                    onToggleRole(user.id, role.id, user.roles)
+                  }
+                />
+                <Label
+                  htmlFor={`role-${user.id}-${role.id}`}
+                  className="text-sm font-medium leading-none"
+                >
+                  {role.name}
+                </Label>
+              </div>
+            ))}
+          </PopoverContent>
+        </Popover>
+      )}
+    </div>
+  );
+};

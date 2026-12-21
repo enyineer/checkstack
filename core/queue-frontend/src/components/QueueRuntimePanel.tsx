@@ -23,11 +23,10 @@ import {
   QueryErrorState,
   formatRelativeTime,
   QueryBoundary,
-  IdText,
 } from "@checkstack/ui";
 import { CountTile } from "./CountTile";
 import { JobStatePill } from "./JobStatePill";
-import { hasRetried } from "./jobDisplay.logic";
+import { hasRetried, humanizeQueueName } from "./jobDisplay.logic";
 import {
   Activity,
   AlertTriangle,
@@ -51,11 +50,6 @@ const jobElapsed = (start?: Date, end?: Date) => {
     style: "compact",
     fractional: true,
   });
-};
-
-const truncateMiddle = (s: string, head = 8, tail = 6) => {
-  if (s.length <= head + tail + 1) return s;
-  return `${s.slice(0, head)}…${s.slice(-tail)}`;
 };
 
 const formatCountdown = (target?: Date) => {
@@ -135,17 +129,10 @@ const JobsTableBody = ({
 
   const columns: DataTableColumn<JobSummaryDto>[] = [
     {
-      id: "id",
-      header: "Job ID",
-      width: "140px",
-      cellClassName: "font-mono text-xs whitespace-nowrap",
-      cell: (job) => <IdText value={truncateMiddle(job.id)} />,
-    },
-    {
       id: "queue",
       header: "Queue",
-      sortValue: (job) => job.name ?? "",
-      cell: (job) => job.name ?? "—",
+      sortValue: (job) => humanizeQueueName({ name: job.name }),
+      cell: (job) => humanizeQueueName({ name: job.name }),
     },
     ...(showState
       ? [
@@ -272,8 +259,8 @@ const JobsTableBody = ({
           >
             <div>
               <div className="flex items-start justify-between gap-2">
-                <span className="whitespace-nowrap">
-                  <IdText value={truncateMiddle(job.id)} />
+                <span className="min-w-0 truncate font-medium">
+                  {humanizeQueueName({ name: job.name })}
                 </span>
                 <div className="flex shrink-0 items-center gap-2">
                   {showState && (
@@ -292,9 +279,6 @@ const JobsTableBody = ({
                     {job.attempts} attempt{job.attempts === 1 ? "" : "s"}
                   </span>
                 </div>
-              </div>
-              <div className="mt-1 text-xs text-muted-foreground">
-                {job.name ?? "—"}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                 <span title={job.enqueuedAt.toString()}>

@@ -103,30 +103,35 @@ function SeverityBadge({ severity }: { severity: AnnouncementSeverity }) {
   );
 }
 
+/** An icon with its caption beside it, so no column is icon-only. */
+function IconWithLabel({
+  icon: Icon,
+  label,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
+      <Icon className="h-4 w-4" />
+      {label}
+    </span>
+  );
+}
+
+const DISPLAY_MODE_ICONS = {
+  banner: Monitor,
+  dashboard: LayoutDashboard,
+  both: Columns,
+} as const;
+
+const VISIBILITY_ICONS = {
+  all: Eye,
+  authenticated: EyeOff,
+} as const;
+
 function DisplayModeIcon({ mode }: { mode: AnnouncementDisplayMode }) {
-  switch (mode) {
-    case "banner": {
-      return (
-        <span title={DISPLAY_MODE_LABELS.banner}>
-          <Monitor className="h-4 w-4 text-muted-foreground" />
-        </span>
-      );
-    }
-    case "dashboard": {
-      return (
-        <span title={DISPLAY_MODE_LABELS.dashboard}>
-          <LayoutDashboard className="h-4 w-4 text-muted-foreground" />
-        </span>
-      );
-    }
-    case "both": {
-      return (
-        <span title={DISPLAY_MODE_LABELS.both}>
-          <Columns className="h-4 w-4 text-muted-foreground" />
-        </span>
-      );
-    }
-  }
+  return <IconWithLabel icon={DISPLAY_MODE_ICONS[mode]} label={DISPLAY_MODE_LABELS[mode]} />;
 }
 
 function VisibilityIcon({
@@ -134,22 +139,7 @@ function VisibilityIcon({
 }: {
   visibility: AnnouncementVisibility;
 }) {
-  switch (visibility) {
-    case "all": {
-      return (
-        <span title={VISIBILITY_LABELS.all}>
-          <Eye className="h-4 w-4 text-muted-foreground" />
-        </span>
-      );
-    }
-    case "authenticated": {
-      return (
-        <span title={VISIBILITY_LABELS.authenticated}>
-          <EyeOff className="h-4 w-4 text-muted-foreground" />
-        </span>
-      );
-    }
-  }
+  return <IconWithLabel icon={VISIBILITY_ICONS[visibility]} label={VISIBILITY_LABELS[visibility]} />;
 }
 
 /**
@@ -422,7 +412,7 @@ const AnnouncementManageContent: React.FC = () => {
       id="create"
       gate={{ procedure: announcementContract.createAnnouncement }}
       title="Broadcast portal-wide"
-      description="An announcement is a top-of-portal banner - different from incidents (which are about specific systems) and notifications (which target subscribers). Use them for planned maintenance windows users should know about, new feature rollouts, or important policy changes."
+      description="An announcement is a banner everyone sees, unlike an incident (about one system) or a notification (sent to followers). Use it for planned downtime, new features, or policy changes."
       side="bottom"
       align="end"
     >
@@ -459,10 +449,10 @@ const AnnouncementManageContent: React.FC = () => {
           empty={<EmptyState
             icon={<Megaphone className="size-10" />}
             title="No announcements yet"
-            description="Announcements appear at the top of the portal and let you broadcast information to anyone using Checkstack - planned downtime, new features, or status updates that don't fit the incident model."
+            description="Announcements show a message to everyone who uses Checkstack, such as planned downtime, new features, or news that is not about one system."
             steps={[
               "Click “New announcement” and write a short, clear title.",
-              "Pick a severity (info, warning, critical) - this controls colour and prominence.",
+              "Pick a severity (info, warning, critical) - this controls color and prominence.",
               "Choose visibility (everyone, or signed-in users only) and where it shows (banner, dashboard or both).",
             ]}
             actions={createAction}

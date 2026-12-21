@@ -9,6 +9,7 @@ export interface IndexableRoute {
     | {
         parent: string;
         label: Text;
+        icon?: string;
         listed?: boolean;
         keywords?: readonly string[];
         sections?: readonly { id: string; label: Text; keywords?: readonly string[] }[];
@@ -16,6 +17,7 @@ export interface IndexableRoute {
     | {
         parentRoute: string;
         label: Text;
+        icon?: string;
         keywords?: readonly string[];
         sections?: readonly { id: string; label: Text; keywords?: readonly string[] }[];
       }
@@ -29,6 +31,8 @@ export interface PageIndexEntry {
   /** Where it sits, e.g. "Settings > Organization" or "Users and access". */
   subtitle?: string;
   route: string;
+  /** The page's own navigation icon, so a result looks like its sidebar entry. */
+  iconName?: string;
   /** Lower-cased text the query is matched against. */
   haystack: string;
 }
@@ -56,14 +60,16 @@ export function buildPageIndex({
     if ("parent" in ia && ia.listed === false) continue;
     if (route.path.includes(":")) continue;
     if (!isVisible(route)) continue;
-    const context = contextOf(route);
-    const keywords = (ia.keywords ?? []).join(" ");
     const pageLabel = resolveText(ia.label);
+    const context = cleanContext({ context: contextOf(route), title: pageLabel });
+    const iconName = "icon" in ia ? ia.icon : undefined;
+    const keywords = (ia.keywords ?? []).join(" ");
     entries.push({
       id: `page:${route.id}`,
       title: pageLabel,
       subtitle: context,
       route: route.path,
+      ...(iconName === undefined ? {} : { iconName }),
       haystack: `${pageLabel} ${keywords} ${context ?? ""}`.toLowerCase(),
     });
     for (const section of ia.sections ?? []) {
@@ -76,12 +82,34 @@ export function buildPageIndex({
         id: `page:${route.id}#${section.id}`,
         title: sectionLabel,
         subtitle: pageLabel,
+        ...(iconName === undefined ? {} : { iconName }),
         route: sectionRoute({ path: route.path, sectionId: section.id }),
         haystack: `${sectionLabel} ${(section.keywords ?? []).join(" ")} ${pageLabel}`.toLowerCase(),
       });
     }
   }
   return entries;
+}
+
+/**
+ * A page's breadcrumb context without repeats: "Systems > Systems" is
+ * "Systems", and a context that only repeats the title is no context at all.
+ */
+export function cleanContext({
+  context,
+  title,
+}: {
+  context: string | undefined;
+  title: string;
+}): string | undefined {
+  if (context === undefined) return undefined;
+  const parts = context
+    .split(" > ")
+    .filter((part, index, all) => part !== all[index - 1]);
+  const cleaned = parts.join(" > ");
+  return cleaned.trim().toLowerCase() === title.trim().toLowerCase()
+    ? undefined
+    : cleaned;
 }
 
 /**
@@ -136,6 +164,7 @@ export function searchPageIndex({
       type: "entity" as const,
       title: entry.title,
       subtitle: entry.subtitle,
+      ...(entry.iconName === undefined ? {} : { iconName: entry.iconName }),
       category: "Pages",
       route: entry.route,
     }));

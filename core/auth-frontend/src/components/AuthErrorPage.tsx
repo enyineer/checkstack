@@ -6,9 +6,6 @@ import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
   Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
   CardContent,
   CardFooter,
   Alert,
@@ -27,6 +24,7 @@ import {
   linkWaitingPage,
   pendingLinkPollInterval,
 } from "./link-by-code.logic";
+import { AuthCardHeader } from "./AuthCardHeader";
 
 export const AuthErrorPage = () => {
   const [searchParams] = useSearchParams();
@@ -56,10 +54,10 @@ export const AuthErrorPage = () => {
   return (
     <div className="min-h-[80dvh] flex items-center justify-center">
       <Card className="w-full max-w-md">
-        <CardHeader className="flex flex-col space-y-1 items-center">
-          <CardTitle as="h1">{chrome.heading}</CardTitle>
-          <CardDescription>{chrome.description}</CardDescription>
-        </CardHeader>
+        <AuthCardHeader
+          title={chrome.heading}
+          {...(chrome.description ? { description: chrome.description } : {})}
+        />
         <CardContent>
           <Alert variant={chrome.alertVariant}>
             <AlertIcon>
@@ -70,7 +68,7 @@ export const AuthErrorPage = () => {
               )}
             </AlertIcon>
             <AlertContent>
-              <AlertTitle>{view.title}</AlertTitle>
+              {view.title !== chrome.heading && <AlertTitle>{view.title}</AlertTitle>}
               <AlertDescription>{view.message}</AlertDescription>
             </AlertContent>
           </Alert>

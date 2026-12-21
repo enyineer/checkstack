@@ -326,7 +326,7 @@ const LDAP_FORM_SECTIONS = [
       },
       {
         id: "groups",
-        title: "Groups & roles",
+        title: "Groups and roles",
         description: "Give people a Checkstack role from their directory groups.",
       },
       { id: "advanced", title: "Advanced", description: "Certificate checks and timeouts." },

@@ -49,6 +49,7 @@
         "@checkstack/about-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/pluginmanager-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
         "react": "19.2.7",

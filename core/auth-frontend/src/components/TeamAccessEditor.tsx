@@ -91,6 +91,12 @@ export interface TeamAccessEditorProps {
    * explanation. Rendered by the access checker UI; unused here otherwise.
    */
   explainLink?: React.ReactNode;
+  /**
+   * Set when the resource follows the teams of the systems it is attached to
+   * (an incident, a check, an SLO): the "no team" line then says so instead of
+   * claiming nobody can change it. The noun is the parent ("system").
+   */
+  inheritsAccessFrom?: string;
 }
 
 /**
@@ -115,6 +121,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
   attachedThingsFollow = false,
   subject = "this resource",
   explainLink,
+  inheritsAccessFrom,
 }) => {
   const authClient = usePluginClient(AuthApi);
   const accessApi = useApi(accessApiRef);
@@ -367,16 +374,18 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
   const statusText = (() => {
     switch (summary.kind) {
       case "open": {
-        return "Not scoped to a team. Anyone with access can view it; changing it needs the global manage permission. Add a team to let that team change it.";
+        return inheritsAccessFrom
+          ? `The teams of the ${inheritsAccessFrom}s it is attached to can change this. Add a team to give another team access.`
+          : "No team is assigned. People whose role allows it can view and change it. Add a team to give it an owner.";
       }
       case "private": {
-        return `Private to teams - only ${summary.teams.join(", ")} can view or change this.`;
+        return `Private: only ${summary.teams.join(", ")} can view or change this.`;
       }
       case "managed": {
-        return `Readable by anyone with read access. Managed by ${summary.managingTeams.join(", ")}.`;
+        return `Everyone who can view this kind of item can view it. ${summary.managingTeams.join(", ")} can change it.`;
       }
       case "readonly-grants": {
-        return "Readable by anyone with read access. The added team(s) can view it or act on it, but none can change it yet.";
+        return "Everyone who can view this kind of item can view it. The teams added so far can view or respond to it, but none can change it yet.";
       }
     }
   })();
@@ -435,7 +444,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
             ? "(add a team first to hide this from everyone else)"
             : noManagerYet
               ? "(give a team the Editor role before making this private)"
-              : "(hide from everyone else - only the team(s) above can see it)"}
+              : "(hide it from everyone else; only the teams listed below can see it)"}
         </span>
       </div>
       <Toggle

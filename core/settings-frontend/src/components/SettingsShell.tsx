@@ -103,7 +103,9 @@ export function SettingsShell({
       : undefined;
   useScrollToTarget({
     targetId: fieldAnchor ?? sectionAnchor,
-    highlight: fieldAnchor !== undefined,
+    // A deep link to a section is cued like a deep link to a field, so
+    // landing on a long page shows where you were sent.
+    highlight: fieldAnchor !== undefined || sectionAnchor !== undefined,
   });
 
   let body: React.ReactNode;

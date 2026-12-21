@@ -38,3 +38,10 @@ export {
 } from "./schemas";
 export * from "./status-kind";
 export { pluginManagerSettingsPage } from "./settings";
+export {
+  groupPackagesByFeature,
+  packageKindLabel,
+  pluginIdFromPackageName,
+  pluginOriginLabel,
+  type PluginFeature,
+} from "./plugin-features";

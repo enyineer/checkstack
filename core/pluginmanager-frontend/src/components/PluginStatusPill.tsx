@@ -1,15 +1,19 @@
 import React from "react";
 import { StatusBadge } from "@checkstack/ui";
-import { presentPluginStatus } from "./pluginDisplay.logic";
+import { pluginOriginLabel } from "@checkstack/pluginmanager-common";
 
 /**
- * Where an installed plugin comes from: "runtime" (installed at runtime, can
- * be uninstalled) or "core" (bundled, read-only). A kind, not a health state,
- * so it is a neutral bordered word (Porcelain `StatusBadge`, no glyph).
+ * Where an installed plugin comes from: "Installed by you" (added at runtime,
+ * can be uninstalled) or "Built in" (part of the release, read-only). A kind,
+ * not a health state, so it is a neutral bordered word (no glyph).
  */
 export const PluginStatusPill: React.FC<{ isUninstallable: boolean }> = ({
   isUninstallable,
-}) => {
-  const { label } = presentPluginStatus({ isUninstallable });
-  return <StatusBadge size="sm" status="neutral" label={label} bordered />;
-};
+}) => (
+  <StatusBadge
+    size="sm"
+    status="neutral"
+    label={pluginOriginLabel({ installedByYou: isUninstallable })}
+    bordered
+  />
+);

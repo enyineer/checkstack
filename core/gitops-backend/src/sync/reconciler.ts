@@ -771,6 +771,7 @@ async function upsertProvenance(params: {
             // Rewrite an alias to the current version on every re-sync, so a
             // stored row converges to `checkstack.io/v1` without a data migration.
             apiVersion: normalizeApiVersion(entity.apiVersion),
+            entityTitle: entity.metadata.title ?? null,
             // Preserve existing entityId on error retries; update on successful reconcile
             ...(entityId ? { entityId } : {}),
             status,
@@ -795,6 +796,7 @@ async function upsertProvenance(params: {
         apiVersion: normalizeApiVersion(entity.apiVersion),
         kind: entity.kind,
         entityName: entity.metadata.name,
+        entityTitle: entity.metadata.title ?? null,
         entityId: resolvedEntityId,
         providerId,
         repository: file.repository,
