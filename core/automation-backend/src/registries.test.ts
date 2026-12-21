@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { describe, it, expect, beforeEach } from "bun:test";
 import { z } from "zod";
@@ -23,8 +24,8 @@ import type { ActionDefinition, ActionExecutionContext, ArtifactTypeDefinition, 
 import { createMockRpcClient } from "@checkstack/test-utils-backend";
 import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
 
-const testPlugin = { pluginId: "test-plugin" } as const;
-const otherPlugin = { pluginId: "other-plugin" } as const;
+const testPlugin = testPluginMetadata({ pluginId: "test-plugin" });
+const otherPlugin = testPluginMetadata({ pluginId: "other-plugin" });
 
 // ─── Shared fixtures ────────────────────────────────────────────────────
 
@@ -173,7 +174,7 @@ describe("TriggerRegistry", () => {
       payloadSchema: incidentPayload,
       hook: incidentHook,
     });
-    registry.register(def, { pluginId: "trigger-uninstalled" });
+    registry.register(def, testPluginMetadata({ pluginId: "trigger-uninstalled" }));
     registry.register(def, otherPlugin);
     unregisterAllRegistriesByOwner({ pluginId: "trigger-uninstalled" });
     expect(registry.hasTrigger("trigger-uninstalled.gone")).toBe(false);
@@ -295,7 +296,7 @@ describe("ActionRegistry", () => {
   });
 
   it("drops an uninstalled plugin's actions, leaving others", () => {
-    registry.register(jiraCreate, { pluginId: "action-uninstalled" });
+    registry.register(jiraCreate, testPluginMetadata({ pluginId: "action-uninstalled" }));
     registry.register(jiraCreate, otherPlugin);
     unregisterAllRegistriesByOwner({ pluginId: "action-uninstalled" });
     expect(registry.hasAction("action-uninstalled.jira.create_issue")).toBe(false);
@@ -375,7 +376,7 @@ describe("ArtifactTypeRegistry", () => {
   });
 
   it("registers an artifact type with namespaced id", () => {
-    registry.register(jiraIssue, { pluginId: "jira" });
+    registry.register(jiraIssue, testPluginMetadata({ pluginId: "jira" }));
     expect(registry.hasArtifactType("jira.issue")).toBe(true);
     const t = registry.getArtifactType("jira.issue");
     expect(t?.qualifiedId).toBe("jira.issue");
@@ -383,36 +384,36 @@ describe("ArtifactTypeRegistry", () => {
   });
 
   it("generates JSON Schema from zod schema", () => {
-    registry.register(jiraIssue, { pluginId: "jira" });
+    registry.register(jiraIssue, testPluginMetadata({ pluginId: "jira" }));
     const t = registry.getArtifactType("jira.issue");
     expect(t?.jsonSchema).toBeDefined();
     expect(t?.jsonSchema?.type).toBe("object");
   });
 
   it("rejects duplicates", () => {
-    registry.register(jiraIssue, { pluginId: "jira" });
+    registry.register(jiraIssue, testPluginMetadata({ pluginId: "jira" }));
     expect(() =>
-      registry.register(jiraIssue, { pluginId: "jira" }),
+      registry.register(jiraIssue, testPluginMetadata({ pluginId: "jira" })),
     ).toThrow(/Duplicate automation\.artifactType "jira\.issue"/);
   });
 
   it("drops an uninstalled plugin's artifact types, leaving others", () => {
-    registry.register(jiraIssue, { pluginId: "artifact-uninstalled" });
-    registry.register(jiraIssue, { pluginId: "jira" });
+    registry.register(jiraIssue, testPluginMetadata({ pluginId: "artifact-uninstalled" }));
+    registry.register(jiraIssue, testPluginMetadata({ pluginId: "jira" }));
     unregisterAllRegistriesByOwner({ pluginId: "artifact-uninstalled" });
     expect(registry.hasArtifactType("artifact-uninstalled.issue")).toBe(false);
     expect(registry.hasArtifactType("jira.issue")).toBe(true);
   });
 
   it("returns all registered types", () => {
-    registry.register(jiraIssue, { pluginId: "jira" });
+    registry.register(jiraIssue, testPluginMetadata({ pluginId: "jira" }));
     registry.register(
       defineArtifactType({
         id: "message",
         label: "Teams message",
         schema: z.object({ messageId: z.string() }),
       }),
-      { pluginId: "teams" },
+      testPluginMetadata({ pluginId: "teams" }),
     );
     expect(registry.getArtifactTypes().map((t) => t.qualifiedId).sort()).toEqual([
       "jira.issue",

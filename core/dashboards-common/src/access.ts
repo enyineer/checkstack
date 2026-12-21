@@ -17,7 +17,7 @@ export const dashboardsResource = defineResource(pluginMetadata, "dashboard", {
  * building (edit). Global-only.
  */
 export const dashboardsHomeRule = defineAccessRule(pluginMetadata, {
-  resource: "home",
+  resource: "home", label: "Home dashboard",
   level: "manage",
   description: "Pin dashboards to Home for everyone",
 });
@@ -29,7 +29,7 @@ export const dashboardsHomeRule = defineAccessRule(pluginMetadata, {
  * handler on top of this.
  */
 export const dashboardsPublishedRule = defineAccessRule(pluginMetadata, {
-  resource: "published",
+  resource: "published", label: "Published dashboard",
   level: "read",
   description: "View public dashboards without signing in",
   isPublic: true,

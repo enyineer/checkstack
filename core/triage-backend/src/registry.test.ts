@@ -1,12 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
-import { defineAccessRule } from "@checkstack/common";
+import { defineAccessRule, testPluginMetadata } from "@checkstack/common";
 import { defineTriageIssueKind } from "@checkstack/triage-common";
 import { createTriageRegistry } from "./registry";
 
 const rule = defineAccessRule(
-  { pluginId: "healthcheck" },
-  { resource: "status", level: "read", description: "s" },
+  testPluginMetadata({ pluginId: "healthcheck" }),
+  { label: "Status", resource: "status", level: "read", description: "s" },
 );
 const kindOf = (pluginId: string) =>
   defineTriageIssueKind({ id: `${pluginId}.thing`, label: "T", reason: "T" });
@@ -27,8 +27,8 @@ const taskSource = (pluginId: string) => ({
 describe("triage registry ownership", () => {
   it("throws on a duplicate in every id-keyed contribution, naming both plugins", () => {
     const registry = createTriageRegistry();
-    const a = { pluginId: "first" };
-    const b = { pluginId: "second" };
+    const a = testPluginMetadata({ pluginId: "first" });
+    const b = testPluginMetadata({ pluginId: "second" });
 
     // A source id must be qualified by its contributor, so a clash across two
     // plugins is a spoof attempt and is refused as one.
@@ -84,13 +84,13 @@ describe("triage registry ownership", () => {
     expect(() =>
       registry.addSource({
         source: source("other"),
-        owner: { pluginId: "squatter" },
+        owner: testPluginMetadata({ pluginId: "squatter" }),
       }),
     ).toThrow(/squatter/);
     expect(() =>
       registry.addSource({
         source: { ...source("mine"), kinds: [kindOf("other")] as const },
-        owner: { pluginId: "mine" },
+        owner: testPluginMetadata({ pluginId: "mine" }),
       }),
     ).toThrow(/mine/);
     expect(() =>
@@ -101,15 +101,15 @@ describe("triage registry ownership", () => {
           summary: "T",
           resolveSystemIds: async () => ({ kind: "unavailable" }),
         },
-        owner: { pluginId: "mine" },
+        owner: testPluginMetadata({ pluginId: "mine" }),
       }),
     ).toThrow();
   });
 
   it("removes an uninstalled plugin's contributions and unsubscribes its sources", () => {
     const registry = createTriageRegistry();
-    const gone = { pluginId: "triage-uninstalled" };
-    const kept = { pluginId: "triage-kept" };
+    const gone = testPluginMetadata({ pluginId: "triage-uninstalled" });
+    const kept = testPluginMetadata({ pluginId: "triage-kept" });
     let unsubscribed = 0;
 
     registry.addSource({
@@ -160,7 +160,7 @@ describe("triage registry ownership", () => {
       owner: gone,
     });
 
-    unregisterAllRegistriesByOwner({ pluginId: gone.pluginId });
+    unregisterAllRegistriesByOwner(testPluginMetadata({ pluginId: gone.pluginId }));
 
     expect(registry.sources.map((s) => s.sourceId)).toEqual([
       "triage-kept.issues",
@@ -195,7 +195,7 @@ describe("triage registry ownership", () => {
           }),
         ] as const,
       },
-      owner: { pluginId: "m" },
+      owner: testPluginMetadata({ pluginId: "m" }),
     });
     expect(registry.danglingKinds()).toEqual([
       { kind: "m.thing", references: "h.check" },

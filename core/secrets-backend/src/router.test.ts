@@ -6,7 +6,7 @@ import { createSecretBackendRegistry } from "./secret-backend-registry";
 import type { SecretBackend } from "@checkstack/secrets-backend-api";
 import { createFakeSecretBackend, TEST_PLUGIN_ID, testBackendId } from "./testing/fake-backend";
 import { z } from "zod";
-import { SECRET_CLEAR_SENTINEL, defineForm, field } from "@checkstack/common";
+import { SECRET_CLEAR_SENTINEL, defineForm, field, testPluginMetadata } from "@checkstack/common";
 
 const mockUser = {
   type: "user" as const,
@@ -105,7 +105,7 @@ const STORED = { address: "https://vault.internal.example:8200", mount: "kv-prod
 
 const managerContext = () =>
   createMockRpcContext({
-    pluginMetadata: { pluginId: "secrets" },
+    pluginMetadata: testPluginMetadata({ pluginId: "secrets" }),
     user: {
       type: "user",
       id: "secrets-admin",
@@ -136,7 +136,7 @@ describe("getBackendConfig — backends and connection values", () => {
   it("strips the connection values for a read-only caller but keeps the flags", async () => {
     const router = makeRouter(VAULT_ID, [externalWithConfig(STORED).backend]);
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "secrets" },
+      pluginMetadata: testPluginMetadata({ pluginId: "secrets" }),
       user: {
         type: "user",
         id: "reader",

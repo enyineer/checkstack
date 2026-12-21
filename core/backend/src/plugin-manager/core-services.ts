@@ -1,3 +1,4 @@
+import { corePluginMetadata } from "@checkstack/common";
 import {
   createAdvisoryLockService,
   ResourceResolverRegistry,
@@ -117,9 +118,7 @@ export function registerCoreServices({
   let anonymousRulesCache: CacheProvider | undefined;
   const getAnonymousRulesCache = async (): Promise<CacheProvider> => {
     if (!anonymousRulesCache) {
-      const cacheManager = await registry.get(coreServices.cacheManager, {
-        pluginId: "core",
-      });
+      const cacheManager = await registry.get(coreServices.cacheManager, corePluginMetadata);
       anonymousRulesCache = createScopedCache({
         pluginId: AUTH_CACHE_PLUGIN_ID,
         provider: cacheManager.getProvider(),
@@ -201,9 +200,7 @@ export function registerCoreServices({
           // and team-scope enforcement - NOT the trusted service short-circuit.
           if (payload && typeof payload.appPrincipal === "string") {
             try {
-              const rpcClient = await registry.get(coreServices.rpcClient, {
-                pluginId: "core",
-              });
+              const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
               const authClient = rpcClient.forPlugin(AuthApi);
               const enriched = await authClient.enrichApplicationPrincipal({
                 applicationId: payload.appPrincipal,
@@ -233,7 +230,7 @@ export function registerCoreServices({
             try {
               const platformClient = await registry.get(
                 coreServices.rpcClient,
-                { pluginId: "core" },
+                corePluginMetadata,
               );
               return await resolveUserPrincipal({
                 userId: payload.userPrincipal,
@@ -295,9 +292,7 @@ export function registerCoreServices({
         // Miss (or cache unavailable): resolve via RPC to auth-backend and, on
         // success, populate the cache. Failures are NOT cached (no poisoning).
         try {
-          const rpcClient = await registry.get(coreServices.rpcClient, {
-            pluginId: "core",
-          });
+          const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
           const authClient = rpcClient.forPlugin(AuthApi);
           const accessRulesResult = await authClient.getAnonymousAccessRules();
 
@@ -327,9 +322,7 @@ export function registerCoreServices({
 
       check: async (params) => {
         try {
-          const rpcClient = await registry.get(coreServices.rpcClient, {
-            pluginId: "core",
-          });
+          const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
           const authClient = rpcClient.forPlugin(AuthApi);
           return await authClient.check(params);
         } catch (error) {
@@ -343,9 +336,7 @@ export function registerCoreServices({
 
       listAccessibleObjectIds: async (params) => {
         try {
-          const rpcClient = await registry.get(coreServices.rpcClient, {
-            pluginId: "core",
-          });
+          const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
           const authClient = rpcClient.forPlugin(AuthApi);
           return await authClient.listAccessibleObjectIds(params);
         } catch (error) {
@@ -359,9 +350,7 @@ export function registerCoreServices({
 
       resolveReadScope: async (params) => {
         try {
-          const rpcClient = await registry.get(coreServices.rpcClient, {
-            pluginId: "core",
-          });
+          const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
           const authClient = rpcClient.forPlugin(AuthApi);
           return await authClient.resolveReadScope(params);
         } catch (error) {
@@ -388,9 +377,7 @@ export function registerCoreServices({
             });
           },
           loadPrivateIds: async () => {
-            const rpcClient = await registry.get(coreServices.rpcClient, {
-              pluginId: "core",
-            });
+            const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
             return rpcClient
               .forPlugin(AuthApi)
               .listPrivateObjectIds({ objectType });
@@ -411,9 +398,7 @@ export function registerCoreServices({
 
       hasAnyTypeGrant: async (params) => {
         try {
-          const rpcClient = await registry.get(coreServices.rpcClient, {
-            pluginId: "core",
-          });
+          const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
           const authClient = rpcClient.forPlugin(AuthApi);
           return await authClient.hasAnyTypeGrant(params);
         } catch (error) {
@@ -431,9 +416,7 @@ export function registerCoreServices({
 
       hasCreateCapability: async (params) => {
         try {
-          const rpcClient = await registry.get(coreServices.rpcClient, {
-            pluginId: "core",
-          });
+          const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
           const authClient = rpcClient.forPlugin(AuthApi);
           return await authClient.hasCreateCapability(params);
         } catch (error) {
@@ -452,9 +435,7 @@ export function registerCoreServices({
       authorizeCreate: async (params) => {
         // Fail-Closed: a create authorization that cannot be resolved must NOT
         // silently succeed. Re-throw so the create is rejected.
-        const rpcClient = await registry.get(coreServices.rpcClient, {
-          pluginId: "core",
-        });
+        const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
         const authClient = rpcClient.forPlugin(AuthApi);
         return await authClient.authorizeCreate(params);
       },
@@ -469,17 +450,13 @@ export function registerCoreServices({
         // global rule (visible to global-rule holders, NOT to the intended
         // team) — a consistency gap, not a leak. There is no reconciler yet;
         // re-throwing at least makes the failure loud instead of silent.
-        const rpcClient = await registry.get(coreServices.rpcClient, {
-          pluginId: "core",
-        });
+        const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
         const authClient = rpcClient.forPlugin(AuthApi);
         await authClient.setOwner(params);
       },
 
       deleteObjectRelations: async (params) => {
-        const rpcClient = await registry.get(coreServices.rpcClient, {
-          pluginId: "core",
-        });
+        const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
         await rpcClient.forPlugin(AuthApi).deleteObjectRelations(params);
       },
     };
@@ -740,12 +717,8 @@ export function registerCoreServices({
   let eventBusInstance: HostEventBus | undefined;
   const getHostEventBus = async (): Promise<HostEventBus> => {
     if (!eventBusInstance) {
-      const queueManager = await registry.get(coreServices.queueManager, {
-        pluginId: "core",
-      });
-      const logger = await registry.get(coreServices.logger, {
-        pluginId: "core",
-      });
+      const queueManager = await registry.get(coreServices.queueManager, corePluginMetadata);
+      const logger = await registry.get(coreServices.logger, corePluginMetadata);
       const bus = new EventBus(queueManager, logger);
       // Outbox hooks are recorded in `hook_outbox` and relayed (see
       // `Hook.outbox`); the relay starts once every plugin's listeners exist.

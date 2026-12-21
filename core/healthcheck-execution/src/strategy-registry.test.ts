@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { StrategyRegistry, StrategyTemplateStore } from "./strategy-registry";
 import { Versioned, secret } from "@checkstack/backend-api";
@@ -12,7 +13,7 @@ import type { PluginMetadata } from "@checkstack/common";
 describe("StrategyRegistry", () => {
   let registry: StrategyRegistry;
 
-  const mockOwner: PluginMetadata = { pluginId: "test-plugin" };
+  const mockOwner: PluginMetadata = testPluginMetadata({ pluginId: "test-plugin" });
 
   const mockStrategy1: HealthCheckStrategy = {
     id: "test-strategy-1",

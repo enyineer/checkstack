@@ -105,17 +105,17 @@ describe("buildDevPersonaSeed", () => {
 
 describe("devPersonaPrincipal", () => {
   const meta = { pluginId: "widgets" };
-  const read = defineAccessRule(meta, {
+  const read = defineAccessRule(meta, { label: "Widget",
     resource: "widget",
     level: "read",
     description: "View",
   });
-  const manage = defineAccessRule(meta, {
+  const manage = defineAccessRule(meta, { label: "Widget",
     resource: "widget",
     level: "manage",
     description: "Edit",
   });
-  const board = defineAccessRule(meta, {
+  const board = defineAccessRule(meta, { label: "Board",
     resource: "board",
     level: "read",
     description: "Board",

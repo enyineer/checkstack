@@ -10,7 +10,7 @@ import { SettingsShell } from "./components/SettingsShell";
 import { SettingsSidebar } from "./components/SettingsSidebar";
 
 /** The settings shell plugin. It owns no settings page and no route. */
-export const pluginMetadata = definePluginMetadata({ pluginId: "settings" });
+export const pluginMetadata = definePluginMetadata({ pluginId: "settings", title: "Settings" });
 
 const ext = extensionScope(pluginMetadata);
 

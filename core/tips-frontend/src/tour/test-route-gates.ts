@@ -1,4 +1,4 @@
-import { definePluginMetadata, type Gate } from "@checkstack/common";
+import { definePluginMetadata, type Gate, testPluginMetadata } from "@checkstack/common";
 import { pluginRegistry } from "@checkstack/frontend-api";
 import { chapterRoutes, type TourChapterDef } from "@checkstack/tips-common";
 import { publishVerdict, routeVerdictKey } from "./verdict-store";
@@ -30,7 +30,7 @@ export function registerChapterRoutes({
   }
   for (const [pluginId, routes] of byPlugin) {
     pluginRegistry.register({
-      metadata: definePluginMetadata({ pluginId }),
+      metadata: definePluginMetadata(testPluginMetadata({ pluginId })),
       routes: [...routes.values()].map((route) => ({
         route,
         gate: gates[route.id] ?? gate,

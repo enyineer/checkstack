@@ -10,7 +10,7 @@ import {
   AutomationDefinitionSchema,
   type EntityChanged,
 } from "@checkstack/automation-common";
-import { definePluginMetadata, SYSTEM_ACTOR } from "@checkstack/common";
+import { definePluginMetadata, SYSTEM_ACTOR, testPluginMetadata } from "@checkstack/common";
 import { entityKind } from "@checkstack/common";
 
 import { createActionRegistry } from "../action-registry";
@@ -85,7 +85,7 @@ describe("wait_until on an outcome condition", () => {
         anchor: ({ entityId }) => ({ systemIds: [entityId] }),
         instancesFor: async ({ systemIds }) => [...systemIds],
       },
-      definePluginMetadata({ pluginId: "maint" }),
+      definePluginMetadata(testPluginMetadata({ pluginId: "maint" })),
     );
     const catalog = sampleCatalog();
 

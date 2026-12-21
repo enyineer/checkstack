@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { useState } from "react";
@@ -212,7 +213,7 @@ describe("TriageQueue", () => {
     );
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "assign" },
+        metadata: testPluginMetadata({ pluginId: "assign" }),
         extensions: [
           createSlotExtension(TriageOwnerAssignSlot, { id: "assign.link", component: Assign }),
         ],
@@ -311,7 +312,7 @@ describe("TriageQueue", () => {
     );
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "extra" },
+        metadata: testPluginMetadata({ pluginId: "extra" }),
         extensions: [
           createSlotExtension(TriageSummarySlot, { id: "extra.summary", component: Summary }),
           createSlotExtension(HomeVerdictWarningSlot, { id: "extra.lag", component: Lag }),

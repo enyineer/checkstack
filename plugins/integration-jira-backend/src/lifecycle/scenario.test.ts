@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 /**
  * END-TO-END SIMULATION: "Mirror Jira issues as incidents".
  *
@@ -239,10 +240,10 @@ async function setupWorld() {
   for (const t of createJiraIssueTriggers()) triggers.register(t, pluginMetadata);
   const incidentPlugin = createIncidentPlugin();
   const actions = createActionRegistry();
-  for (const a of incidentPlugin.actions) actions.register(a, { pluginId: "incident" });
+  for (const a of incidentPlugin.actions) actions.register(a, testPluginMetadata({ pluginId: "incident" }));
   // The engine validates every produced artifact against its registered type.
   const artifactTypes = createArtifactTypeRegistry();
-  artifactTypes.register(incidentArtifact, { pluginId: "incident" });
+  artifactTypes.register(incidentArtifact, testPluginMetadata({ pluginId: "incident" }));
 
   const { deps, runs } = makeDispatchDeps({ actions, triggers, artifactTypes });
   const automation = automationFromTemplate();

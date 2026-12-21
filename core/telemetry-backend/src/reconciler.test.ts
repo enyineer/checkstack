@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { Versioned } from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
@@ -39,8 +40,8 @@ const webhookType = defineTelemetrySourceType({
 
 function registryWith(): TelemetrySourceRegistry {
   const registry = createTelemetrySourceRegistry();
-  registry.register(pullType, { pluginId: "p" });
-  registry.register(webhookType, { pluginId: "p" });
+  registry.register(pullType, testPluginMetadata({ pluginId: "p" }));
+  registry.register(webhookType, testPluginMetadata({ pluginId: "p" }));
   return registry;
 }
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
 import type { RpcContext } from "@checkstack/backend-api";
-import { filterIdsByReadScope, type ReadScope } from "@checkstack/common";
+import { filterIdsByReadScope, type ReadScope, testPluginMetadata } from "@checkstack/common";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { createRouter } from "./router";
 
@@ -80,7 +80,7 @@ function buildRouter() {
 /** A caller holding no global rule, scoped by team grants to `granted`. */
 function teamScopedContext(granted: Set<string>): RpcContext {
   const base = createMockRpcContext({
-    pluginMetadata: { pluginId: "incident" },
+    pluginMetadata: testPluginMetadata({ pluginId: "incident" }),
     user: { type: "user", id: "u1", accessRules: [] },
   });
   return {
@@ -97,7 +97,7 @@ function teamScopedContext(granted: Set<string>): RpcContext {
 /** A caller holding the global read rule; `hidden` are team-private incidents. */
 function globalContext(hidden: string[] = []): RpcContext {
   const base = createMockRpcContext({
-    pluginMetadata: { pluginId: "incident" },
+    pluginMetadata: testPluginMetadata({ pluginId: "incident" }),
     user: { type: "user", id: "u2", accessRules: ["incident.incident.read"] },
   });
   return {
@@ -156,7 +156,7 @@ describe("incident router listIncidents pagination", () => {
   it("service caller: unrestricted scope", async () => {
     const { router, listIncidentPage } = buildRouter();
     const base = createMockRpcContext({
-      pluginMetadata: { pluginId: "incident" },
+      pluginMetadata: testPluginMetadata({ pluginId: "incident" }),
     });
     const out = await call(
       router.listIncidents,

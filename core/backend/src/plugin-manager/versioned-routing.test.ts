@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
-import { proc } from "@checkstack/common";
+import { proc, testPluginMetadata } from "@checkstack/common";
 import {
   coreServices,
   implementContract,
@@ -116,14 +116,14 @@ function buildRegistry(): ServiceRegistry {
 const routers = new Map<string, unknown>();
 const contracts = new ObservableContractMap();
 const metadataRegistry = new Map([
-  ["multi", { pluginId: "multi" }],
-  ["solo", { pluginId: "solo" }],
+  ["multi", testPluginMetadata({ pluginId: "multi" })],
+  ["solo", testPluginMetadata({ pluginId: "solo" })],
 ]);
 // `multi` serves v1 and v2 side by side (one router per version).
 registerVersionedRouter({
   routers,
   contracts,
-  metadata: { pluginId: "multi" },
+  metadata: testPluginMetadata({ pluginId: "multi" }),
   router: buildRouter({ version: 1 }),
   contract: buildContract({ deprecated: true }),
   version: 1,
@@ -131,7 +131,7 @@ registerVersionedRouter({
 registerVersionedRouter({
   routers,
   contracts,
-  metadata: { pluginId: "multi" },
+  metadata: testPluginMetadata({ pluginId: "multi" }),
   router: buildRouter({ version: 2 }),
   contract: buildContract(),
   version: 2,
@@ -140,7 +140,7 @@ registerVersionedRouter({
 registerVersionedRouter({
   routers,
   contracts,
-  metadata: { pluginId: "solo" },
+  metadata: testPluginMetadata({ pluginId: "solo" }),
   router: buildRouter({ version: 1 }),
   contract: buildContract(),
 });
@@ -238,7 +238,7 @@ describe("a new version needs no extra code", () => {
     registerVersionedRouter({
       routers,
       contracts,
-      metadata: { pluginId: "multi" },
+      metadata: testPluginMetadata({ pluginId: "multi" }),
       router: buildRouter({ version: 3 }),
       contract: buildContract(),
       version: 3,

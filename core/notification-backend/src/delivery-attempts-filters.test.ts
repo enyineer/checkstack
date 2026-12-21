@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -50,7 +51,7 @@ function build() {
 }
 
 const context = () =>
-  createMockRpcContext({ pluginMetadata: { pluginId: "notification" }, user: admin });
+  createMockRpcContext({ pluginMetadata: testPluginMetadata({ pluginId: "notification" }), user: admin });
 
 describe("getDeliveryAttempts filters (server-side, before paging)", () => {
   it("applies channel, status and time range to BOTH the page and the total", async () => {

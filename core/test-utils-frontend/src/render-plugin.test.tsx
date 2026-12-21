@@ -17,8 +17,7 @@ import {
   defineResource,
   IaNodes,
   proc,
-  type PluginMetadata,
-} from "@checkstack/common";
+  type PluginMetadata, testPluginMetadata } from "@checkstack/common";
 import { z } from "zod";
 import {
   adminPersona,
@@ -31,7 +30,7 @@ import {
 
 // ---- a small plugin under test -------------------------------------------
 
-const pluginMetadata: PluginMetadata = { pluginId: "widgets" };
+const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "widgets" });
 const widgetResource = defineResource(pluginMetadata, "widget", {
   label: "Widget",
   levels: {

@@ -1,7 +1,7 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { createFrontendPlugin } from "@checkstack/frontend-api";
-import { createRoutes, IaNodes } from "@checkstack/common";
+import { createRoutes, IaNodes, testPluginMetadata } from "@checkstack/common";
 import { GitOpsApi, gitopsAccess, type Provenance } from "@checkstack/gitops-common";
 import {
   cleanup,
@@ -40,12 +40,12 @@ function NewEntityProbe() {
 }
 
 const probePlugin = createFrontendPlugin({
-  metadata: { pluginId: "lockprobe" },
+  metadata: testPluginMetadata({ pluginId: "lockprobe" }),
   routes: [{ route: routes.routes.page, gate: { signedIn: true }, element: <LockProbe /> }],
 });
 
 const newEntityPlugin = createFrontendPlugin({
-  metadata: { pluginId: "lockprobe" },
+  metadata: testPluginMetadata({ pluginId: "lockprobe" }),
   routes: [{ route: routes.routes.page, gate: { signedIn: true }, element: <NewEntityProbe /> }],
 });
 

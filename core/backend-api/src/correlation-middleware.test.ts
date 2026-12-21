@@ -1,7 +1,7 @@
 import { describe, expect, it, mock, type Mock } from "bun:test";
 import { call, implement } from "@orpc/server";
 import { z } from "zod";
-import { proc } from "@checkstack/common";
+import { proc, testPluginMetadata } from "@checkstack/common";
 import {
   autoAuthMiddleware,
   CORRELATION_ID_HEADER,
@@ -134,7 +134,7 @@ describe("correlationMiddleware", () => {
 
   it("binds pluginId from context.pluginMetadata onto the child logger", async () => {
     const { context, capture } = buildContextWithCapture({
-      pluginMetadata: { pluginId: "fancy-plugin" },
+      pluginMetadata: testPluginMetadata({ pluginId: "fancy-plugin" }),
     });
     const router = buildRouterCapturingChildMeta(capture);
 

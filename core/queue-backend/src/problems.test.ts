@@ -149,30 +149,20 @@ describe("Queue lag story", () => {
     expect(resolveStoredText(links[1]!.label)).toBe("Open queue settings");
   });
 
-  it("sends a story on every report, the open and the clear path", async () => {
+  it("stores a story on every report, the open and the clear path", async () => {
     const sim = createInMemoryProblems({ kind: queueLagProblem });
-    const stories: Array<{ condition: string; headline: string | undefined }> = [];
     let pending = 150;
     const check = createQueueLagChecker({
-      handle: {
-        findActive: sim.handle.findActive,
-        report: async (input) => {
-          stories.push({
-            condition: input.condition,
-            headline: input.story ? resolveStoredText(input.story.headline) : undefined,
-          });
-          return sim.handle.report(input);
-        },
-      },
+      handle: sim.handle,
       getPending: async () => pending,
       getThresholds: async () => thresholds,
     });
     await check();
+    expect(resolveStoredText(sim.snapshots()[0]!.story.headline)).toBe(
+      "Jobs are piling up in the job queue (150 waiting), so background work runs late",
+    );
     pending = 10;
     await check();
-    expect(stories).toEqual([
-      { condition: "bad", headline: "Jobs are piling up in the job queue (150 waiting), so background work runs late" },
-      { condition: "clear", headline: "The job queue has caught up (10 waiting)" },
-    ]);
+    expect(resolveStoredText(sim.snapshots()[0]!.story.headline)).toBe("The job queue has caught up (10 waiting)");
   });
 });

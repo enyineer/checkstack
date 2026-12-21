@@ -35,7 +35,7 @@ export const maintenanceResource = defineResource(
  * Enforced in the read handlers (audience grading), not on a procedure.
  */
 export const maintenanceInternalRule = defineAccessRule(pluginMetadata, {
-  resource: "maintenance-internal",
+  resource: "maintenance-internal", label: "Maintenance internals",
   level: "read",
   description:
     "View internal maintenance updates, internal links and edit history",

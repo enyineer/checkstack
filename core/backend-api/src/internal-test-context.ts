@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 /**
  * The `RpcContext` mock for backend-api's OWN tests only. It is not exported
  * from the package: every other package imports `createMockRpcContext` from
@@ -35,7 +36,7 @@ export function createMockRpcContext(
   overrides: Partial<RpcContext> = {},
 ): RpcContext {
   return {
-    pluginMetadata: { pluginId: "test-plugin" },
+    pluginMetadata: testPluginMetadata({ pluginId: "test-plugin" }),
     db: mock() as unknown as SafeDatabase<Record<string, unknown>>,
     logger: createMockLogger(),
     fetch: {

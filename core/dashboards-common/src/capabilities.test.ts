@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { defineCapabilities, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
+import { defineCapabilities, validateCapabilityRegistry, flattenAccessRules, testPluginMetadata } from "@checkstack/common";
 import { catalogCapabilities } from "@checkstack/catalog-common";
 import { dashboardsAccess } from "./access";
 import { dashboardsCapabilities } from "./capabilities";
@@ -8,7 +8,7 @@ import { dashboardsContract } from "./rpc-contract";
 // Stand-in for catalog's "View systems" until the catalog capabilities are
 // wired in; it only has to exist so `requires` resolves.
 const catalogStub = defineCapabilities(
-  { pluginId: "catalog" },
+  testPluginMetadata({ pluginId: "catalog" }),
   {
     viewSystems: {
       title: "View systems",

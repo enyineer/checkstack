@@ -10,6 +10,6 @@ import { pluginMetadata } from "./plugin-metadata";
  * installing and uninstalling plugins.
  */
 export const pluginManagerAccess = {
-  view: defineAccessRule(pluginMetadata, { resource: "plugin", level: "read", description: "View installed plugins and install events" }),
-  manage: defineAccessRule(pluginMetadata, { resource: "plugin", level: "manage", description: "Install and uninstall plugins" }),
+  view: defineAccessRule(pluginMetadata, { resource: "plugin", label: "Plugin", level: "read", description: "View installed plugins and install events" }),
+  manage: defineAccessRule(pluginMetadata, { resource: "plugin", label: "Plugin", level: "manage", description: "Install and uninstall plugins" }),
 };

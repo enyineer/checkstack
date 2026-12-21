@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import React, { useEffect } from "react";
@@ -86,7 +87,7 @@ const PinnedSection = () => (
 function registerHome({ withTitleSection }: { withTitleSection: boolean }) {
   pluginRegistry.register(
     createFrontendPlugin({
-      metadata: { pluginId: "home-test" },
+      metadata: testPluginMetadata({ pluginId: "home-test" }),
       extensions: [
         createSlotExtension(HomeTopSlot, { id: "home-test.top", component: GuestCard }),
         ...(withTitleSection
@@ -161,7 +162,7 @@ describe("Home's title comes first", () => {
   it("renders the 'Home' title above the cards with no section at all", async () => {
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "home-test" },
+        metadata: testPluginMetadata({ pluginId: "home-test" }),
         extensions: [
           createSlotExtension(HomeTopSlot, { id: "home-test.top", component: GuestCard }),
         ],
@@ -234,7 +235,7 @@ const LayoutReporter = () => {
 function registerBands() {
   pluginRegistry.register(
     createFrontendPlugin({
-      metadata: { pluginId: "home-bands" },
+      metadata: testPluginMetadata({ pluginId: "home-bands" }),
       extensions: [
         createSlotExtension(HomeSectionSlot, {
           id: "home-bands.triage",
@@ -375,7 +376,7 @@ describe("Home does not shift while the title section's chunk loads", () => {
   }) {
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "home-lazy" },
+        metadata: testPluginMetadata({ pluginId: "home-lazy" }),
         extensions: [
           createSlotExtension(HomeSectionSlot, {
             id: "home-lazy.title",
@@ -480,7 +481,7 @@ describe("Home's lower band waits for the top band's data", () => {
   function registerSettling() {
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "home-settle" },
+        metadata: testPluginMetadata({ pluginId: "home-settle" }),
         extensions: [
           createSlotExtension(HomeSectionSlot, {
             id: "home-settle.title",

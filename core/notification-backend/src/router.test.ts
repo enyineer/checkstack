@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { type NotificationStrategy, type NotificationStrategyRegistry, principalKey, type NotificationReadPrincipal, type NotificationAudienceEvent, type NotificationAudienceSink } from "@checkstack/notification-backend-api";
 import { describe, it, expect, mock } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
@@ -196,7 +197,7 @@ describe("notification router · getNotifications", () => {
     const router = buildRouterForReads({ db });
 
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
+      pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
       user: adminUser,
     });
 
@@ -222,7 +223,7 @@ describe("notification router · getNotifications", () => {
     const router = buildRouterForReads({ db });
 
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
+      pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
       user: adminUser,
     });
 
@@ -251,7 +252,7 @@ describe("notification router · getNotifications", () => {
     const router = buildRouterForReads({ db });
 
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
+      pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
       user: adminUser,
     });
 
@@ -277,7 +278,7 @@ describe("notification router · getNotifications", () => {
     const router = buildRouterForReads({ db });
 
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
+      pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
       user: adminUser,
     });
 
@@ -584,7 +585,7 @@ describe("notification router · notifyFollowers (dispatch)", () => {
       getResourceAccessResolver,
     });
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
+      pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
       user,
     });
     const result = call(
@@ -816,7 +817,7 @@ describe("notification router · notifyFollowers (audience sink retry)", () => {
       },
       {
         context: createMockRpcContext({
-          pluginMetadata: { pluginId: "notification" },
+          pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
           user: dispatchServiceCaller,
         }),
       },
@@ -906,7 +907,7 @@ describe("notification router · notifyFollowers (resource read access)", () => 
       getResourceAccessResolver: resolver,
     });
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
+      pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
       user: dispatchServiceCaller,
     });
     const result = await call(
@@ -1085,7 +1086,7 @@ describe("notification router · notifyFollowers (config hoisting)", () => {
     const sends: Array<{ contact: string }> = [];
     const { router, send } = buildRouterForDelivery({ db, configService, sends });
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
+      pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
       user: dispatchServiceCaller,
     });
     const result = await call(
@@ -1286,7 +1287,7 @@ describe("notification router · sendTransactional (strategy fallback)", () => {
     });
 
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
+      pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
       user: serviceCaller,
     });
 
@@ -1330,7 +1331,7 @@ describe("notification router · sendTransactional (strategy fallback)", () => {
     });
 
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
+      pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
       user: serviceCaller,
     });
 
@@ -1401,7 +1402,7 @@ describe("notification router · sendRawEmail (raw address)", () => {
     });
 
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
+      pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
       user: serviceCaller,
     });
 
@@ -1480,7 +1481,7 @@ describe("notification router · setFollow / unfollow", () => {
       getResourceAccessResolver,
     });
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
+      pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
       user,
     });
     return { router, context, capture };

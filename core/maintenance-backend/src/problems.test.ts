@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it, mock } from "bun:test";
 import type { SignalService } from "@checkstack/signal-common";
 import type { ProblemMuteHandle, ProblemMuteSource } from "@checkstack/problems-backend-api";
@@ -19,7 +20,7 @@ function signals() {
 }
 
 const OTHER = createSignal({
-  pluginMetadata: { pluginId: "other" },
+  pluginMetadata: testPluginMetadata({ pluginId: "other" }),
   event: "x",
   scope: "plugin",
   payloadSchema: z.object({ maintenanceId: z.string() }),

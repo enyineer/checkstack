@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { defineResource, defineCapabilities } from "@checkstack/common";
+import { defineResource, defineCapabilities, testPluginMetadata } from "@checkstack/common";
 import { computePublicAccessGaps } from "./public-access-gaps";
 import { testRegistry } from "./ai/test-fixtures";
 
@@ -9,7 +9,7 @@ const metricRules = defineResource({ pluginId: "metricstream" }, "stream", { lab
 const capabilities = [
   ...Object.values(
     defineCapabilities(
-      { pluginId: "dashboards" },
+      testPluginMetadata({ pluginId: "dashboards" }),
       {
         viewPublished: {
           title: "View public dashboards",
@@ -23,7 +23,7 @@ const capabilities = [
   ),
   ...Object.values(
     defineCapabilities(
-      { pluginId: "metricstream" },
+      testPluginMetadata({ pluginId: "metricstream" }),
       {
         view: {
           title: "View metric streams",

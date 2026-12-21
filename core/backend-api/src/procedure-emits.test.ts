@@ -1,21 +1,21 @@
 import { describe, expect, it, mock } from "bun:test";
 import { call, implement } from "@orpc/server";
 import { z } from "zod";
-import { proc } from "@checkstack/common";
+import { proc, testPluginMetadata } from "@checkstack/common";
 import { createSignal, emitsSignal } from "@checkstack/signal-common";
 import { autoAuthMiddleware, type RpcContext } from "./rpc";
 import { createMockRpcContext } from "./internal-test-context";
 import { resolveProcedureEmissions } from "./procedure-emits";
 
 const ITEM_CHANGED = createSignal({
-  pluginMetadata: { pluginId: "widget" },
+  pluginMetadata: testPluginMetadata({ pluginId: "widget" }),
   event: "changed",
   payloadSchema: z.object({ id: z.string() }),
   scope: { resourceKey: (payload) => payload.id },
 });
 
 const ITEM_REMOVED = createSignal({
-  pluginMetadata: { pluginId: "widget" },
+  pluginMetadata: testPluginMetadata({ pluginId: "widget" }),
   event: "removed",
   payloadSchema: z.object({ id: z.string(), reason: z.string() }),
   scope: "plugin",

@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { resolveDefaultSandboxProfile } from "@checkstack/backend-api/sandbox";
 import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
@@ -54,7 +55,7 @@ describe("getSandboxPolicy / setSandboxPolicy permission gating", () => {
   it("REJECTS read for a user without the dedicated permission", async () => {
     const router = buildRouter(stubService());
     const ctx = createMockRpcContext({
-      pluginMetadata: { pluginId: "script-packages" },
+      pluginMetadata: testPluginMetadata({ pluginId: "script-packages" }),
       user: { type: "user", id: "u1", accessRules: [] },
     });
     expect(
@@ -65,7 +66,7 @@ describe("getSandboxPolicy / setSandboxPolicy permission gating", () => {
   it("REJECTS write for a user without the dedicated permission", async () => {
     const router = buildRouter(stubService());
     const ctx = createMockRpcContext({
-      pluginMetadata: { pluginId: "script-packages" },
+      pluginMetadata: testPluginMetadata({ pluginId: "script-packages" }),
       // Holds the OTHER script-packages permission but NOT script-sandbox.manage.
       user: {
         type: "user",
@@ -82,7 +83,7 @@ describe("getSandboxPolicy / setSandboxPolicy permission gating", () => {
     const service = stubService();
     const router = buildRouter(service);
     const ctx = createMockRpcContext({
-      pluginMetadata: { pluginId: "script-packages" },
+      pluginMetadata: testPluginMetadata({ pluginId: "script-packages" }),
       user: { type: "user", id: "admin", accessRules: [QUALIFIED] },
     });
 

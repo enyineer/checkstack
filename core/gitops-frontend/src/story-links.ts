@@ -1,7 +1,7 @@
 import { resolveRoute } from "@checkstack/common";
 import { extensionScope } from "@checkstack/frontend-api";
 import { GitOpsApi, gitopsRoutes, pluginMetadata } from "@checkstack/gitops-common";
-import { defineStoryLinkResolver, storyLinkKey } from "@checkstack/problems-common";
+import { defineStoryLinkResolver, isAccessDeniedError, storyLinkKey } from "@checkstack/problems-common";
 
 /**
  * Resolves "gitops" story links to a provider's current repository and the
@@ -14,7 +14,12 @@ export const gitopsStoryLinkResolver = defineStoryLinkResolver({
   resolve: async ({ links, client }) => {
     const providers = await client(GitOpsApi)
       .listProviders.call({})
-      .catch(() => []);
+      .catch((error: unknown) => {
+        // Refused: the viewer may read no provider, so every link is hidden.
+        // Any other failure propagates (the page reports unresolved links).
+        if (isAccessDeniedError(error)) return [];
+        throw error;
+      });
     const byId = new Map(providers.map((provider) => [provider.id, provider]));
     return Object.fromEntries(
       links.map((link) => {

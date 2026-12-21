@@ -10,8 +10,8 @@ import {
 } from "./catalog";
 import { createApiDocsService } from "./router";
 
-const listRule = defineAccessRule({ pluginId: "demo" }, { resource: "thing", level: "read", description: "Read things" });
-const manageRule = defineAccessRule({ pluginId: "demo" }, { resource: "thing", level: "manage", description: "Manage things" });
+const listRule = defineAccessRule({ pluginId: "demo" }, { label: "Thing", resource: "thing", level: "read", description: "Read things" });
+const manageRule = defineAccessRule({ pluginId: "demo" }, { label: "Thing", resource: "thing", level: "manage", description: "Manage things" });
 
 const contract = {
   listThings: proc({

@@ -2,7 +2,7 @@ import { hostServices, type HostEventBus } from "@checkstack/backend-api/host";
 import { afterAll, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import { z } from "zod";
-import { proc } from "@checkstack/common";
+import { proc, testPluginMetadata } from "@checkstack/common";
 import {
   coreServices,
   implementContract,
@@ -124,7 +124,7 @@ const app = new Hono();
 const restHandler = createRestRouteHandler({
   registry: buildRegistry(),
   pluginRpcRouters: new Map<string, unknown>([["coerce", buildEchoRouter()]]),
-  pluginMetadataRegistry: new Map([["coerce", { pluginId: "coerce" }]]),
+  pluginMetadataRegistry: new Map([["coerce", testPluginMetadata({ pluginId: "coerce" })]]),
 });
 registerRestRoute(app, restHandler);
 

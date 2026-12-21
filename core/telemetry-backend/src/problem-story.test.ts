@@ -83,12 +83,7 @@ describe("telemetrySourceProblemStory", () => {
       intervalSeconds: 120,
     };
     const reporter = createTelemetrySourceProblemReporter({
-      handle: {
-        report: async (report) => {
-          expect(report.story).toBeDefined();
-          return sim.handle.report(report);
-        },
-      },
+      handle: sim.handle,
       loadSource: async () => row,
       now: () => sim.date(),
     });

@@ -29,7 +29,7 @@ export const automationResourceTypes = {
  * to no automation. Not granted by default (admins hold every rule).
  */
 export const automationSettingsAccess = defineAccessRule(pluginMetadata, {
-  resource: "settings",
+  resource: "settings", label: "Automation setting",
   level: "manage",
   description: "Change instance-wide automation settings such as run retention",
 });

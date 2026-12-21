@@ -35,12 +35,12 @@ export const policyResource = defineResource(pluginMetadata, "policy", {
  */
 export const pageAccess = {
   read: defineAccessRule(pluginMetadata, {
-    resource: "page",
+    resource: "page", label: "Page",
     level: "read",
     description: "See pages and their timeline",
   }),
   operate: defineAccessRule(pluginMetadata, {
-    resource: "page",
+    resource: "page", label: "Page",
     level: "operate",
     description: "Page on-call and acknowledge or resolve pages",
   }),

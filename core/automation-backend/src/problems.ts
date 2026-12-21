@@ -102,34 +102,36 @@ function failingHeadline({
 }
 
 /**
- * The plain-language story of an automation's latest run: the automation and
- * the failed step in the headline, how many runs failed in a row, one finding
- * (the failed step) with its error, and links to the run and the automation.
+ * The plain-language story of an automation's latest failed run: the
+ * automation and the failed step in the headline, how many runs failed in a
+ * row, one finding (the failed step) with its error, and links to the run and
+ * the automation. Only a failing run has a story: when a later run succeeds the
+ * reporter sends none, so the platform keeps this one and freezes it at close
+ * (the closed problem still names the step that failed).
  */
 export function buildRunFailingStory({
   automationId,
   automationName,
   runId,
-  condition,
   error,
   failure,
 }: {
   automationId: string;
   automationName: string;
   runId: string;
-  condition: "bad" | "clear";
   error: string | null;
   failure: RunFailureContext | null;
 }): ProblemStoryInput {
   const m = automationProblemMessages;
   const automation = `'${automationName}'`;
-  const failing = condition === "bad";
   const stepLabel = failure?.failedStep?.label ?? null;
   const count = failure?.consecutiveFailures ?? 1;
   const stepName = stepLabel ? (stepLabel.params?.["name"] ?? stepLabel.default) : null;
-  const headline: StoredText = failing
-    ? failingHeadline({ automation, stepName: stepLabel ? `'${stepName}'` : null, count })
-    : toStoredText({ ref: m.recovered, params: { automation } });
+  const headline: StoredText = failingHeadline({
+    automation,
+    stepName: stepLabel ? `'${stepName}'` : null,
+    count,
+  });
   const itemId = failure?.failedStep?.path ?? RUN_FAILING_STORY_RUN_ITEM_ID;
   const itemLabel: StoredText =
     stepLabel ??
@@ -141,13 +143,13 @@ export function buildRunFailingStory({
     findings: [
       {
         id: RUN_FAILING_STORY_GROUP_ID,
-        symptom: toStoredText({ ref: failing ? m.symptomStepFailed : m.symptomRecovered }),
+        symptom: toStoredText({ ref: m.symptomStepFailed }),
         items: [
           {
             id: itemId,
             label: itemLabel,
             context: toStoredText({ ref: m.itemStepContext, params: { automation } }),
-            state: failing ? "failing" : "ok",
+            state: "failing",
             facts: [
               ...(error
                 ? [
@@ -157,7 +159,7 @@ export function buildRunFailingStory({
                     },
                   ]
                 : []),
-              ...(failing && count > 1
+              ...(count > 1
                 ? [{ field: toStoredText({ ref: m.factFailedInARow }), value: String(count) }]
                 : []),
             ],
@@ -207,10 +209,9 @@ export function createRunFailingReporter({
             () => null,
           )
         : null;
-    await handle.report({
+    const report = {
       key: { automationId: run.automationId },
-      condition,
-      severity: "error",
+      severity: "error" as const,
       title: `Automation failing: ${name}`,
       summary:
         `The latest run of automation **${name}** failed.` + (error ? `\n\nError: ${error}` : ""),
@@ -220,17 +221,25 @@ export function createRunFailingReporter({
         error,
         triggerEventId: run.triggerEventId,
       },
-      story: buildRunFailingStory({
-        automationId: run.automationId,
-        automationName: name,
-        runId: run.runId,
-        condition,
-        error,
-        failure,
-      }),
       observedAt: now(),
       sourceEventId: `${run.runId}:${run.status}`,
-    });
+    };
+    // No story on a clear: the platform keeps the failed-step story and freezes it at close.
+    await handle.report(
+      condition === "bad"
+        ? {
+            ...report,
+            condition,
+            story: buildRunFailingStory({
+              automationId: run.automationId,
+              automationName: name,
+              runId: run.runId,
+              error,
+              failure,
+            }),
+          }
+        : { ...report, condition },
+    );
   };
 }
 

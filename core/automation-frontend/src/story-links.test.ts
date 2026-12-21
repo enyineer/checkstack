@@ -17,7 +17,7 @@ const client = (() => ({
   getAutomation: {
     call: async ({ id }: { id: string }) => {
       if (id === "auto-1") return { id, name: "Page on-call for checkout" };
-      throw new Error("Forbidden");
+      throw Object.assign(new Error("Forbidden"), { code: "FORBIDDEN" });
     },
   },
 })) as unknown as PluginClientFactory;

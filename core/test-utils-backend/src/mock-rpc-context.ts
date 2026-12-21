@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { mock } from "bun:test";
 import type {
   RpcContext,
@@ -32,7 +33,7 @@ export function createMockRpcContext(
   overrides: Partial<RpcContext> = {},
 ): RpcContext {
   return {
-    pluginMetadata: { pluginId: "test-plugin" },
+    pluginMetadata: testPluginMetadata({ pluginId: "test-plugin" }),
     db: mock() as unknown as SafeDatabase<Record<string, unknown>>,
     logger: createMockLogger(),
     fetch: {

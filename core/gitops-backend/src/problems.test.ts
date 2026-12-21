@@ -131,23 +131,19 @@ describe("GitOps sync story", () => {
     expect(resolveStoredText(links[1]!.label)).toBe("Open GitOps provider");
   });
 
-  it("is sent on the open and the clear report", async () => {
+  it("is stored on the open and the clear report", async () => {
     const sim = createInMemoryProblems({ kind: gitopsSyncFailingProblem });
-    const stories: string[] = [];
     const report = createGitopsSyncProblemReporter({
-      handle: {
-        report: async (input) => {
-          stories.push(resolveStoredText(input.story!.headline));
-          return sim.handle.report(input);
-        },
-      },
+      handle: sim.handle,
       loadProvider: async () => provider,
     });
     await report({ providerId: "prov-1", error: "boom" });
-    await report({ providerId: "prov-1", error: null });
-    expect(stories).toEqual([
+    expect(resolveStoredText(sim.snapshots()[0]!.story.headline)).toBe(
       "GitOps sync from 'acme/infra' on GitHub failed",
+    );
+    await report({ providerId: "prov-1", error: null });
+    expect(resolveStoredText(sim.snapshots()[0]!.story.headline)).toBe(
       "GitOps sync from 'acme/infra' on GitHub works again",
-    ]);
+    );
   });
 });

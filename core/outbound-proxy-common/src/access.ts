@@ -8,7 +8,7 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const outboundProxyAccess = {
   settings: defineAccessRule(pluginMetadata, {
-    resource: "settings",
+    resource: "settings", label: "Outbound proxy setting",
     level: "manage",
     description:
       "Configure outbound network access: the proxy, trusted certificates and download mirrors",

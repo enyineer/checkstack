@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
 import { type ReconcileContext } from "@checkstack/gitops-backend-api";
@@ -157,7 +158,7 @@ function world() {
     getLifecycle: () => lifecycle,
   });
   const base = createMockRpcContext({
-    pluginMetadata: { pluginId: "dependency" },
+    pluginMetadata: testPluginMetadata({ pluginId: "dependency" }),
     broadcastSignal: broadcast,
   });
   const context = {

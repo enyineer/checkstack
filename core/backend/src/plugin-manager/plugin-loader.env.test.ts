@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import {
   createBackendPlugin,
@@ -55,7 +56,7 @@ describe("env API: typed object arguments", () => {
     const impl = { ping: () => "pong" };
     await registerPlugin({
       backendPlugin: createBackendPlugin({
-        metadata: { pluginId: "provider" },
+        metadata: testPluginMetadata({ pluginId: "provider" }),
         register(env) {
           env.registerService({ ref, impl });
         },
@@ -65,7 +66,7 @@ describe("env API: typed object arguments", () => {
       providedBy: new Map(),
       deps,
     });
-    expect(await registry.get(ref, { pluginId: "consumer" })).toBe(impl);
+    expect(await registry.get(ref, testPluginMetadata({ pluginId: "consumer" }))).toBe(impl);
   });
 
   it("offers an extension point from { ref, create }", async () => {
@@ -77,7 +78,7 @@ describe("env API: typed object arguments", () => {
     const added: string[] = [];
     await registerPlugin({
       backendPlugin: createBackendPlugin({
-        metadata: { pluginId: "owner" },
+        metadata: testPluginMetadata({ pluginId: "owner" }),
         register(env) {
           env.registerExtensionPoint({
             ref,
@@ -91,7 +92,7 @@ describe("env API: typed object arguments", () => {
       deps,
     });
     deps.extensionPointManager
-      .getExtensionPoint({ ref, plugin: { pluginId: "contributor" } })
+      .getExtensionPoint({ ref, plugin: testPluginMetadata({ pluginId: "contributor" }) })
       .add({ value: "a" });
     expect(added).toEqual(["a"]);
     expect(
@@ -105,7 +106,7 @@ describe("env API: typed object arguments", () => {
     const { deps } = makeDeps(new ServiceRegistry());
     await registerPlugin({
       backendPlugin: createBackendPlugin({
-        metadata: { pluginId: "cleaner" },
+        metadata: testPluginMetadata({ pluginId: "cleaner" }),
         register(env) {
           env.registerCleanup({ name: "stop-timer", run: async () => {} });
         },
@@ -127,7 +128,7 @@ describe("env API: async register", () => {
     const pendingInits: PendingInit[] = [];
     await registerPlugin({
       backendPlugin: createBackendPlugin({
-        metadata: { pluginId: "late" },
+        metadata: testPluginMetadata({ pluginId: "late" }),
         async register(env) {
           await new Promise((resolve) => setTimeout(resolve, 5));
           env.registerInit({ deps: {}, init: async () => {} });
@@ -146,7 +147,7 @@ describe("env API: async register", () => {
     await expect(
       registerPlugin({
         backendPlugin: createBackendPlugin({
-          metadata: { pluginId: "broken" },
+          metadata: testPluginMetadata({ pluginId: "broken" }),
           async register() {
             throw new Error("cannot declare");
           },
@@ -165,7 +166,7 @@ describe("env API: readiness checks", () => {
     const { deps, readiness } = makeDeps(new ServiceRegistry());
     await registerPlugin({
       backendPlugin: createBackendPlugin({
-        metadata: { pluginId: "pool" },
+        metadata: testPluginMetadata({ pluginId: "pool" }),
         register(env) {
           env.registerReadinessCheck({
             name: "connected",
@@ -192,7 +193,7 @@ describe("host services", () => {
   it("resolves for a plugin that ships with the platform", async () => {
     const registry = new ServiceRegistry();
     registry.register(ref, { secret: "s" });
-    expect(await registry.get(ref, { pluginId: "auth" })).toEqual({
+    expect(await registry.get(ref, testPluginMetadata({ pluginId: "auth" }))).toEqual({
       secret: "s",
     });
   });
@@ -202,14 +203,14 @@ describe("host services", () => {
     registry.register(ref, { secret: "s" });
     registry.denyHostServices({ pluginId: "third-party" });
     await expect(
-      registry.get(ref, { pluginId: "third-party" }),
+      registry.get(ref, testPluginMetadata({ pluginId: "third-party" })),
     ).rejects.toThrow(/host service/);
     // A plugin-facing service still resolves for the same plugin.
     const plain = createServiceRef<string>("test.plain");
     registry.register(plain, "ok");
-    expect(await registry.get(plain, { pluginId: "third-party" })).toBe("ok");
+    expect(await registry.get(plain, testPluginMetadata({ pluginId: "third-party" }))).toBe("ok");
     registry.allowHostServices({ pluginId: "third-party" });
-    expect(await registry.get(ref, { pluginId: "third-party" })).toEqual({
+    expect(await registry.get(ref, testPluginMetadata({ pluginId: "third-party" }))).toEqual({
       secret: "s",
     });
   });

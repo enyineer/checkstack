@@ -13,17 +13,17 @@ export const gitopsAccess = {
    */
   provider: {
     read: defineAccessRule(pluginMetadata, {
-      resource: "provider",
+      resource: "provider", label: "GitOps provider",
       level: "read",
       description: "View GitOps providers and sync status",
     }),
     operate: defineAccessRule(pluginMetadata, {
-      resource: "provider",
+      resource: "provider", label: "GitOps provider",
       level: "operate",
       description: "Trigger a sync of a GitOps provider now",
     }),
     manage: defineAccessRule(pluginMetadata, {
-      resource: "provider",
+      resource: "provider", label: "GitOps provider",
       level: "manage",
       description:
         "Add, edit, and remove GitOps providers and decide what happens to orphaned objects",
@@ -39,7 +39,7 @@ export const gitopsAccess = {
    */
   provenance: {
     read: defineAccessRule(pluginMetadata, {
-      resource: "provenance",
+      resource: "provenance", label: "GitOps provenance",
       level: "read",
       description: "View GitOps provenance (which entities are managed from Git)",
     }),
@@ -48,7 +48,7 @@ export const gitopsAccess = {
   /** Kind registry browsing. */
   kinds: {
     read: defineAccessRule(pluginMetadata, {
-      resource: "kinds",
+      resource: "kinds", label: "GitOps kind",
       level: "read",
       description: "View entity kind definitions and schemas",
     }),

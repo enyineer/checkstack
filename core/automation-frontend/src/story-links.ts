@@ -7,7 +7,7 @@ import {
   parseAutomationRunLinkId,
   pluginMetadata,
 } from "@checkstack/automation-common";
-import { defineStoryLinkResolver, storyLinkKey } from "@checkstack/problems-common";
+import { defineStoryLinkResolver, hideUnavailableTarget, storyLinkKey } from "@checkstack/problems-common";
 
 function automationIdOf(link: { kindId: string; resourceId: string }): string | null {
   return link.kindId === "run"
@@ -30,7 +30,7 @@ export const automationStoryLinkResolver = defineStoryLinkResolver({
     const names = new Map<string, string | null>(
       await Promise.all(
         ids.map(async (id) => {
-          const automation = await api.getAutomation.call({ id }).catch(() => null);
+          const automation = await api.getAutomation.call({ id }).catch(hideUnavailableTarget);
           return [id, automation?.name ?? null] as const;
         }),
       ),

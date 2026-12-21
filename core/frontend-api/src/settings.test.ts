@@ -2,8 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import {
   defineSettingsPage,
   defineSettingsSection,
-  definePluginMetadata,
-} from "@checkstack/common";
+  definePluginMetadata, testPluginMetadata } from "@checkstack/common";
 import { pluginRegistry } from "./plugin-registry";
 import { isSettingsSectionShown, type SettingsPageView } from "./settings";
 
@@ -30,11 +29,11 @@ afterEach(() => pluginRegistry.reset());
 describe("plugin registry settings", () => {
   it("collects pages and contributed sections across plugins", () => {
     pluginRegistry.register({
-      metadata: definePluginMetadata({ pluginId: "alpha" }),
+      metadata: definePluginMetadata(testPluginMetadata({ pluginId: "alpha" })),
       settings: { pages: [{ descriptor: page, load, sectionLayout: "tabs" }] },
     });
     pluginRegistry.register({
-      metadata: definePluginMetadata({ pluginId: "beta" }),
+      metadata: definePluginMetadata(testPluginMetadata({ pluginId: "beta" })),
       settings: { sections: [{ contribution }] },
     });
     const settings = pluginRegistry.getSettings();
@@ -56,7 +55,7 @@ describe("plugin registry settings", () => {
       notified += 1;
     });
     pluginRegistry.register({
-      metadata: definePluginMetadata({ pluginId: "alpha" }),
+      metadata: definePluginMetadata(testPluginMetadata({ pluginId: "alpha" })),
       settings: { pages: [{ descriptor: page, load, sectionLayout: "tabs" }] },
     });
     unsubscribe();
@@ -69,7 +68,7 @@ describe("plugin registry settings", () => {
   it("rejects a page owned by another plugin", () => {
     expect(() =>
       pluginRegistry.register({
-        metadata: definePluginMetadata({ pluginId: "gamma" }),
+        metadata: definePluginMetadata(testPluginMetadata({ pluginId: "gamma" })),
         settings: { pages: [{ descriptor: page, load }] },
       }),
     ).toThrow(/may not register the settings page/);
@@ -77,17 +76,17 @@ describe("plugin registry settings", () => {
 
   it("rejects a duplicate page id", () => {
     pluginRegistry.register({
-      metadata: definePluginMetadata({ pluginId: "alpha" }),
+      metadata: definePluginMetadata(testPluginMetadata({ pluginId: "alpha" })),
       settings: { pages: [{ descriptor: page, load }] },
     });
     pluginRegistry.unregister("alpha");
     pluginRegistry.register({
-      metadata: definePluginMetadata({ pluginId: "alpha" }),
+      metadata: definePluginMetadata(testPluginMetadata({ pluginId: "alpha" })),
       settings: { pages: [{ descriptor: page, load }] },
     });
     expect(() =>
       pluginRegistry.register({
-        metadata: definePluginMetadata({ pluginId: "alpha-two" }),
+        metadata: definePluginMetadata(testPluginMetadata({ pluginId: "alpha-two" })),
         settings: {
           pages: [{ descriptor: { ...page, pluginId: "alpha-two" }, load }],
         },
@@ -98,7 +97,7 @@ describe("plugin registry settings", () => {
   it("rejects a contribution declared for another plugin", () => {
     expect(() =>
       pluginRegistry.register({
-        metadata: definePluginMetadata({ pluginId: "delta" }),
+        metadata: definePluginMetadata(testPluginMetadata({ pluginId: "delta" })),
         settings: { sections: [{ contribution }] },
       }),
     ).toThrow(/may not register the settings section/);

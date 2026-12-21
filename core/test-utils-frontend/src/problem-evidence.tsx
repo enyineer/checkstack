@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import path from "node:path";
 import { definitionIdPattern } from "./id-leak";
 import { shippedPluginIds } from "./plugin-ids";
+import { registerTestDisplayNames, type TestDisplayNames } from "./test-display-names";
 
 /** Props a problem evidence slot filler receives (`ProblemEvidenceContext`). */
 interface EvidenceFillerProps {
@@ -82,11 +83,15 @@ export function renderProblemEvidence({
   renderer,
   evidence,
   moment = "open",
+  displayNames,
 }: {
   renderer: ProblemEvidenceRendererLike;
   evidence: Record<string, unknown>;
   moment?: EvidenceFillerProps["moment"];
+  /** Names for the plugin-defined ids the renderer shows (see {@link registerTestDisplayNames}); removed again after the render. */
+  displayNames?: TestDisplayNames;
 }): { text: string; empty: boolean; container: HTMLElement } {
+  const restoreNames = displayNames ? registerTestDisplayNames({ namespaces: displayNames }) : undefined;
   const Component = renderer.component;
   if (!Component) throw new Error(`${renderer.id} has no component to render`);
   // A renderer may name a plugin-defined id with `DefinitionName`, which reads
@@ -99,8 +104,12 @@ export function renderProblemEvidence({
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  // id-display: names the renderer in a test failure message, not UI
-  assertNoDefinitionIdLeak({ container, label: `Evidence renderer ${renderer.id}` });
+  try {
+    // id-display: names the renderer in a test failure message, not UI
+    assertNoDefinitionIdLeak({ container, label: `Evidence renderer ${renderer.id}` });
+  } finally {
+    restoreNames?.();
+  }
   return {
     text: container.textContent ?? "",
     empty: container.innerHTML === "",

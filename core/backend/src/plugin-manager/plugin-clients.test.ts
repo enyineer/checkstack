@@ -1,13 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
 import { optional } from "@checkstack/backend-api";
-import { createClientDefinition } from "@checkstack/common";
+import { createClientDefinition, testPluginMetadata } from "@checkstack/common";
 import { collectClientEdges, resolveClients } from "./plugin-clients";
 import { sortPlugins } from "./dependency-sorter";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 
-const CatalogApi = createClientDefinition({}, { pluginId: "clients-catalog" });
-const NotifyApi = createClientDefinition({}, { pluginId: "clients-notify" });
+const CatalogApi = createClientDefinition({}, testPluginMetadata({ pluginId: "clients-catalog" }));
+const NotifyApi = createClientDefinition({}, testPluginMetadata({ pluginId: "clients-notify" }));
 
 const logger = {
   debug: () => {},
@@ -23,7 +23,7 @@ describe("collectClientEdges", () => {
       collectClientEdges({
         plugins: [
           { pluginId: "incident", clients: { catalog: CatalogApi } },
-          { pluginId: "clients-catalog" },
+          testPluginMetadata({ pluginId: "clients-catalog" }),
         ],
       }),
     ).toEqual([{ consumer: "incident", provider: "clients-catalog" }]);
@@ -88,7 +88,7 @@ describe("resolveClients", () => {
 
 describe("sortPlugins with client edges", () => {
   const plugin = (pluginId: string) => ({
-    metadata: { pluginId },
+    metadata: testPluginMetadata({ pluginId }),
     deps: {},
   });
 
@@ -118,7 +118,7 @@ describe("sortPlugins with client edges", () => {
   it("never lets a client edge override a hard service dependency", () => {
     const order = sortPlugins({
       pendingInits: [
-        { metadata: { pluginId: "a" }, deps: { svc: { id: "svc-b", T: undefined, toString: () => "svc-b" } } },
+        { metadata: testPluginMetadata({ pluginId: "a" }), deps: { svc: { id: "svc-b", T: undefined, toString: () => "svc-b" } } },
         plugin("b"),
       ],
       providedBy: new Map([["svc-b", "b"]]),

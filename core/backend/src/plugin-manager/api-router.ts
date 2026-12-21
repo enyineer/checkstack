@@ -26,8 +26,7 @@ import type { Signal } from "@checkstack/signal-common";
 import {
   DEFAULT_API_VERSION,
   splitVersionedApiPath,
-  type PluginMetadata,
-} from "@checkstack/common";
+  type PluginMetadata, corePluginMetadata } from "@checkstack/common";
 import {
   lookupVersionedRouter,
   stripVersionSegment,
@@ -92,7 +91,7 @@ function createServiceGetter(registry: ServiceRegistry) {
     T: T;
   }): Promise<T | undefined> {
     try {
-      return await registry.get(ref, { pluginId: "core" });
+      return await registry.get(ref, corePluginMetadata);
     } catch {
       return undefined;
     }

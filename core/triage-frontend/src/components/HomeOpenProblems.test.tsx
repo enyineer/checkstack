@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import {
@@ -106,7 +107,7 @@ describe("Home open problems section (no triage rule)", () => {
   it("renders Home's top cards under its title, never above it", async () => {
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "home-top-test" },
+        metadata: testPluginMetadata({ pluginId: "home-top-test" }),
         extensions: [
           createSlotExtension(HomeTopSlot, {
             id: "home-top-test.card",

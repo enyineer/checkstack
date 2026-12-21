@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import type { CleanupHandler } from "@checkstack/backend-api";
 import { describe, it, expect, beforeEach, afterEach, spyOn } from "bun:test";
 import { createBackendPlugin } from "@checkstack/backend-api";
@@ -103,7 +104,7 @@ describe("registerPlugin skip diagnostic", () => {
   it("does not warn when a valid plugin with register() is registered", async () => {
     const pendingInits: PendingInit[] = [];
     const plugin = createBackendPlugin({
-      metadata: { pluginId: "valid-plugin" },
+      metadata: testPluginMetadata({ pluginId: "valid-plugin" }),
       register: () => {
         // no-op: a valid plugin must not trigger the skip diagnostic.
       },

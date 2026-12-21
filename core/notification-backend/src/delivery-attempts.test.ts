@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { type NotificationSendContext } from "@checkstack/notification-backend-api";
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
@@ -377,7 +378,7 @@ describe("getDeliveryAttempts", () => {
     });
 
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
+      pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
       user: adminUser,
     });
 
@@ -411,7 +412,7 @@ describe("getDeliveryAttempts", () => {
     });
 
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
+      pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
       user: adminUser,
     });
 
@@ -432,7 +433,7 @@ describe("getDeliveryAttempts", () => {
     });
 
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
+      pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
       user: adminUser,
     });
 
@@ -463,7 +464,7 @@ describe("getDeliveryAttempts", () => {
     });
 
     const context = createMockRpcContext({
-      pluginMetadata: { pluginId: "notification" },
+      pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
       user: {
         type: "user" as const,
         id: "regular-user",

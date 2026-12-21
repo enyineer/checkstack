@@ -3,14 +3,13 @@ import { z } from "zod";
 import {
   foreignResourceType,
   type ProcedureMetadataBase,
-  type ProcedureWithMeta,
-} from "@checkstack/common";
+  type ProcedureWithMeta, testPluginMetadata } from "@checkstack/common";
 import { createSignal } from "@checkstack/signal-common";
 import { runDeclaredProcedureEffects } from "./declared-effects";
 import type { Logger } from "./types";
 
 const signal = createSignal({
-  pluginMetadata: { pluginId: "widget" },
+  pluginMetadata: testPluginMetadata({ pluginId: "widget" }),
   event: "changed",
   scope: "plugin",
   payloadSchema: z.object({ id: z.string() }),

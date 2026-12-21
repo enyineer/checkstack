@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import "@checkstack/test-dom-setup";
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { render } from "@testing-library/react";
@@ -19,7 +20,7 @@ describe("eager slot components", () => {
     const Fine = () => <p>sibling ok</p>;
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "a" },
+        metadata: testPluginMetadata({ pluginId: "a" }),
         extensions: [
           createSlotExtension(BoundarySlot, { id: "a.boom", component: Boom }),
         ],
@@ -27,7 +28,7 @@ describe("eager slot components", () => {
     );
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "b" },
+        metadata: testPluginMetadata({ pluginId: "b" }),
         extensions: [
           createSlotExtension(BoundarySlot, { id: "b.fine", component: Fine }),
         ],

@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test";
 import path from "node:path";
 import type {
@@ -106,7 +107,7 @@ function sinkRegistry({
     describeStream: async () => null,
     write: async () => ({ accepted: 0, rejected: 0 }),
   };
-  registry.register(logsSink, { pluginId: "logstream" });
+  registry.register(logsSink, testPluginMetadata({ pluginId: "logstream" }));
   return registry;
 }
 

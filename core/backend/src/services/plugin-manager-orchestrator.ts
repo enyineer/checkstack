@@ -1,5 +1,5 @@
 import { hostServices } from "@checkstack/backend-api/host";
-import { type PluginSource } from "@checkstack/common";
+import { type PluginSource, corePluginMetadata } from "@checkstack/common";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { eq, and, sql, inArray } from "drizzle-orm";
@@ -48,7 +48,7 @@ export async function previewInstallOriginator({
 }): Promise<InstallPreview> {
   const installerRegistry = await registry.get(
     hostServices.pluginInstallerRegistry,
-    { pluginId: "core" },
+    corePluginMetadata,
   );
 
   const { primary, packages } = await resolveBundle({
@@ -108,11 +108,9 @@ export async function installOriginator({
 }> {
   const installerRegistry = await registry.get(
     hostServices.pluginInstallerRegistry,
-    { pluginId: "core" },
+    corePluginMetadata,
   );
-  const artifactStore = await registry.get(hostServices.pluginArtifactStore, {
-    pluginId: "core",
-  });
+  const artifactStore = await registry.get(hostServices.pluginArtifactStore, corePluginMetadata);
 
   // 1. Validate (re-fetch + recheck — preview is non-binding)
   await eventRecorder.record({

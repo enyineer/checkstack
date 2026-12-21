@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 /**
  * In-memory test fixtures for the dispatch engine.
  *
@@ -889,7 +890,7 @@ function defaultTestArtifactTypes(): ArtifactTypeRegistry {
   return registry;
 }
 
-export const testPlugin = { pluginId: "test" } as const;
+export const testPlugin = testPluginMetadata({ pluginId: "test" });
 
 /**
  * A no-op action that just records its config and returns success.

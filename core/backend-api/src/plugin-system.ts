@@ -9,6 +9,7 @@ import type {
   AccessRule,
   CapabilityDefinition,
   InheritanceKind,
+  PluginIdentity,
   PluginMetadata,
   ResourceDefinition,
   ResourceType,
@@ -353,7 +354,7 @@ export type BackendPluginRegistry = {
    */
   registerServiceFactory: <S>(args: {
     ref: ServiceRef<S>;
-    factory: (args: { consumer: PluginMetadata }) => S | Promise<S>;
+    factory: (args: { consumer: PluginIdentity }) => S | Promise<S>;
   }) => void;
   /**
    * Resolve a platform service registered by another plugin under `ref`,

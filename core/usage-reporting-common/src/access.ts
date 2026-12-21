@@ -9,7 +9,7 @@ import { pluginMetadata } from "./plugin-metadata";
  * user's browser may send them, and they are no-ops unless an admin opted in.
  */
 export const usageReportingAccess = {
-  settings: defineAccessRule(pluginMetadata, { resource: "settings", level: "manage", description: "Choose what usage data this instance reports and preview what would be sent" }),
+  settings: defineAccessRule(pluginMetadata, { resource: "settings", label: "Usage reporting setting", level: "manage", description: "Choose what usage data this instance reports and preview what would be sent" }),
 };
 
 

@@ -2,8 +2,7 @@ import { describe, expect, it, spyOn } from "bun:test";
 import {
   defineResource,
   definePluginMetadata,
-  type ProcedureWithMeta,
-} from "@checkstack/common";
+  type ProcedureWithMeta, testPluginMetadata } from "@checkstack/common";
 import {
   defineTourChapter,
   defineTourContribution,
@@ -15,8 +14,8 @@ import {
 import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import { createTourRegistry } from "./tour-registry";
 
-const plugin = definePluginMetadata({ pluginId: "demo" });
-const tips = definePluginMetadata({ pluginId: "tips" });
+const plugin = definePluginMetadata(testPluginMetadata({ pluginId: "demo" }));
+const tips = definePluginMetadata(testPluginMetadata({ pluginId: "tips" }));
 const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
 const gate: ProcedureWithMeta = {
   "~orpc": {
@@ -111,7 +110,7 @@ describe("tour registry", () => {
     const registry = createTourRegistry();
     expect(() =>
       registry.register({
-        owner: definePluginMetadata({ pluginId: "intruder" }),
+        owner: definePluginMetadata(testPluginMetadata({ pluginId: "intruder" })),
         contribution: defineTourContribution({ chapters: [chapter] }),
       }),
     ).toThrow(/intruder.*demo/);
@@ -127,7 +126,7 @@ describe("tour registry", () => {
 
   it("drops an uninstalled plugin's chapters and steps, leaving others", () => {
     const registry = createTourRegistry();
-    const gone = definePluginMetadata({ pluginId: "tour-uninstalled" });
+    const gone = definePluginMetadata(testPluginMetadata({ pluginId: "tour-uninstalled" }));
     const goneChapter = defineTourChapter({
       plugin: gone,
       key: "one",
@@ -164,7 +163,7 @@ describe("tour registry", () => {
 
   it("places a chapter next to its anchor whatever the numeric order says", () => {
     const registry = createTourRegistry();
-    const other = definePluginMetadata({ pluginId: "other" });
+    const other = definePluginMetadata(testPluginMetadata({ pluginId: "other" }));
     const late = defineTourChapter({
       plugin: other,
       key: "late",

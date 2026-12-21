@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
 import type { AuthUser } from "@checkstack/backend-api";
@@ -90,7 +91,7 @@ function build({
   });
   const base = createMockRpcContext();
   const context = createMockRpcContext({
-    pluginMetadata: { pluginId: "triage" },
+    pluginMetadata: testPluginMetadata({ pluginId: "triage" }),
     user,
     auth: {
       ...base.auth,

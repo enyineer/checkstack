@@ -1,15 +1,15 @@
 import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
 import { z } from "zod";
-import { defineAccessRule, defineSettings, secret } from "@checkstack/common";
+import { defineAccessRule, defineSettings, secret, testPluginMetadata } from "@checkstack/common";
 import type { PluginMetadata } from "@checkstack/common";
 import { createSettingsRouter } from "./settings-router";
 import { createSettingsService } from "./settings-service";
 import type { ConfigService } from "./config-service";
 import { createMockRpcContext } from "./internal-test-context";
 
-const pluginMetadata: PluginMetadata = { pluginId: "demo" };
-const manageRule = defineAccessRule(pluginMetadata, {
+const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "demo" });
+const manageRule = defineAccessRule(pluginMetadata, { label: "Demo",
   resource: "demo",
   level: "manage",
   description: "Manage demo",

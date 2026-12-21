@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
-import { defineAccessRule } from "@checkstack/common";
+import { defineAccessRule, testPluginMetadata } from "@checkstack/common";
 import type { TriageIssue, TriageIssueDraft } from "@checkstack/triage-common";
 import type { TriageAckStore } from "./ack-store";
 import { createTriageRegistry } from "./registry";
@@ -14,10 +14,10 @@ import {
   earlySignalsResult,
 } from "./home-counts";
 
-const meta = { pluginId: "test" };
+const meta = testPluginMetadata({ pluginId: "test" });
 const NOW = new Date("2026-12-07T12:00:00Z");
-const hcRule = defineAccessRule({ pluginId: "healthcheck" }, { resource: "status", level: "read", description: "s" });
-const anomalyRule = defineAccessRule({ pluginId: "anomaly" }, { resource: "anomaly_feed", level: "read", description: "a" });
+const hcRule = defineAccessRule(testPluginMetadata({ pluginId: "healthcheck" }), { label: "Status", resource: "status", level: "read", description: "s" });
+const anomalyRule = defineAccessRule(testPluginMetadata({ pluginId: "anomaly" }), { label: "Anomaly feed", resource: "anomaly_feed", level: "read", description: "a" });
 
 const draft = (overrides: Partial<TriageIssueDraft>): TriageIssueDraft => ({
   systemId: "s1",

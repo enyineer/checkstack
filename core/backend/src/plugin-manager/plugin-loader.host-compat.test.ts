@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import {
   afterAll,
   beforeAll,
@@ -112,7 +113,7 @@ function pluginWithMigrations({
   const dir = path.join(root, pluginId);
   fs.mkdirSync(path.join(dir, "drizzle"), { recursive: true });
   const plugin = createBackendPlugin({
-    metadata: { pluginId },
+    metadata: testPluginMetadata({ pluginId }),
     register(env) {
       if (provides) env.registerService({ ref: provides, impl: { hello: () => pluginId } });
       env.registerInit({

@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import {
   cacheBackendExtensionPoint,
@@ -12,7 +13,7 @@ describe("assertOrderingDeclared (the contributes ordering trap)", () => {
       assertOrderingDeclared({
         ref: queueBackendExtensionPoint,
         pluginId: "queue-forgetful",
-        pendingInits: [{ metadata: { pluginId: "queue-forgetful" } }],
+        pendingInits: [{ metadata: testPluginMetadata({ pluginId: "queue-forgetful" }) }],
       }),
     ).toThrow(
       /queue-forgetful.*queue\.backend.*contributes.*core\.queueManager/,
@@ -26,7 +27,7 @@ describe("assertOrderingDeclared (the contributes ordering trap)", () => {
         pluginId: "cache-forgetful",
         pendingInits: [
           {
-            metadata: { pluginId: "cache-forgetful" },
+            metadata: testPluginMetadata({ pluginId: "cache-forgetful" }),
             contributes: [queueBackendExtensionPoint],
           },
         ],
@@ -40,9 +41,9 @@ describe("assertOrderingDeclared (the contributes ordering trap)", () => {
         ref: queueBackendExtensionPoint,
         pluginId: "queue-memory",
         pendingInits: [
-          { metadata: { pluginId: "queue-memory" } },
+          { metadata: testPluginMetadata({ pluginId: "queue-memory" }) },
           {
-            metadata: { pluginId: "queue-memory" },
+            metadata: testPluginMetadata({ pluginId: "queue-memory" }),
             contributes: [queueBackendExtensionPoint],
           },
         ],
@@ -56,9 +57,9 @@ describe("assertOrderingDeclared (the contributes ordering trap)", () => {
         ref: queueBackendExtensionPoint,
         pluginId: "queue-forgetful",
         pendingInits: [
-          { metadata: { pluginId: "queue-forgetful" } },
+          { metadata: testPluginMetadata({ pluginId: "queue-forgetful" }) },
           {
-            metadata: { pluginId: "queue-other" },
+            metadata: testPluginMetadata({ pluginId: "queue-other" }),
             contributes: [queueBackendExtensionPoint],
           },
         ],

@@ -6,8 +6,7 @@ import {
   defineMessages,
   defineSettingsPage,
   type IaNodeId,
-  type RouteDefinition,
-} from "@checkstack/common";
+  type RouteDefinition, testPluginMetadata } from "@checkstack/common";
 import { auditIaPlacement, isSentenceCase, type IaGapKind } from "./ia-audit";
 import type { FrontendPlugin, PluginRoute } from "./plugin";
 
@@ -19,7 +18,7 @@ function plugin({
   routes: Array<{ route: RouteDefinition; chrome?: PluginRoute["chrome"] }>;
 }): FrontendPlugin {
   return {
-    metadata: { pluginId },
+    metadata: testPluginMetadata({ pluginId }),
     routes: routes.map(({ route, chrome }): PluginRoute => ({
       route,
       gate: PUBLIC_GATE,
@@ -229,7 +228,7 @@ describe("auditIaPlacement", () => {
     const gaps = auditIaPlacement({
       plugins: [
         {
-          metadata: { pluginId: "api-docs" },
+          metadata: testPluginMetadata({ pluginId: "api-docs" }),
           settings: { pages: [{ descriptor: page, load: async () => ({ default: () => null }) }] },
         },
       ],

@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
 import { type ReconcileContext } from "@checkstack/gitops-backend-api";
@@ -82,7 +83,7 @@ function world() {
     configWriter,
   });
   const context = createMockRpcContext({
-    pluginMetadata: { pluginId: "anomaly" },
+    pluginMetadata: testPluginMetadata({ pluginId: "anomaly" }),
     broadcastSignal: broadcast,
   });
   const reconcileContext = {

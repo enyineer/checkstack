@@ -1,6 +1,6 @@
 import React from "react";
 import { z } from "zod";
-import { defineFieldKind } from "@checkstack/common";
+import { defineFieldKind, testPluginMetadata } from "@checkstack/common";
 import {
   FieldRendererSlot,
   createFrontendPlugin,
@@ -178,7 +178,7 @@ export function registerDemoStepsRenderer(): void {
   registered = true;
   pluginRegistry.register(
     createFrontendPlugin({
-      metadata: { pluginId: "demo-steps" },
+      metadata: testPluginMetadata({ pluginId: "demo-steps" }),
       extensions: [
         createSlotExtension(FieldRendererSlot, {
           id: "field-renderer.demo-steps",

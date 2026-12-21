@@ -46,13 +46,13 @@ export interface PluginMetadata {
    * checks", "Status pages", "GitOps"). The ONE place the display name lives:
    * capability groups, the role matrix, the access checker and AI tool output
    * all read it (served by `auth.getCapabilities`), and every owner badge in
-   * the UI shows it. REQUIRED for every shipped plugin: the repo-wide guard
-   * `scripts/display-name-required.test.ts` fails on a `plugin-metadata.ts`
-   * without it. (The interface keeps it optional only because the host also
-   * passes bare `{ pluginId }` identities around internally.) Never derive a
-   * label from `pluginId`.
+   * the UI shows it. REQUIRED: a plugin without a title does not typecheck, and
+   * the repo-wide guard `scripts/display-name-required.test.ts` also fails on a
+   * `plugin-metadata.ts` without one. Tests build identities with
+   * `testPluginMetadata({ pluginId })` from `@checkstack/test-utils-common`.
+   * Never derive a label from `pluginId`.
    */
-  title?: string;
+  title: string;
 
   /**
    * Set by the HOST while it loads the plugin, never by the plugin: `true` for a
@@ -80,6 +80,37 @@ export interface PluginMetadata {
    * window. See the api-versioning policy page.
    */
   apiVersion?: number;
+}
+
+/**
+ * Who is asking: the plugin id (and the ids it was known by). Lookups that only
+ * route by id (resolving a service for a consumer, recording the owner of a
+ * registration) take this, so the host never has to invent a display title for
+ * an id it merely carries.
+ */
+export type PluginIdentity = Pick<PluginMetadata, "pluginId" | "previousPluginIds">;
+
+/**
+ * The identity the host itself uses when it asks for a service or registers
+ * something (`registry.get(ref, corePluginMetadata)`): not a plugin, but the
+ * platform. Its title is what coverage and owner badges show for host-owned
+ * contributions.
+ */
+export const corePluginMetadata: PluginMetadata = {
+  pluginId: "core",
+  title: "Checkstack core",
+};
+
+/**
+ * Builds a complete {@link PluginMetadata} for a test or story fixture:
+ * `title` is required on the interface, and tests only care about the id.
+ * Anything else (`apiVersion`, `firstParty`, ...) passes through. Production
+ * plugins declare their own title with {@link definePluginMetadata}.
+ */
+export function testPluginMetadata<
+  T extends { pluginId: string } & Partial<PluginMetadata>,
+>(metadata: T): T & { title: string } {
+  return { title: `Test ${metadata.pluginId}`, ...metadata };
 }
 
 /**

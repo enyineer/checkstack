@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
-import { defineAccessRule } from "@checkstack/common";
+import { defineAccessRule, testPluginMetadata } from "@checkstack/common";
 import type { TriageIssueDraft } from "@checkstack/triage-common";
 import type { TriageAckStore } from "./ack-store";
 import type { StoredAck, StoredSnooze } from "./aggregate";
@@ -8,10 +8,10 @@ import { createTriageRegistry } from "./registry";
 import { createTriageService, type TriageSourceCache } from "./service";
 import { resolution, testKind, testScope } from "./kinds.test-utils";
 
-const meta = { pluginId: "test" };
+const meta = testPluginMetadata({ pluginId: "test" });
 const rule = defineAccessRule(
-  { pluginId: "healthcheck" },
-  { resource: "status", level: "read", description: "s" },
+  testPluginMetadata({ pluginId: "healthcheck" }),
+  { label: "Status", resource: "status", level: "read", description: "s" },
 );
 const admin: AuthUser = {
   type: "user",

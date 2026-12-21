@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
-import { definePluginMetadata } from "@checkstack/common";
+import { definePluginMetadata, testPluginMetadata } from "@checkstack/common";
 import {
   fakeReader,
   lookupOf,
@@ -31,7 +31,7 @@ const outcomeRegistryWith = (
       anchor: ({ entityId }) => ({ systemIds: [entityId] }),
       instancesFor,
     },
-    definePluginMetadata({ pluginId: "healthcheck" }),
+    definePluginMetadata(testPluginMetadata({ pluginId: "healthcheck" })),
   );
   return registry;
 };

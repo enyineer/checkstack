@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { call } from "@orpc/server";
 import { type SafeDatabase } from "@checkstack/backend-api";
@@ -71,7 +72,7 @@ const router = createIntegrationRouter({
 function contextWith(accessRules: string[]) {
   return createMockRpcContext({
     user: { type: "user", id: "user-1", accessRules },
-    pluginMetadata: { pluginId: "integration" },
+    pluginMetadata: testPluginMetadata({ pluginId: "integration" }),
   });
 }
 

@@ -11,7 +11,7 @@ const contract = (level: AccessLevel) =>
     ai: { exclude: "Test fixture." },
     docs: { summary: "Test procedure" },
     operationType: "query",
-    access: [defineAccessRule({ pluginId: "test-plugin" }, { resource: "widget", level: level, description: "Test" })],
+    access: [defineAccessRule({ pluginId: "test-plugin" }, { label: "Widget", resource: "widget", level: level, description: "Test" })],
   }).output(z.object({ ok: z.boolean() }));
 
 async function attempt({

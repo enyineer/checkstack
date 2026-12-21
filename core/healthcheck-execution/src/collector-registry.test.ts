@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
@@ -5,7 +6,7 @@ import { type CollectorStrategy } from "@checkstack/healthcheck-backend-api";
 import type { PluginMetadata, TransportClient } from "@checkstack/common";
 import { CollectorRegistryStore } from "./collector-registry";
 
-const plugin = (pluginId: string): PluginMetadata => ({ pluginId });
+const plugin = (pluginId: string): PluginMetadata => (testPluginMetadata({ pluginId }));
 
 const transportPlugin = plugin("healthcheck-http");
 

@@ -1,7 +1,7 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/common";
+import { Versioned, testPluginMetadata } from "@checkstack/common";
 import { createFrontendPlugin, extensionScope, pluginRegistry } from "@checkstack/frontend-api";
 import {
   fireEvent,
@@ -187,7 +187,7 @@ async function renderPage(detail: ProblemDetail) {
   // The owning plugins' contributions: a link resolver and an evidence renderer.
   pluginRegistry.register(
     createFrontendPlugin({
-      metadata: { pluginId: "story-test" },
+      metadata: testPluginMetadata({ pluginId: "story-test" }),
       extensions: [linkResolver, evidenceRenderer],
     }),
   );

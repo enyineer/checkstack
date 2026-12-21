@@ -88,3 +88,38 @@ export async function resolveStoryLinks({
   }
   return { links: out, incomplete };
 }
+
+/**
+ * True when `error` is the server REFUSING the caller (HTTP 403 / `FORBIDDEN`,
+ * or 401 / `UNAUTHORIZED`). A resolver that probes a read by calling it uses
+ * this to tell "the viewer may not read it" (hide the link) from "the call
+ * failed" (rethrow, so the page says it could not resolve links instead of
+ * silently showing none).
+ */
+export function isAccessDeniedError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const { code, status } = error as { code?: unknown; status?: unknown };
+  return code === "FORBIDDEN" || code === "UNAUTHORIZED" || status === 403 || status === 401;
+}
+
+/**
+ * `.catch(hideUnavailableTarget)` on one target read: null (hide the link) when the
+ * target is unavailable to the viewer, otherwise the error propagates.
+ */
+export function hideUnavailableTarget(error: unknown): null {
+  if (isUnavailableTargetError(error)) return null;
+  throw error;
+}
+
+/**
+ * True when `error` means the target is NOT AVAILABLE TO THE VIEWER: the server
+ * refused them ({@link isAccessDeniedError}) or the target is gone (404 /
+ * `NOT_FOUND`). Resolvers turn this into "hide the link" and rethrow every other
+ * failure, so an outage is reported as unresolved links, never as none.
+ */
+export function isUnavailableTargetError(error: unknown): boolean {
+  if (isAccessDeniedError(error)) return true;
+  if (typeof error !== "object" || error === null) return false;
+  const { code, status } = error as { code?: unknown; status?: unknown };
+  return code === "NOT_FOUND" || status === 404;
+}

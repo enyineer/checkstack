@@ -5,7 +5,7 @@ import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { createSecretsRouter } from "./router";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
 import type { SecretBackend, SecretReferenceContributor } from "@checkstack/secrets-backend-api";
-import { Versioned } from "@checkstack/common";
+import { Versioned, testPluginMetadata } from "@checkstack/common";
 import { z } from "zod";
 import { TEST_PLUGIN_ID, testBackendId } from "./testing/fake-backend";
 import type { SecretPolicyStore } from "./policy-store";
@@ -50,7 +50,7 @@ function contextFor({
   grants?: Grants;
 }): RpcContext {
   const base = createMockRpcContext({
-    pluginMetadata: { pluginId: "secrets" },
+    pluginMetadata: testPluginMetadata({ pluginId: "secrets" }),
     user: principalUser({ kind }),
   });
   const holdsAnyGrant = kind === "team" && (grants.owned.length > 0 || grants.creator);

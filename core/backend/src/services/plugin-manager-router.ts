@@ -14,8 +14,7 @@ import {
 import {
   resolveText,
   pluginPackageTypeSchema,
-  pluginSourceSchema,
-} from "@checkstack/common";
+  pluginSourceSchema, corePluginMetadata } from "@checkstack/common";
 import type { PluginManager } from "../plugin-manager";
 import type { ServiceRegistry } from "./service-registry";
 import type { PluginEventRecorder } from "./plugin-event-recorder";
@@ -129,9 +128,7 @@ export function createPluginManagerRouter({
     }),
 
     listInstallSources: impl.listInstallSources.handler(async () => {
-      const installers = await registry.get(hostServices.pluginInstallerRegistry, {
-        pluginId: "core",
-      });
+      const installers = await registry.get(hostServices.pluginInstallerRegistry, corePluginMetadata);
       return {
         sources: installers.list().map((installer) => ({
           id: installer.id,

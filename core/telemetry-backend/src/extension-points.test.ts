@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import {
   Versioned,
   unregisterAllRegistriesByOwner,
@@ -9,8 +10,8 @@ import { secret } from "@checkstack/backend-api";
 import { createTelemetrySinkRegistry, createTelemetrySourceRegistry, toSourceTypeDescriptor } from "./extension-points";
 import { defineTelemetrySourceType, type TelemetrySinkContribution } from "@checkstack/telemetry-backend-api";
 
-const ownerMeta: PluginMetadata = { pluginId: "logstream" };
-const otherMeta: PluginMetadata = { pluginId: "someplugin" };
+const ownerMeta: PluginMetadata = testPluginMetadata({ pluginId: "logstream" });
+const otherMeta: PluginMetadata = testPluginMetadata({ pluginId: "someplugin" });
 
 function fakeSink(
   signal: "logs" | "metrics",
@@ -45,7 +46,7 @@ describe("createTelemetrySinkRegistry", () => {
 
   it("drops an uninstalled plugin's sink, leaving others", () => {
     const registry = createTelemetrySinkRegistry();
-    registry.register(fakeSink("logs", { pluginId: "sink-uninstalled" }), { pluginId: "sink-uninstalled" });
+    registry.register(fakeSink("logs", testPluginMetadata({ pluginId: "sink-uninstalled" })), testPluginMetadata({ pluginId: "sink-uninstalled" }));
     registry.register(fakeSink("metrics", otherMeta), otherMeta);
     unregisterAllRegistriesByOwner({ pluginId: "sink-uninstalled" });
     expect(registry.get("logs")).toBeUndefined();
@@ -91,7 +92,7 @@ describe("createTelemetrySourceRegistry", () => {
     const registry = createTelemetrySourceRegistry();
     const removed: string[] = [];
     registry.onRemoved(({ sourceTypeId }) => removed.push(sourceTypeId));
-    registry.register(validPull, { pluginId: "type-uninstalled" });
+    registry.register(validPull, testPluginMetadata({ pluginId: "type-uninstalled" }));
     registry.register(validPull, otherMeta);
     unregisterAllRegistriesByOwner({ pluginId: "type-uninstalled" });
     expect(registry.get("type-uninstalled.poller")).toBeUndefined();

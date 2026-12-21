@@ -1,7 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
 import { type RpcContext } from "@checkstack/backend-api";
-import { filterIdsByReadScope } from "@checkstack/common";
+import { filterIdsByReadScope, testPluginMetadata } from "@checkstack/common";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import type { TelemetrySource } from "@checkstack/telemetry-common";
 import { createTelemetryRouter } from "./router";
@@ -169,7 +169,7 @@ describe("rotating an ingest credential is an admin, global rule", () => {
     };
     const context = createMockRpcContext({
       user: manager,
-      pluginMetadata: { pluginId: "telemetry" },
+      pluginMetadata: testPluginMetadata({ pluginId: "telemetry" }),
       ...grantAuth([]),
     });
     await expect(
@@ -180,7 +180,7 @@ describe("rotating an ingest credential is an admin, global rule", () => {
   it("allows the credential rule holder", async () => {
     const context = createMockRpcContext({
       user: credentialHolder,
-      pluginMetadata: { pluginId: "telemetry" },
+      pluginMetadata: testPluginMetadata({ pluginId: "telemetry" }),
       ...grantAuth([]),
     });
     const webhook = await call(
@@ -278,7 +278,7 @@ describe("createSource (create mode)", () => {
     );
     const context = createMockRpcContext({
       user: teamUser,
-      pluginMetadata: { pluginId: "telemetry" },
+      pluginMetadata: testPluginMetadata({ pluginId: "telemetry" }),
       auth: {
         authorizeCreate: mock(async () => ({ ownerTeamId: "team-42", isPrivate: false })),
         setOwner,
@@ -309,7 +309,7 @@ describe("createSource (create mode)", () => {
     const setOwner = mock(async () => {});
     const context = createMockRpcContext({
       user: { type: "user", id: "admin", accessRules: [MANAGE_RULE] },
-      pluginMetadata: { pluginId: "telemetry" },
+      pluginMetadata: testPluginMetadata({ pluginId: "telemetry" }),
       auth: {
         authorizeCreate: mock(async () => ({ ownerTeamId: null, isPrivate: false })),
         setOwner,

@@ -276,18 +276,11 @@ describe("Webhook delivery story", () => {
     expect(buildWebhookDeliveryStory({ ...base, automationId: null, runId: null }).links).toEqual([]);
   });
 
-  it("the tracker sends the story with the bad and clear reports", async () => {
+  it("the tracker stores the story with the bad and clear reports", async () => {
     const sim = createInMemoryProblems({ kind: webhookDeliveryProblem });
-    const stories: string[] = [];
     const tracker = createDeliveryHealthTracker({
       store: createSharedStore(),
-      problems: {
-        ...sim.handle,
-        report: async (input) => {
-          stories.push(resolveStoredText(input.story!.headline));
-          return sim.handle.report(input);
-        },
-      },
+      problems: sim.handle,
       logger: { warn: () => {} },
     });
     const observe = (ok: boolean) =>
@@ -301,10 +294,12 @@ describe("Webhook delivery story", () => {
     await observe(false);
     await observe(false);
     await observe(false);
-    await observe(true);
-    expect(stories).toEqual([
+    expect(resolveStoredText(sim.snapshots()[0]!.story.headline)).toBe(
       "Webhook deliveries to 'https://hooks.example.com' failed 3 times in a row",
+    );
+    await observe(true);
+    expect(resolveStoredText(sim.snapshots()[0]!.story.headline)).toBe(
       "Webhook deliveries to 'https://hooks.example.com' work again",
-    ]);
+    );
   });
 });

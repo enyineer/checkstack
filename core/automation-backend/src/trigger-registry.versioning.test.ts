@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned, defineHook, migrationChain } from "@checkstack/backend-api";
@@ -5,7 +6,7 @@ import { defineTrigger } from "@checkstack/automation-backend-api";
 import { createTriggerRegistry } from "./trigger-registry";
 import { migrateTriggerPayload } from "./dispatch/trigger-payload-version";
 
-const plugin = { pluginId: "owner" } as const;
+const plugin = testPluginMetadata({ pluginId: "owner" });
 const hook = defineHook({
   id: "owner.thing",
   payload: z.object({ id: z.string() }),
@@ -41,7 +42,7 @@ describe("trigger aliases", () => {
         payloadSchema: z.object({ id: z.string() }),
         hook,
       }),
-      { pluginId: "automation" },
+      testPluginMetadata({ pluginId: "automation" }),
     );
     registry.register(
       defineTrigger({

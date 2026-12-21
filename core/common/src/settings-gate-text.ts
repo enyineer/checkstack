@@ -16,13 +16,7 @@ const LEVEL_VERB: Record<string, string> = {
 };
 
 function resourceNoun({ rule }: { rule: AccessRule }): string {
-  const plural =
-    rule.resourceLabelPlural ??
-    (rule.resourceLabel
-      ? `${rule.resourceLabel}s`
-      : rule.resource.endsWith("s")
-        ? rule.resource
-        : `${rule.resource}s`);
+  const plural = rule.resourceLabelPlural ?? `${rule.resourceLabel}s`;
   return plural.replaceAll(/[-_]/g, " ").toLowerCase();
 }
 

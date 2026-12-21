@@ -7,7 +7,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned, defineHook } from "@checkstack/backend-api";
-import { definePluginMetadata } from "@checkstack/common";
+import { definePluginMetadata, testPluginMetadata } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
   entityRef,
@@ -29,7 +29,7 @@ import { collectSubjectWarnings, NO_SUBJECT_SOURCE_MESSAGE } from "./subject-che
 import { defineTrigger } from "@checkstack/automation-backend-api";
 import { entityKind } from "@checkstack/common";
 
-const plugin = definePluginMetadata({ pluginId: "maint" });
+const plugin = definePluginMetadata(testPluginMetadata({ pluginId: "maint" }));
 const noop = () => {};
 const logger = { debug: noop, info: noop, warn: noop, error: noop } as never;
 
@@ -73,7 +73,7 @@ function setup() {
       payloadSchema: z.object({ issueKey: z.string() }),
       hook: defineHook({ id: "jira.issue", payload: z.object({ issueKey: z.string() }) }),
     }),
-    { pluginId: "jira" },
+    testPluginMetadata({ pluginId: "jira" }),
   );
   triggers.register(
     defineTrigger({
@@ -82,7 +82,7 @@ function setup() {
       payloadSchema: z.object({ systemId: entityRef("catalog.system") }),
       hook: defineHook({ id: "catalog.system_changed", payload: z.object({ systemId: entityRef("catalog.system") }) }),
     }),
-    { pluginId: "catalog" },
+    testPluginMetadata({ pluginId: "catalog" }),
   );
   const catalog = sampleCatalog();
   return {

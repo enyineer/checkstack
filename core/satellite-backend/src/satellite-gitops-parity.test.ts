@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
@@ -108,7 +109,7 @@ function world() {
   });
   const kind = buildSatelliteKind({ getLifecycle: () => lifecycle });
   const context = createMockRpcContext({
-    pluginMetadata: { pluginId: "satellite" },
+    pluginMetadata: testPluginMetadata({ pluginId: "satellite" }),
     broadcastSignal: broadcast,
   });
   const reconcileContext: ReconcileContext = {

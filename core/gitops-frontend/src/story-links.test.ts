@@ -10,7 +10,7 @@ const clientWith = ({ readable }: { readable: boolean }) =>
   (() => ({
     listProviders: {
       call: async () => {
-        if (!readable) throw new Error("Forbidden");
+        if (!readable) throw Object.assign(new Error("Forbidden"), { code: "FORBIDDEN" });
         return [{ id: "prov-1", type: "gitops-github.github", target: "acme/infra" }];
       },
     },

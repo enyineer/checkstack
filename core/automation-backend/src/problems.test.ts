@@ -244,7 +244,7 @@ describe("Automation failing story", () => {
   const failure = { failedStep: { path: "actions[2]", label: sendSlack }, consecutiveFailures: 3 };
 
   it("names the automation, how often it failed in a row and the failed step", () => {
-    const story = normalizeStory({ story: buildRunFailingStory({ ...base, condition: "bad", failure }) });
+    const story = normalizeStory({ story: buildRunFailingStory({ ...base, failure }) });
     expect(resolveStoredText(story.headline)).toBe(
       "Automation 'Page on-call for checkout' failed 3 times in a row at step 'Send Slack message'",
     );
@@ -260,26 +260,23 @@ describe("Automation failing story", () => {
     ]);
   });
 
-  it("covers a single failure, an unknown step, and recovery", () => {
-    const once = buildRunFailingStory({ ...base, condition: "bad", failure: { ...failure, consecutiveFailures: 1 } });
+  it("covers a single failure and an unknown step", () => {
+    const once = buildRunFailingStory({ ...base, failure: { ...failure, consecutiveFailures: 1 } });
     expect(resolveStoredText(once.headline)).toBe("Automation 'Page on-call for checkout' failed at step 'Send Slack message'");
-    const noStep = buildRunFailingStory({ ...base, condition: "bad", failure: null });
+    const noStep = buildRunFailingStory({ ...base, failure: null });
     expect(resolveStoredText(noStep.headline)).toBe("Automation 'Page on-call for checkout' failed");
     expect(noStep.findings[0]!.items[0]!.id).toBe("run");
-    const ok = buildRunFailingStory({ ...base, condition: "clear", failure: null });
-    expect(resolveStoredText(ok.headline)).toBe("Automation 'Page on-call for checkout' ran successfully again");
-    expect(ok.findings[0]!.items[0]!.state).toBe("ok");
   });
 
   it("keeps the group id and the step item id across runs", () => {
-    const a = buildRunFailingStory({ ...base, condition: "bad", failure });
-    const b = buildRunFailingStory({ ...base, runId: "run-10", condition: "bad", failure: { ...failure, consecutiveFailures: 4 } });
+    const a = buildRunFailingStory({ ...base, failure });
+    const b = buildRunFailingStory({ ...base, runId: "run-10", failure: { ...failure, consecutiveFailures: 4 } });
     const ids = (s: typeof a) => s.findings.map((g) => [g.id, g.items.map((i) => i.id)]);
     expect(ids(a)).toEqual(ids(b));
   });
 
   it("links the automation, the run as the next step, and the automation again", () => {
-    const { links } = buildRunFailingStory({ ...base, condition: "bad", failure });
+    const { links } = buildRunFailingStory({ ...base, failure });
     expect(links.map((l) => [l.namespace, l.kindId, l.resourceId, l.role])).toEqual([
       ["automation", "automation", "auto-1", "subject"],
       ["automation", "run", "auto-1:run-9", "primary"],
@@ -288,25 +285,23 @@ describe("Automation failing story", () => {
     expect(resolveStoredText(links[1]!.label)).toBe("Open run");
   });
 
-  it("the reporter sends the story on the open and clear paths, with the failure context only on open", async () => {
-    const reports: Array<{ condition: string; headline: string }> = [];
+  it("stores the failed-step story on open and keeps it, unchanged, when the problem closes", async () => {
     const sim = createInMemoryProblems({ kind: automationRunFailingProblem });
     const report = createRunFailingReporter({
-      handle: {
-        report: async (input) => {
-          reports.push({ condition: input.condition, headline: resolveStoredText(input.story!.headline) });
-          return sim.handle.report(input);
-        },
-      },
+      handle: sim.handle,
       loadAutomationName,
       loadFailureContext: async () => failure,
+      now: () => sim.date(),
     });
     await report({ runId: "r1", automationId: "auto-1", status: "failed", errorMessage: "x", triggerEventId: null });
+    const failingHeadline = "Automation 'Watch payments' failed 3 times in a row at step 'Send Slack message'";
+    expect(resolveStoredText(sim.snapshots()[0]!.story.headline)).toBe(failingHeadline);
     await report({ runId: "r2", automationId: "auto-1", status: "success", errorMessage: null, triggerEventId: null });
-    expect(reports).toEqual([
-      { condition: "bad", headline: "Automation 'Watch payments' failed 3 times in a row at step 'Send Slack message'" },
-      { condition: "clear", headline: "Automation 'Watch payments' ran successfully again" },
-    ]);
+    await sim.advance(60 * 60_000);
+    const closed = sim.snapshots()[0]!;
+    expect(closed.state).toBe("closed");
+    expect(resolveStoredText(closed.story.headline)).toBe(failingHeadline);
+    expect(closed.story.findings[0]!.items[0]!.id).toBe("actions[2]");
   });
 
   it("a failing context loader only drops the step detail, never the report", async () => {

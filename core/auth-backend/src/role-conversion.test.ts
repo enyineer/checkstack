@@ -3,8 +3,7 @@ import {
   defineAccessRule,
   defineCapabilities,
   isRuleGranted,
-  rulesForCapabilities,
-} from "@checkstack/common";
+  rulesForCapabilities, testPluginMetadata } from "@checkstack/common";
 import {
   coverRulesWithCapabilities,
   isUsersRoleUncustomized,
@@ -12,12 +11,12 @@ import {
   type RoleConversionInput,
 } from "./role-conversion";
 
-const postRead = defineAccessRule({ pluginId: "blog" }, { resource: "post", level: "read", description: "Read posts" });
-const postManage = defineAccessRule({ pluginId: "blog" }, { resource: "post", level: "manage", description: "Manage posts" });
-const pubRead = defineAccessRule({ pluginId: "blog" }, { resource: "page", level: "read", description: "Read pages" });
+const postRead = defineAccessRule({ pluginId: "blog" }, { label: "Post", resource: "post", level: "read", description: "Read posts" });
+const postManage = defineAccessRule({ pluginId: "blog" }, { label: "Post", resource: "post", level: "manage", description: "Manage posts" });
+const pubRead = defineAccessRule({ pluginId: "blog" }, { label: "Page", resource: "page", level: "read", description: "Read pages" });
 
 const blog = defineCapabilities(
-  { pluginId: "blog" },
+  testPluginMetadata({ pluginId: "blog" }),
   {
     view: { title: "View posts", description: "See posts.", level: "view", rules: [postRead] },
     edit: {

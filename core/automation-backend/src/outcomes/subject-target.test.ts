@@ -8,7 +8,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned, type Logger } from "@checkstack/backend-api";
-import { definePluginMetadata } from "@checkstack/common";
+import { definePluginMetadata, testPluginMetadata } from "@checkstack/common";
 import { createDefaultFilterRegistry } from "@checkstack/template-engine";
 import {
   runSubjectScope,
@@ -63,7 +63,7 @@ const spec: StateOutcomeSpec<MaintState, { minMinutes: number }> = {
 
 function setup(states: Record<string, MaintState>) {
   const registry = createOutcomeRegistry();
-  registry.register(spec, definePluginMetadata({ pluginId: "maint" }));
+  registry.register(spec, definePluginMetadata(testPluginMetadata({ pluginId: "maint" })));
   const targets = lookupOf(Object.values(sampleCatalog()));
   const rows = new Map(Object.entries(states));
   const resolver: EntityKindResolver = async (ids) => {

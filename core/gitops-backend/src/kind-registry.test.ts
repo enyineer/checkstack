@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
-import { defineMessages, type PluginMetadata } from "@checkstack/common";
+import { defineMessages, type PluginMetadata, testPluginMetadata } from "@checkstack/common";
 import {
   createEntityKindRegistry,
   eraseKindDefinition,
@@ -650,7 +650,7 @@ describe("EntityKindRegistry ownership", () => {
 });
 
 describe("EntityKindRegistry namespaces and Text docs", () => {
-  const owner = (pluginId: string): PluginMetadata => ({ pluginId });
+  const owner = (pluginId: string): PluginMetadata => (testPluginMetadata({ pluginId }));
   const base = {
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "System",
@@ -736,14 +736,14 @@ describe("EntityKindRegistry namespaces and Text docs", () => {
 });
 
 describe("EntityKindRegistry reserved first-party namespace", () => {
-  const firstParty = (pluginId: string): PluginMetadata => ({
+  const firstParty = (pluginId: string): PluginMetadata => (testPluginMetadata({
     pluginId,
     firstParty: true,
-  });
-  const thirdParty = (pluginId: string): PluginMetadata => ({
+  }));
+  const thirdParty = (pluginId: string): PluginMetadata => (testPluginMetadata({
     pluginId,
     firstParty: false,
-  });
+  }));
   const systemKind = {
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "System",
@@ -880,7 +880,7 @@ describe("EntityKindRegistry reserved first-party namespace", () => {
     const registry = setup();
     // No marker (unit tests, harnesses): the usual duplicate check still applies.
     expect(() =>
-      registry.register({ ...systemKind }, { pluginId: "other" }),
+      registry.register({ ...systemKind }, testPluginMetadata({ pluginId: "other" })),
     ).toThrow(/already registered|catalog/i);
   });
 });

@@ -14,7 +14,7 @@ import {
   AutomationDefinitionSchema,
   type EntityChanged,
 } from "@checkstack/automation-common";
-import { SYSTEM_ACTOR, entityKind } from "@checkstack/common";
+import { SYSTEM_ACTOR, entityKind, testPluginMetadata } from "@checkstack/common";
 
 import { createActionRegistry } from "../action-registry";
 import type { AutomationStore } from "../automation-store";
@@ -84,7 +84,7 @@ function storeFor(automation: LoadedAutomation): AutomationStore {
 
 function setup() {
   const triggers = createTriggerRegistry();
-  triggers.register(toTriggerDefinition(windowUpdated), { pluginId: "win" });
+  triggers.register(toTriggerDefinition(windowUpdated), testPluginMetadata({ pluginId: "win" }));
   const changeDerivers = createChangeDeriverRegistry();
   changeDerivers.register({
     owner: { pluginId: "fake" },
@@ -179,9 +179,9 @@ describe("wait_for_trigger on an entity-driven trigger", () => {
 describe("wait_for_trigger validation", () => {
   it("rejects an unknown event and an outcome, accepts an entity-driven trigger", async () => {
     const triggers = createTriggerRegistry();
-    triggers.register(toTriggerDefinition(windowUpdated), { pluginId: "win" });
+    triggers.register(toTriggerDefinition(windowUpdated), testPluginMetadata({ pluginId: "win" }));
     const outcomes = createOutcomeRegistry();
-    outcomes.register(healthOutcome(), { pluginId: "healthcheck" });
+    outcomes.register(healthOutcome(), testPluginMetadata({ pluginId: "healthcheck" }));
     compileOutcomes({
       outcomes: outcomes.getOutcomes(),
       triggerRegistry: triggers,

@@ -10,7 +10,7 @@ import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
-import { definePluginMetadata } from "@checkstack/common";
+import { definePluginMetadata, testPluginMetadata } from "@checkstack/common";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import { createActionRegistry } from "./action-registry";
 import { createTriggerRegistry } from "./trigger-registry";
@@ -22,7 +22,7 @@ import {
 } from "./validate-definition";
 import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
 
-const meta = definePluginMetadata({ pluginId: "test" });
+const meta = definePluginMetadata(testPluginMetadata({ pluginId: "test" }));
 
 function makeDeps() {
   const triggerRegistry = createTriggerRegistry();

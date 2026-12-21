@@ -274,7 +274,7 @@ describe("configs inside array items (layout blocks)", () => {
 describe("generated dry run", () => {
   const manage = defineAccessRule(
     { pluginId: "test" },
-    { resource: "connection", level: "manage", description: "Manage connections" },
+    { label: "Connection", resource: "connection", level: "manage", description: "Manage connections" },
   );
   const createConnection = typedProc({
     operationType: "mutation",

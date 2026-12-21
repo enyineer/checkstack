@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
@@ -24,7 +25,7 @@ function build({ emitHook }: { emitHook: ReturnType<typeof mock> }) {
     homePreferences: {} as never,
   });
   const context = createMockRpcContext({
-    pluginMetadata: { pluginId: "triage" },
+    pluginMetadata: testPluginMetadata({ pluginId: "triage" }),
     user: { type: "user", id: "u1", name: "Ada", accessRules: ["*"] },
     emitHook: emitHook as never,
   });

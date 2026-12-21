@@ -12,12 +12,12 @@ export const satelliteAccess = {
    */
   satellite: {
     read: defineAccessRule(pluginMetadata, {
-      resource: "satellite",
+      resource: "satellite", label: "Satellite",
       level: "read",
       description: "View satellite list and status",
     }),
     manage: defineAccessRule(pluginMetadata, {
-      resource: "satellite",
+      resource: "satellite", label: "Satellite",
       level: "manage",
       description:
         "Manage satellites - create, delete, and configure satellite nodes",

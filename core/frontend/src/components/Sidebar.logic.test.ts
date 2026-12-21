@@ -40,7 +40,7 @@ const rule = ({
 }: {
   resource: string;
   level?: "read" | "manage";
-}) => defineAccessRule({ pluginId: "p" }, { resource, level, description: resource });
+}) => defineAccessRule({ pluginId: "p" }, { label: "Test", resource, level, description: resource });
 
 const levels = {
   read: { description: "read" },

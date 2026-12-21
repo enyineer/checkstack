@@ -4,15 +4,15 @@ import {
   Versioned,
   unregisterAllRegistriesByOwner,
 } from "@checkstack/backend-api";
-import { definePluginMetadata } from "@checkstack/common";
+import { definePluginMetadata, testPluginMetadata } from "@checkstack/common";
 import { createOutcomeRegistry } from "./outcome-registry";
 import { createTargetProviderRegistry } from "./target-registry";
 import { createFakeProvider } from "./fake-target-providers";
 import type { StateOutcomeSpec } from "@checkstack/automation-backend-api";
 import { entityKind } from "@checkstack/common";
 
-const healthPlugin = definePluginMetadata({ pluginId: "healthcheck" });
-const otherPlugin = definePluginMetadata({ pluginId: "other" });
+const healthPlugin = definePluginMetadata(testPluginMetadata({ pluginId: "healthcheck" }));
+const otherPlugin = definePluginMetadata(testPluginMetadata({ pluginId: "other" }));
 
 const unhealthy = (
   overrides: Partial<StateOutcomeSpec<{ status: string }, { includeDegraded: boolean }>> = {},
@@ -81,7 +81,7 @@ describe("outcome registry", () => {
     const registry = createOutcomeRegistry();
     registry.register(
       unhealthy(),
-      definePluginMetadata({ pluginId: "outcome-uninstalled" }),
+      definePluginMetadata(testPluginMetadata({ pluginId: "outcome-uninstalled" })),
     );
     registry.register(unhealthy(), healthPlugin);
     unregisterAllRegistriesByOwner({ pluginId: "outcome-uninstalled" });
@@ -165,7 +165,7 @@ describe("target provider registry", () => {
       dimension: "groups",
       data: { entries: {} },
     });
-    registry.register(groups, definePluginMetadata({ pluginId: "catalog" }));
+    registry.register(groups, definePluginMetadata(testPluginMetadata({ pluginId: "catalog" })));
     expect(registry.hasProviders()).toBe(true);
     expect(registry.getProvider("groups")).toBe(groups);
     expect(registry.getProvider("teams")).toBeUndefined();
@@ -178,9 +178,9 @@ describe("target provider registry", () => {
     const registry = createTargetProviderRegistry();
     const make = () =>
       createFakeProvider({ dimension: "systems", data: { entries: {} } });
-    registry.register(make(), definePluginMetadata({ pluginId: "catalog" }));
+    registry.register(make(), definePluginMetadata(testPluginMetadata({ pluginId: "catalog" })));
     expect(() =>
-      registry.register(make(), definePluginMetadata({ pluginId: "other" })),
+      registry.register(make(), definePluginMetadata(testPluginMetadata({ pluginId: "other" }))),
     ).toThrow(/catalog.*other/);
   });
 
@@ -188,8 +188,8 @@ describe("target provider registry", () => {
     const registry = createTargetProviderRegistry();
     const make = (dimension: "systems" | "groups") =>
       createFakeProvider({ dimension, data: { entries: {} } });
-    registry.register(make("systems"), definePluginMetadata({ pluginId: "target-uninstalled" }));
-    registry.register(make("groups"), definePluginMetadata({ pluginId: "target-kept" }));
+    registry.register(make("systems"), definePluginMetadata(testPluginMetadata({ pluginId: "target-uninstalled" })));
+    registry.register(make("groups"), definePluginMetadata(testPluginMetadata({ pluginId: "target-kept" })));
 
     unregisterAllRegistriesByOwner({ pluginId: "target-uninstalled" });
 
@@ -205,7 +205,7 @@ describe("target provider registry", () => {
       dimension: "oncall.schedules",
       data: { entries: {} },
     });
-    registry.register(schedules, definePluginMetadata({ pluginId: "oncall" }));
+    registry.register(schedules, definePluginMetadata(testPluginMetadata({ pluginId: "oncall" })));
     expect(registry.getProvider("oncall.schedules")).toBe(schedules);
   });
 
@@ -213,11 +213,11 @@ describe("target provider registry", () => {
     const registry = createTargetProviderRegistry();
     const unqualified = createFakeProvider({ dimension: "schedules", data: { entries: {} } });
     expect(() =>
-      registry.register(unqualified, definePluginMetadata({ pluginId: "oncall" })),
+      registry.register(unqualified, definePluginMetadata(testPluginMetadata({ pluginId: "oncall" }))),
     ).toThrow(/oncall/);
     const foreign = createFakeProvider({ dimension: "catalog.regions", data: { entries: {} } });
     expect(() =>
-      registry.register(foreign, definePluginMetadata({ pluginId: "oncall" })),
+      registry.register(foreign, definePluginMetadata(testPluginMetadata({ pluginId: "oncall" }))),
     ).toThrow(/oncall/);
   });
 });

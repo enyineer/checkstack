@@ -12,8 +12,7 @@ import {
   createClientDefinition,
   defineResource,
   proc,
-  type PluginMetadata,
-} from "@checkstack/common";
+  type PluginMetadata, testPluginMetadata } from "@checkstack/common";
 import { z } from "zod";
 import { callRouter, callRouterError, teamPrincipal, userPrincipal } from "./call-router";
 import { createTestPlugin, provideService, stubExtensionPoint } from "./create-test-plugin";
@@ -21,7 +20,7 @@ import { createMockRpcClient, mockApi } from "./mock-rpc-client";
 
 // ---- a small plugin under test -------------------------------------------
 
-const pluginMetadata: PluginMetadata = { pluginId: "widgets" };
+const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "widgets" });
 const widgetResource = defineResource(pluginMetadata, "widget", {
   label: "Widget",
   levels: {
@@ -70,7 +69,7 @@ const OtherApi = createClientDefinition(
       access: [],
     }).output(z.object({ pong: z.string() })),
   },
-  { pluginId: "other" },
+  testPluginMetadata({ pluginId: "other" }),
 );
 
 interface WidgetsExtensionPoint {
@@ -215,7 +214,7 @@ describe("createTestPlugin", () => {
     const t = createTestPlugin({ plugin: widgetsPlugin });
     const handle = t.extensionPointHandle({
       ref: widgetKindExtensionPoint,
-      contributor: { pluginId: "gadgets" },
+      contributor: testPluginMetadata({ pluginId: "gadgets" }),
     });
     expect(() => handle.addKind({ id: "gizmo" })).not.toThrow();
     expect(() =>
@@ -238,7 +237,7 @@ describe("createTestPlugin", () => {
 
   it("fails clearly when a service the plugin uses was not provided", async () => {
     const plugin = createBackendPlugin({
-      metadata: { pluginId: "needs-secrets" },
+      metadata: testPluginMetadata({ pluginId: "needs-secrets" }),
       register(env) {
         env.registerInit({
           deps: { cache: coreServices.cacheManager },
@@ -258,7 +257,7 @@ describe("createTestPlugin", () => {
   it("hands a plugin that declares a schema its database, like the host", async () => {
     const database = { marker: "the test db" };
     const plugin = createBackendPlugin({
-      metadata: { pluginId: "with-schema" },
+      metadata: testPluginMetadata({ pluginId: "with-schema" }),
       register(env) {
         env.registerInit({
           schema: { items: {} },
@@ -289,7 +288,7 @@ describe("createTestPlugin", () => {
 
   it("fails when registerInit was called twice", () => {
     const plugin = createBackendPlugin({
-      metadata: { pluginId: "twice" },
+      metadata: testPluginMetadata({ pluginId: "twice" }),
       register(env) {
         env.registerInit({ deps: {}, init: async () => {} });
         env.registerInit({ deps: {}, init: async () => {} });

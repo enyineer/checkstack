@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
-import { definePluginMetadata } from "@checkstack/common";
+import { definePluginMetadata, testPluginMetadata } from "@checkstack/common";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import { entityKind } from "@checkstack/common";
 
@@ -199,7 +199,7 @@ describe("collectTargetWarnings", () => {
         anchor: ({ entityId }) => ({ systemIds: [entityId] }),
         instancesFor: async ({ systemIds }) => instances(systemIds),
       },
-      definePluginMetadata({ pluginId: "healthcheck" }),
+      definePluginMetadata(testPluginMetadata({ pluginId: "healthcheck" })),
     );
     return registry;
   };

@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { Versioned } from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
@@ -39,7 +40,7 @@ function registryWithHooks(
         },
       },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
   );
   return registry;
 }

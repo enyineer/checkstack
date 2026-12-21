@@ -16,7 +16,7 @@ import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
 import { defineArtifactType, type ActionDefinition } from "@checkstack/automation-backend-api";
 import { createTriggerRegistry } from "../trigger-registry";
-import { definePluginMetadata } from "@checkstack/common";
+import { definePluginMetadata, testPluginMetadata } from "@checkstack/common";
 import { lookupOf, sampleCatalog } from "../outcomes/fake-target-providers";
 import { createOutcomeRegistry } from "../outcomes/outcome-registry";
 import type { DispatchDeps } from "./types";
@@ -69,7 +69,7 @@ function withMaintenanceOutcome(deps: DispatchDeps): void {
       anchor: ({ entityId }) => ({ systemIds: [entityId] }),
       instancesFor: async ({ systemIds }) => [...systemIds],
     },
-    definePluginMetadata({ pluginId: "maintenance" }),
+    definePluginMetadata(testPluginMetadata({ pluginId: "maintenance" })),
   );
   deps.outcomeConditions = { outcomes, targets: lookupOf(Object.values(sampleCatalog())) };
   deps.entityResolverFor = (kind) =>

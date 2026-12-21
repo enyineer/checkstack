@@ -5,7 +5,7 @@ import {
   createSlotExtension,
 } from "@checkstack/frontend-api";
 import { FrontendPlugin } from "@checkstack/frontend-api";
-import { createRoutes, IaNodes, PUBLIC_GATE } from "@checkstack/common";
+import { createRoutes, IaNodes, PUBLIC_GATE, testPluginMetadata } from "@checkstack/common";
 import React from "react";
 
 // Create test slots
@@ -33,7 +33,7 @@ describe("PluginRegistry", () => {
   });
 
   const mockPlugin: FrontendPlugin = {
-    metadata: { pluginId: "test" },
+    metadata: testPluginMetadata({ pluginId: "test" }),
     extensions: [
       createSlotExtension(slotA, {
         id: "extension-1",
@@ -65,7 +65,7 @@ describe("PluginRegistry", () => {
 
   it("should aggregate all routes from registered plugins", () => {
     const pluginB: FrontendPlugin = {
-      metadata: { pluginId: "plugin-b" },
+      metadata: testPluginMetadata({ pluginId: "plugin-b" }),
       routes: [
         {
           route: pluginBRoutes.routes.home,
@@ -86,7 +86,7 @@ describe("PluginRegistry", () => {
 
   it("should allow multiple plugins to register extensions for the same slot", () => {
     const pluginA: FrontendPlugin = {
-      metadata: { pluginId: "plugin-a" },
+      metadata: testPluginMetadata({ pluginId: "plugin-a" }),
       extensions: [
         createSlotExtension(sharedSlot, {
           id: "ext-a",
@@ -96,7 +96,7 @@ describe("PluginRegistry", () => {
     };
 
     const pluginB: FrontendPlugin = {
-      metadata: { pluginId: "plugin-b" },
+      metadata: testPluginMetadata({ pluginId: "plugin-b" }),
       extensions: [
         createSlotExtension(sharedSlot, {
           id: "ext-b",
@@ -120,7 +120,7 @@ describe("PluginRegistry", () => {
         default: () => React.createElement("div", null, "Lazy"),
       });
     const plugin: FrontendPlugin = {
-      metadata: { pluginId: "test" },
+      metadata: testPluginMetadata({ pluginId: "test" }),
       routes: [
         { route: testRoutes.routes.home, gate: PUBLIC_GATE, element: React.createElement("div") },
         { route: testRoutes.routes.config, gate: PUBLIC_GATE, load: loader },
@@ -184,7 +184,7 @@ describe("PluginRegistry", () => {
       { mount: "/incidents" },
     );
     const incidentPlugin: FrontendPlugin = {
-      metadata: { pluginId: "incident" },
+      metadata: testPluginMetadata({ pluginId: "incident" }),
       routes: [
         { route: mounted.routes.overview, gate: PUBLIC_GATE, element: null },
         { route: mounted.routes.detail, gate: PUBLIC_GATE, element: null },
@@ -234,7 +234,7 @@ describe("PluginRegistry", () => {
     it("throws on a duplicate canonical path and registers nothing of the plugin", () => {
       pluginRegistry.register(incidentPlugin);
       const clash: FrontendPlugin = {
-        metadata: { pluginId: "other" },
+        metadata: testPluginMetadata({ pluginId: "other" }),
         routes: [
           {
             route: {
@@ -256,7 +256,7 @@ describe("PluginRegistry", () => {
     it("throws when a legacy path equals a canonical path", () => {
       pluginRegistry.register(incidentPlugin);
       const shadow: FrontendPlugin = {
-        metadata: { pluginId: "other" },
+        metadata: testPluginMetadata({ pluginId: "other" }),
         routes: [
           {
             route: {

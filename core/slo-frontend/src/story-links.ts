@@ -4,13 +4,16 @@ import {
   SloApi,
   sloRoutes,
 } from "@checkstack/slo-common";
-import { storyLinkKey, type StoryLinkResolver } from "@checkstack/problems-common";
+import { CatalogApi } from "@checkstack/catalog-common";
+import { hideUnavailableTarget, storyLinkKey, type StoryLinkResolver } from "@checkstack/problems-common";
 
 /** One objective as the resolver needs it, or null when the viewer cannot read it. */
 export interface ReadableObjective {
   id: string;
   target: number;
   windowDays: number;
+  /** The name of the objective's system: the goal alone ("99.9% over 30 days") does not say whose it is. */
+  systemName: string;
 }
 
 /**
@@ -33,7 +36,7 @@ export function resolveSloStoryLinks({
         storyLinkKey(link),
         objective
           ? {
-              name: `${Number(objective.target.toFixed(3))}% over ${objective.windowDays} days`,
+              name: `${objective.systemName}: ${Number(objective.target.toFixed(3))}% over ${objective.windowDays} days`,
               href: resolveRoute(sloRoutes.routes.detail, { sloId: objective.id }),
             }
           : null,
@@ -47,13 +50,15 @@ export const resolveSloLinks: StoryLinkResolver["resolve"] = async ({ links, cli
     links
       .filter((link) => link.kindId === SLO_STORY_OBJECTIVE_KIND)
       .map(async (link) => {
-        try {
-          const result = await client(SloApi).getObjective.call({ id: link.resourceId });
-          return result?.objective ?? null;
-        } catch {
-          // Denied: the viewer may not read this objective.
-          return null;
-        }
+        // Not readable or gone: hide the link. Any other failure propagates.
+        const result = await client(SloApi)
+          .getObjective.call({ id: link.resourceId })
+          .catch(hideUnavailableTarget);
+        if (!result) return null;
+        const system = await client(CatalogApi)
+          .getSystem.call({ systemId: result.objective.systemId })
+          .catch(hideUnavailableTarget);
+        return system ? { ...result.objective, systemName: system.name } : null;
       }),
   );
   const objectives = new Map<string, ReadableObjective>();

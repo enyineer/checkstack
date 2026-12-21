@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { createFrontendPlugin, createSlotExtension } from "./plugin";
 import { pluginRegistry } from "./plugin-registry";
 import { createSlot } from "./slots";
-import { IaNodes, createRoutes } from "@checkstack/common";
+import { IaNodes, createRoutes, testPluginMetadata } from "@checkstack/common";
 import { createApiRef } from "./api-ref";
 import { createApiResolver } from "./api-resolver";
 import { loggerApiRef } from "./core-apis";
@@ -24,7 +24,7 @@ function plugin({
   apis?: NonNullable<Parameters<typeof createFrontendPlugin>[0]["apis"]>;
 }) {
   return createFrontendPlugin({
-    metadata: { pluginId, ...(firstParty === undefined ? {} : { firstParty }) },
+    metadata: testPluginMetadata({ pluginId, ...(firstParty === undefined ? {} : { firstParty }) }),
     extensions: ids.map((id) =>
       createSlotExtension(ListSlot, {
         id,
@@ -104,7 +104,7 @@ describe("extension id uniqueness", () => {
     pluginRegistry.register(plugin({ pluginId: "one", ids: ["same"] }));
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "two" },
+        metadata: testPluginMetadata({ pluginId: "two" }),
         extensions: [
           createSlotExtension(Other, { id: "same", component: Noop }),
         ],
@@ -255,7 +255,7 @@ describe("createApiResolver", () => {
   it("resolves dependencies whatever the plugin order", () => {
     const resolver = createApiResolver();
     const consumer = createFrontendPlugin({
-      metadata: { pluginId: "consumer" },
+      metadata: testPluginMetadata({ pluginId: "consumer" }),
       apis: [
         {
           ref: aRef as never,
@@ -264,7 +264,7 @@ describe("createApiResolver", () => {
       ],
     });
     const provider = createFrontendPlugin({
-      metadata: { pluginId: "provider" },
+      metadata: testPluginMetadata({ pluginId: "provider" }),
       apis: [{ ref: bRef as never, factory: () => ({ tag: "b" }) }],
     });
     for (const plugins of [
@@ -290,12 +290,12 @@ describe("createApiResolver", () => {
     };
     const providerB = { ref: bRef as never, factory: () => ({ tag: "b" }) };
     const p1 = createFrontendPlugin({
-      metadata: { pluginId: "p1" },
+      metadata: testPluginMetadata({ pluginId: "p1" }),
       apis: [a, providerB],
     });
     const first = resolver.resolve({ hostApis: [], plugins: [p1] });
     const unrelated = createFrontendPlugin({
-      metadata: { pluginId: "p2" },
+      metadata: testPluginMetadata({ pluginId: "p2" }),
       apis: [{ ref: createApiRef("test.c") as never, factory: () => ({}) }],
     });
     const second = resolver.resolve({ hostApis: [], plugins: [p1, unrelated] });
@@ -303,7 +303,7 @@ describe("createApiResolver", () => {
     expect(second.get("test.a")).toBe(first.get("test.a"));
     // A new factory for b gives a new b instance, so a is rebuilt.
     const p1b = createFrontendPlugin({
-      metadata: { pluginId: "p1" },
+      metadata: testPluginMetadata({ pluginId: "p1" }),
       apis: [a, { ref: bRef as never, factory: () => ({ tag: "b2" }) }],
     });
     const third = resolver.resolve({ hostApis: [], plugins: [p1b] });
@@ -321,7 +321,7 @@ describe("createApiResolver", () => {
       ],
       plugins: [
         createFrontendPlugin({
-          metadata: { pluginId: "auth" },
+          metadata: testPluginMetadata({ pluginId: "auth" }),
           apis: [
             { ref: createApiRef("core.access") as never, factory: () => real },
           ],
@@ -331,7 +331,7 @@ describe("createApiResolver", () => {
     expect(replaced.get("core.access")).toBe(real);
 
     const cycle = createFrontendPlugin({
-      metadata: { pluginId: "cyc" },
+      metadata: testPluginMetadata({ pluginId: "cyc" }),
       apis: [
         { ref: aRef as never, factory: ({ get }) => get(bRef) },
         { ref: bRef as never, factory: ({ get }) => get(aRef) },
@@ -360,7 +360,7 @@ describe("mention providers and settings page ids", () => {
     const { getMentionProvider } = await import("./mentions");
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "owner" },
+        metadata: testPluginMetadata({ pluginId: "owner" }),
         mentions: [{ type: "owner.thing", displayName: "Things", toRoute }],
       }),
     );
@@ -370,7 +370,7 @@ describe("mention providers and settings page ids", () => {
 
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "owner" },
+        metadata: testPluginMetadata({ pluginId: "owner" }),
         mentions: [{ type: "owner.thing", displayName: "Things", toRoute }],
       }),
     );
@@ -381,14 +381,14 @@ describe("mention providers and settings page ids", () => {
   it("rejects a mention type two plugins declare and an unprefixed runtime one", () => {
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "one" },
+        metadata: testPluginMetadata({ pluginId: "one" }),
         mentions: [{ type: "thing", displayName: "Things", toRoute }],
       }),
     );
     expect(() =>
       pluginRegistry.register(
         createFrontendPlugin({
-          metadata: { pluginId: "two" },
+          metadata: testPluginMetadata({ pluginId: "two" }),
           mentions: [{ type: "thing", displayName: "Things", toRoute }],
         }),
       ),
@@ -396,7 +396,7 @@ describe("mention providers and settings page ids", () => {
     expect(() =>
       pluginRegistry.register(
         createFrontendPlugin({
-          metadata: { pluginId: "acme", firstParty: false },
+          metadata: testPluginMetadata({ pluginId: "acme", firstParty: false }),
           mentions: [{ type: "gadget", displayName: "Gadgets", toRoute }],
         }),
       ),
@@ -417,7 +417,7 @@ describe("mention providers and settings page ids", () => {
       });
     const settingsOf = (id: string) =>
       createFrontendPlugin({
-        metadata: { pluginId: "acme", firstParty: false },
+        metadata: testPluginMetadata({ pluginId: "acme", firstParty: false }),
         settings: {
           pages: [
             {
@@ -462,7 +462,7 @@ describe("reserved platform URL nouns", () => {
     const bundled = routesFor({ pluginId: "bundled", mount: "/systems" });
     pluginRegistry.register(
       createFrontendPlugin({
-        metadata: { pluginId: "bundled" },
+        metadata: testPluginMetadata({ pluginId: "bundled" }),
         routes: [
           { route: bundled.routes.list, gate: { public: true }, element: null },
         ],
@@ -472,7 +472,7 @@ describe("reserved platform URL nouns", () => {
     expect(() =>
       pluginRegistry.register(
         createFrontendPlugin({
-          metadata: { pluginId: "acme", firstParty: false },
+          metadata: testPluginMetadata({ pluginId: "acme", firstParty: false }),
           routes: [
             {
               route: runtime.routes.list,
@@ -490,7 +490,7 @@ describe("reserved platform URL nouns", () => {
     expect(() =>
       pluginRegistry.register(
         createFrontendPlugin({
-          metadata: { pluginId: "systems", firstParty: false },
+          metadata: testPluginMetadata({ pluginId: "systems", firstParty: false }),
           routes: [
             {
               route: squatter.routes.list,

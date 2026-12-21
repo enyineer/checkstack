@@ -31,13 +31,13 @@ export const statusPageResource = defineResource(pluginMetadata, "page", {
  * publish it. `manage` here also covers the reversible half of publishing.
  */
 export const statusPagePublicationRule = defineAccessRule(pluginMetadata, {
-  resource: "publication",
+  resource: "publication", label: "Status page publication",
   level: "manage",
   description: "Publish status pages, manage custom domains and view subscribers",
 });
 
 export const statusPagePublishedRule = defineAccessRule(pluginMetadata, {
-  resource: "published",
+  resource: "published", label: "Published status page",
   level: "read",
   description: "View published status pages (public)",
   isPublic: true,

@@ -6,7 +6,7 @@ import { ORPCError } from "@orpc/server";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
-import { proc } from "@checkstack/common";
+import { proc, testPluginMetadata } from "@checkstack/common";
 import {
   coreServices,
   implementContract,
@@ -205,8 +205,8 @@ const apiHandler = createApiRouteHandler({
   ]),
   pluginHttpHandlers: new Map(),
   pluginMetadataRegistry: new Map([
-    ["target", { pluginId: "target" }],
-    ["caller", { pluginId: "caller" }],
+    ["target", testPluginMetadata({ pluginId: "target" })],
+    ["caller", testPluginMetadata({ pluginId: "caller" })],
   ]),
 });
 registerApiRoute(app, apiHandler);

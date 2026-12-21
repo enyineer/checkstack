@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 /**
  * Provider registry behaviour tests — scoped to connection-management
  * after the Automation Platform migration. Subscription / delivery
@@ -18,7 +19,7 @@ import {
 import type { IntegrationProvider } from "./provider-types";
 import { defineIntegrationProvider } from "./define-provider";
 
-const testPlugin = { pluginId: "test-plugin" } as const;
+const testPlugin = testPluginMetadata({ pluginId: "test-plugin" });
 
 const sampleConnectionSchema = z.object({
   apiKey: secret({ id: "apiKey" }).max(200).describe("API key"),
@@ -93,14 +94,14 @@ describe("IntegrationProviderRegistry", () => {
   it("throws on a duplicate provider id, naming both plugins", () => {
     registry.register(defineIntegrationProvider(sampleProvider), testPlugin);
     expect(() =>
-      registry.register(defineIntegrationProvider(sampleProvider), {
+      registry.register(defineIntegrationProvider(sampleProvider), testPluginMetadata({
         pluginId: "test-plugin",
-      }),
+      })),
     ).toThrow("test-plugin");
     // Different plugins never collide: ids are namespaced.
-    registry.register(defineIntegrationProvider(sampleProvider), {
+    registry.register(defineIntegrationProvider(sampleProvider), testPluginMetadata({
       pluginId: "other-plugin",
-    });
+    }));
     expect(registry.getProviders()).toHaveLength(2);
   });
 
@@ -108,9 +109,9 @@ describe("IntegrationProviderRegistry", () => {
     const erased = defineIntegrationProvider(sampleProvider);
     registry.register(erased, testPlugin);
     const otherDefinition = { ...sampleProvider };
-    registry.register(defineIntegrationProvider(otherDefinition), {
+    registry.register(defineIntegrationProvider(otherDefinition), testPluginMetadata({
       pluginId: "other-plugin",
-    });
+    }));
     unregisterAllRegistriesByOwner({ pluginId: "test-plugin" });
     expect(registry.hasProvider("test-plugin.sample")).toBe(false);
     expect(registry.getProvider("test-plugin.sample")).toBeUndefined();

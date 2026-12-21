@@ -2,8 +2,7 @@ import { describe, expect, it, spyOn } from "bun:test";
 import {
   defineResource,
   definePluginMetadata,
-  type ProcedureWithMeta,
-} from "@checkstack/common";
+  type ProcedureWithMeta, testPluginMetadata } from "@checkstack/common";
 import {
   defineContributedTourChapter,
   defineTourChapter,
@@ -27,7 +26,7 @@ import {
   type UsableChapter,
 } from "./tour-logic";
 
-const plugin = definePluginMetadata({ pluginId: "demo" });
+const plugin = definePluginMetadata(testPluginMetadata({ pluginId: "demo" }));
 const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
 const gate = (rule: typeof access.read): ProcedureWithMeta => ({
   "~orpc": {
@@ -137,7 +136,7 @@ describe("pickWelcomeChapters", () => {
     }));
     usable.push({
       chapter: defineTourChapter({
-        plugin: definePluginMetadata({ pluginId: "tips" }),
+        plugin: definePluginMetadata(testPluginMetadata({ pluginId: "tips" })),
         key: "first-steps",
         title: "First steps",
         promise: "p",
@@ -277,7 +276,7 @@ describe("buildTourSearch", () => {
 
 describe("platform-owned chapters with contributed steps", () => {
   const base = defineContributedTourChapter({
-    plugin: definePluginMetadata({ pluginId: "tips" }),
+    plugin: definePluginMetadata(testPluginMetadata({ pluginId: "tips" })),
     key: "start",
     title: "Start",
     promise: "p",

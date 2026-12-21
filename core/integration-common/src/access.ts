@@ -13,18 +13,18 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const integrationAccess = {
   read: defineAccessRule(pluginMetadata, {
-    resource: "integration",
+    resource: "integration", label: "Integration connection",
     level: "read",
     description:
       "View integration providers and connections (secrets are never shown)",
   }),
   operate: defineAccessRule(pluginMetadata, {
-    resource: "integration",
+    resource: "integration", label: "Integration connection",
     level: "operate",
     description: "Test a saved integration connection",
   }),
   manage: defineAccessRule(pluginMetadata, {
-    resource: "integration",
+    resource: "integration", label: "Integration connection",
     level: "manage",
     description: "Create, change and delete integration connections",
   }),

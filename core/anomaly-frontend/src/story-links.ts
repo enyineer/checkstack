@@ -4,7 +4,7 @@ import {
   AnomalyApi,
   anomalyRoutes,
 } from "@checkstack/anomaly-common";
-import { storyLinkKey, type StoryLinkResolver } from "@checkstack/problems-common";
+import { isAccessDeniedError, storyLinkKey, type StoryLinkResolver } from "@checkstack/problems-common";
 
 /** The href of the anomalies page filtered to one system. */
 export function anomalyFeedHref({ systemId }: { systemId: string }): string {
@@ -40,8 +40,11 @@ export const resolveAnomalyLinks: StoryLinkResolver["resolve"] = async ({ links,
     await client(AnomalyApi).getAnomalyCounts.call({
       systemIds: links.map((link) => link.resourceId),
     });
-  } catch {
-    // Denied (no anomaly read rule) or unavailable: hide the link.
+  } catch (error) {
+    // Only a refusal means "the viewer may not read the feed" (hide the link).
+    // Any other failure is rethrown: the page then says it could not resolve
+    // links, never that there are none.
+    if (!isAccessDeniedError(error)) throw error;
     canReadFeed = false;
   }
   return resolveAnomalyStoryLinks({ links, canReadFeed });

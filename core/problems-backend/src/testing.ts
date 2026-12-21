@@ -375,6 +375,12 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
     messages,
     /** Every problem row (closed ones included), oldest first. */
     problems: () => rows.map((row) => summaryOf(row)),
+    /**
+     * The full snapshot of every problem row, oldest first: what a kind's
+     * `notify` sees, including the stored `story` (the newest while open, the
+     * one frozen at close once closed) and both evidence moments.
+     */
+    snapshots: () => rows.map((row) => snapshot(row)),
     /** The current test clock (ms since epoch). */
     now: () => clock,
     /** A Date at the current test clock. */

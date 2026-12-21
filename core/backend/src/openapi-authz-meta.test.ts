@@ -38,7 +38,7 @@ const rule = (
   resource: string,
   level: "read" | "manage",
   pluginId: string,
-): AccessRule => defineAccessRule({ pluginId: pluginId }, { resource: resource, level: level, description: `${resource} ${level}` });
+): AccessRule => defineAccessRule({ pluginId: pluginId }, { label: "Test", resource: resource, level: level, description: `${resource} ${level}` });
 
 describe("openapi authorization metadata", () => {
   it("surfaces the per-object authorization for an objectRef endpoint (not 'no restriction')", () => {

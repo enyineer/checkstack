@@ -19,8 +19,7 @@ import {
   presetForLevel,
   proc,
   rulesForCapabilities,
-  type ObjectTuple,
-} from "@checkstack/common";
+  type ObjectTuple, testPluginMetadata } from "@checkstack/common";
 import * as realJwt from "./jwt";
 
 // Snapshot the real jwt module before mocking; restore it in afterAll so the
@@ -67,7 +66,7 @@ const widgetResource = defineResource({ pluginId: "widgets" }, "widget", {
 });
 const settingsRule = defineAccessRule(
   { pluginId: "widgets" },
-  { resource: "settings", level: "manage", description: "Change settings" },
+  { label: "Settings", resource: "settings", level: "manage", description: "Change settings" },
 );
 
 const capabilities = defineCapabilities(
@@ -224,7 +223,7 @@ async function allowed({
   const handler = () => ({ ok: true });
   const context: RpcContext = {
     ...createMockRpcContext(),
-    pluginMetadata: { pluginId: "widgets" },
+    pluginMetadata: testPluginMetadata({ pluginId: "widgets" }),
     auth,
     user,
   };

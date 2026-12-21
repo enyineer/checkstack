@@ -444,13 +444,24 @@ export const STREAM_ACCESS_RESOURCE = "stream";
 /** The stream plugins the explorer has tabs for, by plugin id (see `SignalsExplorerTabSlot`). */
 const STREAM_PLUGIN_IDS = ["logstream", "metricstream", "tracestream"] as const;
 
+/** What each stream plugin's streams are called, in the rule label and description. */
+const STREAM_KIND_NAMES = {
+  logstream: { label: "Log stream", plural: "log streams" },
+  metricstream: { label: "Metric stream", plural: "metric streams" },
+  tracestream: { label: "Trace stream", plural: "trace streams" },
+} as const satisfies Record<
+  (typeof STREAM_PLUGIN_IDS)[number],
+  { label: string; plural: string }
+>;
+
 const streamReadRules: AccessRule[] = STREAM_PLUGIN_IDS.map((pluginId) =>
   defineAccessRule(
     { pluginId },
     {
       resource: STREAM_ACCESS_RESOURCE,
+      label: STREAM_KIND_NAMES[pluginId].label,
       level: "read",
-      description: `Read ${pluginId} streams`,
+      description: `Read ${STREAM_KIND_NAMES[pluginId].plural}`,
     },
   ),
 );

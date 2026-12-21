@@ -1,4 +1,4 @@
-import type { PluginMetadata } from "@checkstack/common";
+import type { PluginIdentity } from "@checkstack/common";
 import {
   createOwnedRegistry,
   enforceConfigBounds,
@@ -19,7 +19,7 @@ import type {
  */
 export interface TriggerRegistry {
   /** Register a trigger built with `defineTrigger` (the erased, checked form). */
-  register(definition: DefinedTrigger, pluginMetadata: PluginMetadata): void;
+  register(definition: DefinedTrigger, pluginMetadata: PluginIdentity): void;
 
   /** Get every registered trigger. */
   getTriggers(): RegisteredTrigger[];
@@ -45,7 +45,7 @@ export function createTriggerRegistry(): TriggerRegistry {
     triggers.has(id) ? id : (aliasTargets.get(id) ?? id);
 
   return {
-    register(definition: DefinedTrigger, pluginMetadata: PluginMetadata): void {
+    register(definition: DefinedTrigger, pluginMetadata: PluginIdentity): void {
       const qualifiedId = `${pluginMetadata.pluginId}.${definition.id}`;
       // Defence in depth: a trigger must be reachable somehow.
       if (!definition.hook && !definition.setup) {

@@ -9,7 +9,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { defineHook, Versioned } from "@checkstack/backend-api";
-import { entityKind } from "@checkstack/common";
+import { entityKind, testPluginMetadata } from "@checkstack/common";
 
 import { defineAction, defineArtifactType, defineTrigger, type DefinedAction, type DefinedTrigger } from "@checkstack/automation-backend-api";
 import { defineEntityTrigger } from "@checkstack/automation-backend-api";
@@ -49,7 +49,7 @@ describe("defineAction typing", () => {
     });
     const erased: DefinedAction = action;
     const registry = createActionRegistry();
-    registry.register(erased, { pluginId: "typing" });
+    registry.register(erased, testPluginMetadata({ pluginId: "typing" }));
     expect(registry.getAction("typing.close")?.produces).toBe("typing.window");
   });
 
@@ -118,7 +118,7 @@ describe("defineTrigger typing", () => {
     });
     const erased: DefinedTrigger = trigger;
     const registry = createTriggerRegistry();
-    registry.register(erased, { pluginId: "typing" });
+    registry.register(erased, testPluginMetadata({ pluginId: "typing" }));
     expect(registry.hasTrigger("typing.opened")).toBe(true);
   });
 
@@ -227,7 +227,7 @@ describe("defineOutcome typing", () => {
       holds: ({ state, params }) => params.onlyOpen && state.status === "open",
     });
     const registry = createOutcomeRegistry();
-    registry.register(outcome, { pluginId: "typing" });
+    registry.register(outcome, testPluginMetadata({ pluginId: "typing" }));
     expect(outcome.entityKind).toBe(entityKind("typing-test"));
   });
 

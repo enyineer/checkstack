@@ -1,6 +1,6 @@
 import { resolveRoute } from "@checkstack/common";
 import { extensionScope } from "@checkstack/frontend-api";
-import { defineStoryLinkResolver, storyLinkKey } from "@checkstack/problems-common";
+import { defineStoryLinkResolver, hideUnavailableTarget, storyLinkKey } from "@checkstack/problems-common";
 import { SatelliteApi, pluginMetadata, satelliteRoutes } from "@checkstack/satellite-common";
 
 /**
@@ -15,7 +15,7 @@ export const satelliteStoryLinkResolver = defineStoryLinkResolver({
     const api = client(SatelliteApi);
     const entries = await Promise.all(
       links.map(async (link) => {
-        const satellite = await api.getSatellite.call({ id: link.resourceId }).catch(() => null);
+        const satellite = await api.getSatellite.call({ id: link.resourceId }).catch(hideUnavailableTarget);
         return [
           storyLinkKey(link),
           satellite

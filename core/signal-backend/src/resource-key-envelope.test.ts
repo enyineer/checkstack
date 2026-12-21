@@ -1,10 +1,11 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { createSignal } from "@checkstack/signal-common";
 import type { EventBus, Logger } from "@checkstack/backend-api";
 import { SignalServiceImpl } from "./signal-service-impl";
 
-const pluginMetadata = { pluginId: "streams" };
+const pluginMetadata = testPluginMetadata({ pluginId: "streams" });
 
 const SCOPED = createSignal({
   pluginMetadata,

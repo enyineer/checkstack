@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { Versioned } from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import { createHmac } from "node:crypto";
@@ -37,7 +38,7 @@ function registry(): TelemetrySourceRegistry {
       config: new Versioned({ version: 1, schema: z.object({}) }),
       webhook: { handle },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
   );
   r.register(
     defineTelemetrySourceType({
@@ -48,7 +49,7 @@ function registry(): TelemetrySourceRegistry {
       config: new Versioned({ version: 1, schema: z.object({}) }),
       pull: { defaultIntervalSeconds: 60, minIntervalSeconds: 30, execute: async () => {} },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
   );
   // GitHub-style: HMAC-SHA256, hex, `sha256=` prefix, over the raw body.
   r.register(
@@ -69,7 +70,7 @@ function registry(): TelemetrySourceRegistry {
         },
       },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
   );
   // Slack-style: HMAC-SHA256, hex, `v0=` prefix, over `v0:<ts>:<body>`.
   r.register(
@@ -92,7 +93,7 @@ function registry(): TelemetrySourceRegistry {
         },
       },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
   );
   // Base64 encoding path: HMAC-SHA256, base64, no prefix, over the raw body.
   r.register(
@@ -112,7 +113,7 @@ function registry(): TelemetrySourceRegistry {
         },
       },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
   );
   // Escape hatch: a vendor scheme the descriptor cannot express.
   r.register(
@@ -128,7 +129,7 @@ function registry(): TelemetrySourceRegistry {
           request.headers.get("x-token") === `${secret}:${rawBody.length}`,
       },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
   );
   return r;
 }
@@ -591,7 +592,7 @@ describe("webhook handler: custom verify escape hatch", () => {
           },
         },
       }),
-      { pluginId: "p" },
+      testPluginMetadata({ pluginId: "p" }),
     );
     const handler = createWebhookHandler({
       loadSource: async () => sigRow("p.boom"),

@@ -7,8 +7,7 @@ import {
   evaluateAccess,
   type InheritanceKind,
   type ObjectAccessAction,
-  type ObjectTuple,
-} from "@checkstack/common";
+  type ObjectTuple, testPluginMetadata } from "@checkstack/common";
 import type { TriageIssueDraft } from "@checkstack/triage-common";
 import { createTriageRouter } from "./router";
 import type { TriageService } from "./service";
@@ -187,7 +186,7 @@ function caller({
   rules?: string[];
 }) {
   const base = createMockRpcContext({
-    pluginMetadata: { pluginId: "triage" },
+    pluginMetadata: testPluginMetadata({ pluginId: "triage" }),
     user: { type: "user", id: userId, accessRules: rules },
   });
   return { ...base, auth: fakeAuth(world) as unknown as RpcContext["auth"] };
@@ -250,8 +249,8 @@ describe("the per-source gate resolves children through their systems", () => {
     title: gateResourceId,
     gateResourceId,
   });
-  const maintenanceRule = defineAccessRule({ pluginId: "maintenance" }, { resource: "maintenance", level: "read", description: "m" });
-  const sloRule = defineAccessRule({ pluginId: "slo" }, { resource: "slo", level: "read", description: "s" });
+  const maintenanceRule = defineAccessRule({ pluginId: "maintenance" }, { label: "Maintenance", resource: "maintenance", level: "read", description: "m" });
+  const sloRule = defineAccessRule({ pluginId: "slo" }, { label: "Slo", resource: "slo", level: "read", description: "s" });
 
   function resolverFor(world: World): SystemAccessResolver {
     const auth = fakeAuth(world);
@@ -306,7 +305,7 @@ describe("the per-source gate resolves children through their systems", () => {
       inputs: [
         {
           sourceId: "test.anomaly",
-          accessRule: defineAccessRule({ pluginId: "anomaly" }, { resource: "anomaly_feed", level: "read", description: "a" }),
+          accessRule: defineAccessRule({ pluginId: "anomaly" }, { label: "Anomaly feed", resource: "anomaly_feed", level: "read", description: "a" }),
           resourceType: SYSTEM,
           drafts: [
             { systemId: "S1", dedupeKey: "a1", severity: "warn", title: "a1" },

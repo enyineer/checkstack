@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect, beforeEach } from "bun:test";
 import { z } from "zod";
 import { defineHook, Versioned } from "@checkstack/backend-api";
@@ -11,7 +12,7 @@ import {
 } from "./gitops-docs";
 import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
 
-const testPlugin = { pluginId: "test-plugin" } as const;
+const testPlugin = testPluginMetadata({ pluginId: "test-plugin" });
 
 /**
  * Stub kind registry capturing the registered doc PROVIDER. The eager

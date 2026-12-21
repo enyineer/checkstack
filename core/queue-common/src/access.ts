@@ -10,12 +10,12 @@ export const queueAccess = {
    */
   settings: {
     read: defineAccessRule(pluginMetadata, {
-      resource: "queue",
+      resource: "queue", label: "Queue setting",
       level: "read",
       description: "Read queue settings",
     }),
     manage: defineAccessRule(pluginMetadata, {
-      resource: "queue",
+      resource: "queue", label: "Queue setting",
       level: "manage",
       description: "Update queue settings",
     }),

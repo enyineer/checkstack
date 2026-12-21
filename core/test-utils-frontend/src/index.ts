@@ -89,6 +89,11 @@ export {
 export { TestQueryProvider } from "./query-provider";
 
 export {
+  registerTestDisplayNames,
+  type TestDisplayNames,
+} from "./test-display-names";
+
+export {
   assertNoDefinitionIdLeak,
   renderProblemEvidence,
   type ProblemEvidenceRendererLike,

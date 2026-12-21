@@ -12,8 +12,8 @@ import { pluginMetadata } from "./plugin-metadata";
  * is a `read` rule; the mutating actions are `manage`.
  */
 export const jiraAccess = {
-  createIssue: defineAccessRule(pluginMetadata, { resource: "create_issue", level: "manage", description: "Create Jira issues from an automation" }),
-  searchIssues: defineAccessRule(pluginMetadata, { resource: "search_issues", level: "read", description: "Search Jira issues from an automation" }),
-  transitionIssue: defineAccessRule(pluginMetadata, { resource: "transition_issue", level: "manage", description: "Transition Jira issues from an automation" }),
-  addComment: defineAccessRule(pluginMetadata, { resource: "add_comment", level: "manage", description: "Comment on Jira issues from an automation" }),
+  createIssue: defineAccessRule(pluginMetadata, { resource: "create_issue", label: "Jira issue creation", level: "manage", description: "Create Jira issues from an automation" }),
+  searchIssues: defineAccessRule(pluginMetadata, { resource: "search_issues", label: "Jira issue search", level: "read", description: "Search Jira issues from an automation" }),
+  transitionIssue: defineAccessRule(pluginMetadata, { resource: "transition_issue", label: "Jira issue transition", level: "manage", description: "Transition Jira issues from an automation" }),
+  addComment: defineAccessRule(pluginMetadata, { resource: "add_comment", label: "Jira comment", level: "manage", description: "Comment on Jira issues from an automation" }),
 };

@@ -11,7 +11,7 @@ const client = (() => ({
   getSatellite: {
     call: async ({ id }: { id: string }) => {
       if (id === "sat-1") return { id, name: "office-berlin" };
-      if (id === "sat-2") throw new Error("Forbidden");
+      if (id === "sat-2") throw Object.assign(new Error("Forbidden"), { code: "FORBIDDEN" });
       return null;
     },
   },

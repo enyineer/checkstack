@@ -29,7 +29,7 @@ export interface HookEventMeta {
 const accessRuleWireSchema = z.object({
   id: z.string(),
   resource: z.string(),
-  resourceLabel: z.string().optional(),
+  resourceLabel: z.string(),
   resourceLabelPlural: z.string().optional(),
   pluginId: z.string(),
   qualifiedId: z.string(),

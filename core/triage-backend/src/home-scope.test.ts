@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, expect, it, mock } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
 import type { TriageAckStore } from "./ack-store";
@@ -14,7 +15,7 @@ import type { TriageCoverageGap } from "@checkstack/triage-backend-api";
  * contributor is only ever handed that set.
  */
 import { resolution, testScope } from "./kinds.test-utils";
-const meta = { pluginId: "test" };
+const meta = testPluginMetadata({ pluginId: "test" });
 const ALL = ["s1", "s2", "s3", "s4"];
 
 const globalHolder: AuthUser = {

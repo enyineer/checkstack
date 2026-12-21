@@ -3,8 +3,7 @@ import {
   defineResource,
   proc,
   type PluginMetadata,
-  type ProcedureWithMeta,
-} from "@checkstack/common";
+  type ProcedureWithMeta, testPluginMetadata } from "@checkstack/common";
 import { z } from "zod";
 import {
   adminPersona,
@@ -14,7 +13,7 @@ import {
   userPersona,
 } from "./persona";
 
-const pluginMetadata: PluginMetadata = { pluginId: "widgets" };
+const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "widgets" });
 const widget = defineResource(pluginMetadata, "widget", {
   label: "Widget",
   levels: {

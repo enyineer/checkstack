@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
-import { defineAccessRule } from "@checkstack/common";
+import { defineAccessRule, testPluginMetadata } from "@checkstack/common";
 import type { TriageIssueDraft } from "@checkstack/triage-common";
 import type { TriageAckStore } from "./ack-store";
 import type { StoredAck, StoredSnooze } from "./aggregate";
@@ -22,10 +22,10 @@ import {
 } from "@checkstack/triage-backend-api";
 import { resolution, testKind, testScope } from "./kinds.test-utils";
 
-const meta = { pluginId: "test" };
+const meta = testPluginMetadata({ pluginId: "test" });
 const NOW = new Date("2026-12-07T12:00:00Z");
-const hcRule = defineAccessRule({ pluginId: "healthcheck" }, { resource: "status", level: "read", description: "s" });
-const incRule = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "i" });
+const hcRule = defineAccessRule(testPluginMetadata({ pluginId: "healthcheck" }), { label: "Status", resource: "status", level: "read", description: "s" });
+const incRule = defineAccessRule(testPluginMetadata({ pluginId: "incident" }), { label: "Incident", resource: "incident", level: "read", description: "i" });
 
 const admin: AuthUser = {
   type: "user",
@@ -362,7 +362,7 @@ describe("TriageService.getIssues: private systems and honest coverage", () => {
         sourceId: "test.dependency",
         title: "Dependency problems",
         kinds: [testKind("test.dependency")],
-        accessRule: defineAccessRule({ pluginId: "dependency" }, { resource: "dependency", level: "read", description: "d" }),
+        accessRule: defineAccessRule(testPluginMetadata({ pluginId: "dependency" }), { label: "Dependency", resource: "dependency", level: "read", description: "d" }),
         readAll: async () => [
           { systemId: "s1", dedupeKey: "d1", severity: "warn", title: "Upstream down" },
         ],
@@ -580,7 +580,7 @@ describe("registry", () => {
     const source: TriageIssueSource = { sourceId: "test.x", title: "Test title", kinds: [testKind("test.other")], accessRule: hcRule, readAll: async () => [] };
     registry.addSource({ source: source, owner: meta });
     expect(() => registry.addSource({ source: source, owner: meta })).toThrow(/Duplicate triage\.issueSource "test.x"/);
-    expect(() => registry.addSource({ source: source, owner: { pluginId: "rival" } })).toThrow(/test.*rival/);
+    expect(() => registry.addSource({ source: source, owner: testPluginMetadata({ pluginId: "rival" }) })).toThrow(/test.*rival/);
     registry.addScope({ provider: testScope({ scope: "test.teams", resolveSystemIds: async () => resolution([]), defaultCandidate: true }), owner: meta });
     expect(() =>
       registry.addScope({ provider: testScope({ scope: "test.teams", resolveSystemIds: async () => resolution([]), defaultCandidate: true }), owner: meta }),

@@ -15,14 +15,14 @@ import { pluginMetadata } from "./plugin-metadata";
 export const storageAccess = {
   /** See the configured adapters, usage per namespace and the move / cleanup state. */
   read: defineAccessRule(pluginMetadata, {
-    resource: "storage",
+    resource: "storage", label: "Storage setting",
     level: "read",
     description: "See the storage adapters, their status and usage per feature",
   }),
 
   /** Choose adapters, change their settings, test, move and clean up objects. */
   manage: defineAccessRule(pluginMetadata, {
-    resource: "storage",
+    resource: "storage", label: "Storage setting",
     level: "manage",
     description: "Manage storage (adapters, settings, moves and clean-up)",
   }),

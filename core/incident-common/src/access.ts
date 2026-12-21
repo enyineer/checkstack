@@ -31,7 +31,7 @@ export const incidentResource = defineResource(pluginMetadata, "incident", {
  * Enforced in the read handlers (audience grading), not on a procedure.
  */
 export const incidentInternalRule = defineAccessRule(pluginMetadata, {
-  resource: "incident-internal",
+  resource: "incident-internal", label: "Incident internals",
   level: "read",
   description: "View internal incident updates, internal links and edit history",
 });

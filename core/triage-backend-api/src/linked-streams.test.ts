@@ -11,7 +11,7 @@ const testKind = (id: string) =>
 
 const rule = defineAccessRule(
   { pluginId: "logstream" },
-  { resource: "stream", level: "read", description: "x" },
+  { label: "Stream", resource: "stream", level: "read", description: "x" },
 );
 const events = {
   spike: { severity: "warn" as const, title: "Log error spike" },

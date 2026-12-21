@@ -8,7 +8,7 @@ import {
 
 const rule = defineAccessRule(
   { pluginId: "incident" },
-  { resource: "incident", level: "read", description: "View incidents" },
+  { label: "Incident", resource: "incident", level: "read", description: "View incidents" },
 );
 const OBJECT_TYPE = "incident.incident";
 

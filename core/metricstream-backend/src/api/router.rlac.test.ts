@@ -2,7 +2,7 @@ import { describe, it, expect, mock } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import type { RpcContext } from "@checkstack/backend-api";
-import { filterIdsByReadScope, type ReadScope } from "@checkstack/common";
+import { filterIdsByReadScope, type ReadScope, testPluginMetadata } from "@checkstack/common";
 import {
   DEFAULT_METRIC_STREAM_CONFIG,
   type MetricStream,
@@ -289,7 +289,7 @@ describe("createStream (create mode)", () => {
     );
     const context = createMockRpcContext({
       user: teamUser,
-      pluginMetadata: { pluginId: "metricstream" },
+      pluginMetadata: testPluginMetadata({ pluginId: "metricstream" }),
       auth: {
         authorizeCreate: mock(async () => ({ ownerTeamId: "team-42", isPrivate: false })),
         setOwner,
