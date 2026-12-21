@@ -8,6 +8,7 @@ import {
 } from "@checkstack/gitops-common";
 import { gitopsTourContribution } from "@checkstack/gitops-common";
 import { gitopsSyncFailingEvidence } from "./problem-evidence";
+import { gitopsStoryLinkResolver } from "./story-links";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -49,6 +50,7 @@ export const gitopsPlugin = createFrontendPlugin({
   extensions: [
     defineTourChapters({ scope: ext, contribution: gitopsTourContribution }),
     gitopsSyncFailingEvidence,
+    gitopsStoryLinkResolver,
   ],
 });
 

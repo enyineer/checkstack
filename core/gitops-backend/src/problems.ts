@@ -2,13 +2,16 @@ import type {
   ProblemKindHandle,
   ProblemNotifyContext,
 } from "@checkstack/problems-backend-api";
+import { formatDuration, toStoredText } from "@checkstack/common";
 import {
   severityImportance,
   type ProblemEvidenceOf,
   type ProblemKeyOf,
+  type ProblemStoryInput,
 } from "@checkstack/problems-common";
 import {
   createGitopsProviderSubject,
+  gitopsProblemMessages,
   gitopsProviderCollapseKey,
   gitopsProviderTarget,
   gitopsSyncHealthAlertType,
@@ -36,11 +39,82 @@ export interface GitopsProviderProblemRow {
   type: string;
   target: string;
   syncInterval: number;
+  /** The provider type's display name ("GitHub"); the loader resolves it from the type registry. */
+  typeLabel: string;
 }
 
 /** "github my-org/repo" */
 export function providerLabel({ type, target }: { type: string; target: string }): string {
   return `${type} ${target}`;
+}
+
+/** Stable ids of the "GitOps sync failing" story. */
+export const GITOPS_STORY_IDS = { group: "repository", item: "repository" } as const;
+
+/** The error text of a failed sync without the JS `Error:` prefix. */
+function plainError(error: string): string {
+  return error.replace(/^(?:[A-Za-z]*Error):\s*/, "");
+}
+
+/**
+ * The plain-language story of a provider's sync: the repository and host in
+ * the headline, one finding (the repository could not be read) with the error
+ * and the sync interval, and links to the provider.
+ */
+export function buildGitopsSyncStory({
+  provider,
+  error,
+}: {
+  provider: GitopsProviderProblemRow;
+  error: string | null;
+}): ProblemStoryInput {
+  const m = gitopsProblemMessages;
+  const failing = error !== null;
+  const params = { target: `'${provider.target}'`, host: provider.typeLabel };
+  const link = (role: "subject" | "primary", ref: typeof m.linkProvider) => ({
+    namespace: "gitops",
+    kindId: "provider",
+    label: toStoredText({ ref, params: { target: provider.target } }),
+    resourceType: "gitops.provider",
+    resourceId: provider.id,
+    role,
+  });
+  return {
+    headline: toStoredText({ ref: failing ? m.headline : m.headlineRecovered, params }),
+    findings: [
+      {
+        id: GITOPS_STORY_IDS.group,
+        symptom: toStoredText({ ref: failing ? m.symptom : m.symptomRecovered }),
+        items: [
+          {
+            id: GITOPS_STORY_IDS.item,
+            label: toStoredText({ ref: m.itemRepository, params: { target: provider.target } }),
+            context: toStoredText({ ref: m.itemContext, params: { host: provider.typeLabel } }),
+            state: failing ? "failing" : "ok",
+            facts: [
+              ...(failing
+                ? [
+                    {
+                      field: toStoredText({ ref: m.factError }),
+                      value: plainError(error).slice(0, 200),
+                    },
+                  ]
+                : []),
+              ...(provider.syncInterval > 0
+                ? [
+                    {
+                      field: toStoredText({ ref: m.factSyncEvery }),
+                      value: formatDuration({ ms: provider.syncInterval * 1000, maxParts: 1 }),
+                    },
+                  ]
+                : []),
+            ],
+          },
+        ],
+      },
+    ],
+    links: [link("subject", m.linkProvider), link("primary", m.linkOpenProvider)],
+  };
 }
 
 /**
@@ -83,6 +157,7 @@ export function createGitopsSyncProblemReporter({
         syncIntervalSeconds: provider.syncInterval,
         lastSyncError,
       },
+      story: buildGitopsSyncStory({ provider, error }),
       observedAt: now(),
       ...(provider.syncInterval > 0 ? { recoveryMs: provider.syncInterval * 1000 } : {}),
     });
