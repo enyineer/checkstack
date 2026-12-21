@@ -16,6 +16,7 @@
  */
 import {
   RuleOperatorSchema,
+  expectedPhrase,
   ruleFailureClause,
   ruleSentence,
   ruleSubject,
@@ -61,6 +62,21 @@ export const RunExplanationRuleSchema = z.object({
    * 1, expected less than 1" for a failure, the rule itself for a pass.
    */
   text: z.string(),
+  /** The result field key the rule reads (`secondsSinceLastSample`). */
+  field: z.string(),
+  /** What the rule reads, in words: "Time since last sample". */
+  fieldLabel: z.string(),
+  /**
+   * The field's failure phrase from its collector contract ("stopped receiving
+   * samples"), when the collector is known and declares the field.
+   */
+  symptom: z.string().optional(),
+  /** The observed value as display text, with its unit ("786 s"). Absent when nothing was read. */
+  actual: z.string().optional(),
+  /** What the rule expects, without the word "expected" ("less than 180 s"). */
+  expected: z.string().optional(),
+  /** True when this rule counts against the run (deciding, or a failing rule of a failing group). */
+  failing: z.boolean(),
 });
 export type RunExplanationRule = z.infer<typeof RunExplanationRuleSchema>;
 
@@ -113,6 +129,9 @@ export function storedCollectorEntries(
   );
 }
 
+/** The name of a check item whose collector is not known. */
+export const UNKNOWN_ITEM_LABEL = "Unknown check item";
+
 /**
  * The distinguishing name of every check item: the collector's instance name,
  * else its label. Items that would still read alike are numbered in config
@@ -127,9 +146,11 @@ export function collectorItemLabels({
   collectors: ReadonlyArray<EnvelopeCollectorInfo>;
 }): Map<string, string> {
   const byId = new Map(collectors.map((info) => [info.entryId, info]));
-  const base = entries.map(({ entryId, collectorId }, position) => {
+  const base = entries.map(({ entryId }, position) => {
     const info = byId.get(entryId);
-    const name = info?.instanceLabel?.trim() || info?.label || collectorId || entryId;
+    // Never the raw collector id: a collector that is not installed (or not
+    // known to this caller) is an unknown check item, numbered like any other.
+    const name = info?.instanceLabel?.trim() || info?.label || UNKNOWN_ITEM_LABEL;
     // Config order when known, else the stored order after every known one.
     return { entryId, name, order: info?.order ?? 1_000_000 + position };
   });
@@ -209,6 +230,10 @@ interface RuleWords {
   sentence: string;
   subject: string;
   clause: string;
+  fieldLabel: string;
+  symptom?: string;
+  actual?: string;
+  expected?: string;
 }
 
 function ruleWords({
@@ -231,14 +256,30 @@ function ruleWords({
     ...(outcome.match ? { match: outcome.match } : {}),
     ...(outcome.index === undefined ? {} : { index: outcome.index }),
   };
+  const subject = ruleSubject(input);
+  const numericActual =
+    outcome.actual !== undefined && /^\s*-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*$/.test(outcome.actual);
+  const expected = expectedPhrase({
+    operator,
+    ...(outcome.value === undefined ? {} : { value: typedValue(outcome) }),
+    ...(declared?.unit ? { unit: declared.unit } : {}),
+  })
+    .replace(/^expected\s*/, "")
+    .trim();
   return {
     sentence: ruleSentence(input),
-    subject: ruleSubject(input),
+    subject,
     clause: ruleFailureClause({
       ...input,
       ...(outcome.actual === undefined ? {} : { actual: outcome.actual }),
       ...(outcome.reason ? { reason: outcome.reason } : {}),
     }),
+    fieldLabel: subject.charAt(0).toUpperCase() + subject.slice(1),
+    ...(declared?.symptom ? { symptom: declared.symptom } : {}),
+    ...(outcome.actual === undefined
+      ? {}
+      : { actual: declared?.unit && numericActual ? `${outcome.actual} ${declared.unit}` : outcome.actual }),
+    ...(expected.length > 0 ? { expected } : {}),
   };
 }
 
@@ -357,10 +398,17 @@ export function explainRun({
         deciding,
         rule: words.sentence,
         text,
+        field: sourceFieldOf(outcome.field),
+        fieldLabel: words.fieldLabel,
+        ...(words.symptom ? { symptom: words.symptom } : {}),
+        ...(words.actual ? { actual: words.actual } : {}),
+        ...(words.expected ? { expected: words.expected } : {}),
+        failing: false,
       };
       rules.push(explained);
       if (deciding || (offending && (group === undefined || group.state !== "pass"))) {
         problems.add(explained);
+        explained.failing = true;
       }
     }
   }

@@ -558,6 +558,8 @@ export async function persistRunAndReact(params: {
   let previousState!: AggregatedHealth;
   let previousStatus!: SystemHealthStatus;
   let newState!: AggregatedHealth;
+  // The stored run's id, for the problem story's "Open this run" link.
+  let storedRunId: string | undefined;
   await writeHealthEntity({
     handle: getHealthEntity?.(),
     entityId: envEntityId,
@@ -590,6 +592,7 @@ export async function persistRunAndReact(params: {
               ...(idempotencyKey ? { idempotencyKey } : {}),
             })
             .returning({ id: healthCheckRuns.id });
+          storedRunId = inserted?.id;
           if (captures && inserted) {
             await storeRunCaptures({
               db: tx,
@@ -716,6 +719,8 @@ export async function persistRunAndReact(params: {
       ...(latencyMs === undefined ? {} : { latencyMs }),
       sourceLabel,
       result,
+      collectorRegistry,
+      ...(storedRunId ? { runId: storedRunId } : {}),
     });
   }
 }
@@ -1441,6 +1446,7 @@ async function executeHealthCheckJob(props: {
             latencyMs: result.latencyMs,
             sourceLabel: "Local",
             result: { ...result } as Record<string, unknown>,
+            collectorRegistry,
           });
 
           // This environment's run is done (failed). Continue to the next
@@ -1707,6 +1713,7 @@ async function executeHealthCheckJob(props: {
       runAt: new Date(),
       sourceLabel: "Local",
       result: { error: maskRunText(String(error)) },
+      collectorRegistry,
     });
 
     // Note: No manual rescheduling needed - recurring job handles it automatically

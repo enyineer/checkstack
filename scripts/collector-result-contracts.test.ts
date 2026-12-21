@@ -248,3 +248,69 @@ describe("collector result contracts", () => {
     });
   }
 });
+
+describe("health-check problem story for every built-in collector", () => {
+  // Imported late: the story builder pulls the backend package.
+  const idLike = /\b[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*\b/;
+  for (const [file, contract] of Object.entries(CONTRACTS)) {
+    it(`${file}: a failing rule on each assertable field reads as its symptom, never as an id`, async () => {
+      const { buildHealthProblemStory } = await import(
+        "../core/healthcheck-backend/src/problem-story.ts"
+      );
+      const { resolveStoredText } = await import("../core/common/src/index.ts");
+      const dto = contract.toDto();
+      for (const field of dto.assertable) {
+        const story = buildHealthProblemStory({
+          checkName: "Example check",
+          configurationId: "cfg",
+          systemId: "sys",
+          run: {
+            status: "unhealthy",
+            metadata: {
+              collectors: {
+                entry: {
+                  _collectorId: "plugin.collector",
+                  _assertions: [
+                    {
+                      key: `${field.field}|equals|1`,
+                      field: field.field,
+                      operator: "equals",
+                      value: "1",
+                      valueType: "number",
+                      passed: false,
+                      state: "fail",
+                      actual: "2",
+                      ruleId: "r",
+                    },
+                  ],
+                  _verdict: { verdict: "unhealthy", decidedBy: ["r"], groups: [] },
+                },
+              },
+            },
+          },
+          collectors: [
+            { entryId: "entry", label: "Some check item", collectorId: "plugin.collector", contract: dto },
+          ],
+        });
+        expect(resolveStoredText(story.findings[0]!.symptom).toLowerCase()).toBe(
+          field.symptom.toLowerCase(),
+        );
+        const texts = [
+          story.headline,
+          ...story.findings.flatMap((group) => [
+            group.symptom,
+            ...group.items.flatMap((item) => [
+              item.label,
+              ...item.facts.map((fact) => fact.field),
+            ]),
+          ]),
+        ].map((text) => resolveStoredText(text));
+        for (const text of texts) {
+          expect(text).not.toMatch(idLike);
+          // A camelCase result key ("secondsSinceLastSample") is never shown.
+          if (/[A-Z]/.test(field.field)) expect(text).not.toContain(field.field);
+        }
+      }
+    });
+  }
+});

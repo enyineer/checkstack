@@ -96,11 +96,12 @@ describe("explainRun", () => {
     );
   });
 
-  it("falls back to the field key only when no contract labels it", () => {
+  it("falls back to the field key only when no contract labels it, and never names an item by its collector id", () => {
     const explanation = explainRun({ run: playerRun });
     expect(explanation.headline).toBe(
-      "logstream.pattern-occurrence #1: occurrenceCount 1, expected less than 1",
+      "Unknown check item #1: occurrenceCount 1, expected less than 1",
     );
+    for (const item of explanation.items) expect(item.label).not.toContain("logstream.");
   });
 
   it("says which item could not complete on a transport failure", () => {
