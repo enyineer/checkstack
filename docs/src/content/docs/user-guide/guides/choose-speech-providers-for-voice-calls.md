@@ -31,7 +31,7 @@ You cannot remove the last working engine while such a provider is active: the r
 | **OpenAI audio API** | Both | API key | Yes, to OpenAI |
 | **Twilio speech** | Both | Nothing to install, Twilio provider only | Yes, to Twilio |
 
-Each card shows the requirements, the typical latency, languages, cost, privacy, pros and cons, and the license of the engine and of every library or model file it downloads.
+Use the **Language** filter above the cards to see only the engines (and voices) that speak a language. An engine that does not name its languages, such as a server of your own, stays in the list. Each card shows the requirements, the typical latency, languages, cost, privacy, pros and cons, and the license of the engine and of every library or model file it downloads.
 
 ## Natural voices on your own servers
 
@@ -42,10 +42,15 @@ Each card shows the requirements, the typical latency, languages, cost, privacy,
 | CPU | 2 cores minimum, 4 recommended | 2 cores minimum, 4 recommended |
 | RAM | about 1.2 GB on each server that speaks | about 1 GB |
 | Download | about 95 MB | about 90 MB |
-| Voices | 5 English voices | 11 English voices |
+| Voices | 5 American and 4 British English voices | 11 American English voices |
 | License | Apache-2.0 | Apache-2.0 |
 
-All voices of a model are installed with it, so switching voices downloads nothing. In the card, **Voice** lists them; **Preview** speaks a sample sentence on the server that answers and plays it in your browser, exactly as a caller hears it on the phone (8 kHz).
+All voices of a model are installed with it, so switching voices downloads nothing. Kitten TTS speaks American English. Kokoro offers two variants under **Languages and voices**, and you pick one before you install:
+
+- **English (US and UK)**: American and British English voices. Nothing else is downloaded.
+- **Multilingual**: adds Spanish, French, Italian, Brazilian Portuguese and Hindi voices. It uses eSpeak NG (GPL-3.0) to read those languages: eSpeak NG is downloaded from Alpine when you install the variant (you accept its license first), runs as a separate program and is never part of the Checkstack image. You cannot uninstall the espeak-ng card while Multilingual is in use.
+
+The **Language** filter and the voice list follow the installed variant: Spanish and the other voices appear only after you install Multilingual. Previews speak a sample in the voice's own language. Calls are still English only in this release; the other voices are for previews and for flows once flows can pick a voice per language. In the card, **Voice** lists the voices grouped by dialect; **Preview** speaks a sample sentence on the server that answers and plays it in your browser, exactly as a caller hears it on the phone (8 kHz).
 
 Only servers that actually speak load the model (the first time a call or preview needs it) and keep it in memory; a requirement check per server shows whether a server has the cores. The model uses `min(4, cores)` threads; set `CHECKSTACK_VOICE_TTS_THREADS` to change it.
 

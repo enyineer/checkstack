@@ -1,6 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
-import type { SpeechLibraryEntry } from "@checkstack/voice-backend-api";
+import {
+  SpeechLibraryEntrySchema,
+  type SpeechLibraryEntry,
+} from "@checkstack/voice-backend-api";
 import { StorageIntegrityError } from "@checkstack/storage-backend-api";
 import {
   createSpeechLibraryService,
@@ -126,7 +129,7 @@ function entryMeta({
     summary: "A test entry.",
     requirements: { cpuCores, ramMb: 64, diskMb: 64, gpu: "none", arches },
     latency: "Instant",
-    languages: ["English"],
+    languages: { kind: "tags", tags: ["en"] },
     cost: "Free",
     privacy: "local",
     pros: [],
@@ -306,6 +309,60 @@ const VOICE_MODELS = [
   voiceModel({ id: KITTEN_ENTRY_ID, voices: ["eleanor", "grace"] }),
 ];
 
+/**
+ * A model with two language packs (Kokoro's English and Multilingual variants):
+ * a variant is a set of voice files; the multilingual one also needs the GPL
+ * entry (eSpeak NG in production).
+ */
+const PACK_ID = "pack-model";
+const PACK_VOICES = [
+  { id: "af_heart", language: "en-US" },
+  { id: "bf_emma", language: "en-GB" },
+  { id: "ef_dora", language: "es" },
+  { id: "ff_siwis", language: "fr-FR" },
+];
+const PACK_ENTRY: SpeechLibraryEntry = {
+  meta: {
+    ...entryMeta({ id: PACK_ID, spdx: "Apache-2.0" }),
+    languages: { kind: "tags", tags: ["en-US", "en-GB"] },
+  },
+  voices: PACK_VOICES.map((voice) => ({
+    ...voice,
+    label: voice.id,
+    description: "d",
+    artifactId: `voice-${voice.id}`,
+  })),
+  artifacts: ["model", ...PACK_VOICES.map((voice) => `voice-${voice.id}`)].map(
+    (id, n) => ({
+      id,
+      kind: "file" as const,
+      fileName: id,
+      license: { spdx: "Apache-2.0" },
+      sources: bothArches(pin({ seed: 100 + n, size: 10 })),
+    }),
+  ),
+  variants: [
+    {
+      artifactId: "voice-af_heart",
+      alsoArtifactIds: ["voice-bf_emma"],
+      label: "English",
+      description: "English voices.",
+      minCpuCores: 0,
+      languages: { kind: "tags", tags: ["en-US", "en-GB"] },
+    },
+    {
+      artifactId: "voice-ef_dora",
+      alsoArtifactIds: ["voice-af_heart", "voice-bf_emma", "voice-ff_siwis"],
+      label: "Multilingual",
+      description: "More languages.",
+      minCpuCores: 0,
+      requiresEntries: [GPL_ID],
+      languages: { kind: "tags", tags: ["en-US", "en-GB", "es", "fr-FR"] },
+      notice: "Uses the GPL program.",
+    },
+  ],
+};
+
 function setup({
   cpu = 8,
   storage = memoryStorage({
@@ -328,6 +385,7 @@ function setup({
       REMOTE_ENTRY,
       CLOUD_ENTRY,
       ...VOICE_MODELS,
+      PACK_ENTRY,
     ],
     store,
     voiceDir: "/nonexistent",
@@ -958,5 +1016,173 @@ describe("model voices (Kokoro, Kitten)", () => {
     expect(
       await service.localFiles({ entryId: KOKORO_ENTRY_ID }),
     ).toBeUndefined();
+  });
+});
+
+describe("language packs: variants that are a set of files and need another entry", () => {
+  const statusOf = async ({
+    service,
+    entryId = PACK_ID,
+  }: {
+    service: ReturnType<typeof setup>["service"];
+    entryId?: string;
+  }) =>
+    (await service.list()).entries.find((entry) => entry.meta.id === entryId)!;
+
+  it("before an install it shows the default variant: its voices and its languages", async () => {
+    const { service } = setup();
+    const status = await statusOf({ service });
+    expect(status.voices.map((voice) => voice.id)).toEqual([
+      "af_heart",
+      "bf_emma",
+    ]);
+    expect(status.meta.languages).toEqual({
+      kind: "tags",
+      tags: ["en-US", "en-GB"],
+    });
+    expect(status.variants.map((variant) => variant.label)).toEqual([
+      "English",
+      "Multilingual",
+    ]);
+    const multilingual = status.variants[1]!;
+    expect(multilingual.requires).toEqual([GPL_ID]);
+    expect(multilingual.notice).toBe("Uses the GPL program.");
+    expect(multilingual.licenseNotice).toBe("GPL-3.0 notice.");
+    expect(multilingual.sizeBytes).toBe(40);
+    expect(status.variants[0]!.licenseNotice).toBeNull();
+  });
+
+  it("the multilingual variant installs the entry it requires, needs the license acknowledged and records it", async () => {
+    const { service, installs } = setup();
+    await expect(
+      service.install({
+        entryId: PACK_ID,
+        userId: "admin",
+        variantId: "voice-ef_dora",
+      }),
+    ).rejects.toThrow(/license acknowledged/);
+    expect(installs.has(PACK_ID)).toBe(false);
+    expect(installs.has(GPL_ID)).toBe(false);
+    await service.install({
+      entryId: PACK_ID,
+      userId: "admin",
+      variantId: "voice-ef_dora",
+      acknowledgeLicense: true,
+    });
+    expect(installs.has(GPL_ID)).toBe(true);
+    expect(installs.get(GPL_ID)!.licenseAcknowledgedBy).toBe("admin");
+    // The pack row holds the model and the whole multilingual set, the GPL files are the other entry's.
+    expect(
+      installs.get(PACK_ID)!.pins.artifacts.map((artifact) => artifact.id),
+    ).toEqual([
+      "model",
+      "voice-af_heart",
+      "voice-bf_emma",
+      "voice-ef_dora",
+      "voice-ff_siwis",
+    ]);
+  });
+
+  it("the English variant needs no license and installs nothing else", async () => {
+    const { service, installs } = setup();
+    await service.install({ entryId: PACK_ID, userId: "admin" });
+    expect(installs.has(GPL_ID)).toBe(false);
+    expect(
+      installs.get(PACK_ID)!.pins.artifacts.map((artifact) => artifact.id),
+    ).toEqual(["model", "voice-af_heart", "voice-bf_emma"]);
+  });
+
+  it("voices and languages follow the installed variant; the English install does not show the other languages", async () => {
+    const { service } = setup();
+    await service.install({ entryId: PACK_ID, userId: "admin" });
+    let status = await statusOf({ service });
+    expect(status.voices.map((voice) => voice.language)).toEqual([
+      "en-US",
+      "en-GB",
+    ]);
+    expect(status.variants.map((variant) => variant.selected)).toEqual([
+      true,
+      false,
+    ]);
+    await service.install({
+      entryId: PACK_ID,
+      userId: "admin",
+      variantId: "voice-ef_dora",
+      acknowledgeLicense: true,
+    });
+    status = await statusOf({ service });
+    expect(status.voices.map((voice) => voice.language)).toEqual([
+      "en-US",
+      "en-GB",
+      "es",
+      "fr-FR",
+    ]);
+    expect(status.meta.languages).toEqual({
+      kind: "tags",
+      tags: ["en-US", "en-GB", "es", "fr-FR"],
+    });
+    // The larger set contains the smaller: the multilingual variant is the one in use.
+    expect(status.variants.map((variant) => variant.selected)).toEqual([
+      false,
+      true,
+    ]);
+    await service.setVoice({ entryId: PACK_ID, voiceId: "ef_dora" });
+    expect(await service.selectedVoice({ entryId: PACK_ID })).toBe("ef_dora");
+  });
+
+  it("a voice of a pack that is not installed cannot be chosen", async () => {
+    const { service } = setup();
+    await service.install({ entryId: PACK_ID, userId: "admin" });
+    await expect(
+      service.setVoice({ entryId: PACK_ID, voiceId: "ef_dora" }),
+    ).rejects.toThrow(/no voice/);
+  });
+
+  it("the required entry cannot be uninstalled while the variant uses it, and can after switching back", async () => {
+    const { service, installs } = setup();
+    await service.install({
+      entryId: PACK_ID,
+      userId: "admin",
+      variantId: "voice-ef_dora",
+      acknowledgeLicense: true,
+    });
+    await expect(service.uninstall({ entryId: GPL_ID })).rejects.toThrow(
+      /Multilingual\) uses gpl-tts/,
+    );
+    expect(installs.has(GPL_ID)).toBe(true);
+    await service.install({ entryId: PACK_ID, userId: "admin" });
+    await service.uninstall({ entryId: GPL_ID });
+    expect(installs.has(GPL_ID)).toBe(false);
+  });
+
+  it("an install made before a pack gained voices keeps working: only the voices it holds are offered", async () => {
+    const { service, installs } = setup();
+    await service.install({ entryId: PACK_ID, userId: "admin" });
+    const row = installs.get(PACK_ID)!;
+    installs.set(PACK_ID, {
+      ...row,
+      pins: {
+        artifacts: row.pins.artifacts.filter(
+          (artifact) => artifact.id !== "voice-bf_emma",
+        ),
+      },
+    });
+    const status = await statusOf({ service });
+    expect(status.voices.map((voice) => voice.id)).toEqual(["af_heart"]);
+    expect(status.variants[0]!.selected).toBe(true);
+  });
+
+  it("an entry that names a missing artifact is refused by the contract", () => {
+    const broken = {
+      ...PACK_ENTRY,
+      variants: [
+        {
+          ...PACK_ENTRY.variants![0]!,
+          alsoArtifactIds: ["voice-nobody"],
+        },
+      ],
+    };
+    expect(SpeechLibraryEntrySchema.safeParse(broken).success).toBe(false);
+    expect(SpeechLibraryEntrySchema.safeParse(PACK_ENTRY).success).toBe(true);
   });
 });

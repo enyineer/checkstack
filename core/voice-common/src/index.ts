@@ -26,3 +26,4 @@ export * from "./plugin-metadata";
 export { voiceContract, VoiceApi, type VoiceContract } from "./rpc-contract";
 export * from "./speech-library";
 export * from "./speech-readiness";
+export * from "./speech-languages";

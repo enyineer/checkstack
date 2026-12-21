@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LanguageTagSchema, SpeechLanguagesSchema } from "./speech-languages";
 
 /**
  * The speech provider library: every way calls can speak (text to speech) or
@@ -88,7 +89,8 @@ export const SpeechLibraryEntryMetaSchema = z.object({
   requirements: SpeechRequirementsSchema,
   /** Typical time to first audio / to a transcript, in words. */
   latency: z.string().max(120),
-  languages: z.array(z.string().max(40)),
+  /** What the entry speaks, as tags (see `SpeechLanguagesSchema`): the UI names and filters them. */
+  languages: SpeechLanguagesSchema,
   cost: z.string().max(160),
   /** What leaves the instance. */
   privacy: z.string().max(240),
@@ -188,6 +190,14 @@ export const SpeechLibraryVariantSchema = z.object({
   selected: z.boolean(),
   /** The variant that suits the CPU of the server that answered. */
   recommended: z.boolean(),
+  /** What this variant speaks, when it differs from the entry's default. */
+  languages: SpeechLanguagesSchema.nullable().default(null),
+  /** Names of the other library entries it installs and uses (eSpeak NG). */
+  requires: z.array(z.string()).default([]),
+  /** A sentence to read before choosing it (a third-party program it uses). */
+  notice: z.string().nullable().default(null),
+  /** The license notice to acknowledge when it uses an entry with a copyleft license. */
+  licenseNotice: z.string().nullable().default(null),
 });
 export type SpeechLibraryVariant = z.infer<typeof SpeechLibraryVariantSchema>;
 
@@ -196,6 +206,8 @@ export const SpeechLibraryVoiceSchema = z.object({
   id: z.string().min(1).max(64),
   label: z.string().max(80),
   description: z.string().max(200),
+  /** The language and dialect it speaks (a BCP-47 tag); null when the entry does not say. */
+  language: LanguageTagSchema.nullable().default(null),
   /** The voice that speaks now. */
   selected: z.boolean(),
 });

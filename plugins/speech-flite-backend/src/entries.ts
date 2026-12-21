@@ -68,11 +68,11 @@ export const fliteEntry: SpeechLibraryEntry = {
       arches: ["x64", "arm64"],
     },
     latency: "Well under 1 s for a prompt",
-    languages: ["English (US)"],
+    languages: { kind: "tags", tags: ["en-US"] },
     cost: "Free",
     privacy: "Audio never leaves your instance.",
     pros: ["Permissive license", "Tiny and fast", "Works on 1 CPU core"],
-    cons: ["Robotic voice", "English only"],
+    cons: ["Robotic voice", "English only: the engine has no other languages"],
     licenses: [
       {
         spdx: "BSD-4-Clause",

@@ -7,9 +7,9 @@ import { inflateRawSync } from "node:zlib";
  * a pinned SHA-256; nothing is executed or written.
  */
 
-const EOCD_SIGNATURE = 0x06_05_4B_50;
-const CENTRAL_SIGNATURE = 0x02_01_4B_50;
-const LOCAL_SIGNATURE = 0x04_03_4B_50;
+const EOCD_SIGNATURE = 0x06_05_4b_50;
+const CENTRAL_SIGNATURE = 0x02_01_4b_50;
+const LOCAL_SIGNATURE = 0x04_03_4b_50;
 /** Refuse a pack that claims to unpack to more than this (a zip bomb). */
 const MAX_ENTRY_BYTES = 64 * 1024 * 1024;
 

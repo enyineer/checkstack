@@ -34,7 +34,7 @@ const meta = (
     arches: ["x64", "arm64"],
   },
   latency: "fast",
-  languages: ["English"],
+  languages: { kind: "tags", tags: ["en"] },
   cost: "Free",
   privacy: "Audio never leaves your instance.",
   pros: ["small"],
@@ -313,6 +313,10 @@ const WHISPER = (over: Partial<SpeechLibraryEntryStatus> = {}) =>
         sizeBytes: 487_614_201,
         selected: false,
         recommended: false,
+        languages: null,
+        requires: [],
+        notice: null,
+        licenseNotice: null,
       },
       {
         id: "whisper-base.en",
@@ -321,6 +325,10 @@ const WHISPER = (over: Partial<SpeechLibraryEntryStatus> = {}) =>
         sizeBytes: 147_964_211,
         selected: false,
         recommended: true,
+        languages: null,
+        requires: [],
+        notice: null,
+        licenseNotice: null,
       },
     ],
     files: [
@@ -616,12 +624,14 @@ describe("model voices and the preview", () => {
           id: "af_heart",
           label: "Heart (female)",
           description: "Best rated.",
+          language: "en-US",
           selected: true,
         },
         {
           id: "am_michael",
           label: "Michael (male)",
           description: "Steady.",
+          language: "en-US",
           selected: false,
         },
       ],
@@ -739,6 +749,55 @@ describe("model voices and the preview", () => {
     ).toBe(true);
   });
 
+  it("names the languages of a card, groups the voices by dialect and filters the library by language", () => {
+    const { getByTestId, queryByTestId, getAllByText, getByText } = render(
+      <MemoryRouter>
+        <SpeechLibraryView
+          library={library([
+            kokoro({
+              meta: meta({
+                id: "kokoro",
+                name: "Kokoro",
+                languages: { kind: "tags", tags: ["en-US", "en-GB"] },
+              }),
+              voices: [
+                {
+                  id: "af_heart",
+                  label: "Heart (female)",
+                  description: "Best rated.",
+                  language: "en-US",
+                  selected: true,
+                },
+                {
+                  id: "bf_emma",
+                  label: "Emma (female)",
+                  description: "British.",
+                  language: "en-GB",
+                  selected: false,
+                },
+              ],
+            }),
+            entry({
+              meta: meta({
+                id: "german",
+                name: "German voice",
+                languages: { kind: "tags", tags: ["de-DE"] },
+              }),
+            }),
+          ])}
+          handlers={handlers()}
+          onDefaults={() => {}}
+        />
+      </MemoryRouter>,
+    );
+    // A readable name, never a raw tag.
+    expect(getAllByText("American English, British English").length).toBe(1);
+    expect(queryByTestId("voice-group-kokoro-en-US")).toBeTruthy();
+    expect(queryByTestId("voice-group-kokoro-en-GB")).toBeTruthy();
+    expect(getByTestId("language-filter")).toBeTruthy();
+    expect(getByText("German voice")).toBeTruthy();
+  });
+
   it("an engine without voices has one preview button, and the recommended entry carries a badge", () => {
     const { getByTestId, queryByTestId } = render(
       <MemoryRouter>
@@ -799,5 +858,92 @@ describe("SETUP_LABEL", () => {
     for (const label of Object.values(SETUP_LABEL)) {
       expect(label.toLowerCase()).not.toContain("installed");
     }
+  });
+});
+
+describe("a model with language packs (Kokoro)", () => {
+  const PACKS = (over: Partial<SpeechLibraryEntryStatus> = {}) =>
+    entry({
+      meta: meta({
+        id: "kokoro",
+        name: "Kokoro",
+        languages: { kind: "tags", tags: ["en-US", "en-GB"] },
+      }),
+      variants: [
+        {
+          id: "voice-af_heart",
+          label: "English (US and UK)",
+          description: "American and British English voices.",
+          sizeBytes: 4_700_000,
+          selected: false,
+          recommended: true,
+          languages: { kind: "tags", tags: ["en-US", "en-GB"] },
+          requires: [],
+          notice: null,
+          licenseNotice: null,
+        },
+        {
+          id: "voice-ef_dora",
+          label: "Multilingual",
+          description: "Adds Spanish, French and more.",
+          sizeBytes: 9_400_000,
+          selected: false,
+          recommended: false,
+          languages: {
+            kind: "tags",
+            tags: ["en-US", "en-GB", "es", "fr-FR"],
+          },
+          requires: ["espeak-ng"],
+          notice:
+            "Uses eSpeak NG (GPL-3.0), downloaded from Alpine on install and run as a separate program.",
+          licenseNotice: "GPL-3.0 notice text",
+        },
+      ],
+      ...over,
+    });
+  const radioOf = ({ container, id }: { container: HTMLElement; id: string }) =>
+    container.querySelector(
+      `[id="vc-variant-kokoro-${id}"]`,
+    ) as HTMLInputElement;
+
+  it("shows what each variant speaks, the GPL note and the program it also installs", () => {
+    const { getByTestId, container } = renderView({
+      lib: library([PACKS()]),
+    });
+    expect(
+      getByTestId("variant-languages-voice-ef_dora").textContent,
+    ).toContain("Spanish");
+    expect(getByTestId("variant-notice-voice-ef_dora").textContent).toBe(
+      "Uses eSpeak NG (GPL-3.0), downloaded from Alpine on install and run as a separate program.",
+    );
+    expect(container.textContent).toContain("Also installs: espeak-ng");
+    expect(radioOf({ container, id: "voice-af_heart" }).checked).toBe(true);
+  });
+
+  it("the English variant installs at once; the multilingual one asks for the GPL acknowledgement first", () => {
+    const calls: unknown[] = [];
+    const { getByRole, getByText, container } = renderView({
+      lib: library([PACKS()]),
+      over: { onInstall: (args) => calls.push(args) },
+    });
+    fireEvent.click(getByRole("button", { name: /^Install$/ }));
+    expect(calls).toEqual([
+      {
+        entryId: "kokoro",
+        acknowledgeLicense: false,
+        variantId: "voice-af_heart",
+      },
+    ]);
+    fireEvent.click(radioOf({ container, id: "voice-ef_dora" }));
+    fireEvent.click(getByRole("button", { name: /^Install$/ }));
+    expect(getByText("GPL-3.0 notice text")).toBeTruthy();
+    expect(calls).toHaveLength(1);
+    fireEvent.click(getByRole("checkbox"));
+    fireEvent.click(getByRole("button", { name: "Install Kokoro" }));
+    expect(calls[1]).toEqual({
+      entryId: "kokoro",
+      acknowledgeLicense: true,
+      variantId: "voice-ef_dora",
+    });
   });
 });

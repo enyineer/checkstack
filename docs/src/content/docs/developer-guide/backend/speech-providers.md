@@ -18,7 +18,7 @@ const entry: SpeechLibraryEntry = {
     setup: "install",                   // "install" | "self-hosted" | "cloud" | "provider-native"
     summary: "One sentence.",
     requirements: { cpuCores: 1, ramMb: 128, diskMb: 60, gpu: "none", arches: ["x64", "arm64"] },
-    latency: "Under 1 s", languages: ["English"], cost: "Free",
+    latency: "Under 1 s", languages: { kind: "tags", tags: ["en-US"] }, cost: "Free",
     privacy: "Audio never leaves your instance.",
     pros: ["Small"], cons: ["Robotic"],
     licenses: [{ spdx: "MIT", scope: "engine", url: "https://..." }],
@@ -51,6 +51,10 @@ The platform defines the contract; the plugin supplies the entry, so the depende
 Metadata the platform uses beyond the facts shown on the card:
 
 - `recommendedRank` (optional integer): the text to speech entry with the highest rank is offered by the "Install a voice" step. Nothing in `voice-backend` names an engine.
+- `languages` (required): BCP-47 tags, never free text. `{ kind: "tags", tags: ["en-US", "en-GB"] }` lists what the entry speaks, `{ kind: "many", count: 100, tags: [...] }` an engine with dozens of languages (`count` and `tags` are optional; without tags the entry is offered under every language filter), `{ kind: "depends" }` an engine whose languages depend on the model or server the administrator runs. The UI turns tags into names with `Intl.DisplayNames` in the viewer's language and filters the library by base language (`en` covers `en-GB`); the helpers (`languagesSummary`, `languageOptions`, `filterEntriesByLanguage`, `groupVoicesByLanguage`) live in `@checkstack/voice-common`. Entry metadata is code, never stored, so changing `languages` migrates nothing.
+- `voices[].language` (optional BCP-47 tag): the dialect a voice speaks. The picker groups voices by it (Kokoro: `en-US` and `en-GB`) and hides other languages while the library is filtered.
+- `variants[]` (optional): alternatives of an entry, installed one at a time. A variant is its `artifactId` plus `alsoArtifactIds` (a SET of files, so two variants may share files, as Kokoro's English files are part of its Multilingual variant). Optional: `languages` (what that variant speaks; the card and the filter follow the installed one), `notice` (one sentence shown with the variant) and `requiresEntries` (ids of other library entries the variant needs). Installing such a variant installs the required entries too, asks for the license acknowledgement when one of them is copyleft, and blocks uninstalling a required entry while the variant is installed. The entry runs the required program through `registration.localProgramOf({ entryId })`, which only answers for entries its variants list. Never link or bundle the program: spawn it with an argument array.
+- `voices[].artifactId` (optional): the artifact that holds the voice. The voice is offered only while that file is part of the install, so a variant that is not installed shows none of its voices.
 - `voices` (on the entry, optional): the voices of a model. All voice files are normal artifacts, installed with the model; the administrator picks the voice in the card (`setSpeechVoice`) and the platform passes it as `SynthesizeArgs.voice`.
 - `requirements.recommendedCpuCores`: shown as a hint next to the minimum.
 
@@ -173,7 +177,7 @@ Every artifact of every entry is registered with `pinnedArtifactExtensionPoint`,
 
 ## Neural voices: runtime notes
 
-Kokoro and Kitten TTS run on `onnxruntime-web` (WebAssembly) because the native `onnxruntime-node` binary does not load on musl (the Alpine image). The model loads once per pod on first use and stays in memory (about 1.2 GB RSS); inference runs one text at a time with `min(4, cores)` threads (`CHECKSTACK_VOICE_TTS_THREADS`). Phonemes come from `misaki-js` (Apache-2.0, own lexicons, no eSpeak). A guard test (`scripts/no-gpl-phonemizer.test.ts`) fails when a GPL phonemizer (`phonemizer`, `kokoro-js`, `piper-phonemize`, ...) appears in any `package.json` or `bun.lock`.
+Kokoro and Kitten TTS run on `onnxruntime-web` (WebAssembly) because the native `onnxruntime-node` binary does not load on musl (the Alpine image). The model loads once per pod on first use and stays in memory (about 1.2 GB RSS); inference runs one text at a time with `min(4, cores)` threads (`CHECKSTACK_VOICE_TTS_THREADS`). Phonemes come from `misaki-js` (Apache-2.0, own lexicons, no eSpeak): the American dictionary for the `af_*`/`am_*` voices and the British one (`gb`) for `bf_*`/`bm_*`, chosen from the voice language. Other languages (Spanish, French, Italian, Brazilian Portuguese, Hindi) are Kokoro's **Multilingual** variant: the text goes through the `espeak-ng -q --ipa -v <language>` program of the eSpeak entry, run as a separate process (`espeak-phonemizer.ts`, argument array, never linked), and the IPA is passed to the model, which drops symbols it does not know. eSpeak NG is GPL-3.0: it is downloaded on request from the Alpine mirror by the eSpeak entry and never vendored (`scripts/kokoro-espeak-not-vendored.test.ts` and `scripts/dockerfile-no-gpl-speech.test.ts` guard this). Japanese and Mandarin voices exist in Kokoro but need misaki's own G2P (not eSpeak), so they are not offered. Engine `locales` stay `["en"]`: calls choose an engine by language, so non-English voices are used by previews today and by flows once flows pick a voice per language. A guard test (`scripts/no-gpl-phonemizer.test.ts`) fails when a GPL phonemizer (`phonemizer`, `kokoro-js`, `piper-phonemize`, ...) appears in any `package.json` or `bun.lock`.
 
 ## Real round trip
 

@@ -7,6 +7,7 @@ import {
   tokenIds,
   type OnnxTtsSpec,
 } from "./onnx-tts-engine";
+import { kokoroSpec } from "./models";
 import type { OnnxRuntime } from "./onnx-runtime";
 import { resampleFloat, trimSilence } from "./resample";
 
@@ -111,6 +112,97 @@ describe("onnx tts engine", () => {
     await expect(
       engine.synthesize({ text: "hi", locale: "en", voice: "zz" }),
     ).rejects.toThrow("Choose one of: a, b");
+  });
+
+  describe("phonemizer routing by voice language", () => {
+    function kokoroEngine({
+      espeak,
+    }: {
+      espeak?: (args: { text: string; language: string }) => Promise<string>;
+    }) {
+      const misakiCalls: Array<string | undefined> = [];
+      const engine = createOnnxTtsEngine({
+        spec: {
+          ...kokoroSpec,
+          readVocab: async () => VOCAB,
+          readVoice: async () => new Float32Array(3 * 256),
+        },
+        files: async () => ({ model: "/m" }),
+        missingReason: "x",
+        runtime: {
+          async createSession() {
+            return { run: async () => new Float32Array(4800) };
+          },
+        },
+        phonemize: async ({ text, variant }) => {
+          misakiCalls.push(variant);
+          return text.toLowerCase();
+        },
+        ...(espeak ? { espeakPhonemize: espeak } : {}),
+        threads: 1,
+      });
+      return { engine, misakiCalls };
+    }
+
+    it("phonemizes a British Kokoro voice (bf_, bm_) with the gb dictionary and the others with us", async () => {
+      const { engine, misakiCalls } = kokoroEngine({});
+      await engine.synthesize({
+        text: "hello",
+        locale: "en-GB",
+        voice: "bf_emma",
+      });
+      await engine.synthesize({
+        text: "hello",
+        locale: "en",
+        voice: "bm_fable",
+      });
+      await engine.synthesize({
+        text: "hello",
+        locale: "en-US",
+        voice: "af_heart",
+      });
+      await engine.synthesize({ text: "hello", locale: "en" });
+      expect(misakiCalls).toEqual(["gb", "gb", "us", "us"]);
+    });
+
+    it("sends a voice of another language through the eSpeak program, never misaki", async () => {
+      const spoken: Array<{ text: string; language: string }> = [];
+      const { engine, misakiCalls } = kokoroEngine({
+        espeak: async (args) => {
+          spoken.push(args);
+          return "hola";
+        },
+      });
+      const result = await engine.synthesize({
+        text: "Hola",
+        locale: "es",
+        voice: "ef_dora",
+      });
+      expect(result.durationMs).toBeGreaterThan(0);
+      expect(spoken).toEqual([{ text: "Hola", language: "es" }]);
+      expect(misakiCalls).toEqual([]);
+      // A preview sends "en" for any voice: the voice decides.
+      await engine.synthesize({
+        text: "Bonjour",
+        locale: "en",
+        voice: "ff_siwis",
+      });
+      expect(spoken.at(-1)).toEqual({ text: "Bonjour", language: "fr-fr" });
+    });
+
+    it("refuses a language that is not the voice's, and a non-English voice without eSpeak", async () => {
+      const { engine } = kokoroEngine({ espeak: async () => "x" });
+      await expect(
+        engine.synthesize({ text: "hallo", locale: "de", voice: "ef_dora" }),
+      ).rejects.toThrow('speaks es, not "de"');
+      await expect(
+        engine.synthesize({ text: "hola", locale: "es", voice: "af_heart" }),
+      ).rejects.toThrow("English only");
+      const { engine: bare } = kokoroEngine({});
+      await expect(
+        bare.synthesize({ text: "hola", locale: "es", voice: "ef_dora" }),
+      ).rejects.toThrow("cannot speak");
+    });
   });
 
   it("applies the administrator's pronunciations before the phonemes", async () => {

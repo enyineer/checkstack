@@ -26,7 +26,7 @@ export const selfHostedEntry: SpeechLibraryEntry = {
       arches: [],
     },
     latency: "A few hundred ms with a GPU, seconds on CPU",
-    languages: ["Depends on the models you run"],
+    languages: { kind: "depends" },
     cost: "Your own hardware",
     privacy: REMOTE_PRIVACY_SELF,
     pros: [
@@ -65,7 +65,7 @@ export const openAiEntry: SpeechLibraryEntry = {
     summary: "OpenAI text to speech and Whisper transcription with an API key.",
     requirements: { cpuCores: 0, ramMb: 0, diskMb: 0, gpu: "none", arches: [] },
     latency: "About 1 s per prompt or answer",
-    languages: ["50+ languages"],
+    languages: { kind: "many", count: 50, tags: [] },
     cost: "Pay per use (billed by OpenAI)",
     privacy:
       "Prompt text and caller audio leave your instance and go to OpenAI.",

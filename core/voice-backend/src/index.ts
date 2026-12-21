@@ -202,6 +202,13 @@ export default createBackendPlugin({
             localFiles: async () => libraryRef.current?.localFiles({ entryId }),
             localProgram: async () =>
               libraryRef.current?.programOf({ entryId }),
+            // Only the entries this entry's variants declare they need.
+            localProgramOf: async ({ entryId: otherId }) =>
+              (parsed.variants ?? []).some((variant) =>
+                variant.requiresEntries?.includes(otherId),
+              )
+                ? libraryRef.current?.programOf({ entryId: otherId })
+                : undefined,
             connection: async () =>
               libraryRef.current?.connectionOf({ entryId }),
           };

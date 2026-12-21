@@ -40,7 +40,7 @@ const entry = (
         arches: ["x64"],
       },
       latency: "fast",
-      languages: ["English"],
+      languages: { kind: "tags", tags: ["en"] },
       cost: "Free",
       privacy: "local",
       pros: [],

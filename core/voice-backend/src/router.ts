@@ -133,6 +133,24 @@ function callerId({
 export const PREVIEW_SAMPLE =
   "Checkstack alert. The payments API is down in production since 14:32. Press 1 to acknowledge, or press 2 to escalate.";
 
+/** The same alert in the other languages a model voice may speak, so a preview is heard in the voice's own language. */
+export const PREVIEW_SAMPLES: Record<string, string> = {
+  es: "Alerta de Checkstack. La API de pagos está caída en producción desde las 14:32. Pulse 1 para confirmar o 2 para escalar.",
+  fr: "Alerte Checkstack. L'API de paiement est en panne en production depuis 14h32. Appuyez sur 1 pour acquitter ou sur 2 pour escalader.",
+  it: "Allarme Checkstack. L'API dei pagamenti non funziona in produzione dalle 14:32. Premi 1 per confermare o 2 per escalare.",
+  pt: "Alerta do Checkstack. A API de pagamentos está fora do ar em produção desde as 14:32. Pressione 1 para confirmar ou 2 para escalar.",
+  hi: "चेकस्टैक अलर्ट। पेमेंट एपीआई 14:32 से प्रोडक्शन में बंद है। स्वीकार करने के लिए 1 दबाएं, या आगे बढ़ाने के लिए 2 दबाएं।",
+};
+
+/** The language of a voice (`fr-FR` -> `fr`), or `en` when the voice states none. */
+export function previewLanguageOf({
+  language,
+}: {
+  language: string | null | undefined;
+}): string {
+  return (language ?? "en").split("-")[0]!.toLowerCase();
+}
+
 export function createVoiceRouter(
   deps: VoiceRouterDeps,
 ): ContractRouter<typeof voiceContract> {
@@ -433,14 +451,18 @@ export function createVoiceRouter(
           message: `"${entry.meta.name}" has no voice "${input.voiceId}".`,
         });
       }
-      const text = input.text ?? PREVIEW_SAMPLE;
+      const voiceLanguage = previewLanguageOf({
+        language: entry.voices.find((voice) => voice.id === voiceId)?.language,
+      });
+      const text =
+        input.text ?? PREVIEW_SAMPLES[voiceLanguage] ?? PREVIEW_SAMPLE;
       const started = performance.now();
       const outcome = await previewGate.run(async () => {
         try {
           return await deps.tts.synthesizeWith({
             entryId: entry.meta.id,
             text,
-            locale: "en",
+            locale: voiceLanguage,
             ...(voiceId === undefined ? {} : { voice: voiceId }),
           });
         } catch (error) {

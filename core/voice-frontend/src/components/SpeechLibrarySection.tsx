@@ -13,6 +13,11 @@ import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { storageRoutes } from "@checkstack/storage-common";
 import {
+  filterEntriesByLanguage,
+  filterVoicesByLanguage,
+  groupVoicesByLanguage,
+  languageOptions,
+  languagesSummary,
   needsLicenseAcknowledgement,
   VoiceApi,
   type SpeechEnginePreference,
@@ -20,6 +25,7 @@ import {
   type SpeechLibraryEntryStatus,
   type SpeechLibraryFile,
   type SpeechLibraryPod,
+  type SpeechLibraryVariant,
 } from "@checkstack/voice-common";
 import {
   Alert,
@@ -52,6 +58,7 @@ import {
 
 const MB = 1_000_000;
 const AUTOMATIC = "__automatic__";
+const ANY_LANGUAGE = "__any__";
 
 export const SETUP_LABEL: Record<
   SpeechLibraryEntryStatus["meta"]["setup"],
@@ -89,22 +96,33 @@ export function anyInstalling({
 }
 
 /** The three groups of cards, in display order. */
-export function groupEntries({ library }: { library: SpeechLibrary }) {
+export function groupEntries({
+  library,
+  language,
+}: {
+  library: SpeechLibrary;
+  /** A base language (`en`) to keep only the entries that speak it; absent: all. */
+  language?: string;
+}) {
+  const entries = filterEntriesByLanguage({
+    entries: library.entries,
+    language,
+  });
   return [
     {
       id: "tts",
       title: "Text to speech",
-      entries: library.entries.filter((entry) => entry.meta.kind === "tts"),
+      entries: entries.filter((entry) => entry.meta.kind === "tts"),
     },
     {
       id: "stt",
       title: "Speech recognition",
-      entries: library.entries.filter((entry) => entry.meta.kind === "stt"),
+      entries: entries.filter((entry) => entry.meta.kind === "stt"),
     },
     {
       id: "both",
       title: "Text to speech and speech recognition",
-      entries: library.entries.filter((entry) => entry.meta.kind === "both"),
+      entries: entries.filter((entry) => entry.meta.kind === "both"),
     },
   ].filter((group) => group.entries.length > 0);
 }
@@ -178,7 +196,9 @@ function Facts({
       <dt className="text-muted-foreground">Latency</dt>
       <dd className="break-words">{meta.latency}</dd>
       <dt className="text-muted-foreground">Languages</dt>
-      <dd className="break-words">{meta.languages.join(", ")}</dd>
+      <dd className="break-words">
+        {languagesSummary({ languages: meta.languages })}
+      </dd>
       {entry.voices.length > 0 && (
         <>
           <dt className="text-muted-foreground">Voices</dt>
@@ -219,20 +239,32 @@ function Facts({
 /** Install button, with the license acknowledgement for a copyleft entry. */
 export function InstallControl({
   entry,
+  variant,
+  label = "Install",
   canManage,
   busy,
   onInstall,
 }: {
   entry: SpeechLibraryEntryStatus;
+  /** The variant about to be installed: one that uses a copyleft program needs the acknowledgement too. */
+  variant?: SpeechLibraryVariant;
+  label?: string;
   canManage: boolean;
   busy: boolean;
   onInstall: (args: { acknowledgeLicense: boolean }) => void;
 }): React.ReactElement {
   const [confirming, setConfirming] = React.useState(false);
   const [accepted, setAccepted] = React.useState(false);
-  const restrictive = needsLicenseAcknowledgement({
+  const entryRestrictive = needsLicenseAcknowledgement({
     licenses: entry.meta.licenses,
   });
+  const restrictive = entryRestrictive || Boolean(variant?.licenseNotice);
+  const notice = [
+    entryRestrictive ? entry.meta.licenseNotice : undefined,
+    variant?.licenseNotice ?? undefined,
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(" ");
   const checkboxId = `vc-license-${entry.meta.id}`;
   if (!confirming) {
     return (
@@ -244,7 +276,7 @@ export function InstallControl({
         }}
       >
         <Download className="mr-1.5 h-4 w-4" aria-hidden />
-        Install
+        {label}
       </Button>
     );
   }
@@ -252,7 +284,7 @@ export function InstallControl({
     <div className="w-full space-y-3 rounded-md border border-border bg-surface-inset p-3">
       <Alert variant="warning">
         <AlertTitle>License notice</AlertTitle>
-        <AlertDescription>{entry.meta.licenseNotice}</AlertDescription>
+        <AlertDescription>{notice}</AlertDescription>
       </Alert>
       <div className="flex items-start gap-2">
         <Checkbox
@@ -270,7 +302,7 @@ export function InstallControl({
           disabled={!accepted || busy}
           onClick={() => onInstall({ acknowledgeLicense: true })}
         >
-          Install {entry.meta.name}
+          {label} {entry.meta.name}
         </Button>
         <Button
           variant="ghost"
@@ -451,7 +483,9 @@ export function VariantPicker({
       disabled={disabled}
       data-testid={`variants-${entry.meta.id}`}
     >
-      <legend className="mb-1 text-sm font-medium">Speech model</legend>
+      <legend className="mb-1 text-sm font-medium">
+        {entry.meta.kind === "stt" ? "Speech model" : "Languages and voices"}
+      </legend>
       <p className="text-xs text-muted-foreground">
         Pick one. The file is checked against a pinned SHA-256 after it is
         downloaded, and every server keeps its own copy.
@@ -472,7 +506,10 @@ export function VariantPicker({
                 checked={choice === variant.id}
                 onChange={() => onChoose(variant.id)}
               />
-              <Label htmlFor={inputId} className="font-normal leading-normal min-w-0 flex-1 text-sm">
+              <Label
+                htmlFor={inputId}
+                className="font-normal leading-normal min-w-0 flex-1 text-sm"
+              >
                 <span className="font-medium">{variant.label}</span> (
                 {megabytes(variant.sizeBytes)})
                 {variant.recommended && (
@@ -483,6 +520,28 @@ export function VariantPicker({
                 <span className="mt-0.5 block text-xs text-muted-foreground">
                   {variant.description}
                 </span>
+                {variant.languages && (
+                  <span
+                    className="mt-0.5 block break-words text-xs"
+                    data-testid={`variant-languages-${variant.id}`}
+                  >
+                    Languages:{" "}
+                    {languagesSummary({ languages: variant.languages })}
+                  </span>
+                )}
+                {variant.notice && (
+                  <span
+                    className="mt-0.5 block break-words text-xs text-warning"
+                    data-testid={`variant-notice-${variant.id}`}
+                  >
+                    {variant.notice}
+                  </span>
+                )}
+                {variant.requires.length > 0 && (
+                  <span className="mt-0.5 block break-words text-xs text-muted-foreground">
+                    Also installs: {variant.requires.join(", ")}
+                  </span>
+                )}
               </Label>
               {variant.selected && <Badge>In use</Badge>}
             </li>
@@ -500,11 +559,14 @@ export function VariantPicker({
 export function VoicePicker({
   entry,
   disabled,
+  language,
   onChoose,
   onPreview,
 }: {
   entry: SpeechLibraryEntryStatus;
   disabled: boolean;
+  /** The language filter of the library (a base language): other voices are hidden, the one in use stays. */
+  language?: string;
   onChoose: (voiceId: string) => void;
   onPreview: (args: {
     entryId: string;
@@ -512,6 +574,11 @@ export function VoicePicker({
   }) => Promise<PreviewOutcome>;
 }): React.ReactElement {
   const ready = entry.pods.some((pod) => pod.state === "ready");
+  const groups = groupVoicesByLanguage({
+    voices: filterVoicesByLanguage({ voices: entry.voices, language }),
+  });
+  // A model that speaks one language needs no headings.
+  const showHeadings = groups.length > 1;
   return (
     <fieldset className="space-y-2" data-testid={`voices-${entry.meta.id}`}>
       <legend className="mb-1 text-sm font-medium">Voice</legend>
@@ -519,40 +586,60 @@ export function VoicePicker({
         Calls speak with the chosen voice. Preview speaks a sample sentence on
         the server that answers, as a caller hears it on the phone.
       </p>
-      <ul className="divide-y divide-border rounded-md border border-border bg-surface-inset">
-        {entry.voices.map((voice) => {
-          const inputId = `vc-voice-${entry.meta.id}-${voice.id}`;
-          return (
-            <li key={voice.id} className="flex flex-wrap items-start gap-3 p-3">
-              <input
-                id={inputId}
-                type="radio"
-                name={`vc-voice-${entry.meta.id}`}
-                className="mt-1"
-                checked={voice.selected}
-                disabled={disabled}
-                onChange={() => onChoose(voice.id)}
-              />
-              <Label htmlFor={inputId} className="font-normal leading-normal min-w-0 flex-1 text-sm">
-                <span className="font-medium">{voice.label}</span>
-                {voice.selected && <Badge className="ml-2">In use</Badge>}
-                <span className="mt-0.5 block text-xs text-muted-foreground">
-                  {voice.description}
-                </span>
-              </Label>
-              <SpeechPreviewButton
-                size="sm"
-                label="Preview"
-                testId={`preview-${entry.meta.id}-${voice.id}`}
-                disabled={disabled || !ready}
-                onPreview={() =>
-                  onPreview({ entryId: entry.meta.id, voiceId: voice.id })
-                }
-              />
-            </li>
-          );
-        })}
-      </ul>
+      {groups.map((group) => (
+        <div
+          key={group.language ?? "other"}
+          role="group"
+          aria-label={group.name}
+          data-testid={`voice-group-${entry.meta.id}-${group.language ?? "other"}`}
+        >
+          {showHeadings && (
+            <h4 className="mb-1 text-xs font-semibold text-muted-foreground">
+              {group.name}
+            </h4>
+          )}
+          <ul className="divide-y divide-border rounded-md border border-border bg-surface-inset">
+            {group.voices.map((voice) => {
+              const inputId = `vc-voice-${entry.meta.id}-${voice.id}`;
+              return (
+                <li
+                  key={voice.id}
+                  className="flex flex-wrap items-start gap-3 p-3"
+                >
+                  <input
+                    id={inputId}
+                    type="radio"
+                    name={`vc-voice-${entry.meta.id}`}
+                    className="mt-1"
+                    checked={voice.selected}
+                    disabled={disabled}
+                    onChange={() => onChoose(voice.id)}
+                  />
+                  <Label
+                    htmlFor={inputId}
+                    className="min-w-0 flex-1 text-sm font-normal leading-normal"
+                  >
+                    <span className="font-medium">{voice.label}</span>
+                    {voice.selected && <Badge className="ml-2">In use</Badge>}
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      {voice.description}
+                    </span>
+                  </Label>
+                  <SpeechPreviewButton
+                    size="sm"
+                    label="Preview"
+                    testId={`preview-${entry.meta.id}-${voice.id}`}
+                    disabled={disabled || !ready}
+                    onPreview={() =>
+                      onPreview({ entryId: entry.meta.id, voiceId: voice.id })
+                    }
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </fieldset>
   );
 }
@@ -753,10 +840,13 @@ export function EntryCard({
   handlers,
   storage,
   isRecommended = false,
+  language,
 }: {
   entry: SpeechLibraryEntryStatus;
   handlers: LibraryHandlers;
   storage: SpeechLibrary["storage"];
+  /** The library's language filter, applied to the voice list. */
+  language?: string;
   /** The voice the "Install a voice" step offers. */
   isRecommended?: boolean;
 }): React.ReactElement {
@@ -767,6 +857,7 @@ export function EntryCard({
   const installing = entry.pods.some((pod) => pod.state === "installing");
   const [picked, setPicked] = React.useState<string | undefined>();
   const choice = picked ?? defaultVariantChoice({ entry });
+  const chosenVariant = entry.variants.find((variant) => variant.id === choice);
   const switching =
     entry.installed &&
     entry.variants.length > 0 &&
@@ -835,6 +926,7 @@ export function EntryCard({
           {!entry.installed && (
             <InstallControl
               entry={entry}
+              variant={chosenVariant}
               canManage={handlers.canManage}
               busy={handlers.busy}
               onInstall={({ acknowledgeLicense }) =>
@@ -847,19 +939,20 @@ export function EntryCard({
             />
           )}
           {switching && (
-            <Button
-              disabled={!handlers.canManage || handlers.busy}
-              onClick={() =>
+            <InstallControl
+              entry={entry}
+              variant={chosenVariant}
+              label={meta.kind === "stt" ? "Switch model" : "Switch to this"}
+              canManage={handlers.canManage}
+              busy={handlers.busy}
+              onInstall={({ acknowledgeLicense }) =>
                 handlers.onInstall({
                   entryId: meta.id,
-                  acknowledgeLicense: false,
+                  acknowledgeLicense,
                   variantId: choice,
                 })
               }
-            >
-              <Download className="mr-1.5 h-4 w-4" aria-hidden />
-              Switch model
-            </Button>
+            />
           )}
           {entry.installed && (
             <Button
@@ -883,6 +976,7 @@ export function EntryCard({
         <VoicePicker
           entry={entry}
           disabled={!handlers.canManage}
+          language={language}
           onChoose={(voiceId) =>
             handlers.onChooseVoice({ entryId: meta.id, voiceId })
           }
@@ -1053,21 +1147,21 @@ function DefaultPicker({
           </FormRow>
           <FormGridAction>
             <Button
-            variant="secondary"
-            disabled={
-              !/^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})?$/.test(locale.trim()) ||
-              localeEntry === AUTOMATIC
-            }
-            onClick={() => {
-              onChange({
-                ...value,
-                byLocale: { ...value.byLocale, [locale.trim()]: localeEntry },
-              });
-              setLocale("");
-            }}
-          >
-            Use for this locale
-          </Button>
+              variant="secondary"
+              disabled={
+                !/^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})?$/.test(locale.trim()) ||
+                localeEntry === AUTOMATIC
+              }
+              onClick={() => {
+                onChange({
+                  ...value,
+                  byLocale: { ...value.byLocale, [locale.trim()]: localeEntry },
+                });
+                setLocale("");
+              }}
+            >
+              Use for this locale
+            </Button>
           </FormGridAction>
         </FormGrid>
       )}
@@ -1088,6 +1182,20 @@ export function SpeechLibraryView({
     stt?: SpeechEnginePreference;
   }) => void;
 }): React.ReactElement {
+  const [language, setLanguage] = React.useState(ANY_LANGUAGE);
+  const options = languageOptions({
+    sources: library.entries.map((entry) => ({
+      languages: entry.meta.languages,
+      voices: entry.voices,
+    })),
+  });
+  // A language the library no longer offers must not hide everything.
+  const active =
+    language !== ANY_LANGUAGE &&
+    options.some((option) => option.value === language)
+      ? language
+      : undefined;
+  const groups = groupEntries({ library, language: active });
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
@@ -1133,7 +1241,36 @@ export function SpeechLibraryView({
           onChange={(stt) => onDefaults({ stt })}
         />
       </section>
-      {groupEntries({ library }).map((group) => (
+      {options.length > 1 && (
+        <div className="max-w-xs space-y-1">
+          <Label id="vc-language-filter-label">Language</Label>
+          <Select value={active ?? ANY_LANGUAGE} onValueChange={setLanguage}>
+            <SelectTrigger
+              aria-labelledby="vc-language-filter-label"
+              data-testid="language-filter"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ANY_LANGUAGE}>Any language</SelectItem>
+              {options.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+      {active !== undefined && groups.length === 0 && (
+        <p
+          className="text-sm text-muted-foreground"
+          data-testid="language-empty"
+        >
+          No speech provider offers this language yet.
+        </p>
+      )}
+      {groups.map((group) => (
         <section
           key={group.id}
           aria-labelledby={`vc-group-${group.id}`}
@@ -1150,6 +1287,7 @@ export function SpeechLibraryView({
                 handlers={handlers}
                 storage={library.storage}
                 isRecommended={entry.meta.id === library.recommendedVoiceId}
+                language={active}
               />
             ))}
           </div>

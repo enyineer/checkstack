@@ -6,7 +6,9 @@ import {
   KITTEN_ENTRY_ID,
   KITTEN_VOICES,
   KOKORO_ENTRY_ID,
+  KOKORO_REQUIRES_ENTRY,
   KOKORO_VOICES,
+  kokoroPackVoiceIds,
 } from "./models";
 
 /**
@@ -63,7 +65,27 @@ const KOKORO_VOICE_SHA256: Record<string, string> = {
   am_michael:
     "1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1",
   am_fenrir: "c27989f741f7ee34d273a39d8a595cc0837d35f5ced9a29b7cc162614616df43",
+  bf_emma: "669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73",
+  bf_isabella:
+    "3754352c4aaa46d17f27654ab7518d65b62ad6163a0f55a5f4330c2da2c4e94f",
+  bm_george: "c4b235a4c1f2cd3b939fed08b899ce9385638b763f7b73a59616c4fc9bd6c9bc",
+  bm_fable: "f889083196807b4adb15e9204252165f503b8d33d3982e681c52443c49d798f1",
+  ef_dora: "f66ec66bd295acb18372e37008533a9a3228483ccd294e7538d5d9294ac9a532",
+  em_alex: "27809e9eafdcbcfff90a3016c697568676531de2a2c39cee29c96c7bd6b83e95",
+  ff_siwis: "a35f5675ad08948e326ae75fd0ea16ba5d0042e4f76b5f3d1df77d0a48c54861",
+  hf_alpha: "040be6a4425411cc01fda5fd06693c76bfa78572632852bc8cda9c99232ffb56",
+  hm_omega: "b02d9222d9ed00ce26b302173a862c2c93f96cc40b5c422b8d14910b9ff34137",
+  if_sara: "409b69248798fcdc2542330c76953d230710f19b057e59cb82fdc3c4cf71265c",
+  im_nicola: "bc578e510d52a96d6940d46f12e96d7b3df00905dbea075113226d100e6e1ab0",
+  pf_dora: "3da7b5b2d91847ebf5646f57631af6ececae3c29a89cd300f06edf9aa6cfe9ee",
+  pm_alex: "0175c753f59c54e7fd5a995bedef0c5ff2fb67e0043dd3dcb2ae74ec2acbeb2a",
 };
+
+const voiceArtifact = (id: string) => `voice-${id}`;
+const KOKORO_ENGLISH_VOICES = kokoroPackVoiceIds({ pack: "english" });
+const KOKORO_OTHER_VOICES = kokoroPackVoiceIds({
+  pack: "multilingual",
+}).filter((id) => !KOKORO_ENGLISH_VOICES.includes(id));
 
 const MISAKI_JS_LICENSE = {
   spdx: "Apache-2.0",
@@ -96,18 +118,18 @@ export const kokoroEntry: SpeechLibraryEntry = {
     },
     latency:
       "The first words after about 1 to 2 s on 4 cores. Fixed prompts of your flows are prepared in advance.",
-    languages: ["English (US)"],
+    languages: { kind: "tags", tags: ["en-US", "en-GB"] },
     cost: "Free",
     privacy: "Audio never leaves your instance.",
     pros: [
       "Natural, free, runs on CPU",
-      "Five good voices",
+      "American and British English voices",
       "Apache-2.0, no copyleft parts",
     ],
     cons: [
       "Needs about 1.2 GB RAM per server that speaks",
       "Needs 2 CPU cores, 4 are comfortable",
-      "English only",
+      "English by default: more languages need the Multilingual variant, which uses GPL eSpeak NG",
     ],
     licenses: [
       {
@@ -120,7 +142,40 @@ export const kokoroEntry: SpeechLibraryEntry = {
     ],
     installOnRequest: true,
   },
-  voices: [...KOKORO_VOICES],
+  voices: KOKORO_VOICES.map(({ pack: _pack, ...voice }) => ({
+    ...voice,
+    artifactId: voiceArtifact(voice.id),
+  })),
+  // Two language packs, installed one at a time: a variant is its voice files (the first is its own artifact).
+  variants: [
+    {
+      artifactId: voiceArtifact(KOKORO_ENGLISH_VOICES[0]!),
+      alsoArtifactIds: KOKORO_ENGLISH_VOICES.slice(1).map(voiceArtifact),
+      label: "English (US and UK)",
+      description:
+        "American and British English voices. Nothing else is downloaded, no GPL software involved.",
+      minCpuCores: 0,
+      languages: { kind: "tags", tags: ["en-US", "en-GB"] },
+    },
+    {
+      artifactId: voiceArtifact(KOKORO_OTHER_VOICES[0]!),
+      alsoArtifactIds: [
+        ...KOKORO_ENGLISH_VOICES,
+        ...KOKORO_OTHER_VOICES.slice(1),
+      ].map(voiceArtifact),
+      label: "Multilingual",
+      description:
+        "Adds Spanish, French, Italian, Brazilian Portuguese and Hindi voices to the English ones. Installs eSpeak NG for the phonemes of those languages.",
+      minCpuCores: 0,
+      requiresEntries: [KOKORO_REQUIRES_ENTRY],
+      languages: {
+        kind: "tags",
+        tags: ["en-US", "en-GB", "es", "fr-FR", "hi", "it", "pt-BR"],
+      },
+      notice:
+        "Uses eSpeak NG (GPL-3.0), downloaded from Alpine on install and run as a separate program.",
+    },
+  ],
   artifacts: [
     hfFile({
       id: "model",
@@ -171,13 +226,13 @@ export const kittenEntry: SpeechLibraryEntry = {
     },
     latency:
       "The first words after about 1 to 2 s on 4 cores. Fixed prompts of your flows are prepared in advance.",
-    languages: ["English (US)"],
+    languages: { kind: "tags", tags: ["en-US"] },
     cost: "Free",
     privacy: "Audio never leaves your instance.",
     pros: ["Natural and free", "Eleven voices", "About 1 GB RAM"],
     cons: [
       "Needs 2 CPU cores, 4 are comfortable",
-      "English only here",
+      "English only: the model is trained on English",
       "Newer and less tested than Kokoro",
     ],
     licenses: [
