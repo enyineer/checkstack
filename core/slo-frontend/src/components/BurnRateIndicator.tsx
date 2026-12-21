@@ -47,7 +47,7 @@ export const BurnRateIndicator: React.FC<BurnRateIndicatorProps> = ({
       ) : (
         <Minus className="w-3.5 h-3.5" />
       )}
-      <span>{(burnRate ?? 0).toFixed(2)}x</span>
+      <span>{(burnRate ?? 0).toFixed(1)}x</span>
     </span>
   );
 };

@@ -13,7 +13,8 @@ describe("metricAnomalyEvidence", () => {
     });
     expect(empty).toBe(false);
     expect(text).toContain("Payments API");
-    expect(text).toContain("http.latencyMs");
+    expect(text).toContain("Response time");
+    expect(text).not.toContain("http.latencyMs");
     expect(text).toContain("Trend drift");
     expect(text).toContain("Current mean");
     expect(text).toContain("812");

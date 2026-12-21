@@ -152,7 +152,7 @@ export function sourceEditorIssues({
 
 /** How the source gets its data, in a few words (the type section's summary). */
 export function ingestModeText(descriptor: SourceTypeDescriptor): string {
-  if (isPushType(descriptor)) return "Your shippers push to a Checkstack endpoint";
+  if (isPushType(descriptor)) return "Your tools send data to Checkstack";
   if (isWebhookType(descriptor)) return "A service calls a Checkstack webhook";
   if (isPullType(descriptor)) return "Checkstack polls it on a schedule";
   return "Checkstack listens for it";

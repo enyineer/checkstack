@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router";
-import type { AnomalyRule } from "@checkstack/anomaly-common";
+import { anomalyRoutes, type AnomalyRule } from "@checkstack/anomaly-common";
 import type { ReadScope } from "@checkstack/frontend-api";
 import {
   healthCheckEditorSectionAnchor,
@@ -8,14 +8,9 @@ import {
 } from "@checkstack/healthcheck-common";
 import { resolveRoute } from "@checkstack/common";
 import {
-  CountPill,
+  DataTable,
   EmptyState,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  type DataTableColumn,
 } from "@checkstack/ui";
 
 interface AnomalyRulesTableProps {
@@ -46,7 +41,7 @@ function exceptionText({
 }
 
 /**
- * The Rules tab: one row per health check with anomaly settings, per-system
+ * The Settings tab: one row per health check with anomaly settings, per-system
  * exceptions or open anomalies. "Edit settings" opens the health check
  * editor on its "Anomaly defaults" node, where the settings form lives.
  */
@@ -72,53 +67,92 @@ export const AnomalyRulesTable: React.FC<AnomalyRulesTableProps> = ({
       />
     );
   }
+  const editHref = (rule: AnomalyRule) =>
+    // The editor's "More" section holds "Anomaly defaults".
+    `${resolveRoute(healthcheckRoutes.routes.edit, {
+      configId: rule.configurationId,
+    })}#${healthCheckEditorSectionAnchor({ section: "more" })}`;
+  const columns: DataTableColumn<AnomalyRule>[] = [
+    {
+      id: "check",
+      header: "Health check",
+      cellClassName: "font-medium text-foreground",
+      cell: (rule) => checkNames.get(rule.configurationId) ?? "Health check",
+    },
+    {
+      id: "settings",
+      header: "Detection settings",
+      cell: (rule) => (
+        <span className="text-sm">
+          {rule.hasTemplate ? rule.settingsSummary : "Default settings"}
+        </span>
+      ),
+    },
+    {
+      id: "exceptions",
+      header: "Exceptions",
+      cell: (rule) => (
+        <span className="text-sm text-muted-foreground">
+          {exceptionText({ rule, systemNames })}
+        </span>
+      ),
+    },
+    {
+      id: "open",
+      header: "Open anomalies",
+      cell: (rule) =>
+        rule.activeAnomalyCount === 0 ? (
+          <span className="text-sm text-muted-foreground">None</span>
+        ) : (
+          <Link
+            to={`${resolveRoute(anomalyRoutes.routes.index)}?view=open`}
+            className="text-sm text-link hover:underline"
+          >
+            {rule.activeAnomalyCount} open
+          </Link>
+        ),
+    },
+    {
+      id: "actions",
+      header: <span className="sr-only">Actions</span>,
+      headClassName: "text-right",
+      cellClassName: "text-right",
+      cell: (rule) => (
+        <Link
+          to={editHref(rule)}
+          className="whitespace-nowrap text-sm text-link hover:underline"
+        >
+          Edit settings
+        </Link>
+      ),
+    },
+  ];
   return (
-    <div className="rounded-md border border-border bg-card">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Health check</TableHead>
-            <TableHead>Settings</TableHead>
-            <TableHead>Exceptions</TableHead>
-            <TableHead>Open anomalies</TableHead>
-            <TableHead className="text-right">
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rules.map((rule) => (
-            <TableRow key={rule.configurationId}>
-              <TableCell className="font-medium text-foreground">
-                {checkNames.get(rule.configurationId) ?? "Health check"}
-              </TableCell>
-              <TableCell className="text-sm">
-                {rule.hasTemplate ? rule.settingsSummary : "Default settings"}
-              </TableCell>
-              <TableCell className="text-sm text-muted-foreground">
-                {exceptionText({ rule, systemNames })}
-              </TableCell>
-              <TableCell>
-                <CountPill
-                  problems={rule.activeAnomalyCount}
-                  total={rule.activeAnomalyCount === 0 ? 0 : undefined}
-                />
-              </TableCell>
-              <TableCell className="text-right">
-                <Link
-                  // The editor's "More" section holds "Anomaly defaults".
-                  to={`${resolveRoute(healthcheckRoutes.routes.edit, {
-                    configId: rule.configurationId,
-                  })}#${healthCheckEditorSectionAnchor({ section: "more" })}`}
-                  className="text-sm text-link hover:underline"
-                >
-                  Edit settings
-                </Link>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+    <DataTable
+      data={rules}
+      columns={columns}
+      getRowId={(rule) => rule.configurationId}
+      renderMobileCard={(rule) => (
+        <div className="rounded-md border border-border bg-card p-3">
+          <div className="font-medium text-foreground">
+            {checkNames.get(rule.configurationId) ?? "Health check"}
+          </div>
+          <div className="mt-1 text-sm">
+            {rule.hasTemplate ? rule.settingsSummary : "Default settings"}
+          </div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            Exceptions: {exceptionText({ rule, systemNames })}
+            {rule.activeAnomalyCount > 0 &&
+              ` · ${rule.activeAnomalyCount} open`}
+          </div>
+          <Link
+            to={editHref(rule)}
+            className="mt-2 inline-block text-sm text-link hover:underline"
+          >
+            Edit settings
+          </Link>
+        </div>
+      )}
+    />
   );
 };

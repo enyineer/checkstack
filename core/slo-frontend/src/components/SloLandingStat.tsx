@@ -1,7 +1,7 @@
 import React from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { SloApi } from "@checkstack/slo-common";
-import { countBreaching } from "../pages/sloIndex.logic";
+import { countBreaching, sloLandingLine } from "../pages/sloIndex.logic";
 
 /**
  * Count on the Monitors landing card for SLOs: how many objectives are
@@ -14,11 +14,8 @@ export const SloLandingStat: React.FC = () => {
   // Not ready (loading, denied, failed): no count, never "No SLOs breaching".
   if (read.state !== "ready") return <></>;
   const breaching = countBreaching({ objectives: read.data.objectives });
+  const line = sloLandingLine({ total: read.data.objectives.length, breaching });
   return (
-    <span className={breaching > 0 ? "text-status-down-text" : undefined}>
-      {breaching === 0
-        ? "No SLOs breaching"
-        : `${breaching} ${breaching === 1 ? "SLO" : "SLOs"} breaching`}
-    </span>
+    <span className={line.tone === "down" ? "text-status-down-text" : undefined}>{line.text}</span>
   );
 };

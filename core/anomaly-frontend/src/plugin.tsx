@@ -55,6 +55,8 @@ export const plugin = createFrontendPlugin({
       // The feed read is a default rule (not team-scoped); the Rules tab is
       // additionally gated per health check by its own procedure.
       gate: anomaliesIndexGate,
+      // History reads the top bar's time range, so the picker is shown.
+      scope: { environment: true, time: true },
     },
   ],
   extensions: [

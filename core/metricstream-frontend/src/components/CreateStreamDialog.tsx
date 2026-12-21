@@ -61,7 +61,7 @@ export function CreateStreamDialog({
         onOpenChange(next);
       }}
       kind="metric"
-      description="Receives your metrics over OTLP, native JSON or Prometheus scraping. Mint a source token or add a scrape target after creating it to start ingesting."
+      description="Collects metrics from your apps and servers. After you create it, add a source to start sending metrics."
       form={metricStreamCreateForm}
       idPrefix="metricstream-create"
       allowGlobal={allowGlobal}

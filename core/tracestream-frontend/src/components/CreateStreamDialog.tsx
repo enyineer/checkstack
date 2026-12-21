@@ -61,7 +61,7 @@ export function CreateStreamDialog({
         onOpenChange(next);
       }}
       kind="trace"
-      description="Receives your spans over OTLP. Mint a source token and point your OpenTelemetry exporter at it after creating it to start ingesting traces."
+      description="Collects traces from your apps. After you create it, add a source to start sending traces."
       form={traceStreamCreateForm}
       idPrefix="tracestream-create"
       allowGlobal={allowGlobal}

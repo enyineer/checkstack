@@ -34,7 +34,7 @@ describe("Settings > Telemetry sources: no false all-clear", () => {
       ],
     });
     expect(await view.findByText("Could not load sources")).toBeTruthy();
-    expect(view.queryByText("Ingest telemetry from anywhere")).toBeNull();
+    expect(view.queryByText("Send logs, metrics and traces to Checkstack")).toBeNull();
   });
 
   it("shows the onboarding empty state for a ready empty list", async () => {
@@ -48,7 +48,7 @@ describe("Settings > Telemetry sources: no false all-clear", () => {
         }),
       ],
     });
-    expect(await view.findByText("Ingest telemetry from anywhere")).toBeTruthy();
+    expect(await view.findByText("Send logs, metrics and traces to Checkstack")).toBeTruthy();
   });
 
   it("offers Add source once while the list is empty", async () => {
@@ -75,7 +75,7 @@ describe("Settings > Telemetry sources: no false all-clear", () => {
         }),
       ],
     });
-    await view.findByText("Ingest telemetry from anywhere");
+    await view.findByText("Send logs, metrics and traces to Checkstack");
     expect(view.getAllByRole("button", { name: /Add source/ })).toHaveLength(1);
     expectNoDuplicateActions(view.container);
   });
@@ -107,7 +107,7 @@ describe("Settings > Telemetry sources: no false all-clear", () => {
     });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(view.calls.filter((call) => call.procedure === "listSources")).toEqual([]);
-    expect(view.queryByText("Ingest telemetry from anywhere")).toBeNull();
+    expect(view.queryByText("Send logs, metrics and traces to Checkstack")).toBeNull();
   });
 });
 

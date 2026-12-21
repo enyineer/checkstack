@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import {
   readyData,
   useApi,
+  useBreadcrumbLabel,
   usePluginClient,
   wrapInSuspense,
   accessApiRef,
@@ -15,6 +16,12 @@ import {
 import { sloAccess, sloResourceTypes, sloRoutes } from "@checkstack/slo-common";
 import { resolveRoute } from "@checkstack/common";
 import { SloApi } from "../api";
+import {
+  describeBudgetRemaining,
+  describeMeasures,
+  sloIdentity,
+} from "../components/sloDisplay.logic";
+import { useCheckNames } from "../useCheckNames";
 import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
 import { ErrorBudgetBar } from "../components/ErrorBudgetBar";
 import { BurnRateIndicator } from "../components/BurnRateIndicator";
@@ -155,6 +162,22 @@ const SloDetailPageContent: React.FC = () => {
       resourceIds: data?.objective ? [data.objective.id] : [],
     });
 
+  const checkNames = useCheckNames();
+  const identity = data?.objective
+    ? sloIdentity({
+        systemName: systemData?.name ?? HIDDEN_SYSTEM_LABEL,
+        measures: describeMeasures({
+          healthCheckConfigurationId: data.objective.healthCheckConfigurationId,
+          checkName: checkNames.get(
+            data.objective.healthCheckConfigurationId ?? "",
+          ),
+        }),
+        target: data.objective.target,
+        windowDays: data.objective.windowDays,
+      })
+    : undefined;
+  useBreadcrumbLabel({ routeId: sloRoutes.routes.detail.id, label: identity });
+
   if (objectiveQuery.state === "loading") {
     return (
       <PageLayout title="SLO Detail">
@@ -206,8 +229,8 @@ const SloDetailPageContent: React.FC = () => {
 
   return (
     <PageLayout
-      title={`${objective.target}% / ${objective.windowDays}d SLO`}
-      subtitle={`System: ${systemName}`}
+      title={identity ?? "SLO"}
+      subtitle={`Reliability target for ${systemName}`}
       actions={
         !manageLoading && canManageSlo(objective.id) ? (
           <Button
@@ -239,17 +262,6 @@ const SloDetailPageContent: React.FC = () => {
           />
         </div>
       )}
-      <div className="mb-4">
-        <ResourceManagedBy
-          resourceType={sloResourceTypes.slo}
-          resourceId={objective.id}
-          inheritedFrom={{
-            parentType: catalogResourceTypes.system,
-            parentIds: [objective.systemId],
-            kind: "configuration",
-          }}
-        />
-      </div>
       {/* Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
@@ -265,7 +277,7 @@ const SloDetailPageContent: React.FC = () => {
                 ? "—"
                 : formatPercent(status.currentAvailability, {
                     alreadyPercent: true,
-                    fractionDigits: 3,
+                    fractionDigits: 2,
                   })}
             </div>
             <div className="text-sm text-muted-foreground mt-1">
@@ -283,9 +295,16 @@ const SloDetailPageContent: React.FC = () => {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">
-              {status.errorBudgetRemainingMinutes.toFixed(1)}
-              <span className="text-lg text-muted-foreground"> min</span>
+              {describeBudgetRemaining({
+                remainingMinutes: status.errorBudgetRemainingMinutes,
+              }).value}
+              <span className="text-lg text-muted-foreground"> min left</span>
             </div>
+            {status.errorBudgetRemainingMinutes <= 0 && (
+              <div className="mt-1 text-sm text-muted-foreground">
+                The budget is used up.
+              </div>
+            )}
             <ErrorBudgetBar
               consumedPercent={100 - status.errorBudgetRemainingPercent}
               warningThreshold={
@@ -309,6 +328,12 @@ const SloDetailPageContent: React.FC = () => {
           <CardContent>
             <div className="text-3xl font-bold">
               <BurnRateIndicator burnRate={status.burnRate} />
+            </div>
+            <div
+              className="text-xs text-muted-foreground mt-1"
+              title="How fast the error budget is being used"
+            >
+              1x uses the budget up exactly at the end of the window.
             </div>
             <div className="text-sm text-muted-foreground mt-1">
               {status.isBreaching ? (
@@ -401,6 +426,16 @@ const SloDetailPageContent: React.FC = () => {
           <SloTrendChart snapshots={snapshots} target={objective.target} />
         )}
       </ReadCard>
+
+      <ResourceManagedBy
+        resourceType={sloResourceTypes.slo}
+        resourceId={objective.id}
+        inheritedFrom={{
+          parentType: catalogResourceTypes.system,
+          parentIds: [objective.systemId],
+          kind: "configuration",
+        }}
+      />
 
       {/* Downtime Events Timeline */}
       <ReadCard

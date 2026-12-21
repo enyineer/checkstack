@@ -324,11 +324,10 @@ export function createPrometheusScrapeSourceType({
 }): TelemetrySourceTypeDefinition<PrometheusScrapeConfig> {
   return defineTelemetrySourceType({
     id: PROMETHEUS_SCRAPE_LOCAL_ID,
-    label: "Prometheus scrape",
+    label: "Scrape a Prometheus endpoint",
     description:
-      "Poll a Prometheus text-exposition endpoint (`/metrics`) and route the " +
-      "parsed series into a metric stream. Runs from the core or, when bound, " +
-      "from a satellite on the edge.",
+      "Checkstack regularly reads metrics from a Prometheus endpoint. It can " +
+      "run from the server or from a satellite close to the endpoint.",
     icon: "Activity",
     signals: ["metrics"],
     supportsSatellite: true,

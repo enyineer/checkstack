@@ -106,9 +106,8 @@ const SettingsContent: React.FC = () => {
           <Alert variant="success">
             <AlertTitle>Saved</AlertTitle>
             <AlertDescription>
-              The global script-sandbox policy was updated. It applies to every
-              script run cluster-wide, and connected satellites receive it
-              immediately.
+              The script sandbox policy was updated. It applies to every script
+              Checkstack runs, and connected satellites receive it right away.
             </AlertDescription>
           </Alert>
         )}

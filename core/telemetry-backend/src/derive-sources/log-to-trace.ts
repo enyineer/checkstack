@@ -197,10 +197,10 @@ export function foldLogsToTrace({
 export function createLogToTraceSourceType() {
   return defineTelemetrySourceType<LogToTraceConfig>({
     id: LOG_TO_TRACE_LOCAL_ID,
-    label: "Logs to trace",
+    label: "Turn logs into traces",
     description:
-      "Synthesize spans from log records that carry W3C trace and span ids, " +
-      "correlating logs into your trace view.",
+      "Builds traces from log lines that carry a trace id, so related logs " +
+      "show up together in your trace view.",
     icon: "Spline",
     signals: ["traces"] satisfies TelemetrySignal[],
     config: new Versioned({ version: 1, schema: LogToTraceConfigSchema }),

@@ -69,3 +69,19 @@ export function countBreaching({
   return objectives.filter((item) => item.status.isBreaching).length;
 }
 
+
+/** The Monitors landing card line. No SLOs at all is "Not set up yet", never "No SLOs breaching". */
+export function sloLandingLine({
+  total,
+  breaching,
+}: {
+  total: number;
+  breaching: number;
+}): { text: string; tone: "down" | "neutral" } {
+  if (total === 0) return { text: "Not set up yet", tone: "neutral" };
+  if (breaching === 0) return { text: "No SLOs breaching", tone: "neutral" };
+  return {
+    text: `${breaching} ${breaching === 1 ? "SLO" : "SLOs"} breaching`,
+    tone: "down",
+  };
+}

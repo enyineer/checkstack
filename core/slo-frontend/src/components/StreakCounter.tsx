@@ -51,7 +51,7 @@ export const StreakCounter: React.FC<StreakCounterProps> = ({
       {bestStreak > 0 && bestStreak > currentStreak && (
         <div className="flex items-center gap-1 text-sm text-muted-foreground">
           <Trophy className="w-3.5 h-3.5" />
-          <span>Best: {bestStreak}d</span>
+          <span>Best: {bestStreak} {bestStreak === 1 ? "day" : "days"}</span>
         </div>
       )}
     </div>

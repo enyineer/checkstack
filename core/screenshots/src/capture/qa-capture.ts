@@ -183,7 +183,7 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   add({ area: A.signals, name: "trace-stream", route: `/signals/traces/streams/${i.traceStream}`, state: "Trace stream detail" }, [i.traceStream]);
   add({ area: A.signals, name: "dashboards-explore", route: "/dashboards/explore", state: "Query explorer" });
   add({ area: A.signals, name: "anomalies-detected", route: "/anomalies", state: "Anomalies (detected)", variants: D });
-  add({ area: A.signals, name: "anomalies-rules", route: "/anomalies", state: "Anomalies rules tab", pre: async (p) => { await p.getByRole("tab", { name: /^Rules/ }).first().click({ timeout: 8000 }); await p.waitForTimeout(600); } });
+  add({ area: A.signals, name: "anomalies-rules", route: "/anomalies", state: "Anomalies rules tab", pre: async (p) => { await p.getByRole("tab", { name: /^Settings/ }).first().click({ timeout: 8000 }); await p.waitForTimeout(600); } });
   add({ area: A.signals, name: "slos", route: "/slos", state: "SLO overview", variants: D });
   add({ area: A.signals, name: "slo-detail", route: `/slos/${i.slo}`, state: "SLO detail", variants: D }, [i.slo]);
   add({ area: A.signals, name: "slo-edit", route: `/slos/${i.slo}/edit`, state: "Edit SLO" }, [i.slo]);

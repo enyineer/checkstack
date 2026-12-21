@@ -57,3 +57,29 @@ export function auditPostureKind(params: {
   // Advisories exist but the breakdown is empty - treat as down.
   return "down";
 }
+
+/** Plain words for the install state; an unknown value reads "Not known yet". */
+export const INSTALL_STATUS_WORD: Record<string, string> = {
+  idle: "Not installed yet",
+  installing: "Installing",
+  ready: "Ready",
+  error: "Failed",
+};
+
+/** Plain words for a satellite's sync state. */
+export const HOST_SYNC_STATUS_WORD: Record<string, string> = {
+  pending: "Waiting to sync",
+  syncing: "Syncing",
+  ready: "Up to date",
+  error: "Failed",
+};
+
+/** The word for an install state value (never the raw enum). */
+export function installStatusWord(status: string | undefined): string {
+  return (status && INSTALL_STATUS_WORD[status]) || "Not known yet";
+}
+
+/** The word for a satellite sync value (never the raw enum). */
+export function hostSyncStatusWord(status: string): string {
+  return HOST_SYNC_STATUS_WORD[status] ?? "Not known yet";
+}

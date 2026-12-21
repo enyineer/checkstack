@@ -99,7 +99,7 @@ A `push` source type keeps its own inbound endpoint - the OWNING plugin serves O
 ```ts
 const otlpMetrics = defineTelemetrySourceType({
   id: "push",
-  label: "Push (OTLP / native)",
+  label: "Send metrics (OpenTelemetry or JSON)",
   description: "Ship metrics over OTLP/HTTP or the native JSON endpoint",
   icon: "Upload",
   signals: ["metrics"],

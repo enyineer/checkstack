@@ -115,7 +115,7 @@ export const NotificationPolicySchema = z.object({
    */
   suppressDeEscalations: field
     .boolean({
-      label: "Do not notify when a system gets better but is not yet healthy",
+      label: "Stay quiet when a system improves but is not yet healthy",
       description:
         "For example from failing to degraded. Followers are still notified when the system gets worse or fully recovers.",
     })

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  sloLandingLine,
   compareSloRows,
   countBreaching,
   sloRowView,
@@ -81,3 +82,13 @@ describe("countBreaching", () => {
   });
 });
 
+
+describe("sloLandingLine", () => {
+  it("never reads as an all-clear when no SLO exists", () => {
+    expect(sloLandingLine({ total: 0, breaching: 0 }).text).toBe("Not set up yet");
+  });
+  it("reports healthy and breaching states", () => {
+    expect(sloLandingLine({ total: 2, breaching: 0 }).text).toBe("No SLOs breaching");
+    expect(sloLandingLine({ total: 2, breaching: 1 }).text).toBe("1 SLO breaching");
+  });
+});

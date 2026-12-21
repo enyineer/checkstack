@@ -4,7 +4,7 @@ import "@checkstack/test-utils-frontend/setup";
 import { describe, it, expect, mock } from "bun:test";
 import { render } from "@checkstack/test-utils-frontend";
 import type { SourceTypeDescriptor } from "@checkstack/telemetry-common";
-import { SourceTypeCatalog } from "./SourceTypeCatalog";
+import { SourceTypeCatalog, groupSourceTypesBySignal } from "./SourceTypeCatalog";
 
 const descriptor = (
   over: Partial<SourceTypeDescriptor> & { id: string },
@@ -41,7 +41,8 @@ describe("SourceTypeCatalog", () => {
     expect(text).toContain("Poller");
     expect(text).toContain("Hook");
     expect(text).toContain("pull");
-    expect(text).toContain("metrics");
+    // Several signals: the cards sit under signal headings instead of badges.
+    expect(text).toContain("Metrics");
   });
 
   it("calls onSelect with the picked descriptor", () => {
@@ -78,5 +79,18 @@ describe("SourceTypeCatalog", () => {
       b.getAttribute("aria-pressed"),
     );
     expect(pressed).toEqual(["false", "true"]);
+  });
+});
+
+describe("groupSourceTypesBySignal", () => {
+  it("groups by the primary signal in a fixed order", () => {
+    const groups = groupSourceTypesBySignal({
+      sourceTypes: [
+        descriptor({ id: "t", signals: ["traces"] }),
+        descriptor({ id: "l", signals: ["logs"] }),
+        descriptor({ id: "m", signals: ["metrics"] }),
+      ],
+    });
+    expect(groups.map((group) => group.heading)).toEqual(["Logs", "Metrics", "Traces"]);
   });
 });

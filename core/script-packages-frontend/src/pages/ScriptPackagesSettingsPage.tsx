@@ -62,6 +62,8 @@ import { extractErrorMessage } from "@checkstack/common";
 import {
   auditPostureKind,
   installStatusKind,
+  installStatusWord,
+  hostSyncStatusWord,
   satelliteSyncKind,
 } from "./status-display";
 
@@ -346,7 +348,7 @@ const SettingsContent: React.FC = () => {
             <StatusBadge
               size="sm"
               status={installStatusKind(installState?.status)}
-              label={installState?.status ?? "unknown"}
+              label={installStatusWord(installState?.status)}
             />
             {installMutation.allowed && (
               <Button
@@ -376,8 +378,8 @@ const SettingsContent: React.FC = () => {
             )}
             {overWarn && sizeCap && (
               <p className="text-xs text-muted-foreground">
-                Resolved size exceeds the {formatBytes(sizeCap.warnBytes)}{" "}
-                warning threshold.
+                The installed packages are larger than the {formatBytes(sizeCap.warnBytes)}{" "}
+                warning size.
               </p>
             )}
           </div>
@@ -392,11 +394,11 @@ const SettingsContent: React.FC = () => {
         hero={audit ? String(auditAdvisories.length) : "—"}
         caption={
           auditQuery.state === "error"
-            ? "not loaded"
+            ? "not checked yet"
             : audit
               ? auditAdvisories.length === 0
-                ? "clean"
-                : "open advisories"
+                ? "no known problems"
+                : "open security problems"
               : "loading"
         }
         trailing={
@@ -459,13 +461,13 @@ const SettingsContent: React.FC = () => {
       >
         <div className="space-y-3 text-sm">
           <p className="text-xs text-muted-foreground">
-            Runs <code>bun audit</code> against the installed package tree once a
-            day and notifies managers when a new vulnerability appears. Findings
+            Checks the installed packages for known security problems once a
+            day and notifies managers when a new one appears. Findings
             below cover every severity.
           </p>
           {auditState?.errorMessage && (
             <p className="text-xs text-status-down-text">
-              Last audit failed: {auditState.errorMessage}
+              The last check failed: {auditState.errorMessage}
             </p>
           )}
           <QueryBoundary
@@ -803,7 +805,7 @@ const SettingsContent: React.FC = () => {
                         <StatusBadge
                           size="sm"
                           status={satelliteSyncKind(s.status)}
-                          label={s.status}
+                          label={hostSyncStatusWord(s.status)}
                         />
                       </SurfaceListRow>
                     ))}

@@ -19,12 +19,19 @@ describe("parseFieldPath", () => {
     });
   });
 
-  it("returns unknown shapes unchanged", () => {
+  it("humanizes unknown shapes instead of showing the raw path", () => {
     expect(parseFieldPath("custom.value")).toEqual({
-      label: "custom.value",
+      label: "Value",
       source: "",
       strategy: "",
     });
+  });
+
+  it("labels the platform latency field and never leaves camelCase", () => {
+    expect(parseFieldPath("latencyMs").label).toBe("Response time");
+    for (const path of ["latencyMs", "errorRate", "custom.someValueMs", "x"]) {
+      expect(parseFieldPath(path).label).not.toMatch(/[a-z][A-Z]/);
+    }
   });
 });
 
@@ -83,10 +90,10 @@ describe("anomaly wording", () => {
     ).toBe("Ratio unusual");
   });
 
-  it("falls back to the raw path for an unknown shape and counts several metrics", () => {
+  it("humanizes an unknown shape instead of showing the raw path and counts several metrics", () => {
     expect(
       anomalyHeadline({ fields: [{ fieldPath: "custom.value", kind: "spike", direction: "above" }] }),
-    ).toBe("custom.value above normal");
+    ).toBe("Value above normal");
     expect(
       anomalyHeadline({
         fields: [

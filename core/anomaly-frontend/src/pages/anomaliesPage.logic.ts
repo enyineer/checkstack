@@ -1,3 +1,5 @@
+import { formatDuration } from "@checkstack/common";
+import { fieldUnitOf } from "@checkstack/anomaly-common";
 import type {
   AnomalyCounts,
   AnomalyDto,
@@ -109,24 +111,70 @@ export function detectedViewCount({
   return undefined;
 }
 
-/** "412 against a 300 baseline (+4.1σ)" style text for one anomaly. */
+/** A value as an operator reads it: durations as "5.8 s", other units appended. */
+function formatDeviationValue({
+  fieldPath,
+  value,
+}: {
+  fieldPath: string;
+  value: string | number;
+}): string {
+  const numeric = typeof value === "number" ? value : Number(value);
+  if (value === "" || !Number.isFinite(numeric)) return String(value);
+  const unit = fieldUnitOf({ fieldPath });
+  if (unit === "ms") return formatDuration({ ms: numeric, fractional: true });
+  if (unit === "s") {
+    return formatDuration({ ms: numeric * 1000, fractional: true });
+  }
+  const text = formatNumber({ raw: String(numeric) });
+  return unit ? `${text} ${unit}` : text;
+}
+
+/** "5.8 s, usually 2.4 s (2.4x higher)" style text for one anomaly. */
 export function describeDeviation({
   anomaly,
+  fieldPath,
 }: {
   anomaly: Pick<
     AnomalyDto,
     "observedValue" | "baselineValue" | "deviation" | "kind" | "direction"
   >;
+  fieldPath: string;
 }): string {
-  const observed = formatNumber({ raw: anomaly.observedValue });
+  const observed = formatDeviationValue({
+    fieldPath,
+    value: anomaly.observedValue,
+  });
   if (anomaly.baselineValue === null) return observed;
-  const baseline = formatNumber({ raw: String(anomaly.baselineValue) });
-  const sign = anomaly.direction === "below" ? "-" : "+";
-  const sigma =
-    anomaly.kind === "spike" && Number.isFinite(anomaly.deviation)
-      ? ` (${sign}${Math.abs(anomaly.deviation).toFixed(1)}σ)`
+  const baseline = formatDeviationValue({
+    fieldPath,
+    value: anomaly.baselineValue,
+  });
+  const observedNumber = Number(anomaly.observedValue);
+  const factor =
+    anomaly.kind === "spike" &&
+    anomaly.baselineValue > 0 &&
+    Number.isFinite(observedNumber) &&
+    observedNumber > 0
+      ? anomaly.direction === "below"
+        ? `${(anomaly.baselineValue / observedNumber).toFixed(1)}x lower`
+        : `${(observedNumber / anomaly.baselineValue).toFixed(1)}x higher`
       : "";
-  return `${observed} against a ${baseline} baseline${sigma}`;
+  return `${observed}, usually ${baseline}${factor ? ` (${factor})` : ""}`;
+}
+
+/** Tooltip text for the sigma value ("3.1 standard deviations above normal"). */
+export function describeDeviationDetail({
+  anomaly,
+}: {
+  anomaly: Pick<AnomalyDto, "deviation" | "kind" | "direction">;
+}): string | undefined {
+  if (anomaly.kind !== "spike" || !Number.isFinite(anomaly.deviation)) {
+    return undefined;
+  }
+  const amount = Math.abs(anomaly.deviation).toFixed(1);
+  const side = anomaly.direction === "below" ? "below" : "above";
+  return `${amount} standard deviations ${side} normal`;
 }
 
 function formatNumber({ raw }: { raw: string }): string {
@@ -157,4 +205,52 @@ export function anomalyStateWord({
       return "Recovered";
     }
   }
+}
+
+/**
+ * The sentence under an empty anomaly list. With no health checks at all the
+ * list is empty because nothing is being watched yet, which must not read as
+ * an all-clear.
+ */
+export function emptyDescription({
+  view,
+  scope,
+  hasChecks,
+}: {
+  view: DetectedView;
+  scope: "all" | "visible";
+  hasChecks: boolean;
+}): string {
+  if (view === "suppressed") {
+    return "Suppress an anomaly from the Open list to hide it here.";
+  }
+  if (view === "history") {
+    return "Nothing started in this time range. Pick a longer period in the top bar to look further back.";
+  }
+  if (!hasChecks && scope === "all") {
+    return "Anomaly detection learns from health check results. Add a health check and anomalies show here once it has history.";
+  }
+  if (view === "early") {
+    return "Unusual readings show here until they are confirmed or go back to normal.";
+  }
+  return "Nothing is out of the ordinary right now. Anomaly detection compares each health check result with its learned baseline.";
+}
+
+/**
+ * The Monitors landing card line. Anomalies are learned from health check
+ * history, so with no health checks the card says so instead of "No open
+ * anomalies".
+ */
+export function anomalyLandingLine({
+  open,
+  checkCount,
+}: {
+  open: number;
+  checkCount: number | undefined;
+}): { text: string; tone: "degraded" | "neutral" } {
+  if (open > 0) {
+    return { text: `${open} open ${open === 1 ? "anomaly" : "anomalies"}`, tone: "degraded" };
+  }
+  if (checkCount === 0) return { text: "Not set up yet", tone: "neutral" };
+  return { text: "No open anomalies", tone: "neutral" };
 }

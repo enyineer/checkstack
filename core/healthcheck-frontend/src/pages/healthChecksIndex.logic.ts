@@ -140,6 +140,22 @@ export function countFailingChecks({
   return failing;
 }
 
+/** How many checks are Degraded (and not Down) on at least one system. Paused checks are left out. */
+export function countDegradedChecks({
+  rollups,
+  pausedIds,
+}: {
+  rollups: ReadonlyMap<string, CheckRollup>;
+  pausedIds?: ReadonlySet<string>;
+}): number {
+  let degraded = 0;
+  for (const [configurationId, rollup] of rollups) {
+    if (pausedIds?.has(configurationId)) continue;
+    if (rollup.kind === "degraded") degraded += 1;
+  }
+  return degraded;
+}
+
 /** What is failing, from the one bulk matrix: the Monitors landing and the index agree. */
 export interface FailingSummary {
   /** Checks that are Down on at least one system (paused ones left out). */
@@ -203,4 +219,36 @@ export function failingSummaryText({
     );
   }
   return parts.length === 0 ? undefined : parts.join(", ");
+}
+
+/**
+ * The line on the Monitors landing card. Nothing configured is NEVER the
+ * all-clear phrase: with no health checks the card says so instead of
+ * "No checks failing".
+ */
+export function landingStatLine({
+  failingText,
+  degradedCount = 0,
+  checkCount,
+  scopeOfRead,
+}: {
+  failingText: string | undefined;
+  /** Checks that are Degraded (not Down) on at least one system. */
+  degradedCount?: number;
+  checkCount: number | undefined;
+  scopeOfRead: "visible" | "all";
+}): { text: string; tone: "down" | "degraded" | "neutral" } {
+  const degradedText = degradedCount > 0 ? `${degradedCount} degraded` : undefined;
+  if (failingText !== undefined) {
+    return { text: [failingText, degradedText].filter(Boolean).join(", "), tone: "down" };
+  }
+  if (degradedText !== undefined) return { text: degradedText, tone: "degraded" };
+  if (checkCount === 0) return { text: "Not set up yet", tone: "neutral" };
+  return {
+    text:
+      scopeOfRead === "visible"
+        ? "None of the checks you can see failing"
+        : "No checks failing",
+    tone: "neutral",
+  };
 }

@@ -48,6 +48,12 @@ import {
 import { Edit2, Plus, Trash} from "lucide-react";
 import { MilestoneFeed } from "../components/MilestoneFeed";
 import {
+  describeMeasures,
+  describeObjective,
+  sloIdentity,
+} from "../components/sloDisplay.logic";
+import { useCheckNames } from "../useCheckNames";
+import {
   compareSloRows,
   sloRowView,
   type SloRowView,
@@ -59,6 +65,10 @@ interface SloRow {
   objective: SloObjective;
   view: SloRowView;
   systemName: string;
+  /** What the SLO measures: a check name or "Overall availability". */
+  measures: string;
+  /** Readable identity used in dialogs and labels. */
+  identity: string;
 }
 
 /**
@@ -98,6 +108,7 @@ const SlosPageContent: React.FC = () => {
   // label, so a failed or denied systems read never empties the table.
   const systemsData = readyData(catalogClient.listSystems.useGatedQuery({}));
   const systems = useMemo(() => systemsData?.systems ?? [], [systemsData]);
+  const checkNames = useCheckNames();
 
   const { canAccess } = accessApi.useResourceAccess({
     accessRule: sloAccess.slo.manage,
@@ -113,13 +124,30 @@ const SlosPageContent: React.FC = () => {
           systemFilter === undefined ||
           item.objective.systemId === systemFilter,
       )
-      .map((item) => ({
-        objective: item.objective,
-        view: sloRowView({ status: item.status }),
-        systemName: names.get(item.objective.systemId) ?? HIDDEN_SYSTEM_LABEL,
-      }))
+      .map((item) => {
+        const systemName =
+          names.get(item.objective.systemId) ?? HIDDEN_SYSTEM_LABEL;
+        const measures = describeMeasures({
+          healthCheckConfigurationId: item.objective.healthCheckConfigurationId,
+          checkName: checkNames.get(
+            item.objective.healthCheckConfigurationId ?? "",
+          ),
+        });
+        return {
+          objective: item.objective,
+          view: sloRowView({ status: item.status }),
+          systemName,
+          measures,
+          identity: sloIdentity({
+            systemName,
+            measures,
+            target: item.objective.target,
+            windowDays: item.objective.windowDays,
+          }),
+        };
+      })
       .toSorted((a, b) => compareSloRows({ a, b }));
-  }, [objectives, systems, systemFilter]);
+  }, [objectives, systems, systemFilter, checkNames]);
 
   const confirm = useConfirm();
   const navigate = useNavigate();
@@ -139,11 +167,10 @@ const SlosPageContent: React.FC = () => {
   const deleteMutation = sloClient.deleteObjective.useMutation({
     toast: { ok: "SLO deleted", fail: "Failed to delete SLO" },
   });
-  const requestDelete = async (id: string) => {
+  const requestDelete = async ({ id, identity }: { id: string; identity: string }) => {
     const confirmed = await confirm({
       title: "Delete SLO",
-      description:
-        "Delete this SLO? Its downtime events and daily snapshots are deleted too. This cannot be undone.",
+      description: `Delete the SLO for ${identity}? Its history is deleted too. This cannot be undone.`,
       confirmLabel: "Delete",
       variant: "danger",
     });
@@ -157,7 +184,7 @@ const SlosPageContent: React.FC = () => {
       <RowActions>
         <RowAction
           icon={Edit2}
-          label={`Edit SLO for ${row.systemName}`}
+          label={`Edit SLO for ${row.identity}`}
           onClick={() =>
             void navigate(
               resolveRoute(sloRoutes.routes.edit, { sloId: row.objective.id }),
@@ -166,9 +193,11 @@ const SlosPageContent: React.FC = () => {
         />
         <RowAction
           icon={Trash}
-          label={`Delete SLO for ${row.systemName}`}
+          label={`Delete SLO for ${row.identity}`}
           tone="destructive"
-          onClick={() => void requestDelete(row.objective.id)}
+          onClick={() =>
+            void requestDelete({ id: row.objective.id, identity: row.identity })
+          }
         />
       </RowActions>
     ) : null;
@@ -195,11 +224,18 @@ const SlosPageContent: React.FC = () => {
           to={resolveRoute(catalogRoutes.routes.systemDetail, {
             systemId: row.objective.systemId,
           })}
-          className="font-mono text-link hover:underline"
+          className="text-link hover:underline"
         >
           {row.systemName}
         </Link>
       ),
+    },
+    {
+      id: "measures",
+      header: "Measures",
+      sortValue: (row) => row.measures,
+      searchValue: (row) => row.measures,
+      cell: (row) => <span className="text-foreground">{row.measures}</span>,
     },
     {
       id: "objective",
@@ -210,9 +246,12 @@ const SlosPageContent: React.FC = () => {
           to={resolveRoute(sloRoutes.routes.detail, {
             sloId: row.objective.id,
           })}
-          className="font-mono numeric text-foreground hover:underline"
+          className="numeric text-foreground hover:underline"
         >
-          {row.objective.target}% over {row.objective.windowDays}d
+          {describeObjective({
+            target: row.objective.target,
+            windowDays: row.objective.windowDays,
+          })}
         </Link>
       ),
     },
@@ -237,7 +276,11 @@ const SlosPageContent: React.FC = () => {
     },
     {
       id: "burn",
-      header: "Burn rate",
+      header: (
+        <span title="How fast the error budget is being used. 1x uses it up exactly at the end of the window.">
+          Burn rate
+        </span>
+      ),
       cell: (row) => (
         <span className="font-mono text-sm numeric">
           {row.view.burnRateText}
@@ -299,7 +342,7 @@ const SlosPageContent: React.FC = () => {
       {systemFilter && (
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">System</span>
-          <span className="font-mono">
+          <span className="font-medium">
             {resolveSystemLabel({ systems, systemId: systemFilter })}
           </span>
           <Button
@@ -334,7 +377,7 @@ const SlosPageContent: React.FC = () => {
             <EmptyState
               ownsCreateAction
               title="No SLOs yet"
-              description="An SLO turns uptime into a target you hold a system to, such as healthy 99.9% of the time over 30 days. Checkstack tracks the error budget from your health check history."
+              description="An SLO (service level objective) is a reliability target for a system, such as healthy 99.9% of the time over 30 days. Checkstack tracks how much downtime is left from your health check history."
               actions={
                 canCreate ? (
                   <Button onClick={openCreate}>
@@ -354,7 +397,7 @@ const SlosPageContent: React.FC = () => {
           renderMobileCard={(row) => (
             <div className="rounded-md border border-border bg-card p-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate font-mono">{row.systemName}</span>
+                <span className="truncate font-medium">{row.systemName}</span>
                 <span className="inline-flex items-center gap-2 text-sm">
                   <StatusGlyph status={row.view.kind} />
                   {row.view.word}
@@ -367,8 +410,12 @@ const SlosPageContent: React.FC = () => {
                 />
               </div>
               <div className="mt-2 text-xs text-muted-foreground">
-                {row.objective.target}% over {row.objective.windowDays}d · burn{" "}
-                {row.view.burnRateText}
+                {row.measures} ·{" "}
+                {describeObjective({
+                  target: row.objective.target,
+                  windowDays: row.objective.windowDays,
+                })}{" "}
+                · burn rate {row.view.burnRateText}
               </div>
               <div className="mt-2">{rowActions(row)}</div>
             </div>

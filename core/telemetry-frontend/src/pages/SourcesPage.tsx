@@ -207,20 +207,19 @@ export function SourcesPage() {
             />
           </span>
         ) : (
-          <span className="text-xs text-muted-foreground">{STATUS_WORD.up}</span>
+          <StatusBadge status="up" size="sm" label={STATUS_WORD.up} />
         );
       },
     },
     {
       id: "lastRun",
-      header: "Last run",
+      header: "Last activity",
       desktopOnly: true,
       sortValue: (s) => (s.lastRunAt ? new Date(s.lastRunAt).getTime() : 0),
       cell: (s) => {
         const health = deriveSourceHealth(s);
         return (
           <span className="text-sm text-muted-foreground tabular-nums">
-            {health.timeLabel === "ran" ? "Ran " : "Updated "}
             {formatRelativeTime(health.timeAt)}
           </span>
         );
@@ -249,6 +248,11 @@ export function SourcesPage() {
                 aria-label={
                   isPushType(descriptor)
                     ? "Rotate source token"
+                    : "Rotate webhook secret"
+                }
+                title={
+                  isPushType(descriptor)
+                    ? "Token: show or replace the source token"
                     : "Rotate webhook secret"
                 }
                 onClick={() => setRotateState({ source: s, descriptor })}
@@ -297,9 +301,9 @@ export function SourcesPage() {
           title={
             scope === "visible"
               ? emptyStateTitle({ resource: "sources", scope })
-              : "Ingest telemetry from anywhere"
+              : "Send logs, metrics and traces to Checkstack"
           }
-          description="A source pushes, pulls, or receives telemetry from an external system - an OTLP shipper, a Prometheus endpoint, a vendor webhook, a syslog listener - and routes it into your log and metric streams."
+          description="Connect a tool that already collects your logs, metrics or traces, for example OpenTelemetry or Prometheus. Checkstack stores them in streams and links them to your systems."
           steps={
             sourceTypes.length === 0
               ? [
@@ -322,6 +326,61 @@ export function SourcesPage() {
           searchable
           searchPlaceholder="Search sources..."
           defaultSort={{ columnId: "name", direction: "asc" }}
+          renderMobileCard={(s) => {
+            const descriptor = typeIndex.get(s.sourceTypeId);
+            return (
+              <div className="rounded-md border border-border bg-card p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate font-medium text-foreground">
+                    {s.name}
+                  </span>
+                  <StatusBadge
+                    status={s.enabled ? "up" : "paused"}
+                    label={s.enabled ? "On" : "Off"}
+                    size="sm"
+                  />
+                </div>
+                <div className="mt-1 text-sm text-muted-foreground">
+                  {descriptor?.displayName ?? "Unknown type"}
+                </div>
+                <div className="mt-2">
+                  <SourceBindingsSummary
+                    bindings={s.bindings}
+                    bindingStreamNames={s.bindingStreamNames}
+                  />
+                </div>
+                {canAccess(s.id) && descriptor && (
+                  <div className="mt-2 flex gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        void navigate(sourceEditHref({ sourceId: s.id }))
+                      }
+                    >
+                      Edit
+                    </Button>
+                    {(isWebhookType(descriptor) || isPushType(descriptor)) && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setRotateState({ source: s, descriptor })}
+                      >
+                        Token
+                      </Button>
+                    )}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void requestDelete(s)}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                )}
+              </div>
+            );
+          }}
         />
         )}
       </QueryBoundary>

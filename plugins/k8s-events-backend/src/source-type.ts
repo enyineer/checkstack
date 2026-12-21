@@ -27,7 +27,7 @@ export const k8sEventsSourceType = defineTelemetrySourceType<K8sEventsConfig>({
   id: K8S_EVENTS_TYPE_ID,
   label: "Kubernetes events",
   description:
-    "Poll a Kubernetes cluster's events.k8s.io/v1 events and stream them as logs.",
+    "Checkstack regularly reads the events of a Kubernetes cluster and stores them as logs.",
   icon: "Boxes",
   signals: ["logs"],
   // The REGISTERED schema re-annotates the pure common schema's secret field

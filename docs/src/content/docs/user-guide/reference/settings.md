@@ -52,7 +52,7 @@ On **Secrets**, the **Used by** column names the health checks, automations, int
 | Script packages | `/settings/script-packages` | npm packages scripts may import, and the script sandbox policy |
 | Storage | `/settings/storage` | Where Checkstack keeps files: the adapter for small and large files (Postgres, a local folder or S3-compatible storage), a connection test, usage per feature, moving files and clean-up. See [Choose where Checkstack stores files](/checkstack/user-guide/guides/configure-storage/) |
 | Findability | `/settings/findability` | Opt-in, aggregate findability telemetry and its report (see [Findability telemetry](/checkstack/user-guide/reference/findability-telemetry/)) |
-| Health checks | `/settings/health-checks` | Defaults every health check uses unless it sets its own: the notification default (**Do not notify when a system gets better but is not yet healthy**, saved as soon as you switch it), and the built-in status thresholds and run history retention, shown read-only |
+| Health checks | `/settings/health-checks` | Defaults every health check uses unless it sets its own: the notification default (**Stay quiet when a system improves but is not yet healthy**, saved as soon as you switch it), and the built-in status thresholds and run history retention, shown read-only |
 | Usage reporting | `/settings/usage-reporting` | What anonymous usage data this instance shares, and a preview of the next report (see [Usage reporting](/checkstack/user-guide/reference/usage-reporting/)) |
 
 **About Checkstack** (`/settings/about`) shows the release and core versions and every loaded plugin. Open it from the link under the settings navigation or from **About Checkstack** in the account menu.

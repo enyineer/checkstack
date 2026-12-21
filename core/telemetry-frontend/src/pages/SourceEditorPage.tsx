@@ -446,11 +446,11 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
         <Card className="max-w-3xl">
           <CardHeader>
             <CardTitle>
-              {reveal.reveal.kind === "push" ? "Copy the push token" : "Copy the webhook secret"}
+              {reveal.reveal.kind === "push" ? "Copy the source token" : "Copy the webhook secret"}
             </CardTitle>
             <CardDescription>
               {reveal.reveal.kind === "push"
-                ? "Ship telemetry to these endpoints with this token. It is shown once: Checkstack keeps only a hash."
+                ? "Use this token in your tool to send data to the addresses below. It is shown once: Checkstack keeps only a scrambled copy, so copy it now."
                 : "Point your webhook at this endpoint and sign with this secret. It is shown once."}
             </CardDescription>
           </CardHeader>
@@ -633,6 +633,8 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
 
         <EditorSaveBar
           mode={mode}
+          // Nothing to create until a type is chosen: the button is off and says why.
+          {...(mode === "create" && !descriptor ? { readOnlyReason: "Choose a source type first." } : {})}
           createLabel="Create source"
           saveLabel="Save changes"
           summary={sourceSaveSummary({ mode, descriptor, values })}
@@ -659,7 +661,9 @@ function connectionDescription({
 }): string {
   const keep = mode === "edit" ? " Leave a secret blank to keep its stored value." : "";
   if (isPushType(descriptor)) {
-    return `Your shippers send to these endpoints with the source's token.${keep}`;
+    // A push source has no secret field here: its token is shown or replaced
+    // from the Sources list, so no "leave blank" hint.
+    return "Where your tools send data. Show or replace the token with the Token button on the Sources list.";
   }
   if (isPullType(descriptor)) {
     return `Where Checkstack polls and the credentials it uses. Secrets are stored encrypted.${keep}`;

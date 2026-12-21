@@ -5,7 +5,6 @@ import {
   readyData,
   useApi,
   usePluginClient,
-  ExtensionSlot,
   useBreadcrumbLabel,
 } from "@checkstack/frontend-api";
 import {
@@ -13,7 +12,6 @@ import {
   healthCheckAccess,
   healthCheckResourceTypes,
   HealthCheckApi,
-  HealthCheckConfigDetailsSlot,
   DEFAULT_RETENTION_CONFIG,
   healthCheckTarget,
 } from "@checkstack/healthcheck-common";
@@ -330,7 +328,9 @@ const HealthCheckHistoryDetailPageContent = () => {
   const canPrev = adjacentFor("prev").kind !== "none";
   const canNext = adjacentFor("next").kind !== "none";
 
-  const defaultRange = getDefaultDateRange();
+  // The default range is computed ONCE: a fresh one every render differs by a
+  // few milliseconds, which made "Clear filters" show with no filter set.
+  const [defaultRange] = useState(getDefaultDateRange);
   // The date range is a filter too, but it is not part of the facet state, so
   // the page keeps its own Clear button (and the bar renders none) - otherwise
   // a widened range alone would leave nothing to reset it with.
@@ -399,17 +399,6 @@ const HealthCheckHistoryDetailPageContent = () => {
         </div>
       }
     >
-      {/* "Who can change this" — filled by auth-frontend; renders nothing when
-          the configuration is not team-scoped. */}
-      {configurationId && (
-        <div className="mb-4">
-          <ExtensionSlot
-            slot={HealthCheckConfigDetailsSlot}
-            context={{ configurationId }}
-          />
-        </div>
-      )}
-
       {/* Filter bar */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <DateRangeFilter
@@ -501,7 +490,7 @@ const HealthCheckHistoryDetailPageContent = () => {
             <EmptyState
               icon={<MousePointerClick className="h-10 w-10" />}
               title="Select a run"
-              description="Pick a run on the left to see its verdict, the rule that decided it, the response and its timing. Keys: j/k walk runs, x marks one to compare, d toggles the diff."
+              description="Pick a run on the left to see its verdict, the rule that decided it, the response and its timing. Keyboard: J and K move to the next or previous run, X marks a run to compare, D shows the differences."
             />
           ) : (
             <div

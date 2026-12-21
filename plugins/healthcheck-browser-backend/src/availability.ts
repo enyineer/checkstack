@@ -22,7 +22,14 @@ const CANDIDATE_EXECUTABLES = [
 
 export type BrowserAvailability =
   | { available: true; executablePath: string }
-  | { available: false; reason: string; code: "no-browser" | "no-sandbox" };
+  | {
+      available: false;
+      /** What a user sees: one short sentence, no deployment internals. */
+      reason: string;
+      /** What an operator needs (images, env vars, kernel features): logs and docs. */
+      detail: string;
+      code: "no-browser" | "no-sandbox";
+    };
 
 /** The Chromium binary to run, or undefined when this node has none. */
 export function resolveBrowserExecutable({
@@ -74,8 +81,9 @@ export function assessBrowserAvailability({
     return {
       available: false,
       code: "no-browser",
-      reason:
-        "Browser unavailable: this node has no browser. Run Checkstack from the checkstack-browser image (or the satellite from checkstack-satellite-browser), or set CHECKSTACK_BROWSER_EXECUTABLE to a Chromium binary.",
+      reason: "This server can't run browser checks.",
+      detail:
+        "This node has no browser. Run Checkstack from the checkstack-browser image (or the satellite from checkstack-satellite-browser), or set CHECKSTACK_BROWSER_EXECUTABLE to a Chromium binary.",
     };
   }
   const missing = missingSandboxPrimitives({ caps });
@@ -83,7 +91,8 @@ export function assessBrowserAvailability({
     return {
       available: false,
       code: "no-sandbox",
-      reason: `Browser unavailable: the browser only runs inside the kernel sandbox, and this node lacks ${missing.join(", ")}. Browser checks never run unsandboxed and Chromium's own sandbox is never turned off. See the script sandbox documentation for the container settings.`,
+      reason: "This server can't run browser checks safely yet.",
+      detail: `The browser only runs inside the kernel sandbox, and this node lacks ${missing.join(", ")}. Browser checks never run unsandboxed and Chromium's own sandbox is never turned off. See the script sandbox documentation for the container settings.`,
     };
   }
   return { available: true, executablePath };

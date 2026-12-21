@@ -1,3 +1,5 @@
+import { describeMeasures } from "../components/sloDisplay.logic";
+import { useCheckNames } from "../useCheckNames";
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
@@ -60,6 +62,7 @@ const noSubmit = () => {};
  * preselects the system of a new SLO.
  */
 const SloEditorPageContent: React.FC = () => {
+  const checkNames = useCheckNames();
   const { sloId } = useParams<{ sloId: string }>();
   const mode: "create" | "edit" = sloId ? "edit" : "create";
   const [searchParams] = useSearchParams();
@@ -252,10 +255,17 @@ const SloEditorPageContent: React.FC = () => {
               <div>
                 <dt className="text-muted-foreground">Measures</dt>
                 <dd className="font-medium">
-                  {hasHealthCheck
-                    ? (editor.data?.status.healthCheckConfigurationName ??
-                      "One health check of the system")
-                    : "The system's overall availability"}
+                  {describeMeasures({
+                    healthCheckConfigurationId:
+                      editor.data?.objective.healthCheckConfigurationId ??
+                      null,
+                    checkName:
+                      editor.data?.status.healthCheckConfigurationName ??
+                      checkNames.get(
+                        editor.data?.objective.healthCheckConfigurationId ??
+                          "",
+                      ),
+                  })}
                 </dd>
               </div>
             </dl>

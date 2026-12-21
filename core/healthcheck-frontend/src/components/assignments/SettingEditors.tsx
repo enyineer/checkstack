@@ -233,8 +233,8 @@ export function LocationsEditor({
           className={`text-xs ${includeLocal ? "text-warning" : "text-muted-foreground"}`}
           data-testid="location-unavailable-local"
         >
-          {includeLocal ? "Cannot run this check, so it will fail here: " : "Not available for this check: "}
           {localUnavailableReason}
+          {includeLocal ? " The check will fail here." : " Not offered for this check."}
         </p>
       )}
       {satellites.length > 0 && (
@@ -258,7 +258,7 @@ export function LocationsEditor({
               className={`text-xs ${satellite.selected ? "text-warning" : "text-muted-foreground"}`}
             >
               <span className="font-medium">{satellite.name}</span>
-              {satellite.selected ? " is selected but cannot run this check: " : " is not offered for this check: "}
+              {satellite.selected ? " is selected but cannot run this check. " : " is not offered for this check. "}
               {satellite.reason}
             </li>
           ))}
@@ -308,7 +308,7 @@ export function EnvironmentsEditor({
         options={[
           { value: "all", label: "All" },
           { value: "specific", label: "Only these" },
-          { value: "none", label: "None" },
+          { value: "none", label: "No environment" },
         ]}
         onValueChange={setMode}
       />

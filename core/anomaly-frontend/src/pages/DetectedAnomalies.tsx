@@ -10,25 +10,25 @@ import {
   type AnomalyDto,
 } from "@checkstack/anomaly-common";
 import { catalogRoutes } from "@checkstack/catalog-common";
+import { healthcheckRoutes } from "@checkstack/healthcheck-common";
 import { resolveRoute } from "@checkstack/common";
 import {
   Button,
+  DataTable,
+  formatDateTime,
   EmptyState,
   Skeleton,
   StatusGlyph,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   QueryBoundary,
+  type DataTableColumn,
 } from "@checkstack/ui";
 import {
   DETECTED_VIEWS,
   anomalyPageInput,
   anomalyStateWord,
   describeDeviation,
+  describeDeviationDetail,
+  emptyDescription,
   detectedViewCount,
   type DetectedView,
 } from "./anomaliesPage.logic";
@@ -128,6 +128,112 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
   // Paging controls only: the table body reads the page through QueryBoundary.
   const nextCursor = readyData(pageQuery)?.nextCursor ?? null;
 
+  /** Everything a row shows, resolved once so table and card agree. */
+  const rowView = (anomaly: AnomalyDto) => {
+    const field = parseFieldPath(anomaly.fieldPath);
+    const environmentName = anomaly.environmentId
+      ? environmentNames.get(anomaly.environmentId)
+      : undefined;
+    return {
+      kind: anomalyStateToKind({ state: anomaly.state }),
+      systemName: systemNames.get(anomaly.systemId) ?? "Unknown system",
+      environmentName,
+      checkName: checkNames.get(anomaly.configurationId) ?? "Health check",
+      measurement: `${field.label}${field.source ? ` · ${field.source}` : ""}${
+        anomaly.kind === "drift" ? " · changed" : ""
+      }`,
+      deviation: describeDeviation({ anomaly, fieldPath: anomaly.fieldPath }),
+      deviationDetail: describeDeviationDetail({ anomaly }),
+      started: formatDistanceToNow(new Date(anomaly.startedAt), {
+        addSuffix: true,
+      }),
+    };
+  };
+
+  const columns: DataTableColumn<AnomalyDto>[] = [
+    {
+      id: "state",
+      header: "State",
+      cell: (anomaly) => (
+        <span className="inline-flex items-center gap-2 whitespace-nowrap">
+          <StatusGlyph status={rowView(anomaly).kind} />
+          {anomalyStateWord({ anomaly })}
+        </span>
+      ),
+    },
+    {
+      id: "system",
+      header: "System",
+      cell: (anomaly) => {
+        const row = rowView(anomaly);
+        return (
+          <>
+            <Link
+              to={resolveRoute(catalogRoutes.routes.systemDetail, {
+                systemId: anomaly.systemId,
+              })}
+              className="text-link hover:underline"
+            >
+              {row.systemName}
+            </Link>
+            {row.environmentName && (
+              <span className="ml-2 text-xs text-muted-foreground">
+                {row.environmentName}
+              </span>
+            )}
+          </>
+        );
+      },
+    },
+    {
+      id: "measurement",
+      header: "Health check and measurement",
+      cell: (anomaly) => {
+        const row = rowView(anomaly);
+        return (
+          <>
+            <div className="text-foreground">{row.checkName}</div>
+            <div className="text-xs text-muted-foreground">
+              {row.measurement}
+            </div>
+          </>
+        );
+      },
+    },
+    {
+      id: "deviation",
+      header: "Deviation",
+      cell: (anomaly) => {
+        const row = rowView(anomaly);
+        return (
+          <span className="numeric text-sm" title={row.deviationDetail}>
+            {row.deviation}
+          </span>
+        );
+      },
+    },
+    {
+      id: "started",
+      header: "Started",
+      desktopOnly: true,
+      cell: (anomaly) => (
+        <time
+          dateTime={anomaly.startedAt}
+          className="whitespace-nowrap text-sm text-muted-foreground"
+        >
+          {rowView(anomaly).started}
+        </time>
+      ),
+    },
+    {
+      id: "actions",
+      header: <span className="sr-only">Actions</span>,
+      headClassName: "text-right",
+      cellClassName: "text-right",
+      cell: (anomaly) => <SuppressAction anomaly={anomaly} />,
+    },
+  ];
+
   return (
     <div className="space-y-4">
       <div
@@ -150,14 +256,36 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
                   : "rounded-sm px-3 py-1 text-sm text-muted-foreground hover:text-foreground"
               }
             >
-              {option.label}
+              {/* The bold width is reserved so the control never jumps. */}
+              <span className="inline-grid whitespace-nowrap">
+                <span
+                  aria-hidden
+                  className="invisible col-start-1 row-start-1 font-bold"
+                >
+                  {option.label}
+                </span>
+                <span className="col-start-1 row-start-1 text-center">
+                  {option.label}
+                </span>
+              </span>
               {count !== undefined && (
-                <span className="ml-1.5 font-mono text-xs numeric">{count}</span>
+                <span className="ml-1.5 text-xs numeric">{count}</span>
               )}
             </button>
           );
         })}
       </div>
+      {view === "open" && (
+        <p className="text-sm text-muted-foreground">
+          Confirmed anomalies and unusual readings that are being watched.
+        </p>
+      )}
+      {view === "suppressed" && (
+        <p className="text-sm text-muted-foreground">
+          Anomalies someone hid from the Open list. They come back if the
+          reading changes.
+        </p>
+      )}
       {view === "early" && (
         <p className="text-sm text-muted-foreground">
           Unusual readings that have not been confirmed yet. They don&apos;t
@@ -166,8 +294,9 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
       )}
       {view === "history" && (
         <p className="text-sm text-muted-foreground">
-          Anomalies that started in the selected time range, recovered ones
-          included.
+          Anomalies that started between {formatDateTime(range.start)} and{" "}
+          {formatDateTime(range.end)}, recovered ones included. Change the
+          period with the time range in the top bar.
         </p>
       )}
 
@@ -184,97 +313,75 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
             title={
               view === "early"
                 ? "No early signals"
-                : view === "open"
-                  ? scope === "visible"
-                    ? "No open anomalies you can see"
-                    : "No open anomalies"
-                  : "No anomalies to show"
+                : view === "suppressed"
+                  ? "No suppressed anomalies"
+                  : view === "history"
+                    ? "No anomalies in this period"
+                    : scope === "visible"
+                      ? "No open anomalies you can see"
+                      : "No open anomalies"
             }
-            description={
-              view === "open" && scope === "all"
-                ? "Anomaly detection compares each health check result with its learned baseline. Nothing is out of the ordinary right now."
-                : "Nothing matches this view and filter."
+            description={emptyDescription({
+              view,
+              scope,
+              hasChecks: checkNames.size > 0,
+            })}
+            actions={
+              checkNames.size === 0 && scope === "all" && view === "open" ? (
+                <Button asChild>
+                  <Link to={resolveRoute(healthcheckRoutes.routes.create)}>
+                    New health check
+                  </Link>
+                </Button>
+              ) : undefined
             }
           />
         )}
         isEmpty={(page) => page.items.length === 0}
       >
-        {({ items }) => (<div className="rounded-md border border-border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>State</TableHead>
-                <TableHead>System</TableHead>
-                <TableHead>Health check and field</TableHead>
-                <TableHead>Deviation</TableHead>
-                <TableHead>Started</TableHead>
-                <TableHead className="text-right">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((anomaly) => {
-                const field = parseFieldPath(anomaly.fieldPath);
-                const kind = anomalyStateToKind({ state: anomaly.state });
-                const systemName =
-                  systemNames.get(anomaly.systemId) ?? "Unknown system";
-                const environmentName = anomaly.environmentId
-                  ? environmentNames.get(anomaly.environmentId)
-                  : undefined;
-                return (
-                  <TableRow key={anomaly.id}>
-                    <TableCell>
-                      <span className="inline-flex items-center gap-2">
-                        <StatusGlyph status={kind} />
-                        {anomalyStateWord({ anomaly })}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <Link
-                        to={resolveRoute(catalogRoutes.routes.systemDetail, {
-                          systemId: anomaly.systemId,
-                        })}
-                        className="font-mono text-link hover:underline"
-                      >
-                        {systemName}
-                      </Link>
-                      {environmentName && (
-                        <span className="ml-2 text-xs text-muted-foreground">
-                          {environmentName}
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="text-foreground">
-                        {checkNames.get(anomaly.configurationId) ??
-                          "Health check"}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {field.label}
-                        {field.source && ` · ${field.source}`}
-                        {anomaly.kind === "drift" && " · drift"}
-                      </div>
-                    </TableCell>
-                    <TableCell className="font-mono text-sm numeric">
-                      {describeDeviation({ anomaly })}
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      <time dateTime={anomaly.startedAt}>
-                        {formatDistanceToNow(new Date(anomaly.startedAt), {
-                          addSuffix: true,
-                        })}
-                      </time>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <SuppressAction anomaly={anomaly} />
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>)}
+        {({ items }) => (
+          <DataTable
+            data={items}
+            columns={columns}
+            getRowId={(anomaly) => anomaly.id}
+            renderMobileCard={(anomaly) => {
+              const row = rowView(anomaly);
+              return (
+                <div className="rounded-md border border-border bg-card p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <Link
+                      to={resolveRoute(catalogRoutes.routes.systemDetail, {
+                        systemId: anomaly.systemId,
+                      })}
+                      className="truncate font-medium text-link hover:underline"
+                    >
+                      {row.systemName}
+                    </Link>
+                    <span className="inline-flex shrink-0 items-center gap-2 text-sm">
+                      <StatusGlyph status={row.kind} />
+                      {anomalyStateWord({ anomaly })}
+                    </span>
+                  </div>
+                  <div className="mt-1 text-sm text-foreground">
+                    {row.checkName}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {row.measurement}
+                  </div>
+                  <div className="mt-2 text-sm" title={row.deviationDetail}>
+                    {row.deviation}
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    Started {row.started}
+                  </div>
+                  <div className="mt-2">
+                    <SuppressAction anomaly={anomaly} />
+                  </div>
+                </div>
+              );
+            }}
+          />
+        )}
       </QueryBoundary>
 
       {(cursors.length > 0 || nextCursor !== null) && (

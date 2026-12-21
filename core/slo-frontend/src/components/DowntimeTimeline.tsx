@@ -1,8 +1,8 @@
 import React from "react";
-import { Badge, usePerformance } from "@checkstack/ui";
+import { Badge, formatDateTime, usePerformance } from "@checkstack/ui";
 import { Clock } from "lucide-react";
-import { formatDistanceToNow, format } from "date-fns";
-import { formatDowntimeDuration } from "./sloDisplay.logic";
+import { formatDistanceToNow } from "date-fns";
+import { formatDowntimeDuration, upstreamSystemLabel } from "./sloDisplay.logic";
 
 interface DowntimeEvent {
   id: string;
@@ -68,8 +68,8 @@ export const DowntimeTimeline: React.FC<DowntimeTimelineProps> = ({
                     variant={isSelf ? "destructive" : "outline"}
                   >
                     {isSelf
-                      ? "Self"
-                      : `Upstream: ${event.upstreamSystemName ?? "Unknown system"}`}
+                      ? "This system"
+                      : `Upstream: ${upstreamSystemLabel({ name: event.upstreamSystemName })}`}
                   </Badge>
                   {isOngoing && (
                     <Badge variant="destructive">Ongoing</Badge>
@@ -83,9 +83,9 @@ export const DowntimeTimeline: React.FC<DowntimeTimelineProps> = ({
                 <div className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground">
                   <Clock className="w-3 h-3" />
                   <span>
-                    {format(new Date(event.startTime), "MMM d, HH:mm")}
+                    {formatDateTime(event.startTime)}
                     {event.endTime
-                      ? ` → ${format(new Date(event.endTime), "HH:mm")}`
+                      ? ` → ${formatDateTime(event.endTime)}`
                       : ""}
                   </span>
                   <span className="text-muted-foreground/50">·</span>

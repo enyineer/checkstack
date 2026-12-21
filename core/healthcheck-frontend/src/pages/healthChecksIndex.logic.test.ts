@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  landingStatLine,
   checkRowKind,
   countFailingChecks,
   failingSummaryText,
@@ -178,5 +179,31 @@ describe("summarizeFailing (the Monitors landing and the index agree)", () => {
     expect(
       failingSummaryText({ summary: { failingChecks: 0, systemsDownWithoutCheck: 0 } }),
     ).toBeUndefined();
+  });
+});
+
+describe("landingStatLine", () => {
+  it("never reads as an all-clear when no health check exists", () => {
+    const line = landingStatLine({ failingText: undefined, checkCount: 0, scopeOfRead: "all" });
+    expect(line.text).toBe("Not set up yet");
+    expect(line.text).not.toMatch(/failing/i);
+  });
+  it("says no checks failing once checks exist", () => {
+    expect(landingStatLine({ failingText: undefined, checkCount: 3, scopeOfRead: "all" }).text).toBe("No checks failing");
+  });
+  it("reports failures first", () => {
+    expect(landingStatLine({ failingText: "2 checks failing", checkCount: 3, scopeOfRead: "all" }).tone).toBe("down");
+  });
+});
+
+describe("landingStatLine degraded", () => {
+  it("counts degraded checks instead of reading all clear", () => {
+    const line = landingStatLine({ failingText: undefined, degradedCount: 1, checkCount: 3, scopeOfRead: "all" });
+    expect(line).toEqual({ text: "1 degraded", tone: "degraded" });
+  });
+  it("appends degraded to failing", () => {
+    expect(
+      landingStatLine({ failingText: "1 check failing", degradedCount: 2, checkCount: 3, scopeOfRead: "all" }).text,
+    ).toBe("1 check failing, 2 degraded");
   });
 });

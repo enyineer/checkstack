@@ -21,6 +21,7 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/dashboards-common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/maintenance-common": "workspace:*",
     "@checkstack/notification-frontend": "workspace:*",
     "@checkstack/problems-common": "workspace:*",

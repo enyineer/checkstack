@@ -2,7 +2,26 @@ import React from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import { QueryErrorState, usePagination, usePaginationSync } from "@checkstack/ui";
+import { SatelliteApi } from "@checkstack/satellite-common";
+import {
+  Button,
+  DataTableFilterBar,
+  DateRangeFilter,
+  QueryErrorState,
+  getDefaultDateRange,
+  useDataTableFilters,
+  usePagination,
+  usePaginationSync,
+  type DateRange,
+} from "@checkstack/ui";
+import {
+  runFacetIds,
+  runServerFilterInput,
+  runSourceControl,
+  runSourceFilterInput,
+  runStatusFilterInput,
+  runVerdictControl,
+} from "./runFilters.logic";
 import { resolveRoute } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
@@ -70,8 +89,27 @@ export const HealthCheckRunsPanel: React.FC<{
     [systems],
   );
 
+  // The same filters as a check's run history page: time range, verdict and
+  // location, all applied by the server so the total and every page agree.
+  // URL-backed, so a link to "the failing runs" reopens filtered.
+  const satelliteClient = usePluginClient(SatelliteApi);
+  const satellites = readyData(satelliteClient.listSatellites.useGatedQuery({}))?.satellites ?? [];
+  const filters = useDataTableFilters({ facetIds: runFacetIds });
+  const [defaultRange] = React.useState(getDefaultDateRange);
+  const [dateRange, setDateRange] = React.useState<DateRange>(defaultRange);
+  const sourceFilter = runSourceFilterInput({ filters: filters.state });
+  const statusFilter = runStatusFilterInput({ filters: filters.state });
+  const { verdictFilter } = runServerFilterInput({ filters: filters.state });
+  const filtersActive =
+    filters.active || dateRange.startDate.getTime() !== defaultRange.startDate.getTime();
+
   const runsQuery = healthCheckClient.getDetailedHistory.useGatedQuery({
     ...(configurationId ? { configurationId } : {}),
+    startDate: dateRange.startDate,
+    endDate: dateRange.endDate,
+    sourceFilter,
+    statusFilter,
+    verdictFilter,
     limit: pagination.limit,
     offset: pagination.offset,
     sortOrder: "desc",
@@ -105,6 +143,38 @@ export const HealthCheckRunsPanel: React.FC<{
   }
 
   return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <DateRangeFilter
+          value={dateRange}
+          onChange={(next) => {
+            setDateRange(next);
+            pagination.setPage(1);
+          }}
+        />
+        <DataTableFilterBar
+          filters={filters.state}
+          onFiltersChange={(next) => {
+            filters.setState(next);
+            pagination.setPage(1);
+          }}
+          facets={[runVerdictControl, runSourceControl({ satellites })]}
+          searchable={false}
+        />
+        {filtersActive && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setDateRange(getDefaultDateRange());
+              filters.clear();
+              pagination.setPage(1);
+            }}
+          >
+            Clear filters
+          </Button>
+        )}
+      </div>
     <HealthCheckRunsTable
       runs={runs}
       // Hold the rows until the names resolve: a run whose environment or
@@ -118,9 +188,11 @@ export const HealthCheckRunsPanel: React.FC<{
       subjects={{ systemNames, showCheck: configurationId === undefined }}
       pagination={pagination}
       emptyMessage={
-        configurationId
-          ? "No runs yet. A check runs on the systems it is assigned to, once per interval."
-          : "No health check runs found."
+        filtersActive
+          ? "No runs match the current filters."
+          : configurationId
+            ? "No runs yet. A check runs on the systems it is assigned to, once per interval."
+            : "No health check runs found."
       }
       onRowSelect={(run) =>
         navigate(
@@ -132,5 +204,6 @@ export const HealthCheckRunsPanel: React.FC<{
         )
       }
     />
+    </div>
   );
 };

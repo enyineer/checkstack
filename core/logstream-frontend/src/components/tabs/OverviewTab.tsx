@@ -1,3 +1,5 @@
+import { countLabel } from "@checkstack/common";
+import { currentRatePerMinute } from "@checkstack/telemetry-common";
 import { useMemo, useState } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -209,13 +211,13 @@ export function OverviewTab({
                           className="min-w-0 flex-1"
                         />
                         <span className="flex shrink-0 items-center gap-2">
-                          <span className="text-xs tabular-nums text-muted-foreground">
-                            {formatNumber(pattern.totalCount)}
-                          </span>
                           <StatusBadge
                             status={logSeverityToKind({ band: pattern.band })}
                             label={severityBandLabel(pattern.band)}
                           />
+                          <span className="text-xs tabular-nums text-muted-foreground">
+                            {countLabel({ count: pattern.totalCount, singular: "line" })}
+                          </span>
                         </span>
                       </button>
                     </li>
@@ -238,8 +240,13 @@ function OverviewTiles({ overview }: { overview: StreamOverview }) {
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       <StatTile
-        label="Rate / min"
-        value={formatNumber(overview.activity?.approxRatePerMinute ?? 0)}
+        label="Lines per minute"
+        value={formatNumber(
+          currentRatePerMinute({
+            rate: overview.activity?.approxRatePerMinute,
+            lastReceivedAt: overview.activity?.lastReceivedAt,
+          }),
+        )}
       />
       <StatTile
         label="Last received"
@@ -260,8 +267,8 @@ function OverviewTiles({ overview }: { overview: StreamOverview }) {
         tone={(totals?.warn ?? 0) > 0 ? "warn" : "default"}
       />
       <StatTile
-        label="Dropped in transit"
-        hoverTitle="Log lines dropped in transit from a satellite during a disconnect."
+        label="Lost on the way"
+        hoverTitle="Log lines lost while a satellite was disconnected from Checkstack."
         value={formatNumber(droppedInTransit)}
         tone={droppedInTransit > 0 ? "warn" : "default"}
       />

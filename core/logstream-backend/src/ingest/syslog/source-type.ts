@@ -283,11 +283,10 @@ export async function startSyslogListener(
  */
 export const syslogSourceType = defineTelemetrySourceType<SyslogSourceConfig>({
   id: "syslog",
-  label: "Syslog",
+  label: "Receive syslog",
   description:
-    "Receive RFC 5424 syslog over TCP (optionally TLS). Every line on the " +
-    "bound socket is routed to the bound log stream - the instance binding is " +
-    "the authorization, so no per-message token is needed.",
+    "Checkstack listens for syslog messages from routers, firewalls and " +
+    "servers, and stores them as logs.",
   icon: "Network",
   signals: ["logs"],
   config: new Versioned({ version: 1, schema: SyslogSourceConfigSchema }),

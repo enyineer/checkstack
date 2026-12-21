@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+  describeBudgetBalance,
+  describeBudgetRemaining,
+  describeMeasures,
+  describeObjective,
+  sloIdentity,
+  upstreamSystemLabel,
   classifyBudgetConsumption,
   classifyBurnRate,
   classifySloStatus,
@@ -156,5 +162,40 @@ describe("formatDowntimeDuration", () => {
     expect(formatDowntimeDuration({ durationSeconds: 60 * 60 })).toBe("1h");
     expect(formatDowntimeDuration({ durationSeconds: 90 * 60 })).toBe("1h 30m");
     expect(formatDowntimeDuration({ durationSeconds: 125 * 60 })).toBe("2h 5m");
+  });
+});
+
+describe("SLO identity", () => {
+  test("describes the objective in words", () => {
+    expect(describeObjective({ target: 99.9, windowDays: 30 })).toBe("99.9% over 30 days");
+    expect(describeObjective({ target: 99, windowDays: 1 })).toBe("99% over 1 day");
+  });
+  test("names the measured check or the overall availability", () => {
+    expect(describeMeasures({ healthCheckConfigurationId: null, checkName: undefined })).toBe("Overall availability");
+    expect(describeMeasures({ healthCheckConfigurationId: "x", checkName: "Orders MySQL" })).toBe("Orders MySQL");
+    expect(describeMeasures({ healthCheckConfigurationId: "x", checkName: undefined })).toBe("One health check");
+  });
+  test("builds a readable identity without ids", () => {
+    expect(
+      sloIdentity({ systemName: "checkout-api", measures: "Orders MySQL", target: 99.9, windowDays: 30 }),
+    ).toBe("checkout-api: Orders MySQL, 99.9% over 30 days");
+    expect(
+      sloIdentity({ systemName: "checkout-api", measures: "Overall availability", target: 99.9, windowDays: 30 }),
+    ).toBe("checkout-api, 99.9% over 30 days");
+  });
+});
+
+describe("error budget wording", () => {
+  test("remaining budget is never negative", () => {
+    expect(describeBudgetRemaining({ remainingMinutes: -71.8 })).toEqual({ value: "0", note: "Budget used up" });
+    expect(describeBudgetRemaining({ remainingMinutes: 12 })).toEqual({ value: "12.0" });
+  });
+  test("the balance says over budget instead of a negative number", () => {
+    expect(describeBudgetBalance({ remainingMinutes: -71.84 })).toBe("Over budget by 71.8 min");
+    expect(describeBudgetBalance({ remainingMinutes: 12 })).toBe("12.0 min left");
+  });
+  test("an unknown upstream system is a plain phrase", () => {
+    expect(upstreamSystemLabel({ name: null })).not.toMatch(/unknown/i);
+    expect(upstreamSystemLabel({ name: "db" })).toBe("db");
   });
 });

@@ -180,13 +180,14 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
       filterValue: (config) => (config.paused ? "paused" : "active"),
       filterOptions: HEALTHCHECK_STATUS_OPTIONS,
       filterAnyLabel: "Active and paused",
-      cellClassName: "numeric whitespace-nowrap text-muted-foreground",
+      cellClassName: "whitespace-nowrap tabular-nums text-muted-foreground",
       cell: (config) =>
         scheduleLabel({ intervalSeconds: config.intervalSeconds, paused: config.paused }),
     },
     {
       id: "systems",
       header: "Systems",
+      headClassName: "numeric",
       sortValue: (config) => rollups?.get(config.id)?.systemCount ?? 0,
       cellClassName: "numeric text-muted-foreground",
       cell: (config) => rollups?.get(config.id)?.systemCount ?? 0,

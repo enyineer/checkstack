@@ -5,6 +5,8 @@ import {
   ChartCard,
   TimeSeriesChart,
   DateRangeFilter,
+  DateRangePreset,
+  getPresetRange,
   Input,
   Select,
   SelectTrigger,
@@ -36,12 +38,9 @@ export interface MetricQuickChartProps {
 
 const PICKER_LIMIT = 200;
 
-function last6h(): DateRange {
-  const endDate = new Date();
-  return {
-    startDate: new Date(endDate.getTime() - 6 * 60 * 60 * 1000),
-    endDate,
-  };
+/** The default window: the last 24 hours, the first preset of the range picker. */
+function last24h(): DateRange {
+  return getPresetRange(DateRangePreset.Last24Hours);
 }
 
 /**
@@ -57,7 +56,7 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
   const navigate = useNavigate();
   const toast = useToast();
   const { isLowPower } = usePerformance();
-  const [range, setRange] = useState<DateRange>(last6h);
+  const [range, setRange] = useState<DateRange>(last24h);
   const [search, setSearch] = useState("");
   const [metricName, setMetricName] = useState<string | undefined>();
   const debouncedSearch = useDebouncedValue(search, 250);
@@ -167,9 +166,9 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
     <ChartCard
       title="Metric explorer"
       actions={
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           {/* Metric-picking controls wrap together as one unit... */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -243,7 +242,7 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
         <EmptyState
           icon={<LineChart className="h-6 w-6" />}
           title={namesLoading ? "Loading metrics..." : "Pick a metric to chart"}
-          description="Search and select one of this stream's metrics to see its windowed average and peak."
+          description="Choose one of this stream's metrics to see its average and peak over the selected time."
           footprint="chart"
         />
       )}

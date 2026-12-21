@@ -376,7 +376,9 @@ export function runToResultEnvelope({
     explained ??
     shape.message ??
     metadata.error ??
-    (shape.status === "healthy" ? "All rules passed" : "Check failed");
+    (shape.status === "healthy"
+      ? "All rules passed"
+      : "Check failed. No rule or error was recorded for this run.");
 
   return {
     verdict: verdictOf({ status: shape.status, transportFailed }),

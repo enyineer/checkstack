@@ -70,7 +70,7 @@ export const sandboxPolicyForm = defineForm(
       section: "filesystem",
     }),
     cpuSeconds: inSection(resources.cpuSeconds, { label: "CPU time", section: "resources" }),
-    memoryMb: mbField("Memory", "Max address space (RLIMIT_AS)."),
+    memoryMb: mbField("Memory", "The most memory a script may use."),
     maxOpenFiles: inSection(resources.maxOpenFiles, {
       label: "Max open files",
       section: "resources",
@@ -79,8 +79,8 @@ export const sandboxPolicyForm = defineForm(
       label: "Max processes",
       section: "resources",
     }),
-    maxOutputMb: mbField("Max output", "Hard cap on captured stdout and stderr."),
-    maxFileSizeMb: mbField("Max file size", "Max single-file write size (RLIMIT_FSIZE)."),
+    maxOutputMb: mbField("Max output", "The most text a script may print. Longer output is cut off."),
+    maxFileSizeMb: mbField("Max file size", "The largest single file a script may write."),
   }),
   {
     sections: [
@@ -88,7 +88,7 @@ export const sandboxPolicyForm = defineForm(
         id: "policy",
         title: "Global policy",
         description:
-          "This single policy hardens every user-authored script and shell run (health checks and automation actions) across all pods and satellites.",
+          "This single policy hardens every user-authored script and shell run (health checks and automation actions) on every Checkstack server and satellite.",
       },
       { id: "network", title: "Network egress" },
       { id: "filesystem", title: "Filesystem and privilege" },

@@ -121,3 +121,81 @@ export function formatDowntimeDuration({
     smallest: "min",
   });
 }
+
+/** "99.9% over 30 days": the objective in words. */
+export function describeObjective({
+  target,
+  windowDays,
+}: {
+  target: number;
+  windowDays: number;
+}): string {
+  return `${target}% over ${windowDays} ${windowDays === 1 ? "day" : "days"}`;
+}
+
+/**
+ * What an SLO measures: the one health check it follows, or the system's
+ * overall availability. `checkName` is the resolved name (undefined while it
+ * cannot be resolved, e.g. the caller may not read the check).
+ */
+export function describeMeasures({
+  healthCheckConfigurationId,
+  checkName,
+}: {
+  healthCheckConfigurationId: string | null;
+  checkName: string | undefined;
+}): string {
+  if (healthCheckConfigurationId === null) return "Overall availability";
+  return checkName ?? "One health check";
+}
+
+/**
+ * The readable identity of one SLO ("checkout-api: Orders MySQL, 99.9% over
+ * 30 days"), used by the list, the detail title, breadcrumbs and dialogs.
+ */
+export function sloIdentity({
+  systemName,
+  measures,
+  target,
+  windowDays,
+}: {
+  systemName: string;
+  measures: string;
+  target: number;
+  windowDays: number;
+}): string {
+  const objective = describeObjective({ target, windowDays });
+  return measures === "Overall availability"
+    ? `${systemName}, ${objective}`
+    : `${systemName}: ${measures}, ${objective}`;
+}
+
+/** Error budget minutes as the card reads them; never negative. */
+export function describeBudgetRemaining({
+  remainingMinutes,
+}: {
+  remainingMinutes: number;
+}): { value: string; note?: string } {
+  if (remainingMinutes > 0) return { value: remainingMinutes.toFixed(1) };
+  return { value: "0", note: "Budget used up" };
+}
+
+/** "Over budget by 71.8 min" / "12.0 min left" for the attribution legend. */
+export function describeBudgetBalance({
+  remainingMinutes,
+}: {
+  remainingMinutes: number;
+}): string {
+  return remainingMinutes < 0
+    ? `Over budget by ${Math.abs(remainingMinutes).toFixed(1)} min`
+    : `${remainingMinutes.toFixed(1)} min left`;
+}
+
+/** Name of an upstream system, or a plain phrase when it no longer exists. */
+export function upstreamSystemLabel({
+  name,
+}: {
+  name: string | null | undefined;
+}): string {
+  return name ?? "A dependency that no longer exists";
+}

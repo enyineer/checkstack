@@ -16,15 +16,51 @@ export interface SourceTypeCatalogProps {
  * card shows the type's icon, name, description and the modes / signals it
  * supports; the picked one is highlighted.
  */
+const SIGNAL_GROUPS: ReadonlyArray<{ signal: string; heading: string }> = [
+  { signal: "logs", heading: "Logs" },
+  { signal: "metrics", heading: "Metrics" },
+  { signal: "traces", heading: "Traces" },
+];
+
+/**
+ * Group source types under Logs / Metrics / Traces by their first signal, in
+ * that order; a type with an unknown signal lands in a trailing "Other" group.
+ */
+export function groupSourceTypesBySignal({
+  sourceTypes,
+}: {
+  sourceTypes: SourceTypeDescriptor[];
+}): Array<{ heading: string; items: SourceTypeDescriptor[] }> {
+  const known = new Set(SIGNAL_GROUPS.map((group) => group.signal));
+  const groups = SIGNAL_GROUPS.map(({ signal, heading }) => ({
+    heading,
+    items: sourceTypes.filter((type) => type.signals[0] === signal),
+  }));
+  groups.push({
+    heading: "Other",
+    items: sourceTypes.filter((type) => !known.has(type.signals[0] ?? "")),
+  });
+  return groups.filter((group) => group.items.length > 0);
+}
+
 export function SourceTypeCatalog({
   sourceTypes,
   onSelect,
   selectedId,
   disabled,
 }: SourceTypeCatalogProps) {
+  const groups = groupSourceTypesBySignal({ sourceTypes });
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      {sourceTypes.map((type) => {
+    <div className="space-y-4">
+      {groups.map((group) => (
+        <section key={group.heading} className="space-y-2">
+          {groups.length > 1 && (
+            <h3 className="text-sm font-semibold text-muted-foreground">
+              {group.heading}
+            </h3>
+          )}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {group.items.map((type) => {
         const selected = type.id === selectedId;
         return (
         <button
@@ -71,16 +107,20 @@ export function SourceTypeCatalog({
                   {mode}
                 </Badge>
               ))}
-              {type.signals.map((signal) => (
-                <Badge key={signal} variant="outline" className="capitalize">
-                  {signal}
-                </Badge>
-              ))}
+              {groups.length === 1 &&
+                type.signals.map((signal) => (
+                  <Badge key={signal} variant="outline" className="capitalize">
+                    {signal}
+                  </Badge>
+                ))}
             </span>
           </span>
         </button>
         );
       })}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }

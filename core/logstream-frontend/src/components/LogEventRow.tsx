@@ -1,4 +1,4 @@
-import { StatusBadge, CopyableValue, Button, ResultValue, cn, formatDateTime } from "@checkstack/ui";
+import { StatusBadge, CopyableValue, Button, ResultValue, cn } from "@checkstack/ui";
 import { ChevronRight, Tag, Wand2 } from "lucide-react";
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import {
@@ -7,6 +7,7 @@ import {
   type LogEvent,
 } from "@checkstack/logstream-common";
 import { severityBandLabel } from "../lib/severity-tone";
+import { logTimeParts } from "../lib/log-time";
 import { PatternTemplate } from "./PatternTemplate";
 
 export interface LogEventRowProps {
@@ -42,6 +43,7 @@ export function LogEventRow({
   canCreatePattern,
   onCreatePattern,
 }: LogEventRowProps) {
+  const time = logTimeParts({ ts: event.ts });
   return (
     <div className="border-b border-border/60 bg-card">
       <button
@@ -57,13 +59,21 @@ export function LogEventRow({
           )}
           aria-hidden
         />
-        <StatusBadge
-          status={logSeverityToKind({ band: event.band })}
-          label={severityBandLabel(event.band)}
-          className="mt-px"
-        />
-        <time className="mt-0.5 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
-          {formatDateTime(event.ts)}
+        {/* Fixed width: "Info" has no glyph, "Error" has one, and the
+            timestamp column must not jump between rows. */}
+        <span className="mt-px inline-flex w-20 shrink-0">
+          <StatusBadge
+            status={logSeverityToKind({ band: event.band })}
+            label={severityBandLabel(event.band)}
+          />
+        </span>
+        <time
+          dateTime={new Date(event.ts).toISOString()}
+          className="mt-0.5 shrink-0 font-mono text-xs tabular-nums text-muted-foreground"
+        >
+          {/* The date is left out on a phone: the message needs the room. */}
+          <span className="hidden sm:inline">{time.date}, </span>
+          {time.time}
         </time>
         <span
           className={cn(

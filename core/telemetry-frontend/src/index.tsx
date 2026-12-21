@@ -136,6 +136,8 @@ export { SampleRateInput } from "./components/SampleRateField";
 export type { SampleRateInputProps } from "./components/SampleRateField";
 // Shared scope line of the Signals explorer tabs (stream plugins render it).
 export { SignalsScopeNotice } from "./components/SignalsScopeNotice";
+// The single empty state of a Signals tab that covers no stream at all.
+export { NoStreamsState } from "./components/NoStreamsState";
 
 // Presentational card listing a system's linked streams for one signal, used by
 // each stream plugin's Signals-tab section on the system hub so the

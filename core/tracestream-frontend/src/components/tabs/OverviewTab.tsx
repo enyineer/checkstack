@@ -110,12 +110,12 @@ function OverviewBody({
             <StatTile
               label="Error traces (24h)"
               value={formatNumber(totals?.errorTraces ?? 0)}
-              tone={(totals?.errorTraces ?? 0) > 0 ? "warn" : "default"}
+              tone={(totals?.errorTraces ?? 0) > 0 ? "down" : "default"}
             />
             <StatTile
-              label="Retained (24h)"
+              label="Kept in full (24h)"
               value={formatNumber(totals?.retainedTraces ?? 0)}
-              hoverTitle="Traces whose raw spans were kept by the sampling policy."
+              hoverTitle="Traces whose individual steps were kept, as decided by the sampling policy."
             />
             <StatTile
               label="Last received"
@@ -127,21 +127,21 @@ function OverviewBody({
               hoverTitle="Most recent span activity on this stream."
             />
             <StatTile
-              label="Dropped spans"
+              label="Steps not stored"
               value={formatNumber(droppedSpans)}
-              hoverTitle="Spans dropped by the pipeline (rate limit, buffer full, or span/service/operation caps)."
+              hoverTitle="Trace steps (spans) that were not stored because a rate limit or size limit was reached."
               tone={droppedSpans > 0 ? "warn" : "default"}
             />
             <StatTile
-              label="Dropped traces"
+              label="Traces trimmed"
               value={formatNumber(droppedTraces)}
-              hoverTitle="Traces dropped to summary-only when the retained-per-hour ceiling overflowed."
+              hoverTitle="Traces kept only as a summary because too many full traces arrived in one hour."
               tone={droppedTraces > 0 ? "warn" : "default"}
             />
             <StatTile
-              label="Dropped in transit"
+              label="Lost on the way"
               value={formatNumber(droppedInTransit)}
-              hoverTitle="Spans dropped in transit from a satellite during a disconnect."
+              hoverTitle="Trace steps lost while a satellite was disconnected from Checkstack."
               tone={droppedInTransit > 0 ? "warn" : "default"}
             />
           </>
@@ -151,7 +151,7 @@ function OverviewBody({
         <Card>
           <CardHeader>
             <CardTitle>Top services</CardTitle>
-            <CardDescription>By span volume in the last 24h.</CardDescription>
+            <CardDescription>Busiest services in the last 24 hours.</CardDescription>
           </CardHeader>
           <CardContent>
             {topServices.length === 0 ? (
@@ -191,7 +191,7 @@ function OverviewBody({
           <CardHeader>
             <CardTitle>Slowest retained traces</CardTitle>
             <CardDescription>
-              Longest traces kept in the last 24h. Click to open the waterfall.
+              Longest traces kept in the last 24 hours. Click a trace to see its timeline.
             </CardDescription>
           </CardHeader>
           <CardContent>

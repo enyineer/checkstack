@@ -23,7 +23,7 @@ import {
   type SignalsExplorerTabContext,
   type SignalsFilterOptions,
 } from "@checkstack/telemetry-common";
-import { SignalsScopeNotice } from "@checkstack/telemetry-frontend";
+import { NoStreamsState, SignalsScopeNotice } from "@checkstack/telemetry-frontend";
 import { LineChart } from "lucide-react";
 import { hasMetricSamples, toMetricSeries } from "../../lib/metric-series";
 import {
@@ -226,6 +226,9 @@ export function MetricsSignalsTab({
     );
   }
   if (names.state === "denied" || names.state === "idle") return null;
+  if (names.state === "ready" && names.data.streams.length === 0) {
+    return <NoStreamsState kind="metric" />;
+  }
 
   return (
     <div className="space-y-4">
@@ -245,6 +248,16 @@ export function MetricsSignalsTab({
               No metrics in scope.
             </p>
           ) : (
+            <>
+            <p className="border-b border-border px-3 py-2 text-xs text-muted-foreground">
+              {countLabel({ count: groups.length, singular: "metric" })},{" "}
+              {countLabel({
+                count: groups.reduce((sum, group) => sum + group.seriesCount, 0),
+                singular: "series",
+                plural: "series",
+              })}{" "}
+              (the number on the tab counts series)
+            </p>
             <ul>
               {groups.map((group) => (
                 <li key={group.name}>
@@ -264,7 +277,7 @@ export function MetricsSignalsTab({
                       {group.name}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {group.type} - {countLabel({ count: group.seriesCount, singular: "series", plural: "series" })}
+                      {countLabel({ count: group.seriesCount, singular: "series", plural: "series" })}
                       {group.streamIds.length > 1 &&
                         ` - ${countLabel({ count: group.streamIds.length, singular: "stream" })}`}
                     </span>
@@ -272,6 +285,7 @@ export function MetricsSignalsTab({
                 </li>
               ))}
             </ul>
+            </>
           )}
         </section>
         <div className="space-y-4">
@@ -293,7 +307,7 @@ export function MetricsSignalsTab({
             <EmptyState
               icon={<LineChart className="h-6 w-6" />}
               title="Pick a metric to chart"
-              description="Choose a metric on the left to see its average and peak over the selected time range, per stream."
+              description="Choose a metric from the list to see its average and peak over the selected time range, per stream."
               footprint="chart"
             />
           )}

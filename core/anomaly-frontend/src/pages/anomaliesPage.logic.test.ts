@@ -1,9 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import {
+  anomalyLandingLine,
   anomaliesTabFromSearch,
   anomalyPageInput,
   anomalyStateWord,
   describeDeviation,
+  describeDeviationDetail,
   detectedViewCount,
   detectedViewFromSearch,
 } from "./anomaliesPage.logic";
@@ -115,18 +117,36 @@ describe("detectedViewCount", () => {
 });
 
 describe("describeDeviation", () => {
-  it("describes a spike against its baseline", () => {
+  const spike = {
+    observedValue: "5760",
+    baselineValue: 2400,
+    deviation: 3.1,
+    kind: "spike" as const,
+    direction: "above" as const,
+  };
+
+  it("describes a spike with its unit and a plain ratio, never sigma", () => {
+    const text = describeDeviation({
+      anomaly: spike,
+      fieldPath: "latencyMs",
+    });
+    expect(text).toBe("5.7 s, usually 2.4 s (2.4x higher)");
+    expect(text).not.toContain("σ");
+  });
+
+  it("keeps sub-second values in ms and handles lower readings", () => {
     expect(
       describeDeviation({
-        anomaly: {
-          observedValue: "412.4",
-          baselineValue: 300,
-          deviation: 4.08,
-          kind: "spike",
-          direction: "above",
-        },
+        anomaly: { ...spike, observedValue: "120", baselineValue: 480, direction: "below" },
+        fieldPath: "latencyMs",
       }),
-    ).toBe("412 against a 300 baseline (+4.1σ)");
+    ).toBe("120 ms, usually 480 ms (4.0x lower)");
+  });
+
+  it("puts the sigma value in the tooltip text", () => {
+    expect(describeDeviationDetail({ anomaly: spike })).toBe(
+      "3.1 standard deviations above normal",
+    );
   });
 
   it("falls back to the raw value without a baseline", () => {
@@ -139,6 +159,7 @@ describe("describeDeviation", () => {
           kind: "drift",
           direction: "changed",
         },
+        fieldPath: "collectors.x.y.state",
       }),
     ).toBe("DOWN");
   });
@@ -155,5 +176,15 @@ describe("anomalyStateWord", () => {
     expect(
       anomalyStateWord({ anomaly: { state: "suspicious", suppressedAt: null } }),
     ).toBe("Suspicious");
+  });
+});
+
+describe("anomalyLandingLine", () => {
+  it("never reads as an all-clear when no health check exists", () => {
+    expect(anomalyLandingLine({ open: 0, checkCount: 0 }).text).toBe("Not set up yet");
+  });
+  it("reports counts", () => {
+    expect(anomalyLandingLine({ open: 0, checkCount: 2 }).text).toBe("No open anomalies");
+    expect(anomalyLandingLine({ open: 2, checkCount: 2 }).text).toBe("2 open anomalies");
   });
 });

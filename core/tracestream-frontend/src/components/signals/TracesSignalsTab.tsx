@@ -24,7 +24,7 @@ import {
   type SignalsExplorerTabContext,
   type SignalsFilterOptions,
 } from "@checkstack/telemetry-common";
-import { SignalsScopeNotice } from "@checkstack/telemetry-frontend";
+import { NoStreamsState, SignalsScopeNotice } from "@checkstack/telemetry-frontend";
 import { Waypoints } from "lucide-react";
 import {
   selectedTrace,
@@ -213,7 +213,9 @@ export function TracesSignalsTab({
       cell: (row) => (
         <button
           type="button"
-          className="min-w-0 truncate text-left hover:underline"
+          // `block w-full`: `truncate` only clips a block box, so an inline
+          // button's text would spill over the Status and Duration cells.
+          className="block w-full min-w-0 truncate text-left hover:underline"
           onClick={() => setFilters({ trace: row.traceId })}
         >
           <span className="font-medium text-foreground">
@@ -255,6 +257,7 @@ export function TracesSignalsTab({
       id: "stream",
       header: "Stream",
       desktopOnly: true,
+      cellClassName: "whitespace-nowrap",
       cell: (row) => (
         <span className="text-sm text-muted-foreground">
           {streamNames.get(row.streamId) ?? "Unknown stream"}
@@ -294,6 +297,10 @@ export function TracesSignalsTab({
     );
   }
 
+  if (searchData && searchData.streams.length === 0) {
+    return <NoStreamsState kind="trace" />;
+  }
+
   return (
     <div className="space-y-4">
       {searchData && <SignalsScopeNotice scope={searchData} />}
@@ -317,6 +324,35 @@ export function TracesSignalsTab({
             data={traces}
             columns={columns}
             getRowId={(row) => `${row.streamId}:${row.traceId}`}
+            renderMobileCard={(row) => (
+              <button
+                type="button"
+                onClick={() => setFilters({ trace: row.traceId })}
+                className="block w-full rounded-md border border-border bg-card p-3 text-left"
+              >
+                <span className="block truncate font-medium text-foreground">
+                  {row.rootServiceName ?? "unknown service"}
+                </span>
+                <span className="block truncate text-sm text-muted-foreground">
+                  {row.rootSpanName ?? "unnamed span"}
+                </span>
+                <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <StatusBadge
+                    status={row.hasError ? "down" : "up"}
+                    label={
+                      row.hasError
+                        ? countLabel({ count: row.errorSpanCount, singular: "error" })
+                        : "OK"
+                    }
+                    size="sm"
+                  />
+                  <span className="numeric">
+                    {formatDuration({ ms: row.durationMs, style: "compact", fractional: true })}
+                  </span>
+                  <DateTimeText value={row.startTs} />
+                </span>
+              </button>
+            )}
           />
           <div className="flex justify-center">
             {cursor ? (
