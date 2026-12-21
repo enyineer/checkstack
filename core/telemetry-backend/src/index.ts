@@ -25,7 +25,7 @@ import { NotificationApi } from "@checkstack/notification-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { createTelemetrySourceNotificationAccessResolver } from "./notification-access";
 import type { InferClient } from "@checkstack/common";
-import { countLabel } from "@checkstack/common";
+import { countLabel, resolveText } from "@checkstack/common";
 import {
   buildTelemetrySourceProblemDispatch,
   createTelemetrySourceProblemReporter,
@@ -284,7 +284,12 @@ export default createBackendPlugin({
                 .from(schema.telemetrySources)
                 .where(eq(schema.telemetrySources.id, sourceId))
                 .limit(1);
-              return row ?? null;
+              if (!row) return null;
+              const registered = sourceRegistry.get(row.sourceTypeId);
+              return {
+                ...row,
+                sourceTypeName: registered ? resolveText(registered.label) : null,
+              };
             },
           }),
           onSourceDeleted: async ({ sourceId }) => {

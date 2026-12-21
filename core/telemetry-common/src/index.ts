@@ -53,3 +53,4 @@ export * from "./problems";
 // the stream <-> form value mapping used by the log, metric and trace streams.
 export * from "./stream-settings-form";
 export * from "./system-links-slot";
+export * from "./problem-story-links";

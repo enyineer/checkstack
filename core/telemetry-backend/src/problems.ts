@@ -15,6 +15,7 @@ import {
   telemetrySourceTarget,
   type telemetrySourceFailingProblem,
 } from "@checkstack/telemetry-common";
+import { telemetrySourceProblemStory } from "./problem-story";
 
 type Key = ProblemKeyOf<typeof telemetrySourceFailingProblem>;
 type Evidence = ProblemEvidenceOf<typeof telemetrySourceFailingProblem>;
@@ -37,6 +38,8 @@ export interface TelemetrySourceProblemRow {
   id: string;
   name: string;
   sourceTypeId: string;
+  /** The source type's display name, or null when the plugin that defined it is gone. */
+  sourceTypeName: string | null;
   intervalSeconds: number | null;
 }
 
@@ -86,6 +89,14 @@ export function createTelemetrySourceProblemReporter({
         consecutiveFailures: failing ? event.consecutiveFailures : 0,
         lastError,
       },
+      story: telemetrySourceProblemStory({
+        sourceId: source.id,
+        sourceName: source.name,
+        sourceTypeName: source.sourceTypeName,
+        failing,
+        consecutiveFailures: failing ? event.consecutiveFailures : 0,
+        lastError,
+      }),
       observedAt: now(),
       ...(source.intervalSeconds && source.intervalSeconds > 0
         ? { recoveryMs: source.intervalSeconds * 1000 }

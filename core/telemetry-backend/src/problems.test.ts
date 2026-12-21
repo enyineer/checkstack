@@ -21,6 +21,7 @@ function harness({ intervalSeconds = 120 }: { intervalSeconds?: number | null } 
     id: "src-1",
     name: "prod-prometheus",
     sourceTypeId: "metricstream.prometheus",
+    sourceTypeName: "Prometheus scrape",
     intervalSeconds,
   };
   const reportHealth = createTelemetrySourceProblemReporter({

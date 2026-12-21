@@ -117,6 +117,8 @@
       "TELEMETRY_SOURCE_FAILING_THRESHOLD": "const",
       "TELEMETRY_SPAN_KINDS": "const",
       "TELEMETRY_SPAN_STATUS_CODES": "const",
+      "TELEMETRY_STORY_NAMESPACE": "const",
+      "TELEMETRY_STORY_SOURCE_KIND": "const",
       "TelemetryApi": "const",
       "TelemetryCounterKindSchema": "const",
       "TelemetryMetricTypeSchema": "const",
