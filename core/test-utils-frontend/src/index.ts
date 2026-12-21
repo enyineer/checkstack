@@ -87,6 +87,7 @@ export {
 } from "./mock-rpc-api";
 
 export {
+  assertNoDefinitionIdLeak,
   renderProblemEvidence,
   type ProblemEvidenceRendererLike,
 } from "./problem-evidence";
