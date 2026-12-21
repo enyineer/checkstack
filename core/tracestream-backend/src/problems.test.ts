@@ -36,7 +36,7 @@ function harness({ systemIds = ["sys-1", "sys-2"] }: { systemIds?: string[] } = 
       const dispatch = buildTraceSpikeDispatch({ context, systemIds });
       if (dispatch) sent.push(dispatch);
     } });
-  const spike = () => sim.handle.report(traceSpikeProblemReport({ event: spikeAt(sim.now()), stream })!);
+  const spike = () => sim.handle.report(traceSpikeProblemReport({ event: spikeAt(sim.now()), stream, systemIds: [] })!);
   return { sim, sent, spike };
 }
 
@@ -77,12 +77,12 @@ describe("Trace error spike problem", () => {
   });
 
   it("ignores events that are not spikes or carry an unreadable detail", () => {
-    expect(traceSpikeProblemReport({ event: { ...spikeAt(0), type: "silence" }, stream })).toBeNull();
-    expect(traceSpikeProblemReport({ event: { ...spikeAt(0), detail: null }, stream })).toBeNull();
+    expect(traceSpikeProblemReport({ event: { ...spikeAt(0), type: "silence" }, stream, systemIds: [] })).toBeNull();
+    expect(traceSpikeProblemReport({ event: { ...spikeAt(0), detail: null }, stream, systemIds: [] })).toBeNull();
   });
 
   it("dedupes a redelivered spike by stream and minute", () => {
-    const report = traceSpikeProblemReport({ event: spikeAt(0), stream })!;
+    const report = traceSpikeProblemReport({ event: spikeAt(0), stream, systemIds: [] })!;
     expect(report.sourceEventId).toBe(`stream-1:${new Date(0).toISOString()}`);
   });
 

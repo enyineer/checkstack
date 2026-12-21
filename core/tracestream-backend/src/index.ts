@@ -202,7 +202,10 @@ export default createBackendPlugin({
           onSpike: async (event) => {
             try {
               const stream = await loadTraceStream({ db, streamId: event.streamId });
-              const report = stream ? traceSpikeProblemReport({ event, stream }) : null;
+              const systemIds = stream
+                ? await linkedSystemIds({ db, streamId: event.streamId })
+                : [];
+              const report = stream ? traceSpikeProblemReport({ event, stream, systemIds }) : null;
               if (report) await spikeProblems.report(report);
             } catch (error) {
               logger.warn(
