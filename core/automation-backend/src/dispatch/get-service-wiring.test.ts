@@ -92,7 +92,7 @@ function makeProviderAction(opts?: { storeRefId?: string }): {
   });
   return {
     artifactType,
-    definition: defineAction({
+    definition: defineAction({ category: "Test",
       id: "create_issue",
       label: "Create Issue (fake provider)",
       produces: artifactType,

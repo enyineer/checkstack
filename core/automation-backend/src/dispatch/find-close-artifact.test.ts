@@ -36,7 +36,7 @@ function automation(id: string, actions: unknown[]): LoadedAutomation {
 }
 
 /** An action producing `test.recorded` under an explicit key. */
-const keyedAction = defineAction({
+const keyedAction = defineAction({ category: "Test",
   id: "keyed",
   label: "Keyed",
   config: new Versioned({

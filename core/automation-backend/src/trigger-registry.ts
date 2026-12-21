@@ -74,7 +74,7 @@ export function createTriggerRegistry(): TriggerRegistry {
       // the registered entry without being re-listed here.
       const registered: RegisteredTrigger = {
         ...definition,
-        category: definition.category ?? "Uncategorized",
+        category: definition.category,
         payloadSchema: payloadVersioned.schema,
         payloadVersioned,
         payloadVersion: payloadVersioned.version,
@@ -105,7 +105,7 @@ export function createTriggerRegistry(): TriggerRegistry {
     getTriggersByCategory(): Map<string, RegisteredTrigger[]> {
       const byCategory = new Map<string, RegisteredTrigger[]>();
       for (const trigger of triggers.list()) {
-        const category = trigger.category ?? "Uncategorized";
+        const category = trigger.category;
         const existing = byCategory.get(category) ?? [];
         existing.push(trigger);
         byCategory.set(category, existing);

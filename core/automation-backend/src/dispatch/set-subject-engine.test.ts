@@ -33,7 +33,7 @@ const incidentArtifact = defineArtifactType({
   schema: z.object({ id: z.string(), systemIds: entityRefArray("catalog.system") }),
 });
 
-const openIncident = defineAction({
+const openIncident = defineAction({ category: "Test",
   id: "open_incident",
   label: "Open incident",
   config: new Versioned({
@@ -84,7 +84,7 @@ function withMaintenanceOutcome(deps: DispatchDeps): void {
 function setup() {
   const triggers = createTriggerRegistry();
   triggers.register(
-    defineTrigger({
+    defineTrigger({ category: "Test",
       id: "jira_issue",
       label: "Jira issue",
       payloadSchema: z.object({ issueKey: z.string() }),
@@ -93,7 +93,7 @@ function setup() {
     testPlugin,
   );
   triggers.register(
-    defineTrigger({
+    defineTrigger({ category: "Test",
       id: "system_changed",
       label: "System changed",
       payloadSchema: z.object({ systemId: entityRef("catalog.system") }),

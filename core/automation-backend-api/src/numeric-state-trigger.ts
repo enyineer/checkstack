@@ -68,7 +68,7 @@ export interface DefineNumericStateTriggerInput<
   id: string;
   label: Text;
   description?: Text;
-  category?: string;
+  category: string;
   icon?: PluginIcon;
   /** The hook whose emissions the threshold gate is evaluated against. */
   hook: Hook<NoInfer<TPayload>>;

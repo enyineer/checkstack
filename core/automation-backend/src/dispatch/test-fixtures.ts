@@ -918,7 +918,7 @@ export function makeRecordingAction(opts?: { produces?: boolean }): {
   }> = [];
   const produces = opts?.produces ?? false;
   return {
-    definition: defineAction({
+    definition: defineAction({ category: "Test",
       id: "record",
       label: "Record",
       config: new Versioned({
@@ -947,7 +947,7 @@ export function makeRecordingAction(opts?: { produces?: boolean }): {
  * A failing action — always returns success: false.
  */
 export function makeFailingAction(): DefinedActionOf<{ reason: string }, never> {
-  return defineAction({
+  return defineAction({ category: "Test",
     id: "fail",
     label: "Fail",
     config: new Versioned({

@@ -142,7 +142,7 @@ describe("compileOutcomes", () => {
     outcomes.register(healthOutcome(), testPluginMetadata({ pluginId: "healthcheck" }));
     const triggers = createTriggerRegistry();
     triggers.register(
-      defineTrigger({
+      defineTrigger({ category: "Test",
         id: "system_becomes_unhealthy",
         label: "Plain",
         description: "Plain",
@@ -166,7 +166,7 @@ describe("compileOutcomes", () => {
 describe("collectOutcomeTriggerIssues", () => {
   const { triggers } = compiled();
   triggers.register(
-    defineTrigger({
+    defineTrigger({ category: "Test",
       id: "plain",
       label: "Plain",
       description: "Plain",

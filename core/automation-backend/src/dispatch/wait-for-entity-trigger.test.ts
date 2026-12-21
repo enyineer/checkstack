@@ -42,7 +42,7 @@ const windowEntity = defineEntityType({
 });
 
 /** A "window updated" trigger, keyed on the window id like maintenance's. */
-const windowUpdated = defineEntityTrigger({
+const windowUpdated = defineEntityTrigger({ category: "Test",
   entity: windowEntity,
   id: "updated",
   label: "Window updated",

@@ -56,7 +56,7 @@ describe("buildAutomationSpecSchemaDocumentation", () => {
   it("emits triggers[].config docs only for triggers with a versioned config", () => {
     // Setup-backed trigger WITH config schema.
     triggerRegistry.register(
-      defineTrigger({
+      defineTrigger({ category: "Test",
         id: "time.cron",
         label: "Cron",
         description: "Runs on a cron schedule.",
@@ -71,7 +71,7 @@ describe("buildAutomationSpecSchemaDocumentation", () => {
     );
     // Hook-backed trigger WITHOUT config schema — should be skipped.
     triggerRegistry.register(
-      defineTrigger({
+      defineTrigger({ category: "Test",
         id: "incident.created",
         label: "Incident created",
         payloadSchema: z.object({ incidentId: z.string() }),
@@ -106,7 +106,7 @@ describe("buildAutomationSpecSchemaDocumentation", () => {
   it("emits actions[].config docs for each registered provider action", () => {
     const jiraConfig = z.object({ projectKey: z.string().max(100).describe("Project") });
     actionRegistry.register(
-      defineAction({
+      defineAction({ category: "Test",
         id: "jira.create_issue",
         label: "Create Jira issue",
         description: "Creates a Jira issue.",
@@ -139,7 +139,7 @@ describe("buildAutomationSpecSchemaDocumentation", () => {
 
   it("falls back to just the ID when a registration has no description", () => {
     actionRegistry.register(
-      defineAction({
+      defineAction({ category: "Test",
         id: "noop",
         label: "No-op",
         config: new Versioned({ version: 1, schema: z.object({}) }),
@@ -202,7 +202,7 @@ describe("registerAutomationGitOpsDocumentation", () => {
 
     // A later plugin registers its action.
     actionRegistry.register(
-      defineAction({
+      defineAction({ category: "Test",
         id: "late.action",
         label: "Late Action",
         config: new Versioned({ version: 1, schema: z.object({}) }),

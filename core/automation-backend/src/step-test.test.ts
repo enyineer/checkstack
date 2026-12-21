@@ -14,6 +14,7 @@ let dryRuns = 0;
 function action(over: Partial<RegisteredAction> = {}): RegisteredAction {
   return {
     id: "say",
+    category: "Test",
     qualifiedId: "t.say",
     ownerPluginId: "t",
     label: "Say",

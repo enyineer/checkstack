@@ -183,7 +183,7 @@ describe("dispatch engine — action primitive", () => {
     // Consumer
     const consumed: Array<Record<string, unknown>> = [];
     actionsReg.register(
-      defineAction({
+      defineAction({ category: "Test",
         id: "consumer",
         label: "Consumer",
         config: new Versioned({ version: 1, schema: z.object({}) }),

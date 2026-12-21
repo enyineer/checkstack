@@ -21,7 +21,7 @@ const ticketEntity = defineEntityType({
   state: z.object({ status: z.enum(["open", "closed"]), title: z.string() }),
 });
 
-const ticketClosed = defineEntityTrigger({
+const ticketClosed = defineEntityTrigger({ category: "Test",
   entity: ticketEntity,
   id: "closed",
   label: "Ticket closed",
@@ -107,7 +107,7 @@ describe("entityTriggerPayload", () => {
   });
 
   it("reports a payload that fails the trigger's payloadSchema", () => {
-    const strict = defineEntityTrigger({
+    const strict = defineEntityTrigger({ category: "Test",
       entity: ticketEntity,
       id: "strict",
       label: "Strict",
@@ -125,7 +125,7 @@ describe("entityTriggerPayload", () => {
   });
 
   it("reports a throwing toPayload", () => {
-    const throwing = defineEntityTrigger({
+    const throwing = defineEntityTrigger({ category: "Test",
       entity: ticketEntity,
       id: "throwing",
       label: "Throwing",

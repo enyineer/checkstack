@@ -29,7 +29,7 @@ function makeDeps() {
   const actionRegistry = createActionRegistry();
 
   triggerRegistry.register(
-    defineTrigger({
+    defineTrigger({ category: "Test",
       id: "fired",
       label: "Fired",
       payloadSchema: z.object({ id: z.string() }),
@@ -52,7 +52,7 @@ function makeDeps() {
   );
 
   actionRegistry.register(
-    defineAction({
+    defineAction({ category: "Test",
       id: "log",
       label: "Log",
       config: new Versioned({
@@ -83,7 +83,7 @@ const issueType = defineArtifactType({ id: "issue", label: "Issue", schema: z.un
 function makeProducerDeps() {
   const { triggerRegistry, actionRegistry } = makeDeps();
   actionRegistry.register(
-    defineAction({
+    defineAction({ category: "Test",
       id: "create",
       label: "Create Thing",
       config: new Versioned({ version: 1, schema: z.object({}) }),
@@ -102,7 +102,7 @@ function makeProducerDeps() {
 function makeConnectionDeps() {
   const { triggerRegistry, actionRegistry } = makeProducerDeps();
   actionRegistry.register(
-    defineAction({
+    defineAction({ category: "Test",
       id: "create_issue",
       label: "Create Jira issue",
       config: new Versioned({

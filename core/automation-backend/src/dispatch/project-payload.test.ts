@@ -22,7 +22,7 @@ function setup({ project }: { project: TriggerDefinition<Payload, { threshold: n
   const triggers = createTriggerRegistry();
   const payloadSchema = z.object({ value: z.number(), band: z.string().optional() });
   triggers.register(
-    defineTrigger({
+    defineTrigger({ category: "Test",
       id: "measured",
       label: "Measured",
       payloadSchema,

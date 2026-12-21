@@ -27,7 +27,7 @@ import { makeDispatchDeps } from "./test-fixtures";
 
 function triggerFor(id: string): DefinedTriggerOf<{ id: string }, void> {
   const payloadSchema = z.object({ id: z.string() });
-  return defineTrigger({
+  return defineTrigger({ category: "Test",
     id,
     label: id,
     payloadSchema,

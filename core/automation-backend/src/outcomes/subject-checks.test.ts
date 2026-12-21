@@ -67,7 +67,7 @@ function setup() {
     logger,
   });
   triggers.register(
-    defineTrigger({
+    defineTrigger({ category: "Test",
       id: "jira_issue",
       label: "Jira issue",
       payloadSchema: z.object({ issueKey: z.string() }),
@@ -76,7 +76,7 @@ function setup() {
     testPluginMetadata({ pluginId: "jira" }),
   );
   triggers.register(
-    defineTrigger({
+    defineTrigger({ category: "Test",
       id: "system_changed",
       label: "System changed",
       payloadSchema: z.object({ systemId: entityRef("catalog.system") }),

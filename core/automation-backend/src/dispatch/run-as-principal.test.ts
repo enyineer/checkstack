@@ -42,7 +42,7 @@ function makeProbeAction(): {
   const seen: string[] = [];
   return {
     seen,
-    definition: defineAction({
+    definition: defineAction({ category: "Test",
       id: "probe",
       label: "Probe",
       config: new Versioned({ version: 1, schema: z.object({}) }),
@@ -158,7 +158,7 @@ describe("action requiredAccessRules enforced against runAs", () => {
     const ran = { value: false };
     return {
       ran,
-      definition: defineAction({
+      definition: defineAction({ category: "Test",
         id: "gated",
         label: "Gated",
         config: new Versioned({ version: 1, schema: z.object({}) }),

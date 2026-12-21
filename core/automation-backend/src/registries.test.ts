@@ -72,9 +72,9 @@ describe("TriggerRegistry", () => {
     expect(t?.hook).toBe(incidentHook);
   });
 
-  it("defaults category to Uncategorized", () => {
+  it("keeps the category a trigger declares (it is required)", () => {
     registry.register(
-      defineTrigger({
+      defineTrigger({ category: "Test",
         id: "x",
         label: "X",
         payloadSchema: incidentPayload,
@@ -82,12 +82,12 @@ describe("TriggerRegistry", () => {
       }),
       testPlugin,
     );
-    expect(registry.getTrigger("test-plugin.x")?.category).toBe("Uncategorized");
+    expect(registry.getTrigger("test-plugin.x")?.category).toBe("Test");
   });
 
   it("keeps the picker group a trigger declares, absent by default", () => {
     registry.register(
-      defineTrigger({
+      defineTrigger({ category: "Test",
         id: "featured",
         label: "Featured",
         pickerGroup: "outcomes",
@@ -97,7 +97,7 @@ describe("TriggerRegistry", () => {
       testPlugin,
     );
     registry.register(
-      defineTrigger({
+      defineTrigger({ category: "Test",
         id: "plain",
         label: "Plain",
         payloadSchema: incidentPayload,
@@ -111,7 +111,7 @@ describe("TriggerRegistry", () => {
 
   it("generates JSON Schema from zod payload schema", () => {
     registry.register(
-      defineTrigger({
+      defineTrigger({ category: "Test",
         id: "x",
         label: "X",
         payloadSchema: incidentPayload,
@@ -126,7 +126,7 @@ describe("TriggerRegistry", () => {
 
   it("preserves the contextKey extractor", () => {
     registry.register(
-      defineTrigger({
+      defineTrigger({ category: "Test",
         id: "x",
         label: "X",
         payloadSchema: incidentPayload,
@@ -144,7 +144,7 @@ describe("TriggerRegistry", () => {
   it("rejects a trigger without hook or setup (unreachable)", () => {
     expect(() =>
       registry.register(
-        defineTrigger({
+        defineTrigger({ category: "Test",
           id: "broken",
           label: "Broken",
           payloadSchema: incidentPayload,
@@ -155,7 +155,7 @@ describe("TriggerRegistry", () => {
   });
 
   it("rejects duplicate registrations", () => {
-    const def = defineTrigger({
+    const def = defineTrigger({ category: "Test",
       id: "dup",
       label: "D",
       payloadSchema: incidentPayload,
@@ -168,7 +168,7 @@ describe("TriggerRegistry", () => {
   });
 
   it("drops an uninstalled plugin's triggers, leaving others", () => {
-    const def = defineTrigger({
+    const def = defineTrigger({ category: "Test",
       id: "gone",
       label: "G",
       payloadSchema: incidentPayload,
@@ -182,7 +182,7 @@ describe("TriggerRegistry", () => {
   });
 
   it("namespaces by plugin id (no collision across plugins)", () => {
-    const def = defineTrigger({
+    const def = defineTrigger({ category: "Test",
       id: "x",
       label: "X",
       payloadSchema: incidentPayload,
@@ -226,7 +226,7 @@ describe("TriggerRegistry", () => {
   it("supports setup-backed (non-hook) triggers", () => {
     let cleanupCalled = false;
     registry.register(
-      defineTrigger({
+      defineTrigger({ category: "Test",
         id: "time.cron",
         label: "Cron",
         payloadSchema: z.object({ scheduledAt: z.string() }),
@@ -325,7 +325,7 @@ describe("ActionRegistry", () => {
   it("calls execute with the typed context shape", async () => {
     let captured: ActionExecutionContext<z.infer<typeof jiraConfig>> | undefined;
     registry.register(
-      defineAction({
+      defineAction({ category: "Test",
         id: "captured",
         label: "Captured",
         config: new Versioned({ version: 1, schema: jiraConfig }),

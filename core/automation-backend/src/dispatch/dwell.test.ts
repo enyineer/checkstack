@@ -30,7 +30,7 @@ const testCheckHook = defineHook({
   payload: z.object({ systemId: z.string(), latencyMs: z.number().optional() }),
 });
 const createNumericStateTrigger = () =>
-  defineNumericStateTrigger({
+  defineNumericStateTrigger({ category: "Test",
     id: "numeric_state",
     label: "Numeric threshold",
     hook: testCheckHook,

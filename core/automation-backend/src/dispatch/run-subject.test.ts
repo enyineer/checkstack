@@ -32,7 +32,7 @@ const noop = () => {};
 const logger = { debug: noop, info: noop, warn: noop, error: noop } as never;
 
 function hookTrigger(id: string, payloadSchema: z.ZodType) {
-  return defineTrigger({
+  return defineTrigger({ category: "Test",
     id,
     label: id,
     payloadSchema,
@@ -90,7 +90,7 @@ describe("providesSubject is derived for every kind of trigger", () => {
 
   it("entity-driven triggers: from their payload schema too", () => {
     const registry = createTriggerRegistry();
-    const aboutSystem = defineEntityTrigger({
+    const aboutSystem = defineEntityTrigger({ category: "Test",
       entity: testEntity,
       toPayload: (changed) => ({ systemId: changed.next?.systemId ?? changed.id }),
       id: "health_changed",
@@ -99,7 +99,7 @@ describe("providesSubject is derived for every kind of trigger", () => {
       payloadSchema: z.object({ systemId: entityRef("catalog.system") }),
       when: () => true,
     });
-    const aboutIncident = defineEntityTrigger({
+    const aboutIncident = defineEntityTrigger({ category: "Test",
       entity: testEntity,
       toPayload: (changed) => ({ incidentId: changed.next?.incidentId ?? changed.id }),
       id: "incident_updated",

@@ -37,7 +37,7 @@ const typedEntity = defineEntityType({
 
 describe("defineAction typing", () => {
   it("accepts an artifact of the produced type", () => {
-    const action = defineAction({
+    const action = defineAction({ category: "Test",
       id: "close",
       label: "Close",
       config,
@@ -81,7 +81,7 @@ describe("defineAction typing", () => {
   });
 
   it("rejects reading a config field the schema does not declare", () => {
-    defineAction({
+    defineAction({ category: "Test",
       id: "bad_config",
       label: "Bad config",
       config,
@@ -109,7 +109,7 @@ describe("defineTrigger typing", () => {
   const payloadSchema = z.object({ incidentId: z.string() });
 
   it("types contextKey from payloadSchema and registers erased", () => {
-    const trigger = defineTrigger({
+    const trigger = defineTrigger({ category: "Test",
       id: "opened",
       label: "Opened",
       payloadSchema,
@@ -123,7 +123,7 @@ describe("defineTrigger typing", () => {
   });
 
   it("rejects a contextKey reading a field the payload does not declare", () => {
-    defineTrigger({
+    defineTrigger({ category: "Test",
       id: "opened_wrong",
       label: "Opened",
       payloadSchema,
@@ -149,7 +149,7 @@ describe("defineTrigger typing", () => {
   });
 
   it("rejects a setup that fires a payload of the wrong shape", () => {
-    defineTrigger({
+    defineTrigger({ category: "Test",
       id: "setup_mismatch",
       label: "Mismatch",
       payloadSchema,
@@ -167,7 +167,7 @@ describe("defineEntityTrigger typing", () => {
   const payloadSchema = z.object({ incidentId: z.string(), status: z.string() });
 
   it("types toPayload and when from the entity state and payload schema", () => {
-    const trigger = defineEntityTrigger({
+    const trigger = defineEntityTrigger({ category: "Test",
       entity: typedEntity,
       id: "closed",
       label: "Closed",
@@ -197,7 +197,7 @@ describe("defineEntityTrigger typing", () => {
   });
 
   it("rejects reading a field the entity state does not have", () => {
-    defineEntityTrigger({
+    defineEntityTrigger({ category: "Test",
       entity: typedEntity,
       id: "closed_state",
       label: "Closed",
