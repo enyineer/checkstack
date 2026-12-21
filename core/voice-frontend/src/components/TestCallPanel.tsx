@@ -5,7 +5,6 @@ import { VoiceApi, type FlowGraph } from "@checkstack/voice-common";
 import {
   Alert,
   AlertDescription,
-  AlertTitle,
   Button,
   StatusPill,
   formatDate,
@@ -94,8 +93,10 @@ export function TestCallPanel({
       </div>
       {problems.length > 0 && (
         <Alert>
-          <AlertTitle>The test call is not ready</AlertTitle>
           <AlertDescription>
+            <p className="mb-1 font-medium text-foreground">
+              The test call is not ready
+            </p>
             <ul className="list-disc pl-5">
               {problems.map((problem) => (
                 <li key={problem}>{problem}</li>

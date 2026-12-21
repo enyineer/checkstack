@@ -75,7 +75,9 @@ export async function previewCallScript({
         goesTo:
           target === undefined
             ? "(not connected)"
-            : `goes to ${titleOfNode({ id: target })}`,
+            : target === node.id
+              ? "repeats this step"
+              : `goes to ${titleOfNode({ id: target })}`,
       };
     });
     const line =
