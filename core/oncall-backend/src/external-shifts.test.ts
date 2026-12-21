@@ -109,6 +109,45 @@ describe("createExternalShiftsReader", () => {
     });
     expect(second).toHaveLength(1);
   });
+
+  test("a failed provider read is not remembered: the next read asks again", async () => {
+    const { cache, loads } = makeCache();
+    const read = createExternalShiftsReader({ cache });
+    const schedule = {
+      id: "s1",
+      updatedAt: new Date("2026-01-01T00:00:00Z"),
+    } as never;
+    const args = {
+      schedule,
+      from: new Date("2026-01-05T10:00:10Z"),
+      to: new Date("2026-01-06T10:00:10Z"),
+    };
+    await expect(
+      read({
+        ...args,
+        load: async () => {
+          throw new Error("GoAlert has not finished setting up this schedule");
+        },
+      }),
+    ).rejects.toThrow(/not finished/);
+    const recovered = await read({
+      ...args,
+      load: async ({ from, to }) => [
+        {
+          userRef: {
+            externalId: "ext-1",
+            name: "Alice",
+            email: null,
+            checkstackUserId: null,
+          },
+          start: from,
+          end: to,
+        },
+      ],
+    });
+    expect(loads()).toBe(2);
+    expect(recovered).toHaveLength(1);
+  });
 });
 
 describe("external people mapping on read", () => {

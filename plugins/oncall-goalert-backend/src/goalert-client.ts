@@ -353,10 +353,27 @@ export function createGoAlertClient({
           message: `GoAlert has no schedule ${scheduleId}.`,
         });
       }
+      // For a few seconds after a rotation is created GoAlert answers with
+      // zero-length shifts only (at the end of the window): its engine has not
+      // computed the rotation yet. A schedule with no coverage answers with no
+      // shifts at all, so this is "not ready", never "nobody on call". Failing
+      // keeps the answer out of the shared cache, which would otherwise serve
+      // "empty" for a minute and route pages to nobody.
+      const rawShifts = data.schedule.shifts;
+      if (
+        rawShifts.length > 0 &&
+        rawShifts.every((s) => new Date(s.end) <= new Date(s.start))
+      ) {
+        throw new GoAlertError({
+          kind: "request",
+          message:
+            "GoAlert has not finished setting up this schedule yet (its rotation was just created). Try again in a few seconds.",
+        });
+      }
       return shiftsInWindow({
         from,
         to,
-        shifts: data.schedule.shifts.map((s) => ({
+        shifts: rawShifts.map((s) => ({
           userRef: {
             externalId: s.user.id,
             name: s.user.name,

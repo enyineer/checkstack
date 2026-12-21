@@ -245,6 +245,81 @@ describe("GoAlert schedule provider (HTTP contract)", () => {
     expect(shifts[0]?.userRef.checkstackUserId).toBeNull();
   });
 
+  test("a schedule GoAlert has not set up yet is an error, never an empty answer", async () => {
+    // Right after a rotation is created GoAlert answers, for a few seconds,
+    // with one zero-length shift at the very end of the window. That is "not
+    // computed yet", not "nobody is on call": reading it as empty would be
+    // cached for a minute and page nobody.
+    const to = new Date(NOW.getTime() + 3 * 86_400_000);
+    graphql = () =>
+      Response.json({
+        data: {
+          schedule: {
+            shifts: [
+              {
+                start: to.toISOString(),
+                end: to.toISOString(),
+                truncated: true,
+                user: user("alice"),
+              },
+            ],
+          },
+        },
+      });
+    await expect(
+      provider.listShifts({
+        config: apiKeyConfig(),
+        externalScheduleId: "sched-1",
+        from: NOW,
+        to,
+        cursor: null,
+      }),
+    ).rejects.toThrow(/not finished setting up/);
+  });
+
+  test("a zero-length shift beside a real one is dropped, and a schedule with no coverage is empty", async () => {
+    const to = new Date(NOW.getTime() + 3_600_000);
+    graphql = () =>
+      Response.json({
+        data: {
+          schedule: {
+            shifts: [
+              {
+                start: NOW.toISOString(),
+                end: to.toISOString(),
+                truncated: true,
+                user: user("alice"),
+              },
+              {
+                start: to.toISOString(),
+                end: to.toISOString(),
+                truncated: true,
+                user: user("bob"),
+              },
+            ],
+          },
+        },
+      });
+    const ready = await provider.listShifts({
+      config: apiKeyConfig(),
+      externalScheduleId: "sched-1",
+      from: NOW,
+      to,
+      cursor: null,
+    });
+    expect(ready.shifts.map((s) => s.userRef.externalId)).toEqual(["alice"]);
+
+    graphql = () => Response.json({ data: { schedule: { shifts: [] } } });
+    const uncovered = await provider.listShifts({
+      config: apiKeyConfig(),
+      externalScheduleId: "sched-1",
+      from: NOW,
+      to,
+      cursor: null,
+    });
+    expect(uncovered.shifts).toEqual([]);
+  });
+
   test("a window entirely in the past asks GoAlert nothing", async () => {
     const { shifts } = await provider.listShifts({
       config: apiKeyConfig(),
