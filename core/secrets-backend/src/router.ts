@@ -512,7 +512,7 @@ export function createSecretsRouter({
       test: () =>
         test
           ? test.call(backend)
-          : { ok: true, message: `Backend "${id}" requires no connectivity.` },
+          : { ok: true, message: `${resolveText(backend.label)} requires no connectivity.` },
     });
     try {
       await lastCheckStore?.save({

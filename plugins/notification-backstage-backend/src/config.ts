@@ -60,7 +60,7 @@ export const backstageConfigSchemaV2 = defineForm(
       {
         label: "Client ID",
         description:
-          "Optional. Client id of Checkstack in Backstage auth.staticClients (e.g., checkstack). Enables Sign in with Backstage (1.57+).",
+          "Optional. Client id of Checkstack among the static auth clients in Backstage (e.g., checkstack). Enables Sign in with Backstage (1.57+).",
         placeholder: "checkstack",
         section: "signin",
       },

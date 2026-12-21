@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { backstageConfigSchemaV2 } from "./index";
+import { toJsonSchema } from "@checkstack/common";
 
 describe("notification-backstage-backend config bounds", () => {
   it("admin accepts a valid config", () => {
@@ -19,5 +20,10 @@ describe("notification-backstage-backend config bounds", () => {
   it("refuses the client id backstage (Backstage 1.58 refuses to start with it)", () => {
     expect(backstageConfigSchemaV2.safeParse({ oauthClientId: "backstage" }).success).toBe(false);
     expect(backstageConfigSchemaV2.safeParse({ oauthClientId: "checkstack" }).success).toBe(true);
+  });
+  it("describes the client id without an app-config path the id-leak guard reads as a plugin id", () => {
+    const json = JSON.stringify(toJsonSchema(backstageConfigSchemaV2));
+    expect(json).toContain("Client id of Checkstack");
+    expect(json).not.toContain("auth.staticClients");
   });
 });

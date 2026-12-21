@@ -62,4 +62,29 @@ describe("ApiDocsPage reads", () => {
     expect(view.queryByText(NO_MATCH)).toBeNull();
     expect(view.calls.filter((call) => call.pluginId === ApiDocsApi.pluginId)).toEqual([]);
   });
+
+  it("marks the loaded reference as an identifier area (procedure names are its content)", async () => {
+    const view = await renderPlugin({
+      ui: <ApiDocsPage />,
+      search: "view=endpoints",
+      apis: [
+        mockApi(ApiDocsApi, {
+          getOverview: async () => ({
+            title: "API",
+            baseUrl: "http://localhost",
+            restBase: "/rest",
+            openApiUrl: "/api/openapi.json",
+            authentication: { scheme: "Bearer", header: "Authorization", createKeyAt: "/settings" },
+            sections: [],
+            errorCodes: [],
+            plugins: [],
+            totals: { endpoints: 0, external: 0, deprecated: 0 },
+          }),
+          searchEndpoints: async () => ({ endpoints: [], total: 0 }),
+        }),
+      ],
+    });
+    expect(await view.findByLabelText("Search endpoints")).toBeTruthy();
+    expect(view.container.querySelector("[data-id-display]")).not.toBeNull();
+  });
 });

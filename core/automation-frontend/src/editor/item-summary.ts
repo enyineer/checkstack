@@ -52,9 +52,10 @@ function localName(qualified: string): string {
 }
 
 /**
- * One-line summary for a trigger's collapsed card: the event id, plus a hint
- * of the gating filter / dwell window when set. Returns `undefined` when there
- * is nothing meaningful to show beyond the title (no event picked yet).
+ * One-line summary for a trigger's collapsed card: the trigger id plus a hint
+ * of the gating filter / dwell window when set. Never the event id (it is
+ * plugin-defined; the title carries its display name). Returns `undefined`
+ * when there is nothing meaningful to show beyond the title.
  *
  * An outcome trigger (its registry entry is an outcome, or it carries a
  * target) reads as a sentence: "When group payments -> System becomes
@@ -73,7 +74,7 @@ export function summarizeTrigger(
 ): string | undefined {
   if (outcomeLabel !== undefined || trigger.target !== undefined) {
     return clip(
-      summarizeOutcomeTrigger({ trigger, label: outcomeLabel ?? trigger.event, names }),
+      summarizeOutcomeTrigger({ trigger, label: outcomeLabel ?? "this trigger", names }),
       120,
     );
   }
@@ -81,7 +82,8 @@ export function summarizeTrigger(
   // The id is what `choose` branches test (`trigger.id == 'opened'`), so show
   // it up front - otherwise that string has no visible anchor in the editor.
   if (trigger.id) parts.push(`id: ${trigger.id}`);
-  if (trigger.event) parts.push(trigger.event);
+  // The event id (`automation.interval`) is plugin-defined and never shown:
+  // the card title already carries the event's display name.
   if (trigger.filter) parts.push(`if ${trigger.filter}`);
   if (trigger.for) parts.push("with dwell");
   if (trigger.window) {

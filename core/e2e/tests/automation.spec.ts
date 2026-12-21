@@ -183,14 +183,12 @@ test.describe("automations", () => {
     await expect(
       page.getByRole("table").getByText(AUTOMATION_NAME),
     ).toBeVisible();
-    // The trigger badge shows the trigger's display name (the event id is its
-    // tooltip), scoped to our row.
+    // The trigger badge shows the trigger's display name and never the
+    // plugin-defined event id (not even as a tooltip), scoped to our row.
     const row = page.getByRole("row").filter({ hasText: AUTOMATION_NAME });
-    await expect(row.getByText("Interval", { exact: true })).toBeVisible();
-    await expect(row.getByText("Interval", { exact: true })).toHaveAttribute(
-      "title",
-      "automation.interval",
-    );
+    const badge = row.getByText("Interval", { exact: true });
+    await expect(badge).toBeVisible();
+    await expect(badge).not.toHaveAttribute("title", /automation\.interval/);
   });
 
   test("toggle enable/disable from the list", async ({ page }) => {

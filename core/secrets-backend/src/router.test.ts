@@ -287,6 +287,13 @@ describe("testBackend - active backend check", () => {
     expect(Object.keys(saved[0] as object).toSorted()).toEqual(["backend", "checkedAt", "message", "ok"]);
   });
 
+  it("names a connectivity-free backend by its label, never its plugin-defined id", async () => {
+    const { router } = routerWith({});
+    const result = await call(router.testBackend, {}, { context: context() });
+    expect(result).toMatchObject({ ok: true, message: "External store requires no connectivity." });
+    expect(result.message).not.toContain(VAULT_ID);
+  });
+
   it("returns a failed outcome unchanged", async () => {
     const { router } = routerWith({ test: async () => ({ ok: false, message: "Denied.", details: "403" }) });
     const result = await call(router.testBackend, {}, { context: context() });

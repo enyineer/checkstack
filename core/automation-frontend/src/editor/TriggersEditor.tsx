@@ -218,7 +218,7 @@ const TriggerCard: React.FC<{
     });
 
   const outcome = selected?.outcome;
-  const title = selected?.displayName ?? value.event ?? "Trigger";
+  const title = selected?.displayName ?? "Trigger";
   const names = useTargetNames();
   const summary = summarizeTrigger(value, {
     outcomeLabel: outcome ? selected?.displayName : undefined,

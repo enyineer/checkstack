@@ -11,10 +11,11 @@ import {
 } from "./item-summary";
 
 describe("summarizeTrigger", () => {
-  it("returns the event id when no advanced fields are set", () => {
-    expect(summarizeTrigger({ event: "incident.created" })).toBe(
-      "incident.created",
-    );
+  it("never shows the plugin-defined event id (it is the title's display name)", () => {
+    expect(summarizeTrigger({ event: "incident.created" })).toBeUndefined();
+    expect(
+      summarizeTrigger({ id: "automation_interval", event: "automation.interval" }),
+    ).toBe("id: automation_interval");
   });
 
   it("appends the filter and dwell hints", () => {
@@ -24,7 +25,7 @@ describe("summarizeTrigger", () => {
         filter: "{{ trigger.payload.sev == 'high' }}",
         for: { minutes: 5 },
       }),
-    ).toBe("incident.created · if {{ trigger.payload.sev == 'high' }} · with dwell");
+    ).toBe("if {{ trigger.payload.sev == 'high' }} · with dwell");
   });
 
   it("appends the windowed-count rate hint", () => {
@@ -33,7 +34,7 @@ describe("summarizeTrigger", () => {
         event: "healthcheck.check_failed",
         window: { count: 3, minutes: 60, refire: "once" },
       }),
-    ).toBe("healthcheck.check_failed · 3× / 60m");
+    ).toBe("3× / 60m");
   });
 
   it("includes the partition expression in the rate hint when set", () => {
@@ -47,7 +48,7 @@ describe("summarizeTrigger", () => {
           partitionBy: "trigger.payload.severity",
         },
       }),
-    ).toBe("healthcheck.check_failed · 3× / 60m by trigger.payload.severity");
+    ).toBe("3× / 60m by trigger.payload.severity");
   });
 
   it("returns undefined for an event-less trigger", () => {
@@ -191,7 +192,7 @@ describe("withArtifactReference", () => {
 describe("summarizeTrigger id", () => {
   it("leads with the trigger id that choose branches test", () => {
     expect(summarizeTrigger({ id: "jira", event: "integration-jira.issue_lifecycle" })).toBe(
-      "id: jira · integration-jira.issue_lifecycle",
+      "id: jira",
     );
   });
 });
@@ -250,7 +251,7 @@ describe("summarizeTrigger outcome", () => {
       ),
     ).toBe("When 2 systems → System becomes unhealthy · trigger when: each");
     expect(summarizeTrigger({ event: "incident.created", id: "opened" })).toBe(
-      "id: opened · incident.created",
+      "id: opened",
     );
   });
 });

@@ -376,7 +376,11 @@ export function ApiDocsPage() {
       {failure ? (
         <QueryErrorState error={failure} resource="the API reference" onRetry={retry} />
       ) : (
-        <div className="space-y-4">
+        // The API reference is developer documentation: procedure names
+        // (`catalog.listSystems`), plugin ids and collector ids inside the
+        // descriptions are the content a developer reads and types, so the
+        // whole reference is an identifier area (the mark `<IdText>` sets).
+        <div className="space-y-4" data-id-display="quote">
           {/* A segmented control, not tabs: the page's section tabs are the
               one tab row. */}
           <SegmentedControl

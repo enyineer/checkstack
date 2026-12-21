@@ -342,7 +342,6 @@ const AutomationListContent: React.FC = () => {
               key={`${trigger.event}-${index}`}
               variant="outline"
               className="text-[10px] font-normal text-muted-foreground"
-              title={trigger.event}
             >
               {names.triggerName(trigger.event)}
             </Badge>
@@ -491,7 +490,6 @@ const AutomationListContent: React.FC = () => {
             key={`${trigger.event}-${index}`}
             variant="outline"
             className="text-[10px] font-normal text-muted-foreground"
-            title={trigger.event}
           >
             {names.triggerName(trigger.event)}
           </Badge>
