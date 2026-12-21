@@ -183,7 +183,28 @@ export const NotificationBell = () => {
           <div className="font-medium text-sm flex-1 truncate text-foreground">
             {notification.title}
           </div>
-          {collapsed && (
+        </div>
+        <div className="text-xs text-muted-foreground line-clamp-2">
+          {stripMarkdown(notification.body)}
+        </div>
+        {notification.subjects && notification.subjects.length > 0 && (
+          <NotificationSubjects subjects={notification.subjects} />
+        )}
+        {(notification.action || collapsed) && (
+          // The "+N updates" chip sits on this meta line, so it never cuts the title.
+          <div className="mt-1 flex items-center gap-2">
+            {notification.action && (
+              <Link
+                to={notification.action.url}
+                className="text-xs text-primary hover:underline"
+                onClick={(e: React.MouseEvent) => {
+                  e.stopPropagation();
+                }}
+              >
+                {notification.action.label}
+              </Link>
+            )}
+        {collapsed && (
             <button
               type="button"
               className="inline-flex items-center gap-0.5 shrink-0"
@@ -208,24 +229,6 @@ export const NotificationBell = () => {
               </Badge>
             </button>
           )}
-        </div>
-        <div className="text-xs text-muted-foreground line-clamp-2">
-          {stripMarkdown(notification.body)}
-        </div>
-        {notification.subjects && notification.subjects.length > 0 && (
-          <NotificationSubjects subjects={notification.subjects} />
-        )}
-        {notification.action && (
-          <div className="flex gap-2 mt-1">
-            <Link
-              to={notification.action.url}
-              className="text-xs text-primary hover:underline"
-              onClick={(e: React.MouseEvent) => {
-                e.stopPropagation();
-              }}
-            >
-              {notification.action.label}
-            </Link>
           </div>
         )}
         {collapsed && isExpanded && (

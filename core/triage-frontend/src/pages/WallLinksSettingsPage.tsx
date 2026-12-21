@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
+import { Plus, Tv } from "lucide-react";
 import {
   ExtensionSlot,
   readyData,
@@ -571,7 +572,10 @@ export function WallLinksSettingsPage(): React.ReactElement {
     <SettingsPageLayout
       title="Wall links"
       loading={linksRead.state === "loading"}
-      actions={<Button onClick={() => setCreating(true)}>New wall link</Button>}
+      createAction={<Button onClick={() => setCreating(true)}>
+          <Plus className="h-4 w-4" />
+          New wall link
+        </Button>}
     >
       <SettingsSection
         id="links"
@@ -584,8 +588,15 @@ export function WallLinksSettingsPage(): React.ReactElement {
           isEmpty={(data) => data.wallLinks.length === 0}
           empty={
             <EmptyState
+              embedded
+              icon={<Tv className="h-10 w-10" />}
               title="No wall links yet"
               description="Create a link for a lobby or team TV that shows Home's wall screen or one of your dashboards."
+              actions={<Button onClick={() => setCreating(true)}>
+          <Plus className="h-4 w-4" />
+          New wall link
+        </Button>}
+              ownsCreateAction
             />
           }
         >

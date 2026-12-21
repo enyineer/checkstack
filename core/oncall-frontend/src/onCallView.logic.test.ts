@@ -117,7 +117,7 @@ describe("summarizeOnCall", () => {
       }),
       targetKind: "team",
     });
-    expect(summary.followUps).toEqual(["Then after 15 min: Carol, Gina"]);
+    expect(summary.followUps).toEqual(["After 15 min: Carol, Gina"]);
   });
 });
 

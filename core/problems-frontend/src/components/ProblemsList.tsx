@@ -178,6 +178,10 @@ export function ProblemsList({
     );
   }
   return (
+    <div className="space-y-2">
+    <p className="text-sm text-muted-foreground" data-testid="problems-count">
+      {data.total} {data.total === 1 ? "problem" : "problems"}
+    </p>
     <Card className="divide-y divide-border bg-card p-0" data-testid="problems-list">
       {problems.map((problem) => (
         <ProblemRow
@@ -192,6 +196,7 @@ export function ProblemsList({
         </p>
       )}
     </Card>
+    </div>
   );
 }
 

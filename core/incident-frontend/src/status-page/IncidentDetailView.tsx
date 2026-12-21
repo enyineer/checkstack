@@ -19,7 +19,6 @@ import {
 } from "@checkstack/status-page-frontend/public-kit";
 import {
   INCIDENT_STATUS_PRESENTER,
-  incidentStatusKind,
   incidentStatusLabel,
   severityStatus,
 } from "./public-status";
@@ -61,16 +60,17 @@ export const PublicIncidentDetailView: React.FC<PublicEventDetailContext> = ({
     return (
       <ErrorShell
         backHref={backHref}
+        slug={slug}
         error={read.error}
         onRetry={() => void read.refetch()}
       />
     );
   }
   // Denied (published pages switched off for anonymous) or no such item.
-  if (!data) return <NotFoundShell backHref={backHref} kind="Incident" />;
+  if (!data) return <NotFoundShell backHref={backHref} slug={slug} kind="Incident" />;
 
   return (
-    <DetailShell>
+    <DetailShell slug={slug} backHref={backHref}>
       <BackLink href={backHref} />
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-bold tracking-tight">{data.title}</h1>
@@ -81,9 +81,9 @@ export const PublicIncidentDetailView: React.FC<PublicEventDetailContext> = ({
         >
           {data.severityLabel ?? data.severity}
         </StatusPill>
-        {/* The lifecycle status, COLOURED by its status (was a neutral grey
-            pill) so a reader can see the incident's current stage at a glance. */}
-        <StatusPill status={incidentStatusKind(data.status)} size="sm">
+        {/* Same two pills as the status page's incident block: severity owns
+            the hue, the lifecycle is a neutral word (one coloured dimension). */}
+        <StatusPill status="neutral" size="sm">
           {incidentStatusLabel(data.status)}
         </StatusPill>
       </div>

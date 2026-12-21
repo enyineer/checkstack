@@ -19,6 +19,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  useIsMobile,
 } from "@checkstack/ui";
 import type { SystemsTableRow } from "./systemsTable.logic";
 
@@ -51,6 +52,87 @@ export const SystemsTable: React.FC<{
       ownership: current && { kind: current.summary.kind, teams: current.teams },
     })?.teamsText;
   };
+
+  const isMobile = useIsMobile();
+
+  // Phone: one card per system (a table with six columns clips its actions off
+  // screen). Name and status lead; groups, team and signals wrap below.
+  if (isMobile) {
+    return (
+      <ul className="space-y-2" data-testid="systems-cards">
+        {rows.map(({ system, status, groups }) => {
+          const team = ownership.canReadTeams ? teamsOf(system.id) : undefined;
+          return (
+            <li
+              key={system.id}
+              data-testid="systems-table-row"
+              className="space-y-2 rounded-md border border-border bg-card p-3"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    {showStatus && <StatusBadge status={status} size="sm" />}
+                  </div>
+                  <Link
+                    to={resolveRoute(catalogRoutes.routes.systemDetail, {
+                      systemId: system.id,
+                    })}
+                    className="mt-1 block break-words font-medium text-foreground hover:underline"
+                  >
+                    {system.name}
+                  </Link>
+                  {system.description && (
+                    <p className="line-clamp-2 text-xs text-muted-foreground">
+                      {system.description}
+                    </p>
+                  )}
+                </div>
+                <FollowButton
+                  target={catalogSystemTarget}
+                  resourceKey={system.id}
+                  label={system.name}
+                  compact
+                />
+              </div>
+              {groups.length > 0 && (
+                <ul className="flex flex-wrap items-center gap-1">
+                  {groups.map((group) => (
+                    <li
+                      key={group.id}
+                      className="inline-flex h-6 items-center whitespace-nowrap rounded border border-border bg-card px-2 text-xs"
+                    >
+                      <span className="max-w-40 truncate">{group.name}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {team && (
+                <p className="text-xs text-muted-foreground">Team: {team}</p>
+              )}
+              <div className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+                <ExtensionSlot
+                  slot={SystemStateBadgesSlot}
+                  context={{
+                    system,
+                    resolvedStatus: status,
+                    statusShown: showStatus,
+                  }}
+                />
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onPreview(system.id)}
+                aria-label={`Preview ${system.name}`}
+              >
+                Preview
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
 
   return (
     <div className="overflow-clip rounded-md border border-border bg-card">
@@ -116,7 +198,11 @@ export const SystemsTable: React.FC<{
                 <div className="flex items-center gap-1 text-sm text-muted-foreground empty:after:content-['-']">
                   <ExtensionSlot
                     slot={SystemStateBadgesSlot}
-                    context={{ system, resolvedStatus: status }}
+                    context={{
+                      system,
+                      resolvedStatus: status,
+                      statusShown: showStatus,
+                    }}
                   />
                 </div>
               </TableCell>

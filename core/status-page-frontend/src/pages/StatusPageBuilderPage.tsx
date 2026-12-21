@@ -32,6 +32,8 @@ import {
   type JsonSchema,
   FormGrid,
   FormRow,
+  SegmentedControl,
+  cn,
 } from "@checkstack/ui";
 import {
   brandHexFromHsl,
@@ -48,6 +50,8 @@ import {
   EyeOff,
   Globe,
   Copy,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import {
   readyData,
@@ -58,6 +62,7 @@ import {
   accessApiRef,
 } from "@checkstack/frontend-api";
 import { Link } from "react-router";
+import { blockSummary } from "../components/block-summary.logic";
 import { useEditorForm } from "@checkstack/ui";
 import { countLabel, resolveRoute } from "@checkstack/common";
 import {
@@ -703,6 +708,21 @@ export const StatusPageBuilderPage: React.FC = () => {
     keepIds: keepSystemIds,
   });
   const [addType, setAddType] = useState("");
+  // Blocks collapse to a one-line summary; the ones the author opened (or just
+  // added) stay open. A block with problems always shows, so none is hidden.
+  const [openBlockIds, setOpenBlockIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const toggleBlockOpen = (blockId: string) =>
+    setOpenBlockIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(blockId)) next.delete(blockId);
+      else next.add(blockId);
+      return next;
+    });
+  // On a phone the form and the live preview are two panes, so the preview is
+  // not buried below thousands of pixels of form.
+  const [mobilePane, setMobilePane] = useState<"edit" | "preview">("edit");
   const confirm = useConfirm();
   const updateMutation = client.updateStatusPage.useMutation();
   const publishMutation = client.publishStatusPage.useMutation();
@@ -843,10 +863,12 @@ export const StatusPageBuilderPage: React.FC = () => {
 
   const addBlock = () => {
     if (!addType) return;
+    const newId = crypto.randomUUID();
+    setOpenBlockIds((prev) => new Set(prev).add(newId));
     setBlocks([
       ...blocks,
       {
-        id: crypto.randomUUID(),
+        id: newId,
         type: addType,
         // The widget's own schema defaults, served with its type.
         config: { ...descriptorOf(addType)?.defaultConfig },
@@ -968,9 +990,24 @@ export const StatusPageBuilderPage: React.FC = () => {
             inheritedFrom={savedInheritance}
           />
         </div>
+        <SegmentedControl
+          ariaLabel="Builder pane"
+          className="mb-4 lg:hidden"
+          value={mobilePane}
+          onValueChange={setMobilePane}
+          options={[
+            { value: "edit", label: "Edit" },
+            { value: "preview", label: "Preview" },
+          ]}
+        />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
           {/* Builder */}
-          <div className="space-y-4">
+          <div
+            className={cn(
+              "space-y-4",
+              mobilePane === "preview" && "hidden lg:block",
+            )}
+          >
             <p className="text-xs text-muted-foreground">
               <strong>Save draft</strong> stores your changes privately. The
               custom domain and email subscriber settings below are not part of
@@ -1090,13 +1127,35 @@ export const StatusPageBuilderPage: React.FC = () => {
 
             {blocks.map((block, i) => {
               const descriptor = descriptorOf(block.type);
+              const errors = blockErrors(block.id);
+              const open =
+                openBlockIds.has(block.id) || Object.keys(errors).length > 0;
+              const displayName = descriptor?.displayName ?? block.type;
               return (
                 <Card key={block.id} className="space-y-2 p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">
-                      {descriptor?.displayName ?? block.type}
-                    </span>
-                    <div className="flex items-center gap-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleBlockOpen(block.id)}
+                      aria-expanded={open}
+                      className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left text-sm font-medium hover:text-link"
+                    >
+                      {open ? (
+                        <ChevronDown className="h-4 w-4 shrink-0" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4 shrink-0" />
+                      )}
+                      <span className="min-w-0 truncate">
+                        {open
+                          ? displayName
+                          : blockSummary({
+                              label: block.label,
+                              displayName,
+                              config: configOf(block),
+                            })}
+                      </span>
+                    </button>
+                    <div className="flex shrink-0 items-center gap-1">
                       <Button
                         variant="ghost"
                         size="icon"
@@ -1125,41 +1184,46 @@ export const StatusPageBuilderPage: React.FC = () => {
                       </Button>
                     </div>
                   </div>
-                  <Input
-                    value={block.label ?? ""}
-                    onChange={(e) =>
-                      setBlocks(
-                        blocks.map((b) =>
-                          b.id === block.id
-                            ? { ...b, label: e.target.value || undefined }
-                            : b,
-                        ),
-                      )
-                    }
-                    placeholder="Block heading (optional)"
-                  />
-                  <WidgetConfigEditor
-                    descriptor={descriptor}
-                    config={configOf(block)}
-                    scope={{ systems, groups }}
-                    errors={blockErrors(block.id)}
-                    idPrefix={`block-${block.id}`}
-                    onChange={(config) =>
-                      setBlocks(
-                        blocks.map((b) =>
-                          b.id === block.id ? { ...b, config } : b,
-                        ),
-                      )
-                    }
-                    hasManageLink={manageLinks.has(block.type)}
-                  />
-                  {manageLinks.get(block.type) && (
-                    <Link
-                      to={manageLinks.get(block.type)?.href ?? "/"}
-                      className="inline-flex text-sm text-link hover:underline"
-                    >
-                      {t(manageLinks.get(block.type)?.label ?? "")}
-                    </Link>
+                  {open && (
+                    <>
+                      <Input
+                        value={block.label ?? ""}
+                        onChange={(e) =>
+                          setBlocks(
+                            blocks.map((b) =>
+                              b.id === block.id
+                                ? { ...b, label: e.target.value || undefined }
+                                : b,
+                            ),
+                          )
+                        }
+                        placeholder="Block heading (optional)"
+                        aria-label="Block heading"
+                      />
+                      <WidgetConfigEditor
+                        descriptor={descriptor}
+                        config={configOf(block)}
+                        scope={{ systems, groups }}
+                        errors={errors}
+                        idPrefix={`block-${block.id}`}
+                        onChange={(config) =>
+                          setBlocks(
+                            blocks.map((b) =>
+                              b.id === block.id ? { ...b, config } : b,
+                            ),
+                          )
+                        }
+                        hasManageLink={manageLinks.has(block.type)}
+                      />
+                      {manageLinks.get(block.type) && (
+                        <Link
+                          to={manageLinks.get(block.type)?.href ?? "/"}
+                          className="inline-flex text-sm text-link hover:underline"
+                        >
+                          {t(manageLinks.get(block.type)?.label ?? "")}
+                        </Link>
+                      )}
+                    </>
                   )}
                 </Card>
               );
@@ -1201,7 +1265,9 @@ export const StatusPageBuilderPage: React.FC = () => {
           </div>
 
           {/* Preview: real data of the saved draft; edited blocks ask for a save */}
-          <div className="space-y-3">
+          <div
+            className={cn("space-y-3", mobilePane === "edit" && "hidden lg:block")}
+          >
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold">Preview</span>
               <Badge variant="outline">{dirty ? "saved draft" : "live data"}</Badge>

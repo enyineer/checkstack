@@ -121,7 +121,15 @@ function UpdateCheckSection({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-foreground">{updateStatusText(view)}</span>
+          <span
+            className={
+              view.kind === "never" || view.kind === "off"
+                ? "text-muted-foreground"
+                : "text-foreground"
+            }
+          >
+            {updateStatusText(view)}
+          </span>
           {view.kind === "available" && view.url !== null && (
             <a
               href={view.url}

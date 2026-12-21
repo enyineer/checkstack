@@ -146,7 +146,7 @@ export function buildHealthProblemNotification({
     title,
     body,
     importance: failing ? severityImportance({ severity: problem.severity }) : "info",
-    action: { label: "Open problem", url: problem.href },
+    action: { label: "View problem", url: problem.href },
     ...(environmentId === null ? {} : { originEnvironmentId: environmentId }),
     // One card and one external thread per problem: opened starts it,
     // follow-ups reply to it, recovered resolves it.

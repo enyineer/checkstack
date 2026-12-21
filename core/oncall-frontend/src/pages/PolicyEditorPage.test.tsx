@@ -295,13 +295,13 @@ describe("policy editor: call flow picker and acknowledge warnings", () => {
     await view.findByRole("heading", { name: "Escalation policy", level: 1 });
     await waitFor(() => {
       const trigger = view.getByRole("combobox", {
-        name: "Phone call script for level 1",
+        name: "Call flow for level 1",
       });
       expect(trigger.textContent).toContain("Urgent");
       const second = view.getByRole("combobox", {
-        name: "Phone call script for level 2",
+        name: "Call flow for level 2",
       });
-      expect(second.textContent).toContain("Whichever script is the default");
+      expect(second.textContent).toContain("Use the default call flow");
     });
   });
 
@@ -315,7 +315,7 @@ describe("policy editor: call flow picker and acknowledge warnings", () => {
     await view.findByRole("heading", { name: "Escalation policy", level: 1 });
     await waitFor(() =>
       expect(view.container.textContent).toContain(
-        "The phone call scripts could not be loaded",
+        "The call flows could not be loaded",
       ),
     );
   });

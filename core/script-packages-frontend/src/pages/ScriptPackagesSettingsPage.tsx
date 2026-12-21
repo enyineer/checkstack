@@ -42,6 +42,7 @@ import {
   AlertTitle,
   AlertDescription,
   AccessDenied,
+  EmptyState,
   LoadingSpinner,
   QueryBoundary,
   Accordion,
@@ -476,9 +477,11 @@ const SettingsContent: React.FC = () => {
             loading={<LoadingSpinner />}
             isEmpty={(data) => data.advisories.length === 0}
             empty={
-              <p className="text-sm text-muted-foreground italic">
-                No known vulnerabilities in the installed tree.
-              </p>
+              <EmptyState
+                embedded
+                title="No known vulnerabilities"
+                description="None of the installed packages has a known security problem."
+              />
             }
           >
             {(data) => (
@@ -524,7 +527,7 @@ const SettingsContent: React.FC = () => {
       <SettingsSection
         id="packages"
         title="Allowed packages"
-        description="Pinned, lightweight pure-JS packages scripts may import. Disable a package to keep its pin without installing it."
+        description="The packages scripts may import, each at one fixed version. Turn a package off to keep it listed without installing it."
       >
         <div className="space-y-4">
           {addMutation.allowed && (
@@ -549,7 +552,7 @@ const SettingsContent: React.FC = () => {
                   setName(hit.name);
                   setVersion(versionFromHit(hit));
                 }}
-                placeholder="lodash or @scope/name"
+                placeholder="e.g. lodash"
               />
             </div>
             <div className="w-40">
@@ -593,9 +596,11 @@ const SettingsContent: React.FC = () => {
             loading={<LoadingSpinner />}
             isEmpty={(data) => data.items.length === 0}
             empty={
-              <p className="text-sm text-muted-foreground italic">
-                No packages yet. Add pinned, lightweight pure-JS packages.
-              </p>
+              <EmptyState
+                embedded
+                title="No packages yet"
+                description="Scripts can only import packages you allow here. Add a package and a version above to make it available."
+              />
             }
           >
             {(data) => (

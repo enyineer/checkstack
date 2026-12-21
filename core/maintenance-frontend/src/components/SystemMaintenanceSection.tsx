@@ -22,10 +22,10 @@ import {
   QueryBoundary,
   ClickableCard,
   DataTable,
+  formatDateTime,
   type DataTableColumn,
 } from "@checkstack/ui";
-import { Calendar, Clock, Plus } from "lucide-react";
-import { format } from "date-fns";
+import { Clock, Plus } from "lucide-react";
 import {
   getMaintenanceStatusBadge,
   maintenanceStatusRank,
@@ -108,19 +108,12 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
       id: "start",
       header: "Start",
       sortValue: (maintenance) => new Date(maintenance.startAt).getTime(),
+      // The hero already carries the start time under the duration.
       cell: (maintenance) => (
-        <>
-          <MaintenanceScheduleHero
-            startAt={maintenance.startAt}
-            endAt={maintenance.endAt}
-          />
-          <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-            <Calendar className="h-3 w-3" />
-            <span>
-              {format(new Date(maintenance.startAt), "MMM d, yyyy HH:mm")}
-            </span>
-          </div>
-        </>
+        <MaintenanceScheduleHero
+          startAt={maintenance.startAt}
+          endAt={maintenance.endAt}
+        />
       ),
     },
     {
@@ -130,8 +123,8 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
       cell: (maintenance) => (
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <Clock className="h-3 w-3" />
-          <span>
-            {format(new Date(maintenance.endAt), "MMM d, yyyy HH:mm")}
+          <span className="whitespace-nowrap">
+            {formatDateTime(maintenance.endAt)}
           </span>
         </div>
       ),
@@ -140,16 +133,17 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
 
   return (
     <div className="space-y-3" data-testid="system-maintenance-section">
-      {canSchedule && (
-        <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-foreground">Maintenance</h2>
+        {canSchedule && (
           <Button variant="secondary" size="sm" asChild>
             <Link to={scheduleMaintenancePath({ systemId })}>
               <Plus className="mr-1 h-3.5 w-3.5" />
               Schedule maintenance
             </Link>
           </Button>
-        </div>
-      )}
+        )}
+      </div>
       <QueryBoundary
         query={read}
         resource="maintenances"
@@ -210,15 +204,9 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
             </div>
             <div className="mt-2 space-y-1 pl-2 text-xs text-muted-foreground">
               <div className="flex items-center gap-1">
-                <Calendar className="h-3 w-3" />
-                <span>
-                  {format(new Date(maintenance.startAt), "MMM d, yyyy HH:mm")}
-                </span>
-              </div>
-              <div className="flex items-center gap-1">
                 <Clock className="h-3 w-3" />
                 <span>
-                  {format(new Date(maintenance.endAt), "MMM d, yyyy HH:mm")}
+                  {formatDateTime(maintenance.endAt)}
                 </span>
               </div>
             </div>

@@ -400,8 +400,8 @@ function FollowButtonInner(props: FollowButtonProps) {
 
 /**
  * The bell for each follow state, distinguishable at a glance: following is a
- * filled bell in the accent colour, covered-by-a-parent an outlined ringing
- * bell in the accent colour, muted a struck-through bell, off a faint outline.
+ * filled bell in the foreground colour (neutral like other row actions), covered-by-a-parent an outlined ringing
+ * bell in the foreground colour, muted a struck-through bell, off a faint outline.
  */
 function FollowGlyph({
   kind,
@@ -414,10 +414,10 @@ function FollowGlyph({
 }) {
   const sizeClass = size === "sm" ? "size-3.5" : "size-4";
   if (kind === "following") {
-    return <Bell className={cn(sizeClass, "fill-current text-link", className)} aria-hidden />;
+    return <Bell className={cn(sizeClass, "fill-current text-foreground", className)} aria-hidden />;
   }
   if (kind === "inherited") {
-    return <BellRing className={cn(sizeClass, "text-link", className)} aria-hidden />;
+    return <BellRing className={cn(sizeClass, "text-foreground", className)} aria-hidden />;
   }
   if (kind === "muted") {
     return <BellOff className={cn(sizeClass, "text-muted-foreground", className)} aria-hidden />;

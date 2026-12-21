@@ -452,7 +452,7 @@ const AnnouncementManageContent: React.FC = () => {
             description="Announcements show a message to everyone who uses Checkstack, such as planned downtime, new features, or news that is not about one system."
             steps={[
               "Click “New announcement” and write a short, clear title.",
-              "Pick a severity (info, warning, critical) - this controls color and prominence.",
+              "Pick a severity (info, warning, critical). This controls color and prominence.",
               "Choose visibility (everyone, or signed-in users only) and where it shows (banner, dashboard or both).",
             ]}
             actions={createAction}

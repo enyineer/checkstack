@@ -222,6 +222,7 @@ const RunsPageContent: React.FC = () => {
               emptyState={
                 filters.active ? undefined : (
                   <EmptyState
+                    embedded
                     icon={<History className="h-8 w-8 text-muted-foreground" />}
                     title="No runs yet"
                     description="Manually trigger the automation from the edit page to generate a run."
@@ -230,6 +231,7 @@ const RunsPageContent: React.FC = () => {
               }
               noResultsState={
                 <EmptyState
+                  embedded
                   icon={<History className="h-8 w-8 text-muted-foreground" />}
                   title="No runs match this filter"
                   description="No run of this automation has that outcome."

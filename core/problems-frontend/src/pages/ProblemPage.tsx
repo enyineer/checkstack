@@ -31,7 +31,7 @@ import {
   problemLifecycleLine,
   problemOpenedWording,
   problemRecoveryLine,
-  problemSeverityLabel,
+  problemMetaFacts,
   problemStateLabel,
   problemStateStatus,
 } from "../logic/problem-display.logic";
@@ -192,18 +192,29 @@ function EvidenceFindings({
 
 function ProblemMeta({ problem }: { problem: ProblemDetail }) {
   const now = useNow({ intervalMs: 30_000 });
+  const facts = problemMetaFacts({
+    problem,
+    duration: compactDuration(problemDurationMs({ problem, now })),
+    openedAgo: formatRelativeTime(problem.openedAt),
+  });
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
       <StatusPill status={problemStateStatus({ state: problem.state, severity: problem.severity })} size="sm">
         {problemStateLabel({ state: problem.state })}
       </StatusPill>
-      <span>{problem.kindLabel}</span>
-      <span>· {problemSeverityLabel({ severity: problem.severity })}</span>
-      <span>
-        · {problemOpenedWording({ problem }).verb} {formatRelativeTime(problem.openedAt)}
-      </span>
-      <span>· {compactDuration(problemDurationMs({ problem, now }))}</span>
-      {problem.occurrence > 1 && <span>· occurrence {problem.occurrence}</span>}
+      {facts.map((fact, index) => (
+        // The separator trails its item, so a wrapped line never starts with a dot.
+        <span
+          key={fact}
+          className={
+            index < facts.length - 1
+              ? "after:ml-2 after:content-['·']"
+              : undefined
+          }
+        >
+          {fact}
+        </span>
+      ))}
     </span>
   );
 }

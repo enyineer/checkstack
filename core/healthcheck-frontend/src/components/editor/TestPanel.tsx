@@ -124,7 +124,7 @@ export function TestPanel({
       title={disabledReason ?? "Ctrl or Cmd + Enter. Nothing is saved."}
       className={inDrawer ? "h-8" : undefined}
     >
-      <FlaskConical className="mr-2 h-4 w-4" aria-hidden />
+      <FlaskConical className="h-4 w-4" aria-hidden />
       {running ? "Testing..." : "Test now"}
     </Button>
   );

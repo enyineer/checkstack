@@ -10,6 +10,7 @@ import {
 import { testNodeTypes } from "./test-support";
 import {
   applyDestination,
+  canvasHeightOf,
   currentChoice,
   decodeChoice,
   edgeLabelOf,
@@ -402,5 +403,24 @@ describe("nodeLabelOf", () => {
         (option) => option.id === "unanswered",
       )?.label,
     ).toStartWith(target);
+  });
+});
+
+describe("canvasHeightOf", () => {
+  it("fits a small flow instead of leaving an empty band", () => {
+    const height = canvasHeightOf({ graph: defaultCallFlowGraph() });
+    expect(height).toBeGreaterThanOrEqual(320);
+    expect(height).toBeLessThanOrEqual(620);
+  });
+  it("is capped at the default height", () => {
+    const graph = defaultCallFlowGraph();
+    const tall = {
+      ...graph,
+      nodes: graph.nodes.map((node, index) => ({
+        ...node,
+        position: { x: 0, y: index * 2000 },
+      })),
+    };
+    expect(canvasHeightOf({ graph: tall })).toBe(620);
   });
 });

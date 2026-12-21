@@ -242,8 +242,8 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
           <Alert variant="info" className="mb-4">
             <AlertDescription>
               External applications use API keys to authenticate with the
-              Checkstack API. The secret is only shown once when created. Store
-              it securely.
+              Checkstack API. The secret is shown only once, when you
+              create it. Store it securely.
             </AlertDescription>
           </Alert>
 

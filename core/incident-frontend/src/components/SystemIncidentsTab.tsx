@@ -158,7 +158,7 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
           ) : (
             <EmptyState
               title="Clean record"
-              description="No incidents have been reported for this system. Incidents are created by hand when a real outage or user-visible issue happens - they are not generated from failing health checks."
+              description="No incidents have been reported for this system. Incidents are created by hand when a real outage or user-visible issue happens. They are not generated from failing health checks."
             />
           )
         }

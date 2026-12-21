@@ -1223,9 +1223,9 @@ const HealthCheckEditorPageContent = () => {
           {routeConfigId && savedConfig && canManageConfigInstance && configPlaneReader && !isLocked && (
             <Button variant="secondary" onClick={() => void togglePaused()} title="Applies now, not with Save">
               {savedConfig.paused ? (
-                <Play className="mr-2 h-4 w-4" aria-hidden />
+                <Play className="h-4 w-4" aria-hidden />
               ) : (
-                <Pause className="mr-2 h-4 w-4" aria-hidden />
+                <Pause className="h-4 w-4" aria-hidden />
               )}
               {savedConfig.paused ? "Resume" : "Pause"}
             </Button>
@@ -1301,7 +1301,7 @@ const HealthCheckEditorPageContent = () => {
             </AlertContent>
             {canManageConfigInstance && configPlaneReader && !isLocked && (
               <Button variant="secondary" size="sm" className="shrink-0" onClick={() => void togglePaused()}>
-                <Play className="mr-2 h-4 w-4" aria-hidden />
+                <Play className="h-4 w-4" aria-hidden />
                 Resume
               </Button>
             )}
@@ -1627,7 +1627,7 @@ const HealthCheckEditorPageContent = () => {
                           aria-expanded={drawerOpen}
                           onClick={() => setDrawerOpen((open) => !open)}
                         >
-                          <FlaskConical className="mr-2 h-4 w-4" aria-hidden />
+                          <FlaskConical className="h-4 w-4" aria-hidden />
                           {drawerOpen ? "Hide test" : "Test"}
                         </Button>
                       ),

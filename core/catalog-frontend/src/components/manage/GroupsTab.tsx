@@ -40,7 +40,7 @@ import {
 import { followRef } from "@checkstack/notification-common";
 import {
   Plus,
-  LayoutGrid,
+  FolderTree,
   Pencil,
   Trash,
   ChevronUp,
@@ -207,7 +207,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
     <div className="mb-4 flex items-start justify-between gap-2">
       <div>
         <h2 className="flex items-center gap-2 text-lg font-semibold">
-          <LayoutGrid className="h-5 w-5 text-muted-foreground" />
+          <FolderTree className="h-5 w-5 text-muted-foreground" />
           Groups
           <span className="text-sm font-normal text-muted-foreground">
             {totalCount}
@@ -346,7 +346,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
       <CreateActionOwnerContext.Provider value={createScope.value}>
         <EmptyState
           ownsCreateAction
-          icon={<LayoutGrid className="size-10" />}
+          icon={<FolderTree className="size-10" />}
           title="No groups yet"
           description="Groups roll up the health of related systems into one status. Use one per team, product or environment."
           steps={[
@@ -543,7 +543,7 @@ function ReorderControls({
           title={filteredTitle ?? "Move up"}
           aria-label={`Move ${groupName} up`}
           onClick={onMoveUp}
-          className="text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+          className="flex items-center justify-center text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-30 max-md:h-8 max-md:w-8"
         >
           <ChevronUp className="h-4 w-4" />
         </button>
@@ -553,7 +553,7 @@ function ReorderControls({
           title={filteredTitle ?? "Move down"}
           aria-label={`Move ${groupName} down`}
           onClick={onMoveDown}
-          className="text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+          className="flex items-center justify-center text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-30 max-md:h-8 max-md:w-8"
         >
           <ChevronDown className="h-4 w-4" />
         </button>

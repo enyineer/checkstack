@@ -1,7 +1,9 @@
+import type { RpcClient } from "@checkstack/backend-api";
 import type { DashboardSnapshotReader } from "@checkstack/dashboards-backend-api";
 import type { StatusKind } from "@checkstack/common";
 import type { TriageCreatorIssueReader } from "@checkstack/triage-common";
 import { verdictReason, verdictsFromGroups } from "@checkstack/triage-common";
+import { CatalogApi } from "@checkstack/catalog-common";
 import {
   HealthCheckApi,
   buildHealthStatusFrame,
@@ -55,6 +57,22 @@ async function readSystemVerdict({
   }
 }
 
+/** The system's display name, or null when the catalog cannot say. */
+async function readSystemName({
+  rpcClient,
+  systemId,
+}: {
+  rpcClient: RpcClient;
+  systemId: string;
+}): Promise<string | null> {
+  try {
+    const system = await rpcClient.forPlugin(CatalogApi).getSystem({ systemId });
+    return system?.name ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** `healthcheck.status`: the current status of the system and each check. */
 export const healthStatusSnapshotReader: DashboardSnapshotReader<HealthStatusQuery> =
   {
@@ -74,6 +92,11 @@ export const healthStatusSnapshotReader: DashboardSnapshotReader<HealthStatusQue
       const { verdict, reason } = query.includeSystemRow
         ? await readSystemVerdict({ readIssues, systemId })
         : { verdict: undefined, reason: null };
+      // The rolled-up row is labeled with the system's own name. Best effort:
+      // a catalog read that fails only falls back to "Overall status".
+      const systemName = query.includeSystemRow
+        ? await readSystemName({ rpcClient, systemId })
+        : null;
       return {
         status: "ok",
         frames: [
@@ -82,6 +105,7 @@ export const healthStatusSnapshotReader: DashboardSnapshotReader<HealthStatusQue
             includeSystemRow: query.includeSystemRow,
             verdict,
             verdictReason: reason,
+            systemName,
           }),
         ],
       };

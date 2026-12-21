@@ -77,7 +77,9 @@ describe("describeUpdateStatus", () => {
 describe("updateStatusText", () => {
   it("words each state for a person", () => {
     expect(updateStatusText({ kind: "off" })).toBe("Turned off");
-    expect(updateStatusText({ kind: "never" })).toBe("Not checked yet");
+    expect(updateStatusText({ kind: "never" })).toBe(
+      "No update check has run yet. Select Check now to look for a newer release.",
+    );
     expect(updateStatusText({ kind: "up-to-date", latestVersion: "v1.0.0" })).toBe(
       "Up to date",
     );

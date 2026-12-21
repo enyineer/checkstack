@@ -1,6 +1,7 @@
 import { addDays, format, isSameDay } from "date-fns";
 import { formatDuration, countLabel } from "@checkstack/common";
 import type { EditorIssue } from "@checkstack/ui";
+import { formatClock } from "../utils/clock";
 
 /**
  * Pure logic of the maintenance editor page (`MaintenanceEditorPage`).
@@ -285,8 +286,8 @@ function dayLabel({ date, now }: { date: Date; now: Date }): string {
 }
 
 /**
- * The window in words, e.g. "Today 04:21 to 05:21 (1 hour)" or
- * "Today 22:00 to tomorrow 02:00 (4 hours)". `undefined` while a date is
+ * The window in words, e.g. "Today 4:21 AM to 5:21 AM (1 hour)" or
+ * "Today 10:00 PM to tomorrow 2:00 AM (4 hours)". `undefined` while a date is
  * missing or the end is not after the start.
  */
 export function describeMaintenanceWindow({
@@ -300,12 +301,12 @@ export function describeMaintenanceWindow({
 }): string | undefined {
   const durationMs = windowDurationMs({ startAt, endAt });
   if (!startAt || !endAt || durationMs === undefined) return undefined;
-  const start = `${dayLabel({ date: startAt, now })} ${format(startAt, "HH:mm")}`;
+  const start = `${dayLabel({ date: startAt, now })} ${formatClock(startAt)}`;
   const endDay = isSameDay(startAt, endAt)
     ? ""
     : `${dayLabel({ date: endAt, now }).replace(/^(Today|Tomorrow|Yesterday)/, (word) => word.toLowerCase())} `;
   const length = formatDuration({ ms: durationMs, style: "words", smallest: "min" });
-  return `${start} to ${endDay}${format(endAt, "HH:mm")} (${length})`;
+  return `${start} to ${endDay}${formatClock(endAt)} (${length})`;
 }
 
 /** Where the window sits relative to now. */

@@ -14,7 +14,7 @@ import {
   LoadingShell,
   NotFoundShell,
   UpdatesTimeline,
-  formatAt,
+  formatAtRange,
   useDocumentTitle,
   usePublicMentions,
 } from "@checkstack/status-page-frontend/public-kit";
@@ -58,16 +58,17 @@ export const PublicMaintenanceDetailView: React.FC<PublicEventDetailContext> = (
     return (
       <ErrorShell
         backHref={backHref}
+        slug={slug}
         error={read.error}
         onRetry={() => void read.refetch()}
       />
     );
   }
   // Denied (published pages switched off for anonymous) or no such item.
-  if (!data) return <NotFoundShell backHref={backHref} kind="Maintenance" />;
+  if (!data) return <NotFoundShell backHref={backHref} slug={slug} kind="Maintenance" />;
 
   return (
-    <DetailShell>
+    <DetailShell slug={slug} backHref={backHref}>
       <BackLink href={backHref} />
       <div className="flex flex-wrap items-center gap-2">
         <Wrench
@@ -81,7 +82,7 @@ export const PublicMaintenanceDetailView: React.FC<PublicEventDetailContext> = (
         </StatusPill>
       </div>
       <p className="mt-2 text-sm tabular-nums text-muted-foreground">
-        {formatAt(data.startAt)} - {formatAt(data.endAt)}
+        {formatAtRange({ from: data.startAt, to: data.endAt })}
       </p>
       {data.systems.length > 0 && (
         <p className="mt-1 text-sm text-muted-foreground">

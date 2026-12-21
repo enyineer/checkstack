@@ -114,14 +114,13 @@ export function describeBar({
   timeZone: string;
 }): string {
   const fmt = (d: Date) =>
-    new Intl.DateTimeFormat("en-US", {
+    new Intl.DateTimeFormat(undefined, {
       timeZone,
       weekday: "short",
       day: "numeric",
       month: "short",
-      hour: "2-digit",
+      hour: "numeric",
       minute: "2-digit",
-      hourCycle: "h23",
     }).format(d);
   return `${bar.name}, ${fmt(bar.start)} to ${fmt(bar.end)}`;
 }

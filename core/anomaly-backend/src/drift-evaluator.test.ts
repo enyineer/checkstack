@@ -380,7 +380,7 @@ describe("evaluateDrift", () => {
     });
 
     // Regression: the delete used to happen silently — no cache drop, no
-    // signal — so the dashboard's "Suspicious behaviour" signal survived a
+    // signal — so the dashboard's "Suspicious behavior" signal survived a
     // drift suspicion that never confirmed.
     test("invalidates the router cache and broadcasts 'cleared' when a drift suspicion clears", async () => {
       const existing = {

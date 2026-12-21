@@ -16,6 +16,7 @@ import {
 import {
   INCIDENT_DETAIL_KIND,
   INCIDENT_STATUS_PRESENTER,
+  incidentStatusLabel,
   severityStatus,
 } from "./public-status";
 
@@ -66,8 +67,8 @@ export const IncidentsRenderer: React.FC<RendererProps<IncidentsDto>> = ({
                 >
                   {inc.severityLabel ?? inc.severity}
                 </StatusPill>
-                <StatusPill status="neutral" size="sm" className="capitalize">
-                  {inc.status}
+                <StatusPill status="neutral" size="sm">
+                  {incidentStatusLabel(inc.status)}
                 </StatusPill>
               </div>
               {inc.systems.length > 0 && (

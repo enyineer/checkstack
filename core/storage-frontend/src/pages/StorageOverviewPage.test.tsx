@@ -248,7 +248,7 @@ describe("Settings > Storage", () => {
       ),
     ).toBeTruthy();
     expect(view.container.textContent).toMatch(
-      /pod-a \(this instance\) cannot see pod-b/,
+      /This server cannot see pod-a|pod-b cannot see pod-a/,
     );
   });
 

@@ -20,6 +20,9 @@ function fakeRpc(): RpcClient {
         statuses: { s1: { status: "healthy", checkStatuses: [checkStatus] } },
       }),
     },
+    catalog: {
+      getSystem: async () => ({ id: "s1", name: "Checkout API" }),
+    },
   };
   return stubRpcClient({
     forPlugin: (api: { pluginId: string }) =>
@@ -67,7 +70,11 @@ async function systemRow(readIssues: TriageCreatorIssueReader) {
   if (result.status !== "ok") throw new Error("restricted");
   const frame = result.frames[0];
   if (frame?.kind !== "table") throw new Error("no table");
-  return frame.rows.map((row) => ({ status: row.status, detail: row.detail }));
+  return frame.rows.map((row) => ({
+    check: row.check,
+    status: row.status,
+    detail: row.detail,
+  }));
 }
 
 const statusesOf = async (readIssues: TriageCreatorIssueReader) =>
@@ -98,6 +105,11 @@ describe("healthStatusSnapshotReader system row", () => {
     ).toEqual(["healthy", "healthy"]);
   });
 
+  it("labels the rolled-up row with the system name, not the bare word System", async () => {
+    const [system] = await systemRow(creatorReader({ issueStatus: null }));
+    expect(system?.check).toBe("Checkout API (overall)");
+  });
+
   it("explains a verdict-driven status by the issue KIND only (the wall is anonymous)", async () => {
     const [system] = await systemRow(creatorReader({ issueStatus: "down" }));
     expect(system?.detail).toBe("Open incident");
@@ -121,8 +133,8 @@ describe("healthStatusSnapshotReader is narrowed to the link creator", () => {
     // Triage drops the ungranted source, so the creator's group list is empty.
     const withoutAccess = creatorReader({ issueStatus: "absent" });
     expect(await systemRow(withoutAccess)).toEqual([
-      { status: "healthy", detail: null },
-      { status: "healthy", detail: null },
+      { check: "Checkout API (overall)", status: "healthy", detail: null },
+      { check: expect.any(String), status: "healthy", detail: null },
     ]);
   });
 });

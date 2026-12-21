@@ -316,6 +316,7 @@
       "storedCollectorEntries": "function",
       "stripEphemeralFields": "function",
       "systemRowDetail": "function",
+      "systemRowLabel": "function",
       "tlsCertificateChainViewer": "const",
       "tlsSessionAssertable": "const",
       "tlsSessionResultFields": "function",

@@ -19,7 +19,7 @@ export interface OnCallSummary {
   next: { names: string; start: Date } | null;
   /** "Inherited from the group Payments" or null when the target's own. */
   inheritedFrom: string | null;
-  /** Levels after the first, as "Level 2 after 15 min: Carol". */
+  /** Levels after the first, as "After 15 min: Carol". */
   followUps: string[];
 }
 
@@ -57,7 +57,7 @@ export function summarizeOnCall({
     const who = level.users
       .map((u) => u.name ?? u.userId ?? "someone")
       .join(", ");
-    return `Then after ${result.escalation[level.position - 1]?.timeoutMinutes ?? level.timeoutMinutes} min: ${who || "nobody"}`;
+    return `After ${result.escalation[level.position - 1]?.timeoutMinutes ?? level.timeoutMinutes} min: ${who || "nobody"}`;
   });
   return {
     tone: result.current.length > 0 ? "on-call" : "gap",

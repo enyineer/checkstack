@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { KeyRound, Plus } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   AuthApi,
@@ -249,7 +250,10 @@ export function ApiTokensPage(): React.ReactElement {
     <SettingsPageLayout
       title="API tokens"
       loading={tokensRead.state === "loading"}
-      actions={<Button onClick={() => setCreating(true)}>New token</Button>}
+      createAction={<Button onClick={() => setCreating(true)}>
+          <Plus className="h-4 w-4" />
+          New token
+        </Button>}
     >
       <SettingsSection
         id="tokens"
@@ -262,8 +266,15 @@ export function ApiTokensPage(): React.ReactElement {
           isEmpty={(data) => data.tokens.length === 0}
           empty={
             <EmptyState
+              embedded
+              icon={<KeyRound className="h-10 w-10" />}
               title="No API tokens yet"
               description="Create a token for a script, a CI job or an MCP client."
+              actions={<Button onClick={() => setCreating(true)}>
+          <Plus className="h-4 w-4" />
+          New token
+        </Button>}
+              ownsCreateAction
             />
           }
         >

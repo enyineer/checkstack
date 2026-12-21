@@ -20,10 +20,12 @@ import {
   StatusBadge,
   usePerformance,
   QueryBoundary,
+  RowActionMenu,
+  useIsMobile,
 } from "@checkstack/ui";
 import { readyData, usePluginClient, useQueryClient } from "@checkstack/frontend-api";
-import { NotificationApi } from "@checkstack/notification-common";
-import { countLabel, type InferClient } from "@checkstack/common";
+import { NotificationApi, notificationRoutes } from "@checkstack/notification-common";
+import { countLabel, resolveRoute, type InferClient } from "@checkstack/common";
 import { NotificationSubjects } from "../components/NotificationSubjects";
 import {
   isThreadCollapsed,
@@ -48,6 +50,7 @@ export const NotificationsPage = () => {
   const queryClient = useQueryClient();
   const { isLowPower } = usePerformance();
 
+  const isMobile = useIsMobile();
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
     () => new Set(),
@@ -293,6 +296,15 @@ export const NotificationsPage = () => {
                 : "No notifications yet. Follow a system, group or incident and what happens to it shows up here."
             }
             icon={<Bell className="h-10 w-10" />}
+            actions={
+              filter === "unread" ? undefined : (
+                <Button variant="secondary" asChild>
+                  <Link to={resolveRoute(notificationRoutes.routes.subscriptions)}>
+                    See what you follow
+                  </Link>
+                </Button>
+              )
+            }
           />
           }
         >
@@ -398,6 +410,31 @@ export const NotificationsPage = () => {
                           />
                         )}
                       </div>
+                      {isMobile ? (
+                        // Phone: one "..." menu instead of a red trash icon on every card.
+                        <RowActionMenu
+                          label="Notification actions"
+                          items={[
+                            ...(group.unreadCount > 0
+                              ? [
+                                  {
+                                    label: "Mark as read",
+                                    icon: Check,
+                                    onClick: () => handleMarkThreadAsRead(group.key),
+                                    disabled: markAsReadMutation.isPending,
+                                  },
+                                ]
+                              : []),
+                            {
+                              label: "Delete",
+                              icon: Trash,
+                              tone: "destructive" as const,
+                              onClick: () => handleDeleteThread(group.key),
+                              disabled: deleteMutation.isPending,
+                            },
+                          ]}
+                        />
+                      ) : (
                       <div className="flex items-center gap-1 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
                         {group.unreadCount > 0 && (
                           <Button
@@ -430,6 +467,7 @@ export const NotificationsPage = () => {
                           <Trash className="h-4 w-4 text-muted-foreground group-hover/delete:text-destructive" />
                         </Button>
                       </div>
+                      )}
                     </div>
                   </Card>
                 </div>

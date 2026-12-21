@@ -25,7 +25,7 @@ export const ONCALL_TASK_SOURCE_ID = "oncall.tasks";
 export const ON_CALL_TASK_KIND = {
   id: "oncall.on-call",
   label: "Your on-call",
-  actionLabel: "Open system",
+  actionLabel: "View system",
   rank: 3,
 } as const;
 

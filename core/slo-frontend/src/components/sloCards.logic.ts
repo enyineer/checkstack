@@ -11,7 +11,7 @@ export interface SloCardModel {
   id: string;
   /** "Availability" or the check the objective follows. */
   name: string;
-  /** "target 99.9% over 30 d". */
+  /** "target 99.9% over 30d". */
   targetLabel: string;
   status: StatusKind;
   /** Current availability for the big mono number ("99.82"); null = no data. */
@@ -115,7 +115,7 @@ export function buildSloCards({
       return {
         id: objective.id,
         name: status.healthCheckConfigurationName ?? "Availability",
-        targetLabel: `target ${objective.target}% over ${objective.windowDays} d`,
+        targetLabel: `target ${objective.target}% over ${objective.windowDays}d`,
         status: sloTierToKind({ tier, hasData }),
         value:
           status.currentAvailability === null

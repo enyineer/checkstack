@@ -179,6 +179,7 @@ export const AllRunsPanel: React.FC = () => {
             emptyState={
               filters.active ? undefined : (
                 <EmptyState
+                  embedded
                   icon={<History className="h-8 w-8 text-muted-foreground" />}
                   title={
                     runsQuery.state === "ready" && runsQuery.scope === "visible"
@@ -191,6 +192,7 @@ export const AllRunsPanel: React.FC = () => {
             }
             noResultsState={
               <EmptyState
+                embedded
                 icon={<History className="h-8 w-8 text-muted-foreground" />}
                 title="No runs match this filter"
                 description="No automation run has that outcome."

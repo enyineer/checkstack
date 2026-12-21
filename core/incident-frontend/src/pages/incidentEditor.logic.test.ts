@@ -11,6 +11,7 @@ import {
   readIncidentCreatePreset,
   systemsSectionSummary,
   updateIncidentInput,
+  whatSectionSummary,
 } from "./incidentEditor.logic";
 
 const empty = createDraftFromPreset({ preset: {} });
@@ -219,5 +220,19 @@ describe("parseHealthChoice", () => {
     expect(parseHealthChoice("unhealthy")).toBe("unhealthy");
     expect(parseHealthChoice("none")).toBe("none");
     expect(parseHealthChoice("bogus")).toBe("none");
+  });
+});
+
+describe("whatSectionSummary", () => {
+  it("quotes the title once there is one", () => {
+    expect(whatSectionSummary({ severityLabel: "Major", title: " Checkout down " })).toBe(
+      "Major: Checkout down",
+    );
+  });
+
+  it("never says Untitled before a title exists", () => {
+    const text = whatSectionSummary({ severityLabel: "Major", title: "  " });
+    expect(text).toBe("Major incident, no title yet");
+    expect(text.toLowerCase()).not.toContain("untitled");
   });
 });

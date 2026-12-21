@@ -46,7 +46,7 @@ export const ProviderCard = ({
             {displayName}
           </span>
           {description && (
-            <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+            <p className="mt-1 line-clamp-3 text-xs text-muted-foreground">
               {description}
             </p>
           )}
@@ -56,10 +56,10 @@ export const ProviderCard = ({
       <div className="mt-auto flex items-center justify-between gap-2 pt-4 text-xs">
         <span className="font-medium text-link">
           {connectionCount === 0
-            ? "Not connected yet - set up"
+            ? "Not connected yet: set up"
             : connectionCount === undefined
               ? "Manage connections"
-              : `${connectionCount} ${connectionCount === 1 ? "connection" : "connections"} - manage`}
+              : `${connectionCount} ${connectionCount === 1 ? "connection" : "connections"}: manage`}
         </span>
         <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
       </div>

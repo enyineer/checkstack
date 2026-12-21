@@ -423,7 +423,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       await expect(page.getByRole("heading", { name: "Install plugin" })).toBeVisible();
       await page.getByRole("tab", { name: "Tarball upload" }).click();
       await page.locator("#source-upload-file").setInputFiles(bundleTarball);
-      await page.getByRole("button", { name: /Upload & preview/i }).click();
+      await page.getByRole("button", { name: /Upload and preview/i }).click();
 
       // Typed-confirmation modal: type the primary package name, then Install.
       const primaryName = `@${PACKAGE_SCOPE}/${BASE_NAME}-backend`;

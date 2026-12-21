@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { HealthStatusQuerySchema } from "./dashboard-data-sources";
 import {
   buildHealthStatusFrame,
+  systemRowLabel,
   describeStatusQuery,
   type HealthStatusInput,
 } from "./health-status-frame";
@@ -128,10 +129,22 @@ describe("buildHealthStatusFrame", () => {
     ]);
   });
 
+  it("labels the rollup row with the system name, never the bare word System", () => {
+    const named = buildHealthStatusFrame({
+      response,
+      includeSystemRow: true,
+      systemName: "Checkout API",
+    });
+    expect(named.rows[0].check).toBe("Checkout API (overall)");
+    const unnamed = buildHealthStatusFrame({ response, includeSystemRow: true });
+    expect(unnamed.rows[0].check).toBe("Overall status");
+    expect(systemRowLabel({ systemName: "  " })).toBe("Overall status");
+  });
+
   it("prepends a System rollup row", () => {
     const frame = buildHealthStatusFrame({ response, includeSystemRow: true });
     expect(frame.rows[0]).toEqual({
-      check: "System",
+      check: "Overall status",
       status: "degraded",
       lastRunAt: 5000,
       failing: 1,
@@ -139,7 +152,7 @@ describe("buildHealthStatusFrame", () => {
       detail: null,
     });
     expect(frame.rows.map((r) => r.check)).toEqual([
-      "System",
+      "Overall status",
       "API",
       "DB",
       "Never ran",
@@ -175,7 +188,7 @@ describe("buildHealthStatusFrame", () => {
     });
     expect(frame.rows).toEqual([
       {
-        check: "System",
+        check: "Overall status",
         status: "unknown",
         lastRunAt: null,
         failing: 0,

@@ -305,7 +305,7 @@ Slot for displaying system state badges. Plugins use this to contribute state in
 
 - Export: `SystemStateBadgesSlot` from `@checkstack/catalog-common`
 - Defined in: `core/catalog-common/src/slots.ts`
-- Context: `{ system: System; /** * The system's ONE resolved status (the worst of its issue verdict and its * measured health), when the surface already has it (the Systems list). A * filler that reports a status (the health badge) shows this instead of its * own single input, so the badge never contradicts the Status column. * Omitted on surfaces that do not resolve a status; a filler then falls * back to its own data. Keep it a primitive: the slot's `contextKey` lets * rows bail out of re-rendering. */ resolvedStatus?: StatusKind; }`
+- Context: `{ system: System; /** * The system's ONE resolved status (the worst of its issue verdict and its * measured health), when the surface already has it (the Systems list). A * filler that reports a status (the health badge) shows this instead of its * own single input, so the badge never contradicts the Status column. * Omitted on surfaces that do not resolve a status; a filler then falls * back to its own data. Keep it a primitive: the slot's `contextKey` lets * rows bail out of re-rendering. */ resolvedStatus?: StatusKind; /** * The surface already shows the system's status in a column of its own (the * Systems table), so a filler that only repeats that status (the health * badge) renders nothing; it still shows hints that add information. */ statusShown?: boolean; }`
 
 Context:
 
@@ -313,6 +313,8 @@ Context:
 system: System;
 /** The system's ONE resolved status (the worst of its issue verdict and its measured health), when the surface already has it (the Systems list). A filler that reports a status (the health badge) shows this instead of its own single input, so the badge never contradicts the Status column. Omitted on surfaces that do not resolve a status; a filler then falls back to its own data. Keep it a primitive: the slot's `contextKey` lets rows bail out of re-rendering. */
 resolvedStatus?: StatusKind;
+/** The surface already shows the system's status in a column of its own (the Systems table), so a filler that only repeats that status (the health badge) renders nothing; it still shows hints that add information. */
+statusShown?: boolean;
 ```
 
 Usage:

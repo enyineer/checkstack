@@ -27,13 +27,24 @@ export function formatMaintenanceWindow({
   const end = toValidDate(endAt);
   if (!start || !end) return undefined;
 
-  return `${formatUtc(start)} - ${formatUtc(end)} UTC`;
+  // Same UTC day: "Aug 1, 2026, 10:00 PM - 11:30 PM UTC".
+  const sameDay = start.toISOString().slice(0, 10) === end.toISOString().slice(0, 10);
+  const endText = sameDay ? formatUtcTime(end) : formatUtc(end);
+  return `${formatUtc(start)} - ${endText} UTC`;
 }
 
-/** `2026-07-28 19:30`, in UTC. Fixed-width so a list of windows aligns. */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** `1:30 PM` (12-hour, no leading zero), in UTC. */
+function formatUtcTime(date: Date): string {
+  const hours = date.getUTCHours();
+  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
+  return `${hours % 12 === 0 ? 12 : hours % 12}:${minutes} ${hours < 12 ? "AM" : "PM"}`;
+}
+
+/** `Jul 28, 2026, 7:30 PM`, in UTC (the same style the app shows dates in). */
 function formatUtc(date: Date): string {
-  const iso = date.toISOString();
-  return `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
+  return `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}, ${date.getUTCFullYear()}, ${formatUtcTime(date)}`;
 }
 
 /**

@@ -14,7 +14,7 @@ import {
   useConfirm,
   useToast,
 } from "@checkstack/ui";
-import { Plus, ExternalLink, Trash, Pencil, Copy } from "lucide-react";
+import { Globe, Plus, ExternalLink, Trash, Pencil, Copy } from "lucide-react";
 import {
   emptyStateTitle,
   readyData,
@@ -185,7 +185,7 @@ export const StatusPagesListPage: React.FC = () => {
     <PageLayout
       title="Status pages"
       subtitle="Public and internal pages built from health, incident and maintenance blocks"
-      actions={
+      createAction={
         canCreate ? (
           <Button
             onClick={() => navigate(resolveRoute(statusPageRoutes.routes.create))}
@@ -209,6 +209,7 @@ export const StatusPagesListPage: React.FC = () => {
           data={data.pages}
           columns={columns}
           getRowId={(page) => page.id}
+          searchable={data.pages.length > 0}
           searchPlaceholder="Search status pages..."
           emptyState={
             <EmptyState
@@ -217,7 +218,20 @@ export const StatusPagesListPage: React.FC = () => {
                 resource: "status pages",
                 scope: listQuery.state === "ready" ? listQuery.scope : "all",
               })}
+              icon={<Globe className="h-10 w-10" />}
               description="Build a public page from health, incident and maintenance blocks."
+              ownsCreateAction
+              actions={
+                canCreate ? (
+                  <Button
+                    onClick={() =>
+                      navigate(resolveRoute(statusPageRoutes.routes.create))
+                    }
+                  >
+                    <Plus className="mr-1.5 h-4 w-4" /> New status page
+                  </Button>
+                ) : undefined
+              }
             />
           }
           noResultsState={

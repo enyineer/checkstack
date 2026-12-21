@@ -54,7 +54,7 @@ describe("incidents renderer", () => {
     expect(q.getByText("Checkout errors")).toBeTruthy();
     // The pill shows the owner-supplied label, else the raw severity (CSS capitalises it).
     expect(q.getByText("major")).toBeTruthy();
-    expect(q.getByText("monitoring")).toBeTruthy();
+    expect(q.getByText("Monitoring")).toBeTruthy();
     expect(q.getByText("Affected: Payments")).toBeTruthy();
   });
 

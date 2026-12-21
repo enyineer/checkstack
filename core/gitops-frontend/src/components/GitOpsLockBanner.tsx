@@ -14,6 +14,9 @@ export const GitOpsLockBanner: React.FC<GitOpsLockBannerProps> = ({
   provenance,
 }) => {
   const fromBackstage = /^backstage/i.test(provenance.repository);
+  // `component:default/ledger-service` reads as its own name, never as a ref.
+  const entityName = /^[A-Za-z]+:[^/]+\/(?<name>.+)$/.exec(provenance.filePath)
+    ?.groups?.name;
   const location = fromBackstage
     ? undefined
     : `${provenance.repository}/${provenance.filePath}`;
@@ -22,7 +25,9 @@ export const GitOpsLockBanner: React.FC<GitOpsLockBannerProps> = ({
       <GitBranch className="w-5 h-5 text-primary shrink-0" />
       <div className="min-w-0 flex-1">
         <span className="font-medium text-foreground">
-          {fromBackstage ? "Imported from Backstage" : "Managed in Git"}
+          {fromBackstage
+            ? `Imported from Backstage${entityName ? `: ${entityName}` : ""}`
+            : "Managed in Git"}
         </span>
         <span className="text-muted-foreground ml-1">
           {fromBackstage ? "- edits here are disabled. Change it in Backstage." : "- edits here are disabled. Change it in the Git repository."}

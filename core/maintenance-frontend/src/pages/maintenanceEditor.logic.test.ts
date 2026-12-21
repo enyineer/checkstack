@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { formatClock } from "../utils/clock";
 import {
   defaultMaintenanceWindow,
   deriveMaintenanceFieldErrors,
@@ -112,6 +113,8 @@ describe("isMaintenanceFormValid", () => {
 
 // Local-time dates: the summary formats in the viewer's zone.
 const NOW = new Date(2026, 2, 4, 10, 7);
+const clock = (hour: number, minute = 0) =>
+  formatClock(new Date(2026, 2, 1, hour, minute));
 const at = (day: number, hour: number, minute = 0) =>
   new Date(2026, 2, day, hour, minute);
 
@@ -210,22 +213,22 @@ describe("describeMaintenanceWindow", () => {
   test("names the day relative to today with the length", () => {
     expect(
       describeMaintenanceWindow({ startAt: at(4, 4, 21), endAt: at(4, 5, 21), now: NOW }),
-    ).toBe("Today 04:21 to 05:21 (1 hour)");
+    ).toBe(`Today ${clock(4, 21)} to ${clock(5, 21)} (1 hour)`);
     expect(
       describeMaintenanceWindow({ startAt: at(5, 9), endAt: at(5, 11), now: NOW }),
-    ).toBe("Tomorrow 09:00 to 11:00 (2 hours)");
+    ).toBe(`Tomorrow ${clock(9)} to ${clock(11)} (2 hours)`);
   });
 
   test("names the end day when the window crosses midnight", () => {
     expect(
       describeMaintenanceWindow({ startAt: at(4, 22), endAt: at(5, 2), now: NOW }),
-    ).toBe("Today 22:00 to tomorrow 02:00 (4 hours)");
+    ).toBe(`Today ${clock(22)} to tomorrow ${clock(2)} (4 hours)`);
   });
 
   test("uses the date further out", () => {
     expect(
       describeMaintenanceWindow({ startAt: at(10, 9), endAt: at(10, 10), now: NOW }),
-    ).toBe("Tue, Mar 10 09:00 to 10:00 (1 hour)");
+    ).toBe(`Tue, Mar 10 ${clock(9)} to ${clock(10)} (1 hour)`);
   });
 
   test("is undefined without a valid window", () => {
@@ -255,7 +258,7 @@ describe("maintenanceSaveSummary", () => {
       suppressNotifications: true,
     };
     expect(maintenanceSaveSummary({ mode: "create", draft, now: NOW })).toEqual([
-      'Schedules "DB upgrade" for Today 11:15 to 12:15 (1 hour) on 2 systems.',
+      `Schedules "DB upgrade" for Today ${clock(11, 15)} to ${clock(12, 15)} (1 hour) on 2 systems.`,
       "Health notifications for these systems are held back while it runs.",
       "Followers are notified when you save.",
     ]);
@@ -268,7 +271,7 @@ describe("maintenanceSaveSummary", () => {
     };
     const lines = maintenanceSaveSummary({ mode: "edit", draft, now: NOW });
     expect(lines[0]).toBe(
-      'Saves a maintenance window for Today 11:15 to 12:15 (1 hour) on 1 system.',
+      `Saves a maintenance window for Today ${clock(11, 15)} to ${clock(12, 15)} (1 hour) on 1 system.`,
     );
     expect(lines[2]).toContain("not notified");
   });

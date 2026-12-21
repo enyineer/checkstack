@@ -47,11 +47,15 @@ describe("public incident detail page", () => {
       apis: [
         mockApi(StatusPageApi, {
           getPublishedIncident: async () => INCIDENT,
+          getPublishedStatusPage: async () =>
+            ({ title: "Acme status", theme: {} }) as never,
           resolvePublicMentions: async () => ({ refs: [] }),
         }),
       ],
     });
     expect(await view.findByRole("heading", { name: "Checkout errors" })).toBeTruthy();
+    // The detail view keeps the status page's identity.
+    expect(await view.findByText("Acme status")).toBeTruthy();
     expect(view.getByText("Affected: Payments")).toBeTruthy();
     expect(view.getByText("We found the cause.")).toBeTruthy();
     expect(view.getByRole("link", { name: /Back to status page/ }).getAttribute("href")).toBe(

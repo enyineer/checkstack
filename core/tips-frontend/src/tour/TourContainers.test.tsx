@@ -47,6 +47,15 @@ const actions = {
 
 mock.module("./useTourModel", () => ({ useTourModel: () => model }));
 mock.module("./useTourActions", () => ({ useTourActions: () => actions }));
+// The welcome card steps aside while the Get started checklist is up; these
+// tests are about the card, so the checklist is out of the picture.
+mock.module("../home/HomeGetStartedSection", () => ({
+  useGetStartedState: () => ({
+    ready: true,
+    view: { visible: false },
+    dismiss: () => {},
+  }),
+}));
 
 afterAll(() => {
   mock.module("@checkstack/frontend-api", () => realFrontendApiModule);

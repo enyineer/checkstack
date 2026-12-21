@@ -29,6 +29,7 @@ import {
   useNow,
 } from "@checkstack/ui";
 import { useExpandedRows } from "../hooks/useExpandedRows";
+import { useGetStartedShowing } from "../hooks/useGetStartedShowing";
 import { useHomeScope } from "../hooks/useHomeScope";
 import {
   emptyScopeText,
@@ -102,6 +103,7 @@ const HomeTriageQueue: React.FC = () => {
   const globalScope = useGlobalScope();
   const environments = useEnvironmentDirectory();
   const { requested, isLoading: scopeLoading, setScope } = useHomeScope();
+  const getStartedShowing = useGetStartedShowing();
   const [showSnoozed, setShowSnoozed] = useState(false);
   const [toneFilter, setToneFilter] = useState<TriageTone | null>(null);
   const now = useNow({ intervalMs: 30_000 });
@@ -234,13 +236,23 @@ const HomeTriageQueue: React.FC = () => {
         })
       : null;
 
+  // The Get started checklist's first step already says "Add your first
+  // system": no second "No systems yet" banner while it is on the page.
+  const foldedIntoGetStarted =
+    emptyScope !== null &&
+    issuesQuery.state === "ready" &&
+    issuesQuery.data.scope === "all" &&
+    getStartedShowing;
+
   return (
     <PageLayout
       title="Home"
       meta={meta}
-      actions={actions}
       maxWidth="5xl"
     >
+      {/* The scope switch sits in the content column, so its right edge lines
+          up with the cards below (the page header spans the full width). */}
+      <div className="flex justify-end">{actions}</div>
       {/* Home's top cards (the guest sign-in card, ...) sit right under this
           page title: the section declares `pageTitle`. */}
       <ExtensionSlot slot={HomeTopSlot} />
@@ -261,7 +273,7 @@ const HomeTriageQueue: React.FC = () => {
             onRetry={() => void issuesQuery.refetch()}
           />
           <ExtensionSlot slot={HomeAttentionInsertSlot} />
-          {emptyScope && (
+          {emptyScope && !foldedIntoGetStarted && (
             <EmptyScopeRow
               text={emptyScope}
               scope={issuesQuery.data.scope}

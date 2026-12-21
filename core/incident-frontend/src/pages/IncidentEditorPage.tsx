@@ -61,6 +61,7 @@ import {
   parseHealthChoice,
   readIncidentCreatePreset,
   systemsSectionSummary,
+  whatSectionSummary,
   updateIncidentInput,
   type IncidentCreatePreset,
   type IncidentDraft,
@@ -348,7 +349,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
         <EditorSection
           {...editor.sectionProps("what")}
           description="A short title and how bad it is. Readers see these first."
-          summary={`${severityLabel}: ${draft.title.trim() || "Untitled"}`}
+          summary={whatSectionSummary({ severityLabel, title: draft.title })}
         >
           <div className="grid gap-2">
             <Label htmlFor={INCIDENT_EDITOR_ANCHORS.title} required>

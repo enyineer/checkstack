@@ -5,6 +5,7 @@ import {
   catalogHealthToStatus,
   overlayVerdicts,
   parseSystemsView,
+  resolveSystemStatuses,
 } from "./systemsTable.logic";
 
 const at = new Date("2026-01-01T00:00:00Z");
@@ -158,5 +159,17 @@ describe("overlayVerdicts", () => {
     ).toEqual({ a: "unhealthy", b: "degraded", c: "healthy", d: "degraded" });
     expect(overlayVerdicts({ statuses: null, verdicts: new Map() })).toEqual({});
     expect(overlayVerdicts({ statuses: null, verdicts: undefined })).toBeNull();
+  });
+});
+
+describe("resolveSystemStatuses", () => {
+  it("lets a down verdict win over passing checks", () => {
+    const systems = [{ id: "a", name: "A" }] as unknown as System[];
+    const map = resolveSystemStatuses({
+      systems,
+      statuses: { a: "healthy" },
+      verdicts: new Map([["a", "down"]]),
+    });
+    expect(map.get("a")).toBe("down");
   });
 });

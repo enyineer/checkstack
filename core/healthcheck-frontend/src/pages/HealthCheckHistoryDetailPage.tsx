@@ -79,6 +79,7 @@ import {
 } from "../components/runHistoryRows.logic";
 import { getAdjacentRun } from "../components/runHistorySelection.logic";
 import { runHistoryHeading } from "../components/run-subjects.logic";
+import { nextRevealStep, type RevealState } from "../components/runReveal.logic";
 
 const HealthCheckHistoryDetailPageContent = () => {
   const {
@@ -291,6 +292,41 @@ const HealthCheckHistoryDetailPageContent = () => {
     );
   };
 
+  // A deep link to a run that is not on the shown page (older than the range,
+  // or on a later page): widen the range, then binary-search the pages until
+  // the run is in the list, where the list scrolls to and highlights it.
+  const runOnPage = runId === undefined || pageRuns.some((run) => run.id === runId);
+  const revealNeeded = !runOnPage && runsRead.state === "ready";
+  const revealTarget =
+    readyData(
+      healthCheckClient.getRunById.useGatedQuery(
+        { runId: runId ?? "" },
+        { enabled: revealNeeded },
+      ),
+    ) ?? undefined;
+  const revealRef = useRef<{ runId: string; state: RevealState | undefined } | undefined>(undefined);
+  useEffect(() => {
+    if (!revealNeeded || runId === undefined || revealTarget === undefined) return;
+    const tracked =
+      revealRef.current?.runId === runId ? revealRef.current : { runId, state: undefined };
+    const step = nextRevealStep({
+      targetTime: new Date(revealTarget.timestamp).getTime(),
+      rangeStart: dateRange.startDate.getTime(),
+      page: pagination.page,
+      totalPages: pagination.totalPages,
+      pageTimes: pageRuns.map((run) => new Date(run.timestamp).getTime()),
+      state: tracked.state,
+    });
+    if (step.kind === "widen") {
+      revealRef.current = { runId, state: undefined };
+      setDateRange((range) => ({ ...range, startDate: step.startDate }));
+      pagination.setPage(1);
+    } else if (step.kind === "goto") {
+      revealRef.current = { runId, state: step.state };
+      pagination.setPage(step.page);
+    }
+  }, [revealNeeded, runId, revealTarget, dateRange.startDate, pagination, pageRuns]);
+
   // Prev/next: adjacent run on this page, or flip the page and select that
   // page's first/last run once it arrives.
   const pendingSelectRef = useRef<"first" | "last" | undefined>(undefined);
@@ -350,6 +386,8 @@ const HealthCheckHistoryDetailPageContent = () => {
     filters.setState(next);
     pagination.setPage(1);
   };
+
+  const runSheetRef = useRef<HTMLDivElement>(null);
 
   const detailPanel = runId ? (
     <RunDetailPanel
@@ -513,7 +551,16 @@ const HealthCheckHistoryDetailPageContent = () => {
             if (!open) dismissHighlightedRun();
           }}
         >
-          <SheetContent size="xl">
+          <SheetContent
+            ref={runSheetRef}
+            size="xl"
+            // Focus the sheet itself, not its first control: the close button
+            // would otherwise open with a focus ring drawn on it.
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              runSheetRef.current?.focus();
+            }}
+          >
             <SheetHeader>
               <SheetTitle>Run detail</SheetTitle>
               <SheetDescription className="sr-only">

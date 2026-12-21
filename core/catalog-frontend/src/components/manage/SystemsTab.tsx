@@ -30,6 +30,7 @@ import {
   type ProvenanceLock,
 } from "@checkstack/gitops-frontend";
 import { Server, Pencil, Copy, Trash} from "lucide-react";
+import type { StatusKind } from "@checkstack/common";
 import type { Environment, Group, System } from "../../api";
 import { CatalogApi } from "../../api";
 import { AssignMenu } from "./AssignMenu";
@@ -50,6 +51,8 @@ export interface SystemsTabProps {
   /** Whether the shared health filler is still bulk-fetching (shows a Health
    * column placeholder instead of badges popping in onto an empty cell). */
   healthLoading: boolean;
+  /** The one resolved status per system (verdict + health); omitted until a health source reports. */
+  resolvedStatuses?: ReadonlyMap<string, StatusKind>;
   allGroups: Group[];
   allEnvironments: Environment[];
   /** systemId -> the group ids it belongs to. */
@@ -214,7 +217,13 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
           <Skeleton className="h-5 w-16 rounded" />
         ) : (
           <div className="flex items-center gap-1">
-            <ExtensionSlot slot={SystemStateBadgesSlot} context={{ system }} />
+            <ExtensionSlot
+              slot={SystemStateBadgesSlot}
+              context={{
+                system,
+                resolvedStatus: props.resolvedStatuses?.get(system.id),
+              }}
+            />
           </div>
         ),
     },
@@ -373,6 +382,7 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
           renderMobileCard={(system) => (
             <SystemMobileCard
               system={system}
+              resolvedStatus={props.resolvedStatuses?.get(system.id)}
               canManage={canAccess(system.id)}
               canCreate={canCreate}
               lock={getLock({ kind: "System", entityId: system.id })}
@@ -560,6 +570,7 @@ function SystemActions({
 
 interface SystemMobileCardProps {
   system: System;
+  resolvedStatus?: StatusKind;
   canManage: boolean;
   canCreate: boolean;
   lock: ProvenanceLock;
@@ -582,6 +593,7 @@ interface SystemMobileCardProps {
 
 function SystemMobileCard({
   system,
+  resolvedStatus,
   canManage,
   canCreate,
   lock,
@@ -634,7 +646,10 @@ function SystemMobileCard({
         )}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1">
-        <ExtensionSlot slot={SystemStateBadgesSlot} context={{ system }} />
+        <ExtensionSlot
+          slot={SystemStateBadgesSlot}
+          context={{ system, resolvedStatus }}
+        />
       </div>
       <div className="mt-2">
         <p className="mb-1 text-xs text-muted-foreground">Groups</p>

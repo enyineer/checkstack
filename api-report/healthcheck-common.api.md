@@ -1043,7 +1043,7 @@ function bucketValue({ bucket, metric, }: { bucket: MetricBucket; metric: Health
 
 ### buildHealthStatusFrame
 ```ts
-function buildHealthStatusFrame({ response, includeSystemRow, verdict, verdictReason, }: { response: HealthStatusInput; includeSystemRow: boolean; verdict?: StatusKind | null; verdictReason?: string | null; }): TableFrame
+function buildHealthStatusFrame({ response, includeSystemRow, verdict, verdictReason, systemName, }: { response: HealthStatusInput; includeSystemRow: boolean; verdict?: StatusKind | null; verdictReason?: string | null; systemName?: string | null; }): TableFrame
 ```
 
 ### buildMetricsFrame
@@ -1569,6 +1569,11 @@ function stripEphemeralFields<T extends Record<string, unknown>>(result: T, sche
 ### systemRowDetail
 ```ts
 function systemRowDetail({ response, verdict, verdictReason, }: { response: HealthStatusInput; verdict: StatusKind | null | undefined; verdictReason: string | null | undefined; }): string | null
+```
+
+### systemRowLabel
+```ts
+function systemRowLabel({ systemName, }: { systemName?: string | null; }): string
 ```
 
 ### tlsCertificateChainViewer

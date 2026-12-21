@@ -8,7 +8,7 @@ export const FOLLOW_UP_SOURCE_ID = "triage.follow-ups";
 export const FOLLOW_UP_TASK_KIND = {
   id: "triage.follow-up",
   label: "Your follow-up",
-  actionLabel: "Open system",
+  actionLabel: "View system",
   rank: 0,
 } as const;
 

@@ -75,7 +75,7 @@ describe("buildSloCards", () => {
     expect(card).toEqual({
       id: "o1",
       name: "Availability",
-      targetLabel: "target 99.9% over 30 d",
+      targetLabel: "target 99.9% over 30d",
       status: "down",
       value: "99.82",
       remainingPercent: 31,

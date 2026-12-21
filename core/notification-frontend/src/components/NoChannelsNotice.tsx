@@ -5,7 +5,8 @@ import {
   notificationContract,
   notificationRoutes,
 } from "@checkstack/notification-common";
-import { Button } from "@checkstack/ui";
+import { BellOff } from "lucide-react";
+import { Button, EmptyState } from "@checkstack/ui";
 
 /**
  * What "Your channels" says when no delivery channel is switched on for
@@ -21,23 +22,27 @@ export function NoChannelsNotice(): React.ReactElement {
   );
   if (canEnable) {
     return (
-      <div className="flex flex-col items-start gap-3">
-        <p className="text-sm text-muted-foreground">
-          No notification channel is switched on yet. Turn one on for everyone,
-          such as email or chat, then come back here to connect it.
-        </p>
-        <Button asChild variant="primary">
-          <Link to={resolveRoute(notificationRoutes.routes.routing)}>
-            Turn on a channel
-          </Link>
-        </Button>
-      </div>
+      <EmptyState
+        embedded
+        icon={<BellOff className="h-10 w-10" />}
+        title="No notification channel is switched on yet"
+        description="Turn one on for everyone, such as email or chat, then come back here to connect it."
+        actions={
+          <Button asChild variant="primary">
+            <Link to={resolveRoute(notificationRoutes.routes.routing)}>
+              Turn on a channel
+            </Link>
+          </Button>
+        }
+      />
     );
   }
   return (
-    <p className="text-sm text-muted-foreground">
-      No notification channel is switched on yet. Ask a notification administrator
-      to turn one on under Settings, Organization, Notification routing.
-    </p>
+    <EmptyState
+      embedded
+      icon={<BellOff className="h-10 w-10" />}
+      title="No notification channel is switched on yet"
+      description="Ask a notification administrator to turn one on under Settings, Organization, Notification routing."
+    />
   );
 }

@@ -582,7 +582,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
 
   // Regression: a cleared suspicion is a dashboard-visible state going away.
   // It used to delete the row silently — no cache drop, no signal — so the
-  // "Suspicious behaviour" badge/signal stayed on screen until an incidental
+  // "Suspicious behavior" badge/signal stayed on screen until an incidental
   // refetch. It must invalidate and broadcast like every other transition.
   test("invalidates the router cache and broadcasts 'cleared' when a suspicion clears", async () => {
     const baseline = createBaseline({ mean: 100, stdDev: 10 });

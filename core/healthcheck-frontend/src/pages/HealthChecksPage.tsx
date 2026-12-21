@@ -44,7 +44,7 @@ import {
   QueryBoundary,
   type QueryBoundaryQuery,
 } from "@checkstack/ui";
-import { Plus, ExternalLink } from "lucide-react";
+import { Activity, Plus, ExternalLink } from "lucide-react";
 import {
   APP_DOC_SLUGS,
   SYSTEM_FILTER_ALIAS_PARAM,
@@ -490,7 +490,7 @@ const HealthChecksPageContent = ({
                 align="end"
               >
                 <Button onClick={handleCreate}>
-                  <Plus className="mr-2 h-4 w-4" /> New health check
+                  <Plus className="h-4 w-4" /> New health check
                 </Button>
               </Tip>
             )}
@@ -524,19 +524,22 @@ const HealthChecksPageContent = ({
       </TabPanel>
 
       <TabPanel id="checks" activeTab={tab} className="space-y-4">
-      <TipBanner
-        plugin={healthcheckPluginMetadata}
-        id="config.intro"
-        gate={{ open: "Explains the concept; suggests no action." }}
-        title="What health checks do"
-        description={
-          <>
-            A health check is a probe that runs on a schedule and decides whether
-            one of your systems is healthy. Failing checks change that system's
-            status and notify followers, but they do not open incidents. <HealthCheckLearnMore />
-          </>
-        }
-      />
+      {/* The empty state already explains what a health check is. */}
+      {configurations.length > 0 && (
+        <TipBanner
+          plugin={healthcheckPluginMetadata}
+          id="config.intro"
+          gate={{ open: "Explains the concept; suggests no action." }}
+          title="What health checks do"
+          description={
+            <>
+              A health check is a probe that runs on a schedule and decides whether
+              one of your systems is healthy. Failing checks change that system's
+              status and notify followers, but they do not open incidents. <HealthCheckLearnMore />
+            </>
+          }
+        />
+      )}
 
       {statusFailure?.state === "error" && (
         <QueryErrorState
@@ -559,11 +562,12 @@ const HealthChecksPageContent = ({
           // A filtered list (team grants) that is empty is "none you can
           // see", never a global "no health checks yet".
           scope={scope}
+          icon={<Activity className="h-10 w-10" />}
           description="Choose what to check (for example a website), add its address, then pick the system it belongs to."
           actions={
             canManage ? (
               <Button onClick={handleCreate}>
-                <Plus className="mr-2 h-4 w-4" /> New health check
+                <Plus className="h-4 w-4" /> New health check
               </Button>
             ) : undefined
           }

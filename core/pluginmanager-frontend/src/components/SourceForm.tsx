@@ -153,7 +153,7 @@ const UploadSourceForm: React.FC<Props & { source: InstallSource }> = ({
           }
         }}
       >
-        {uploading ? "Uploading..." : "Upload & preview"}
+        {uploading ? "Uploading..." : "Upload and preview"}
       </Button>
     </div>
   );

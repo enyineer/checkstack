@@ -54,6 +54,7 @@ export const healthStatusDataSource =
     optionalReads: [
       HealthCheckApi.contract.getSystemHealthStatus,
       TriageApi.contract.getIssues,
+      CatalogApi.contract.getSystem,
     ],
     loadEditor: () =>
       import("./HealthStatusQueryEditor").then((m) => ({
