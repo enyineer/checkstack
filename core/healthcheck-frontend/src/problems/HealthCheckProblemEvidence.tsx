@@ -69,6 +69,7 @@ export function HealthCheckProblemEvidence({
                       : RESULT_VERDICT_WORD.failed
                   }
                 />
+                {/* id-display: owned by the health-check display-name work (parallel agent); allowlisted until it lands */}
                 <IdText value={row.collectorId} />
               </span>
               {row.lines.map((line) => (

@@ -62,7 +62,7 @@ interface ProblemMuteHandle { ended(args: { muteId: string; }): Promise<void>; }
 
 ### ProblemMuteSource
 ```ts
-interface ProblemMuteSource { id: string; noun?: Text; mutedFor(args: { kindId: string; systemId: string | null; environmentId: string | null; }): Promise<{ id: string; label?: string; } | null>; linkType?: ProblemLinkType; }
+interface ProblemMuteSource { id: string; noun: Text; mutedFor(args: { kindId: string; systemId: string | null; environmentId: string | null; }): Promise<{ id: string; label?: string; } | null>; linkType?: ProblemLinkType; }
 ```
 
 ### ProblemMuteSourceExtensionPoint

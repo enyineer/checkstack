@@ -2,7 +2,7 @@
 import type { ComponentType } from "react";
 import { MemoryRouter } from "react-router";
 import { render } from "@testing-library/react";
-import { join } from "node:path";
+import path from "node:path";
 import { definitionIdPattern } from "./id-leak";
 import { shippedPluginIds } from "./plugin-ids";
 
@@ -28,7 +28,7 @@ let cachedPattern: RegExp | undefined | null = null;
 function definitionIdMatcher(): RegExp | undefined {
   if (cachedPattern === null) {
     const source = definitionIdPattern({
-      pluginIds: shippedPluginIds({ root: join(import.meta.dir, "..", "..", "..") }),
+      pluginIds: shippedPluginIds({ root: path.join(import.meta.dir, "..", "..", "..") }),
     });
     cachedPattern = source ? new RegExp(source, "g") : undefined;
   }
@@ -55,7 +55,7 @@ export function assertNoDefinitionIdLeak({
     exempt.remove();
   }
   const text = clone.textContent ?? "";
-  const leaks = [...new Set(text.match(matcher) ?? [])];
+  const leaks = [...new Set(text.match(matcher))];
   if (leaks.length > 0) {
     throw new Error(
       `${label} rendered plugin-defined id(s) as text: ${leaks.join(", ")}. Show the display name (<DefinitionName/>) instead.`,
@@ -93,6 +93,7 @@ export function renderProblemEvidence({
       <Component kindId={renderer.id} evidence={evidence} moment={moment} />
     </MemoryRouter>,
   );
+  // id-display: names the renderer in a test failure message, not UI
   assertNoDefinitionIdLeak({ container, label: `Evidence renderer ${renderer.id}` });
   return {
     text: container.textContent ?? "",

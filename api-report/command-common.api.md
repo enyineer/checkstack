@@ -57,6 +57,6 @@ function filterByAccessRules<T extends { requiredAccessRules?: string[]; manageC
 
 ### pluginMetadata
 ```ts
-const pluginMetadata: { pluginId: string; }
+const pluginMetadata: { pluginId: string; title: string; }
 ```
 

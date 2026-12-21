@@ -2,7 +2,7 @@ import "@checkstack/test-utils-frontend/setup";
 import { afterAll, afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { createGateHarness } from "@checkstack/test-utils-frontend";
+import { createGateHarness, TestQueryProvider } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
 import { ConfirmProvider, ToastProvider } from "@checkstack/ui";
 import { authAccess } from "@checkstack/auth-common";
@@ -107,6 +107,7 @@ function renderPage({
     ...extra,
   });
   return render(
+    <TestQueryProvider>
     <MemoryRouter initialEntries={[path]}>
       <ToastProvider>
         <ConfirmProvider>
@@ -117,7 +118,8 @@ function renderPage({
           </Routes>
         </ConfirmProvider>
       </ToastProvider>
-    </MemoryRouter>,
+    </MemoryRouter>
+    </TestQueryProvider>,
   );
 }
 

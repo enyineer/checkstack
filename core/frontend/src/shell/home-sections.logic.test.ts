@@ -80,7 +80,7 @@ describe("homeSections", () => {
         gate: undefined,
         pageTitle: false,
         band: "top",
-        title: "pinned-dashboards",
+        title: "Test section",
         hideable: false,
       },
     ]);

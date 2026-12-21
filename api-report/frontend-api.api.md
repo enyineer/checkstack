@@ -132,7 +132,7 @@ const DEFAULT_TIME_RANGE: { from: string; to: string; }
 
 ### DashboardSectionMetadata
 ```ts
-interface DashboardSectionMetadata extends SlotOrdering { title?: Text; description?: Text; icon?: React.ComponentType<{ className?: string; }>; defaultSize?: { w: number; h: number; }; }
+interface DashboardSectionMetadata extends SlotOrdering { title: Text; description?: Text; icon?: React.ComponentType<{ className?: string; }>; defaultSize?: { w: number; h: number; }; }
 ```
 
 ### DashboardSlot
@@ -342,7 +342,7 @@ interface HomeSectionContext { collapsed: boolean; setCollapsed: (collapsed: boo
 
 ### HomeSectionMetadata
 ```ts
-interface HomeSectionMetadata extends SlotOrdering { id: string; gate?: Gate; pageTitle?: boolean; band?: "top" | "lower"; title?: Text; hideable?: boolean; fallback?: React.ComponentType; }
+interface HomeSectionMetadata extends SlotOrdering { id: string; gate?: Gate; pageTitle?: boolean; band?: "top" | "lower"; title: Text; hideable?: boolean; fallback?: React.ComponentType; }
 ```
 
 ### HomeSectionSlot

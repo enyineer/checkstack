@@ -42,6 +42,10 @@ ruleTester.run("no-raw-id-display", noRawIdDisplay, {
     {
       code: `// id-display: parses a stored dotted path, not a name\nconst parts = resourceType.split(".");`,
     },
+    // A raw id with an `// id-display:` reason is allowlisted.
+    {
+      code: `// id-display: error message for developers\nconst label = \`Renderer \${renderer.id}\`;`,
+    },
     // A fallback to a constant is fine.
     { code: `const label = person.name ?? "Unknown person";` },
     // Both sides are ids: plain id plumbing, not display.

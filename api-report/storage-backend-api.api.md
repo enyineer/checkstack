@@ -82,7 +82,7 @@ interface StorageListEntry { sha256: string; size: number; }
 
 ### StorageNamespaceDefinition
 ```ts
-interface StorageNamespaceDefinition { id: string; sizeClass: StorageSizeClass; title?: Text; description: Text; listReferenced?: (args: { signal: AbortSignal; namespace: string; }) => Promise<Iterable<string>> | AsyncIterable<string>; gcGraceMs?: number; }
+interface StorageNamespaceDefinition { id: string; sizeClass: StorageSizeClass; title: Text; description: Text; listReferenced?: (args: { signal: AbortSignal; namespace: string; }) => Promise<Iterable<string>> | AsyncIterable<string>; gcGraceMs?: number; }
 ```
 
 ### StorageNotConfiguredError

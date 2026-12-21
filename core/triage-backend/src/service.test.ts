@@ -370,8 +370,8 @@ describe("TriageService.getIssues: private systems and honest coverage", () => {
     const out = await service.getIssues({ principal: admin, input: {} });
     expect(out.inaccessibleSources).toEqual(["test.dependency"]);
     expect(out.sourceLabels?.["test.dependency"]).toBe("Dependency problems");
-    // No title: a readable form of the id.
-    expect(out.sourceLabels?.["test.healthcheck"]).toBe("Test healthcheck");
+    // Every source declares its title (required): the label is that title, never the id.
+    expect(out.sourceLabels?.["test.healthcheck"]).toBe("Test title");
   });
 
   it("getMyTasks drops tasks of unreadable systems and labels its sources", async () => {

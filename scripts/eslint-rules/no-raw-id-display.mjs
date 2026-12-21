@@ -352,6 +352,8 @@ export const noRawIdDisplay = {
     function report({ node, fallback }) {
       if (reported.has(node)) return;
       reported.add(node);
+      // `// id-display: <reason>` on the line above (or the same line) allowlists it.
+      if (hasIdDisplayComment({ source, node })) return;
       context.report({
         node,
         messageId: fallback ? "idFallback" : "rawId",

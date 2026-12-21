@@ -1,4 +1,5 @@
 import "@checkstack/test-utils-frontend/setup";
+import { TestQueryProvider } from "@checkstack/test-utils-frontend";
 import { afterAll, afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import { useState } from "react";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
@@ -58,7 +59,7 @@ const { ScopedResourcePicker, resolveNamesInChunks } = await import("./ScopedRes
 function Harness({ initial, excludeIds }: { initial: string[]; excludeIds?: string[] }) {
   const [value, setValue] = useState<string[]>(initial);
   return (
-    <>
+    <TestQueryProvider>
       <ScopedResourcePicker
         id="systems"
         resourceType="catalog.system"
@@ -69,7 +70,7 @@ function Harness({ initial, excludeIds }: { initial: string[]; excludeIds?: stri
         onChange={setValue}
       />
       <output data-testid="value">{JSON.stringify(value)}</output>
-    </>
+    </TestQueryProvider>
   );
 }
 

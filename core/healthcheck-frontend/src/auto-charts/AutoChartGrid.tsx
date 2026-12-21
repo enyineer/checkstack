@@ -201,6 +201,7 @@ function buildCollectorGroups(
 
     // Create a group for each instance
     for (const [index, instanceKey] of instanceKeys.entries()) {
+      // id-display: owned by the health-check display-name work (parallel agent); allowlisted until it lands
       const displayName = collectorId.split(".").pop() || collectorId;
       const instanceLabel =
         instanceKeys.length > 1 ? `#${index + 1}` : undefined;

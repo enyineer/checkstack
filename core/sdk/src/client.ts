@@ -2691,7 +2691,11 @@ export interface CheckstackClient {
      */
     updateOutboundProxySettings: InferClient<typeof OutboundProxyApi>["updateOutboundProxySettings"];
   };
-  pluginmanager: Omit<InferClient<typeof PluginManagerApi>, "install" | "list" | "listEvents" | "listExtensionPoints" | "listInstallSources" | "previewInstall" | "previewUninstall" | "uninstall"> & {
+  pluginmanager: Omit<InferClient<typeof PluginManagerApi>, "getPluginTitles" | "install" | "list" | "listEvents" | "listExtensionPoints" | "listInstallSources" | "previewInstall" | "previewUninstall" | "uninstall"> & {
+    /**
+     * Look up the display names of plugins by plugin id (for example `integration-jira` is shown as "Jira integration").
+     */
+    getPluginTitles: InferClient<typeof PluginManagerApi>["getPluginTitles"];
     /**
      * Install a plugin or bundle from a source and load it on all instances.
      * Side effects: Writes data.
