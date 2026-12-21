@@ -114,3 +114,12 @@ R5. Kinds without a story with findings: the kind's ProblemEvidenceSlot renderer
 Nits adopted: each DisplayName namespace registers its own noun ("check item"); "Unknown {noun}"
 numbers duplicates ("#2"); skeleton while a name lookup loads (never flash "Unknown"); headline subject
 comes from the check/stream/system name, never guessed; "Silence" only where the kind supports muting.
+R6 (user, overrides all): display names for plugin-defined ids are REQUIRED in every interface and
+    schema (no `?`, no `.optional()`, no default-to-id). A plugin that omits one fails typecheck.
+    Breaking is allowed (major bump + BREAKING CHANGES note). "Unknown {noun}" is only for ids whose
+    definition no longer exists (uninstalled plugin, stale stored data). Persisted data must survive.
+R7 (user, overrides R5's 1.0 scope): EVERY in-tree problem kind ships a story in 1.0 - health check,
+    anomaly, automation, gitops, logstream, metricstream, queue, satellite, script-packages, slo,
+    telemetry, tracestream, integration-webhook. Each owning backend passes `story` to report() with a
+    plain headline, grouped findings with named items, and links. R5's renderer-in-Findings fallback
+    remains only for problems without a stored story (old rows from before the upgrade).
