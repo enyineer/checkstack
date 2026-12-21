@@ -7,8 +7,11 @@ import {
   queueLagProblem,
   type LagSeverity,
 } from "@checkstack/queue-common";
+import { normalizeStory } from "@checkstack/problems-common";
+import { resolveStoredText } from "@checkstack/common";
 import {
   buildQueueLagProblemDispatch,
+  buildQueueLagStory,
   calculateLagSeverity,
   createQueueLagChecker,
 } from "./problems";
@@ -99,5 +102,77 @@ describe("Queue lag problem", () => {
     expect(canReadProblemOfKind({ kind, key, facts: staticGateFacts({}) })).toBe(false);
     expect(canReadProblemOfKind({ kind, key, facts: staticGateFacts({ isService: true }) })).toBe(true);
     expect(kind.defaultFollowers).toBe("gate-rule-holders");
+  });
+});
+
+describe("Queue lag story", () => {
+  const warning = { pending: 150, thresholds, severity: "warning" as const };
+
+  it("tells the real subject in plain words, with facts and units", () => {
+    const story = normalizeStory({ story: buildQueueLagStory(warning) });
+    expect(resolveStoredText(story.headline)).toBe(
+      "150 jobs are waiting in the job queue, so background work runs late",
+    );
+    const group = story.findings[0]!;
+    expect(resolveStoredText(group.symptom)).toBe("Too many jobs waiting");
+    const item = group.items[0]!;
+    expect(resolveStoredText(item.label)).toBe("Job queue");
+    expect(item.state).toBe("failing");
+    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value, f.expected])).toEqual([
+      ["Jobs waiting", "150 jobs", "under 100 jobs"],
+      ["Warning level", "100 jobs", undefined],
+      ["Critical level", "500 jobs", undefined],
+    ]);
+  });
+
+  it("escalates the headline at critical and marks the item ok once caught up", () => {
+    const critical = buildQueueLagStory({ pending: 600, thresholds, severity: "critical" });
+    expect(resolveStoredText(critical.headline)).toBe("The job queue is badly behind: 600 jobs are waiting");
+    const clear = buildQueueLagStory({ pending: 3, thresholds, severity: "none" });
+    expect(clear.findings[0]!.items[0]!.state).toBe("ok");
+  });
+
+  it("keeps the same group and item ids on every report", () => {
+    const a = buildQueueLagStory(warning);
+    const b = buildQueueLagStory({ pending: 700, thresholds, severity: "critical" });
+    expect(a.findings.map((g) => [g.id, g.items.map((i) => i.id)])).toEqual(
+      b.findings.map((g) => [g.id, g.items.map((i) => i.id)]),
+    );
+  });
+
+  it("links the subject and a primary next step to the queue settings", () => {
+    const links = buildQueueLagStory(warning).links;
+    expect(links.map((l) => [l.namespace, l.role])).toEqual([
+      ["queue", "subject"],
+      ["queue", "primary"],
+    ]);
+    expect(resolveStoredText(links[1]!.label)).toBe("Open queue settings");
+  });
+
+  it("sends a story on every report, the open and the clear path", async () => {
+    const sim = createInMemoryProblems({ kind: queueLagProblem });
+    const stories: Array<{ condition: string; headline: string | undefined }> = [];
+    let pending = 150;
+    const check = createQueueLagChecker({
+      handle: {
+        findActive: sim.handle.findActive,
+        report: async (input) => {
+          stories.push({
+            condition: input.condition,
+            headline: input.story ? resolveStoredText(input.story.headline) : undefined,
+          });
+          return sim.handle.report(input);
+        },
+      },
+      getPending: async () => pending,
+      getThresholds: async () => thresholds,
+    });
+    await check();
+    pending = 10;
+    await check();
+    expect(stories).toEqual([
+      { condition: "bad", headline: "150 jobs are waiting in the job queue, so background work runs late" },
+      { condition: "clear", headline: "The job queue has caught up: 10 jobs are waiting" },
+    ]);
   });
 });

@@ -13,7 +13,7 @@ describe("queueLagEvidence", () => {
     });
     expect(empty).toBe(false);
     expect(text).toContain("1500");
-    expect(text).toContain("critical");
+    expect(text).toContain("Critical");
     expect(text).toContain("500");
     expect(text).toContain("1000");
   });

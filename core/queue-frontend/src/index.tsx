@@ -10,6 +10,7 @@ import {
   queueLegacyRedirects,
 } from "@checkstack/queue-common";
 import { queueLagEvidence } from "./problem-evidence";
+import { queueStoryLinkResolver } from "./story-links";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -38,6 +39,7 @@ export const queuePlugin = createFrontendPlugin({
   },
   extensions: [
     queueLagEvidence,
+    queueStoryLinkResolver,
     // Home's verdict bar shows the lag as a warning chip (it no longer has a
     // banner of its own). Only a caller who may read the lag sees it.
     ext.slot(HomeVerdictWarningSlot, {

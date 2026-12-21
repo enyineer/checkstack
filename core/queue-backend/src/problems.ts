@@ -2,16 +2,19 @@ import type {
   ProblemKindHandle,
   ProblemNotifyContext,
 } from "@checkstack/problems-backend-api";
+import { toStoredText } from "@checkstack/common";
 import {
   severityImportance,
   type ProblemEvidenceOf,
   type ProblemKeyOf,
+  type ProblemStoryInput,
 } from "@checkstack/problems-common";
 import {
   createQueueSubject,
   QUEUE_PLATFORM_SCOPE,
   queueLagAlertType,
   queueLagCollapseKey,
+  queueProblemMessages,
   queueTarget,
   type LagSeverity,
   type QueueLagThresholds,
@@ -32,6 +35,85 @@ export function calculateLagSeverity({
   if (pending >= thresholds.criticalThreshold) return "critical";
   if (pending >= thresholds.warningThreshold) return "warning";
   return "none";
+}
+
+/** Stable ids of the "Queue lag" story, shared by every report of the problem. */
+export const QUEUE_LAG_STORY_IDS = { group: "jobs-waiting", item: "job-queue" } as const;
+
+/**
+ * The plain-language story of the "Queue lag" problem: one finding group
+ * ("Too many jobs waiting") with the job queue as its item, facts with human
+ * names and units, and a link to the queue settings.
+ */
+export function buildQueueLagStory({
+  pending,
+  thresholds,
+  severity,
+}: {
+  pending: number;
+  thresholds: QueueLagThresholds;
+  severity: LagSeverity;
+}): ProblemStoryInput {
+  const m = queueProblemMessages;
+  const jobs = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
+  return {
+    headline: toStoredText({
+      ref:
+        severity === "critical"
+          ? m.lagHeadlineCritical
+          : severity === "none"
+            ? m.lagHeadlineCaughtUp
+            : m.lagHeadline,
+      params: { pending },
+    }),
+    findings: [
+      {
+        id: QUEUE_LAG_STORY_IDS.group,
+        symptom: toStoredText({ ref: m.lagSymptom }),
+        items: [
+          {
+            id: QUEUE_LAG_STORY_IDS.item,
+            label: toStoredText({ ref: m.lagItemQueue }),
+            context: toStoredText({ ref: m.lagContext }),
+            state: severity === "none" ? "ok" : "failing",
+            facts: [
+              {
+                field: toStoredText({ ref: m.factJobsWaiting }),
+                value: jobs(pending),
+                expected: `under ${jobs(thresholds.warningThreshold)}`,
+              },
+              {
+                field: toStoredText({ ref: m.factWarning }),
+                value: jobs(thresholds.warningThreshold),
+              },
+              {
+                field: toStoredText({ ref: m.factCritical }),
+                value: jobs(thresholds.criticalThreshold),
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    links: [
+      {
+        namespace: "queue",
+        kindId: "settings",
+        label: toStoredText({ ref: m.linkSettings }),
+        resourceType: "queue.settings",
+        resourceId: QUEUE_PLATFORM_SCOPE,
+        role: "subject",
+      },
+      {
+        namespace: "queue",
+        kindId: "settings",
+        label: toStoredText({ ref: m.linkOpenSettings }),
+        resourceType: "queue.settings",
+        resourceId: QUEUE_PLATFORM_SCOPE,
+        role: "primary",
+      },
+    ],
+  };
 }
 
 /**
@@ -79,6 +161,7 @@ export function createQueueLagChecker({
         warningThreshold: thresholds.warningThreshold,
         criticalThreshold: thresholds.criticalThreshold,
       },
+      story: buildQueueLagStory({ pending, thresholds, severity }),
       observedAt: now(),
     });
     if (broadcast && severity !== previous) {
