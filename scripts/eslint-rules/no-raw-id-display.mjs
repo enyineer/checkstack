@@ -37,6 +37,11 @@
  * reason, either on the element - `data-id-display="why"` - or with a comment on
  * the line above: `// id-display: why`.
  *
+ * In pure `*.logic.ts` files the rule runs with `{ definitionOnly: true }`: only
+ * plugin-defined ids are flagged there (a label built from `collectorId`, a
+ * `strategyId ?? ...` fallback), because that is where view-model code builds
+ * the text a component shows.
+ *
  * Escape hatch for legitimate id display (API tokens, request/trace ids, an id
  * in a developer tool): render it through `<IdText value={id} />` (or
  * `<CopyableValue>`) from `@checkstack/ui` - the value goes in a `value` prop,
@@ -329,7 +334,13 @@ export const noRawIdDisplay = {
       description:
         "Disallow showing a record's raw id where its name or title belongs.",
     },
-    schema: [],
+    schema: [
+      {
+        type: "object",
+        properties: { definitionOnly: { type: "boolean" } },
+        additionalProperties: false,
+      },
+    ],
     messages: {
       rawId:
         "`{{expr}}` is a record id and would be shown to the user as text. Resolve and show the record's name (placeholder while loading, 'Unknown <thing>' when missing), never the id. For legitimate id display use <IdText value={...} /> from @checkstack/ui.",
@@ -348,9 +359,14 @@ export const noRawIdDisplay = {
   create(context) {
     const reported = new WeakSet();
     const source = context.sourceCode;
+    // `definitionOnly`: pure `*.logic.ts` view-model code. Only a plugin-DEFINED
+    // id (collector, strategy, kind, ...) is flagged there; record ids stay a
+    // component concern.
+    const definitionOnly = context.options[0]?.definitionOnly === true;
 
     function report({ node, fallback }) {
       if (reported.has(node)) return;
+      if (definitionOnly && !DEFINITION_ID.test(leafName(strip(node)) ?? "")) return;
       reported.add(node);
       // `// id-display: <reason>` on the line above (or the same line) allowlists it.
       if (hasIdDisplayComment({ source, node })) return;

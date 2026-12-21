@@ -187,3 +187,29 @@ ruleTester.run("no-raw-id-display", noRawIdDisplay, {
     },
   ],
 });
+
+// Pure `*.logic.ts` view-model code: only plugin-DEFINED ids are flagged.
+ruleTester.run("no-raw-id-display (definitionOnly)", noRawIdDisplay, {
+  valid: [
+    // A record id is a component concern, not flagged in logic code.
+    { code: `const label = person.name ?? person.userId;`, options: [{ definitionOnly: true }] },
+    { code: "const text = `Team ${teamId}`;", options: [{ definitionOnly: true }] },
+    // Allowlisted with a reason.
+    {
+      code: `// id-display: the id is the point\nconst label = verdict.label ?? strategyId;`,
+      options: [{ definitionOnly: true }],
+    },
+  ],
+  invalid: [
+    {
+      code: `const label = verdict.label ?? strategyId;`,
+      options: [{ definitionOnly: true }],
+      errors: [{ messageId: "idFallback" }],
+    },
+    {
+      code: `const label = { title: row.collectorId };`,
+      options: [{ definitionOnly: true }],
+      errors: [{ messageId: "rawId" }],
+    },
+  ],
+});

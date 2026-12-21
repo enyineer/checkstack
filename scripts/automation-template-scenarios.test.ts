@@ -369,7 +369,7 @@ function standInActions({
     return {
       pluginId,
       artifactType,
-      action: defineAction({
+      action: defineAction({ category: "Test",
         id,
         label: id,
         config: looseConfig,
@@ -393,7 +393,7 @@ function standInActions({
   const createIncident = {
     pluginId: "incident",
     artifactType: incidentArtifactType,
-    action: defineAction({
+    action: defineAction({ category: "Test",
       id: "create",
       label: "create",
       config: looseConfig,

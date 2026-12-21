@@ -106,6 +106,11 @@ export function createSyncWorker(
             `created=${result.created} updated=${result.updated} unchanged=${result.unchanged} ` +
             `orphaned=${result.orphaned} deleted=${result.deleted} errors=${result.errors}`,
         );
+        // A sync that READ the repository is healthy even when some manifests in
+        // it were invalid (`result.errors`): "GitOps sync failing" means the
+        // repository could not be read (the transport), exactly like a
+        // collector. Invalid manifests surface per entity (provenance events and
+        // the Providers section), so they never open this problem.
         await reportOutcome({ providerId, error: null });
         await notifySynced(providerId);
       } catch (error) {

@@ -37,6 +37,19 @@ function definitionIdMatcher(): RegExp | undefined {
   return cachedPattern;
 }
 
+function visibleTextNodes({ root }: { root: Node }): string[] {
+  const out: string[] = [];
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) {
+      if (node.nodeValue) out.push(node.nodeValue);
+      return;
+    }
+    for (const child of node.childNodes) walk(child);
+  };
+  walk(root);
+  return out;
+}
+
 /**
  * Throw when rendered text shows a plugin-defined id (`metricstream.metric-window`).
  * A user reads the definition's display name, never its id (DESIGN.md R6); the
@@ -56,7 +69,10 @@ export function assertNoDefinitionIdLeak({
   for (const exempt of clone.querySelectorAll("[data-id-display]:not([data-id-display='key'])")) {
     exempt.remove();
   }
-  const text = clone.textContent ?? "";
+  // Text nodes joined by a newline: `textContent` glues neighbouring elements
+  // ("healthcheck-http.request" + "Status code"), which hides an id behind the
+  // text that follows it.
+  const text = visibleTextNodes({ root: clone }).join("\n");
   const leaks = [...new Set(text.match(matcher))];
   if (leaks.length > 0) {
     throw new Error(
