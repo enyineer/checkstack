@@ -34,6 +34,7 @@ import type { FieldErrorMap } from "./validation.logic";
 export interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaProperty> {
   // Config-specific x-* extensions
   "x-secret"?: boolean; // Field contains sensitive data
+  "x-suggest"?: "time-zone" | "language-tag"; // Free text with a searchable list of known values (IANA time zones, BCP 47 tags). Inferred from keys named timeZone/timezone/tz and locale/language.
   "x-color"?: boolean; // Field is a color picker
   "x-options-resolver"?: string; // Name of resolver function for dynamic options
   "x-options-style"?: "select" | "catalog"; // How resolved options render: a compact Select (default) or a browsable catalog modal showing each option's description

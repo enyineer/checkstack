@@ -69,6 +69,8 @@ import {
   secretReference,
   inferredDuration,
   numberRangeHint,
+  suggestionKind,
+  suggestionValues,
 } from "./fieldHints.logic";
 
 /**
@@ -625,6 +627,10 @@ export const FormField: React.FC<FormFieldProps> = ({
       Boolean(templateCompletionProvider) &&
       (!templatableFieldsOnly || isTemplatable);
     const placeholder = fieldPlaceholder({ propSchema });
+    const suggestionOf = suggestionKind({ fieldKey, propSchema });
+    const suggestions = suggestionOf
+      ? suggestionValues({ kind: suggestionOf })
+      : undefined;
     return (
       <div className="space-y-2">
         <div>
@@ -645,15 +651,26 @@ export const FormField: React.FC<FormFieldProps> = ({
             completionProvider={templateCompletionProvider}
           />
         ) : (
-          <Input
-            id={id}
-            value={(value as string) || ""}
-            onChange={(e) => onChange(e.target.value)}
-            onBlur={onBlur}
-            placeholder={placeholder}
-            invalid={invalid}
-            aria-describedby={describedBy}
-          />
+          <>
+            <Input
+              id={id}
+              value={(value as string) || ""}
+              onChange={(e) => onChange(e.target.value)}
+              onBlur={onBlur}
+              placeholder={placeholder}
+              invalid={invalid}
+              aria-describedby={describedBy}
+              list={suggestions ? `${id}-suggestions` : undefined}
+              autoComplete={suggestions ? "off" : undefined}
+            />
+            {suggestions && (
+              <datalist id={`${id}-suggestions`}>
+                {suggestions.map((option) => (
+                  <option key={option} value={option} />
+                ))}
+              </datalist>
+            )}
+          </>
         )}
         {isTemplatable && templatePreviewContext && (
           <TemplatePreviewLine

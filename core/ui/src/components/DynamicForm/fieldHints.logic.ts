@@ -140,3 +140,44 @@ export function numberRangeHint({
   if (maximum !== undefined) return `At most ${formatBound(maximum)}.`;
   return undefined;
 }
+
+export type SuggestionKind = "time-zone" | "language-tag";
+
+const TIME_ZONE_KEY = /^(time_?zone|tz)$/i;
+const LANGUAGE_KEY = /^(locale|language|lang)$/i;
+
+/**
+ * Which list of known values a free-text string field should offer: explicit
+ * `x-suggest`, else inferred from the key (`timeZone`, `locale`). Pure.
+ */
+export function suggestionKind({
+  fieldKey,
+  propSchema,
+}: {
+  fieldKey?: string;
+  propSchema: { "x-suggest"?: SuggestionKind };
+}): SuggestionKind | undefined {
+  const explicit = propSchema["x-suggest"];
+  if (explicit) return explicit;
+  if (fieldKey === undefined) return undefined;
+  if (TIME_ZONE_KEY.test(fieldKey)) return "time-zone";
+  if (LANGUAGE_KEY.test(fieldKey)) return "language-tag";
+  return undefined;
+}
+
+const COMMON_LANGUAGE_TAGS = [
+  "en-US", "en-GB", "de-DE", "de-AT", "de-CH", "fr-FR", "fr-CA", "es-ES", "es-MX",
+  "it-IT", "pt-PT", "pt-BR", "nl-NL", "sv-SE", "nb-NO", "da-DK", "fi-FI", "pl-PL",
+  "cs-CZ", "tr-TR", "ru-RU", "uk-UA", "ja-JP", "ko-KR", "zh-CN", "zh-TW", "ar-SA",
+  "he-IL", "hi-IN",
+];
+
+/** The values offered for a kind: the runtime's IANA zones, or common BCP 47 tags. */
+export function suggestionValues({ kind }: { kind: SuggestionKind }): string[] {
+  if (kind === "language-tag") return COMMON_LANGUAGE_TAGS;
+  const supported = (
+    Intl as unknown as { supportedValuesOf?: (key: string) => string[] }
+  ).supportedValuesOf;
+  const zones = supported ? supported("timeZone") : [];
+  return zones.includes("UTC") ? zones : ["UTC", ...zones];
+}

@@ -141,7 +141,10 @@ export const DurationInput: React.FC<DurationInputProps> = (props) => {
   return (
     <div className={cn("space-y-1.5", className)}>
       {options.length > 0 && (
-        <div role="group" aria-label="Common values" className="flex flex-wrap gap-1.5">
+        <div role="group" aria-label="Common values" className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-xs text-muted-foreground" aria-hidden="true">
+            Presets
+          </span>
           {options.map((option) => {
             const selected = ms === option.ms;
             return (

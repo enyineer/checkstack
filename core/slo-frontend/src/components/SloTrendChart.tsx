@@ -47,6 +47,7 @@ export const SloTrendChart: React.FC<SloTrendChartProps> = ({
       primary={{ id: "availability", label: "Availability", points }}
       referenceLine={{ value: target, label: `Target ${target}%`, tone: "down" }}
       zeroFloor={false}
+      maxValue={100}
       height={CHART_HEIGHT}
       yTicks={3}
       formatY={(value) => formatMetricUnitValue({ value, unit: "%" })}

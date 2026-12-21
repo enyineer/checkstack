@@ -735,3 +735,17 @@ describe("applySchemaDefaults (UX critic M8)", () => {
     expect(result.value).toEqual({ limit: 3, includePast: true });
   });
 });
+
+describe("humanizeKey acronyms", () => {
+  it("never reads an acronym as a word", () => {
+    expect(humanizeKey("rtpPortMin")).toBe("RTP port min");
+    expect(humanizeKey("sdp_offer")).toBe("SDP offer");
+    expect(humanizeKey("sipDomain")).toBe("SIP domain");
+    expect(humanizeKey("tlsMode")).toBe("TLS mode");
+    expect(humanizeKey("dnsServer")).toBe("DNS server");
+    expect(humanizeKey("ipAddress")).toBe("IP address");
+    expect(humanizeKey("httpsProxy")).toBe("HTTPS proxy");
+    expect(humanizeKey("apiUrl")).toBe("API URL");
+    expect(humanizeKey("tenantId")).toBe("Tenant ID");
+  });
+});

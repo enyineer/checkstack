@@ -1,6 +1,6 @@
 import "@checkstack/test-dom-setup";
 import { afterEach, describe, expect, it } from "bun:test";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { Plus } from "lucide-react";
 import { Button } from "./Button";
 import { DialogFooter, DialogHeader } from "./Dialog";
@@ -68,5 +68,23 @@ describe("shared layout guards", () => {
     expect(view.getByRole("button", { name: "Add link" })).toBeTruthy();
     expect(view.container.querySelector("input")).toBeNull();
     expect(view.container.textContent).not.toContain("Hotlinks");
+  });
+});
+
+describe("DialogCancel", () => {
+  it("is a bordered secondary button that closes the dialog", async () => {
+    const { Dialog, DialogContent, DialogCancel, DialogTitle } = await import("./Dialog");
+    const view = render(
+      <Dialog defaultOpen>
+        <DialogContent>
+          <DialogTitle>T</DialogTitle>
+          <DialogCancel />
+        </DialogContent>
+      </Dialog>,
+    );
+    const cancel = view.getByRole("button", { name: "Cancel" });
+    expect(cancel.className).toContain("border-border-strong");
+    fireEvent.click(cancel);
+    await waitFor(() => expect(view.queryByRole("button", { name: "Cancel" })).toBeNull());
   });
 });

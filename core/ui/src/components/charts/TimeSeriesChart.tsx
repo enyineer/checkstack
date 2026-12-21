@@ -91,6 +91,12 @@ export interface TimeSeriesChartProps {
   zeroFloor?: boolean;
   /** Whole-number y ticks only (counts of things; never "0.5 occurrences"). */
   integerTicks?: boolean;
+  /**
+   * Hard upper bound of the y axis, in data units. Pass 100 for a percentage
+   * or 1 for a ratio: the axis ends exactly there instead of at the next
+   * round tick (no "120%" on an availability chart).
+   */
+  maxValue?: number;
   /** Pixel height. Width is always responsive (100%). Defaults to 220. */
   height?: number;
   /** Accessible label. Falls back to a generated summary. */
@@ -150,6 +156,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
   yTicks = 4,
   zeroFloor = true,
   integerTicks = false,
+  maxValue,
   height = 220,
   ariaLabel,
   className,
@@ -194,6 +201,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
       max: yHi,
       count: yTicks,
       integer: integerTicks,
+      ceiling: maxValue,
     });
     const yDomain = axis.domain;
 
@@ -275,6 +283,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
     yTicks,
     zeroFloor,
     integerTicks,
+    maxValue,
     viewW,
     formatY,
     timeZone,

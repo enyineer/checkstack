@@ -153,4 +153,19 @@ describe("Tabs on a narrow screen (UX critic M14)", () => {
     // Off to the left: align its start.
     expect(scrollLeftToReveal({ scrollLeft: 200, viewWidth: 300, itemStart: 120, itemWidth: 40 })).toBe(120);
   });
+
+  it("keeps padding between a revealed tab and the strip edge (never clipped at the chevron)", () => {
+    // Tab ends exactly at the view edge: still moved so 8px of air remain.
+    expect(
+      scrollLeftToReveal({ scrollLeft: 0, viewWidth: 300, itemStart: 220, itemWidth: 80, padding: 8 }),
+    ).toBe(8);
+    // Already comfortably inside: no move.
+    expect(
+      scrollLeftToReveal({ scrollLeft: 0, viewWidth: 300, itemStart: 100, itemWidth: 50, padding: 8 }),
+    ).toBe(0);
+    // Left side: padding, but never a negative scroll.
+    expect(
+      scrollLeftToReveal({ scrollLeft: 50, viewWidth: 300, itemStart: 4, itemWidth: 40, padding: 8 }),
+    ).toBe(0);
+  });
 });

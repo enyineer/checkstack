@@ -62,12 +62,18 @@ export function niceTicks({
   max,
   count = 4,
   integer = false,
+  ceiling,
 }: {
   min: number;
   max: number;
   count?: number;
   /** Whole-number ticks only (counts: never "0.5 occurrences"). */
   integer?: boolean;
+  /**
+   * Hard upper bound (100 for a percentage): the domain and ticks never go
+   * above it, so an availability chart has no "120%" gridline.
+   */
+  ceiling?: number;
 }): NiceAxis {
   let lo = min;
   let hi = max;
@@ -87,6 +93,12 @@ export function niceTicks({
   const ticks: number[] = [];
   for (let i = first; i <= last; i += 1) {
     ticks.push(cleanTick({ value: i * step, step }));
+  }
+  if (ceiling !== undefined && (ticks.at(-1) ?? 0) > ceiling) {
+    const kept = ticks.filter((tick) => tick < ceiling);
+    kept.push(ceiling);
+    const clamped = { min: kept[0], max: ceiling };
+    return { domain: clamped, ticks: kept, step };
   }
   const domain = { min: ticks[0], max: ticks.at(-1) ?? ticks[0] };
   return { domain, ticks, step };

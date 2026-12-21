@@ -67,6 +67,12 @@ export interface SchemaFormProps<
    * validation, and Enter in a single-line field submits too.
    */
   formId?: string;
+  /**
+   * Draw the form (fields and save bar) as ONE opaque bordered card. Pass it
+   * when the form sits directly on the page background (a settings tab);
+   * leave it off inside a Card, Dialog or Sheet that already frames it.
+   */
+  card?: boolean;
   className?: string;
 }
 
@@ -99,6 +105,7 @@ export function SchemaForm<S extends z.ZodObject>({
   idPrefix = "field",
   saving = false,
   formId,
+  card = false,
   className,
   optionsResolvers,
   ...shared
@@ -221,8 +228,12 @@ export function SchemaForm<S extends z.ZodObject>({
       id={formId}
       noValidate
       onSubmit={(event) => void handleSubmit(event)}
-      className={cn("space-y-6", className)}
+      className={cn(
+        card ? "overflow-hidden rounded-lg border border-border bg-card" : "space-y-6",
+        className,
+      )}
     >
+      <div className={cn("space-y-6", card && "p-4")}>
       {summary.length > 0 && (
         <div
           ref={summaryRef}
@@ -282,10 +293,12 @@ export function SchemaForm<S extends z.ZodObject>({
           setReported((current) => withReportedIssues({ current, key, issues }))
         }
       />
+      </div>
       {saveBar !== "none" && (
         <div
           className={cn(
             "flex flex-wrap items-center justify-end gap-3 border-t border-border bg-card py-3",
+            card && "px-4",
             saveBar === "sticky" && "sticky bottom-0 z-10",
           )}
         >

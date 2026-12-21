@@ -15,12 +15,16 @@ import {
   CircleDashed,
   Copy,
   MinusCircle,
+  MoreVertical,
   RotateCw,
   XCircle,
 } from "lucide-react";
 import { cn } from "../../utils";
 import { TableScroller } from "../TableScroller";
 import { Button } from "../Button";
+import { StatusBadge } from "../status/StatusBadge";
+import { Popover, PopoverContent, PopoverTrigger } from "../Popover";
+import { DropdownMenuItem, MenuCloseContext } from "../Menu";
 import {
   orderRuleBlocks,
   ruleBlocksByItem,
@@ -40,12 +44,21 @@ import { copyText } from "./SectionViews";
 const measuredDuration = (ms: number): string =>
   formatDuration({ ms, style: "compact", fractional: true });
 
-const VERDICT_STYLE: Record<ResultVerdict, string> = {
-  passed: "border-status-up text-status-up-text",
-  degraded: "border-status-degraded text-status-degraded-text",
-  failed: "border-status-down text-status-down-text",
-  transportFailure: "border-status-down text-status-down-text",
-  error: "border-status-down text-status-down-text",
+/** The shared status vocabulary: the same glyph + word every list uses. */
+const VERDICT_STATUS: Record<ResultVerdict, "up" | "degraded" | "down"> = {
+  passed: "up",
+  degraded: "degraded",
+  failed: "down",
+  transportFailure: "down",
+  error: "down",
+};
+
+const VERDICT_TEXT: Record<ResultVerdict, string> = {
+  passed: "text-status-up-text",
+  degraded: "text-status-degraded-text",
+  failed: "text-status-down-text",
+  transportFailure: "text-status-down-text",
+  error: "text-status-down-text",
 };
 
 function VerdictIcon({ verdict, className }: { verdict: ResultVerdict; className?: string }) {
@@ -57,15 +70,7 @@ function VerdictIcon({ verdict, className }: { verdict: ResultVerdict; className
 
 function VerdictPill({ verdict }: { verdict: ResultVerdict }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded border bg-card px-2 py-0.5 text-xs font-medium",
-        VERDICT_STYLE[verdict],
-      )}
-    >
-      <VerdictIcon verdict={verdict} />
-      {VERDICT_LABELS[verdict]}
-    </span>
+    <StatusBadge status={VERDICT_STATUS[verdict]} label={VERDICT_LABELS[verdict]} />
   );
 }
 
@@ -89,6 +94,7 @@ export function VerdictHeader({
   sticky: boolean;
 }) {
   const [copied, setCopied] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div
       className={cn(
@@ -117,22 +123,37 @@ export function VerdictHeader({
       )}
       {result.location && <Chip>{result.location.label}</Chip>}
       {result.environment && <Chip>{result.environment.label}</Chip>}
-      <Button
-        size="sm"
-        variant="ghost"
-        onClick={() => {
-          void copyText(JSON.stringify(result, null, 2)).then(() => setCopied(true));
-        }}
-      >
-        <Copy className="size-3.5" aria-hidden />
-        {copied ? "Copied" : "Copy JSON"}
-      </Button>
       {onRunAgain && (
         <Button size="sm" variant="secondary" onClick={onRunAgain} disabled={running}>
           <RotateCw className="size-3.5" aria-hidden />
           {running ? "Running…" : "Run again"}
         </Button>
       )}
+      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-8 w-8 p-0 sm:h-7 sm:w-7"
+            aria-label="More actions"
+            title="More actions"
+          >
+            <MoreVertical className="size-4" aria-hidden />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-48 p-1">
+          <MenuCloseContext.Provider value={{ onClose: () => setMenuOpen(false) }}>
+            <DropdownMenuItem
+              icon={<Copy className="size-4" aria-hidden />}
+              onClick={() => {
+                void copyText(JSON.stringify(result, null, 2)).then(() => setCopied(true));
+              }}
+            >
+              {copied ? "Copied" : "Copy JSON"}
+            </DropdownMenuItem>
+          </MenuCloseContext.Provider>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }
@@ -595,7 +616,7 @@ export function ResultVerdictLine({ result, subject, className }: ResultVerdictL
   const rawError = result.verdict === "passed" ? undefined : (result.stage?.rawError ?? undefined);
   return (
     <div className={cn("flex flex-col gap-1.5", className)} role="status">
-      <p className={cn("flex items-center gap-1.5 text-sm", VERDICT_STYLE[result.verdict].split(" ")[1])}>
+      <p className={cn("flex items-center gap-1.5 text-sm", VERDICT_TEXT[result.verdict])}>
         <VerdictIcon verdict={result.verdict} />
         <span>
           {failedStep && rawError

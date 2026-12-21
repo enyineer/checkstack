@@ -7,6 +7,7 @@ import { cn, focusRing } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { PortalContainerContext } from "./portalContainer";
 import { ModalScrim } from "./ModalScrim";
+import { Button, type ButtonProps } from "./Button";
 import { dialogWrapperClass, type DialogAnchor } from "./dialogAnchor";
 
 const Dialog = DialogPrimitive.Root;
@@ -191,7 +192,24 @@ const DialogDescription = React.forwardRef<
 ));
 DialogDescription.displayName = DialogPrimitive.Description.displayName;
 
+/**
+ * The one Cancel button for a dialog footer: bordered `secondary` variant everywhere (the
+ * QA found ghost text in some dialogs and a bordered button in others), closes the
+ * dialog, and runs `onClick` first when given (reset a draft, ...).
+ */
+const DialogCancel = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ children = "Cancel", ...props }, ref) => (
+    <DialogPrimitive.Close asChild>
+      <Button ref={ref} type="button" variant="secondary" {...props}>
+        {children}
+      </Button>
+    </DialogPrimitive.Close>
+  ),
+);
+DialogCancel.displayName = "DialogCancel";
+
 export {
+  DialogCancel,
   Dialog,
   DialogPortal,
   DialogOverlay,

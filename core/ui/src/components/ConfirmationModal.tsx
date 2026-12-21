@@ -8,6 +8,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
+  DialogCancel,
 } from "./Dialog";
 import { Input } from "./Input";
 import { Label } from "./Label";
@@ -180,14 +181,9 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
           </div>
         )}
         <DialogFooter>
-          <Button
-            variant="ghost"
-            onClick={onClose}
-            disabled={isLoading}
-            type="button"
-          >
+          <DialogCancel disabled={isLoading}>
             {cancelText}
-          </Button>
+          </DialogCancel>
           <Button
             variant={confirmButtonVariant(variant)}
             onClick={onConfirm}

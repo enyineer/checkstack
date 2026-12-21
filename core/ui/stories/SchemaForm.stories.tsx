@@ -141,3 +141,15 @@ export const WithHostValues: Story = {
 };
 
 const HOST = { secretNames: ["WEBHOOK_SIGNING_KEY", "SLACK_TOKEN"] };
+
+const CardDemo = () => {
+  const [value, setValue] = useState<Record<string, unknown>>({ url: "https://example.com" });
+  return (
+    <div className="max-w-2xl">
+      <SchemaForm form={httpCheckForm} value={value} onChange={setValue} onSubmit={() => {}} saveBar="static" card />
+    </div>
+  );
+};
+
+/** `card`: fields and Save bar as ONE opaque bordered card, for a form sitting directly on the page. */
+export const AsCard: Story = { render: () => <CardDemo /> };

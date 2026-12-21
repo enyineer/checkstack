@@ -233,3 +233,17 @@ describe("FreshnessIndicator", () => {
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("KpiValue face", () => {
+  it("sets a word value in sans and a number in mono", async () => {
+    const { KpiValue } = await import("./KpiValue");
+    const { render, cleanup } = await import("@testing-library/react");
+    const word = render(<KpiValue size="card" value="Healthy" />);
+    expect(word.container.firstElementChild?.className).toContain("font-sans");
+    expect(word.container.firstElementChild?.className).not.toContain("font-mono");
+    cleanup();
+    const num = render(<KpiValue size="card" value="99.9%" />);
+    expect(num.container.firstElementChild?.className).toContain("font-mono");
+    cleanup();
+  });
+});

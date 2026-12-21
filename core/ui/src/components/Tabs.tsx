@@ -57,14 +57,17 @@ export function scrollLeftToReveal({
   viewWidth,
   itemStart,
   itemWidth,
+  padding = 0,
 }: {
   scrollLeft: number;
   viewWidth: number;
   itemStart: number;
   itemWidth: number;
+  /** Breathing room kept between the item and the view edge it is moved to. */
+  padding?: number;
 }): number {
-  if (itemStart < scrollLeft) return itemStart;
-  const itemEnd = itemStart + itemWidth;
+  if (itemStart - padding < scrollLeft) return Math.max(0, itemStart - padding);
+  const itemEnd = itemStart + itemWidth + padding;
   if (itemEnd > scrollLeft + viewWidth) return itemEnd - viewWidth;
   return scrollLeft;
 }
@@ -155,6 +158,11 @@ export const Tabs: React.FC<TabsProps> = ({
   // Keep the active tab in view inside the scrolling strip. Scrolls the
   // strip itself, never `scrollIntoView` (that would also scroll the page).
   const listRef = useRef<HTMLDivElement>(null);
+  // The overflow chevrons are flex siblings: when they first appear (after the
+  // first measurement) the strip gets narrower, so a reveal computed before
+  // that leaves the active tab clipped at the new edge. Re-reveal when the
+  // strip starts/stops overflowing, but not on every scroll.
+  const [overflowing, setOverflowing] = useState(false);
   useEffect(() => {
     const list = listRef.current;
     const tab = tabRefs.current.get(activeTab);
@@ -164,8 +172,9 @@ export const Tabs: React.FC<TabsProps> = ({
       viewWidth: list.clientWidth,
       itemStart: tab.offsetLeft - list.offsetLeft,
       itemWidth: tab.offsetWidth,
+      padding: 8,
     });
-  }, [activeTab]);
+  }, [activeTab, overflowing]);
 
   // Overflow: chevrons at a hidden end, and a vertical wheel scrolls the strip
   // sideways (the scrollbar is hidden, so a mouse had no way to reach the
@@ -183,6 +192,9 @@ export const Tabs: React.FC<TabsProps> = ({
       previous.start === next.start && previous.end === next.end ? previous : next,
     );
   }, []);
+  useEffect(() => {
+    setOverflowing(edges.start || edges.end);
+  }, [edges.start, edges.end]);
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;

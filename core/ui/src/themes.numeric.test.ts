@@ -20,3 +20,10 @@ describe("themes.css .numeric utility", () => {
     expect(css).not.toMatch(/font-variant-numeric:[^;]*slashed-zero/);
   });
 });
+
+describe("monaco touch keyboard glyph", () => {
+  it("is hidden (a giant icon over every phone editor)", () => {
+    const css = readFileSync(new URL("./themes.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.monaco-editor \.iPadShowKeyboard\s*\{\s*display:\s*none/);
+  });
+});

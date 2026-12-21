@@ -605,6 +605,11 @@ type DetailCardProps = React.HTMLAttributes<HTMLDivElement>;
 const Dialog: React.FC<DialogPrimitive.DialogProps>
 ```
 
+### DialogCancel
+```ts
+const DialogCancel: React.ForwardRefExoticComponent<ButtonProps & React.RefAttributes<HTMLButtonElement>>
+```
+
 ### DialogClose
 ```ts
 const DialogClose: React.ForwardRefExoticComponent<DialogPrimitive.DialogCloseProps & React.RefAttributes<HTMLButtonElement>>
@@ -1152,7 +1157,7 @@ type JsonSchema = JsonSchemaBase<JsonSchemaProperty> & { "x-sections"?: FormSect
 
 ### JsonSchemaProperty
 ```ts
-interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaProperty> { "x-secret"?: boolean; "x-color"?: boolean; "x-options-resolver"?: string; "x-options-style"?: "select" | "catalog"; "x-depends-on"?: string[]; "x-hidden"?: boolean; "x-searchable"?: boolean; "x-editor-types"?: EditorType[]; "x-hidden-when"?: Record<string, string[]>; "x-duration"?: boolean | FieldDurationHint; "x-scr ...[len=1217 sha1=15d611bebcf9]
+interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaProperty> { "x-secret"?: boolean; "x-suggest"?: "time-zone" | "language-tag"; "x-color"?: boolean; "x-options-resolver"?: string; "x-options-style"?: "select" | "catalog"; "x-depends-on"?: string[]; "x-hidden"?: boolean; "x-searchable"?: boolean; "x-editor-types"?: EditorType[]; "x-hidden-when"?: Record<string, string[]>; "x-dur ...[len=1261 sha1=3b9748dfb8dc]
 ```
 
 ### KeyValueEditor
@@ -1715,6 +1720,16 @@ type RibbonStatus = "ok" | "warn" | "down" | "unknown";
 const RowAction: React.ForwardRefExoticComponent<RowActionProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
+### RowActionMenu
+```ts
+function RowActionMenu({ items, label, }: { items: ReadonlyArray<RowActionMenuItem>; label?: string; }): React.ReactElement
+```
+
+### RowActionMenuItem
+```ts
+interface RowActionMenuItem { label: string; icon?: React.ComponentType<{ className?: string; }>; onClick: () => void; tone?: "default" | "destructive"; disabled?: boolean; }
+```
+
 ### RowActionProps
 ```ts
 interface RowActionProps { icon: React.ComponentType<{ className?: string; }>; label: string; onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void; disabled?: boolean; title?: string; tone?: "default" | "destructive" | "success"; badge?: React.ReactNode; }
@@ -1802,12 +1817,12 @@ const STEP_VARIABLE_NAMESPACE: "steps"
 
 ### SchemaForm
 ```ts
-function SchemaForm<S extends z.ZodObject>({ form, value, onChange, onSubmit, initialValue, onDiscard, submitLabel, serverErrors, keepExistingSecretFields, saveBar, idPrefix, saving, formId, className, optionsResolvers, ...shared }: SchemaFormProps<S>): React.ReactElement
+function SchemaForm<S extends z.ZodObject>({ form, value, onChange, onSubmit, initialValue, onDiscard, submitLabel, serverErrors, keepExistingSecretFields, saveBar, idPrefix, saving, formId, card, className, optionsResolvers, ...shared }: SchemaFormProps<S>): React.ReactElement
 ```
 
 ### SchemaFormProps
 ```ts
-interface SchemaFormProps<S extends z.ZodObject> extends SharedFieldProps { form: FormDefinition<S>; value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void; onSubmit: (value: z.output<S>) => void | Promise<void>; initialValue?: Record<string, unknown>; onDiscard?: () => void; submitLabel?: string; serverErrors?: FieldErrorMap; keepExistingSecretFields?: string[]; saveBar?: "sticky" | "static" | "none"; idPrefix?: string; saving?: boolean; formId?: string; className?: string; }
+interface SchemaFormProps<S extends z.ZodObject> extends SharedFieldProps { form: FormDefinition<S>; value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void; onSubmit: (value: z.output<S>) => void | Promise<void>; initialValue?: Record<string, unknown>; onDiscard?: () => void; submitLabel?: string; serverErrors?: FieldErrorMap; keepExistingSecretFields?: string[]; saveBar?: "sticky" | "static" | "none"; idPrefix?: string; saving?: boolean; formId?: string; card?: boolean; className?: string; }
 ```
 
 ### SchemaFormSection
@@ -2692,7 +2707,7 @@ const TimeSeriesChart: React.FC<TimeSeriesChartProps>
 
 ### TimeSeriesChartProps
 ```ts
-interface TimeSeriesChartProps { primary: TimeSeries; secondary?: TimeSeries; healthyBand?: HealthyBand; referenceLine?: ReferenceLineSpec; formatY?: (value: number) => string; formatTooltipY?: (value: number) => string; formatX?: (x: number) => string; yTicks?: number; zeroFloor?: boolean; integerTicks?: boolean; height?: number; ariaLabel?: string; className?: string; }
+interface TimeSeriesChartProps { primary: TimeSeries; secondary?: TimeSeries; healthyBand?: HealthyBand; referenceLine?: ReferenceLineSpec; formatY?: (value: number) => string; formatTooltipY?: (value: number) => string; formatX?: (x: number) => string; yTicks?: number; zeroFloor?: boolean; integerTicks?: boolean; maxValue?: number; height?: number; ariaLabel?: string; className?: string; }
 ```
 
 ### TimeZoneBoundary
@@ -3867,7 +3882,7 @@ function scrollEdges({ scrollLeft, scrollWidth, clientWidth, }: { scrollLeft: nu
 
 ### scrollLeftToReveal
 ```ts
-function scrollLeftToReveal({ scrollLeft, viewWidth, itemStart, itemWidth, }: { scrollLeft: number; viewWidth: number; itemStart: number; itemWidth: number; }): number
+function scrollLeftToReveal({ scrollLeft, viewWidth, itemStart, itemWidth, padding, }: { scrollLeft: number; viewWidth: number; itemStart: number; itemWidth: number; padding?: number; }): number
 ```
 
 ### scrollShellTo
