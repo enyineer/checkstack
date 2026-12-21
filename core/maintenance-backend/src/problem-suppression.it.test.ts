@@ -23,7 +23,7 @@ import { z } from "zod";
 import { isIntegrationEnabled, withTestDb, type TestDb } from "@checkstack/test-utils-backend";
 import type { SignalService } from "@checkstack/signal-common";
 import { defineProblemKind, type ProblemMessage } from "@checkstack/problems-common";
-import { fixtureSystemRead, fixtureSystemType } from "@checkstack/problems-common/testing";
+import { fixtureSystemRead, fixtureSystemType, fixtureCondition } from "@checkstack/problems-common/testing";
 import {
   createProblemsTestEnv,
   problemsMigrationsFolder,
@@ -82,7 +82,7 @@ function setup() {
   const report = (condition: "bad" | "clear") =>
     checks.report({
       key: { systemId: "sys-1", checkId: "http" },
-      condition,
+      ...fixtureCondition(condition),
       severity: "error",
       title: "HTTP check failing",
       evidence: { failing: condition === "bad" },

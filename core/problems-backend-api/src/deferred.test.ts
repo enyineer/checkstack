@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { fixtureStory } from "@checkstack/problems-common/testing";
 import { z } from "zod";
 import { defineAccessRule, Versioned } from "@checkstack/common";
 import {
@@ -27,7 +28,7 @@ const kind = defineProblemKind({
   }),
   gate: {
     by: "rule",
-    rule: defineAccessRule(meta, {
+    rule: defineAccessRule(meta, { label: "Queue",
       resource: "queue",
       level: "read",
       description: "Read",
@@ -80,6 +81,7 @@ const report = (deferred: Pick<ProblemKindHandle<Key, Evidence>, "report">) =>
   deferred.report({
     key: { scope: "platform" },
     condition: "bad",
+    story: fixtureStory(),
     severity: "warning",
     title: "Queue lagging",
     evidence: { pending: 1 },

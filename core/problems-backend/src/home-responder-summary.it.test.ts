@@ -28,7 +28,7 @@ import {
 } from "@checkstack/test-utils-backend";
 import type { AuthUser } from "@checkstack/backend-api";
 import { EMPTY_READ_SCOPE } from "@checkstack/common";
-import { fixtureHealthKind } from "@checkstack/problems-common/testing";
+import { fixtureHealthKind, fixtureStory } from "@checkstack/problems-common/testing";
 import * as schema from "./schema";
 import { createProblemsRegistry } from "./registry";
 import { createProblemsService } from "./service";
@@ -85,6 +85,7 @@ function setup() {
     const result = await health.report({
       key: { systemId, environmentId },
       condition: "bad",
+      story: fixtureStory(),
       severity,
       title: `${systemId}/${environmentId} failing`,
       evidence: { failingChecks: ["http"] },

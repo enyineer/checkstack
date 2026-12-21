@@ -291,33 +291,13 @@ export async function reportHealthCheckProblem({
       sourceLabel,
       result,
     });
-    // The story is only for a bad condition; a clear keeps the last one.
-    const story =
-      plan === "bad"
-        ? buildHealthProblemStory({
-            checkName,
-            configurationId: key.configurationId,
-            systemId: key.systemId,
-            ...(runId ? { runId } : {}),
-            run: result,
-            collectors: collectorRegistry
-              ? await envelopeCollectorsFor({
-                  entries: assignment?.collectors ?? [],
-                  result,
-                  collectorRegistry,
-                })
-              : [],
-          })
-        : undefined;
-    await handle.report({
+    const report = {
       key,
-      condition: plan === "bad" ? "bad" : "clear",
       severity:
         checkStatus === "healthy" ? "info" : healthProblemSeverity({ status: checkStatus }),
       title: `${checkName} failing on ${environmentName ? `${systemName} (${environmentName})` : systemName}`,
       ...(evidence.failure ? { summary: evidence.failure } : {}),
       evidence,
-      ...(story ? { story } : {}),
       observedAt: runAt,
       ...(healthProblemAlreadyOngoing({ previous: previousCheckStatus, next: checkStatus })
         ? { alreadyOngoing: true }
@@ -330,7 +310,30 @@ export async function reportHealthCheckProblem({
             }),
           }
         : {}),
-    });
+    } as const;
+    if (plan === "bad") {
+      await handle.report({
+        ...report,
+        condition: "bad",
+        story: buildHealthProblemStory({
+          checkName,
+          configurationId: key.configurationId,
+          systemId: key.systemId,
+          ...(runId ? { runId } : {}),
+          run: result,
+          collectors: collectorRegistry
+            ? await envelopeCollectorsFor({
+                entries: assignment?.collectors ?? [],
+                result,
+                collectorRegistry,
+              })
+            : [],
+        }),
+      });
+    } else {
+      // A clear keeps the story of the last bad report; the platform freezes it at close.
+      await handle.report({ ...report, condition: "clear" });
+    }
   } catch (error) {
     logger.warn(
       `Failed to report the problem of check ${key.configurationId} on ${key.systemId}` +

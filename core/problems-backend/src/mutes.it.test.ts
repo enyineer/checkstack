@@ -20,8 +20,7 @@ import {
 import {
   fixtureHealthKind,
   fixtureSystemRead,
-  fixtureSystemType,
-} from "@checkstack/problems-common/testing";
+  fixtureSystemType, fixtureStory } from "@checkstack/problems-common/testing";
 import * as schema from "./schema";
 import { createProblemsRegistry } from "./registry";
 import { createProblemsService } from "./service";
@@ -112,6 +111,7 @@ function setup({ now }: { now: { value: Date } }) {
     health.report({
       key: { systemId: "sys-1", environmentId: null },
       condition: "bad",
+      story: fixtureStory(),
       severity: "error",
       title: "Checkout failing",
       evidence: { failingChecks: ["http"] },

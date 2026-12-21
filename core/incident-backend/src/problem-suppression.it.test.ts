@@ -32,7 +32,7 @@ import { z } from "zod";
 import { isIntegrationEnabled, withTestDb, type TestDb } from "@checkstack/test-utils-backend";
 import type { AdvisoryLockService } from "@checkstack/backend-api";
 import { defineProblemKind, type ProblemMessage } from "@checkstack/problems-common";
-import { fixtureSystemRead, fixtureSystemType } from "@checkstack/problems-common/testing";
+import { fixtureSystemRead, fixtureSystemType, fixtureCondition } from "@checkstack/problems-common/testing";
 import {
   createProblemsTestEnv,
   problemsMigrationsFolder,
@@ -101,7 +101,7 @@ function setup() {
   }) =>
     checks.report({
       key: { systemId, checkId: "http" },
-      condition,
+      ...fixtureCondition(condition),
       severity,
       title: "HTTP check failing",
       evidence: { failing: condition === "bad" },
