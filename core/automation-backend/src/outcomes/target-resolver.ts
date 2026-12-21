@@ -32,6 +32,7 @@ import {
   type TargetSelection,
 } from "@checkstack/automation-common";
 import type { AutomationTargetProvider, TargetReader } from "@checkstack/automation-backend-api";
+import { resolveText } from "@checkstack/common";
 
 /** The registry surface the resolver needs (a fake in tests). */
 export interface TargetProviderLookup {
@@ -80,18 +81,47 @@ function unionDimensionsOf(selection: TargetSelection | undefined): TargetDimens
   return [...BUILTIN_UNION_DIMENSIONS, ...extra];
 }
 
-const BUILTIN_DIMENSION_NOUN: Record<string, { one: string; many: string }> = {
+const BUILTIN_DIMENSION_NOUN: Partial<
+  Record<string, { one: string; many: string }>
+> = {
   systems: { one: "system", many: "systems" },
   groups: { one: "group", many: "groups" },
   environments: { one: "environment", many: "environments" },
   teams: { one: "team", many: "teams" },
 };
 
-/** The singular / plural noun of a dimension; a contributed one reads as its id. */
-const DIMENSION_NOUN = new Proxy(BUILTIN_DIMENSION_NOUN, {
-  get: (target, key: string) =>
-    target[key] ?? { one: key, many: key },
-});
+/**
+ * The plural name of a dimension for messages: the built-in noun, else the
+ * contributing provider's own label, else a neutral phrase. Never the raw
+ * dimension id (a plugin-defined id needs its plugin-supplied name).
+ */
+export function dimensionNoun({
+  dimension,
+  providers,
+}: {
+  dimension: TargetDimension;
+  providers: TargetProviderLookup;
+}): { one: string; many: string } {
+  const builtin = BUILTIN_DIMENSION_NOUN[dimension];
+  if (builtin) return builtin;
+  const provider = providers.getProvider(dimension);
+  if (provider) {
+    const label = resolveText(provider.label).toLowerCase();
+    return { one: label, many: label };
+  }
+  return { one: "item of an unknown target type", many: "items of an unknown target type" };
+}
+
+/** The plural name of a dimension for messages (see `dimensionNoun`). */
+export function dimensionName({
+  dimension,
+  providers,
+}: {
+  dimension: TargetDimension;
+  providers: TargetProviderLookup;
+}): string {
+  return dimensionNoun({ dimension, providers }).many;
+}
 
 function idsOf(
   selection: TargetSelection | undefined,
@@ -117,10 +147,15 @@ export function dimensionProblem({
 }): string | undefined {
   if (allowedDimensions && !allowedDimensions.includes(dimension)) {
     const subject = outcomeLabel ? `"${outcomeLabel}"` : "This outcome";
-    return `${subject} cannot be targeted by ${DIMENSION_NOUN[dimension].many}. Use ${allowedDimensions.join(", ")} instead.`;
+    const allowed = allowedDimensions
+      .map((d) => dimensionName({ dimension: d, providers }))
+      .join(", ");
+    return `${subject} cannot be targeted by ${dimensionName({ dimension, providers })}. Use ${allowed} instead.`;
   }
   if (!providers.getProvider(dimension)) {
-    return `No plugin on this instance provides ${DIMENSION_NOUN[dimension].many} as a target. Remove the ${DIMENSION_NOUN[dimension].many} from the target.`;
+    return BUILTIN_DIMENSION_NOUN[dimension]
+      ? `No plugin on this instance provides ${BUILTIN_DIMENSION_NOUN[dimension].many} as a target. Remove the ${BUILTIN_DIMENSION_NOUN[dimension].many} from the target.`
+      : "The target uses a target type no installed plugin provides. Remove it from the target.";
   }
   return undefined;
 }
@@ -187,7 +222,7 @@ export async function resolveTarget({
       const index = authored.indexOf(unknownId);
       issues.push({
         path: [...basePath, dimension, ...(index === -1 ? [] : [index])],
-        message: `Unknown ${DIMENSION_NOUN[dimension].one} "${unknownId}". It may have been deleted; pick it again.`,
+        message: `Unknown ${dimensionNoun({ dimension, providers }).one} "${unknownId}". It may have been deleted; pick it again.`,
       });
     }
     const systems = new Set(resolution.systemIds);
@@ -379,11 +414,13 @@ export async function matchTargetMembership({
 export function summarizeTargetPart({
   part,
   names,
+  providers,
 }: {
   part: ResolvedTargetPart;
   names: ReadonlyMap<string, string>;
+  providers: TargetProviderLookup;
 }): string {
-  const noun = DIMENSION_NOUN[part.dimension];
+  const noun = dimensionNoun({ dimension: part.dimension, providers });
   const named = part.ids.flatMap((id) => {
     const name = names.get(id);
     return name ? [name] : [];

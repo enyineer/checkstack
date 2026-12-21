@@ -197,7 +197,7 @@ export async function previewTarget({
         ids: part.ids,
         systemCount: part.systemCount,
         unknownIds: part.unknownIds,
-        summary: summarizeTargetPart({ part, names }),
+        summary: summarizeTargetPart({ part, names, providers }),
         names: part.ids.flatMap((id) => {
           const name = names.get(id);
           return name === undefined ? [] : [{ id, name }];

@@ -629,7 +629,7 @@ export async function resolveOutcomeSnapshot({
         const name = names.get(`${part.dimension}:${id}`);
         if (name) partNames.set(id, name);
       }
-      return summarizeTargetPart({ part, names: partNames });
+      return summarizeTargetPart({ part, names: partNames, providers: deps.targets });
     });
 
     return {

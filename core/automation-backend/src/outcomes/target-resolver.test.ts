@@ -5,10 +5,14 @@ import {
   lookupOf,
   sampleCatalog,
 } from "./fake-target-providers";
+import type { AutomationTargetProvider } from "@checkstack/automation-backend-api";
 import {
+  dimensionName,
+  dimensionProblem,
   matchTargetMembership,
   resolveTarget,
   summarizeTargetPart,
+  type TargetProviderLookup,
 } from "./target-resolver";
 
 const allProviders = () => {
@@ -308,6 +312,7 @@ describe("summarizeTargetPart", () => {
   it("names what the reader can see and counts the rest", () => {
     expect(
       summarizeTargetPart({
+        providers: { getProvider: () => undefined },
         part: {
           dimension: "groups",
           role: "include",
@@ -326,27 +331,59 @@ describe("summarizeTargetPart", () => {
     const names = new Map([["x", "Prod"]]);
     expect(
       summarizeTargetPart({
+        providers: { getProvider: () => undefined },
         part: { ...base, dimension: "environments", role: "scope", systemCount: 1 },
         names,
       }),
     ).toBe("Limit to environment Prod: 1 system linked.");
     expect(
       summarizeTargetPart({
+        providers: { getProvider: () => undefined },
         part: { ...base, dimension: "environments", role: "exclude", systemCount: 0 },
         names,
       }),
     ).toBe("Exclude environment Prod: those environment slices are skipped.");
     expect(
       summarizeTargetPart({
+        providers: { getProvider: () => undefined },
         part: { ...base, dimension: "systems", role: "exclude", systemCount: 1 },
         names,
       }),
     ).toBe("Exclude system Prod: 1 system removed.");
     expect(
       summarizeTargetPart({
+        providers: { getProvider: () => undefined },
         part: { ...base, dimension: "teams", role: "include", systemCount: 0, applied: false },
         names,
       }),
     ).toBe("Team Prod: not applied (see issues).");
+  });
+});
+
+describe("contributed target dimensions are named, never by id", () => {
+  const contributed = {
+    dimension: "acme.clusters",
+    label: "Clusters",
+  } as unknown as AutomationTargetProvider;
+  const withProvider: TargetProviderLookup = {
+    getProvider: (d) => (d === "acme.clusters" ? contributed : undefined),
+  };
+  const none: TargetProviderLookup = { getProvider: () => undefined };
+
+  it("uses the provider's label", () => {
+    expect(dimensionName({ dimension: "acme.clusters", providers: withProvider })).toBe("clusters");
+    const reason = dimensionProblem({
+      dimension: "acme.clusters",
+      allowedDimensions: ["systems"],
+      providers: withProvider,
+    });
+    expect(reason).toContain("cannot be targeted by clusters");
+    expect(reason).not.toContain("acme.clusters");
+  });
+
+  it("never prints the id when no plugin provides the dimension", () => {
+    const reason = dimensionProblem({ dimension: "acme.clusters", providers: none });
+    expect(reason).toBeDefined();
+    expect(reason).not.toContain("acme.clusters");
   });
 });
