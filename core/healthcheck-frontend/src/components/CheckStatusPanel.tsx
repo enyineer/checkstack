@@ -9,6 +9,7 @@ import { catalogRoutes } from "@checkstack/catalog-common";
 import { healthcheckRoutes, healthStatusToKind } from "@checkstack/healthcheck-common";
 import { Card, CardContent, CardHeader, CardTitle, QueryErrorState, Skeleton, StatusBadge } from "@checkstack/ui";
 import { HealthCheckApi } from "../api";
+import { EnvironmentPill } from "./EnvironmentPill";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
 import { checkStatusRows, checkStatusSummary } from "./check-status.logic";
 import { runSubjectLabels } from "./run-subjects.logic";
@@ -154,10 +155,13 @@ export function CheckStatusPanel({
                       configId: configurationId,
                       runId: run.id,
                     })}
-                    className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-surface-inset"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm hover:bg-surface-inset"
                   >
                     <StatusBadge status={healthStatusToKind({ status: run.status })} label={runStatusWord({ status: run.status })} size="sm" />
-                    <span className="min-w-0 truncate">{runSubjectLabels({ run, systemNames }).system}</span>
+                    <span className="max-w-full truncate">{runSubjectLabels({ run, systemNames }).system}</span>
+                    {run.environmentId && environmentNames.get(run.environmentId) && (
+                      <EnvironmentPill label={environmentNames.get(run.environmentId) ?? ""} />
+                    )}
                     <span className="ml-auto shrink-0 text-xs text-muted-foreground">
                       {formatDistanceToNow(new Date(run.timestamp), { addSuffix: true })}
                     </span>

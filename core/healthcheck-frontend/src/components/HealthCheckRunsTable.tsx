@@ -361,7 +361,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
     },
     {
       id: "source",
-      header: "Source",
+      header: "Location",
       cell: (run) => (
         <RunSourceChip sourceId={run.sourceId} sourceLabel={run.sourceLabel} />
       ),
@@ -436,14 +436,16 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
                 interactive ? rowKeyHandler(() => onRowSelect(run)) : undefined
               }
             >
-              {/* Status accent stripe keyed to run status. */}
-              <span
-                className={cn(
-                  "absolute inset-y-0 left-0 w-1",
-                  kindStyles[kind].accent,
-                )}
-                aria-hidden
-              />
+              {/* Status accent stripe, only for a run that needs attention (a gray stripe on every other card read as a rendering artifact). */}
+              {(kind === "degraded" || kind === "down") && (
+                <span
+                  className={cn(
+                    "absolute inset-y-0 left-0 w-1",
+                    kindStyles[kind].accent,
+                  )}
+                  aria-hidden
+                />
+              )}
               <div className="flex items-start justify-between gap-2 pl-2">
                 <HealthStatusPill
                   status={kind}
