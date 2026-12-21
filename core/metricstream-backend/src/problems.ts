@@ -17,6 +17,7 @@ import {
 } from "@checkstack/metricstream-common";
 import type { ScrapeHealthEvent } from "./sources/prometheus/source-type";
 import * as schema from "./schema";
+import { scrapeProblemStory } from "./problem-story";
 
 type Key = ProblemKeyOf<typeof metricScrapeFailingProblem>;
 type Evidence = ProblemEvidenceOf<typeof metricScrapeFailingProblem>;
@@ -31,11 +32,15 @@ export const MAX_SCRAPE_ERROR_CHARS = 500;
 export function scrapeProblemReport({
   event,
   stream,
+  systemIds,
 }: {
   event: ScrapeHealthEvent;
   stream: { name: string; environmentId: string | null };
+  /** The systems the stream is linked to (named as places to look). */
+  systemIds: readonly string[];
 }): ProblemReportInput<Key, Evidence> {
   const failing = event.condition === "failing";
+  const lastError = event.error === null ? null : event.error.slice(0, MAX_SCRAPE_ERROR_CHARS);
   return {
     key: {
       streamId: event.streamId,
@@ -53,8 +58,18 @@ export function scrapeProblemReport({
       sourceId: event.sourceId,
       sourceName: event.sourceName,
       consecutiveFailures: event.consecutiveFailures,
-      lastError: event.error === null ? null : event.error.slice(0, MAX_SCRAPE_ERROR_CHARS),
+      lastError,
     },
+    story: scrapeProblemStory({
+      streamId: event.streamId,
+      streamName: stream.name,
+      sourceId: event.sourceId,
+      sourceName: event.sourceName,
+      failing,
+      consecutiveFailures: event.consecutiveFailures,
+      lastError,
+      systemIds,
+    }),
     observedAt: event.at,
   };
 }

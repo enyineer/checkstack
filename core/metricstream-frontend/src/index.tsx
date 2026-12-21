@@ -1,4 +1,7 @@
 import { metricScrapeFailingEvidence } from "./problem-evidence";
+import { defineStoryLinkResolver } from "@checkstack/problems-common";
+import { METRICSTREAM_STORY_NAMESPACE } from "@checkstack/metricstream-common";
+import { resolveMetricStreamLinks } from "./story-links";
 import { defineTourChapters } from "@checkstack/tips-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
@@ -40,6 +43,7 @@ export default createFrontendPlugin({
   extensions: [
     defineTourChapters({ scope: ext, contribution: metricstreamTourContribution }),
     metricScrapeFailingEvidence,
+    defineStoryLinkResolver({ scope: ext, namespace: METRICSTREAM_STORY_NAMESPACE, resolve: resolveMetricStreamLinks }),
     // The Metrics tab of Explore > Signals (multi-stream reads).
     // "N metric streams" on the Explore > Signals landing card.
     ext.slot(IaLandingStatSlot, {

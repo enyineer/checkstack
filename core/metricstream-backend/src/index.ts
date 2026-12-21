@@ -283,7 +283,10 @@ export default createBackendPlugin({
             recorder,
             onScrapeHealth: async (event) => {
               const stream = await loadMetricStream({ db, streamId: event.streamId });
-              if (stream) await scrapeProblems.report(scrapeProblemReport({ event, stream }));
+              if (stream) {
+                const systemIds = await linkedSystemIds({ db, streamId: event.streamId });
+                await scrapeProblems.report(scrapeProblemReport({ event, stream, systemIds }));
+              }
             },
           }),
         );
