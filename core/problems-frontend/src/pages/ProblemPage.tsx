@@ -131,6 +131,7 @@ function ProblemView({ problem }: { problem: ProblemDetail }) {
         </div>
         <aside
           aria-label="Details"
+          data-nav-ok="the page's own side column, not navigation"
           className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-4 lg:row-start-1"
         >
           <WhereToLook

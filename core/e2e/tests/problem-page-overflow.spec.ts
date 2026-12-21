@@ -84,7 +84,7 @@ test.describe("problem page layout", () => {
         if (await toggle.isVisible()) await toggle.click();
       }
       expect(await horizontalOverflow({ page })).toBeLessThanOrEqual(1);
-      const text = await page.locator("body").innerText();
+      const text = (await page.locator("body").textContent()) ?? "";
       const [defaultView = ""] = text.split("Technical details");
       expect(defaultView).not.toMatch(/\bhealthcheck-[a-z]+\.[a-z-]+\b/);
     });
