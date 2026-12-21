@@ -83,7 +83,7 @@ export const IntegrationsLandingPage = () => {
     );
   }
   // Alphabetical, so the order does not depend on which plugin loaded first.
-  const providers = [...providersRead.data].sort((a, b) =>
+  const providers = providersRead.data.toSorted((a, b) =>
     a.displayName.localeCompare(b.displayName),
   );
 

@@ -214,6 +214,8 @@ export function describeSyncLink({ link }: { link: PageSyncLink }): string {
   }
 }
 
+const rank = (type: string): number => (type === "escalated" ? 0 : 1);
+
 const LEVEL_EVENTS = new Set(["notified", "delivered", "delivery_failed"]);
 
 /**
@@ -228,7 +230,6 @@ export function groupTimeline({
 }): TimelineEntry[] {
   // Oldest first. At the same instant the escalation that starts a level comes
   // before the people it notified, so the story reads in cause-then-effect order.
-  const rank = (type: string): number => (type === "escalated" ? 0 : 1);
   const sorted = events.toSorted(
     (a, b) => a.at.getTime() - b.at.getTime() || rank(a.type) - rank(b.type),
   );

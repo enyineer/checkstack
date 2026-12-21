@@ -57,6 +57,7 @@ const smtpConfigSchemaV1 = defineForm(
     }),
     password: field.ui(secret().max(4096).optional(), {
       label: "Password",
+      description: "Stored encrypted. Leave empty when your server accepts mail without signing in.",
       section: "auth",
     }),
     fromAddress: field.ui(configString({}).email().max(320).optional(), {

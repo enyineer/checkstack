@@ -4,7 +4,7 @@ import { createBackendPlugin, configString, Versioned, parseRetryAfter, secret }
 import { pluginMetadata } from "./plugin-metadata";
 import { escapeTeamsMarkdown } from "./markdown";
 import { buildDigestCard } from "./digest";
-import { extractErrorMessage, defineForm, field } from "@checkstack/common";
+import { defineForm, field } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Configuration Schemas

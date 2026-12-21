@@ -178,7 +178,7 @@ export function UserChannelCard({
       return <StatusBadge size="sm" status="degraded" label={label} />;
     }
     // Ready to use: the switch beside it says whether it is on, so no badge.
-    return undefined;
+    return;
   };
 
   return (

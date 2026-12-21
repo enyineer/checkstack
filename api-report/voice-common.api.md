@@ -697,7 +697,7 @@ const PreviewFlowInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodArr
 
 ### PreviewFlowOutputSchema
 ```ts
-const PreviewFlowOutputSchema: z.ZodObject<{ lines: z.ZodArray<z.ZodObject<{ stepId: z.ZodString; kind: z.ZodString; text: z.ZodString; fallback: z.ZodOptional<z.ZodBoolean>; outputs: z.ZodOptional<z.ZodArray<z.ZodObject<{ port: z.ZodString; label: z.ZodString; goesTo: z.ZodString; }, z.core.$strip>>>; }, z.core.$strip>>; }, z.core.$strip>
+const PreviewFlowOutputSchema: z.ZodObject<{ lines: z.ZodArray<z.ZodObject<{ stepId: z.ZodString; kind: z.ZodString; text: z.ZodString; fallback: z.ZodOptional<z.ZodBoolean>; spoken: z.ZodOptional<z.ZodBoolean>; outputs: z.ZodOptional<z.ZodArray<z.ZodObject<{ port: z.ZodString; label: z.ZodString; goesTo: z.ZodString; }, z.core.$strip>>>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### PreviewSpeechInputSchema
@@ -802,7 +802,7 @@ type ScriptLine = z.infer<typeof ScriptLineSchema>;
 
 ### ScriptLineSchema
 ```ts
-const ScriptLineSchema: z.ZodObject<{ stepId: z.ZodString; kind: z.ZodString; text: z.ZodString; fallback: z.ZodOptional<z.ZodBoolean>; outputs: z.ZodOptional<z.ZodArray<z.ZodObject<{ port: z.ZodString; label: z.ZodString; goesTo: z.ZodString; }, z.core.$strip>>>; }, z.core.$strip>
+const ScriptLineSchema: z.ZodObject<{ stepId: z.ZodString; kind: z.ZodString; text: z.ZodString; fallback: z.ZodOptional<z.ZodBoolean>; spoken: z.ZodOptional<z.ZodBoolean>; outputs: z.ZodOptional<z.ZodArray<z.ZodObject<{ port: z.ZodString; label: z.ZodString; goesTo: z.ZodString; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### ScriptOutput
@@ -1037,7 +1037,7 @@ const ValidateFlowInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodAr
 
 ### VoiceApi
 ```ts
-const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=28710 sha1=4896bd554543]
+const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=28747 sha1=92fdbe9798ca]
 ```
 
 ### VoiceContract
@@ -1337,7 +1337,7 @@ const voiceCapabilities: Record<"view" | "manage" | "provider" | "testCall", Cap
 
 ### voiceContract
 ```ts
-const voiceContract: { listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "kind">; isDefa ...[len=28697 sha1=c80876d58770]
+const voiceContract: { listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "kind">; isDefa ...[len=28734 sha1=65aa8c143657]
 ```
 
 ### voiceProviderManageRule

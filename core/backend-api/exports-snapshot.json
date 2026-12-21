@@ -306,6 +306,7 @@
       "verifyOAuthState": "function",
       "versionedConfigOf": "function",
       "withConfigMeta": "function",
+      "withDecryptedField": "function",
       "withScopedTransaction": "function",
       "withTrustCheckstackCertificates": "function",
       "worseVerdict": "function"

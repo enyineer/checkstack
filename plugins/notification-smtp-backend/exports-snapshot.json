@@ -10,6 +10,7 @@
       "default": "const",
       "smtpConfigSchemaV1": "const",
       "smtpConfigSchemaV2": "const",
+      "smtpConfigSchemaV3": "const",
       "smtpLayoutConfigSchemaV1": "const",
       "smtpStrategy": "const"
     }

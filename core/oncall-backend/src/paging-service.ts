@@ -1022,10 +1022,9 @@ export class PagingService {
 }
 
 export function pageBody({
-  page,
   systemName,
 }: {
-  page: PageRow;
+  page?: PageRow;
   systemName: string | null;
 }): string {
   const lines = [

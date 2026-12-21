@@ -97,7 +97,7 @@ type FlowNodeEventStep = { kind: "leave"; port: string; commands?: CallCommand[]
 
 ### FlowNodePreviewLine
 ```ts
-interface FlowNodePreviewLine { kind: string; text: string; fallback?: boolean; }
+interface FlowNodePreviewLine { kind: string; text: string; fallback?: boolean; spoken?: boolean; }
 ```
 
 ### FlowNodeRegistry

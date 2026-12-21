@@ -397,7 +397,7 @@ const NotificationActionSchema: z.ZodObject<{ label: z.ZodString; url: z.ZodStri
 
 ### NotificationApi
 ```ts
-const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=47648 sha1=c10aaa9800a5]
+const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=47693 sha1=873c3aa1aa72]
 ```
 
 ### NotificationContract
@@ -697,7 +697,7 @@ const notificationCapabilities: Record<"manage" | "send", CapabilityDefinition>
 
 ### notificationContract
 ```ts
-const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=47635 sha1=4d5556ac581c]
+const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=47680 sha1=9d1d3a4bafed]
 ```
 
 ### notificationRoutes
@@ -707,7 +707,7 @@ const notificationRoutes: PluginRoutes<{ readonly home: RouteDefinition<never>; 
 
 ### notificationRoutingSettingsPage
 ```ts
-const notificationRoutingSettingsPage: { readonly pluginId: string; readonly id: "notification-routing"; readonly group: "organization"; readonly label: "Notification routing"; readonly description: "Delivery channels for everyone, how long notifications are kept, and delivery attempts."; readonly icon: "Send"; readonly routes: { readonly page: "routing"; readonly section: "routingSection"; }; rea ...[len=5166 sha1=48af8b86afa1]
+const notificationRoutingSettingsPage: { readonly pluginId: string; readonly id: "notification-routing"; readonly group: "organization"; readonly label: "Notification routing"; readonly description: "Delivery channels for everyone, how long notifications are kept, and delivery attempts."; readonly icon: "Send"; readonly routes: { readonly page: "routing"; readonly section: "routingSection"; }; rea ...[len=5215 sha1=cf7d7494e9fe]
 ```
 
 ### notificationStrategyRegistry

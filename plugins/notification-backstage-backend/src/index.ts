@@ -1,6 +1,5 @@
 import { describeDeliveryError, buildPlainTextMessage, createWebhookFetch, notificationStrategyExtensionPoint, plainTextMessageFormat, toRichNotification, type NotificationPayload, type NotificationStrategy, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { Versioned, createBackendPlugin } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   backstageConfig,

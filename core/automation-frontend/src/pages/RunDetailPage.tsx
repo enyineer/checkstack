@@ -387,7 +387,7 @@ const StepRow: React.FC<{
         <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", colorClass)} />
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="truncate text-xs font-medium" title={step.actionId ?? step.actionPath}>
+            <span className="truncate text-xs font-medium" title={step.actionPath}>
               {step.providerActionId
                 ? actionName(step.providerActionId)
                 : step.actionKind.replaceAll("_", " ")}

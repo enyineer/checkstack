@@ -20,7 +20,6 @@ export const RetentionSettingsSchema = z.object({
       label: "Keep notifications for",
       description: "Older notifications are deleted.",
       unit: "days",
-      integer: true,
       min: 1,
       max: 365,
     })

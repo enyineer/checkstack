@@ -1520,6 +1520,11 @@ function versionedConfigOf({ config, }: { config: unknown; }): Versioned<unknown
 function withConfigMeta<T extends z.ZodTypeAny>({ schema, meta, }: { schema: T; meta: PlainConfigMeta; }): T
 ```
 
+### withDecryptedField
+```ts
+function withDecryptedField<T extends object, K extends string>({ data, key, }: { data: T; key: K; }): T
+```
+
 ### withScopedTransaction
 ```ts
 function withScopedTransaction<S extends Record<string, unknown>, R>({ db, run, }: { db: SafeDatabase<S>; run: (tx: ScopedTransaction<S>) => Promise<R>; }): Promise<R>

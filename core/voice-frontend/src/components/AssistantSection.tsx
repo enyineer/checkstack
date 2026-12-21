@@ -12,6 +12,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  StatusGlyph,
 } from "@checkstack/ui";
 
 /** The "no connection" entry of the picker (a Select cannot hold an empty value). */
@@ -68,13 +69,13 @@ export function AssistantView({
           <div className="text-sm" aria-live="polite">
             {settings.available ? (
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-status-ok" aria-hidden />
+                <StatusGlyph status="up" />
                 AI wording is on
               </span>
             ) : (
               <>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-muted-foreground/50" aria-hidden />
+                  <StatusGlyph status="nodata" />
                   AI wording is off
                 </span>
                 {settings.reason && (
