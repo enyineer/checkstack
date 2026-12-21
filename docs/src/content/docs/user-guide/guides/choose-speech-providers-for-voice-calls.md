@@ -25,7 +25,7 @@ You cannot remove the last working engine while such a provider is active: the r
 | **Kokoro** | Text to speech, English, natural voices (recommended) | Installed on your servers (about 95 MB) | No |
 | **Kitten TTS** | Text to speech, English, natural voices, a little less RAM | Installed on your servers (about 90 MB) | No |
 | **Flite** | Text to speech, English, robotic but tiny (fallback) | Installed on your servers | No |
-| **espeak-ng** | Text to speech, 100+ languages | Installed on your servers (GPL-3.0, see below) | No |
+| **eSpeak NG** | Text to speech, 100+ languages | Installed on your servers (GPL-3.0, see below) | No |
 | **whisper.cpp** | Speech recognition, English | Installed on your servers (model download) | No |
 | **Self-hosted server** | Both | Your own server with an OpenAI-compatible audio API | Only to your server |
 | **OpenAI audio API** | Both | API key | Yes, to OpenAI |
@@ -48,7 +48,7 @@ Use the **Language** filter above the cards to see only the engines (and voices)
 All voices of a model are installed with it, so switching voices downloads nothing. Kitten TTS speaks American English. Kokoro offers two variants under **Languages and voices**, and you pick one before you install:
 
 - **English (US and UK)**: American and British English voices. Nothing else is downloaded.
-- **Multilingual**: adds Spanish, French, Italian, Brazilian Portuguese and Hindi voices. It uses eSpeak NG (GPL-3.0) to read those languages: eSpeak NG is downloaded from Alpine when you install the variant (you accept its license first), runs as a separate program and is never part of the Checkstack image. You cannot uninstall the espeak-ng card while Multilingual is in use.
+- **Multilingual**: adds Spanish, French, Italian, Brazilian Portuguese and Hindi voices. It uses eSpeak NG (GPL-3.0) to read those languages: eSpeak NG is downloaded from Alpine when you install the variant (you accept its license first), runs as a separate program and is never part of the Checkstack image. You cannot uninstall the eSpeak NG card while Multilingual is in use. The **Language** filter also lists cards whose other variant offers the language, with a note naming that variant.
 
 The **Language** filter and the voice list follow the installed variant: Spanish and the other voices appear only after you install Multilingual. Previews speak a sample in the voice's own language. Calls are still English only in this release; the other voices are for previews and for flows once flows can pick a voice per language. In the card, **Voice** lists the voices grouped by dialect; **Preview** speaks a sample sentence on the server that answers and plays it in your browser, exactly as a caller hears it on the phone (8 kHz).
 

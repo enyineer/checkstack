@@ -1060,6 +1060,11 @@ const VOICE_VARIABLE_NAMES: readonly string[]
 const ValidateFlowInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; }, z.core.$strip>
 ```
 
+### VariantLanguages
+```ts
+interface VariantLanguages { id: string; label: string; languages: SpeechLanguages | null; selected?: boolean; }
+```
+
 ### VoiceApi
 ```ts
 const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=29597 sha1=3d4c5870b1da]
@@ -1212,7 +1217,7 @@ function extractVariables({ template }: { template: string; }): string[]
 
 ### filterEntriesByLanguage
 ```ts
-function filterEntriesByLanguage<T extends { meta: { languages: SpeechLanguages; }; voices: readonly { language?: string | null; }[]; }>({ entries, language, }: { entries: readonly T[]; language: string | undefined; }): T[]
+function filterEntriesByLanguage<T extends { meta: { languages: SpeechLanguages; }; voices: readonly { language?: string | null; }[]; variants?: readonly VariantLanguages[]; }>({ entries, language, }: { entries: readonly T[]; language: string | undefined; }): T[]
 ```
 
 ### filterVoicesByLanguage
@@ -1272,7 +1277,7 @@ function languageName({ tag, uiLocale, }: { tag: string; uiLocale?: string; }): 
 
 ### languageOptions
 ```ts
-function languageOptions({ sources, uiLocale, }: { sources: readonly { languages: SpeechLanguages; voices?: readonly { language?: string | null; }[]; }[]; uiLocale?: string; }): LanguageOption[]
+function languageOptions({ sources, uiLocale, }: { sources: readonly { languages: SpeechLanguages; voices?: readonly { language?: string | null; }[]; variants?: readonly VariantLanguages[]; }[]; uiLocale?: string; }): LanguageOption[]
 ```
 
 ### languageTagsOf
@@ -1398,6 +1403,11 @@ function validateCallFlow({ graph, catalog, configIssues, }: { graph: unknown; c
 ### variantOf
 ```ts
 function variantOf({ info, node, }: { info: FlowNodeTypeInfo; node: Readonly<Record<string, unknown>>; }): FlowNodeVariant | undefined
+```
+
+### variantOffering
+```ts
+function variantOffering<T extends { meta: { languages: SpeechLanguages; }; voices: readonly { language?: string | null; }[]; variants?: readonly VariantLanguages[]; }>({ entry, language, }: { entry: T; language: string | undefined; }): VariantLanguages | undefined
 ```
 
 ### viewerLocale

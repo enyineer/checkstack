@@ -5,6 +5,7 @@ import {
   SpeechLibraryVoiceSchema,
   baseLanguage,
   filterEntriesByLanguage,
+  variantOffering,
   filterVoicesByLanguage,
   groupVoicesByLanguage,
   languageName,
@@ -211,6 +212,57 @@ describe("filtering by language", () => {
     expect(
       filterVoicesByLanguage({ voices, language: "de" }).map((v) => v.id),
     ).toEqual(["c", "d"]);
+  });
+});
+
+describe("languages another variant offers", () => {
+  const variants = [
+    {
+      id: "en",
+      label: "English",
+      languages: tags("en-US", "en-GB"),
+      selected: true,
+    },
+    {
+      id: "multi",
+      label: "Multilingual",
+      languages: tags("en-US", "es", "fr-FR"),
+      selected: false,
+    },
+  ];
+  const kokoro = {
+    meta: { languages: tags("en-US", "en-GB") },
+    voices: [{ language: "en-US" }],
+    variants,
+  };
+  it("keeps the entry for a language only an unused variant offers, and names that variant", () => {
+    expect(
+      filterEntriesByLanguage({ entries: [kokoro], language: "es" }),
+    ).toHaveLength(1);
+    expect(variantOffering({ entry: kokoro, language: "es" })?.label).toBe(
+      "Multilingual",
+    );
+    expect(
+      filterEntriesByLanguage({ entries: [kokoro], language: "ja" }),
+    ).toHaveLength(0);
+  });
+  it("names no variant for a language the entry offers now", () => {
+    expect(variantOffering({ entry: kokoro, language: "en" })).toBeUndefined();
+    expect(
+      variantOffering({ entry: kokoro, language: undefined }),
+    ).toBeUndefined();
+  });
+  it("offers the languages of every variant as filter options", () => {
+    const options = languageOptions({
+      sources: [
+        { languages: kokoro.meta.languages, voices: kokoro.voices, variants },
+      ],
+    });
+    expect(options.map((option) => option.value).sort()).toEqual([
+      "en",
+      "es",
+      "fr",
+    ]);
   });
 });
 

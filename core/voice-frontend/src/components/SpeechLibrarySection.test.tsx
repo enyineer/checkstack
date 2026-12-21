@@ -9,7 +9,9 @@ import { MemoryRouter } from "react-router";
 import {
   anyInstalling,
   defaultVariantChoice,
+  EntryCard,
   groupEntries,
+  localeLabel,
   SETUP_LABEL,
   SpeechLibraryView,
   type LibraryHandlers,
@@ -945,5 +947,58 @@ describe("a model with language packs (Kokoro)", () => {
       acknowledgeLicense: true,
       variantId: "voice-ef_dora",
     });
+  });
+
+  it("a language only another variant offers still lists the card, says which variant and preselects it", () => {
+    const lib = library([PACKS()]);
+    expect(
+      groupEntries({ library: lib, language: "es" })[0]?.entries,
+    ).toHaveLength(1);
+    expect(groupEntries({ library: lib, language: "ja" })).toHaveLength(0);
+    const { getByTestId, container, getByRole } = render(
+      <MemoryRouter>
+        <EntryCard
+          entry={PACKS()}
+          handlers={handlers()}
+          storage={lib.storage}
+          language="es"
+        />
+      </MemoryRouter>,
+    );
+    expect(getByTestId("variant-offers-kokoro").textContent).toContain(
+      "Spanish with the Multilingual variant",
+    );
+    expect(radioOf({ container, id: "voice-ef_dora" }).checked).toBe(true);
+    expect(getByRole("button", { name: /^Install$/ })).toBeTruthy();
+  });
+
+  it("an installed entry that offers the language itself shows no variant line", () => {
+    const installed = PACKS({
+      installed: true,
+      variants: PACKS().variants.map((variant) => ({
+        ...variant,
+        selected: variant.id === "voice-ef_dora",
+      })),
+    });
+    const lib = library([installed]);
+    const { queryByTestId } = render(
+      <MemoryRouter>
+        <EntryCard
+          entry={installed}
+          handlers={handlers()}
+          storage={lib.storage}
+          language="es"
+        />
+      </MemoryRouter>,
+    );
+    expect(queryByTestId("variant-offers-kokoro")).toBeNull();
+  });
+});
+
+describe("localeLabel", () => {
+  it("names a stored locale key and leaves a key that is no language as it is", () => {
+    expect(localeLabel({ code: "de" })).toBe("German");
+    expect(localeLabel({ code: "pt_BR" })).toContain("Portuguese");
+    expect(localeLabel({ code: "not a locale" })).toBe("not a locale");
   });
 });

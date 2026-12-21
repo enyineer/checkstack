@@ -85,7 +85,7 @@ describe("espeak engine", () => {
   it("belongs to the espeak-ng library entry", () => {
     expect(engineOf()).toMatchObject({
       id: "espeak-ng",
-      displayName: "espeak-ng",
+      displayName: "eSpeak NG",
       priority: 0,
       libraryEntryId: "espeak-ng",
     });
@@ -99,7 +99,7 @@ describe("espeak engine", () => {
     });
     await expect(
       engine.synthesize({ text: "hi", locale: "en" }),
-    ).rejects.toThrow("espeak-ng is not installed");
+    ).rejects.toThrow("eSpeak NG is not installed");
   });
 
   it("is available when the library program is installed or a system binary exists", async () => {

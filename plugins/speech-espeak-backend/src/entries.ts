@@ -55,7 +55,7 @@ const alsaLib = apk({
 export const espeakEntry: SpeechLibraryEntry = {
   meta: {
     id: ESPEAK_ENTRY_ID,
-    name: "espeak-ng",
+    name: "eSpeak NG",
     kind: "tts",
     setup: "install",
     summary:

@@ -17,6 +17,10 @@ import {
   filterVoicesByLanguage,
   groupVoicesByLanguage,
   languageOptions,
+  languageName,
+  LanguageTagSchema,
+  variantOffering,
+  baseLanguageName,
   languagesSummary,
   needsLicenseAcknowledgement,
   VoiceApi,
@@ -93,6 +97,14 @@ export function anyInstalling({
       entry.pods.some((pod) => pod.state === "installing"),
     ) ?? false
   );
+}
+
+/** A stored locale key ("de", "pt-BR") as a readable language name; a key that is no language stays as it is. */
+export function localeLabel({ code }: { code: string }): string {
+  const tag = code.replace("_", "-");
+  return LanguageTagSchema.safeParse(tag).success
+    ? languageName({ tag })
+    : code;
 }
 
 /** The three groups of cards, in display order. */
@@ -856,7 +868,9 @@ export function EntryCard({
   const failing = entry.pods.some((pod) => pod.state === "failed");
   const installing = entry.pods.some((pod) => pod.state === "installing");
   const [picked, setPicked] = React.useState<string | undefined>();
-  const choice = picked ?? defaultVariantChoice({ entry });
+  // With a language filter, the variant that offers the language is the one to pick.
+  const offering = variantOffering({ entry, language });
+  const choice = picked ?? offering?.id ?? defaultVariantChoice({ entry });
   const chosenVariant = entry.variants.find((variant) => variant.id === choice);
   const switching =
     entry.installed &&
@@ -889,6 +903,15 @@ export function EntryCard({
       </header>
       <p className="text-sm text-muted-foreground">{meta.summary}</p>
       <Facts entry={entry} />
+      {offering && language && (
+        <p
+          className="text-sm font-medium"
+          data-testid={`variant-offers-${meta.id}`}
+        >
+          {baseLanguageName({ tag: language })} with the {offering.label}{" "}
+          variant. Choose it below to {entry.installed ? "switch" : "install"}.
+        </p>
+      )}
       {local && entry.pods.length > 0 && (
         <div className="space-y-1">
           <p className="text-xs font-medium">Your servers</p>
@@ -1059,6 +1082,13 @@ function DefaultPicker({
       (entry.meta.kind === kind || entry.meta.kind === "both") &&
       entry.meta.setup !== "provider-native",
   );
+  const languages = languageOptions({
+    sources: library.entries.map((entry) => ({
+      languages: entry.meta.languages,
+      voices: entry.voices,
+      variants: entry.variants,
+    })),
+  });
   const [locale, setLocale] = React.useState("");
   const [localeEntry, setLocaleEntry] = React.useState(
     usable[0]?.meta.id ?? AUTOMATIC,
@@ -1095,7 +1125,7 @@ function DefaultPicker({
         <ul className="space-y-1 text-xs">
           {Object.entries(value.byLocale).map(([code, entryId]) => (
             <li key={code} className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{code}</span>
+              <span className="font-medium">{localeLabel({ code })}</span>
               <span className="min-w-0 break-words">
                 {library.entries.find((entry) => entry.meta.id === entryId)
                   ?.meta.name ?? "Unknown speech provider"}
@@ -1123,13 +1153,25 @@ function DefaultPicker({
       )}
       {canManage && usable.length > 0 && (
         <FormGrid columns={3}>
-          <FormRow label="Locale" htmlFor={`${idBase}-locale`} className="w-24">
-            <Input
-              id={`${idBase}-locale`}
-              value={locale}
-              onChange={(event) => setLocale(event.target.value)}
-              placeholder="de"
-            />
+          <FormRow
+            label="Voice for a language"
+            labelId={`${idBase}-locale-label`}
+          >
+            <Select value={locale} onValueChange={setLocale}>
+              <SelectTrigger
+                aria-labelledby={`${idBase}-locale-label`}
+                data-testid={`${idBase}-locale`}
+              >
+                <SelectValue placeholder="Language" />
+              </SelectTrigger>
+              <SelectContent>
+                {languages.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </FormRow>
           <FormRow label="Engine" labelId={`${idBase}-locale-engine-label`}>
             <Select value={localeEntry} onValueChange={setLocaleEntry}>
@@ -1148,10 +1190,7 @@ function DefaultPicker({
           <FormGridAction>
             <Button
               variant="secondary"
-              disabled={
-                !/^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})?$/.test(locale.trim()) ||
-                localeEntry === AUTOMATIC
-              }
+              disabled={locale === "" || localeEntry === AUTOMATIC}
               onClick={() => {
                 onChange({
                   ...value,
@@ -1160,7 +1199,7 @@ function DefaultPicker({
                 setLocale("");
               }}
             >
-              Use for this locale
+              Use for this language
             </Button>
           </FormGridAction>
         </FormGrid>
@@ -1187,6 +1226,7 @@ export function SpeechLibraryView({
     sources: library.entries.map((entry) => ({
       languages: entry.meta.languages,
       voices: entry.voices,
+      variants: entry.variants,
     })),
   });
   // A language the library no longer offers must not hide everything.

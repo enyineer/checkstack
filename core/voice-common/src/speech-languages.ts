@@ -150,6 +150,14 @@ export function languagesMatch({
   return tags.some((tag) => baseLanguage({ tag }) === language);
 }
 
+/** What a variant of an entry says about itself, for the filter. */
+export interface VariantLanguages {
+  id: string;
+  label: string;
+  languages: SpeechLanguages | null;
+  selected?: boolean;
+}
+
 export interface LanguageOption {
   /** The base language: `en`. */
   value: string;
@@ -164,6 +172,7 @@ export function languageOptions({
   sources: readonly {
     languages: SpeechLanguages;
     voices?: readonly { language?: string | null }[];
+    variants?: readonly VariantLanguages[];
   }[];
   uiLocale?: string;
 }): LanguageOption[] {
@@ -173,6 +182,11 @@ export function languageOptions({
       bases.add(baseLanguage({ tag }));
     for (const voice of source.voices ?? [])
       if (voice.language) bases.add(baseLanguage({ tag: voice.language }));
+    // A language only a variant that is not installed offers is still worth finding.
+    for (const variant of source.variants ?? [])
+      if (variant.languages)
+        for (const tag of languageTagsOf({ languages: variant.languages }))
+          bases.add(baseLanguage({ tag }));
   }
   return [...bases]
     .map((value) => ({
@@ -183,13 +197,62 @@ export function languageOptions({
 }
 
 /**
- * Entries that offer the language ("" or undefined: every entry). An entry
- * matches by what it names, or by the language of any of its voices.
+ * The variant (not in use) that offers a language the entry does not offer
+ * now, so a card can say "Spanish with the Multilingual variant". Undefined
+ * when the entry offers the language already, or no variant does.
+ */
+export function variantOffering<
+  T extends {
+    meta: { languages: SpeechLanguages };
+    voices: readonly { language?: string | null }[];
+    variants?: readonly VariantLanguages[];
+  },
+>({
+  entry,
+  language,
+}: {
+  entry: T;
+  language: string | undefined;
+}): VariantLanguages | undefined {
+  if (!language || offersNow({ entry, language })) return undefined;
+  return (entry.variants ?? []).find(
+    (variant) =>
+      !variant.selected &&
+      variant.languages !== null &&
+      languageTagsOf({ languages: variant.languages }).some(
+        (tag) => baseLanguage({ tag }) === language,
+      ),
+  );
+}
+
+function offersNow({
+  entry,
+  language,
+}: {
+  entry: {
+    meta: { languages: SpeechLanguages };
+    voices: readonly { language?: string | null }[];
+  };
+  language: string;
+}): boolean {
+  return (
+    languagesMatch({ languages: entry.meta.languages, language }) ||
+    entry.voices.some(
+      (voice) =>
+        voice.language && baseLanguage({ tag: voice.language }) === language,
+    )
+  );
+}
+
+/**
+ * Entries that offer the language ("" or undefined: every entry): by what they
+ * name or by the language of a voice, now or with another variant.
  */
 export function filterEntriesByLanguage<
   T extends {
     meta: { languages: SpeechLanguages };
     voices: readonly { language?: string | null }[];
+    variants?: readonly VariantLanguages[];
   },
 >({
   entries,
@@ -201,11 +264,8 @@ export function filterEntriesByLanguage<
   if (!language) return [...entries];
   return entries.filter(
     (entry) =>
-      languagesMatch({ languages: entry.meta.languages, language }) ||
-      entry.voices.some(
-        (voice) =>
-          voice.language && baseLanguage({ tag: voice.language }) === language,
-      ),
+      offersNow({ entry, language }) ||
+      variantOffering({ entry, language }) !== undefined,
   );
 }
 

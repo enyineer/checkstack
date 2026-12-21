@@ -49,18 +49,95 @@ const TIMEOUT_MS = 10_000;
 const LANGUAGE_PATTERN = /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/;
 
 /**
- * eSpeak NG's IPA as Kokoro's tokenizer takes it: clause lines joined with a
- * space, tie bars removed. Symbols the model's vocabulary lacks (such as the
- * combining tilde of French nasal vowels) are dropped when the tokens are
- * built, so they are not handled here.
+ * eSpeak NG's IPA (with `--tie=^` between the letters of an affricate or
+ * diphthong) as Kokoro's tokenizer expects it. This is the replacement table of
+ * misaki's `EspeakG2P` (hexgrad/misaki, `espeak.py`, Apache-2.0), the
+ * phonemizer the Kokoro reference pipeline uses for Spanish, French, Hindi,
+ * Italian and Brazilian Portuguese: ties are folded into Kokoro's single
+ * symbols, the remaining ties and hyphens are removed. Symbols the vocabulary
+ * lacks are dropped when the tokens are built (`tokenIds`).
  */
+const ESPEAK_TO_KOKORO: ReadonlyArray<readonly [string, string]> = [
+  ["a^ɪ", "I"],
+  ["a^ʊ", "W"],
+  ["d^z", "ʣ"],
+  ["d^ʒ", "ʤ"],
+  ["e^ɪ", "A"],
+  ["o^ʊ", "O"],
+  ["ə^ʊ", "Q"],
+  ["s^s", "S"],
+  ["t^s", "ʦ"],
+  ["t^ʃ", "ʧ"],
+  ["ɔ^ɪ", "Y"],
+];
+
+/** The marks that end a clause: eSpeak NG drops them, Kokoro uses them for pauses and intonation, so they are kept. */
+const PUNCTUATION = /([;:,.!?¡¿—…"“”«»]+)/;
+
+/** One piece of a text: words to phonemize, or the punctuation between them. */
+export type EspeakPiece =
+  { kind: "words"; text: string } | { kind: "mark"; text: string };
+
+/** Splits a text into the words eSpeak NG phonemizes and the punctuation that is kept. Parentheses become angle quotes so they survive. */
+export function piecesOf({ text }: { text: string }): EspeakPiece[] {
+  const prepared = text
+    .replaceAll("«", "\u201C")
+    .replaceAll("»", "\u201D")
+    .replaceAll("(", "«")
+    .replaceAll(")", "»");
+  return prepared
+    .split(PUNCTUATION)
+    .filter((part) => part.trim() !== "")
+    .map((part) =>
+      PUNCTUATION.test(part)
+        ? { kind: "mark" as const, text: part.trim() }
+        : { kind: "words" as const, text: part.trim() },
+    );
+}
+
+/** The IPA of one chunk as Kokoro's phonemes (before unknown symbols are dropped). */
 export function espeakIpaToKokoro({ ipa }: { ipa: string }): string {
-  return ipa
-    .replaceAll(/[\u0361\u035C^‿\u200D]/g, "")
+  // Decomposed, so a nasal vowel ("ĩ") is its vowel plus a tilde the vocabulary drops, not a symbol it lacks.
+  let result = ipa
+    .normalize("NFD")
+    .replaceAll(/\([a-z-]+\)/g, "")
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
     .join(" ");
+  for (const [from, to] of ESPEAK_TO_KOKORO)
+    result = result.replaceAll(from, to);
+  return result
+    .replaceAll("^", "")
+    .replaceAll("-", "")
+    .replaceAll("«", "(")
+    .replaceAll("»", ")");
+}
+
+/** Phonemes and punctuation put back together: marks stick to the word before them. */
+export function assemblePieces({
+  pieces,
+  phonemes,
+}: {
+  pieces: readonly EspeakPiece[];
+  /** The phonemes of the `words` pieces, in order. */
+  phonemes: readonly string[];
+}): string {
+  let spoken = 0;
+  let out = "";
+  for (const piece of pieces) {
+    if (piece.kind === "mark") {
+      // An opening mark starts after a space, a closing one sticks to the word before it.
+      if (out !== "" && /^[«“¡¿]/.test(piece.text) && !/\s$/.test(out))
+        out += " ";
+      out += piece.text;
+      continue;
+    }
+    const ps = (phonemes[spoken++] ?? "").trim();
+    if (ps === "") continue;
+    out += (out === "" || /[«“¡¿]$/.test(out) ? "" : " ") + ps;
+  }
+  return out.trim().replaceAll("«", "(").replaceAll("»", ")");
 }
 
 export function createEspeakPhonemizer({
@@ -76,17 +153,34 @@ export function createEspeakPhonemizer({
       throw new Error(`Invalid language "${language}"`);
     const installed = await program();
     if (!installed) throw new Error(ESPEAK_REQUIRED_REASON);
-    // An argument array, no shell; `--` so text starting with "-" is text.
-    const result = await runner.run({
-      command: installed.command,
-      args: ["-q", "--ipa", "-v", language, "--", text],
-      env: installed.env,
-      timeoutMs: TIMEOUT_MS,
-    });
-    if (result.exitCode !== 0)
-      throw new Error(
-        `eSpeak NG failed (exit ${result.exitCode}): ${result.stderr.trim().slice(0, 200)}`,
-      );
-    return espeakIpaToKokoro({ ipa: result.stdout });
+    const run = async (input: string) => {
+      // An argument array, no shell; `--` so text starting with "-" is text.
+      const result = await runner.run({
+        command: installed.command,
+        args: ["-q", "--ipa", "--tie=^", "-v", language, "--", input],
+        env: installed.env,
+        timeoutMs: TIMEOUT_MS,
+      });
+      if (result.exitCode !== 0)
+        throw new Error(
+          `eSpeak NG failed (exit ${result.exitCode}): ${result.stderr.trim().slice(0, 200)}`,
+        );
+      return result.stdout;
+    };
+    const pieces = piecesOf({ text });
+    const words = pieces.filter((piece) => piece.kind === "words");
+    if (words.length === 0) return assemblePieces({ pieces, phonemes: [] });
+    // One run for all chunks (one output line each); a chunk that eSpeak NG splits itself is run alone.
+    const output = await run(words.map((piece) => piece.text).join("\n"));
+    const lines = output.split(/\r?\n/).filter((line) => line.trim() !== "");
+    const phonemes =
+      lines.length === words.length
+        ? lines.map((line) => espeakIpaToKokoro({ ipa: line }))
+        : await Promise.all(
+            words.map(async (piece) =>
+              espeakIpaToKokoro({ ipa: await run(piece.text) }),
+            ),
+          );
+    return assemblePieces({ pieces, phonemes });
   };
 }
